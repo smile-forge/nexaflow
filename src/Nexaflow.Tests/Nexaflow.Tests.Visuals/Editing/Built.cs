@@ -1,8 +1,8 @@
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;

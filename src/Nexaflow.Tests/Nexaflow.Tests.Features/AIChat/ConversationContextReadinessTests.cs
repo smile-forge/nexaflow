@@ -1,12 +1,12 @@
 using System.ComponentModel;
 using System.Runtime.ExceptionServices;
-using System.Windows.Controls;
+
 using NSubstitute;
 using Nexaflow.Features.AIChat;
 using Nexaflow.Features.AIChat.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
-using Page = Nexaflow.Features.Common.Page;   // disambiguate from System.Windows.Controls.Page
+using Page = Nexaflow.Features.Common.Page;
 using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.AIChat;

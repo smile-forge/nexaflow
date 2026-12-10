@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia;
 using Avalonia.Headless;
 
@@ -46,34 +46,6 @@ public static class AvaloniaPlatform
         ui.Start();
         started.Wait();
         if (failure is not null) throw new InvalidOperationException("Avalonia could not be started for the suite.", failure);
-    }
-
-    /// <summary>
-    /// <paramref name="picture"/>, an Avalonia bitmap, as a WPF one with the same pixels — for a test comparing what Avalonia painted with
-    /// a picture WPF's imaging made, or reading it through WPF's pixel formats.
-    /// </summary>
-    public static BitmapSource ToWpf(Avalonia.Media.Imaging.Bitmap picture)
-    {
-        var size = picture.PixelSize;
-        var stride = size.Width * 4;
-        var pixels = new byte[stride * size.Height];
-        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        try
-        {
-            picture.CopyPixels(new PixelRect(size), pinned.AddrOfPinnedObject(), pixels.Length, stride);
-        }
-        finally
-        {
-            pinned.Free();
-        }
-
-        if (picture.Format == Avalonia.Platform.PixelFormats.Rgba8888)
-            for (var at = 0; at < pixels.Length; at += 4) (pixels[at], pixels[at + 2]) = (pixels[at + 2], pixels[at]);
-
-        // Avalonia paints premultiplied, as WPF's own drawing does.
-        var wpf = BitmapSource.Create(size.Width, size.Height, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
-        wpf.Freeze();
-        return wpf;
     }
 
     /// <summary>A picture made of <paramref name="bgra"/>, blue, green, red and alpha row by row, as an Avalonia bitmap.</summary>

@@ -1,6 +1,6 @@
 using System.IO;
-using Nexaflow.Core;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Tests.Fixtures;
 

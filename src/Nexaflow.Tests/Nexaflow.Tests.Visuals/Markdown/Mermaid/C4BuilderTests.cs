@@ -1,15 +1,15 @@
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.C4;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.C4;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Layout.Mermaid.C4;
 using Nexaflow.Markdown.Engine.Editing;
@@ -178,7 +178,7 @@ public class C4BuilderTests : MermaidBuilderContract
     [CoversNode("c4-elements")]
     public void TheAbstractionLevelsAreGradedFromTheThemesOwnAccent()
     {
-        var ink = C4Grading.Of(WpfHandles.Medium, WpfStyles.Dark);
+        var ink = C4Grading.Of(AvaloniaHandles.Medium, AvaloniaStyles.Dark);
 
         double Lit(int tone) => DiagramColour.Luminance(DiagramColour.ColorOf(ink.Band(tone), LayoutColors.Black));
 
@@ -192,8 +192,8 @@ public class C4BuilderTests : MermaidBuilderContract
     [CoversNode("c4-elements")]
     public void TheGradingIsMadeFromTheThemeRatherThanFixedHex()
     {
-        var dark = C4Grading.Of(WpfHandles.Medium, WpfStyles.Dark).Band((int)C4Level.Container);
-        var light = C4Grading.Of(WpfHandles.Medium, WpfStyles.Light).Band((int)C4Level.Container);
+        var dark = C4Grading.Of(AvaloniaHandles.Medium, AvaloniaStyles.Dark).Band((int)C4Level.Container);
+        var light = C4Grading.Of(AvaloniaHandles.Medium, AvaloniaStyles.Light).Band((int)C4Level.Container);
 
         Assert.AreNotEqual(DiagramColour.ColorOf(dark, LayoutColors.Black), DiagramColour.ColorOf(light, LayoutColors.Black),
                            "a retheme retunes a C4 diagram rather than leaving one region stubbornly cornflower blue");
@@ -203,7 +203,7 @@ public class C4BuilderTests : MermaidBuilderContract
     [CoversNode("c4-elements")]
     public void WhatIsWrittenWinsOverTheGrading_AndTheInkIsChosenToReadOnIt()
     {
-        var ink = C4Grading.Of(WpfHandles.Medium, WpfStyles.Dark);
+        var ink = C4Grading.Of(AvaloniaHandles.Medium, AvaloniaStyles.Dark);
 
         var (fill, stroke, text) = ink.Card((int)C4Level.Container, "#969", "#333", "#fff");
         Assert.AreEqual(LayoutColor.Of(0x99, 0x66, 0x99), DiagramColour.ColorOf(fill, LayoutColors.Black));
@@ -211,9 +211,9 @@ public class C4BuilderTests : MermaidBuilderContract
         Assert.AreEqual(LayoutColors.White, DiagramColour.ColorOf(text, LayoutColors.Black));
 
         // On both palettes, because the trap is a theme whose text brush matches the fill's own darkness.
-        foreach (var palette in new[] { WpfStyles.Dark, WpfStyles.Light })
+        foreach (var palette in new[] { AvaloniaStyles.Dark, AvaloniaStyles.Light })
         {
-            var on = C4Grading.Of(WpfHandles.Medium, palette);
+            var on = C4Grading.Of(AvaloniaHandles.Medium, palette);
 
             var onWhite = DiagramColour.Luminance(DiagramColour.ColorOf(on.Card(0, "#ffffff", null, null).Ink, LayoutColors.Red));
             Assert.IsTrue(onWhite < 100, $"a white card takes dark ink (luminance {onWhite})");
@@ -233,14 +233,14 @@ public class C4BuilderTests : MermaidBuilderContract
     public void ThemeTokensWinOverTheDerivedGrading()
     {
         var pinned = LayoutColor.Of(0x43, 0x8D, 0xD5);
-        var dark = WpfStyles.Dark;
+        var dark = AvaloniaStyles.Dark;
         var palette = dark with
         {
         C4Person = null, C4System = null, C4Component = null, C4DeploymentNode = null, C4External = null, C4Boundary = null,
-        C4Container = WpfHandles.Medium.Ink(pinned),
+        C4Container = AvaloniaHandles.Medium.Ink(pinned),
         };
 
-        var ink = C4Grading.Of(WpfHandles.Medium, palette);
+        var ink = C4Grading.Of(AvaloniaHandles.Medium, palette);
 
         Assert.AreEqual(pinned, DiagramColour.ColorOf(ink.Band((int)C4Level.Container), LayoutColors.Black));
         Assert.AreNotEqual(pinned, DiagramColour.ColorOf(ink.Band((int)C4Level.Component), LayoutColors.Black),
@@ -251,7 +251,7 @@ public class C4BuilderTests : MermaidBuilderContract
     [CoversNode("c4-elements")]
     public void SomebodyElsesIsTheOneMutedColourWhateverLevelItSitsAt() => UiThread.Run(() =>
     {
-        var ink = C4Grading.Of(WpfHandles.Medium, WpfStyles.Dark);
+        var ink = C4Grading.Of(AvaloniaHandles.Medium, AvaloniaStyles.Dark);
         var muted = DiagramColour.ColorOf(ink.Band(C4Elements.External), LayoutColors.Black);
 
         foreach (var level in new[] { C4Level.Person, C4Level.System, C4Level.Container, C4Level.Component })

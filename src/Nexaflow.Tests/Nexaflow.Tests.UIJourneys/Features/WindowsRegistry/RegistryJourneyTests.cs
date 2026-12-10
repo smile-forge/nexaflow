@@ -10,8 +10,7 @@ namespace Nexaflow.Tests.Features.WindowsRegistry.UI;
 
 /// <summary>
 /// One-pass UI journey for the Windows Registry browser/editor (PageKind "WindowsRegistry", root <c>RegistryView</c>),
-/// opened straight to its tab with <c>--openTab WindowsRegistry</c>. Its views are Avalonia's, so it is driven against
-/// the Avalonia app (<c>NEXAFLOW_TEST_JOURNEY_APP=Shell</c>).
+/// opened straight to its tab with <c>--openTab WindowsRegistry</c>.
 /// <para>
 /// Nothing here writes to the registry. The hive selector, the key tree and the value list are exercised; Export and
 /// Import are present-checked but never pressed (both raise a file picker, and Import writes the .reg it is given). Each

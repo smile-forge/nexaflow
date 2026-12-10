@@ -1,7 +1,7 @@
 using System;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
-using Nexaflow.Visuals.Icons;
+using Nexaflow.Visuals.Avalonia.Icons;
 using Nexaflow.Markdown.Typesetting.Tex;
 using Nexaflow.Markdown.Typesetting.Tex.Exceptions;
 using Nexaflow.Markdown.Typesetting.Tex.Rendering.Transformations;
@@ -31,9 +31,9 @@ public class TexFontTests
     /// <summary>The maths faces as TeX's own reading takes them, opened where every face the app ships is.</summary>
     private sealed class ShippedFaces : IFontProvider
     {
-        public IFontTypeface ReadFontFile(string fontFileName) => new Opened(WpfFonts.Instance.Glyphs(fontFileName));
+        public IFontTypeface ReadFontFile(string fontFileName) => new Opened(AvaloniaFonts.Instance.Glyphs(fontFileName));
 
-        private sealed record Opened(System.Windows.Media.GlyphTypeface Glyphs) : IFontTypeface;
+        private sealed record Opened(Avalonia.Media.GlyphTypeface Glyphs) : IFontTypeface;
     }
 
     [TestMethod]
@@ -73,8 +73,8 @@ public class TexFontTests
     [CoversNode("latex-fonts-read-once")]
     public void EveryFormulaDrawsFromTheFacesReadOnce_AtItsOwnSize() => UiThread.Run(() =>
     {
-        var small = TexFonts.Of(WpfHandles.Medium, "Arial").Environment(TexStyle.Display, 10.0).MathFont;
-        var large = TexFonts.Of(WpfHandles.Medium, "Arial").Environment(TexStyle.Display, 30.0).MathFont;
+        var small = TexFonts.Of(AvaloniaHandles.Medium, "Arial").Environment(TexStyle.Display, 10.0).MathFont;
+        var large = TexFonts.Of(AvaloniaHandles.Medium, "Arial").Environment(TexStyle.Display, 30.0).MathFont;
 
         Assert.AreSame(small.GetCharInfo('x', "text", TexStyle.Text).Value.Font, large.GetCharInfo('x', "text", TexStyle.Text).Value.Font,
                        "the second formula opened the faces again");

@@ -1,15 +1,15 @@
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Aztec;
 using Nexaflow.Markdown.Matrix.Aztec.Stages;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -35,7 +35,7 @@ public class AztecBuilderTests
 
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void AnAztecFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
+    public void AnAztecFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => VisualsSession.OnUi(() =>
     {
         var element = new ShownEngine("type: text\ntext: hello", "aztec");
 
@@ -108,7 +108,7 @@ public class AztecBuilderTests
 
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void ACompactSymbolIsItsBullseye_ItsModeMessage_AndItsData() => UiThread.Run(() =>
+    public void ACompactSymbolIsItsBullseye_ItsModeMessage_AndItsData() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: text\ntext: hello\nformat: compact\ncellSize: 1\nmargin: 0");
 
@@ -124,7 +124,7 @@ public class AztecBuilderTests
 
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void AFullRangeSymbolCarriesItsReferenceGrid() => UiThread.Run(() =>
+    public void AFullRangeSymbolCarriesItsReferenceGrid() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: text\ntext: hello\nformat: full\ncellSize: 1\nmargin: 0");
 
@@ -135,14 +135,14 @@ public class AztecBuilderTests
     /// <summary>The picture reads back, off the pixels, as the symbol the encoder built.</summary>
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void ThePictureReadsBack() => UiThread.Run(() =>
+    public void ThePictureReadsBack() => VisualsSession.OnUi(() =>
     {
         const string source = "type: text\ntext: An Aztec Code\ncellSize: 4\nmargin: 2";
 
         var block = Read(source);
         Assert.IsTrue(AztecEncoder.TryEncode(block.Payload, block.Options, out var symbol, out string? error), error);
 
-        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("aztec", source, WpfStyles.Light),
+        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("aztec", source, AvaloniaStyles.Light),
                                            symbol!.Size, symbol.Size, block.Settings);
 
         for (int y = 0; y < symbol.Size; y++)
@@ -155,7 +155,7 @@ public class AztecBuilderTests
     [TestMethod]
     [CoversNode("aztec-render")]
     [CoversNode("aztec-block-syntax")]
-    public void ABadBlock_IsShownAsWritten_WithTheReason() => UiThread.Run(() =>
+    public void ABadBlock_IsShownAsWritten_WithTheReason() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: text");
 
@@ -166,7 +166,7 @@ public class AztecBuilderTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
-    private static Laid Build(string source) => Laying.Lay("aztec", source, style: WpfStyles.Light);
+    private static Laid Build(string source) => Laying.Lay("aztec", source, style: AvaloniaStyles.Light);
 
     private static AztecBlock Read(string source)
     {

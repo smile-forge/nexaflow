@@ -1,6 +1,6 @@
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Tests.Fixtures;
 
@@ -19,7 +19,7 @@ public class PdfInkTests
     public void APagesContent_IsWhatIsNotThePapersColour_ABackgroundFilledWithThatColourNotCounted()
     {
         // A cream page, as a generated document fills its background, with a block of dark text on it.
-        var ink = PdfInk.Of(Page(100, 200, Color.FromRgb(250, 244, 226), Colors.Black, new Int32Rect(20, 30, 40, 60)));
+        var ink = PdfInk.Of(Page(100, 200, Color.FromRgb(250, 244, 226), Colors.Black, new PixelRect(20, 30, 40, 60)));
 
         var extent = ink.Extent()!.Value;
 
@@ -44,8 +44,8 @@ public class PdfInkTests
     {
         // A page cut from a sheet keeps the ends of the marks it was cut by: hairlines running in from its edges.
         var cut = PdfInk.Of(Page(200, 400, Colors.White, Colors.Black,
-            new Int32Rect(40, 60, 120, 200), new Int32Rect(199, 0, 1, 20), new Int32Rect(0, 399, 25, 1)));
-        var bleeding = PdfInk.Of(Page(200, 400, Colors.White, Colors.Black, new Int32Rect(40, 60, 120, 200), new Int32Rect(0, 0, 200, 40)));
+            new PixelRect(40, 60, 120, 200), new PixelRect(199, 0, 1, 20), new PixelRect(0, 399, 25, 1)));
+        var bleeding = PdfInk.Of(Page(200, 400, Colors.White, Colors.Black, new PixelRect(40, 60, 120, 200), new PixelRect(0, 0, 200, 40)));
 
         var content = cut.Extent()!.Value;
         Assert.AreEqual(0.20, content.X, 1e-9, "the marks are left out");
@@ -87,10 +87,10 @@ public class PdfInkTests
     }
 
     /// <summary>A block given as its columns and rows, ends excluded.</summary>
-    private static Int32Rect Block(int left, int right, int top, int bottom) => new(left, top, right - left, bottom - top);
+    private static PixelRect Block(int left, int right, int top, int bottom) => new(left, top, right - left, bottom - top);
 
     /// <summary>A picture of a page <paramref name="paper"/> coloured, with each of <paramref name="blocks"/> filled <paramref name="ink"/>.</summary>
-    private static Avalonia.Media.Imaging.Bitmap Page(int width, int height, Color paper, Color ink, params Int32Rect[] blocks)
+    private static Avalonia.Media.Imaging.Bitmap Page(int width, int height, Color paper, Color ink, params PixelRect[] blocks)
     {
         var pixels = new byte[width * height * 4];
         for (var y = 0; y < height; y++)

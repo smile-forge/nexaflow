@@ -2,7 +2,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 

@@ -558,37 +558,29 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         return VirtualRead = LoadFromIndexAsync(requestedIndex, _loadCts?.Token ?? CancellationToken.None);
     }
 
-    // Reads the batch that holds top-level item requestedIndex, from the nearest place in the file known to start an item.
+    // Reads the batch that holds top-level item requestedIndex, from the nearest place in the file known to start an item — off the UI
+    // thread — and takes it in on the UI thread (TakeIn): the rows it changes are the list the view is reading, and the next read waits
+    // until this one has been taken in.
     private async Task LoadFromIndexAsync(int requestedIndex, CancellationToken ct)
     {
         _loadInProgress = true;
-        var loadSucceeded = false;
-        long offset = 0;
+
+        // The index that goes with the offset read from, not the one asked for: Nearest gives the start of an item at or before
+        // requestedIndex, and the batch read from there starts at that item, so that is where it is taken in.
+        var (actualIdx, offset) = _offsets.Nearest(requestedIndex);
+        if (_offsets.HasFailed(offset))
+        {
+            _loadInProgress = false;
+            return;
+        }
+
+        List<(string? key, JsonNode? node)>? batch = null;
+        long nextOffset = 0;
+        Exception? failed = null;
         try
         {
-            var isArray = Root is JsonArrayNodeModel;
-
-            // CRITICAL: use the index that corresponds to the actual offset we'll
-            // read from, not the requested index. Nearest returns (actualIdx, offset)
-            // where actualIdx <= requestedIndex; parsing yields items starting at
-            // actualIdx, so that's where they must be absorbed.
-            int actualIdx;
-            (actualIdx, offset) = _offsets.Nearest(requestedIndex);
-
-            if (_offsets.HasFailed(offset)) return;
-
-            var (batch, nextOffset) = await _document.Loader.LoadVirtualChunkAsync(
-                FilePath, offset, _document.FileSize, isArray, ct);
-            // Called off — the page closed, or a reload replaced the tree this batch belonged to — so it is no one's to take in.
-            if (ct.IsCancellationRequested) return;
-            if (batch.Count == 0)
-            {
-                RecordFailure(offset);
-                return;
-            }
-
-            AbsorbBatch(actualIdx, batch, nextOffset);
-            loadSucceeded = true;
+            (batch, nextOffset) = await _document.Loader.LoadVirtualChunkAsync(FilePath, offset, _document.FileSize, Root is JsonArrayNodeModel, ct)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -596,13 +588,43 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         }
         catch (Exception ex)
         {
-            RecordFailure(offset, ex);
+            failed = ex;
         }
-        finally
+
+        await _shellServices.RunOnUiAsync(() => TakeIn(actualIdx, offset, batch, nextOffset, failed, ct));
+    }
+
+    /// <summary>
+    /// What a read brought, taken in on the UI thread: the batch held and its rows put in their places, or the place it was read from
+    /// marked as one that cannot be read; then the next read, if the view still wants one. Nothing, where the read was called off — the
+    /// page closed, or a reload replaced the tree it belonged to.
+    /// </summary>
+    private void TakeIn(int startIndex, long offset, List<(string? key, JsonNode? node)>? batch, long nextOffset, Exception? failed, CancellationToken ct)
+    {
+        _loadInProgress = false;
+        if (ct.IsCancellationRequested || _disposed) return;
+
+        if (failed is not null)
         {
-            _loadInProgress = false;
-            if (loadSucceeded && !_disposed) ScheduleNextLoadIfNeeded();
+            RecordFailure(offset, failed);
+            return;
         }
+        if (batch is not { Count: > 0 })
+        {
+            RecordFailure(offset);
+            return;
+        }
+
+        try
+        {
+            AbsorbBatch(startIndex, batch, nextOffset);
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(offset, ex);
+            return;
+        }
+        ScheduleNextLoadIfNeeded();
     }
 
     private void RecordFailure(long offset, Exception? ex = null)

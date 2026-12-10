@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Scores;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
@@ -32,11 +32,11 @@ public class MusicSampleDocTests
     [TestMethod]
     [CoversNode("ly-core")]
     public void EveryLilyPondSampleBlock_Engraves() => UiThread.Run(() =>
-        AssertDoc("music-lilypond.md", ly => Laying.Engraved("lilypond", ly, 900, WpfStyles.Light)));
+        AssertDoc("music-lilypond.md", ly => Laying.Engraved("lilypond", ly, 900, AvaloniaStyles.Light)));
 
     [TestMethod]
     public void EveryAbcSampleBlock_Engraves() => UiThread.Run(() =>
-        AssertDoc("music-abc.md", abc => Laying.Engraved("abc", abc, 900, WpfStyles.Light)));
+        AssertDoc("music-abc.md", abc => Laying.Engraved("abc", abc, 900, AvaloniaStyles.Light)));
 
     private static void AssertDoc(string file, Func<string, Laid> build)
     {

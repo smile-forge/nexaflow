@@ -78,7 +78,7 @@ host's own decode loop over llama.cpp's C API and its multimodal library.
 llama.cpp's arithmetic depends on how a prompt was split into reads, so a context appended in pieces and the same
 context read whole agree in what they say next, not always in its wording.
 
-onnxruntime-genai defects hit along the way, each a reason to keep native inference out of the WPF process: an
+onnxruntime-genai defects hit along the way, each a reason to keep native inference out of the app's process: an
 access violation when the embedding model runs on CPU and the decoder on CUDA; DirectML failing on quantized
 gathers; two images in one prompt failing; CUDA graph capture producing garbage on this export; a process that hung
 at exit, unkillable, when it had not held an `OgaHandle` for its lifetime.
@@ -216,7 +216,7 @@ not Foundry's.
 
 ```mermaid
 flowchart LR
-    subgraph app [Nexaflow - WPF]
+    subgraph app [Nexaflow]
         router[Capability router]
         agent[AIService agent loop]
         voice[Voice session]
@@ -254,7 +254,7 @@ the SDK alone — `Nexaflow.AiHost.Sample` is the shortest one, and `StandaloneS
 else of Nexaflow's and runs the sample against a real model. Every reason is something the test beds hit:
 
 - **A native crash takes its process down.** Two access violations in onnxruntime-genai during testing; in the
-  host that is a restart and a retried request, in the WPF process it is the whole app.
+  host that is a restart and a retried request, in the app's process it is the whole app.
 - **VRAM only fully returns when a process exits.** The host can be recycled to reclaim what disposed models leave
   behind.
 - **Native stacks cannot be mixed.** Two CUDA stacks in one process loaded clashing cuDNN; sherpa-onnx and Windows ML

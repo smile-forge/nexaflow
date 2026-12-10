@@ -1,15 +1,17 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.EventModeling;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.EventModeling;
 
@@ -39,7 +41,7 @@ public class EventModelingEditingTests
     private static string Written(DocumentBlock model) => model.Source[model.Start..model.End].TrimEnd('\n');
 
     [TestMethod]
-    public void TypingInAFramesNameChangesTheName() => UiThread.Run(() =>
+    public void TypingInAFramesNameChangesTheName() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             Assert.IsFalse(model.IsReadOnly, "an event model's names are written in");
@@ -52,7 +54,7 @@ public class EventModelingEditingTests
         }));
 
     [TestMethod]
-    public void WhatANameCannotHoldIsLeftOut() => UiThread.Run(() =>
+    public void WhatANameCannotHoldIsLeftOut() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             PressPast(model, "AddItem");
@@ -62,7 +64,7 @@ public class EventModelingEditingTests
         }));
 
     [TestMethod]
-    public void EnterOnAFrameStartsTheNextUnderIt_OfTheTypeThatUsuallyFollows_AndItsNameIsTyped() => UiThread.Run(() =>
+    public void EnterOnAFrameStartsTheNextUnderIt_OfTheTypeThatUsuallyFollows_AndItsNameIsTyped() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             PressPast(model, "CartUI");
@@ -77,7 +79,7 @@ public class EventModelingEditingTests
         }));
 
     [TestMethod]
-    public void TheNextFrameKeepsTheIndentationTheNumbersWidthAndTheLongWords() => UiThread.Run(() =>
+    public void TheNextFrameKeepsTheIndentationTheNumbersWidthAndTheLongWords() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             PressPast(model, "Placed");
@@ -87,7 +89,7 @@ public class EventModelingEditingTests
         }, "  timeframe 007 event Placed"));
 
     [TestMethod]
-    public void BackspaceInTheNewFramesEmptyNameTakesItBack() => UiThread.Run(() =>
+    public void BackspaceInTheNewFramesEmptyNameTakesItBack() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             PressPast(model, "AddItem");
@@ -98,7 +100,7 @@ public class EventModelingEditingTests
         }));
 
     [TestMethod]
-    public void ARightClickOnAFrameOffersItsTypeAndWhetherItIsAResetFrame_TheCurrentOnesChosen() => UiThread.Run(() =>
+    public void ARightClickOnAFrameOffersItsTypeAndWhetherItIsAResetFrame_TheCurrentOnesChosen() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             var ribbon = Ribbon(editor, Frame(model, "AddItem"));
@@ -112,7 +114,7 @@ public class EventModelingEditingTests
         }));
 
     [TestMethod]
-    public void ChoosingATypeWritesItsWord_SpelledAsTheWordItReplaces() => UiThread.Run(() =>
+    public void ChoosingATypeWritesItsWord_SpelledAsTheWordItReplaces() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             Click(Ribbon(editor, Frame(model, "AddItem")), "eventmodeling.type.rmo");
@@ -123,7 +125,7 @@ public class EventModelingEditingTests
         }, Model + "\ntimeframe 03 event Placed"));
 
     [TestMethod]
-    public void ChoosingAResetFrameWritesItsWord() => UiThread.Run(() =>
+    public void ChoosingAResetFrameWritesItsWord() => VisualsSession.OnUi(() =>
         InADocument((editor, model) =>
         {
             Click(Ribbon(editor, Frame(model, "ItemAdded")), "eventmodeling.frame.rf");
@@ -164,7 +166,7 @@ public class EventModelingEditingTests
     /// <summary>The ribbon a right-click inside <paramref name="frame"/>, clear of its words, opens.</summary>
     private static DiagramRibbon Ribbon(ShownEngine editor, LayoutPiece frame)
     {
-        var box = frame.Bounds.ToWpf();
+        var box = frame.Bounds.ToAvalonia();
         var ribbon = editor.BuildRibbon(new Point(box.X + 3, box.Bottom - 3)) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
@@ -172,17 +174,10 @@ public class EventModelingEditingTests
 
     private static void Click(DiagramRibbon ribbon, string named)
     {
-        var button = Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var button = Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
-    private static System.Collections.Generic.IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 }

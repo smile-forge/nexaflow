@@ -1,21 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Nexaflow.Visuals.Common for Avalonia: the shared controls, behaviours, converters and theming every Avalonia view draws
-    with. What they show and decide is the same toolkit-free vocabulary the WPF library speaks (Nexaflow.Interaction's drags,
-    pastes and modifiers; Nexaflow.Localization's words); only the drawing and the input are Avalonia's. Its words are
-    Visuals.Common's own table: the two are one area, and every table ships in the one language pack.
+    The shared controls, behaviours, converters and theming every view draws with. What they show and decide is the toolkit-free
+    vocabulary below them (Nexaflow.Interaction's drags, pastes and modifiers; Nexaflow.Localization's words); only the drawing and
+    the input are Avalonia's. Its words are the Common area's table, shipped in the language pack.
   -->
   <PropertyGroup>
-    <!-- Windows, as the WPF library is: a drop's file contents and the screen eyedropper are asked of Windows itself. -->
+    <!-- Windows: a drop's file contents and the screen eyedropper are asked of Windows itself. -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <!-- The WPF project this one replaces: the localization guard reads it as this project's twin, which may keep a copy of its words. -->
-    <WpfTwin>Nexaflow.Visuals.Common</WpfTwin>
+
   </PropertyGroup>
 
   <ItemGroup>
@@ -32,6 +30,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Visuals" />
   </ItemGroup>
 
 </Project>

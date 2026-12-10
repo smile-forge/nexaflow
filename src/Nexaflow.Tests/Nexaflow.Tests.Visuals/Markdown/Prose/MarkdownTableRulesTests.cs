@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -25,7 +25,7 @@ public class MarkdownTableRulesTests
     [TestMethod]
     public void ATableIsRuledOverAndUnderEveryRowAndBesideEveryColumn()
     {
-        var (across, down, table) = Rules(Laying.Lay(null, "| a | b |\n|---|---|\n| c | d |\n", 480, WpfStyles.Dark));
+        var (across, down, table) = Rules(Laying.Lay(null, "| a | b |\n|---|---|\n| c | d |\n", 480, AvaloniaStyles.Dark));
 
         var levels = across.GroupBy(rule => Math.Round(rule.Y, 1)).ToList();
         var edges = down.GroupBy(rule => Math.Round(rule.X, 1)).ToList();

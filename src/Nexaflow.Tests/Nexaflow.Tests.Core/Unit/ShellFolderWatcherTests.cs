@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows.Threading;
-using Nexaflow.Core.Services;
+
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 
@@ -35,29 +35,29 @@ public class ShellFolderWatcherTests
 
     /// <summary>The shell names the entry, or — when it has coalesced several notifications — says the whole folder changed.</summary>
     [TestMethod]
-    public void AFileMadeInTheFolder_IsTold() => UiThread.Run(() =>
+    public void AFileMadeInTheFolder_IsTold() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(new WpfUiThread(Dispatcher.CurrentDispatcher));
+        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
         var told = new List<FolderChange>();
         using var watch = watcher.Watch(_folder, told.Add);
-        Armed(told);
+        await Armed(told);
 
         var made = Path.Combine(_folder, "made.txt");
         File.WriteAllText(made, "hello");
-        PumpUntil(() => told.Any(change => change.Touches(made)));
+        await Told(() => told.Any(change => change.Touches(made)));
     });
 
     [TestMethod]
-    public void ABurstOfChanges_IsToldOnce() => UiThread.Run(() =>
+    public void ABurstOfChanges_IsToldOnce() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(new WpfUiThread(Dispatcher.CurrentDispatcher));
+        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
         var told = new List<FolderChange>();
         using var watch = watcher.Watch(_folder, told.Add);
-        Armed(told);
+        await Armed(told);
 
         for (int i = 0; i < 5; i++) File.WriteAllText(Path.Combine(_folder, $"file{i}.txt"), "x");
-        PumpUntil(() => told.Count > 0);
-        PumpFor(TimeSpan.FromMilliseconds(600));
+        await Told(() => told.Count > 0);
+        await Task.Delay(600);
 
         string seen = string.Join(" | ", told.Select(c => (c.Whole ? "whole; " : "") + string.Join(", ", c.Items)));
         Assert.AreEqual(1, told.Count, "five files made at once are one change: " + seen);
@@ -65,50 +65,50 @@ public class ShellFolderWatcherTests
     });
 
     [TestMethod]
-    public void AWatchLetGo_IsToldNothingMore() => UiThread.Run(() =>
+    public void AWatchLetGo_IsToldNothingMore() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(new WpfUiThread(Dispatcher.CurrentDispatcher));
+        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
         var told = new List<FolderChange>();
         var watch = watcher.Watch(_folder, told.Add);
-        Armed(told);
+        await Armed(told);
         watch.Dispose();
 
         File.WriteAllText(Path.Combine(_folder, "late.txt"), "x");
-        PumpFor(TimeSpan.FromMilliseconds(800));
+        await Task.Delay(800);
 
         Assert.AreEqual(0, told.Count);
     });
 
     [TestMethod]
-    public void TwoWatchesOnOneFolder_AreBothTold() => UiThread.Run(() =>
+    public void TwoWatchesOnOneFolder_AreBothTold() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(new WpfUiThread(Dispatcher.CurrentDispatcher));
+        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
         var first = new List<FolderChange>();
         var second = new List<FolderChange>();
         using var one = watcher.Watch(_folder, first.Add);
         using var two = watcher.Watch(_folder, second.Add);
-        Armed(first);
+        await Armed(first);
         second.Clear();
 
         File.WriteAllText(Path.Combine(_folder, "shared.txt"), "x");
-        PumpUntil(() => first.Count > 0 && second.Count > 0);
+        await Told(() => first.Count > 0 && second.Count > 0);
     });
 
     /// <summary>A watched folder taken away is itself the change: its view reads it again, and finds it gone.</summary>
     [TestMethod]
-    public void TheWatchedFolderDeleted_IsToldWhole() => UiThread.Run(() =>
+    public void TheWatchedFolderDeleted_IsToldWhole() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(new WpfUiThread(Dispatcher.CurrentDispatcher));
+        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
         var told = new List<FolderChange>();
         using var watch = watcher.Watch(_folder, told.Add);
-        Armed(told);
+        await Armed(told);
         foreach (var file in Directory.GetFiles(_folder)) File.Delete(file);
-        PumpUntil(() => told.Count > 0);
-        PumpFor(TimeSpan.FromMilliseconds(500));
+        await Told(() => told.Count > 0);
+        await Task.Delay(500);
         told.Clear();
 
         Directory.Delete(_folder);
-        PumpUntil(() => told.Any(change => change.Whole));
+        await Told(() => told.Any(change => change.Whole));
     });
 
     /// <summary>
@@ -116,33 +116,18 @@ public class ShellFolderWatcherTests
     /// then goes unheard (the folder's own listing is what covers that moment in the app). Writes a marker until one is told,
     /// then lets that settle and forgets it.
     /// </summary>
-    private void Armed(List<FolderChange> told)
+    private async Task Armed(List<FolderChange> told)
     {
         for (int i = 0; i < 50 && told.Count == 0; i++)
         {
             File.WriteAllText(Path.Combine(_folder, $"arm{i}.txt"), "x");
-            PumpFor(TimeSpan.FromMilliseconds(100));
+            await Task.Delay(100);
         }
-        PumpFor(TimeSpan.FromMilliseconds(500));
+        await Task.Delay(500);
         Assert.IsTrue(told.Count > 0, "the shell never started listening");
         told.Clear();
     }
 
-    private static void PumpUntil(Func<bool> done)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        var frame = new DispatcherFrame();
-        var check = new DispatcherTimer(TimeSpan.FromMilliseconds(10), DispatcherPriority.Background,
-                                        (_, _) => { if (done() || DateTime.UtcNow > deadline) frame.Continue = false; },
-                                        Dispatcher.CurrentDispatcher);
-        try { if (!done()) Dispatcher.PushFrame(frame); }
-        finally { check.Stop(); }
-        Assert.IsTrue(done(), "the shell's notification did not arrive");
-    }
-
-    private static void PumpFor(TimeSpan time)
-    {
-        var until = DateTime.UtcNow + time;
-        PumpUntil(() => DateTime.UtcNow >= until);
-    }
+    /// <summary>Waits, the UI thread turning, until the shell's notification has done what <paramref name="done"/> asks.</summary>
+    private static Task Told(Func<bool> done) => UiTurns.Until(done, "the shell's notification arrived", seconds: 10);
 }

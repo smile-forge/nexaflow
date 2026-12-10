@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.EventModeling;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Markdown.Mermaid;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.EventModeling;
 
@@ -111,8 +111,8 @@ public class EventModelingBuilderTests : MermaidBuilderContract
         var specification = Pieces(laid, EventModelingPiece.Specification).Single();
 
         Assert.IsTrue(note.Bounds.Y >= frames.Max(frame => frame.Bounds.Bottom), "under every frame");
-        Assert.AreEqual(Middle(frames[1].Bounds.ToWpf()).X, Middle(note.Bounds.ToWpf()).X, frames[1].Bounds.Width, "under frame 02");
-        Assert.AreEqual(Middle(frames[2].Bounds.ToWpf()).X, Middle(specification.Bounds.ToWpf()).X, frames[2].Bounds.Width, "under frame 03");
+        Assert.AreEqual(Middle(frames[1].Bounds.ToAvalonia()).X, Middle(note.Bounds.ToAvalonia()).X, frames[1].Bounds.Width, "under frame 02");
+        Assert.AreEqual(Middle(frames[2].Bounds.ToAvalonia()).X, Middle(specification.Bounds.ToAvalonia()).X, frames[2].Bounds.Width, "under frame 03");
 
         CollectionAssert.AreEqual(
             new[] { Str.Get("Text.EventModeling.Given"), Str.Get("Text.EventModeling.Then") },

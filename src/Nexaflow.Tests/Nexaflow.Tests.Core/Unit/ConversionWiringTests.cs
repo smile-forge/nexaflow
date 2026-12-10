@@ -3,7 +3,7 @@ using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Conversion;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
-using static Nexaflow.Tests.Core.Unit.UiTurns;
+using static Nexaflow.Tests.Core.UiTurns;
 
 namespace Nexaflow.Tests.Core.Unit;
 

@@ -43,27 +43,18 @@ public class FeatureTouchPointTests
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// A feature ships with the one app whose views it carries: Nexaflow.Core for WPF views, Nexaflow.Shell for Avalonia ones. A
-    /// ProjectReference is what lands its DLL beside that app's exe, where the catalog finds it — without one the feature silently
-    /// never loads; with both, one app would load a feature it has no view for.
+    /// A feature ships with the app: a ProjectReference from Nexaflow.Shell is what lands its DLL beside the exe, where the catalog
+    /// finds it — without one the feature silently never loads.
     /// </summary>
     [TestMethod]
-    public void Every_feature_project_ships_with_exactly_one_app()
+    public void Every_feature_project_ships_with_the_app()
     {
-        var core  = ReferencedFeatures(Path.Combine(Root, "src", "Nexaflow.Core", "Nexaflow.Core.csproj"));
-        var shell = ReferencedFeatures(Path.Combine(Root, "src", "Nexaflow.Shell", "Nexaflow.Shell.csproj"));
-
-        var missing = FeatureProjectDirs().Where(d => !core.Contains(d) && !shell.Contains(d)).ToList();
-        // The contracts are not a feature: every app compiles against them, so both name them.
-        var both    = core.Intersect(shell, StringComparer.OrdinalIgnoreCase)
-                          .Where(d => !string.Equals(d, "Nexaflow.Features.Common", StringComparison.OrdinalIgnoreCase))
-                          .ToList();
+        var shipped = ReferencedFeatures(Path.Combine(Root, "src", "Nexaflow.Shell", "Nexaflow.Shell.csproj"));
+        var missing = FeatureProjectDirs().Where(d => !shipped.Contains(d)).ToList();
 
         Assert.AreEqual(0, missing.Count,
-            "Feature DLLs ship (and are discovered) only through a ProjectReference from Nexaflow.Core.csproj (WPF views) or " +
-            $"Nexaflow.Shell.csproj (Avalonia views) — without one the feature silently never loads. Missing: {string.Join(", ", missing)}");
-        Assert.AreEqual(0, both.Count,
-            $"A feature ships with the one app whose views it carries, never both. In both: {string.Join(", ", both)}");
+            "Feature DLLs ship (and are discovered) only through a ProjectReference from Nexaflow.Shell.csproj — without one the " +
+            $"feature silently never loads. Missing: {string.Join(", ", missing)}");
     }
 
     [TestMethod]

@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 
-using System.Windows.Threading;
+using Avalonia.Threading;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
@@ -14,8 +15,8 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -48,8 +49,8 @@ internal sealed class ShownEngine
     public ShownEngine(EditedDocument document, string? language = null, LayoutStyle? style = null, ILayoutActions? host = null, bool readOnly = false,
                        double room = 600, IDataContext? data = null, Size? view = null, bool wraps = false)
     {
-        Engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher)) { PaperStyle = WpfStyles.Light };
-        Engine.Show(new ShownAs(style ?? WpfStyles.Dark)
+        Engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ThreadTurns.ForThisThread()) { PaperStyle = AvaloniaStyles.Light };
+        Engine.Show(new ShownAs(style ?? AvaloniaStyles.Dark)
         {
             Language = language,
             IsReadOnly = readOnly,
@@ -285,7 +286,7 @@ internal sealed class ShownEngine
     public bool Press(EditingKey key, HeldKeys held = HeldKeys.None) => Engine.Input(new ContentKey(key, held));
 
     /// <summary>A press at <paramref name="at"/> on the page, held with <paramref name="modifiers"/>. True where the content took it.</summary>
-    public bool BeginPointerSelect(Point at, ModifierKeys modifiers = ModifierKeys.None) => Engine.Input(new ContentPress(at.ToLayout(), 1, Held(modifiers)));
+    public bool BeginPointerSelect(Point at, KeyModifiers modifiers = KeyModifiers.None) => Engine.Input(new ContentPress(at.ToLayout(), 1, Held(modifiers)));
 
     /// <summary>The pointer moved to <paramref name="at"/> while pressed.</summary>
     public void ExtendPointerSelect(Point at) => Engine.Input(new ContentDrag(at.ToLayout()));
@@ -313,7 +314,7 @@ internal sealed class ShownEngine
     public ContentRibbon? Ribbon(Point at) => Engine.RibbonAt(at.ToLayout());
 
     /// <summary>The ribbon a right-click at <paramref name="at"/> opens, drawn as the control draws it — or null where nothing is offered there.</summary>
-    public FrameworkElement? BuildRibbon(Point at) => Ribbon(at) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
+    public Control? BuildRibbon(Point at) => Ribbon(at) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
 
     /// <summary>A right-click at <paramref name="at"/>: what it means there said to the engine, and its ribbon opened (<see cref="ContextRibbon"/>). False where nothing is offered.</summary>
     public bool ShowContextRibbon(Point at)
@@ -341,7 +342,7 @@ internal sealed class ShownEngine
     public void Redo() => Engine.Input(new ContentCommanded(ContentCommand.Redo));
 
     /// <summary>A key pressed with <paramref name="modifiers"/> held, as the control hands the engine a key.</summary>
-    public bool Pressed(Key key, ModifierKeys modifiers) => Engine.Input(new ContentKey(WpfInput.Editing(key), WpfInput.Held(modifiers)));
+    public bool Pressed(Key key, KeyModifiers modifiers) => Engine.Input(new ContentKey(AvaloniaInput.Editing(key), AvaloniaInput.Held(modifiers)));
 
     /// <summary>The keyboard given to the content with the caret in the first thing written in it — false where nothing is written to type into.</summary>
     public bool FocusFirstBlock()
@@ -350,8 +351,8 @@ internal sealed class ShownEngine
         return Engine.TakeFirstBlock();
     }
 
-    private static HeldKeys Held(ModifierKeys modifiers) =>
-        (modifiers.HasFlag(ModifierKeys.Shift) ? HeldKeys.Shift : HeldKeys.None)
-        | (modifiers.HasFlag(ModifierKeys.Control) ? HeldKeys.Control : HeldKeys.None)
-        | (modifiers.HasFlag(ModifierKeys.Alt) ? HeldKeys.Alt : HeldKeys.None);
+    private static HeldKeys Held(KeyModifiers modifiers) =>
+        (modifiers.HasFlag(KeyModifiers.Shift) ? HeldKeys.Shift : HeldKeys.None)
+        | (modifiers.HasFlag(KeyModifiers.Control) ? HeldKeys.Control : HeldKeys.None)
+        | (modifiers.HasFlag(KeyModifiers.Alt) ? HeldKeys.Alt : HeldKeys.None);
 }

@@ -4,8 +4,8 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -75,9 +75,9 @@ public class EngineShownTests
     {
         foreach (var perUnit in new[] { 1.0, 1.25, 1.5 })
         {
-            var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+            var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
             engine.EditedDocument = new EditedDocument(string.Join('\n', Enumerable.Range(1, 30).Select(line => $"line {line}")));
-            engine.Show(new ShownAs(WpfStyles.Dark with { DevicePixel = 1 / perUnit }) { Language = ContentLanguages.AsTyped });
+            engine.Show(new ShownAs(AvaloniaStyles.Dark with { DevicePixel = 1 / perUnit }) { Language = ContentLanguages.AsTyped });
             engine.Fit(400);
 
             var document = engine.State.Document;
@@ -176,9 +176,9 @@ public class EngineShownTests
 
     private static ContentEngine Laid(string text, string? language)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language });
         engine.Fit(400);
 
         return engine;

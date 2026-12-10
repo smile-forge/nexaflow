@@ -29,7 +29,7 @@ on Windows 10 or 11.
 git clone https://github.com/smile-forge/nexaflow.git
 cd nexaflow
 dotnet build Nexaflow.slnx
-dotnet run --project src/Nexaflow.Core/Nexaflow.Core.csproj
+dotnet run --project src/Nexaflow.Shell/Nexaflow.Shell.csproj
 ```
 
 ## Understanding the codebase

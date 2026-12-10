@@ -2,7 +2,7 @@ using System.IO;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Drafts;
+using Nexaflow.Visuals.Avalonia.Common.Drafts;
 
 namespace Nexaflow.Tests.Visuals.Controls;
 

@@ -1,11 +1,11 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
@@ -34,7 +34,7 @@ public class LayoutArenaTests
     /// </summary>
     private static LayoutTree Built()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.Open("page", new Span(0, 10));
         {
@@ -144,7 +144,7 @@ public class LayoutArenaTests
     [TestMethod]
     public void ARunIsWalkedOneStepAtATime()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         var notes = new System.Collections.Generic.List<int>();
 
         build.Open("page", new Span(0, 9));
@@ -180,7 +180,7 @@ public class LayoutArenaTests
 
     private static LayoutTree Shifted(LayoutVector by)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.Open("page", new Span(0, 10), new LayoutPoint(by.X, by.Y));
         {

@@ -4,7 +4,7 @@
   </Configurations>
   <!--
     Packaging-only solution: builds the WiX MSI + Burn bundle. The bundle references the setup, which
-    references Nexaflow.Core, which pulls in every feature/provider/shared project transitively — so
+    references Nexaflow.Shell, which pulls in every feature/provider/shared project transitively — so
     building this solution builds the whole app and wraps it. Kept separate from Nexaflow.slnx so a normal
     app/dev build never compiles the installer (and doesn't need the WiX SDK). Build with:
       dotnet build NexaflowSetup.slnx -c Release -p:Platform=x64

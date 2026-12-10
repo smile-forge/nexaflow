@@ -14,8 +14,7 @@ namespace Nexaflow.Tests.Features.Text.UI;
 /// ActionStrip button (not a default-mapping double-click), then exercises the toolbar — the
 /// line-number / word-wrap display toggles, the clipboard buttons, the monitoring toggle and the
 /// split-panel toggle — soft-asserting each so a single gap doesn't hide the rest. The editor is
-/// read-only, so the clipboard commands and toggles do not mutate the sample file. The page ships with
-/// the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// read-only, so the clipboard commands and toggles do not mutate the sample file.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>

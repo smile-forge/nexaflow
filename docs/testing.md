@@ -45,7 +45,7 @@ or explicitly declared `shouldnt`.
 
 ### Before declaring a leaf untestable, look for the pure seam
 
-The commonest reason a leaf "can't be tested" is that its *rule* is buried inside a WPF control alongside the
+The commonest reason a leaf "can't be tested" is that its *rule* is buried inside a control alongside the
 caret, the selection and the document rebuild — not that the rule is untestable. Lifting the rule out is
 usually a few lines and leaves the control thinner:
 
@@ -73,7 +73,7 @@ usually a few lines and leaves the control thinner:
 - **Resizing a rotated post-it** — the rule is that the corner you are *not* dragging stays put, which needs
   the drag projected onto the note's own axes: `PostItGeometry.Resize`, outside `PostItControl`. Unrotated
   resizing is arithmetic nobody gets wrong; the rotated case is what the tests are for.
-- **Fitting content into a viewport** — the DICOM stage cannot lean on WPF's `Stretch`, because the
+- **Fitting content into a viewport** — the DICOM stage cannot lean on an image control's `Stretch`, because the
   measurement overlay is drawn in *screen* space (so strokes stay one width at any zoom) and the view
   therefore owns the matrix; the SVG canvas cannot either, because it re-tessellates rather than scaling a
   bitmap. `Visuals.Viewport`'s `ViewportFit` holds fit, actual-size and cursor-anchored zoom for both. Its tests
@@ -108,7 +108,7 @@ live surface). Those get a control-level test in an off-screen window (`Markdown
 ### When a node genuinely can't be unit-tested
 
 **`tests=shouldnt` + a `note` saying why and who covers it.** Recurring cases:
-- **WPF `ApplicationCommands` forwarders** (cut/copy/paste, a right-click menu) — need a *focused* control;
+- **Clipboard command forwarders** (cut/copy/paste, a right-click menu) — need a *focused* control;
   no VM state to assert. Covered by the UI journey's presence check.
 - **Passive displays** with no distinct VM behaviour.
 - **Live-pipeline / STA-render tools** — WebView2 capture/scroll, `PngBitmapEncoder`/`RenderTargetBitmap`
@@ -164,7 +164,7 @@ working on:
 | Reference | Read it for |
 |-----------|-------------|
 | **Text Viewer** | the canonical shape: many toolbar controls, a state-gated group (`Edit_mode`), pop-over panels |
-| **Code** | a feature whose UI lives in a *shared* control (`Nexaflow.Visuals.Text.Editor`) — the panels/leaves are modelled on the Code tab even though the XAML is elsewhere |
+| **Code** | a feature whose UI lives in a *shared* control (`NexaTextSurface`, in `Nexaflow.Visuals.Avalonia.Text`) — the panels/leaves are modelled on the Code tab even though the XAML is elsewhere |
 | **Tabular** | the widest UI: five panels, a state node for the header context menu, and a Functionality subtree (detection/parsing) deeper than the UI one |
 | **Markdown** | the smallest UI over the largest shared control — and the worked example of *extracting a pure seam* so a leaf becomes unit-testable |
 | **Processes** | a feature spanning **two tabs** (the list and the per-process details page) under one UI node, plus a Functionality subtree for the sampling/reconciliation/tree-building behind the grid |
@@ -227,19 +227,19 @@ All under `src/Nexaflow.Tests/`:
 |---------|--------|--------|------------|
 | `Nexaflow.Tests.UIJourneys` | `net10.0-windows10.0.19041.0`, MSTest exe | **Every test that launches the app.** `Core\` for the shell, `Features\<Feature>\` for the rest | `Nexaflow.Tests.Fixtures` **and nothing else** — a journey knows the app as a running process, never as an assembly |
 | `Nexaflow.Tests.Sandbox` | `net10.0-windows` exe | Not a test project: [runs the journeys in Windows Sandbox](#running-journeys-in-windows-sandbox) and drives the app there | FlaUI + `Nexaflow.Tests.Fixtures` **and nothing else** — like the journeys, it knows the app as a running process |
-| `Nexaflow.Tests.Core` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell **only** — the WPF app (`Nexaflow.Core`) and the session, assistant and composition root it adapts: config/workspaces, the feature catalog and DI, shell services, the agent loop, the `?` search route, theming | `Nexaflow.Core` (and through it `Nexaflow.Host`, `.Session`, `.Assistant`), `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Shell` | `net10.0-windows10.0.19041.0`, MSTest exe | The Avalonia app (`Nexaflow.Shell`) on Avalonia's headless platform with its own application — Fluent, its styles, its themes — drawing with Skia: every theme shown live and holding every key the WPF themes define, every scene built and painted, the controls it restyles; its own controls (ribbon, tab strip, breadcrumb, ticker), view-models (the ribbon editor, overlays and prompts, panes and the help pane, Options and the AI grid, local models) and services (page views, timers, pickers, drops, binding errors, placement); the key translation and the lifetime. One session serves the assembly (`HeadlessShell`) | `Nexaflow.Shell`, `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Visuals` | `net10.0-windows`, MSTest exe | `Nexaflow.Visuals.*` — markdown/LaTeX/music rendering, the inline editor, the shared controls and layout, the WebView surface, and the editor-side highlighting | `Visuals.Common/.Text/.Web/.Viewport`, `Syntax`, `Search`, `IO.Common`, `Features.Common`, `Nexaflow.Tests.Fixtures` — **never Core** |
+| `Nexaflow.Tests.Core` | `net10.0-windows10.0.19041.0`, MSTest exe | The session, assistant and composition root the app runs over, on the app's own UI thread (`UiTurns`: the Shell's application on Avalonia's headless platform): config/workspaces, the feature catalog and DI, shell services, the agent loop, the `?` search route, help and language packs | `Nexaflow.Shell` (and through it `Nexaflow.Host`, `.Session`, `.Assistant`), `Nexaflow.Tests.Fixtures` |
+| `Nexaflow.Tests.Shell` | `net10.0-windows10.0.19041.0`, MSTest exe | The app (`Nexaflow.Shell`) on Avalonia's headless platform with its own application — Fluent, its styles, its themes — drawing with Skia: every theme shown live, every scene built and painted, the controls it restyles; its own controls (ribbon, tab strip, breadcrumb, ticker), view-models (the ribbon editor, overlays and prompts, panes and the help pane, Options and the AI grid, local models) and services (page views, timers, pickers, drops, binding errors, placement); the key translation and the lifetime. One session serves the assembly (`HeadlessShell`) | `Nexaflow.Shell`, `Nexaflow.Tests.Fixtures` |
+| `Nexaflow.Tests.Visuals` | `net10.0-windows`, MSTest exe | The content engine as the text surface shows it — markdown/LaTeX/music rendering, every language's builder and the layered layout, the inline editor, the medium and painter, and the editor-side highlighting — on Avalonia's headless platform with its own application (`VisualsSession`), drawing with Skia | `Visuals.Avalonia.Common/.Icons/.Text/.Automation`, `Syntax`, `Search`, `IO.Common`, `Features.Common`, `Nexaflow.Tests.Fixtures` — **never the app** |
 | `Nexaflow.Tests.Visuals.Avalonia` | `net10.0-windows`, MSTest exe | The `Nexaflow.Visuals.Avalonia.*` libraries on Avalonia's headless platform, drawing with Skia: Avalonia.Common's controls and behaviours, the pan/zoom surface and the toolkit-free geometry it draws with, the faces Avalonia.Icons ships, and Avalonia.Text — how its medium sets words, its painter, a surface's editing and text pattern, and the XPS pages it prints — and Avalonia.Terminal, the terminal surface: its keys, drawing, following, selection and text pattern. One session serves the assembly (`AvaloniaSession`) | `Visuals.Avalonia.Common/.Icons/.Text/.Terminal`, `Interaction`, `Icons`, `IO.Common`, `Localization`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Visuals.Avalonia.Automation` | `net10.0-windows`, MSTest exe | The UI Automation bridge for Avalonia windows, its providers asked through their COM vtables as UI Automation asks them | `Visuals.Avalonia.Automation`, `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.TextParity` | `net10.0-windows` exe | Not a test project: [the two text libraries side by side](#comparing-the-two-text-libraries-opt-in-by-hand) — every sample the editor shows laid and painted by `Visuals.Text` and `Visuals.Avalonia.Text` in one process | both text libraries, `Markdown`, `IO.Documents`, `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Components` | `net10.0-windows`, MSTest exe | The shared component leaves that are neither IO nor UI: `Nexaflow.Syntax` (tree-sitter, structural edit), `Nexaflow.Search` (query syntax/terms), `Elevation.Contracts`, `Nexaflow.Interaction` (drag payloads, drop staging), `Nexaflow.Media` (its codecs, and the sound and video Windows plays and makes), `Nexaflow.Terminal` (the VT screen, its colours, the display) | those + `IO.Common` + `Nexaflow.Tests.Fixtures` — **nothing else**, and no WPF |
-| `Nexaflow.Tests.Features` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell-adjacent features: AI chat, console, network discovery, OneDrive, Product/Projects, scratchpad, This PC, web — plus the folder viewlets (Git, Dotnet) and the generic search plumbing | those feature projects + `.Common` + `Nexaflow.Tests.Fixtures` — **never Core** |
+
+| `Nexaflow.Tests.Components` | `net10.0-windows`, MSTest exe | The shared component leaves that are neither IO nor UI: `Nexaflow.Syntax` (tree-sitter, structural edit), `Nexaflow.Search` (query syntax/terms), `Elevation.Contracts`, `Nexaflow.Interaction` (drag payloads, drop staging), `Nexaflow.Media` (its codecs, and the sound and video Windows plays and makes), `Nexaflow.Terminal` (the VT screen, its colours, the display) | those + `IO.Common` + `Nexaflow.Tests.Fixtures` — **nothing else**, and no UI toolkit |
+| `Nexaflow.Tests.Features` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell-adjacent features: AI chat, console, network discovery, OneDrive, Product/Projects, scratchpad, This PC, web — plus the folder viewlets (Git, Dotnet) and the generic search plumbing | those feature projects + `.Common` + `Nexaflow.Tests.Fixtures` — **never the app** |
 | `Nexaflow.Tests.Features.Viewers` | same | Every viewer/editor/player — Audio…Video, plus the sample-file corpus. A feature registering no page is not a viewer: the Git and Dotnet viewlets live in `.Features` | the viewer feature projects + `.Common` + `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Features.WindowsOS` | same | The features that inspect and drive Windows: file system, registry, search index, installed apps, processes, system info, USB devices and their live tools, the serial terminal | those feature projects + `.Common` + `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Features.Architecture` | same | The whole-repo guards: reference/dispatcher rules, the session's assemblies reaching no UI toolkit and stacking one way (`SessionAssemblyRulesTests`), add-a-feature touch points, solution membership, XAML keys, `[CoversNode]` declarations | the suites above **and** `Tests.Initiatives` (for their **output**, not their API) |
+| `Nexaflow.Tests.Features.Architecture` | same | The whole-repo guards: reference/dispatcher rules, the session's assemblies reaching no UI toolkit and stacking one way (`SessionAssemblyRulesTests`), add-a-feature touch points, solution membership, the views' automation ids, `[CoversNode]` declarations | the suites above **and** `Tests.Initiatives` (for their **output**, not their API) |
 | `Nexaflow.Tests.Features.Common` | `net10.0-windows10.0.19041.0` class library | **Shared support.** Not a test project — `AsyncPump`, `RepoRoot`, `DicomTestFiles`, the `ISearchable` and viewer-`IFileAction` conformance contracts | FlaUI + `Features.Common` + `Nexaflow.Search` + `Nexaflow.Tests.Fixtures` — **no feature** |
-| `Nexaflow.Tests.IO` | `net10.0-windows`, MSTest exe | `Nexaflow.IO.*` — the WPF-free IO leaves: `IO.Common`, `IO.Protocol` (DynamicProtocol + the ten-protocol corpus), `IO.Network`, `IO.Usb` | those four + `Nexaflow.Tests.Fixtures` — **nothing else** |
+| `Nexaflow.Tests.IO` | `net10.0-windows`, MSTest exe | `Nexaflow.IO.*` — the toolkit-free IO leaves: `IO.Common`, `IO.Protocol` (DynamicProtocol + the ten-protocol corpus), `IO.Network`, `IO.Usb` | those four + `Nexaflow.Tests.Fixtures` — **nothing else** |
 | `Nexaflow.Tests.Initiatives` | `net10.0`, MSTest exe | `Nexaflow.Services.Initiatives` + its CLI — the product tree, the knowledge graph, `SnaplinkValidator`, `ProductTreeOps`, the verb parser | `Services.Initiatives`, `Services.Initiatives.Cli`, `Nexaflow.Tests.Fixtures` — **nothing else** |
 | `Nexaflow.Tests.Maths` | `net10.0`, MSTest exe | `Nexaflow.Maths` — the LaTeX parse tree, its printer, the command table, grids. Runs the 238k-formula corpus in seconds because nothing here is drawn | `Nexaflow.Maths`, `Nexaflow.Tests.Fixtures`, and AngouriMath **as an oracle** (it writes LaTeX and knows what structure it wrote) |
 | `Nexaflow.Tests.EngineContract` | `net10.0`, MSTest exe | The content engine's public contract, proved from outside it: content shown, typed and pasted into, scrolled, searched and painted through nothing but what `Nexaflow.Markdown` makes public, on a headless medium of its own (`HeadlessMedium`) — the face a text control in any toolkit is built on. Nothing grants it the engine's internals, and nothing may: a test here that needs one has found a hole in the contract, mended in the contract | `Nexaflow.Markdown`, `Nexaflow.Tests.Fixtures` — **nothing else**, and no internals |
@@ -251,10 +251,10 @@ All under `src/Nexaflow.Tests/`:
 integral's limits go, which face a letter comes from, how far a sized delimiter grows — measured on what the builder
 sets, and run in CI with the rest of the suite.
 
-No `Nexaflow.Tests.Features*` suite references Core (they mirror the architectural rule that features
-don't depend on Core). The sample-data generator therefore lives in its own dependency-free library,
+No `Nexaflow.Tests.Features*` suite references the app (they mirror the architectural rule that features
+don't depend on it). The sample-data generator therefore lives in its own dependency-free library,
 `Nexaflow.Tests.Fixtures`, so the test projects can share it without one test exe dragging in another
-(and without pulling Core's x64 RID into the feature tests).
+(and without pulling the app's x64 RID into the feature tests).
 
 ### Why the feature tests are four projects
 
@@ -280,7 +280,7 @@ IO library goes in `Tests.IO`; one that merely reaches through an IO library on 
 feature. The rule is worth stating because the second kind is far more common, and placing those in `Tests.IO`
 would drag the whole feature graph into a project whose value is that it has none of it.
 
-**The same rule places `Tests.Initiatives`.** Its subject is a WPF-free backend library, like `Tests.IO`'s, so the
+**The same rule places `Tests.Initiatives`.** Its subject is a toolkit-free backend library, like `Tests.IO`'s, so the
 suite is plain `net10.0` — no shell, no desktop — which also keeps the `initiatives`
 [mutation target](#mutation-testing-strykernet) cheap and safe to run. The ProductManager *feature* — its model, the
 view-models and the AI client tools — is tested in `Tests.Features`, and its Avalonia views in `Tests.Shell`. A test
@@ -311,13 +311,13 @@ two-worker pool, so they never queue behind a long build of the same tree.
 
 ### Fast inner loop
 
-Features don't depend on Core, so feature work never needs the solution build: build only the feature csproj you
+Features don't depend on the app, so feature work never needs the solution build: build only the feature csproj you
 touched, then the one suite that owns it, and run it with `--filter "FullyQualifiedName~<Class>"` — the suites are split
 by subject, so editing a viewer test rebuilds only its own suite. `nfi test <node-id>` chooses and runs the tests for you
 (CLAUDE.md → *Prove*). Output is under `bin/x64/<Config>/` — the solution is pinned x64, so a
 `bin/<Config>/` without `x64` is not this build's output; delete it.
 
-After any change touching `Nexaflow.Core`, run its unit tests before committing:
+After any change touching `Nexaflow.Shell`, `.Session`, `.Assistant` or `.Host`, run their unit tests before committing:
 
 ```powershell
 & $nfi build src/Nexaflow.Tests/Nexaflow.Tests.Core/Nexaflow.Tests.Core.csproj
@@ -332,16 +332,8 @@ machine you are not using:
 src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/bin/x64/Debug/net10.0-windows10.0.19041.0/Nexaflow.Tests.UIJourneys.exe
 ```
 
-The journeys drive the WPF app (`NexaflowWpf.exe`) unless `NEXAFLOW_TEST_JOURNEY_APP` is `Shell`: then they start the
-Avalonia app (`Nexaflow.exe`, the one the installer ships), which keeps their contract — the same switches, AutomationIds, crash and binding logs, and the
-`MainWindow` window. Being a `NEXAFLOW_TEST_` variable, Windows Sandbox carries it in, and `start` copies the Avalonia
-app's build in place of the WPF one's; set it before `start`. A journey that opens a feature's page passes there once
-that feature has its Avalonia view — and a feature that ships only with the Avalonia app (one `Nexaflow.Shell.csproj`
-references and `Nexaflow.Core.csproj` does not) is driven only with the variable set.
-
-```powershell
-$env:NEXAFLOW_TEST_JOURNEY_APP = 'Shell'
-```
+The journeys drive the app the installer ships — `Nexaflow.exe`, built from `Nexaflow.Shell` (`BuiltOutput.App`) — with
+its contract: the launch switches, the AutomationIds, the crash and binding logs, and the `MainWindow` window.
 
 ### Running journeys in Windows Sandbox
 
@@ -468,14 +460,10 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
 ### Categories
 
 - **Unit / non-UI** — fast, headless, no desktop. The default for CI.
-- **`TestCategory("Desktop")`** *(`Tests.Visuals`, `Tests.Core`)* — **shows a real window and takes
-  focus.** Never run in CI: a runner can host a window, but "passes unless something else took focus" is
-  not a gate. Focus is a single machine-wide resource, so these must also carry **`[DoNotParallelize]`**:
-  run two at once and they take it from each other mid-assertion, which surfaces as a *different* test
-  failing on each run rather than as anything resembling a real bug. `DesktopTestCategoryGuardTests`
-  enforces this — a class whose source shows a window must declare the category and opt out of
-  parallelism. It reads **both** suites' sources, because the resource is machine-wide: a guard scoped to
-  the assembly it happens to sit in would pass over the other one and read green while testing nothing.
+- **`TestCategory("Desktop")`** *(`Tests.Core`, `Tests.IO`, `Tests.Visuals`)* — needs the interactive desktop
+  session: the shell's change notifications, its icon caches, or a surface driven as a person drives it. Never run
+  in CI, and carries **`[DoNotParallelize]`**: what it leans on is machine-wide, so two at once interfere, which
+  surfaces as a *different* test failing on each run rather than as anything resembling a real bug.
 - **`TestCategory("OwnedModel")`** *(`Tests.Core/AiPaths`, and `OwnedModelTests` in `Tests.AiHost`)* — the agent loop
   and the AI host on a real model, Gemma 4 E4B, where a machine has it. The AI-path suite checks the app's own paths, so
   it runs the model greedy (`NEXAFLOW_AI_GREEDY`) and each run gives the same replies as the last; `OwnedModelTests`
@@ -577,8 +565,9 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
   hears them back through Whisper and fails when ours is understood worse than espeak-ng's own reading. Unset, they are
   **inconclusive**; the rules themselves are pinned without models in `SpeechNormalizerTests` and `LexiconPhonemizerTests`.
 - **`TestCategory("UI")`** — means two different things by suite, so CI excludes `Nexaflow.Tests.UIJourneys` as a
-  whole assembly rather than filtering on the category. In `Tests.Visuals` and `Tests.Core` it means only *renders
-  WPF off-screen* — an STA thread, no window, safe to parallelise and safe on a runner, so those run in CI. In
+  whole assembly rather than filtering on the category. In `Tests.Visuals` and `Tests.Core` it means only *lays out
+  and draws on Avalonia's headless platform* — no window on screen, safe to parallelise and safe on a runner, so those
+  run in CI. In
   **`Nexaflow.Tests.UIJourneys`** it means driving the real app (`BuiltOutput.App`) via FlaUI: each test launches a fresh app
   against an **isolated config root** (`NEXAFLOW_CONFIG_DIR` → a throwaway temp dir), so it neither depends on nor
   pollutes the developer's real `%APPDATA%` config. See `UITestBase`.
@@ -707,27 +696,7 @@ tools/bench/Run-MarkdownBench.ps1 -Part Writing -Only fence # only the documents
 Compare runs taken on one machine in one configuration; the absolute numbers mean little on their own. Release is the
 default because a Debug build checks every pipeline stage's output against its input, which a user never pays for.
 
-### Comparing the two text libraries (opt-in, by hand)
 
-`Nexaflow.Tests.TextParity` lays and paints every sample the editor shows — markdown in all its languages, `docs/MarkdownSupport.md`,
-rich text, code, plain text, JSON and the first pages of each PDF — through the WPF library (`Nexaflow.Visuals.Text`) and its Avalonia
-twin (`Nexaflow.Visuals.Avalonia.Text`) in one process, each toolkit on a thread of its own. WPF is the baseline the Avalonia side is held
-to so nothing regresses, not a picture to match: where the two differ, the question is which is right.
-
-- `report` writes a page saying, for each sample, whether the two laid trees hold the same pieces, how far apart their furthest edges
-  stand, and how many pixels of the two pictures differ, with both pictures and their difference — kept in
-  `%LOCALAPPDATA%\Nexaflow\text-parity` unless `--out` says otherwise.
-- `view --only <name>` shows one sample live in a window of each toolkit, side by side; the window being used leads, and the other
-  follows it through the document.
-- `trees` lists the edges standing furthest apart (`--in-order` in the order they are painted, so the first to move comes first), and
-  `probe` sets one run of words in both media and prints every measure of it (`--font <file>` sets characters in a face the app ships).
-- `bench` times both, a median of several timings after one to warm each side, per sample and in totals; the Markdown Layout Bench page
-  shows its runs.
-
-```powershell
-tools/bench/Run-TextParityBench.ps1 -Label "what changed"   # Release; runs kept in %LOCALAPPDATA%\Nexaflow\text-parity-bench
-& src/Nexaflow.Tests/Nexaflow.Tests.TextParity/bin/x64/Debug/net10.0-windows/Nexaflow.Tests.TextParity.exe report --only latex
-```
 
 ### Measuring JPEG 2000 decoding (opt-in, by hand)
 
@@ -879,8 +848,9 @@ errors:
 - **`NXCB003`** — nothing public named that `ContentBuilder` does not declare.
 - **`NXCB004`** — nothing makes a builder with `new`: the engine makes each from the type its language names.
 
-`Directory.Build.targets` hands the analyzer to `Nexaflow.Markdown`, where the builders live, and to every WPF project,
-where the engine and its hosts are — apart from test projects. Tests are the one place a
+`Directory.Build.targets` hands the analyzer to `Nexaflow.Markdown`, where the builders live, to the text surface
+(`Nexaflow.Visuals.Avalonia.Text`), and to every project with views, where the engine's hosts are — apart from test
+projects. Tests are the one place a
 builder is made by hand — a fake of the base to hold it to what it promises — and the analyzer stays quiet in any
 compilation that holds a `[TestClass]`. `ContentBuilderAnalyzerTests` (in `Tests.Features.Architecture`) puts each rule
 to a compilation of its own.
@@ -904,10 +874,9 @@ It goes on the type or the member and covers what is lexically inside it, lambda
 included, never what it calls. Its reason says where the files are, because that is what review weighs.
 
 `Directory.Build.targets` hands the analyzer to every C# project under `src\Nexaflow.Features\` and
-`src\Nexaflow.Visuals.*` that is not a test project. It keys on where a project lives rather than `UseWPF`, so the
-codec backends are held too, and it compares those paths ignoring case, because MSBuild names the same folder in
-whichever case it was reached by. The WPF markup pass (`_wpftmp`) runs none of the `Nexaflow.Analyzers.*` analyzers, or each
-finding would be reported twice. All three are **errors**: no feature or shared visual reports one, so a new call site
+`src\Nexaflow.Visuals.*` that is not a test project. It keys on where a project lives, so the codec backends, which have
+no views, are held too, and it compares those paths ignoring case, because MSBuild names the same folder in
+whichever case it was reached by. All three are **errors**: no feature or shared visual reports one, so a new call site
 that blocks on the file system or reaches the disk itself fails the build until it awaits or carries the mark.
 `BlockingIoAnalyzerTests` (in `Tests.Features.Architecture`) puts each rule to a compilation of its own.
 
@@ -919,14 +888,13 @@ Two gates, at opposite ends of the same rule:
 
 - **`NXUI001`**, from `Nexaflow.Analyzers.Ui`, warns on a `<Button>` (or `ToggleButton`, `RadioButton`, any
   control named `…Button`) with no id. Its subject is XAML, which Roslyn never compiles, so
-  `Directory.Build.targets` hands every `Page`/`ApplicationDefinition` item, and every Avalonia `AvaloniaXaml` item
-  (`.axaml`), to the compiler as an `AdditionalFile` for it — automatic for any WPF C# project and any project
-  with Avalonia views, so a new feature inherits the rule by existing. An id given by a binding counts as one.
-  A button inside a `ControlTemplate`, or anywhere in an Avalonia `ControlTheme`, is exempt: it is another
+  `Directory.Build.targets` hands every `AvaloniaXaml` item (`.axaml`) to the compiler as an `AdditionalFile` for it —
+  automatic for any project with views, so a new feature inherits the rule by existing. An id given by a binding
+  counts as one. A button inside a `ControlTemplate` or a `ControlTheme` is exempt: it is another
   control's chrome, and UIA reports the templated control instead. It is a **warning** on purpose — there is a real backlog, and an error would stop the build
   rather than shrink it.
 - **`AutomationIdJourneyCoverageTests`** (in `Tests.Features.Architecture`) requires every id declared in a
-  view — a WPF `.xaml` or an Avalonia `.axaml`, since the journeys drive either app — to be named somewhere in
+  view (`.axaml`) to be named somewhere in
   `Nexaflow.Tests.UIJourneys`. Matching is loose — the id appearing anywhere in
   the journey sources counts — because a journey may hold it in a constant or pass it to a helper, and the
   failure worth catching is an id no journey mentions at all. It is a **ratchet**: the ids no journey names
@@ -939,12 +907,12 @@ at run time, so there is no literal for a journey to name.
 
 ### Binding errors (`BindingErrorLogProvider` / `known-binding-errors.txt`)
 
-WPF reports a binding it cannot resolve — a member the bound object does not have, an ancestor that is not
-there — only to a debugger, and leaves the target at its default: a card that should show options is simply
+Avalonia reports a binding it cannot resolve — a member the bound object does not have, an ancestor that is not
+there — only to its log, and leaves the target at its default: a card that should show options is simply
 empty, and every check that does not look inside it passes. Under `--uiTest` the app writes each such error
-once, as a signature without WPF's per-object hash codes, to `binding-errors.log` in its config root: the app's
-listener on WPF's binding trace (`Core/Services/BindingErrorTrace.cs`) logs each one, and the destination of the
-app's logs that takes them alone writes it down (`Core/Services/Logging/BindingErrorLogProvider.cs`). `UITestBase`'s
+once, as a signature without per-object detail, to `binding-errors.log` in its config root: the app's sink on
+Avalonia's binding log (`Nexaflow.Shell/Services/BindingErrorSink.cs`) logs each one, and the destination of the
+app's logs that takes them alone writes it down (`Nexaflow.Session/Services/Logging/BindingErrorLogProvider.cs`). `UITestBase`'s
 teardown fails the journey on any signature
 `Tests.UIJourneys/Infrastructure/known-binding-errors.txt` does not list, prints the signatures, and keeps the
 log with the journey's other logs. The sandbox's `close` reports them too.
@@ -954,7 +922,7 @@ a deleted line, and a new error fails the journey that made it. A signature is c
 
 ### View-models that name WPF (`ViewModelWpfRatchetTests`)
 
-A view-model that names WPF has to be rewritten, not reused, when the views move to another UI toolkit.
+A view-model that names WPF (`System.Windows`) cannot be drawn by the app's views, nor by any other toolkit's.
 `ViewModelWpfRatchetTests` (in `Tests.Features.Architecture`) counts them: any C# file under
 `src/Nexaflow.Features` or a `src/Nexaflow.Visuals.*` library that sits in a `ViewModels` folder or whose name
 says `ViewModel`, and mentions `System.Windows` in its code — a `using` or a type written out in full; comments
@@ -1036,27 +1004,28 @@ substitute alone hands back a default task and never does it); `ScrollRecorder`,
 view, which keeps the lines the page asked to be put on screen; and `EditorMarks`, what the editor's mark layers
 make over the whole document — what a level wash, a filter veil or a search would draw.
 
-### Core shell (`Nexaflow.Tests.Core`)
+### The session (`Nexaflow.Tests.Core`)
 
-Covers `Nexaflow.Core` and nothing else — background activity, config manager + migration, conversation
-store, message center, panes and quick-open, shell services, workspace manager + config scoping, the
-feature catalog / subfeature catalog / feature DI, the elevated bridge launcher, the client-tool parser
-and agent loop, the `?` search route (`SearchQueryHandler`, `SearchClientTools`) and theme freezing.
+Covers the session, the assistant and the composition root the app runs over — background activity, config
+manager + migration, conversation store, message center, panes and quick-open, shell services, workspace manager +
+config scoping, the feature catalog / subfeature catalog / feature DI, the elevated bridge launcher, the client-tool
+parser and agent loop, the `?` search route (`SearchQueryHandler`, `SearchClientTools`), help and the language packs —
+on the app's own UI thread: the Shell's application on Avalonia's headless platform (`UiTurns`).
 
-`Tests.Core` is the one suite that references Core, and Core hard-references every feature and provider
-assembly (they must land in its output for `FeatureCatalog` to scan). So building it builds the whole
-solution — which is why everything that does **not** need Core lives in the suites below.
+`Tests.Core` references the app, and the app hard-references every feature and provider assembly (they must land
+in its output for `FeatureCatalog` to scan). So building it builds the whole solution — which is why everything that
+does **not** need the app lives in the suites below.
 
 ### Visuals (`Nexaflow.Tests.Visuals`)
 
-Covers the `Nexaflow.Visuals.*` libraries, with no reference to Core: markdown parsing and rendering
+Covers the content engine as the text surface shows it, with no reference to the app: markdown parsing and rendering
 (`MarkdownBuilder`, `NexaTextSurface`, extensions, pipeline, every language's builder and the layered layout), the
-LaTeX formula tree/layout/caret model, the music engraver, writing in a document, `Visuals.Text`'s
-editor surface and highlighting, and the shared controls and pan/zoom layout.
+LaTeX formula tree/layout/caret model, the music engraver, writing in a document, and the surface's editing,
+painting and highlighting — on Avalonia's headless platform with an application of its own (`VisualsSession`),
+drawing with Skia. A surface stands in an off-screen window (`VisualsSession.Staged`), as one stands on a page, so it
+is laid out, takes the keyboard and paints.
 
-Its two WPF categories are split by what they *need*, not what they touch — see
-[Categories](#categories) above. `DesktopTestCategoryGuardTests` lives here and
-scans both this suite and `Tests.Core`, because focus is machine-wide and the rule is not per-assembly.
+Its two categories are split by what they *need*, not what they touch — see [Categories](#categories) above.
 
 ### Component leaves (`Nexaflow.Tests.Components`)
 
@@ -1097,7 +1066,7 @@ them:
 
 ### IO leaves (`Nexaflow.Tests.IO`)
 
-Covers the libraries under `src/Nexaflow.IO.*`, and references nothing above them — no Core, no Features,
+Covers the libraries under `src/Nexaflow.IO.*`, and references nothing above them — no app, no Features,
 no Visuals. That is the point of the split rather than a side effect: these tests need no desktop session,
 no shell and no config root (no IO library reaches one), so they are the fastest suite to run and the one
 least able to fail for a reason that is not about its subject.
@@ -1298,9 +1267,9 @@ Reports land in `artifacts/mutation/<target>/reports/` (gitignored) — read the
 
 | Target | Mutates | Tested by | Why it is on the list |
 |--------|---------|-----------|-----------------------|
-| `io-common` | `Nexaflow.IO.Common` | `Tests.IO` | The cleanest 1:1 in the repo, every subject a pure function over bytes or text. WPF-free end to end. Start here. |
-| `initiatives` | `Services.Initiatives` | `Tests.Initiatives` | `SnaplinkValidator` + `ProductTreeOps` + `ProductStore` + the graph builder — the release gate and the edits behind it. WPF-free. |
-| `search` | `Nexaflow.Search` | `Tests.Features`, `.Viewers`, `.WindowsOS` | Query syntax and AQS evaluation feeding 27 `ISearchable` surfaces. The one target that runs WPF suites. |
+| `io-common` | `Nexaflow.IO.Common` | `Tests.IO` | The cleanest 1:1 in the repo, every subject a pure function over bytes or text. Toolkit-free end to end. Start here. |
+| `initiatives` | `Services.Initiatives` | `Tests.Initiatives` | `SnaplinkValidator` + `ProductTreeOps` + `ProductStore` + the graph builder — the release gate and the edits behind it. Toolkit-free. |
+| `search` | `Nexaflow.Search` | `Tests.Features`, `.Viewers`, `.WindowsOS` | Query syntax and AQS evaluation feeding 27 `ISearchable` surfaces. The heaviest: three feature suites. |
 
 ### Where it earns its keep
 
@@ -1322,22 +1291,18 @@ executes is a coverage gap first.
 - **A shared leaf needs every suite that exercises it.** `Nexaflow.Search` mutated against `Tests.Features`
   alone reports `SearchQueryScorer` as 99 mutants with zero coverage — its tests are in `.WindowsOS`. Check
   `nfi graph node <type-id>` for the real consumer set before adding a target.
-- **It leaks processes, and on a WPF suite that costs you the session.** A sweep leaves dozens of MSBuild
-  node-reuse workers and test hosts behind. Harmless for a WPF-free target; for `search`, enough orphaned WPF
-  hosts exhaust the interactive session's desktop heap, and the symptom does not look like a resource
-  problem — unrelated WPF tests start failing with `Win32Exception: Not enough memory resources` out of
-  `HwndWrapper..ctor` while the machine has tens of GB free, and it does not clear until you sign out.
-  `Run-Mutation.ps1` cleans up after every sweep and `-Cleanup` does it standalone, but prefer a machine you
-  are not using for that target.
+- **It leaks processes.** A sweep leaves dozens of MSBuild node-reuse workers and test hosts behind, holding memory
+  and file handles. `Run-Mutation.ps1` cleans up after every sweep and `-Cleanup` does it standalone; prefer a machine
+  you are not using for `search`, the heaviest target.
 - **A run can leave a mutated assembly behind.** If a handle is held at the end Stryker warns
   `Failed to restore output assembly … Mutated assembly is still in place` and the mutant stays in the test
   project's `bin`. The script rebuilds afterwards to undo it; a hand-rolled run must too.
 
 ### What is deliberately not mutated
 
-Feature ViewModels and anything WPF. Most of their mutable surface is binding glue and property plumbing,
-their tests need a pumped UI context, Stryker's project analysis fails on several `net10.0-windows`
-feature projects, and the desktop-heap hazard above is worst there. Mutation testing here is a tool for
+Feature ViewModels and views. Most of their mutable surface is binding glue and property plumbing,
+their tests need a pumped UI context, and Stryker's project analysis fails on several `net10.0-windows`
+feature projects. Mutation testing here is a tool for
 **leaf logic**, not for the shell.
 
 ## Where things are

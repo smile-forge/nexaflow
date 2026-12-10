@@ -1,16 +1,16 @@
 using System;
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Markdown.Plot;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Plot;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Plot;
@@ -367,86 +367,81 @@ public class PlotFigureWriter
 
         UiThread.Run(() =>
         {
-            Write(Path.Combine(folder, "scatter.png"), Plain, PlotFence.Scatter, WpfStyles.Light,
+            Write(Path.Combine(folder, "scatter.png"), Plain, PlotFence.Scatter, AvaloniaStyles.Light,
                               Brushes.White, 640);
 
                         Write(Path.Combine(folder, "settings-furnished.png"), Furnished, PlotFence.Scatter,
-                              WpfStyles.Light, Brushes.White, 640);
+                              AvaloniaStyles.Light, Brushes.White, 640);
 
                         Write(Path.Combine(folder, "settings-jitter-none.png"), Stacked(0), PlotFence.Scatter,
-                              WpfStyles.Light, Brushes.White, 420);
+                              AvaloniaStyles.Light, Brushes.White, 420);
 
                         Write(Path.Combine(folder, "settings-jitter.png"), Stacked(0.6), PlotFence.Scatter,
-                              WpfStyles.Light, Brushes.White, 420);
+                              AvaloniaStyles.Light, Brushes.White, 420);
 
                         Write(Path.Combine(folder, "settings-shaped.png"), Shaped, PlotFence.Scatter,
-                              WpfStyles.Light, Brushes.White, 520);
+                              AvaloniaStyles.Light, Brushes.White, 520);
 
                         Write(Path.Combine(folder, "scatter-fit.png"),
                               "fit: lm\nse: true\nstats: r r2 n p\n" + Plain,
-                              PlotFence.Scatter, WpfStyles.Light, Brushes.White, 640);
+                              PlotFence.Scatter, AvaloniaStyles.Light, Brushes.White, 640);
 
                         Write(Path.Combine(folder, "scatter-loess.png"),
                               "fit: loess\nse: true\nstats: r n\nmethod: spearman\n" + Plain,
-                              PlotFence.Scatter, WpfStyles.Light, Brushes.White, 640);
+                              PlotFence.Scatter, AvaloniaStyles.Light, Brushes.White, 640);
 
-            Write(Path.Combine(folder, "scatter-groups.png"), Grouped, PlotFence.Scatter, WpfStyles.Light,
+            Write(Path.Combine(folder, "scatter-groups.png"), Grouped, PlotFence.Scatter, AvaloniaStyles.Light,
                   Brushes.White, 640);
 
-            Write(Path.Combine(folder, "bubble.png"), Bubbles, PlotFence.Bubble, WpfStyles.Light,
+            Write(Path.Combine(folder, "bubble.png"), Bubbles, PlotFence.Bubble, AvaloniaStyles.Light,
                               Brushes.White, 640);
 
-                        Write(Path.Combine(folder, "scatter-log.png"), Scaled, PlotFence.Scatter, WpfStyles.Light,
+                        Write(Path.Combine(folder, "scatter-log.png"), Scaled, PlotFence.Scatter, AvaloniaStyles.Light,
                                           Brushes.White, 640);
 
                                     Write(Path.Combine(folder, "heatmap-correlations.png"), Correlations, PlotFence.Heatmap,
-                                          WpfStyles.Light, Brushes.White, 620);
+                                          AvaloniaStyles.Light, Brushes.White, 620);
 
                                     Write(Path.Combine(folder, "heatmap-counts.png"), Counts, PlotFence.Heatmap,
-                                                      WpfStyles.Light, Brushes.White, 620);
+                                                      AvaloniaStyles.Light, Brushes.White, 620);
 
                                                 Write(Path.Combine(folder, "heatmap-hex.png"), Crowded("hex", 26), PlotFence.Heatmap,
-                                                      WpfStyles.Light, Brushes.White, 620);
+                                                      AvaloniaStyles.Light, Brushes.White, 620);
 
                                                 Write(Path.Combine(folder, "heatmap-bin2d.png"), Crowded("bin2d", 24), PlotFence.Heatmap,
-                                                                  WpfStyles.Light, Brushes.White, 620);
+                                                                  AvaloniaStyles.Light, Brushes.White, 620);
 
                                                             Write(Path.Combine(folder, "density-bands.png"), Clouded("bands", points: false),
-                                                                  PlotFence.Density2d, WpfStyles.Light, Brushes.White, 620);
+                                                                  PlotFence.Density2d, AvaloniaStyles.Light, Brushes.White, 620);
 
                                                             Write(Path.Combine(folder, "density-lines.png"), Clouded("lines", points: true),
-                                                                  PlotFence.Density2d, WpfStyles.Light, Brushes.White, 620);
+                                                                  PlotFence.Density2d, AvaloniaStyles.Light, Brushes.White, 620);
 
                                                             Write(Path.Combine(folder, "heatmap-computed.png"), Computed, PlotFence.Heatmap,
-                                                                  WpfStyles.Light, Brushes.White, 620);
+                                                                  AvaloniaStyles.Light, Brushes.White, 620);
 
                                                             Write(Path.Combine(folder, "scatter-facets.png"), Split, PlotFence.Scatter,
-                                                                  WpfStyles.Light, Brushes.White, 660);
+                                                                  AvaloniaStyles.Light, Brushes.White, 660);
         });
     }
 
     private static void Write(string path, string source, PlotFence fence, LayoutStyle palette,
-                              Brush ground, double width)
+                              IBrush ground, double width)
     {
         var host = new Border
         {
             Background = ground,
             Padding = new Thickness(16),
-            Child = Alone.Drawn(fence.ToString().ToLowerInvariant(), source, palette),
+            Child = VisualsSession.Unstaged(Alone.Drawn(fence.ToString().ToLowerInvariant(), source, palette)),
         };
 
+        VisualsSession.Staged(host);
         host.Measure(new Size(width, double.PositiveInfinity));
         host.Arrange(new Rect(host.DesiredSize));
         host.UpdateLayout();
 
-        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(host.ActualWidth), (int)Math.Ceiling(host.ActualHeight),
-                                            96, 96, PixelFormats.Pbgra32);
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(host.Bounds.Width), (int)Math.Ceiling(host.Bounds.Height)), new Vector(96, 96));
         bitmap.Render(host);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-
-        using var file = File.Create(path);
-        encoder.Save(file);
+        bitmap.Save(path);
     }
 }

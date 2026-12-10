@@ -3,7 +3,7 @@ using Nexaflow.Features.Common.Search;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 

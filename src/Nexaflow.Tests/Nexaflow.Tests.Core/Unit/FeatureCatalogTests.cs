@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using Nexaflow.Core;
-using Nexaflow.Core.Controls;
+using Nexaflow.Shell;
+using Nexaflow.Shell.Controls;
 
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Tests.Fixtures;

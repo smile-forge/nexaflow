@@ -1,19 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Treemap;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Treemap;
 
@@ -44,7 +46,7 @@ public class TreemapEditingTests
     private static string Written(DocumentBlock treemap) => treemap.Source[treemap.Start..treemap.End].TrimEnd('\n');
 
     [TestMethod]
-    public void TypingInALabelChangesTheLabel() => UiThread.Run(() =>
+    public void TypingInALabelChangesTheLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Assert.IsFalse(treemap.IsReadOnly, "a treemap's labels are written in");
@@ -57,7 +59,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void AQuoteTypedIntoALabelPutsItInTheOtherQuote() => UiThread.Run(() =>
+    public void AQuoteTypedIntoALabelPutsItInTheOtherQuote() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             PressPast(treemap, "A");
@@ -68,7 +70,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void AValueIsTypedIntoAsWritten_AndTakesOnlyANumbersCharacters() => UiThread.Run(() =>
+    public void AValueIsTypedIntoAsWritten_AndTakesOnlyANumbersCharacters() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             PressPast(treemap, "10", TreemapPiece.Value);
@@ -80,7 +82,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void DownFromALabelGoesToItsValue_AndUpGoesBack() => UiThread.Run(() =>
+    public void DownFromALabelGoesToItsValue_AndUpGoesBack() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             PressPast(treemap, "B");
@@ -96,7 +98,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void AValueDrawnAsItsFormatSaysIsShownAsWrittenOnceAKeyBringsTheCaretIntoIt() => UiThread.Run(() =>
+    public void AValueDrawnAsItsFormatSaysIsShownAsWrittenOnceAKeyBringsTheCaretIntoIt() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Assert.AreEqual("$2,000", Value(treemap, "2000"), "drawn as its format says");
@@ -111,7 +113,7 @@ public class TreemapEditingTests
         }, "---\nconfig:\n  treemap:\n    valueFormat: '$0,0'\n---\n\"S\"\n    \"A\": 1000\n    \"B\": 2000"));
 
     [TestMethod]
-    public void EnterEndsTheWriting_AndPicksTheBoxOut() => UiThread.Run(() =>
+    public void EnterEndsTheWriting_AndPicksTheBoxOut() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             PressPast(treemap, "A");
@@ -124,7 +126,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void ABoxPutInIsMadeByItsName_Enter_ItsValue_Enter() => UiThread.Run(() =>
+    public void ABoxPutInIsMadeByItsName_Enter_ItsValue_Enter() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Click(Ribbon(editor, Band(Tile(treemap, "T"))), "treemap.group.add");
@@ -143,7 +145,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void TypingAValueHoldsTheTilesStill_UntilTheCaretLeavesIt() => UiThread.Run(() =>
+    public void TypingAValueHoldsTheTilesStill_UntilTheCaretLeavesIt() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             var before = Tile(treemap, "A");
@@ -161,7 +163,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceInTheNewHalfTakesTheSplitBack() => UiThread.Run(() =>
+    public void BackspaceInTheNewHalfTakesTheSplitBack() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Click(Ribbon(editor, Tile(treemap, "A")), "treemap.box.split");
@@ -171,7 +173,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void ABoxGroupedOnItsOwnAndTakenBackIsTheBoxItWas() => UiThread.Run(() =>
+    public void ABoxGroupedOnItsOwnAndTakenBackIsTheBoxItWas() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Click(Ribbon(editor, Tile(treemap, "C")), "treemap.box.group");
@@ -182,7 +184,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void TabAndPageDownInABoxAreTaken_NotWrittenAndNotMovingLines() => UiThread.Run(() =>
+    public void TabAndPageDownInABoxAreTaken_NotWrittenAndNotMovingLines() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             PressPast(treemap, "B");
@@ -194,7 +196,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void ARightClickOffersWhatCanBeDoneToABox_AndToAGroup_EachAsItsIcon() => UiThread.Run(() =>
+    public void ARightClickOffersWhatCanBeDoneToABox_AndToAGroup_EachAsItsIcon() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             var box = Ribbon(editor, Tile(treemap, "A"));
@@ -212,7 +214,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void SplitFromTheRightClickPutsTheOtherHalfBesideIt() => UiThread.Run(() =>
+    public void SplitFromTheRightClickPutsTheOtherHalfBesideIt() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Click(Ribbon(editor, Tile(treemap, "C")), "treemap.box.split");
@@ -222,7 +224,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void MergeIsGreyedOutUntilBoxesArePickedOut_ThenMergesThemIntoTheOneRightClicked() => UiThread.Run(() =>
+    public void MergeIsGreyedOutUntilBoxesArePickedOut_ThenMergesThemIntoTheOneRightClicked() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             var alone = RightClick(editor, Inside(Tile(treemap, "A")));
@@ -242,7 +244,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void BoxesPickedOutGoInANewGroup_AndWhatIsTypedNamesIt() => UiThread.Run(() =>
+    public void BoxesPickedOutGoInANewGroup_AndWhatIsTypedNamesIt() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Pick(treemap, "A");
@@ -254,7 +256,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void AGroupsBandOffersABoxInIt_AndToLetItsBoxesOut() => UiThread.Run(() =>
+    public void AGroupsBandOffersABoxInIt_AndToLetItsBoxesOut() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Click(Ribbon(editor, Band(Tile(treemap, "S"))), "treemap.group.add");
@@ -266,7 +268,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void DeleteTakesAChosenItemOutWithEverythingInIt() => UiThread.Run(() =>
+    public void DeleteTakesAChosenItemOutWithEverythingInIt() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Choose(treemap, "S");
@@ -276,7 +278,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void ABoxDraggedOntoAnotherGroupGoesIntoIt_WithTheTreemapStandingStillAndThatGroupOutlined() => UiThread.Run(() =>
+    public void ABoxDraggedOntoAnotherGroupGoesIntoIt_WithTheTreemapStandingStillAndThatGroupOutlined() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Assert.AreEqual(0, treemap.SelectionLength, "nothing is picked out first");
@@ -291,7 +293,7 @@ public class TreemapEditingTests
 
             Assert.IsFalse(treemap.ShowsCarriedResult, "nothing is laid out again while it is carried, so no tile moves under the pointer");
             Assert.IsNotNull(treemap.Marking, "the group it would go into is outlined");
-            Assert.AreEqual(group, treemap.Marking!.Value.ToWpf(), "T, which C is in");
+            Assert.AreEqual(group, treemap.Marking!.Value.ToAvalonia(), "T, which C is in");
 
             treemap.EndPointerSelect();
             MarkdownEditorHarness.Pump();
@@ -300,7 +302,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void ABoxDraggedOntoItsOwnGroupGoesNowhere_AndNothingIsOutlined() => UiThread.Run(() =>
+    public void ABoxDraggedOntoItsOwnGroupGoesNowhere_AndNothingIsOutlined() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             var from = Inside(Tile(treemap, "A"));
@@ -318,7 +320,7 @@ public class TreemapEditingTests
         }));
 
     [TestMethod]
-    public void OverAWholeItemPickedOutOnlyACopyIsOffered() => UiThread.Run(() =>
+    public void OverAWholeItemPickedOutOnlyACopyIsOffered() => VisualsSession.OnUi(() =>
         InADocument((editor, treemap) =>
         {
             Choose(treemap, "A");
@@ -355,10 +357,10 @@ public class TreemapEditingTests
                                                           && treemap.Source.Substring(part.Start, part.Length).TrimStart().StartsWith($"\"{label}\"", StringComparison.Ordinal));
 
     /// <summary>Where the tile of the item labelled <paramref name="label"/> is drawn.</summary>
-    private static Rect Tile(DocumentBlock treemap, string label) => Drawn(treemap, label).Children.First(piece => piece.Kind == MermaidPiece.Shape).Bounds.ToWpf();
+    private static Rect Tile(DocumentBlock treemap, string label) => Drawn(treemap, label).Children.First(piece => piece.Kind == MermaidPiece.Shape).Bounds.ToAvalonia();
 
     /// <summary>Where the whole of the section labelled <paramref name="label"/> stands.</summary>
-    private static Rect Section(DocumentBlock treemap, string label) => Drawn(treemap, label).Bounds.ToWpf();
+    private static Rect Section(DocumentBlock treemap, string label) => Drawn(treemap, label).Bounds.ToAvalonia();
 
     /// <summary>A point inside a tile, clear of its words and its edges, where a press means the tile.</summary>
     private static Point Inside(Rect tile) => new(tile.X + 4, tile.Bottom - 4);
@@ -377,7 +379,7 @@ public class TreemapEditingTests
     /// <summary>Ctrl+click on a tile: the item added to what is picked out.</summary>
     private static void Pick(DocumentBlock treemap, string label)
     {
-        treemap.BeginPointerSelect(Inside(Tile(treemap, label)), ModifierKeys.Control);
+        treemap.BeginPointerSelect(Inside(Tile(treemap, label)), KeyModifiers.Control);
         treemap.EndPointerSelect();
         MarkdownEditorHarness.Pump();
     }
@@ -430,21 +432,14 @@ public class TreemapEditingTests
 
     private static void Click(DiagramRibbon ribbon, string named)
     {
-        var button = Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var button = Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
     /// <summary>Whether the button <paramref name="named"/> is drawn so it can be pressed.</summary>
     private static bool Pressable(DiagramRibbon ribbon, string named) =>
-        Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named).IsEnabled;
+        Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named).IsEnabled;
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 }

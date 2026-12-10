@@ -1,12 +1,13 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -29,14 +30,14 @@ public class LayoutRegionTests
     private static readonly TestPart LowerPart = new(6, 5);
 
     /// <summary>The upper-left triangle, short of the diagonal.</summary>
-    private static readonly Geometry Upper = Geometry.Parse("M0,0 L90,0 L0,90 Z");
+    private static readonly SKPath Upper = SKPath.ParseSvgPathData("M0,0 L90,0 L0,90 Z");
 
     /// <summary>The lower-right triangle, short of the diagonal from the other side.</summary>
-    private static readonly Geometry Lower = Geometry.Parse("M100,10 L100,100 L10,100 Z");
+    private static readonly SKPath Lower = SKPath.ParseSvgPathData("M100,10 L100,100 L10,100 Z");
 
     private static LayoutTree Wedges(bool shaped = true, TestPart? label = null)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("pie", new TestPart(0, 11));
 
         foreach (var (part, shape) in new[] { (UpperPart, Upper), (LowerPart, Lower) })
@@ -118,7 +119,7 @@ public class LayoutRegionTests
     [TestMethod]
     public void AShapeGoesWhereverItsTreeIsPutDown()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         build.Graft(Wedges(), new LayoutPoint(200, 40));
         build.Close();

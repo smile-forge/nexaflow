@@ -2,7 +2,8 @@ using System.IO;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Localization;
+using Nexaflow.Visuals.Avalonia.Common.Localization;
+
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -44,9 +45,9 @@ public class LocalizedStringsTests
         var manager = Manager(new Dictionary<string, FakePack>
         {
             ["en"] = FakePack.WithStrings("en",
-                ("Nexaflow.Core", """{ "Help.A": "A", "Help.B": "B" }"""),
+                ("Nexaflow.Shell", """{ "Help.A": "A", "Help.B": "B" }"""),
                 ("Nexaflow.Features.Text", """{ "Text.C": "C" }""")),
-            ["fr"] = FakePack.WithStrings("fr", ("Nexaflow.Core", """{ "Help.A": "A-fr" }""")),
+            ["fr"] = FakePack.WithStrings("fr", ("Nexaflow.Shell", """{ "Help.A": "A-fr" }""")),
         });
         manager.Select("fr");
 
@@ -63,8 +64,8 @@ public class LocalizedStringsTests
         var loads = new List<string>();
         var manager = Manager(new Dictionary<string, FakePack>
         {
-            ["en"] = FakePack.WithStrings("en", ("Nexaflow.Core", """{ "K": "en" }""")),
-            ["fr"] = FakePack.WithStrings("fr", ("Nexaflow.Core", """{ "K": "fr" }""")),
+            ["en"] = FakePack.WithStrings("en", ("Nexaflow.Shell", """{ "K": "en" }""")),
+            ["fr"] = FakePack.WithStrings("fr", ("Nexaflow.Shell", """{ "K": "fr" }""")),
         }, loads);
 
         Assert.AreEqual("en", manager.Find("K"));
@@ -85,8 +86,8 @@ public class LocalizedStringsTests
         var manager = Manager(new Dictionary<string, FakePack>
         {
             ["en"] = new FakePack("en",
-                ("Nexaflow.Core/strings.json", """{ "Good": "yes", /* comments and trailing commas are fine */ }"""),
-                ("Nexaflow.Core/help/strings.json", """{ "Nested": "no" }"""),
+                ("Nexaflow.Shell/strings.json", """{ "Good": "yes", /* comments and trailing commas are fine */ }"""),
+                ("Nexaflow.Shell/help/strings.json", """{ "Nested": "no" }"""),
                 ("Nexaflow.Features.Text/strings.json", "{ not json")),
         });
 
@@ -107,7 +108,7 @@ public class LocalizedStringsTests
             Str.Source = Manager(new Dictionary<string, FakePack>
             {
                 ["en"] = FakePack.WithStrings("en",
-                    ("Nexaflow.Core", """{ "Help.Tab.TitleFormat": "Help: {0}", "Bad.Format": "{1}" }""")),
+                    ("Nexaflow.Shell", """{ "Help.Tab.TitleFormat": "Help: {0}", "Bad.Format": "{1}" }""")),
             });
 
             Assert.AreEqual("Help: Text", Str.Format("Help.Tab.TitleFormat", "Text"));

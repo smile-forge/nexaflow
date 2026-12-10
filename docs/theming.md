@@ -19,59 +19,43 @@ scenes layer on top.
 
 ## The layered model
 
-A theme is assembled from several layered dictionaries. `ThemeManager.Apply` merges them in a fixed
-order; **merge order = precedence, earliest is lowest** (WPF resolves a key from the last dictionary
-that contains it):
+A theme is an Avalonia **theme variant** (`NexaThemes` names one per `ThemeOption`, each inheriting Avalonia's `Dark` or
+`Light`), and its resources are assembled from layers. **A later layer wins a key**:
 
 ```
-1. Colors.<Theme>.xaml   the raw palette (BgColor, AccentBrush, …)
-2. Tokens.xaml           region tokens ({Region}.{Role}) that default-alias the palette
+1. Colors.<Theme>.axaml      the raw palette (BgColor, AccentBrush, …)
+2. Tokens.axaml              region tokens ({Region}.{Role}) that default-alias the palette
 3. <feature contributions>   optional IThemeContribution dictionaries (fallbacks; usually none)
-4. Theme.<Theme>.xaml    per-theme region overrides + Scene.* templates (optional; absent = Pro look)
-5. Styles.xaml           shared control templates (reference the above by key)
+4. Themes/<Theme>.axaml      per-theme region overrides + Scene.* templates (absent overrides = Pro look)
+5. Styles.axaml, ControlThemes.axaml   the shared looks (reference the above by key)
 ```
 
-`ThemeManager.Apply` runs **more than once**, and the order matters if you are reasoning about when a key
-becomes resolvable. `App.xaml.cs` applies the theme early (step 1, before the session makes its `FeatureManager`)
-with **no** contributions — features have not been discovered yet. Each feature assembly then contributes its
-dictionaries when it *activates*, which is lazy (first page, handler query, or the post-paint warm-up), and
-`FeatureManager` re-applies with the accumulated URIs — coalesced onto the dispatcher at
-`DispatcherPriority.Background`, so the merge lands slightly after the activation that caused it. `App.xaml`
-holds a Dark bootstrap merge for the designer; `Apply` rebuilds the list deterministically each time.
+`Themes/<Theme>.axaml` is one dictionary, added to the application's `ThemeDictionaries` under its variant the first
+time it is shown. Its own entries are the theme's overrides; the palette and the region tokens are `ResourceInclude`s
+beneath them, so an override wins by key. Not `MergeResourceInclude`: that copies the included entries into the
+dictionary itself, where an override of the same key is a duplicate and throws as the theme loads. Feature
+contributions are `ResourceInclude`s in the application's merged dictionaries, below every theme, so a theme still
+overrides a contributed key by name.
 
-> **This is mostly self-solving, and the ordering is why.** A feature's dictionary and the views that use it
-> ship in the *same* assembly, and a view cannot be constructed without activating that assembly first — so a
-> contributed key is in place by the time anything asks for it. The post-paint warm-up
-> (`FeatureCatalog.WarmUpAll`, off the UI thread) activates every feature within a second or two of first
-> paint, long before a human opens a tab.
->
-> The one seam: activation *queues* the re-apply rather than doing it inline, so a view built in the same
-> dispatcher pass as its assembly's very first activation can precede the merge. That is a race only a fast
-> driver can win, which is exactly why `--uiTest` forces `EnsureAllActivated()` for UI automation.
-> Accordingly, **contributed keys are referenced with `{DynamicResource}`** — Audio, Logs, Executable, DICOM,
-> SVG and Model3D all do, and none use `{StaticResource}`. It is the reach that tolerates a late merge, and
-> it costs nothing here because these are a handful of brushes rather than whole templates. Core keys stay
-> `{StaticResource}` for the reason in the next note.
+A feature contributes its dictionaries when its assembly *activates*, which is lazy (first page, handler query, or the
+post-paint warm-up). A feature's dictionary and the views that use it ship in the same assembly, and a view cannot be
+made without activating that assembly first — so a contributed key is in place by the time anything asks for it.
 
-> **Theme switching restarts the window.** References are overwhelmingly `{StaticResource}` (resolved
-> once, at load) for rendering performance — a deliberate choice, so an open window does not live-reflow.
-> Instead, changing the theme in Options runs `ThemeManager.Apply` and then
-> `ShellServices.ReplaceWindow` rebuilds the acting window in place — same position, same pane
-> layout (both panes, each pane's active tab), now rendered against the new theme. A language change takes the
-> same path, for the same reason: UI strings resolve once as the XAML loads (see [localization.md](localization.md)).
+> **Every themed reference is `{DynamicResource}`.** Switching theme sets `Application.RequestedThemeVariant`, and an
+> open window follows at once, with no window rebuilt. A language change still rebuilds the window: UI strings resolve
+> once as the XAML loads (see [localization.md](localization.md)).
 
-> **Markdown follows the theme too.** `WpfStyles.FromTheme()` (in `Nexaflow.Visuals.Text`) reads
+> **Markdown follows the theme too.** `AvaloniaStyles.FromTheme()` (in `Nexaflow.Visuals.Avalonia.Text`) reads
 > the active theme's brushes (`TextBrush`, `AccentBrush`, surfaces…) into a `LayoutStyle`, so rendered
 > markdown — AI chat, the AI bar's reply card, the editor — gets dark text on light themes and the theme's
 > own accents; the chart/graph builders take the same style, with a shared `LayoutStyle.Series`
-> mini-palette for series colours. Fixed-surface callers (scratchpad post-its) pass the light style —
-> `AvaloniaStyles.Light` on the Avalonia text surface, `WpfStyles.Light` on the WPF one.
+> mini-palette for series colours. Fixed-surface callers (scratchpad post-its) pass `AvaloniaStyles.Light`.
 
 ## Token contract
 
 ### Base palette (layer 1)
 
-Every `Colors.<Theme>.xaml` supplies the same key set — both a `Color` and a matching `…Brush`:
+Every `Colors.<Theme>.axaml` supplies the same key set — both a `Color` and a matching `…Brush`:
 `Bg`, `Surface`, `Surface2`, `Border`, `BorderLight`, `Accent`, `Accent2`, `Text`, `TextMuted`,
 `DeepBg`, plus `AccentGradientBrush` / `BarGradientBrush` and the
 `TopBarHeight` / `TabBarHeight` / `InteractionHeight` dimensions. This is the legacy contract — most
@@ -83,45 +67,45 @@ feature views still bind these directly, and that's fine (see *Feature participa
 
 > **No tone-named colour keys.** The palette is deliberately structural/neutral — there is **no**
 > `GreenBrush`/`OrangeBrush`. A "green" or "amber" need is a *purpose*: use the semantic
-> tokens `SuccessBrush` / `WarningBrush` / `DangerBrush` (Tokens.xaml), the categorical `Swatch.*`
+> tokens `SuccessBrush` / `WarningBrush` / `DangerBrush` (Tokens.axaml), the categorical `Swatch.*`
 > bank for series/category colours, or the role-named `TextSwatch.*` palette
 > (`TextSwatch.Keyword`/`String`/`Comment`/…) for code syntax highlighting. This keeps callers from
 > reaching for a tone when they mean a meaning. Both `Swatch.*` and `TextSwatch.*` default in
-> `Tokens.xaml` (tuned for dark) and are art-directed per theme in `Theme.<name>.xaml`.
+> `Tokens.axaml` (tuned for dark) and are art-directed per theme in `Themes/<Name>.axaml`.
 
 ### Region tokens (layer 2)
 
 Namespaced `{Region}.{Role}` keys a shell region binds **instead of** the raw palette. Each defaults to
-a palette colour in `Tokens.xaml`; a theme overrides only the ones it wants to art-direct. The name says
+a palette colour in `Tokens.axaml`; a theme overrides only the ones it wants to art-direct. The name says
 *where* the colour is used.
 
 | Region | Tokens | Bound by |
 |--------|--------|----------|
-| `Chrome` | `Chrome.Deep`, `Chrome.Panel`, `Chrome.Bg`, `Chrome.Border` | `MainWindow.xaml` (drag bar, logo column, top bar, ribbon strip, right panel), `RibbonControl.xaml` (bevel) |
-| `Ribbon` | `Ribbon.ButtonBg` | `Styles.xaml` (`RibbonButton` / `RibbonHalfButton` resting fill) |
-| `TabStrip` / `Tab` | `TabStrip.Bg`, `TabStrip.Border`, `Tab.HoverBg`, `Tab.ActiveBg`, `Tab.Accent` | `PaneView.xaml` (header + breadcrumb divider), `TabStrip.xaml` (tab item states) |
-| `AiBar` | `AiBar.Bg`, `AiBar.InputBg`, `AiBar.ClusterBg`, `AiBar.Border` | `MainWindow.xaml` (row 4 — surround, input panel, button clusters) |
+| `Chrome` | `Chrome.Deep`, `Chrome.Panel`, `Chrome.Bg`, `Chrome.Border` | `NexaWindow.axaml` (drag bar, logo column, top bar, ribbon strip, right panel), `Ribbon/RibbonControl.axaml` (bevel) |
+| `Ribbon` | `Ribbon.ButtonBg` | `Styles.axaml` (the ribbon buttons' resting fill) |
+| `TabStrip` / `Tab` | `TabStrip.Bg`, `TabStrip.Border`, `Tab.HoverBg`, `Tab.ActiveBg`, `Tab.Accent` | `PaneView.axaml` (header + breadcrumb divider), `TabStrip.axaml` (tab item states) |
+| `AiBar` | `AiBar.Bg`, `AiBar.InputBg`, `AiBar.ClusterBg`, `AiBar.Border` | `NexaWindow.axaml` (the AI row — surround, input panel, button clusters) |
 | `Help` | `Help.Bg` | `HelpView.axaml` in `Nexaflow.Features.Help` (a *feature* consuming a shell token, `Tokens.axaml`) — the whole Help pane. Opaque by default in every theme (`SurfaceColor`): help is read beside a page, not over a scene |
-| `Locate` | `Locate.Stroke`, `Locate.BadgeText` | `Visuals.Common/Locate/LassoAdorner.cs` — the lasso a "show me" link throws round a control, and the badge numbering a chain. Code-drawn, so resolved at paint time; a loud red on the dark themes, deepened on the light ones |
-| `FileList` | `FileList.PanelBg` | `FileSystemView.xaml` (tree + action strip; a *feature* consuming a Core token) |
-| `Page` | *(none yet — passthrough)* | `PaneView.xaml` wraps the content host; relies on a translucent `BgBrush` + the window scene |
-| `Window` | *(scene only — `Window.Bg` intentionally absent)* | `MainWindow.xaml` back layer |
+| `Locate` | `Locate.Stroke`, `Locate.BadgeText` | `Visuals.Avalonia.Common/Locate/LassoAdorner.cs` — the lasso a "show me" link throws round a control, and the badge numbering a chain. Code-drawn, so resolved at paint time; a loud red on the dark themes, deepened on the light ones |
+| `FileList` | `FileList.PanelBg` | `FileSystemView.axaml` (tree + action strip; a *feature* consuming a shell token) |
+| `Page` | *(none yet — passthrough)* | `PaneView.axaml` wraps the content host; relies on a translucent `BgBrush` + the window scene |
+| `Window` | *(scene only — `Window.Bg` intentionally absent)* | `NexaWindow.axaml` back layer |
 
 `Ribbon.ButtonBg`, `AiBar.ClusterBg` and `FileList.PanelBg` show the pattern for keeping Dark identical
-while restyling Ocean: each defaults (in `Tokens.xaml`) to the palette value its region uses
-(`Transparent`, `Transparent`, `Surface`) and is overridden only in `Theme.Ocean.xaml`.
+while restyling Ocean: each defaults (in `Tokens.axaml`) to the palette value its region uses
+(`Transparent`, `Transparent`, `Surface`) and is overridden only in `Themes/Ocean.axaml`.
 
 **Rule:** a region binds its own region tokens, never the palette directly. In Dark every token aliases
 the palette → identical output. In Ocean the tokens go translucent so the reef shows through.
 
-To add a token: declare it in `Tokens.xaml` aliasing the closest palette colour (keeps Dark identical),
-then bind it from the region's XAML. Override it per-theme in `Theme.<Theme>.xaml`.
+To add a token: declare it in `Tokens.axaml` aliasing the closest palette colour (keeps Dark identical),
+then bind it from the region's XAML. Override it per-theme in `Themes/<Theme>.axaml`.
 
 ## Scenes — non-colour theming
 
 ### `ThemedRegion`
 
-`Nexaflow.Visuals.Common/Controls/ThemedRegion.cs` (templated in that assembly's `Themes/Generic.xaml`)
+`Nexaflow.Visuals.Avalonia.Common/Controls/ThemedRegion.cs` (templated in that assembly's `Themes/Generic.axaml`)
 is the generic mechanism. Wrap any region's content in it and give it a `Region` name:
 
 ```xml
@@ -132,7 +116,7 @@ is the generic mechanism. Wrap any region's content in it and give it a `Region`
 
 On load it resolves the active theme's keys and renders three layers, bottom → top:
 
-1. **The backdrop** — a `DataTemplate`, under one of two keys. Absent → nothing.
+1. **The backdrop** — an `IDataTemplate`, under one of two keys. Absent → nothing.
    - `Scene.{Region}` — an *animated* backdrop. Suppressed wholesale by the battery policy.
    - `StillScene.{Region}` — a backdrop that draws once and never animates. **Never suppressed.**
 2. `{Region}.Bg` — a `Brush` veil/tint over the backdrop. Absent → transparent.
@@ -157,7 +141,7 @@ visuals, no layout change). An immersive theme drops a scene behind the exact re
 
 Both are supported; pick per theme:
 
-- **One `Scene.Window`** behind every row (a single `ThemedRegion Region="Window"` spanning `RootGrid`,
+- **One `Scene.Window`** behind every row (a single `ThemedRegion Region="Window"` spanning the window's root,
   `IsHitTestVisible=False`, `ZIndex=-10`) → a continuous backdrop. Make all shell surfaces translucent
   and the one scene reads cohesively through the whole window. *This is what Ocean uses.*
 - **Per-region scenes** (`Scene.Page`, `Scene.AiBar`, …) → independent art per region. Use when regions
@@ -165,85 +149,64 @@ Both are supported; pick per theme:
 
 ### Writing a scene: `AnimatedScene`
 
-Every scene derives from `Nexaflow.Visuals.Common/Controls/AnimatedScene` and supplies exactly two
+Every scene derives from `Nexaflow.Visuals.Avalonia.Common/Controls/AnimatedScene` and supplies exactly two
 things — `SceneLayer` (its XAML `Layer` canvas) and `BuildScene(width, height)`. The base owns the
-rest: the build/rebuild cycle, the retained `ClockController`s (stopped on rebuild, paused on
-minimise), `Loop`/`Animate`/`Frozen`, `AmbientFrameRate`, and the caching pass. Nothing about any
+rest: the build/rebuild cycle, the animation tracks it holds (dropped on rebuild, paused on
+minimise), `Loop`/`Animate`/`Follow`/`Frozen`, `AmbientFrameRate`, and the caching pass. A scene's motions are written
+as curves (`Themes/Scenes/SceneMotion`). Avalonia turns an element about its centre by default, so each scene's layer
+sets `RenderTransformOrigin` to the top-left; a scale or a skew about another point goes through `SceneMotion.About`.
+`SceneBackdropTests` builds and paints every scene. Nothing about any
 particular art lives there, and no scene re-implements the harness.
 
 Three things in the base exist purely to keep an idle themed shell off the CPU, and are worth
 understanding before changing a scene:
 
-- **Every element is cached as a texture after a build.** Uncached, WPF re-rasterises each gradient
-  fill and stroke on every frame, and that — not the number of elements, not their size, not the
-  number of clocks — is the scene's dominant cost. The base sets `CacheMode` on every child of
-  `SceneLayer` once the build finishes. A scene that draws a sprite through a `ScaleTransform` must
+- **Every element is cached as a texture after a build.** Uncached, every gradient fill and stroke is
+  drawn again on every frame, and that — not the number of elements, not their size, not the number of
+  animations — is the scene's dominant cost. The base gives every child of `SceneLayer` a `BitmapCache`
+  once the build finishes. A scene that draws a sprite through a `ScaleTransform` must
   call `Cache(element, scale)` itself while it still knows the scale; cached at 1× and scaled up, a
   sprite softens.
-- **Staggering is a seek into a running clock, never a `BeginTime`.** Pass `phaseSeconds` to
-  `Loop`/`Animate`. A delayed clock leaves its element frozen at whatever it was authored with until
-  the clock fires, then snaps it to the animation's from-value — which is what made the Ocean god rays
-  sit still and jump before they began drifting.
+- **Staggering is a seek into a running animation, never a delayed start.** Pass `phaseSeconds` to
+  `Loop`/`Animate`. A delayed animation leaves its element frozen at whatever it was authored with until
+  it starts, then snaps it to the animation's from-value — the Ocean god rays sitting still and jumping
+  before they drift.
 - **A rebuild happens only on a real size change.** Layout settles over more than one pass, and
   rebuilding for a pass that arrives at the size already built tore down and restarted every clock a
   moment after the scene appeared.
 - **A real rebuild can carry on where it was.** `SceneTime` is how long the scene has run — across rebuilds, and
-  not counting time minimised, so exactly what its clocks have advanced. A scene whose art follows a cycle longer
+  not counting time minimised, so exactly what its animations have advanced. A scene whose art follows a cycle longer
   than a resize is likely to wait for enters each rebuild there, rather than starting the cycle over.
 - **Motion that answers to a shared model is a curve, not a loop.** `Follow` drives a property by a function of
-  where the clock is in a cycle (`CurveAnimation`, in `Visuals.Common/Controls`), so every element following one
+  where the scene is in a cycle (`CurveAnimation`, in `Visuals.Avalonia.Common/Controls`), so every element following one
   model — a wind, a tide — is entered at one phase and stays in step for as long as the scene runs. The curve is
   evaluated per frame, so it must be a pure function of time costing about what a keyframe lookup costs.
 
-Measured in a bare window at 1400×900, 60 fps, hardware tier 2 — the reef alone, no shell. Take
-these numbers only from a window that is **in front**: DWM stops presenting a fully occluded window,
-which silently halves any reading taken with something on top of it.
-
-| | % of one core |
-|---|---|
-| nothing animating | 1.0 |
-| one 24×24 rectangle translating | ~3 |
-| 40 rectangles translating | ~3.5 |
-| the reef | 7.2 |
-
-Caching the elements is worth about a third of the reef's cost, measured as a back-to-back A/B.
-
-Read that top row first. **Roughly 3% of a core is WPF's floor for having any animation on screen at
-all**, and no scene can go below it; a full-window animated rectangle costs the same as a 24-pixel one,
-and thirty-nine extra moving shapes cost 0.6%. So adding another sprite to a scene is very nearly free,
-and the levers that matter are what the shapes are *made of* (gradients and strokes, which caching
-turns into textures) and, if it ever comes to it, the frame rate.
+So adding another sprite to a scene is very nearly free, and the levers that matter are what the shapes are *made of*
+(gradients and strokes, which caching turns into textures) and, if it ever comes to it, the frame rate. Take any
+reading of a scene's cost from a window that is **in front**: DWM stops presenting a fully occluded window, which
+silently halves a reading taken with something on top of it.
 
 ### Scenes and battery
 
 A scene is the only part of the shell that animates forever with nothing happening, so it is the only
-part worth switching off wholesale to save power. Measured on a folder tab: an idle window on Ocean
-costs ~14% of a core, against ~1% on Dark.
+part worth switching off wholesale to save power.
 
 `Options → Shell → Disable background animations on battery` (on by default) gates that. The switch
-itself is `BackgroundAnimationPolicy.ScenesEnabled` in `Nexaflow.Visuals.Common/Theming` — a plain
+itself is `BackgroundAnimationPolicy.ScenesEnabled` in `Nexaflow.Visuals.Avalonia.Common/Theming` — a plain
 boolean plus a `Changed` event, knowing nothing about *why* scenes are off, so a feature-contributed
-scene is covered by the same gate and a test can flip it without a battery. Core's
-`BatteryAnimationGuard` owns the reasons: it combines the setting with `GetSystemPowerStatus` and
-re-evaluates on `SystemEvents.PowerModeChanged`.
+scene is covered by the same gate and a test can flip it without a battery. The app's
+`BatteryAnimationGuard` (`Themes/`) owns the reasons: it combines the setting with the platform's power source
+(`IPowerSource`) and re-evaluates when that says the power changed.
 
 When it says no, `ThemedRegion` **realises no scene at all** rather than pausing one — the scene
-unloads, stops its clocks and clears its visuals, leaving exactly what a theme with no `Scene.*` key
+unloads, stops its animations and clears its visuals, leaving exactly what a theme with no `Scene.*` key
 renders. Pausing would keep a large blended visual tree alive for no benefit, and would freeze
 travelling sprites wherever they happened to be (often off-screen, since they start there). The
 `{Region}.Bg` veil is colour rather than animation and is left alone, so a theme keeps its tint — and
 a `StillScene.{Region}` backdrop is left alone for the same reason. After the base's cache pass a still
-backdrop is one texture, costing what that colour veil costs. Measured the same way as the figures above
-— a folder tab, window in front:
-
-| Theme | idle, % of one core |
-|---|---|
-| Flowers (a still plate of some hundreds of drawn plants) | **0.0** |
-| Dark (no backdrop at all) | 0.7 |
-| Ocean (the animated reef) | 10.7 |
-
-A still backdrop is therefore *cheaper than the shell with no backdrop*, within measurement noise, however
-much is drawn in it — the count never reaches the frame loop. Suppressing it would take a theme's art away
+backdrop is one texture, costing what that colour veil costs, however much is drawn in it — the count never
+reaches the frame loop. Suppressing it would take a theme's art away
 and reclaim nothing, which is the whole argument for the second key.
 
 Regions follow the policy live: a `ThemedRegion` subscribes to `Changed`, so unplugging the charger
@@ -252,14 +215,14 @@ reports "on battery", so the setting is a no-op on a desktop.
 
 A region that is on screen but not visible — its window hidden, as the resident daemon's standby window is
 while it waits, or the region collapsed — drops its animated scene the same way and rebuilds it when it is
-visible again: it draws nothing, so its clocks would tick for nobody. A region in no window at all is taken as
+visible again: it draws nothing, so its animations would run for nobody. A region in no window at all is taken as
 shown, having nothing to say otherwise.
 
 ### The Ocean scene
 
-`Themes/OceanReefScene.xaml(.cs)` is a procedural `AnimatedScene` (sunlit-reef gradient, sun glow, god
+`Themes/Scenes/OceanReefScene.axaml(.cs)` is a procedural `AnimatedScene` (sunlit-reef gradient, sun glow, god
 rays, floor caustics, vivid fish, colourful coral, highlight bubbles). It's theme art — referenced only
-by `Theme.Ocean.xaml`, never by `ThemedRegion`. Density scales with region size; it never hit-tests.
+by `Themes/Ocean.axaml`, never by `ThemedRegion`. Density scales with region size; it never hit-tests.
 Colours were taken from the source HTML mock.
 
 Two **rare visitors** sit apart from that density rule: a turtle and a seahorse, one of each regardless
@@ -272,10 +235,10 @@ turtle's 34–64s, making it roughly a third as frequent a sighting.
 
 ### The Arctic scene
 
-`Themes/ArcticScene.xaml(.cs)` is the other worked example, and the one to read when a scene needs
+`Themes/Scenes/ArcticScene.axaml(.cs)` is the other worked example, and the one to read when a scene needs
 *depth* rather than incident: a polar dusk of stars and an aurora at the zenith, cirrus and cloud
 banks over a low sun, three ranges on the horizon, and a sea of pack ice and icebergs creeping across
-a shimmering sun path. Like the reef it is theme art — referenced only by `Theme.Arctic.xaml`, never
+a shimmering sun path. Like the reef it is theme art — referenced only by `Themes/Arctic.axaml`, never
 by `ThemedRegion` — procedural, size-scaled and non-hit-testing. Four things in it are worth copying:
 
 - **Distance is three things at once, never just size.** Every layer that recedes also loses contrast
@@ -298,19 +261,19 @@ by `ThemedRegion` — procedural, size-scaled and non-hit-testing. Four things i
   wherever the gradient still has alpha where the shape stops, and over a dark sea that read as a
   drawn arc across the water.
 
-Everything in it is *ambient* — nothing crosses the window in under ten minutes — so every clock takes
+Everything in it is *ambient* — nothing crosses the window in under ten minutes — so every animation takes
 the `AmbientFrameRate` cap. The judder that cap normally causes needs motion the eye can track, and a
 berg moves about a pixel a second.
 
 
 ### The Desert scene
 
-`Themes/DesertScene.xaml(.cs)` is the worked example of a scene where **everything that moves answers to one
+`Themes/Scenes/DesertScene.axaml(.cs)` is the worked example of a scene where **everything that moves answers to one
 model**. A windswept desert — a great dune, two bands of distant dunes, a rippled floor scattered with grass tufts
 and shrubs — under a wind that breathes, gusts, and once in a long while gathers toward a storm that fades before
 it arrives.
 
-- **The wind is a model, not an animation.** `Themes/DesertWind.cs` is WPF-free: one long cycle of strength over
+- **The wind is a model, not an animation.** `Themes/Scenes/DesertWind.cs` is toolkit-free: one long cycle of strength over
   time — a breeze that never stops, gusts, and the storm — as a pure function of seconds into the cycle. Every
   moving part follows it through `Follow`, entered at one phase: the bushes lean, the crest plumes and the floor
   drift thicken, the dust veil and the storm's billows rise. A gust is a *front* that crosses the window in a few
@@ -340,9 +303,9 @@ it arrives.
 
 ### The Flowers plate — a scene that never moves
 
-`Themes/FlowerbedScene.xaml(.cs)` is the third worked example and the odd one out: it derives from
+`Themes/Scenes/FlowerbedScene.axaml(.cs)` is the third worked example and the odd one out: it derives from
 `AnimatedScene` for the build/rebuild cycle and the cache pass, calls none of the `Loop`/`Animate`
-helpers, and so registers no clocks at all. It is the reason `StillScene.*` exists.
+helpers, and so runs no animation at all. It is the reason `StillScene.*` exists.
 
 It is also where to look for **making procedural art not look procedural**, which is a different problem
 from the reef's density or the Arctic's depth. Five things do the work, and each was a visible failure
@@ -366,8 +329,8 @@ Two further things it does that an animated scene cannot afford:
 - **It shades freely, and draws far more than an animated scene could.** Petals carry gradients, discs
   and berries a radial highlight, and a full window holds some hundreds of plants across nine or so
   beds. Gradients are normally a scene's dominant per-frame cost — but this one rasterises once into a
-  single cached texture, so all of it is free from the second frame onward (0.0% of a core at idle,
-  against the reef's 10.7). Detail is the thing a still scene can spend without limit.
+  single cached texture, so all of it is free from the second frame onward. Detail is the thing a still
+  scene can spend without limit.
 - **It draws a different bunch every launch.** Fourteen motifs exist; a planting picks four to six
   flowers and three or four fillers from a per-instance seed. Showing everything every time averages
   every launch into the same picture. A *resize* re-lays-out the planting it already has rather than
@@ -376,58 +339,54 @@ Two further things it does that an animated scene cannot afford:
 ## Authoring a new theme
 
 **Pro theme (flat, professional)** — like Dark/Light:
-1. `Colors.<Name>.xaml` with the full base-palette key set.
-2. `Theme.<Name>.xaml` is optional — skip it (like Dark) for a pure palette, or add region overrides
-   *without* a scene (like Light's grey-frame zoning) to art-direct the chrome.
-3. Add the name to the `ThemeOption` enum (`ShellConfig.cs`).
+1. `Colors.<Name>.axaml` with the full base-palette key set.
+2. `Themes/<Name>.axaml` including the palette and the tokens — with no overrides (like Dark) for a pure palette, or
+   region overrides *without* a scene (like Light's grey-frame zoning) to art-direct the chrome.
+3. Add the name to the `ThemeOption` enum (`ShellConfig.cs`) and its variant to `NexaThemes`.
 
 **Immersive theme** — like Ocean:
-1. `Colors.<Name>.xaml` — palette tuned so surfaces are translucent enough for the scene to read while
+1. `Colors.<Name>.axaml` — palette tuned so surfaces are translucent enough for the scene to read while
    text stays legible (Ocean: deep-teal glass surfaces, light text, bright accent).
-2. `Theme.<Name>.xaml` — override the region tokens you want translucent + a `Scene.{Region}` template
+2. `Themes/<Name>.axaml` — override the region tokens you want translucent + a `Scene.{Region}` template
    (typically `Scene.Window`).
-3. The scene visual: a `UserControl` in `Themes/` (or a `VisualBrush`/`ShaderEffect` behind the same
-   `Scene.*` key — `ThemedRegion` only cares that it's a `DataTemplate`).
-4. Add the name to `ThemeOption`.
+3. The scene visual: an `AnimatedScene` in `Themes/Scenes/` behind the `Scene.*` key — `ThemedRegion` only cares
+   that it's an `IDataTemplate`.
+4. Add the name to `ThemeOption` and `NexaThemes`.
 
 **Still-immersive theme** — like Flowers: as above, but the backdrop goes behind **`StillScene.{Region}`**
-and the scene registers no clocks (derive from `AnimatedScene` for the build cycle and the cache pass;
+and the scene runs no animation (derive from `AnimatedScene` for the build cycle and the cache pass;
 just never call `Loop`/`Animate`). The battery policy then leaves it up, which is correct — there is no
 animation to save. Getting this key wrong is invisible on mains and blanks the theme on battery.
 
 ## Shared control styles
 
-`Styles.xaml` carries the app's own template for the common controls a view drops in — the combo box, the date
-picker and the calendar it opens, the check box and the expander, beside the buttons, text boxes, list boxes and
-scroll bars. Like every shared
-template they bind the palette directly with `{StaticResource}`, so they follow every theme and a theme switch
-rebuilds them with the window. The `Dark` prefix on their keys names the family, not a theme.
+Fluent is the base: it draws the controls a view drops in, in the palette of the variant a theme inherits, with the
+theme's own `AccentColor` as Fluent's accent (both palettes are declared in `App.axaml`, so the accent follows the
+theme). Over it:
 
-Each of these control types also has a **keyless style** based on its keyed one, so a control that names no style
-is themed all the same — `DefaultControlStyleTests` pins them:
-
-```xml
-<Style TargetType="ComboBox" BasedOn="{StaticResource DarkComboBox}"/>
-```
-
-Naming the keyed style (`Style="{StaticResource DarkComboBox}"`) still works and changes nothing, and a view's own
-style for one of these controls is `BasedOn` the keyed one so it keeps the theme's template.
-
-- **`DarkComboBox`** draws the closed box and its drop-down list. An editable combo (`IsEditable="True"`) types
-  into the template's own `PART_EditableTextBox`, and only the arrow opens the list.
-- **`DarkDatePicker`** draws the box, its watermark and the calendar button. The picker builds its calendar itself
-  and styles it with `CalendarStyle` — `DarkDatePickerCalendar`, which is `DarkCalendar` lifted off the page with a
-    shadow. The calendar's page builds its own day and month cells, styled through `DarkCalendarItem`,
-    `DarkCalendarDayButton` and `DarkCalendarButton`.
-  - **`DarkCheckBox`** draws a rounded box in the surface tone, filled with the accent and ticked while checked, a bar
-    while indeterminate, its words beside it.
-  - **`DarkExpander`** draws a section folded under its heading: the whole heading row is the toggle, its chevron turning
-    as it opens. It opens downward only.
+- **The app's own control themes** (`Themes/ControlThemes.axaml`) draw the combo box, the toggle switch, the scroll bar
+  and scroll viewer, and the plain list row (`PlainListBoxItem`) in the app's look rather than Fluent's. They are keyed by
+  type in the application's resources, so they are found before Fluent's. Their template parts are the ones Avalonia's
+  code asks for — the toggle switch moves its knob by the width of `PART_SwitchKnob`, so that canvas is as wide as the
+  knob travels.
+- **Styles are selectors, and the later of two matching styles wins**, whatever their specificity: a style that adds
+  to another (`Button.dialog.primary` over `Button.dialog`) comes after it in `Themes/Styles.axaml`. A variant of a
+  primary button (`danger`, `warning`) sets only its `Background`; the pointer-over, pressed and disabled states draw
+  the button's own.
+- **Fluent's class names are taken.** A shell class named like one of Fluent's (`accent` on a button) picks up Fluent's
+  look as well as its own, so a shell class is named for what it does (`accentText`).
+- **Icons are drawn in the face that holds them.** An emoji icon is drawn in the first face that holds it — the
+  surrounding text's, then the faces Windows maps the character's block to (Segoe UI Emoji first for emoji and most
+  dingbats, Segoe UI Symbol for arrows and shapes) — named outright, since Avalonia hands a missing glyph to the
+  platform's own match. It is tinted with the foreground: the glyph's own outline, read through GDI where Skia gives a
+  colour glyph no path. `IconAppearance.Ink="Colour"` on a container draws its icons in their own colours instead.
+- **Text is smoothed as the system smooths it** — subpixel (ClearType) or grayscale — with baselines on whole pixels;
+  each shell window takes this as it is built (`ShellTextOptions`).
 
 ## Feature participation
 
 The only coupling between a feature, the shell, and a theme is **string resource keys** — the
-token/region/scene contract. Core never references a feature; a feature never references Core or a theme.
+token/region/scene contract. The shell never references a feature; a feature never references the shell or a theme.
 Three optional levels:
 
 1. **Free** — bind the generic palette/semantic keys (`BgBrush`, `Surface2Brush`, `TextBrush`, …). The
@@ -436,17 +395,17 @@ Three optional levels:
 2. **Named region** — wrap the view root in `ThemedRegion Region="MyFeature"` and bind `MyFeature.*`
    tokens. Any theme *may* art-direct `Scene.MyFeature` / `MyFeature.Bg`; if none does, it falls back to
    the generic surface.
-3. **Contributed defaults** — ship a `ResourceDictionary` in the feature assembly and advertise its pack
+3. **Contributed defaults** — ship a `ResourceDictionary` in the feature assembly and advertise its `avares://`
    URIs via `IThemeContribution` (`Features.Common`). `FeatureManager` discovers it by reflection across
-   the loaded `Nexaflow.Features.*.dll`s (same path as `IPageRegistration`) and `ThemeManager` merges it
-   at layer 3 — below the active theme, so a theme can override any contributed key by name.
+   the loaded `Nexaflow.Features.*.dll`s (same path as `IPageRegistration`) and the app includes it at layer 3 —
+   below the active theme, so a theme can override any contributed key by name.
 
 ```csharp
 public sealed class MyThemeContribution : IThemeContribution
 {
     public IReadOnlyList<Uri> ResourceDictionaryUris =>
     [
-        new("pack://application:,,,/Nexaflow.Features.MyFeature;component/Theming/MyFeature.xaml"),
+        new("avares://Nexaflow.Features.MyFeature/Theming/MyFeatureTheme.axaml"),
     ];
 }
 ```
@@ -465,41 +424,42 @@ a literal `#RRGGBB`, `Color.FromRgb(...)` or `Brushes.X` as the **final** value.
    semantic (`SuccessBrush` / `WarningBrush` / `DangerBrush`, `OnAccentBrush`).
 2. **The categorical `Swatch.*` bank** when you need *N mutually-distinct* colours (pie/chart series,
    category dots, colour pickers). Distinctness is the point — don't use the close-together chrome tones.
-   `Theme.Flowers.xaml` is the worked example of a theme *retuning* the bank: the defaults are bright
+   `Themes/Flowers.axaml` is the worked example of a theme *retuning* the bank: the defaults are bright
    pastels tuned for a near-black canvas and they wash out on cream, so it restates all twelve a stop
    deeper in the botanical plate's own hues — the contract is that they stay mutually separable, not
    that they stay these particular values.
 3. **A feature-owned token via `IThemeContribution`** when the colour is specific to the feature (e.g.
    the scratchpad's `PostIt.*`, a log-level tint). It merges below the active theme, so any theme
-   overrides it by string key. This is the same seam as `IPageRegistration` — no Core⇄feature reference.
+   overrides it by string key. This is the same seam as `IPageRegistration` — no shell⇄feature reference.
 
-**XAML** binds the key: `Foreground="{StaticResource SuccessBrush}"`. **Code-drawn surfaces** (OnRender
-panels, a margin beside the text surface) can't bind, so read the resource at paint time with a literal *fallback*:
+**XAML** binds the key: `Foreground="{DynamicResource SuccessBrush}"`. **Code-drawn surfaces** (a `Render` override,
+a margin beside the text surface) can't bind, so read the resource at paint time with a literal *fallback*:
 
 ```csharp
-Application.Current?.Resources["AccentBrush"] as Brush ?? Brushes.DodgerBlue   // fallback ONLY for design-time/tests
+this.TryFindResource("AccentBrush", ActualThemeVariant, out var found) && found is IBrush accent
+    ? accent : Brushes.DodgerBlue   // fallback ONLY for design-time/tests
 ```
 
-**A colour the user picks** is a `ColorSpec` (`Visuals.Common/Theming`), saved as its string: empty for the
+**A colour the user picks** is a `ColorSpec` (`Visuals.Avalonia.Common/Theming`), saved as its string: empty for the
 theme's own, `swatch:Teal` for a `Swatch.*` token — which keeps following the theme — or `#AARRGGBB` for a fixed
 colour. Offer it with the shared `ColorPicker`, which leads with the theme default and the swatch bank. The ribbon
 is the user: each button's icon-and-text, background and border colours are `ColorSpec`s, and a custom background
 is tinted on hover by the `Ribbon.HoverOverlay` token rather than replaced.
 
 The literal is the last resort, never the source of truth. For a translucent wash, pull the token's
-`Color` and reapply alpha (see `VirtualizedRowsControl.SelectionWash` / `HexRenderPanel.MakeSemiAccent`).
-Theme switching restarts the window, so a fresh read per paint always reflects the current theme.
+`Color` and reapply alpha. A code-drawn surface reads the token as it paints and paints again when the theme changes
+(`ActualThemeVariantChanged`), so it always reflects the current theme.
 
 **Genuinely-not-a-colour exceptions** (leave as literals): `Transparent`; drop-shadow `Color="Black"`;
 and scene art (`OceanReefScene` etc., which *is* the theme). A modal scrim is no longer one of them: it is
-the `ScrimBrush` token (`Tokens.xaml`), which `Visuals.Common`'s `ModalCard` and the shell's overlay host
+the `ScrimBrush` token (`Tokens.axaml`), which `Visuals.Avalonia.Common`'s `ModalCard` and the shell's overlay host
 bind, so a theme can retune it. A view that paints its own scrim around a card is a hand-rolled modal, and
 `HandRolledModalRatchetTests` fails on it.
 
 ### Diagram tokens (markdown)
 
-Markdown diagrams resolve their colours from `LayoutStyle` (built by `WpfStyles.FromTheme()`),
-not from `Application.Resources` directly — the builders run against a style so they also work on the
+Markdown diagrams resolve their colours from `LayoutStyle` (built by `AvaloniaStyles.FromTheme()`),
+not from the application's resources directly — the builders run against a style so they also work on the
 light scratchpad surface. Four families there answer to the theme by string key:
 
 | Keys | Default when the theme is silent |
@@ -527,81 +487,39 @@ pale override gets dark text without the author asking.
 
 ## Keeping Dark (and the other plain themes) identical
 
-- Region tokens in `Tokens.xaml` alias the exact palette brush each region used before → no visual
+- Region tokens in `Tokens.axaml` alias the exact palette brush each region uses → no visual
   change for any theme that doesn't override them.
 - `ThemedRegion` with no `Scene.*` / `{Region}.Bg` renders nothing extra.
-- `Theme.Dark.xaml` is intentionally empty — a pure palette (`ThemeManager.Load` would also skip a
-  missing optional layer entirely). `Theme.Light.xaml` is a *Pro* theme — region overrides only
-  (a soft grey frame around lighter content), no scene. `Theme.Flowers.xaml` is *still immersive*: a
+- `Themes/Dark.axaml` overrides nothing — a pure palette. `Themes/Light.axaml` is a *Pro* theme — region overrides only
+  (a soft grey frame around lighter content), no scene. `Themes/Flowers.axaml` is *still immersive*: a
   warm paper frame over a drawn botanical plate (`FlowerbedScene`) behind `StillScene.Window`, which
-  never animates and is therefore never battery-suppressed. `Theme.Ocean.xaml` (reef), `Theme.Nature.xaml` (forest),
-  `Theme.Sandstone.xaml` (cut-stone wall), `Theme.Gothic.xaml` (midnight tower) and
-  `Theme.Arctic.xaml` (polar dusk) are *dark immersive* — overrides + a `Scene.Window`
-  (`OceanReefScene` / `ForestScene` / `SandstoneWall` / `GothicScene` / `ArcticScene`). `Theme.Sunny.xaml` is a *light immersive* — a
+  never animates and is therefore never battery-suppressed. `Themes/Ocean.axaml` (reef), `Themes/Nature.axaml` (forest),
+  `Themes/Sandstone.axaml` (cut-stone wall), `Themes/Gothic.axaml` (midnight tower) and
+  `Themes/Arctic.axaml` (polar dusk) are *dark immersive* — overrides + a `Scene.Window`
+  (`OceanReefScene` / `ForestScene` / `SandstoneWall` / `GothicScene` / `ArcticScene`). `Themes/Sunny.axaml` is a *light immersive* — a
   bright sky with drifting balloons/confetti (`SunnyScene`) behind translucent white panels, showing
-  the same `Scene.Window` mechanism works for light themes too. `Theme.Desert.xaml` is light immersive as well —
+  the same `Scene.Window` mechanism works for light themes too. `Themes/Desert.axaml` is light immersive as well —
   a windswept desert (`DesertScene`) behind a cream sand veil.
-- Cross-dictionary `{StaticResource}` (a token in `Tokens.xaml` aliasing a colour in `Colors.*.xaml`)
-  resolves because the palette is merged first — the same pattern `Styles.xaml` already relied on.
-
-## The Avalonia shell
-
-`Nexaflow.Shell` carries the same themes on Avalonia, keyed the same, so a view ported from Core finds every brush and
-template it names; `ThemeVariantTests` holds every key the WPF themes define to being found under the same theme.
-
-- **A theme is a theme variant.** `NexaThemes` names one per `ThemeOption`, each inheriting Avalonia's `Dark` or `Light`.
-  Switching theme sets `Application.RequestedThemeVariant`: every themed reference is `{DynamicResource}`, so open
-  windows follow at once, with no window rebuilt. A language change still rebuilds the window.
-- **A theme is one dictionary**, `Themes/<Theme>.axaml`, added to the application's `ThemeDictionaries` under its
-  variant the first time it is shown. Its own entries are the theme's region overrides and `Scene.*` templates; its
-  palette (`Colors.<Theme>.axaml`) and the region tokens (`Tokens.axaml`) are `ResourceInclude`s beneath them, so an
-  override wins by key. Not `MergeResourceInclude`: that copies the included entries into the dictionary itself,
-  where an override of the same key is a duplicate and throws as the theme loads.
-- **Feature contributions** are `ResourceInclude`s in the application's merged dictionaries, below every theme, so a
-  theme still overrides a contributed key by name.
-- **Fluent is the base**, and it has palettes for its own `Light` and `Dark` only, read once as it loads but for their
-  accent. A theme draws Fluent's controls in the palette of the variant it inherits, with its own `AccentColor` as
-  Fluent's accent; both palettes are declared in `App.axaml` so the accent can follow the theme.
-- **Styles are selectors, and the later of two matching styles wins**, whatever their specificity: a style that adds
-  to another (`Button.dialog.primary` over `Button.dialog`) comes after it in `Themes/Styles.axaml`. A variant of a
-  primary button (`danger`, `warning`) sets only its `Background`; the pointer-over, pressed and disabled states draw
-  the button's own.
-- **Scenes** derive from `Nexaflow.Visuals.Avalonia.Common/Controls/AnimatedScene`, the same `Loop` / `Animate` /
-  `Follow` / `Cache` model, with their motions written as curves (`Themes/Scenes/SceneMotion`). Avalonia turns an
-  element about its centre by default, so each scene's layer sets `RenderTransformOrigin` to the top-left, as WPF's
-  is; a scale or a skew about another point goes through `SceneMotion.About`. `SceneBackdropTests` builds and paints
-  every one.
-- **The base controls keep the WPF shell's look**, not Fluent's: the combo box, the toggle switch, the scroll bar and scroll
-  viewer, and the plain list row (`PlainListBoxItem`) have control themes in `Themes/ControlThemes.axaml`, keyed by type in the
-  application's resources, so they are found before Fluent's. Their template parts are the ones Avalonia's code asks for — the
-  toggle switch moves its knob by the width of `PART_SwitchKnob`, so that canvas is as wide as the knob travels.
-- **Icons are drawn as WPF draws them.** An emoji icon is drawn in the first face that holds it — the surrounding text's, then
-  the faces WPF's composite font maps the character's block to (Segoe UI Emoji first for emoji and most dingbats, Segoe UI
-  Symbol for arrows and shapes) — named outright, since Avalonia hands a missing glyph to the platform's own match. It is tinted
-  with the foreground: the glyph's own outline, read through GDI where Skia gives a colour glyph no path.
-  `IconAppearance.Ink="Colour"` on a container draws its icons in their own colours instead.
-- **Fluent's class names are taken.** A shell class named like one of Fluent's (`accent` on a button) picks up Fluent's look as
-  well as its own, so a shell class is named for what it does (`accentText`).
-- **Text is smoothed as the system smooths it** — subpixel (ClearType) or grayscale, which WPF follows — with baselines on whole
-  pixels; each shell window takes this as it is built (`ShellTextOptions`).
+- A token in `Tokens.axaml` aliasing a colour in `Colors.*.axaml` (`{StaticResource AccentColor}`) resolves because
+  both are included beneath the theme's dictionary, the palette first.
 
 ## File map
 
 | File | Role |
 |------|------|
-| `Core/ThemeManager.cs` | Assembles the merged dictionaries in precedence order; skips missing optional layers |
-| `Core/Themes/Colors.<Theme>.xaml` | Layer 1 — the base palette (one per theme) |
-| `Core/Themes/Tokens.xaml` | Layer 2 — region tokens, default-aliasing the palette |
-| `Core/Themes/Theme.<Theme>.xaml` | Layer 4 — per-theme region overrides + `Scene.*` (Dark = empty, Ocean = the reef) |
-| `Core/Themes/Styles.xaml` | Layer 5 — shared control templates |
-| `Core/Themes/OceanReefScene.xaml(.cs)` | The Ocean scene (theme art) |
-| `Core/Themes/ArcticScene.xaml(.cs)` | The Arctic scene (theme art) — the depth/grouping worked example |
-| `Core/Themes/FlowerbedScene.xaml(.cs)` | The Flowers plate (theme art) — the *still* scene, and the not-looking-procedural worked example |
-| `Core/Themes/DesertScene.xaml(.cs)` + `DesertWind.cs` | The Desert scene (theme art) and the wind it follows — the one-shared-model worked example |
-| `Visuals.Common/Controls/AnimatedScene.cs` + `CurveAnimation.cs` | The scene base (build cycle, clocks, caching, `SceneTime`, `Follow`) and the curve-driven animation |
-| `Visuals.Common/Controls/ThemedRegion.cs` + `Themes/Generic.xaml` | The generic scene/veil wrapper |
+| `Shell/Themes/ThemeManager.cs` · `NexaThemes.cs` | Applies a theme (its variant, its dictionary the first time, Fluent's accent) and includes the features' contributions |
+| `Shell/Themes/Colors.<Theme>.axaml` | Layer 1 — the base palette (one per theme) |
+| `Shell/Themes/Tokens.axaml` | Layer 2 — region tokens, default-aliasing the palette |
+| `Shell/Themes/<Theme>.axaml` | Layer 4 — the theme's dictionary: per-theme region overrides + `Scene.*` (Dark = none, Ocean = the reef) |
+| `Shell/Themes/Styles.axaml` · `ControlThemes.axaml` | Layer 5 — the shared looks and the app's control themes |
+| `Shell/Themes/Scenes/OceanReefScene.axaml(.cs)` | The Ocean scene (theme art) |
+| `Shell/Themes/Scenes/ArcticScene.axaml(.cs)` | The Arctic scene (theme art) — the depth/grouping worked example |
+| `Shell/Themes/Scenes/FlowerbedScene.axaml(.cs)` | The Flowers plate (theme art) — the *still* scene, and the not-looking-procedural worked example |
+| `Shell/Themes/Scenes/DesertScene.axaml(.cs)` + `DesertWind.cs` | The Desert scene (theme art) and the wind it follows — the one-shared-model worked example |
+| `Visuals.Avalonia.Common/Controls/AnimatedScene.cs` + `CurveAnimation.cs` | The scene base (build cycle, animation tracks, caching, `SceneTime`, `Follow`) and the curve-driven animation |
+| `Visuals.Avalonia.Common/Controls/ThemedRegion.cs` + `Themes/Generic.axaml` | The generic scene/veil wrapper |
 | `Features.Common/IThemeContribution.cs` | The optional feature contribution seam |
-| `Core/App.xaml`, `App.xaml.cs` | Bootstrap merge + the startup `Apply` call |
+| `Shell/App.axaml` | Fluent's palettes and the application's resources |
 
 ## Roadmap / not done yet
 
@@ -615,12 +533,12 @@ rather than only in this file. The reasoning stays here; the status lives there.
   Console panel unlike the JSON tree, or show a `Scene.*` behind only one feature), because they all
   resolve to the same shell-wide brushes. Making a feature independently styleable is the
   `FileList.PanelBg` pattern: wrap its container(s) in `ThemedRegion Region="<Feature>"`, add
-  `<Feature>.*` surface/border tokens to `Tokens.xaml` that default-alias the palette (so plain themes
+  `<Feature>.*` surface/border tokens to `Tokens.axaml` that default-alias the palette (so plain themes
   stay pixel-identical), repoint that feature's *panel* bindings to them, then let a theme override
   the tokens / supply `Scene.<Feature>`. **Scope when doing this:**
   - It only covers **surface/background/border** containers (panels, headers, list/row fills). Leave
     `TextBrush`/`AccentBrush` foregrounds on the shared tokens — text and accents should stay consistent.
-  - It does **not** include the shared control templates in `Styles.xaml` (buttons, combo, scrollbar,
+  - It does **not** include the shared looks in `Styles.axaml` and `ControlThemes.axaml` (buttons, combo, scrollbar,
     toggle, textbox): those are app-wide controls and should look the same everywhere, so they keep
     binding the palette directly.
   - It's **opt-in per feature** — only worth doing for a feature you actually want a theme to treat

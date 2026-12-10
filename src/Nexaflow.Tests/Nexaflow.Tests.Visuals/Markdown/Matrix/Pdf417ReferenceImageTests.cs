@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Markdown.Layout.Matrix;
@@ -92,12 +92,7 @@ public class Pdf417ReferenceImageTests
     /// </summary>
     private static IModuleMatrix ReadModules(string path)
     {
-        var frame = BitmapDecoder.Create(new Uri(path), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        var gray  = new FormatConvertedBitmap(frame, PixelFormats.Gray8, null, 0);
-
-        int w = gray.PixelWidth, h = gray.PixelHeight;
-        var px = new byte[w * h];
-        gray.CopyPixels(px, w, 0);
+        var (px, w, h) = AvaloniaHandles.Grey(path);
         bool Dark(int x, int y) => px[y * w + x] < 128;
 
         var lines = new List<(int Y, int Left, int Right)>();

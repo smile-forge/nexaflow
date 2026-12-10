@@ -1,11 +1,11 @@
 using System.Linq;
-using System.Windows.Input;
+using Avalonia.Input;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 
@@ -85,9 +85,9 @@ public class LineIndentingTests
     /// <summary><paramref name="text"/> laid to be written in, as typed unless a language is named, the caret at <paramref name="caret"/>.</summary>
     private static ContentEngine Typed(string text, int caret, string? language = ContentLanguages.AsTyped)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language, WrapsLines = language is not null });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language, WrapsLines = language is not null });
         engine.Fit(400);
         engine.Apply(engine.State.MoveCaretTo(caret), notify: false);
 

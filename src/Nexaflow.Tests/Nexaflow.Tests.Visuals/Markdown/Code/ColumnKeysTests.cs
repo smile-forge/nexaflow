@@ -1,15 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows.Input;
+using Avalonia.Input;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Code;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.IO.Documents;
 
@@ -80,9 +80,9 @@ public class ColumnKeysTests
 
     private static ContentEngine Typed(string text, int caret)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = ContentLanguages.AsTyped });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = ContentLanguages.AsTyped });
         engine.Fit(400);
         engine.Apply(engine.State.MoveCaretTo(caret), notify: false);
 

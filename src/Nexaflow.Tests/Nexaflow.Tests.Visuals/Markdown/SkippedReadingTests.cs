@@ -5,9 +5,9 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Code;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Code;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -146,9 +146,9 @@ public class SkippedReadingTests
 
     private static ContentEngine Opened(string text)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = NoGrammar });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = NoGrammar });
         engine.Fit(600);
         engine.View.OnScreen = new LayoutRect(0, 0, 600, 800);
         for (var pass = 0; pass < 5; pass++) engine.Relay();
@@ -158,5 +158,5 @@ public class SkippedReadingTests
 
     /// <summary>How tall the units stand, each as code laid unwrapped.</summary>
     private static double Height(ContentUnits units) =>
-        Enumerable.Range(0, units.Count).Sum(index => CodeSetting.HeightOf(units[index].Unit.Tree, WpfStyles.Dark, WpfMedium.OnThisThread, wrapsIn: null));
+        Enumerable.Range(0, units.Count).Sum(index => CodeSetting.HeightOf(units[index].Unit.Tree, AvaloniaStyles.Dark, AvaloniaMedium.OnThisThread, wrapsIn: null));
 }

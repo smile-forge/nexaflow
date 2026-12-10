@@ -35,15 +35,15 @@ public class ArchitectureRulesTests
                     .ToList();
 
     [TestMethod]
-    public void Providers_never_reference_Core()
+    public void Providers_never_reference_the_app()
     {
         var offenders = ProviderAssemblies()
-            .Where(a => a.GetReferencedAssemblies().Any(r => r.Name == "Nexaflow.Core"))
+            .Where(a => a.GetReferencedAssemblies().Any(r => r.Name == "Nexaflow"))
             .Select(a => a.GetName().Name)
             .ToList();
 
         Assert.AreEqual(0, offenders.Count,
-            $"Providers depend only on the shared provider libraries, never Core. Offenders: {string.Join(", ", offenders)}");
+            $"Providers depend only on the shared provider libraries, never the app (Nexaflow). Offenders: {string.Join(", ", offenders)}");
     }
 
     [TestMethod]

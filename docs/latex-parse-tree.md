@@ -84,8 +84,8 @@ private copy of that tree there; it moved so that it could share the stages rath
 Tests are still in `src/Nexaflow.Tests/Nexaflow.Tests.Maths/`: plain `net10.0`, no desktop session.
 
 Not in `Nexaflow.Syntax`, which is the tree-sitter engine — the solver would then need tree-sitter
-grammars on its dependency path in order to solve an equation. Not in `Visuals.Text`, which is WPF and
-which the solver reaches only for rendering. Both `Visuals.Text` and `Features.Solver` already sit
+grammars on its dependency path in order to solve an equation. Not in `Visuals.Avalonia.Text`, which is a UI toolkit's
+and which the solver reaches only for rendering. Both `Visuals.Avalonia.Text` and `Features.Solver` already sit
 above a shared leaf like this one, and the endgame — one tree that both renders and solves — needs
 exactly that position.
 
@@ -165,8 +165,8 @@ left of them went where it belongs: what a name means (the symbol table, which c
 how a matrix is arranged) to the reading, and how each glyph is measured to the engine's fonts, which live
 beside the typesetter under `src/Nexaflow.Markdown/Typesetting/Tex/`, free of any renderer. The typesetter
 lays what it set through `ITexLayer` — a piece placed, a glyph, a stroke, a rule — and the faces are opened
-by whoever lays it: `LatexBuilder` sets a formula with it, opens the faces through the medium — in WPF, from where every face
-the app ships is (`src/Nexaflow.Visuals.Icons/Fonts/`, `WpfFonts`) — and lays out what comes back.
+by whoever lays it: `LatexBuilder` sets a formula with it, opens the faces through the medium — from where every face
+the app ships is (`src/Nexaflow.Visuals.Avalonia.Icons/Fonts/`, `AvaloniaFonts`) — and lays out what comes back.
 Its F# approval suite recorded atom and box trees that no longer exist; the TeX rules it pinned are
 measured on what the builder sets, in `Nexaflow.Tests.Visuals` under `Markdown/Latex/Typesetting/`.
 

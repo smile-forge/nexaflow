@@ -1,10 +1,10 @@
 using System.IO;
-using System.Windows.Media;
+
 using Nexaflow.AiHost.Catalog;
 using Nexaflow.AiHost.Client;
 using Nexaflow.AiHost.Contracts;
-using Nexaflow.Core.Controls;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Controls;
+using Nexaflow.Shell.Services;
 
 using Nexaflow.Features.Common.Dependencies;
 using Nexaflow.IO.Common.Hardware;
@@ -13,6 +13,8 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using NSubstitute;
+using Avalonia.Media;
+using Nexaflow.Shell.ViewModels;
 
 namespace Nexaflow.Tests.Core.Unit;
 

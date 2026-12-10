@@ -94,7 +94,7 @@ public class PictureSlideshowTests
     }
 
     [TestMethod]
-    public void PlayedInTheViewer_ThePicturesComeByDate_EachWithItsMove_AtTheirOwnSize_AndStoppingFitsThemAgain()
+    public async Task PlayedInTheViewer_ThePicturesComeByDate_EachWithItsMove_AtTheirOwnSize_AndStoppingFitsThemAgain()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-film-").FullName;
         try
@@ -111,7 +111,7 @@ public class PictureSlideshowTests
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
             Action? tick = null;
             shell.CreateUiTimer(Arg.Any<TimeSpan>(), Arg.Do<Action>(a => tick = a), Arg.Any<UiTimerPriority>()).Returns(_ => Substitute.For<IUiTimer>());
-            using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
+            await using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
             Assert.IsTrue(vm.FitToWindow);
 
             vm.Slideshow.IsPlaying = true;

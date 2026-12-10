@@ -1,4 +1,4 @@
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 

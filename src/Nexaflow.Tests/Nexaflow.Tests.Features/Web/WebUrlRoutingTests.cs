@@ -11,7 +11,8 @@ using System.Linq;
 using System.Windows;
 using Nexaflow.Features.Common.Ribbon;
 using Nexaflow.Interaction;
-using Nexaflow.Visuals.Common.Dropping;
+using Avalonia.Input;
+using Nexaflow.Visuals.Avalonia.Common.Dropping;
 
 namespace Nexaflow.Tests.Features.Web;
 
@@ -33,12 +34,28 @@ public class WebUrlRoutingTests
 
     /// <summary>A drag payload as a browser supplies it: raw bytes in <paramref name="encoding"/>, optionally
     /// NUL-terminated the way CFSTR_INETURLW buffers are.</summary>
-    private static MemoryStream Payload(string text, Encoding encoding, bool nulTerminated = false)
-        => new(encoding.GetBytes(nulTerminated ? text + "\0" : text));
+    private static byte[] Payload(string text, Encoding encoding, bool nulTerminated = false)
+        => encoding.GetBytes(nulTerminated ? text + "\0" : text);
 
-    /// <summary>What the pinner makes of <paramref name="carried"/> as a browser drags it, in <paramref name="format"/>.</summary>
-    private static RibbonPinResult? Pinned(object carried, string format = "UniformResourceLocatorW")
-        => Pinner.Pin(new WindowsDragPayload(new DataObject(format, carried))).SingleOrDefault();
+    /// <summary><paramref name="carried"/> dragged as a browser drags it, in <paramref name="format"/>.</summary>
+    private static DataTransferPayload Dragged(byte[] carried, string format = "UniformResourceLocatorW")
+    {
+        var item = new DataTransferItem();
+        item.Set(DataFormat.CreateBytesPlatformFormat(format), carried);
+        var data = new DataTransfer();
+        data.Add(item);
+        return new DataTransferPayload(data);
+    }
+
+    /// <summary>What the pinner makes of <paramref name="carried"/> as a browser drags it.</summary>
+    private static RibbonPinResult? Pinned(byte[] carried)
+    {
+        using var dragged = Dragged(carried);
+        return Pinner.Pin(dragged).SingleOrDefault();
+    }
+
+    /// <summary>What the pinner makes of <paramref name="link"/> dragged as Chromium and Edge drag one: UTF-16, ended by a NUL.</summary>
+    private static RibbonPinResult? Pinned(string link) => Pinned(Payload(link, Encoding.Unicode, nulTerminated: true));
 
     // ── Ribbon pin: accepted formats ──────────────────────────────────────
 
@@ -48,10 +65,16 @@ public class WebUrlRoutingTests
     {
         // Chromium/Edge/IE advertise UniformResourceLocator(W); Firefox uses text/x-moz-url. Taking only a link
         // is what stops the ribbon lighting up for arbitrary dragged text.
-        foreach (var format in new[] { "UniformResourceLocatorW", "UniformResourceLocator", "text/x-moz-url" })
-            Assert.IsTrue(new WindowsDragPayload(new DataObject(format, "https://example.com")).ContainsAny(Pinner.AcceptedKinds), format);
+        foreach (var (format, encoding) in new[] { ("UniformResourceLocatorW", Encoding.Unicode), ("UniformResourceLocator", Encoding.ASCII), ("text/x-moz-url", Encoding.Unicode) })
+        {
+            using var link = Dragged(Payload("https://example.com", encoding, nulTerminated: true), format);
+            Assert.IsTrue(link.ContainsAny(Pinner.AcceptedKinds), format);
+        }
 
-        Assert.IsFalse(new WindowsDragPayload(new DataObject(DataFormats.UnicodeText, "some words")).ContainsAny(Pinner.AcceptedKinds));
+        var words = new DataTransfer();
+        words.Add(DataTransferItem.CreateText("some words"));
+        using var dragged = new DataTransferPayload(words);
+        Assert.IsFalse(dragged.ContainsAny(Pinner.AcceptedKinds));
     }
 
     // ── Ribbon pin: payload decoding ──────────────────────────────────────
@@ -113,7 +136,7 @@ public class WebUrlRoutingTests
         Assert.IsNull(Pinned("javascript:alert(1)"));
         Assert.IsNull(Pinned("not a url at all"));
         Assert.IsNull(Pinned(string.Empty));
-        Assert.IsNull(Pinned(42), "an unrecognised payload type pins nothing");
+        Assert.IsNull(Pinned([0xFF, 0xFE, 0x00]), "bytes that read as no address pin nothing");
     }
 
     [TestMethod]

@@ -128,7 +128,7 @@ that, and wants its own section.
 
 **Benefit.** The most of any section, and most of it compounds:
 
-- Those facts become testable without WPF. A stage test asserts what a diagram *means*; today the same assertion needs
+- Those facts become testable without a UI toolkit. A stage test asserts what a diagram *means*; today the same assertion needs
   a builder, a style, a room and a layout tree.
 - They stop being recomputed on every lay. Block reuse (`WithUnchanged`, `LaidBlocks`) only pays when laying is cheap;
   a builder that re-reads its diagram from scratch each time spends the saving before it is made.
@@ -272,9 +272,9 @@ otherwise have to be carried across the boundary in section 5.
 **Goal.** A language is one folder: parser, stages and builder together, with the layout tree and the renderer a
 shared thing it uses. `InternalsVisibleTo` stops being load-bearing.
 
-**Where it stands.** The layout tree, every builder and the engine are WPF-free and in `Nexaflow.Markdown`, so R7's
+**Where it stands.** The layout tree, every builder and the engine are toolkit-free and in `Nexaflow.Markdown`, so R7's
 "internal to the assembly its stages live in" is held by one assembly; only painting, the surface and its element are in
-`Nexaflow.Visuals.Text`. A language is still not one folder: its parser, kinds and stages stand in its own folder, its
+`Nexaflow.Visuals.Avalonia.Text`. A language is still not one folder: its parser, kinds and stages stand in its own folder, its
 builder under `Layout/`, and its edits and ribbon model under `Engine/`.
 
 **Benefit.** A language becomes reviewable in one place — the thing that makes a new one cheap to add and an existing
@@ -348,4 +348,4 @@ the staff are the default's, the staff is the handler's, and neither needs to kn
 3. **§3, the parser's write half** — the splice interface is designed and proved against two languages, so this can
    run beside §2 now. What is left is the handlers, one language at a time.
 4. **§6's R13 analyzer** — as soon as §2 makes it true for a language, so the next language cannot regress.
-5. **§5, a language in one place** — after §2, and after the WPF-free layout tree is measured and designed.
+5. **§5, a language in one place** — after §2, and after the toolkit-free layout tree is measured and designed.

@@ -1,18 +1,18 @@
 using System;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout.Maths;
-using Nexaflow.Visuals.Text.Fonts;
+using Nexaflow.Visuals.Avalonia.Text.Fonts;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 
@@ -74,12 +74,12 @@ public class LatexPaintTests
         var layout = Laying.Formula(@"\textcolor{red}{x} + y", Scale);
         Assert.IsNotNull(layout);
 
-        var black = Draw(layout.Size, dc => WpfPainter.Paint(dc, layout.Root, Brushes.Black));
-        var white = Draw(layout.Size, dc => WpfPainter.Paint(dc, layout.Root, Brushes.White));
+        var black = Draw(layout.Size, dc => AvaloniaPainter.Paint(dc, layout.Root, Brushes.Black));
+        var white = Draw(layout.Size, dc => AvaloniaPainter.Paint(dc, layout.Root, Brushes.White));
         Assert.AreNotEqual(black, white, "the theme's colour never reached the glyphs");
 
-        var reddish = Draw(layout.Size, dc => WpfPainter.Paint(dc, layout.Root, Brushes.Black), Colors.Red);
-        var plain = Draw(layout.Size, dc => WpfPainter.Paint(dc, layout.Root, Brushes.Black), Colors.White);
+        var reddish = Draw(layout.Size, dc => AvaloniaPainter.Paint(dc, layout.Root, Brushes.Black), Colors.Red);
+        var plain = Draw(layout.Size, dc => AvaloniaPainter.Paint(dc, layout.Root, Brushes.Black), Colors.White);
         Assert.AreNotEqual(reddish, plain,
             "a red glyph on red paper should vanish — the \\textcolor was overwritten by the theme");
     });
@@ -96,8 +96,8 @@ public class LatexPaintTests
         var fraction = layout.Root.SelfAndDescendants()
             .First(n => n.Sits().Start == 0 && n.Sits().Length == 13);
 
-        var whole = Draw(layout.Size, dc => WpfPainter.Paint(dc, layout.Root, Brushes.Black));
-        var part = Draw(layout.Size, dc => WpfPainter.PaintOne(dc, fraction, Brushes.Black));
+        var whole = Draw(layout.Size, dc => AvaloniaPainter.Paint(dc, layout.Root, Brushes.Black));
+        var part = Draw(layout.Size, dc => AvaloniaPainter.PaintOne(dc, fraction, Brushes.Black));
 
         Assert.AreNotEqual(whole, part, "painting one term drew the whole formula");
 
@@ -111,19 +111,12 @@ public class LatexPaintTests
         var width = (int)Math.Ceiling(Math.Max(size.Width, 1));
         var height = (int)Math.Ceiling(Math.Max(size.Height, 1));
 
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
+        using var bitmap = AvaloniaHandles.Drawn(width, height, dc =>
         {
             dc.DrawRectangle(new SolidColorBrush(paper ?? Colors.White), null, new Rect(0, 0, width, height));
             paint(dc);
-        }
+        });
 
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
-
-        var stride = width * 4;
-        var pixels = new byte[stride * height];
-        bitmap.CopyPixels(pixels, stride, 0);
-        return Convert.ToHexString(SHA256.HashData(pixels));
+        return Convert.ToHexString(SHA256.HashData(bitmap.Bgra()));
     }
 }

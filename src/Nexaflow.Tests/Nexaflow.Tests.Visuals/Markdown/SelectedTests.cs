@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Input;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -35,7 +35,7 @@ public class SelectedTests
         """;
 
     [TestMethod]
-    public void PickingOutWordsSaysWhichWords() => UiThread.Run(() =>
+    public void PickingOutWordsSaysWhichWords() => VisualsSession.OnUi(() =>
     {
         var (surface, told) = Shown("Hello brave world\n");
 
@@ -48,7 +48,7 @@ public class SelectedTests
     });
 
     [TestMethod]
-    public void PickingOutABoxInAFlowchartSaysWhichNode() => UiThread.Run(() =>
+    public void PickingOutABoxInAFlowchartSaysWhichNode() => VisualsSession.OnUi(() =>
     {
         // The press is the engine's to take; what it picks out is said to whatever shows the content, as a page beside it hears it.
         var surface = new ShownEngine(Chart, room: 900);
@@ -57,7 +57,7 @@ public class SelectedTests
         var box = surface.Laid.Root.SelfAndDescendants().First(piece => piece.Acts?.Select?.Target == "child");
         var middle = new Point(box.Bounds.X + (box.Bounds.Width / 2), box.Bounds.Y + (box.Bounds.Height / 2));
 
-        surface.BeginPointerSelect(middle, ModifierKeys.Control);
+        surface.BeginPointerSelect(middle, KeyModifiers.Control);
         surface.EndPointerSelect();
 
         var pick = told.Last().Picked.Single(one => one.Id is not null);
@@ -66,7 +66,7 @@ public class SelectedTests
     });
 
     [TestMethod]
-    public void PickingOutANoteSaysItIsWrittenInTheTunesLanguage() => UiThread.Run(() =>
+    public void PickingOutANoteSaysItIsWrittenInTheTunesLanguage() => VisualsSession.OnUi(() =>
     {
         const string tune = "```abc\nX:1\nL:1/4\nK:C\nCDEF|\n```\n";
         var (surface, told) = Shown(tune);
@@ -79,7 +79,7 @@ public class SelectedTests
     });
 
     [TestMethod]
-    public void LettingGoOfWhatWasPickedOutIsSaidToo() => UiThread.Run(() =>
+    public void LettingGoOfWhatWasPickedOutIsSaidToo() => VisualsSession.OnUi(() =>
     {
         var (surface, told) = Shown("Hello brave world\n");
 

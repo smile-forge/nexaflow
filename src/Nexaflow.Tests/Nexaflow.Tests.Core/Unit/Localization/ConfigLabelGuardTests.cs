@@ -1,12 +1,12 @@
 using System.IO;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Nexaflow.Core.ViewModels;
+using Nexaflow.Shell.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using AvaloniaViewForAttribute = Nexaflow.Visuals.Avalonia.Common.Viewing.ViewForAttribute;
 
 namespace Nexaflow.Tests.Core.Unit;
@@ -115,7 +115,7 @@ public partial class ConfigLabelGuardTests
         => Directory.GetFiles(AppContext.BaseDirectory, "Nexaflow.*.dll")
             .Where(f => !Path.GetFileName(f).StartsWith("Nexaflow.Tests.", StringComparison.Ordinal) && IsManaged(f))
             .Select(Assembly.LoadFrom)
-            .Append(typeof(Nexaflow.Core.Controls.AboutControl).Assembly)   // Core ships as Nexaflow.dll, outside the pattern
+            .Append(typeof(Nexaflow.Shell.Controls.AboutControl).Assembly)   // the shell ships as Nexaflow.dll, outside the pattern
             .Distinct();
 
     private static bool IsManaged(string file)

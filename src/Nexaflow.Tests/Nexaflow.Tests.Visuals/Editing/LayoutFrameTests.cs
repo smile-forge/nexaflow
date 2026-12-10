@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
@@ -28,13 +28,13 @@ public class LayoutFrameTests
     private const double Half = 0.5;
     private static readonly LayoutPoint At = new(100, 40);
 
-    private static WpfText Set(string text) =>
-        WpfMedium.OnThisThread.Shape(text, new Typeface("Segoe UI"), 12, Brushes.Black, null, CultureInfo.InvariantCulture);
+    private static AvaloniaText Set(string text) =>
+        AvaloniaMedium.OnThisThread.Shape(text, AvaloniaMedium.OnThisThread.Face(new Typeface("Segoe UI")), 12, Brushes.Black);
 
     /// <summary>A label and a value, each a run of text, and a square standing in its own shape, inside one piece.</summary>
     private static LayoutTree Drawing()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("drawing", new TestPart(0, 14), stops: LayoutStops.None);
 
         LayoutText.Words(build, Set("Dogs"), new LayoutPoint(10, 0), 200, LayoutAlign.Left, LabelPart, "label");
@@ -52,7 +52,7 @@ public class LayoutFrameTests
     /// <summary>The drawing set down at <see cref="At"/> in a piece painted as <paramref name="paints"/> says.</summary>
     private static LayoutPiece Page(LayoutPaint paints)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page", stops: LayoutStops.None);
         build.Open("held", at: At, stops: LayoutStops.None, paints: paints);
         build.Graft(Drawing());
@@ -84,12 +84,12 @@ public class LayoutFrameTests
         var root = Page(new LayoutPaint(Scale: Half));
 
         var painted = new DrawingGroup();
-        using (var dc = painted.Open()) WpfPainter.Paint(dc, root, Brushes.Black);
+        using (var dc = painted.Open()) AvaloniaPainter.Paint(dc, root, Brushes.Black);
 
         var square = Kind(root, "square").Bounds;
         Assert.AreEqual(Scaled(new LayoutPoint(0, 40)).Y, square.Y, 0.001, "the square stands where the scale puts it");
-        Assert.IsTrue(Rect.Inflate(Kind(root, "held").Bounds.ToWpf(), 1, 1).Contains(painted.Bounds),
-                      $"everything painted, {painted.Bounds}, is inside where it is said to be, {Kind(root, "held").Bounds}");
+        Assert.IsTrue(Kind(root, "held").Bounds.ToAvalonia().Inflate(1).Contains(painted.GetBounds()),
+                      $"everything painted, {painted.GetBounds()}, is inside where it is said to be, {Kind(root, "held").Bounds}");
     });
 
     [TestMethod]
@@ -140,13 +140,13 @@ public class LayoutFrameTests
 
         var shape = square.OnPage()!;
         Assert.AreEqual(20, shape.Bounds.Width, 0.001, "its shape is the size it is drawn");
-        Assert.IsTrue(shape.Geometry().FillContains(middle.ToWpf()));
+        Assert.IsTrue(shape.Geometry().FillContains(middle.ToAvalonia()));
     });
 
     [TestMethod]
     public void WhatATurnedPieceHolds_IsPressedWhereItIsDrawn() => UiThread.Run(() =>
     {
-        var root = Page(new LayoutPaint([WpfMedium.OnThisThread.Rotation(90, default)]));
+        var root = Page(new LayoutPaint([AvaloniaMedium.OnThisThread.Rotation(90, default)]));
         var value = Kind(Drawing().Root, "value");
         var letter = value.Words!.Covers(1, 2);
 

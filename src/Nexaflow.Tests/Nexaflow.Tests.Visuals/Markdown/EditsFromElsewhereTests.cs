@@ -1,7 +1,7 @@
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -21,7 +21,7 @@ public class EditsFromElsewhereTests
 
     [TestMethod]
     public void AnEditWrittenElsewhere_IsAStepThatCanBeTakenBackHere() =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(Doc, editor =>
+        VisualsSession.OnUi(() => MarkdownEditorHarness.Run(Doc, editor =>
         {
             editor.Write(ContentChange.Write(Doc.IndexOf("some words", StringComparison.Ordinal), "some words".Length, "some more words"));
 
@@ -34,7 +34,7 @@ public class EditsFromElsewhereTests
 
     [TestMethod]
     public void AndKeysWrittenOneAfterAnotherThereAreOneStep() =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(Doc, editor =>
+        VisualsSession.OnUi(() => MarkdownEditorHarness.Run(Doc, editor =>
         {
             var at = Doc.IndexOf("words", StringComparison.Ordinal);
 
@@ -49,7 +49,7 @@ public class EditsFromElsewhereTests
 
     [TestMethod]
     public void ASearch_GoesOnFindingWhatItFound_WithTheOneLookedAtWhereItWent() =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(Doc, editor =>
+        VisualsSession.OnUi(() => MarkdownEditorHarness.Run(Doc, editor =>
         {
             Assert.AreEqual(2, editor.Find("zebra"));
             editor.Next();   // the second, further down
@@ -66,7 +66,7 @@ public class EditsFromElsewhereTests
 
     [TestMethod]
     public void ADifferentDocument_KeepsNothingOfTheLast() =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(Doc, editor =>
+        VisualsSession.OnUi(() => MarkdownEditorHarness.Run(Doc, editor =>
         {
             editor.Find("zebra");
             editor.Write(ContentChange.Write(Doc.Length, 0, "\nMore.\n"));
