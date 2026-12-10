@@ -189,6 +189,21 @@ public class NexaGridTests
         });
     }, width: 1100);
 
+    /// <summary>A sheet only read — its cells selected one by one, none taking writing — goes to the row typed, as a list does.</summary>
+    [TestMethod]
+    public void ASheetOnlyRead_GoesToTheRowTyped() => NexaGridHarness.RunAsync(NexaGridHarness.Items(500), async h =>
+    {
+        h.Click(h.Row(0));
+        h.Type(h.Grid.Columns[0].TextOf(h.Grid.ItemAt(420)!)!);
+
+        for (var waited = 0; waited < 200 && h.Grid.Selection.Current.Row != 420; waited++) await Task.Delay(25);
+        Assert.AreEqual(420, h.Grid.Selection.Current.Row, "the row whose name was typed has the keyboard");
+    }, setUp: grid =>
+    {
+        grid.SelectionUnit = GridSelectionUnit.Cell;
+        foreach (var column in grid.Columns.OfType<NexaGridTextColumn>()) column.IsEditable = false;
+    });
+
     /// <summary>
     /// A table rebuilt — its rows handed in afresh, then its columns replaced before the grid lays out again, as Tabular does
     /// after a rename or a merge — shows only the new columns' cells: rows waiting to be used again let go of the old columns'
