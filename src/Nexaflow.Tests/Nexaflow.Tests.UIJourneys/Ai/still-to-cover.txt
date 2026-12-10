@@ -216,3 +216,8 @@ ai:win-registry-ai-act-registry-set-value
 ai:win-search-ai-act-search
 ai:windowsapps-ai-act-get-application-details
 ai:windowsapps-ai-act-list-installed-applications
+ai:writing-ai-copy-visible-text
+ai:writing-ai-edit-units
+ai:writing-ai-find-text
+ai:writing-ai-read-units
+ai:writing-ai-replace-in-range

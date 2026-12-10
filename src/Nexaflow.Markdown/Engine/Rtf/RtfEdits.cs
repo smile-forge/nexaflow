@@ -107,9 +107,14 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     /// <paramref name="words"/> written where the caret is, or in place of what is picked out — in the place of its first drawn
     /// character, so they are set as it was.
     /// </summary>
-    private static ContentChange Written(ContentEdit edit, string words)
+    private static ContentChange Written(ContentEdit edit, string words) => Written(edit.State, edit.Root, words);
+
+    /// <summary>
+    /// <paramref name="words"/> written where the caret of <paramref name="state"/> is, or in place of what it picks out, read in
+    /// <paramref name="root"/> — what a key, a paste or the assistant writes alike (<see cref="RtfParagraphUnits"/>).
+    /// </summary>
+    internal static ContentChange Written(EditState state, ContentPart root, string words)
     {
-        var state = edit.State;
         if (words.Length == 0) return ContentChange.Stay(state);
 
         var taken = new List<ContentWrite>();
@@ -117,17 +122,17 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
 
         if (state.HasSelection)
         {
-            var root = Covering(edit.Root, state, state.Selection.Min(range => range.Start), state.Selection.Max(range => range.End));
-            if (Cleared(root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
+            var covering = Covering(root, state, state.Selection.Min(range => range.Start), state.Selection.Max(range => range.End));
+            if (Cleared(covering, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
 
             taken = cleared;
             at = taken.Count > 0 ? taken[0].Start : state.Selection.Min(range => range.Start);
-            words = Held(root, at, words);
+            words = Held(covering, at, words);
         }
         else
         {
             at = Math.Clamp(state.Caret, 0, state.Document.Length);
-            words = Held(Covering(edit.Root, state, at, at), at, words);
+            words = Held(Covering(root, state, at, at), at, words);
         }
 
         var spelled = RtfSpelling.Spelled(words, RtfSpelling.Before(state.Document, at));
@@ -230,7 +235,7 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     /// The drawn characters and the ends of paragraphs within <paramref name="ranges"/>, taken — and what they read as — or null where
     /// they hold the end of a cell or a row.
     /// </summary>
-    private static List<ContentWrite>? Cleared(ContentPart root, IReadOnlyList<EditRange> ranges, out string words)
+    internal static List<ContentWrite>? Cleared(ContentPart root, IReadOnlyList<EditRange> ranges, out string words)
     {
         var writes = new List<ContentWrite>();
         var read = new StringBuilder();

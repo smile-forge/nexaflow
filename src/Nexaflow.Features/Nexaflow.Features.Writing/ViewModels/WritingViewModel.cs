@@ -614,9 +614,6 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     // Mutating tools run off the UI thread, and the document and the view mode are what the page's surfaces show, so every write is
     // marshalled through IShellServices.RunOnUiAsync.
 
-    /// <summary>Replaces the whole document, as one step the reader can take back.</summary>
-    internal Task SetDocumentAsync(string text) => _shell.RunOnUiAsync(() => { Document.Write(ContentChange.Write(0, Document.Current.Length, text)); });
-
     /// <summary>Switches which surface(s) are showing (parity with the toolbar slider).</summary>
     internal Task SetViewModeAsync(WritingViewMode mode) => _shell.RunOnUiAsync(() => { ViewMode = mode; });
 
@@ -662,27 +659,53 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
 
     public string GetContext()
     {
-        var src   = Source ?? string.Empty;
-        var lines = src.Length == 0 ? 0 : src.Count(c => c == '\n') + 1;
-        var mode  = ViewMode switch
-        {
-            WritingViewMode.Source => "raw source",
-            WritingViewMode.Split  => "split (raw source beside rendered inline-edit)",
-            _                       => "rendered (inline-edit)",
-        };
+        // The most of what is on screen told, so a tall screen of short paragraphs does not crowd out the conversation.
+        const int ShownCap = 4000;
+
+        var units = Units;
+        var unit  = Format.Unit.Named();
         var dirty = IsDirty ? " (unsaved changes)" : string.Empty;
+        var editing = IsEditing ? "being edited" : "read-only until editing starts";
 
         var sb = new StringBuilder();
-        var editing = IsEditing ? "being edited" : "read-only until editing starts";
         sb.Append($"{Format.DisplayName} document '{FileName}' at '{FilePath}'{dirty}, {editing}. ");
-        sb.Append($"Showing the {mode} view — {lines} line(s), {src.Length} char(s).");
+        if (HasViewChoice)
+        {
+            var mode = ViewMode switch
+            {
+                WritingViewMode.Source => "raw source",
+                WritingViewMode.Split  => "split (raw source beside rendered inline-edit)",
+                _                       => "rendered (inline-edit)",
+            };
+            sb.Append($"Showing the {mode} view. ");
+        }
+        sb.Append($"{units.Count} {unit}(s), {Source.Length} char(s).");
 
         if (OffersOutline)
         {
-            var outline = DocumentHeadings.Indented(src);
+            var outline = DocumentHeadings.Indented(Source);
             sb.Append(outline.Length > 0 ? $"\nOutline:\n{outline}" : " No headings.");
         }
-        sb.Append("\n(Use read_document for the full source.)");
+
+        if (UnitsShown(units) is (var first, var last))
+        {
+            sb.Append($"\nOn screen, {unit}s {first + 1}–{last + 1}:\n");
+            var told = 0;
+            for (var index = first; index <= last; index++)
+            {
+                if (told > ShownCap)
+                {
+                    sb.Append($"(and on to {unit} {last + 1})\n");
+                    break;
+                }
+
+                var line = $"{index + 1}: {units[index]}\n";
+                sb.Append(line);
+                told += line.Length;
+            }
+        }
+
+        sb.Append($"\n(Use read_document for the whole document, read_{unit}s for a stretch of it.)");
         return sb.ToString();
     }
 
@@ -709,5 +732,5 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     // ── IContextPreview ───────────────────────────────────────────────────
 
     /// <summary>A rendered, read-only snapshot of the current document for the conversation context panel.</summary>
-    public object CreateContextPreview() => new WritingContextPreview(Source, Pictures);
+    public object CreateContextPreview() => new WritingContextPreview(Source, WrittenIn, Pictures);
 }

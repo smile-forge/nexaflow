@@ -1,6 +1,8 @@
 using System.Text;
 using Nexaflow.IO.Documents.Writing;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine.Rtf;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Plugins;
 
@@ -46,8 +48,8 @@ public sealed class RtfWritingFormat : IWritingFormat
 
     public WritingUnit Unit => WritingUnit.Paragraphs;
 
-    /// <summary>The words it draws, a paragraph to a line and a table's cells a tab apart — never its control words.</summary>
-    public string ReadAsUnits(string source) => RtfParser.Text(source);
+    /// <summary>The paragraphs it draws — never its control words — each written as a reader writes one.</summary>
+    public IDocumentUnits UnitsOf(string source) => RtfParagraphUnits.Of(source);
 
     /// <summary>No: what is typed is words among formatting, never the source as a whole.</summary>
     public bool WritesAsTyped => false;

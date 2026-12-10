@@ -171,6 +171,6 @@ public class RtfWritingFormatTests
         Assert.AreEqual(WritingViews.Rendered, format.Views);
         Assert.IsFalse(format.WritesAsTyped, "what is typed is words among formatting, never the source as a whole");
         Assert.AreEqual(Encoding.Latin1, format.Encoding);
-        Assert.AreEqual("Dear Ada,\nThe caf\u00E9 opens at nine.", format.ReadAsUnits(Letter).TrimEnd('\n'), "read a paragraph to a line, as drawn");
+        Assert.AreEqual("Dear Ada,\nThe caf\u00E9 opens at nine.", format.UnitsOf(Letter).Text, "read a paragraph to a line, as drawn");
     }
 }

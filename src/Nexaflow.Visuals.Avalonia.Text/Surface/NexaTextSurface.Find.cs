@@ -109,6 +109,12 @@ public sealed partial class NexaTextSurface
     public int ShownFrom => _shown.Bounds.Height <= 0 ? -1 : _engine.View.ShownFrom;
 
     /// <summary>
+    /// Where what the page shows ends: the character of the source the first thing below it was drawn from, or the end of the document where
+    /// nothing is (<see cref="ContentEngine.ShownUntil"/>) — -1 before there is a laid-out page.
+    /// </summary>
+    public int ShownUntil => _shown.Bounds.Height <= 0 ? -1 : _engine.View.ShownUntil(_shown.Bounds.Height);
+
+    /// <summary>
     /// Puts the character at <paramref name="offset"/> at the top of the page, which is what <see cref="ShownFrom"/> then reads back
     /// (<see cref="ContentEngine.StandFrom"/>).
     /// </summary>

@@ -18,7 +18,8 @@ public sealed class WritingContextPreviewView : ContentControl
     {
         Content = new NexaTextSurface
         {
-            Document                    = new EditedDocument(preview.Markdown),
+            Document                    = new EditedDocument(preview.Source),
+            WrittenIn                   = preview.WrittenIn,
             Pictures                    = preview.Pictures,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };

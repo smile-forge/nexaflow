@@ -79,6 +79,9 @@ public partial class WritingView : UserControl, IDisposable
         viewModel.SourceMarkPositions   = SourceBox.SearchMarkPositions;
         viewModel.SourceSelectionRequested += SelectInSource;
 
+        // What of the document is on screen, for the assistant: the stretch the surface being read shows.
+        viewModel.ShownStretch = () => viewModel.ShowRendered ? (Editor.ShownFrom, Editor.ShownUntil) : (SourceBox.ShownFrom, SourceBox.ShownUntil);
+
         // What is printed is the document as the surface draws it, in the faces, pictures and data it is drawn with.
         viewModel.Printable = () => Editor.Printable(viewModel.FileName);
 
@@ -329,6 +332,7 @@ public partial class WritingView : UserControl, IDisposable
         model.SourceMarkPositions = null;
         model.Printable = null;
         model.HoldPlace = null;
+        model.ShownStretch = null;
         GC.SuppressFinalize(this);
     }
 }

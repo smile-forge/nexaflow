@@ -54,10 +54,10 @@ public interface IWritingFormat
     WritingUnit Unit { get; }
 
     /// <summary>
-    /// <paramref name="source"/> as the assistant reads and searches it, a <see cref="Unit"/> to a line: the source itself for a format
-    /// written as it is typed; the words a format draws, a paragraph to a line, for one written as formatting.
+    /// A document of it as the assistant reads, finds and edits it, a <see cref="Unit"/> at a time: lines of its source for a format written as
+    /// it is typed; the paragraphs it draws, written as a reader writes them, for one written as formatting.
     /// </summary>
-    string ReadAsUnits(string source) => source;
+    IDocumentUnits UnitsOf(string source) => new LineUnits(source);
 
     /// <summary>
     /// Whether its source is what its writer types, so the whole of it may be written at once, as text, by the assistant. Not for a format whose
@@ -100,6 +100,13 @@ public enum WritingUnit
 
     /// <summary>The paragraphs it draws — a document whose source is formatting nobody reads.</summary>
     Paragraphs,
+}
+
+/// <summary>What a <see cref="WritingUnit"/> is called, in the words the assistant is told a document's units in.</summary>
+public static class WritingUnitNames
+{
+    /// <summary>One of <paramref name="unit"/>: <c>line</c>, or <c>paragraph</c>.</summary>
+    public static string Named(this WritingUnit unit) => unit == WritingUnit.Paragraphs ? "paragraph" : "line";
 }
 
 /// <summary>How a document holds the ends of its lines while it is open.</summary>

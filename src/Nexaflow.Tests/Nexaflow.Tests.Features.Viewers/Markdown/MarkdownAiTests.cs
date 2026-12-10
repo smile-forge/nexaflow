@@ -40,6 +40,9 @@ public class MarkdownAiTests
              .Returns(ci => { ci.Arg<Action>()(); return Task.CompletedTask; });
         shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>())
              .Returns(ci => ci.Arg<Func<Task<bool>>>()());
+        shell.RunOnUiAsync(Arg.Any<Func<Task<ToolWriting>>>())
+             .Returns(ci => ci.Arg<Func<Task<ToolWriting>>>()());
+        shell.WatchFile(Arg.Any<string>(), Arg.Any<Action>()).Returns(Substitute.For<IFileWatch>());
         return shell;
     }
 
@@ -93,7 +96,7 @@ public class MarkdownAiTests
 
         var tools = vm.GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "read_document", "set_view_mode", "set_document", "replace_all", "save_file" },
+            new[] { "read_document", "read_lines", "find_text", "copy_visible_text", "edit_lines", "replace_in_range", "replace_all", "save_file", "set_document", "set_view_mode" },
             tools.Select(t => t.Name).ToArray(),
             "the Markdown AI act tool surface changed — update the tree's markdown-ai-act leaves to match");
 

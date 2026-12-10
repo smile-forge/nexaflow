@@ -146,7 +146,7 @@ public sealed partial class WritingViewModel : ISearchable
             return SearchOutcome.Unsupported(error);
 
         // Not on screen: the AI is reading the document. Search it as the AI reads it — the source, or the words a format of formatting
-        // draws (IWritingFormat.ReadAsUnits) — and report the matches without touching the view.
+        // draws (IWritingFormat.UnitsOf) — and report the matches without touching the view.
         if (!display)
             return SourceOutcome(matcher, ct);
 
@@ -158,8 +158,8 @@ public sealed partial class WritingViewModel : ISearchable
     {
         var hits  = new List<SearchHit>();
         var total = 0;
-        var unit = Format.Unit == WritingUnit.Paragraphs ? "paragraph" : "line";
-        foreach (var line in matcher.ScanLines(Format.ReadAsUnits(Source ?? string.Empty)))
+        var unit = Format.Unit.Named();
+        foreach (var line in matcher.ScanLines(Units.Text))
         {
             ct.ThrowIfCancellationRequested();
             total++;
