@@ -97,6 +97,10 @@ public enum HostedToolKind
 /// it is not known, and it keeps none.</param>
 /// <param name="ExpertBytes">What a mixture-of-experts language model's routed experts hold, every layer's together, as its GGUF's
 /// tensors say: what it keeps in this machine's memory where its GPU has room for the rest of it alone; 0 for a model with none.</param>
+/// <param name="Shards">The files a language model's GGUF goes on in past <paramref name="File"/>, in order, in its folder.</param>
+/// <param name="Drafter">A language model's drafting head (MTP), in its folder, loaded with it to guess the tokens it then checks.</param>
+/// <param name="OnDemandTensors">A pattern naming a language model's tensors read from disk as tokens ask for their rows, rather than
+/// whole when it loads.</param>
 /// <param name="Streamed">The same part built to be streamed — its weights in this machine's memory, brought to the GPU a group at a
 /// time — for a GPU whose budget does not hold it whole; null where it has no such build.</param>
 /// <param name="Tiled">How the part — a decoder — runs in tiles for a GPU whose budget does not hold it whole; null where it does not.</param>
@@ -104,7 +108,8 @@ public sealed record HostedPart(string Role, string Runner, string Folder, strin
                                 IReadOnlyDictionary<string, string>? CudaOptions, string? ExecutionProvider, string Name, string? Projector = null,
                                 long BytesPerToken = 0, bool LoadsOnDemand = false, int Layers = 0, long BatchBytesPerToken = 0,
                                 long BytesPerSequence = 0, long BackgroundBytes = 0, long StateBytes = 0, long ExpertBytes = 0,
-                                HostedStreamedBuild? Streamed = null, HostedTiledBuild? Tiled = null);
+                                HostedStreamedBuild? Streamed = null, HostedTiledBuild? Tiled = null, IReadOnlyList<string>? Shards = null,
+                                string? Drafter = null, string? OnDemandTensors = null);
 
 /// <summary>A part's streamed build, beside its whole one in its folder, sharing its weights' file.</summary>
 /// <param name="File">Its manifest (<c>*.stream.json</c>): the groups it is run as, and where each one's weights lie.</param>

@@ -73,7 +73,8 @@ public static partial class HostCatalog
                                Dictionary<string, string>? CudaOptions, string? ExecutionProvider, string? Name, string? Projector, long BytesPerToken,
                                bool RunsOnCpu, bool LoadsOnDemand, int Layers = 0, long BatchBytesPerToken = 0,
                                long BytesPerSequence = 0, long BackgroundBytes = 0, long StateBytes = 0, long ExpertBytes = 0,
-                               StreamedBuild? Streamed = null, TiledBuild? Tiled = null);
+                               StreamedBuild? Streamed = null, TiledBuild? Tiled = null, List<string>? Shards = null, string? Drafter = null,
+                               string? OnDemandTensors = null);
     private sealed record StreamedBuild(string? File, long MemoryBytes, long HostBytes);
     private sealed record TiledBuild(int Cells, long MemoryBytes, long HostBytes);
 
@@ -167,6 +168,10 @@ public static partial class HostCatalog
             throw new InvalidDataException($"{what} '{entry.Id}' has files outside its parts' folders.");
         if (entry.Parts.Any(p => !entry.Files.Any(f => f.RelativePath.StartsWith(p.Folder + "/", StringComparison.Ordinal))))
             throw new InvalidDataException($"{what} '{entry.Id}' has a part with no files.");
+        foreach (var part in entry.Parts)
+        foreach (var named in (part.Shards ?? []).Append(part.Drafter).OfType<string>())
+            if (!entry.Files.Any(f => f.RelativePath == $"{part.Folder}/{named}"))
+                throw new InvalidDataException($"{what} '{entry.Id}' loads {named} with its {part.Name}, which is not among its files.");
     }
 
     /// <summary>The sizes a sampler or a filming entry gives its shapes, held to <paramref name="shapes"/>.</summary>
@@ -285,11 +290,30 @@ public static partial class HostCatalog
             throw new InvalidDataException($"{what} '{id}' runs its {p.Role} in tiles that are not a CUDA part's loaded on demand, are under 16 cells, or do not say what they hold.");
         if (p.LoadsOnDemand && (language || onDemand))
             throw new InvalidDataException($"{what} '{id}' loads its {p.Role} on demand, which only a part of a model kept loaded can.");
+        if (!language && (p.Shards is not null || p.Drafter is not null || p.OnDemandTensors is not null))
+            throw new InvalidDataException($"{what} '{id}' gives its {p.Role} shards, a drafting head or tensors read on demand, which only a language model has.");
+        if ((p.Shards ?? []).Append(p.Drafter).OfType<string>().Any(f => !StorePath.IsPlain(f)))
+            throw new InvalidDataException($"{what} '{id}' names a shard or drafting head of its {p.Role} that is not a plain path inside the model store.");
+        if (p.OnDemandTensors is { } pattern && !IsPattern(pattern))
+            throw new InvalidDataException($"{what} '{id}' names the tensors it reads on demand by '{pattern}', which is not a regular expression.");
 
         return new HostedPart(p.Role, p.Runner, p.Folder, p.File, p.MemoryBytes, p.ContextTokens, p.CudaOptions, p.ExecutionProvider,
                               p.Name ?? p.Role, p.Projector, p.BytesPerToken, p.LoadsOnDemand, p.Layers, p.BatchBytesPerToken, p.BytesPerSequence, p.BackgroundBytes,
                               p.StateBytes, p.ExpertBytes, p.Streamed is { } s ? new HostedStreamedBuild(s.File!, s.MemoryBytes, s.HostBytes) : null,
-                              p.Tiled is { } t ? new HostedTiledBuild(t.Cells, t.MemoryBytes, t.HostBytes) : null);
+                              p.Tiled is { } t ? new HostedTiledBuild(t.Cells, t.MemoryBytes, t.HostBytes) : null,
+                              p.Shards is { Count: > 0 } shards ? [.. shards] : null, p.Drafter, p.OnDemandTensors);
+    }
+
+    /// <summary>Whether <paramref name="pattern"/> is a regular expression .NET reads — as llama.cpp's own reading of it is ECMAScript, a
+    /// pattern written for both keeps to what they share.</summary>
+    private static bool IsPattern(string pattern)
+    {
+        try
+        {
+            _ = new System.Text.RegularExpressions.Regex(pattern, System.Text.RegularExpressions.RegexOptions.ECMAScript);
+            return true;
+        }
+        catch (ArgumentException) { return false; }
     }
 
     private static HostedVoice ToVoice(string modelId, IReadOnlyList<ModelAsset> files, List<HostedPart> parts, Voice v)

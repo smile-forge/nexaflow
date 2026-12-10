@@ -53,12 +53,13 @@ internal sealed unsafe class LlamaModel : IDisposable
     /// its own pattern for keeping them on the CPU: each layer's banks of up, gate and down projections, one slice an expert.</summary>
     internal const string RoutedExperts = @"\.ffn_(up|down|gate|gate_up)_(ch|)exps";
 
+    /// <param name="files">Its GGUF, the shards that follow it and any drafting head loaded with it.</param>
     /// <param name="device">The GPU it runs on, or null for the CPU.</param>
     /// <param name="gpuLayers">How many of its layers run on <paramref name="device"/>, the rest on the CPU; null for all of them.</param>
     /// <param name="expertsInHost">Keep a mixture-of-experts model's routed experts (<see cref="RoutedExperts"/>) in this machine's
     /// memory, every layer's, and the rest of it on <paramref name="device"/>.</param>
     /// <exception cref="HostRequestException">The file would not load.</exception>
-    public static LlamaModel Load(string path, IntPtr? device, int? gpuLayers = null, bool expertsInHost = false)
+    public static LlamaModel Load(LlamaFiles files, IntPtr? device, int? gpuLayers = null, bool expertsInHost = false)
     {
         var parameters = LlamaNative.ModelDefaults();
         // One GPU, the one whose budget it was admitted against, as for every model the host runs.
@@ -72,6 +73,10 @@ internal sealed unsafe class LlamaModel : IDisposable
         // weights are on the device, every gigabyte counted as the host's memory. Where any of it is on the CPU, the mapping is
         // those weights.
         parameters.LoadMode = device is not null && !partlyOnCpu ? LlamaNative.LoadMode.None : LlamaNative.LoadMode.Auto;
+        // A table each token reads a few rows of — Qwen 4's n-gram embeddings — is read from the file's mapping as tokens ask for its
+        // rows, never whole into memory, where the catalog says the model has one; every other tensor is read whole.
+        parameters.LazyMode = files.ReadsOnDemand ? LlamaNative.LazyMode.On : LlamaNative.LazyMode.Off;
+        parameters.LoadMtp = (byte)(files.Drafts ? 1 : 0);
 
         var overrides = stackalloc LlamaNative.TensorBufferTypeOverride[2];
         IntPtr pattern = IntPtr.Zero;
@@ -86,9 +91,10 @@ internal sealed unsafe class LlamaModel : IDisposable
                 overrides[1] = default;
                 parameters.TensorBufferTypeOverrides = (IntPtr)overrides;
             }
-            IntPtr model = LlamaNative.ModelLoad(path, parameters);
+            IntPtr model = files.Paths.Count == 1 ? LlamaNative.ModelLoad(files.First, parameters)
+                         : LlamaNative.ModelLoadFiles([.. files.Paths], (nuint)files.Paths.Count, parameters);
             return model == IntPtr.Zero
-                ? throw new HostRequestException(HostErrorKind.Runtime, $"llama.cpp could not load {path}; see the host's log.")
+                ? throw new HostRequestException(HostErrorKind.Runtime, $"llama.cpp could not load {files.First}; see the host's log.")
                 : new LlamaModel(model);
         }
         finally

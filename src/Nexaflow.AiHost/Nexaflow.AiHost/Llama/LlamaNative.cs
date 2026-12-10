@@ -22,7 +22,7 @@ internal static unsafe partial class LlamaNative
         public int GpuLayers;
         public SplitMode Split;
         public LoadMode LoadMode;
-        public int LazyMode;
+        public LazyMode LazyMode;
         public int MainGpu;
         public float* TensorSplit;
         public IntPtr ProgressCallback;
@@ -56,6 +56,18 @@ internal static unsafe partial class LlamaNative
         MmapMlock = 3,
         /// <summary>Read past the page cache, where the drive allows it.</summary>
         DirectIo = 4,
+    }
+
+    /// <summary>How llama.cpp reads the tensors a model's architecture marks to be read a row at a time (llama_lazy_mode) — a table each
+    /// token reads a few rows of.</summary>
+    public enum LazyMode
+    {
+        /// <summary>Read whole when the model loads, as every other tensor.</summary>
+        Off = 0,
+        /// <summary>Read from the file's mapping as tokens ask for its rows, where the tensor is over 4 GiB.</summary>
+        Auto = 1,
+        /// <summary>Read from the file's mapping as tokens ask for its rows.</summary>
+        On = 2,
     }
 
     public enum FlashAttention
@@ -211,6 +223,10 @@ internal static unsafe partial class LlamaNative
 
     [LibraryImport(Llama, EntryPoint = "llama_model_load_from_file", StringMarshalling = StringMarshalling.Utf8)]
     public static partial IntPtr ModelLoad(string path, ModelParams parameters);
+
+    /// <summary>Loads a model from its files in the order given: its GGUF's shards, then any part loaded with it — a drafting head.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_model_load_from_splits", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial IntPtr ModelLoadFiles(string[] paths, nuint count, ModelParams parameters);
 
     [LibraryImport(Llama, EntryPoint = "llama_model_free")]
     public static partial void ModelFree(IntPtr model);
