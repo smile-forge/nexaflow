@@ -31,10 +31,10 @@ public class NexaGridThemeTests
     });
 
     [TestMethod]
-    public void TheHeaderBand_IsTheDeepToken_ItsWordsTheMutedOne() => NexaGridHarness.Run(NexaGridHarness.Items(3), h =>
+    public void TheHeaderBand_IsTheSurfaceToken_ItsWordsTheMutedOne() => NexaGridHarness.Run(NexaGridHarness.Items(3), h =>
     {
         var header = h.Grid.HeadersPresenter!.Children.OfType<NexaGridColumnHeader>().First();
-        Assert.AreSame(NexaGridHarness.Deep, h.Grid.HeadersPresenter.Background);
+        Assert.AreSame(NexaGridHarness.Surface, h.Grid.HeadersPresenter.Background);
         Assert.AreSame(NexaGridHarness.Muted, header.Foreground);
     });
 
