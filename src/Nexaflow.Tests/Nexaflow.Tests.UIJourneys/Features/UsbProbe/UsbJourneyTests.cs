@@ -97,7 +97,8 @@ public class UsbJourneyTests : UsbJourneyBase
 
         // The tree shows its open places as rows one under another, the top first: opened, a bus is the next row. A machine
         // with no bus has nothing to open the top onto.
-        if (tree is not null && TreeRows(tree) is [var top, ..] && top.Patterns.ExpandCollapse.PatternOrDefault is { } opener
+        var opener = tree is null ? null : TreeRows(tree).FirstOrDefault()?.Patterns.ExpandCollapse.PatternOrDefault;
+        if (tree is not null && opener is not null
             && opener.ExpandCollapseState.ValueOrDefault != FlaUI.Core.Definitions.ExpandCollapseState.LeafNode)
         {
             if (opener.ExpandCollapseState.ValueOrDefault != FlaUI.Core.Definitions.ExpandCollapseState.Expanded) opener.Expand();
@@ -135,16 +136,20 @@ public class UsbJourneyTests : UsbJourneyBase
             });
             MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("TabItem_UsbProbe"))?.Click();
             WaitForId("UsbProbeView", 5);
+            // Inside the device the listing is its few configurations, so there is blank space below them for the checks after.
+            if (Devices.FirstOrDefault(d => !d.IsHub) is { } small) GoTo(small.Location.PortPath);
             list = WaitForId("Usb_Listing", 5)!;
+            WaitForFs(() => RowsOf(list).Length > 0, 3);
             RowsOf(list)[0].Click();
             WaitForFs(() => IsSelected(RowsOf(list)[0]), 2);
         }
 
         // The blank space just below the last row, clear of the scroll bar — or, with no rows (a machine with no bus), the
         // middle of the listing: the selection clears, and the menu is the open place's.
-        var blank = RowsOf(list) is [.., var lastRow]
-            ? new System.Drawing.Point(lastRow.BoundingRectangle.X + lastRow.BoundingRectangle.Width / 2, lastRow.BoundingRectangle.Bottom + 24)
-            : CentreOf(list);
+        var lastRow = RowsOf(list).LastOrDefault();
+        var blank = lastRow is null
+            ? CentreOf(list)
+            : new System.Drawing.Point(lastRow.BoundingRectangle.X + lastRow.BoundingRectangle.Width / 2, lastRow.BoundingRectangle.Bottom + 24);
         Check("a click on blank space clears the selection", () =>
         {
             Mouse.Click(blank);
@@ -212,8 +217,17 @@ public class UsbJourneyTests : UsbJourneyBase
         [.. Devices.Where(d => !d.IsHub).Select(d => $"{d.VendorId:X4}:{d.ProductId:X4}")];
 
     /// <summary>A device's row in the listing — one that is not a hub first.</summary>
+    /// <remarks>Only a row wholly in view: the grid makes a few rows past its edges, and a click on one lands outside it.</remarks>
     static AutomationElement? DeviceRow(AutomationElement list) =>
-        RowsOf(list).Where(r => IdsOf(r) is not null).OrderBy(r => NotHubs.Contains(IdsOf(r)!) ? 0 : 1).FirstOrDefault();
+        RowsOf(list).Where(r => IdsOf(r) is not null && InView(list, r)).OrderBy(r => NotHubs.Contains(IdsOf(r)!) ? 0 : 1).FirstOrDefault();
+
+    /// <summary>Whether <paramref name="row"/> lies wholly inside the list's rows, clear of its scroll bar.</summary>
+    static bool InView(AutomationElement list, AutomationElement row)
+    {
+        var area = list.BoundingRectangle;
+        area.Height -= 20;
+        return area.Contains(row.BoundingRectangle);
+    }
 
     /// <summary>A row's VID:PID, which only a device's row has; null for any other.</summary>
     static string? IdsOf(AutomationElement row) =>
