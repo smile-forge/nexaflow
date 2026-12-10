@@ -117,7 +117,7 @@ public sealed class WritingSession : IDisposable
         if (text.Length > MostCharacters) throw new WritingTooLongException(Path, text.Length);
         if (Format.ReasonNotOpened(text) is { } refused) throw new WritingRefusedException(refused);
 
-        Stamp();
+        await StampAsync(ct);
         return Ended(text);
     }
 
@@ -161,7 +161,7 @@ public sealed class WritingSession : IDisposable
             missing = [];
         }
 
-        Restamp(held);
+        await RestampAsync(held, ct);
         return missing;
     }
 
@@ -192,7 +192,7 @@ public sealed class WritingSession : IDisposable
 
         LetGo();
         Path = target;
-        Restamp(held);
+        await RestampAsync(held, ct);
         return missing;
     }
 
@@ -262,25 +262,21 @@ public sealed class WritingSession : IDisposable
     /// <summary>Whether <paramref name="path"/> names a place on this disk — not inside an archive, nor on a location — where a new file can be put.</summary>
     private static bool IsLocal(string path) => !path.StartsWith("::", StringComparison.Ordinal) && System.IO.Path.IsPathFullyQualified(path);
 
-    /// <summary>The file as it now is, kept: what a hold makes sure it still is, and its size.</summary>
-    private void Stamp()
+    /// <summary>
+    /// The file as it now is, kept: what a hold makes sure it still is, and its size — where the file system finds it, and finds it on this disk,
+    /// which is the one place a file can be held.
+    /// </summary>
+    private async Task StampAsync(CancellationToken ct)
     {
-        if (OnDisk is { } onDisk && File.Exists(onDisk))
-        {
-            _read = FileAsRead.Of(onDisk);
-            Bytes = _read.Value.Length;
-        }
-        else
-        {
-            _read = null;
-        }
+        _read = OnDisk is { } onDisk && await _vfs.ExistsAsync(Path, ct) ? FileAsRead.Of(onDisk) : null;
+        if (_read is { } read) Bytes = read.Length;
     }
 
     /// <summary>The file as written kept, and held again where it was held before the write.</summary>
-    private void Restamp(bool hold)
+    private async Task RestampAsync(bool hold, CancellationToken ct)
     {
         LetGo();
-        Stamp();
+        await StampAsync(ct);
         if (hold) Hold();
     }
 
