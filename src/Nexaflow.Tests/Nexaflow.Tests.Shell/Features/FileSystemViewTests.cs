@@ -30,6 +30,9 @@ using Nexaflow.Visuals.Avalonia.Common.Tables;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
+using Microsoft.Extensions.Logging;
+using Nexaflow.Session.Services.Logging;
+using Nexaflow.Shell.Services;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -231,6 +234,36 @@ public class FileSystemViewTests
         Assert.IsNull(drives.ItemsSource, "the drive list lets go of the rows once the folder's list has them");
         Assert.AreEqual("one.txt", ((FilePaneItem)RowsOnScreen(files).Single().DataContext!).Name);
         window.Close();
+    });
+
+    /// <summary>This PC, then a folder with a folder in the tree under it, then the page put away: nothing bound looks through what is
+    /// not there — the slots the browser puts in the pane speak to the browser, a row with no mark and a tree folder with no place facts
+    /// bind nothing of them. A journey fails on each binding error.</summary>
+    [TestMethod]
+    [CoversNode("winfs-thispc")]
+    [CoversNode("winfs-tree")]
+    public void ThisPc_AFolder_AndPuttingThePageAway_BindNothingThatIsNotThere() => HeadlessShell.Run(() =>
+    {
+        Directory.CreateDirectory(Path.Combine(_scratch, "inner"));
+        File.WriteAllText(Path.Combine(_scratch, "one.txt"), "x");
+        var logDir = TestTemp.CreateSubdirectory("filesystem-bindings-").FullName;
+
+        using (var logs = new LoggerFactory([new BindingErrorLogProvider(() => logDir)]))
+        using (BindingErrorSink.Attach(logs))
+        {
+            var vm = Browse(null);
+            var window = Show(new FileSystemView(vm));
+            Until(window, () => !vm.Model.Listing.IsLoadingEntries && vm.Model.Listing.Entries.Count > 0, "This PC's places");
+
+            _ = vm.BrowseToAsync(_scratch);
+            Until(window, () => !vm.Model.Listing.IsLoadingEntries && vm.Model.Listing.Entries.Count == 2
+                                && vm.Model.Navigation.SelectedTreeNode is { Children.Count: > 0 }, "the folder, its folder in the tree");
+            window.Close();
+            Settle(window);
+        }
+
+        CollectionAssert.AreEqual(Array.Empty<string>(), AppLaunchRecipe.ReadBindingErrors(logDir).ToArray(),
+            "a journey fails on each of these");
     });
 
     [TestMethod]
