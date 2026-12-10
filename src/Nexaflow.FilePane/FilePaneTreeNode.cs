@@ -62,6 +62,9 @@ public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
     /// <summary>The row home lists for this place; null for home and for a folder.</summary>
     public FilePaneItem? Item { get; private set; }
 
+    /// <summary>What the place's owner has found out about it — its picture, whether it is there; null for home and for a folder.</summary>
+    public PlaceFacts? Place => Item?.Place;
+
     /// <summary>
     /// Follows <paramref name="place"/> — the row home lists for this place now, which a fresh reading of home replaces — so the
     /// node keeps its expanded state while it is settled as its owner hears back from the place: its name, its picture, and,
@@ -85,6 +88,7 @@ public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
         }
         Name = place.ShownName;
         OnPropertyChanged(nameof(Item));
+        OnPropertyChanged(nameof(Place));
     }
 
     private void OnPlaceRowChanged(object? sender, PropertyChangedEventArgs e)

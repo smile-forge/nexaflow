@@ -82,6 +82,9 @@ public sealed class FeatureManager
         injectables.Add<IVirtualFileSystem>(nameof(IVirtualFileSystem), runtime => runtime.Vfs);
         injectables.Add<ILocationPublisher>(nameof(ILocationPublisher), runtime => runtime.Vfs);
         injectables.Add<ILocationDirectory>(nameof(ILocationDirectory), runtime => runtime.Vfs);
+        // The runtime's file systems: every place routed to the provider that owns it, which a feature's provider, panel or display
+        // reads through.
+        injectables.Add<IFileSystems>(nameof(IFileSystems), runtime => runtime.ShellServices.FileSystems);
         // The feature's own log, in the session's: its entries reach every destination under the category the type argument names.
         injectables.Add("ILogger<T>",
             asked => asked.IsGenericType && asked.GetGenericTypeDefinition() == typeof(ILogger<>),
@@ -162,11 +165,10 @@ public sealed class FeatureManager
     public IReadOnlyList<IChatDropHandler> GetChatDropHandlers(WorkspaceRuntime ctx)
         => Injector.Instantiate<IChatDropHandler>(Catalog.TypesImplementing<IChatDropHandler>(), ctx);
 
-    /// <summary>The runtime's breadcrumb display filters in stacking order (<see cref="IBreadcrumbDisplayFilter.Order"/>).</summary>
+    /// <summary>The runtime's breadcrumb display filters in stacking order (<see cref="IBreadcrumbDisplayFilter.Order"/>): the file
+    /// systems' own (FileSystemPlaceDisplay, first), then every feature's.</summary>
     public IReadOnlyList<IBreadcrumbDisplayFilter> GetBreadcrumbDisplayFilters(WorkspaceRuntime ctx)
-        => [.. Injector.Instantiate<IBreadcrumbDisplayFilter>(Catalog.TypesImplementing<IBreadcrumbDisplayFilter>(), ctx)
-               .Append(new FileSystems.FileSystemPlaceDisplay(ctx.ShellServices.FileSystems))
-               .OrderBy(f => f.Order)];
+        => [.. Injector.Instantiate<IBreadcrumbDisplayFilter>(Catalog.TypesImplementing<IBreadcrumbDisplayFilter>(), ctx).OrderBy(f => f.Order)];
 
     /// <summary>Chat-bar input-preview handlers (live echo of what you're typing) for this workspace.</summary>
     public IReadOnlyList<IChatInputPreview> GetChatInputPreviews(WorkspaceRuntime ctx)
