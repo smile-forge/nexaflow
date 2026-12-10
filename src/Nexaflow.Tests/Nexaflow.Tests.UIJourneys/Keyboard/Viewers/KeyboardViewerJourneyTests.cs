@@ -21,12 +21,6 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
     /// <summary>A family with a launch of its own: markdown is a third of the corpus.</summary>
     private const string OwnLaunch = "markdown";
 
-    /// <summary>
-    /// The most F6 presses one region of the window may be away from another: the ribbon, the bar above the page, its tabs, the
-    /// folder tree, the file list and the AI bar. Past this, F6 does not reach it.
-    /// </summary>
-    private const int RegionReach = 6;
-
     [TestMethod]
     [JourneyCovers("viewer:sampled")]    // JourneySuiteLedger.SampledViewers: the corpus this sweeps
     public void Every_sample_file_opens_from_the_keyboard_in_its_viewer() =>
@@ -39,9 +33,7 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
     /// <summary>The AI bar reached with Ctrl+Tab, the folder's path typed into it and sent with Enter.</summary>
     protected override void GoToFolder(string folder)
     {
-        if (!FocusIsIn("AiInputBox")) Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.TAB);
-        Wait.UntilInputIsProcessed();
-        Assert.IsTrue(Retry.WhileFalse(() => FocusIsIn("AiInputBox"), TimeSpan.FromSeconds(3)).Result, "Ctrl+Tab goes to the AI bar");
+        Assert.IsTrue(ToTheAiBar(), "Ctrl+Tab goes to the AI bar");
 
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.Type(folder);
@@ -58,7 +50,7 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
     /// </summary>
     protected override bool OpenRow(string name)
     {
-        if (!RegionTo("FileListView")) return false;
+        if (!RegionTo("FileListView", backwards: true)) return false;
         var list = WaitForId("FileListView", 2);
         if (list is null) return false;
 
@@ -93,16 +85,4 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
         => list.Patterns.Selection.PatternOrDefault?.Selection.ValueOrDefault?.FirstOrDefault() is { } row
                ? row.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))?.Name ?? row.Name
                : null;
-
-    /// <summary>Shift+F6 pressed until the keyboard's focus is on, or inside, <paramref name="automationId"/>; false past <see cref="RegionReach"/>.</summary>
-    private bool RegionTo(string automationId)
-    {
-        for (var presses = 0; presses <= RegionReach; presses++)
-        {
-            if (FocusIsIn(automationId)) return true;
-            Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.F6);
-            Wait.UntilInputIsProcessed();
-        }
-        return false;
-    }
 }

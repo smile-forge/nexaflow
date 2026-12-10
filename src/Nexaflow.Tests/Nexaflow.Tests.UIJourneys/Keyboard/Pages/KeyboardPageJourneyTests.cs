@@ -22,12 +22,6 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
     private const string TabPrefix = "TabItem_", RibbonPagePrefix = "Ribbon_", OverflowPagePrefix = "RibbonOverflow_";
     private const string OverflowId = "Chrome_RibbonOverflow";
 
-    /// <summary>The most arrow presses one button of a bar may be from another; past this, the arrows do not reach it.</summary>
-    private const int BarReach = 40;
-
-    /// <summary>The most F6 presses one region of the window may be from another.</summary>
-    private const int RegionReach = 8;
-
     [TestMethod]
     [JourneyCovers("page:Artist")]
     [JourneyCovers("page:FileSystem")]
@@ -83,13 +77,13 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
         Check("More… opens with Enter, and its first page takes the focus", () =>
         {
             if (!ToTheRibbon() || !AlongTheBarTo(OverflowId)) return false;
-            Press(VirtualKeyShort.RETURN);
+            PressKey(VirtualKeyShort.RETURN);
             return Retry.WhileFalse(() => FocusedId()?.StartsWith(OverflowPagePrefix, StringComparison.Ordinal) == true,
                                     TimeSpan.FromSeconds(3)).Result;
         });
         var overflowed = ButtonIds(OverflowPagePrefix);
         Check($"More… lists the pages the ribbon has no room for ({overflowed.Count})", () => overflowed.Count > 0);
-        Press(VirtualKeyShort.ESCAPE);
+        PressKey(VirtualKeyShort.ESCAPE);
         Check("Esc puts More… away and gives it the focus back",
               () => WaitForGone(overflowed.FirstOrDefault() ?? OverflowPagePrefix, 3) && FocusedId() == OverflowId);
 
@@ -97,7 +91,7 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
             OpenThePage(opened, id, () =>
             {
                 if (!ToTheRibbon() || !AlongTheBarTo(OverflowId)) return false;
-                Press(VirtualKeyShort.RETURN);
+                PressKey(VirtualKeyShort.RETURN);
                 return Retry.WhileFalse(() => FocusedId()?.StartsWith(OverflowPagePrefix, StringComparison.Ordinal) == true,
                                         TimeSpan.FromSeconds(3)).Result
                        && AlongTheBarTo(id);
@@ -116,7 +110,7 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
 
         var count = Tabs().Count;
         var front = FrontTabId();
-        Press(VirtualKeyShort.RETURN);
+        PressKey(VirtualKeyShort.RETURN);
         var came = Retry.WhileNull(() => FrontTabId() is { } id && (id != front || Tabs().Count != count) ? id : null,
                                    TimeSpan.FromSeconds(5)).Result;
         if (App.HasExited)
@@ -139,7 +133,7 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
     private void AddEveryCataloguedPage()
     {
         Check("the keyboard reaches the ribbon's Customise", () => ToTheRibbon() && AlongTheBarTo("Chrome_RibbonEdit"));
-        Press(VirtualKeyShort.RETURN);
+        PressKey(VirtualKeyShort.RETURN);
         Check("Enter opens the ribbon editor", () => WaitForId("Chrome_RibbonEditor", 5) is not null);
 
         // The catalogue holds what the ribbon lacks, the next page chosen for Add after every one added.
@@ -148,13 +142,13 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
         while (added < 60 && WaitForId("RibbonEditor_PageCatalog", 2) is { } catalogue && catalogue.AsComboBox().SelectedItem is not null
                && TabTo("RibbonEditor_AddPage"))
         {
-            Press(VirtualKeyShort.RETURN);
+            PressKey(VirtualKeyShort.RETURN);
             added++;
         }
         Check($"the catalogue's pages were added with Enter ({added})", () => added > 0);
 
         Check("Tab reaches Done", () => TabTo("RibbonEditor_Done"));
-        Press(VirtualKeyShort.RETURN);
+        PressKey(VirtualKeyShort.RETURN);
         Check("Done puts the editor away", () => WaitForGone("Chrome_RibbonEditor", 5));
     }
 
@@ -167,7 +161,7 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
         foreach (var id in new[] { "Ribbon_Solver", "Ribbon_Artist", "Ribbon_Processes" })
         {
             if (!ToTheRibbon() || !AlongTheBarTo(id)) continue;
-            Press(VirtualKeyShort.RETURN);
+            PressKey(VirtualKeyShort.RETURN);
         }
         var tabs = Tabs().Select(tab => tab.Properties.AutomationId.ValueOrDefault ?? "").ToList();
         Check($"the three pages stand in the strip ({string.Join(", ", tabs)})", () => tabs.Count >= 4);
@@ -186,7 +180,7 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
         var target = tabs.First(id => id != front);
         Check("F6 reaches the tab strip", () => RegionTo("TabStrip"));
         Check($"the arrows reach the {target} tab", () => AlongTheBarTo(target));
-        Press(VirtualKeyShort.RETURN);
+        PressKey(VirtualKeyShort.RETURN);
         Check($"Enter brings the {target} tab forward", () => Retry.WhileFalse(() => FrontTabId() == target, TimeSpan.FromSeconds(3)).Result);
 
         for (var closing = 0; closing < 3 && Tabs().Count > 1; closing++)
@@ -194,55 +188,6 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
             Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
             Wait.UntilInputIsProcessed();
         }
-    }
-
-    /// <summary>The keyboard's focus put in the ribbon: Ctrl+Tab to the AI bar, then F6 — the ribbon is the region after it, round.</summary>
-    private bool ToTheRibbon()
-    {
-        if (FocusIsIn("RibbonControl")) return true;
-        if (!FocusIsIn("AiInputBox")) Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.TAB);
-        Wait.UntilInputIsProcessed();
-        Press(VirtualKeyShort.F6);
-        return Retry.WhileFalse(() => FocusIsIn("RibbonControl"), TimeSpan.FromSeconds(2)).Result;
-    }
-
-    /// <summary>The arrows pressed along the bar the focus is in until it is on <paramref name="automationId"/>; false past <see cref="BarReach"/>.</summary>
-    private bool AlongTheBarTo(string automationId)
-    {
-        for (var presses = 0; presses <= BarReach; presses++)
-        {
-            if (FocusedId() == automationId) return true;
-            Press(VirtualKeyShort.RIGHT);
-        }
-        return false;
-    }
-
-    /// <summary>F6 pressed until the focus is on, or inside, <paramref name="automationId"/>; false past <see cref="RegionReach"/>.</summary>
-    private bool RegionTo(string automationId)
-    {
-        for (var presses = 0; presses <= RegionReach; presses++)
-        {
-            if (FocusIsIn(automationId)) return true;
-            Press(VirtualKeyShort.F6);
-        }
-        return false;
-    }
-
-    /// <summary>Tab pressed until the focus is on, or inside, <paramref name="automationId"/> — inside a dialog, where Tab is the way.</summary>
-    private bool TabTo(string automationId)
-    {
-        for (var presses = 0; presses <= 30; presses++)
-        {
-            if (FocusIsIn(automationId)) return true;
-            Press(VirtualKeyShort.TAB);
-        }
-        return false;
-    }
-
-    private static void Press(VirtualKeyShort key)
-    {
-        Keyboard.Type(key);
-        Wait.UntilInputIsProcessed();
     }
 
     /// <summary>The ids of the buttons on screen whose id starts with <paramref name="prefix"/>, in the order they stand.</summary>

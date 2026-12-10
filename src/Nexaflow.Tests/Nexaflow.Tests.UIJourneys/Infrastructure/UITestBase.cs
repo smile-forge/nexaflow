@@ -379,4 +379,82 @@ public abstract class UITestBase
             if (element.Properties.AutomationId.ValueOrDefault == automationId) return true;
         return false;
     }
+
+    // ── Reaching things by keys ──────────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The most F6 presses one region of the window may be from another; past this, F6 does not reach it.</summary>
+    protected const int RegionReach = 8;
+
+    /// <summary>The most arrow presses one button of a bar may be from another; past this, the arrows do not reach it.</summary>
+    protected const int BarReach = 40;
+
+    /// <summary>The most Tab presses one control of a form may be from another.</summary>
+    protected const int TabReach = 30;
+
+    /// <summary>One key pressed, and the app given the time to take it.</summary>
+    protected static void PressKey(VirtualKeyShort key)
+    {
+        Keyboard.Type(key);
+        Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>A key pressed with <paramref name="modifier"/> held, and the app given the time to take it.</summary>
+    protected static void PressChord(VirtualKeyShort modifier, VirtualKeyShort key)
+    {
+        Keyboard.TypeSimultaneously(modifier, key);
+        Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>
+    /// F6 — or Shift+F6, going <paramref name="backwards"/> — pressed until the focus is on, or inside, <paramref name="automationId"/>;
+    /// false past <see cref="RegionReach"/>.
+    /// </summary>
+    protected bool RegionTo(string automationId, bool backwards = false)
+    {
+        for (var presses = 0; presses <= RegionReach; presses++)
+        {
+            if (FocusIsIn(automationId)) return true;
+            if (backwards) PressChord(VirtualKeyShort.SHIFT, VirtualKeyShort.F6);
+            else PressKey(VirtualKeyShort.F6);
+        }
+        return false;
+    }
+
+    /// <summary>The arrows pressed along the bar the focus is in until it is on <paramref name="automationId"/>; false past <see cref="BarReach"/>.</summary>
+    protected bool AlongTheBarTo(string automationId)
+    {
+        for (var presses = 0; presses <= BarReach; presses++)
+        {
+            if (FocusedId() == automationId) return true;
+            PressKey(VirtualKeyShort.RIGHT);
+        }
+        return false;
+    }
+
+    /// <summary>Tab pressed until the focus is on, or inside, <paramref name="automationId"/> — inside a form, where Tab is the way.</summary>
+    protected bool TabTo(string automationId)
+    {
+        for (var presses = 0; presses <= TabReach; presses++)
+        {
+            if (FocusIsIn(automationId)) return true;
+            PressKey(VirtualKeyShort.TAB);
+        }
+        return false;
+    }
+
+    /// <summary>The keyboard's focus put in the AI bar: Ctrl+Tab, from wherever it is.</summary>
+    protected bool ToTheAiBar()
+    {
+        if (!FocusIsIn("AiInputBox")) PressChord(VirtualKeyShort.CONTROL, VirtualKeyShort.TAB);
+        return Retry.WhileFalse(() => FocusIsIn("AiInputBox"), TimeSpan.FromSeconds(3)).Result;
+    }
+
+    /// <summary>The keyboard's focus put in the ribbon: to the AI bar, then F6 — the ribbon is the region after it, round.</summary>
+    protected bool ToTheRibbon()
+    {
+        if (FocusIsIn("RibbonControl")) return true;
+        ToTheAiBar();
+        PressKey(VirtualKeyShort.F6);
+        return Retry.WhileFalse(() => FocusIsIn("RibbonControl"), TimeSpan.FromSeconds(2)).Result;
+    }
 }

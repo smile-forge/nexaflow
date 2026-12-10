@@ -2,31 +2,16 @@
 # A ratchet (JourneySuiteLedger): it only shrinks. A journey covering an item says so with [JourneyCovers("<key>")], and the
 # key comes off this list in the same change. One key per line; # starts a comment.
 
-# page
-
 # shell
-shell:background-tasks
-shell:binding-error-log
-shell:chat-interface
-shell:chrome-breadcrumb
-shell:chrome-frame
-shell:chrome-jumplist
-shell:chrome-prompts
+shell:background-tasks   only an AI request, a WSL start or a local model's conversion starts one; the AI suite's journeys reach them
+shell:binding-error-log  internal: nothing on screen to press
+shell:chrome-jumplist    on the taskbar's menu, outside the app's window
 shell:chrome-tooltips    a tooltip is the pointer's: the keyboard has none standing in its way
-
-shell:crash-log
-shell:feature-startup
-shell:languages
-shell:messages
-shell:options
-
-shell:safety-log
-shell:shell-clipboard
-shell:shell-session
-shell:shell-ui-timers
-shell:themes
-shell:window-handling
-shell:workspaces
+shell:crash-log          internal: nothing on screen to press
+shell:feature-startup    internal: nothing on screen to press
+shell:safety-log         an Options switch and a file; the UX suite's Options journey reaches the switch
+shell:shell-session      internal: nothing on screen to press
+shell:shell-ui-timers    internal: nothing on screen to press
 
 # viewer
 viewer:.3d
