@@ -161,14 +161,6 @@ public class MouseShellJourneyTests : UiJourneyTestBase
 
     // ── What the mouse aims at ───────────────────────────────────────────────────────────────────────────────────────
 
-    private void ClickId(string automationId)
-    {
-        var element = WaitForId(automationId, 5);
-        Assert.IsNotNull(element, $"'{automationId}' is on screen to click");
-        element!.Click();
-        Wait.UntilInputIsProcessed();
-    }
-
     private List<AutomationElement> TabStrips()
         => [.. MainWindow.FindAllDescendants(cf => cf.ByAutomationId("TabStrip"))];
 
