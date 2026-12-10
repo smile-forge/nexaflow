@@ -73,18 +73,76 @@ public static class ArrowKeyBar
 
     private static void OnOpenedFromChanged(Control list, AvaloniaPropertyChangedEventArgs e)
     {
-        list.AttachedToVisualTree -= OnListShown;
+        list.AttachedToLogicalTree -= OnListPlaced;
+        list.DetachedFromLogicalTree -= OnListRemoved;
         list.RemoveHandler(InputElement.KeyDownEvent, OnListKeyDown);
-        if (e.NewValue is null) return;
-        list.AttachedToVisualTree += OnListShown;
+        if (PopupOf(list) is { } held) held.Opened -= OnPopupOpened;
+        if (e.OldValue is Control oldOpener)
+        {
+            oldOpener.RemoveHandler(InputElement.KeyDownEvent, OnOpenerKeyDown);
+            oldOpener.RemoveHandler(InputElement.PointerPressedEvent, OnOpenerPointerPressed);
+        }
+        if (e.NewValue is not Control opener) return;
+
+        opener.AddHandler(InputElement.KeyDownEvent, OnOpenerKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        opener.AddHandler(InputElement.PointerPressedEvent, OnOpenerPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        list.AttachedToLogicalTree += OnListPlaced;
+        list.DetachedFromLogicalTree += OnListRemoved;
         list.AddHandler(InputElement.KeyDownEvent, OnListKeyDown, RoutingStrategies.Bubble);
+        if (PopupOf(list) is { } popup) Watch(popup, list);
     }
 
-    /// <summary>A list shown by a button the keyboard pressed — it holds the keyboard's focus ring — takes the focus once laid out.</summary>
-    private static void OnListShown(object? sender, VisualTreeAttachmentEventArgs e)
+    /// <summary>
+    /// The popup that shows a list is watched while the list is in it: the popup keeps its content between showings, so the list
+    /// joins the tree once, and only the popup's opening says it is shown again.
+    /// </summary>
+    private static readonly AttachedProperty<Control?> ShownListProperty =
+        AvaloniaProperty.RegisterAttached<Popup, Control?>("ShownList", typeof(ArrowKeyBar));
+
+    private static Popup? PopupOf(Control list) => list.FindLogicalAncestorOfType<Popup>();
+
+    private static void Watch(Popup popup, Control list)
     {
-        if (sender is not Control list || GetOpenedFrom(list) is not { IsFocused: true } opener || !opener.Classes.Contains(":focus-visible")) return;
+        popup.Opened -= OnPopupOpened;
+        popup.SetValue(ShownListProperty, list);
+        popup.Opened += OnPopupOpened;
+    }
+
+    private static void OnListPlaced(object? sender, LogicalTreeAttachmentEventArgs e)
+    {
+        if (sender is Control list && PopupOf(list) is { } popup) Watch(popup, list);
+    }
+
+    private static void OnListRemoved(object? sender, LogicalTreeAttachmentEventArgs e)
+    {
+        if (sender is Control list && PopupOf(list) is { } popup)
+        {
+            popup.Opened -= OnPopupOpened;
+            popup.ClearValue(ShownListProperty);
+        }
+    }
+
+    /// <summary>A list shown by a button the keyboard pressed takes the focus once laid out; one a click showed leaves it where it is.</summary>
+    private static void OnPopupOpened(object? sender, EventArgs e)
+    {
+        if (sender is not Popup popup || popup.GetValue(ShownListProperty) is not { } list) return;
+        if (GetOpenedFrom(list) is not { IsFocused: true } opener || !opener.GetValue(PressedByKeyboardProperty)) return;
         Dispatcher.UIThread.Post(() => FocusFirst(list), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Whether the button that opens a list was last pressed from the keyboard — Enter or Space — rather than clicked.</summary>
+    private static readonly AttachedProperty<bool> PressedByKeyboardProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("PressedByKeyboard", typeof(ArrowKeyBar));
+
+    private static void OnOpenerKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is Control opener && e.Key is Key.Enter or Key.Space) opener.SetValue(PressedByKeyboardProperty, true);
+    }
+
+    private static void OnOpenerPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control opener) opener.SetValue(PressedByKeyboardProperty, false);
     }
 
     private static void OnListKeyDown(object? sender, KeyEventArgs e)

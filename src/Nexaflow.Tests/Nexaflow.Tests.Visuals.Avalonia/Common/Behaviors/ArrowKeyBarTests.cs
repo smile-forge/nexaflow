@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -96,6 +97,38 @@ public class ArrowKeyBarTests
             b.Focus();
             Assert.IsTrue(ArrowKeyBar.FocusFirst(list));
             Assert.AreSame(a, Focused(window));
+        });
+    });
+
+    /// <summary>A popup keeps its list between showings, so the list takes the focus on every opening, not only the first.</summary>
+    [TestMethod]
+    public void AListAPopupShows_TakesTheFocusEachTimeTheKeyboardOpensIt_AndEscGivesItBack() => AvaloniaSession.Run(() =>
+    {
+        var opener = new Button { Content = "More…" };
+        Button first = new() { Content = "first" }, second = new() { Content = "second" };
+        var list = new StackPanel { Children = { first, second } };
+        ArrowKeyBar.SetIsEnabled(list, true);
+        ArrowKeyBar.SetOpenedFrom(list, opener);
+        var popup = new Popup { Child = list, PlacementTarget = opener, ShouldUseOverlayLayer = true };
+        opener.Click += (_, _) => popup.IsOpen = true;
+        var root = new StackPanel { Children = { opener, popup } };
+
+        Themed.Showing(root, window =>
+        {
+            window.UpdateLayout();
+            for (var opening = 1; opening <= 2; opening++)
+            {
+                if (opening == 1) opener.Focus(NavigationMethod.Tab);
+                Press(window, Key.Enter, PhysicalKey.Enter);
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                Assert.AreSame(first, Focused(window), $"opening {opening}: Enter opened the list and its first item took the focus");
+
+                Press(window, Key.Escape, PhysicalKey.Escape);
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsFalse(popup.IsOpen, $"opening {opening}: Esc closed the list");
+                Assert.AreSame(opener, Focused(window), $"opening {opening}: and gave the opener the focus back");
+            }
         });
     });
 }
