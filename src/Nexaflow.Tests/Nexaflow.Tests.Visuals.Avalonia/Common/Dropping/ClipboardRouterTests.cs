@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Nexaflow.Interaction;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
@@ -91,6 +92,30 @@ public class ClipboardRouterTests
 
             Assert.AreEqual(2, box.Pasted.Count);
             Assert.AreEqual("typed in", box.Pasted[0].Text());
+        });
+    });
+
+    /// <summary>A paste pressed while a copy is still being made waits for it, and pastes what was copied — not what was there before.</summary>
+    [TestMethod]
+    public void ThePasteKeys_PressedWhileACopyIsBeingMade_PasteTheCopy() => AvaloniaSession.Run(() =>
+    {
+        var box = new PasteBox(DragKinds.Text) { Focusable = true, Background = Brushes.White };
+        var clipboard = Holding(ComposedPayload.OfText("held before"));
+
+        InWindow(box, clipboard, (window, _, failures) =>
+        {
+            var made = new TaskCompletionSource<IDragPayload?>();
+            var copied = clipboard.WriteAsync(_ => made.Task);
+            box.Focus();
+            window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+            Assert.AreEqual(0, box.Pasted.Count, "nothing is pasted while the copy is being made");
+
+            made.SetResult(ComposedPayload.OfText("just copied"));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.IsTrue(copied.IsCompletedSuccessfully && copied.Result, "the copy was made");
+            Assert.AreEqual("just copied", box.Pasted.Single().Text(), "and is what was pasted");
+            Assert.AreEqual(0, failures.Count);
         });
     });
 

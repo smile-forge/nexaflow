@@ -28,8 +28,8 @@ public interface IShellClipboard
 
     /// <summary>
     /// What it holds of <paramref name="kinds"/>, the shared kinds or the app's own, taken (<see cref="DragPayloadReading.Take"/>):
-    /// a payload that stays as it was read whatever the clipboard holds next. Empty when it holds none of them or could not be
-    /// opened.
+    /// a payload that stays as it was read whatever the clipboard holds next, read once every write asked for before it is made.
+    /// Empty when it holds none of them or could not be opened.
     /// </summary>
     Task<IDragPayload> ReadAsync(IReadOnlyCollection<string> kinds, CancellationToken ct = default);
 
@@ -38,6 +38,17 @@ public interface IShellClipboard
     /// application, and the app's own kinds that are words for the app's own paste. False when it could not be opened.
     /// </summary>
     Task<bool> WriteAsync(IDragPayload payload, CancellationToken ct = default);
+
+    /// <summary>
+    /// Puts on the clipboard what <paramref name="compose"/> makes, as <see cref="WriteAsync(IDragPayload, CancellationToken)"/> does,
+    /// the write counted from this call: a read — a paste — asked for while it is still being made waits for it, rather than finding
+    /// what the clipboard held before. Writes are made in the order they were asked for. False when <paramref name="compose"/> makes
+    /// nothing or the clipboard could not be opened.
+    /// </summary>
+    Task<bool> WriteAsync(Func<CancellationToken, Task<IDragPayload?>> compose, CancellationToken ct = default);
+
+    /// <summary>Complete once every write asked for so far has been made or has failed; complete at once while none is under way.</summary>
+    Task Written { get; }
 
     /// <summary>Empties the clipboard, once files cut there have been moved. False when it could not be opened.</summary>
     Task<bool> ClearAsync(CancellationToken ct = default);
