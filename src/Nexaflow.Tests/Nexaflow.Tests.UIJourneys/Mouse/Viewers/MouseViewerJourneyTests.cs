@@ -43,7 +43,8 @@ public class MouseViewerJourneyTests : SampleSweepJourney
     /// <summary>
     /// The row of <paramref name="name"/> wheeled into the list, as a user scrolls to it, then double-clicked on its name: wholly in,
     /// clear of the room a horizontal scroll bar takes, or as far in as the wheel brings it — the last rows of a folder can go no
-    /// further. A row is found again after every turn of the wheel: the list hands its rows on to other files as it scrolls.
+    /// further. A row not drawn yet is looked for down the list, then back up once the list goes no further. A row is found again
+    /// after every turn of the wheel: the list hands its rows on to other files as it scrolls.
     /// </summary>
     protected override bool OpenRow(string name)
     {
@@ -51,23 +52,41 @@ public class MouseViewerJourneyTests : SampleSweepJourney
         if (list is null) return false;
 
         double? wasAt = null;
-        for (var turns = 0; turns < 60; turns++)
+        var seekingDown = true;
+        string? firstShown = null;
+        for (var turns = 0; turns < 120; turns++)
         {
-            if (Row(name, list) is not { } row) return false;
-            var r = row.BoundingRectangle;
-            var (inside, below) = Where(row, list);
-            var asFarAsItGoes = wasAt == r.Top && r.Top + r.Height / 2 < list.BoundingRectangle.Bottom;
-            if (inside || asFarAsItGoes)
+            int towards;
+            if (Row(name, list) is { } row)
             {
-                Mouse.MoveTo(new Point(r.X + Math.Min(60, r.Width / 2), r.Y + (r.Height / 2)));
-                Mouse.DoubleClick();
-                Wait.UntilInputIsProcessed();
-                return true;
+                var r = row.BoundingRectangle;
+                var (inside, below) = Where(row, list);
+                var asFarAsItGoes = wasAt == r.Top && r.Top + r.Height / 2 < list.BoundingRectangle.Bottom;
+                if (inside || asFarAsItGoes)
+                {
+                    Mouse.MoveTo(new Point(r.X + Math.Min(60, r.Width / 2), r.Y + (r.Height / 2)));
+                    Mouse.DoubleClick();
+                    Wait.UntilInputIsProcessed();
+                    return true;
+                }
+                wasAt = r.Top;
+                towards = below ? -1 : 1;
+            }
+            else
+            {
+                // Not drawn: the list is wheeled on, down first, and turned back once a turn shows the same first row.
+                var first = FirstRowName(list);
+                if (first is not null && first == firstShown)
+                {
+                    if (!seekingDown) return false;
+                    seekingDown = false;
+                }
+                firstShown = first;
+                towards = seekingDown ? -1 : 1;
             }
 
-            wasAt = r.Top;
             Mouse.MoveTo(new Point(list.BoundingRectangle.X + (list.BoundingRectangle.Width / 2), list.BoundingRectangle.Y + (list.BoundingRectangle.Height / 2)));
-            Mouse.Scroll(below ? -1 : 1);
+            Mouse.Scroll(towards);
             Wait.UntilInputIsProcessed();
         }
         return false;
@@ -79,6 +98,10 @@ public class MouseViewerJourneyTests : SampleSweepJourney
         while (cell is not null && cell.ControlType != ControlType.DataItem) cell = cell.Parent;
         return cell;
     }
+
+    /// <summary>The name of the first row the list draws, to tell whether a turn of the wheel moved it.</summary>
+    private static string? FirstRowName(AutomationElement list)
+        => list.FindFirstDescendant(cf => cf.ByControlType(ControlType.DataItem))?.Name;
 
     /// <summary>Whether a row stands wholly inside the list, clear of its headers and its scroll bar — and if not, whether it is below.</summary>
     private static (bool Inside, bool Below) Where(AutomationElement row, AutomationElement list)
