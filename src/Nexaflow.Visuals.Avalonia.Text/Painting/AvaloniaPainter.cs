@@ -390,7 +390,7 @@ public static class AvaloniaPainter
 
                         // A stroke whose ends no Avalonia pen caps as WPF does is filled as the outline it inks.
                         if (stroke is { Penned: false })
-                            dc.DrawGeometry(Brush(stroke.Ink) ?? fallback, null, Outlined.GetOrCreateValue(outline).GetValue(stroke, held => AvaloniaShape.Of(held.Outlined(outline.Path)).Geometry));
+                            dc.DrawGeometry(Brush(stroke.Ink) ?? fallback, null, Outlined.GetOrCreateValue(outline).GetValue(stroke, held => AvaloniaShape.Of(held.Outlined(outline.StrokedPath)).Geometry));
                     }
 
                     break;

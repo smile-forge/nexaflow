@@ -16,6 +16,8 @@ internal sealed class GroupShape(IReadOnlyList<AvaloniaShape> shapes, bool evenO
 
     protected override SKPath MakeFilled() => Joined(shape => shape.Filled);
 
+    protected override SKPath MakeStroked() => Joined(shape => shape.StrokedPath);
+
     protected override Geometry MakeGeometry()
     {
         var group = new GeometryGroup { FillRule = evenOdd ? FillRule.EvenOdd : FillRule.NonZero };
@@ -41,6 +43,8 @@ internal sealed class TransformedShape(AvaloniaShape shape, LayoutMatrix matrix)
     public override SKPath Path => _path ??= Carried(shape.Path);
 
     protected override SKPath MakeFilled() => ReferenceEquals(shape.Filled, shape.Path) ? Path : Carried(shape.Filled);
+
+    protected override SKPath MakeStroked() => ReferenceEquals(shape.StrokedPath, shape.Path) ? Path : Carried(shape.StrokedPath);
 
     protected override Geometry MakeGeometry()
     {
