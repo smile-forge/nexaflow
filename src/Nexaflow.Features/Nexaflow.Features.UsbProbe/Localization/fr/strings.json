@@ -4,7 +4,7 @@
 
   "UsbProbe.Toolbar.UpTip": "Monter (Retour arrière)",
   "UsbProbe.Toolbar.RefreshTip": "Actualiser (F5)",
-  "UsbProbe.Toolbar.Filter": "Filtrer la liste : nom, VID:PID, port, pilote…",
+  "UsbProbe.Toolbar.Filter": "Filtrer la liste…",
   "UsbProbe.Toolbar.ReRead": "Relire l'appareil",
   "UsbProbe.Toolbar.ReReadTip": "Redemande à l'appareil ses chaînes et ses descripteurs, en le réveillant s'il est en veille",
   "UsbProbe.Menu.Open": "Ouvrir",

@@ -88,19 +88,22 @@ public class UsbJourneyTests : UsbJourneyBase
         Shoot("01-opened");
         Check("Up is greyed at the top", () => WaitForId("Usb_Up", 10) is { IsEnabled: false });
         Check("Open device is greyed with no device in view", () => WaitForId("Usb_OpenDevice", 5) is { IsEnabled: false });
-        var tree = CheckPresent("the tree of places", "Usb_Tree", 10)?.AsTree();
+        var tree = CheckPresent("the tree of places", "Usb_Tree", 10);
         CheckPresent("the listing", "Usb_Listing");
         CheckPresent("the detail pane", "Usb_Detail");
         CheckPresent("the open place's path", "Usb_DetailPath");
         CheckPresent("the status line", "Usb_Status");
         CheckInvoke("Refresh", "Usb_Refresh");
 
-        if (tree is not null && tree.Items.Length > 0)
+        // The tree shows its open places as rows one under another, the top first: opened, a bus is the next row. A machine
+        // with no bus has nothing to open the top onto.
+        if (tree is not null && TreeRows(tree) is [var top, ..] && top.Patterns.ExpandCollapse.PatternOrDefault is { } opener
+            && opener.ExpandCollapseState.ValueOrDefault != FlaUI.Core.Definitions.ExpandCollapseState.LeafNode)
         {
-            tree.Items[0].Expand();
-            if (WaitForFs(() => tree.Items[0].Items.Length > 0, 3))
+            if (opener.ExpandCollapseState.ValueOrDefault != FlaUI.Core.Definitions.ExpandCollapseState.Expanded) opener.Expand();
+            if (WaitForFs(() => TreeRows(tree).Length > 1, 3))
             {
-                var bus = tree.Items[0].Items[0];
+                var bus = TreeRows(tree)[1];
                 Check("right-click on a tree node offers Copy USB path", () =>
                     RightClick(CentreOf(bus)) && MenuItemNamed("Copy USB path") is { IsEnabled: true });
                 ShootWindowArea(ShotFolder, "02-tree-menu");
@@ -130,10 +133,11 @@ public class UsbJourneyTests : UsbJourneyBase
             WaitForFs(() => IsSelected(RowsOf(list)[0]), 2);
         }
 
-        // The blank space just below the last row, clear of the scroll bar: the selection clears, and the menu is the
-        // open place's.
-        var last = RowsOf(list)[^1].BoundingRectangle;
-        var blank = new System.Drawing.Point(last.X + last.Width / 2, last.Bottom + 24);
+        // The blank space just below the last row, clear of the scroll bar — or, with no rows (a machine with no bus), the
+        // middle of the listing: the selection clears, and the menu is the open place's.
+        var blank = RowsOf(list) is [.., var lastRow]
+            ? new System.Drawing.Point(lastRow.BoundingRectangle.X + lastRow.BoundingRectangle.Width / 2, lastRow.BoundingRectangle.Bottom + 24)
+            : CentreOf(list);
         Check("a click on blank space clears the selection", () =>
         {
             Mouse.Click(blank);
@@ -156,7 +160,13 @@ public class UsbJourneyTests : UsbJourneyBase
             return narrowed && WaitForFs(() => RowsOf(list).Length == before, 3);
         });
 
-        // '>' on this page goes to a place, as it does in the file browser.
+        // '>' on this page goes to a place, as it does in the file browser — given a bus to go to. A machine with none (Windows
+        // Sandbox has no USB) lists nothing at the top, and the steps below it are said to be skipped.
+        if (RowsOf(list).Length == 0)
+        {
+            global::System.Console.WriteLine("[skip] bus 1, its devices' descriptors and Up from there: this machine has no USB bus");
+            return;
+        }
         Check("'> 1' opens bus 1", () => GoTo("1"));
         Shoot("05-bus");
 
@@ -185,6 +195,10 @@ public class UsbJourneyTests : UsbJourneyBase
         CheckInvoke("Up", "Usb_Up");
         Shoot("07-up");
     }
+
+    /// <summary>The tree's rows as it shows them, each open place followed by what it holds.</summary>
+    static AutomationElement[] TreeRows(AutomationElement tree) =>
+        tree.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.TreeItem));
 
     /// <summary>The VID:PID of every device here that is not a hub.</summary>
     static readonly HashSet<string> NotHubs =

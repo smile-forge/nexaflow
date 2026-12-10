@@ -4,7 +4,7 @@
 
   "UsbProbe.Toolbar.UpTip": "Up (Backspace)",
   "UsbProbe.Toolbar.RefreshTip": "Refresh (F5)",
-  "UsbProbe.Toolbar.Filter": "Narrow the list: name, VID:PID, port, driver…",
+  "UsbProbe.Toolbar.Filter": "Narrow the list…",
   "UsbProbe.Toolbar.ReRead": "Read device again",
   "UsbProbe.Toolbar.ReReadTip": "Asks the device for its strings and descriptors again, waking it if it is asleep",
   "UsbProbe.Menu.Open": "Open",
