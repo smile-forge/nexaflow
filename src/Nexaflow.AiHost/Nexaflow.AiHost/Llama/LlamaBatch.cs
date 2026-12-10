@@ -64,6 +64,15 @@ internal sealed unsafe class LlamaBatch : IDisposable
         LlamaNative.BatchFree(_batch);
         _batch = IntPtr.Zero;
     }
+
+    /// <summary>As <see cref="Add"/>, the token read with <paramref name="state"/> — <paramref name="width"/> floats, copied — the main model's
+    /// hidden state before it, as a drafting head reads each token.</summary>
+    public int AddWithState(int sequence, int token, int position, float* state, int width, BatchOutput output = BatchOutput.None)
+    {
+        int index = Add(sequence, token, position, output);
+        LlamaNative.BatchSetState(Handle, index, new LlamaNative.Embedding { Data = state, Rows = 1, Width = (nuint)width });
+        return index;
+    }
 }
 
 /// <summary>What a read keeps of a token it reads into a <see cref="LlamaBatch"/>.</summary>

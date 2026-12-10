@@ -224,6 +224,37 @@ public class ModelPlacementTests
                       && onFourteen.ExpertCacheBytes % ModelPlacement.ExpertCacheStep == 0, "where a card has room for a quarter of them, it holds those read last");
     }
 
+    /// <summary>A mixture whose drafting head is measured — 1.2 GB with its context — keeps it where it is wholly on its card; where its
+    /// experts are kept in this machine's memory, every token reads some of them on the CPU, which guessing does not speed, and the head is
+    /// not held, the card holding that much less.</summary>
+    [TestMethod]
+    public void ADraftingHead_IsHeldOnlyWithAModelWhollyOnItsCard()
+    {
+        const long head = 1_234_873_003L;
+        var drafting = Mixture() with { OnGpu = Mixture().OnGpu with { Drafter = "mtp.gguf" }, DrafterBytes = head };
+
+        var whole = Placed(ModelPlacement.Plan([Gpu(0, 40)], [drafting]), "large");
+        Assert.AreEqual("mtp.gguf", whole.Drafter);
+
+        var tight = Placed(ModelPlacement.Plan([Gpu(0, 10)], [drafting]), "large");
+        Assert.IsTrue(tight.ExpertsInHost);
+        Assert.IsNull(tight.Drafter, "its experts on the CPU, it writes a token a step");
+        Assert.AreEqual(Mixture().ExpertsOutBytesAt(tight.ContextTokens, tight.ExpertCacheBytes) - head, tight.MemoryBytes, "and holds nothing of the head");
+    }
+
+    /// <summary>Where the catalog measured the smallest expert cache that writes faster than none, a card with room for that much — fewer than
+    /// a quarter of the experts — holds the experts read last.</summary>
+    [TestMethod]
+    public void AMeasuredSmallestExpertCache_IsGivenWhereTheCardHoldsIt_ThoughUnderAQuarterOfTheExperts()
+    {
+        var measured = Mixture() with { SmallestExpertCache = 1L << 30 };
+
+        var placed = Placed(ModelPlacement.Plan([Gpu(0, 9)], [measured]), "large");
+        Assert.IsTrue(placed.ExpertCacheBytes >= 1L << 30 && placed.ExpertCacheBytes * ModelPlacement.ExpertCacheShare < Mixture().ExpertBytes,
+                      $"a cache under a quarter of the experts, measured worth it ({placed.ExpertCacheBytes >> 20} MiB)");
+        Assert.AreEqual(0, Placed(ModelPlacement.Plan([Gpu(0, 9)], [Mixture()]), "large").ExpertCacheBytes, "unmeasured, a quarter is the floor");
+    }
+
     [TestMethod]
     [CoversNode("experts-in-host")]
     public void AMixtureOfExperts_RunsWholeWhereItFits_AndKeepsItsExpertsOutBeforeItIsCut()

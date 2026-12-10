@@ -28,9 +28,16 @@ namespace Nexaflow.AiHost.Catalog;
 /// <param name="Lighter">How a part loaded on demand runs holding less on a GPU — streamed, its weights in this machine's memory and
 /// brought to the GPU a group at a time; decoded in tiles — tried in this order where no GPU's budget holds it whole; null or empty
 /// for a part with no such build.</param>
+/// <param name="DrafterBytes">What a language model's drafting head and its context hold on a GPU — part of <see cref="ModelSpec.MemoryBytes"/>,
+/// and held only where the model is wholly on its GPU: drafting gains nothing where its experts or layers are read on the CPU; 0 for a
+/// model with none.</param>
+/// <param name="SmallestExpertCache">The smallest expert cache that writes faster than none, as measured, for a model keeping its experts
+/// in this machine's memory; 0 where that is not known, and a cache is given where it holds one in <see cref="ModelPlacement.ExpertCacheShare"/>
+/// of them.</param>
 public sealed record PlacementNeed(ModelSpec OnGpu, ModelSpec? OnCpu = null, long BytesPerToken = 0, int ShortestContext = 0, int Layers = 0,
                                    long WeightsBytes = 0, long BatchBytesPerToken = 0, long BytesPerSequence = 0, long BackgroundBytes = 0,
-                                   long StateBytes = 0, long ExpertBytes = 0, IReadOnlyList<ModelSpec>? Lighter = null)
+                                   long StateBytes = 0, long ExpertBytes = 0, IReadOnlyList<ModelSpec>? Lighter = null,
+                                   long DrafterBytes = 0, long SmallestExpertCache = 0)
 {
     public string Id => OnGpu.Id;
 
@@ -49,14 +56,14 @@ public sealed record PlacementNeed(ModelSpec OnGpu, ModelSpec? OnCpu = null, lon
     /// <summary>What it holds on a GPU with <paramref name="context"/> tokens of context, <paramref name="layers"/> of its layers
     /// there — all of them, when null — reading <paramref name="batch"/> tokens a step, and writing <paramref name="sequences"/> replies
     /// at once, its openings' sequences beside them (<see cref="ModelSpec.OpeningSequences"/>). Cut,
-    /// the GPU holds its layers' share of the weights and of the context, and everything else whole.</summary>
+    /// the GPU holds its layers' share of the weights and of the context, and everything else whole but its drafting head.</summary>
     public long BytesAt(int context, int? layers = null, int batch = ModelSpec.DefaultBatch, int sequences = ModelSpec.DefaultSequences)
     {
         // Its context holds a sequence for each opening beside one for each reply.
         long more = BatchBytesPerToken * Math.Max(0, batch - ModelSpec.DefaultBatch)
                     + BytesPerSequence * Math.Max(0, sequences + ModelSpec.OpeningSequences - ModelSpec.DefaultSequences);
         return layers is { } some
-            ? OnGpu.MemoryBytes - WeightsBytes + (WeightsBytes + BytesPerToken * context) * some / Layers + more
+            ? OnGpu.MemoryBytes - DrafterBytes - WeightsBytes + (WeightsBytes + BytesPerToken * context) * some / Layers + more
             : OnGpu.MemoryBytes + BytesPerToken * context + more;
     }
 
@@ -71,10 +78,15 @@ public sealed record PlacementNeed(ModelSpec OnGpu, ModelSpec? OnCpu = null, lon
     }
 
     /// <summary>What it holds on a GPU with <paramref name="context"/> tokens of context, its routed experts kept in this machine's
-    /// memory, and <paramref name="cache"/> of them held on the GPU besides — with the room llama.cpp copies a layer's experts into to
+    /// memory, and <paramref name="cache"/> of them held on the GPU besides, its drafting head not held — with the room llama.cpp copies a layer's experts into to
     /// read a prompt step on the GPU, two layers' worth: measured on Gemma 4 26B, 0.9 GB past the rest of it at its peak.</summary>
     public long ExpertsOutBytesAt(int context, long cache = 0)
-        => OnGpu.MemoryBytes - ExpertBytes + BytesPerToken * context + cache + (Layers > 0 ? 2 * ExpertBytes / Layers : 0);
+        => OnGpu.MemoryBytes - DrafterBytes - ExpertBytes + BytesPerToken * context + cache + (Layers > 0 ? 2 * ExpertBytes / Layers : 0);
+
+    /// <summary>The smallest expert cache worth giving it: what the catalog measured, or else one in <see cref="ModelPlacement.ExpertCacheShare"/>
+    /// of its experts.</summary>
+    public long ExpertCacheFloor => SmallestExpertCache > 0 ? SmallestExpertCache
+                                  : (ExpertBytes + ModelPlacement.ExpertCacheShare - 1) / ModelPlacement.ExpertCacheShare;
 
     /// <summary>The longest context, in whole <see cref="ModelPlacement.ContextStep"/>s and no longer than its own, that
     /// fits in <paramref name="room"/>; below its shortest when nothing useful does.</summary>
@@ -92,7 +104,7 @@ public sealed record PlacementNeed(ModelSpec OnGpu, ModelSpec? OnCpu = null, lon
     internal int LayersIn(long room, int context)
     {
         if (Layers == 0 || WeightsBytes <= 0) return 0;
-        long whole = OnGpu.MemoryBytes - WeightsBytes;
+        long whole = OnGpu.MemoryBytes - DrafterBytes - WeightsBytes;
         long each = (WeightsBytes + BytesPerToken * context + Layers - 1) / Layers;
         int fit = room <= whole ? 0 : (int)Math.Min(Layers - 1, (room - whole) / each);
         return fit * 2 >= Layers ? fit : 0;
@@ -193,9 +205,11 @@ public static class ModelPlacement
     public const long ExpertCacheStep = 1L << 20;
 
     /// <summary>
-    /// An expert cache is given only where it holds at least one in this many of a model's experts. llama.cpp copies each expert a
-    /// token reads and the cache does not hold onto the GPU, where without a cache it reads it on the CPU: measured on Gemma 4 26B,
-    /// its experts 12.8 GB, a 1.5 GB cache writes 27 tokens/s against 48 with none, 3 GB 58, and 6 GB 145.
+    /// Where the catalog has not measured the smallest expert cache worth giving a model (<see cref="PlacementNeed.SmallestExpertCache"/>), one is
+    /// given only where it holds at least one in this many of its experts. llama.cpp copies each expert a token reads and the cache does not
+    /// hold onto the GPU, where without a cache it reads it on the CPU, so a cache too small writes slower than none — how small depends on the
+    /// model: on b13132, Gemma 4 26B (experts 12.8 GB) writes 43 tokens/s with a 1.5 GB cache against 47 with none, 72 with 3 GB and 140 with
+    /// 6 GB; Qwen 3.6 35B-A3B (18.1 GB) 63 with 1.5 GB against 55 with none.
     /// </summary>
     public const int ExpertCacheShare = 4;
 
@@ -262,11 +276,11 @@ public static class ModelPlacement
         seat.Background = Free(gpus.First(g => g.Device == seat.Device)) >= seat.Need.BackgroundBytes;
 
         // What a GPU has left then holds the experts of a model keeping them in this machine's memory that were read last — where it
-        // holds enough of them to be worth it (ExpertCacheShare).
+        // holds enough of them to be worth it (PlacementNeed.ExpertCacheFloor).
         foreach (var seat in seats.Where(s => s.ExpertsInHost))
         {
             long room = Math.Min(Free(gpus.First(g => g.Device == seat.Device)), seat.Need.ExpertBytes) / ExpertCacheStep * ExpertCacheStep;
-            seat.ExpertCache = room * ExpertCacheShare >= seat.Need.ExpertBytes ? room : 0;
+            seat.ExpertCache = room >= seat.Need.ExpertCacheFloor ? room : 0;
         }
 
         // What models cut between a GPU and the CPU keep in this machine's memory comes out of the share the CPU's models are given.
@@ -274,6 +288,7 @@ public static class ModelPlacement
         placed.AddRange(seats.Select(s => s.Need.OnGpu with { Device = s.Device, ContextTokens = s.Context, MemoryBytes = s.Bytes, BatchTokens = s.Batch,
                                                               GpuLayers = s.Layers, Sequences = s.Sequences, HostBytes = s.HostBytes, Checkpoints = s.Need.Checkpoints,
                                                               ExpertsInHost = s.ExpertsInHost, ExpertCacheBytes = s.ExpertCache,
+                                                              Drafter = s.Whole ? s.Need.OnGpu.Drafter : null,
                                                               BackgroundSequences = s.Background ? BackgroundSequences : 0,
                                                               BackgroundTokens = s.Background ? BackgroundTokens : 0,
                                                               BackgroundBytes = s.Background ? s.Need.BackgroundBytes : 0 }));
@@ -330,7 +345,7 @@ public static class ModelPlacement
     /// context.</summary>
     private static List<ModelSpec> CpuPlaced(IReadOnlyList<PlacementNeed> onCpu, long memoryBudget)
     {
-        static ModelSpec Build(PlacementNeed need) => (need.OnCpu ?? need.OnGpu) with { Device = null };
+        static ModelSpec Build(PlacementNeed need) => (need.OnCpu ?? need.OnGpu) with { Device = null, Drafter = null };
         long left = memoryBudget - onCpu.Where(n => !n.HasContext).Sum(n => Build(n).MemoryBytes);
         var placed = new List<ModelSpec>();
         foreach (var need in onCpu)

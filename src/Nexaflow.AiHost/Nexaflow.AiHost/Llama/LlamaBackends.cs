@@ -86,6 +86,9 @@ internal static unsafe class LlamaBackends
         _log?.Write(line);
         Console.Error.WriteLine(line);
     }
+
+    /// <summary>Writes <paramref name="line"/> to the host's log, beside llama.cpp's own.</summary>
+    internal static void Note(string line) => _log?.Write(line);
 }
 
 /// <summary>A GPU llama.cpp's CUDA backend found: its number among the GPUs, its device, and its memory.</summary>

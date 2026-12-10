@@ -83,9 +83,9 @@
        from the same release in the CUDA pack (cuda-pack.json), so the two must move together. llama-cpp.build
        names the build, for the host's log and the test that holds the pack to it. -->
   <PropertyGroup>
-    <LlamaCppBuild>b13016</LlamaCppBuild>
+    <LlamaCppBuild>b13132</LlamaCppBuild>
     <LlamaCppArchive>llama-$(LlamaCppBuild)-bin-win-cpu-x64.zip</LlamaCppArchive>
-    <LlamaCppSha256>7E207A3CC9308F053F217BBF8B4F073625CFF47BC48A54E6CF1132AFB2A892AA</LlamaCppSha256>
+    <LlamaCppSha256>A6E7C6FC3473E09DD2AF53CB6A1EE5DB97278AFA27E8E423D88098E698819938</LlamaCppSha256>
     <LlamaCppFolder>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)llama.cpp\$(LlamaCppBuild)\</LlamaCppFolder>
   </PropertyGroup>
 

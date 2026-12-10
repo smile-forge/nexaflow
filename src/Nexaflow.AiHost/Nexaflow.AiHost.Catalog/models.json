@@ -154,6 +154,7 @@
           "layers": 30,
           "stateBytes": 111424120,
           "expertBytes": 12846382080,
+          "smallestExpertCache": 3221225472,
           "batchBytesPerToken": 1376256,
           "bytesPerSequence": 213909504,
           "backgroundBytes": 9428795392,
@@ -194,6 +195,7 @@
           "file": "Qwen3.6-35B-A3B-Q4_K_M.gguf",
           "layers": 40,
           "expertBytes": 18119393280,
+          "smallestExpertCache": 1610612736,
           "stateBytes": 65864428,
           "projector": "mmproj-Qwen3.6-35B-A3B-Q8_0.gguf",
           "memoryBytes": 23085449216,
@@ -213,6 +215,157 @@
           "url": "https://huggingface.co/ggml-org/Qwen3.6-35B-A3B-GGUF/resolve/baec3ebee244827cda0f4557eafa8b28f7545fa6/mmproj-Qwen3.6-35B-A3B-Q8_0.gguf",
           "size": 614194304,
           "sha256": "904cbf8c8e876220066ab3bf676c7efa40f3da372276fdaf8b01d2fb2a37a51d"
+        }
+      ]
+    },
+    {
+      "id": "qwen-4-35b-a3b",
+      "tokenSampling": {
+        "thinking": {
+          "temperature": 1.0,
+          "topK": 20,
+          "topP": 0.95
+        },
+        "answering": {
+          "temperature": 0.7,
+          "topK": 20,
+          "topP": 0.8,
+          "presencePenalty": 1.5
+        }
+      },
+      "displayName": "Qwen 4 35B A3B",
+      "kind": "language",
+      "images": true,
+      "audio": false,
+      "toolCalls": true,
+      "parts": [
+        {
+          "role": "chat",
+          "runner": "llama-chat",
+          "folder": "models/qwen-4-35b-a3b",
+          "file": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "shards": [
+            "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+            "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
+          ],
+          "layers": 40,
+          "stateBytes": 66155397,
+          "expertBytes": 18119393280,
+          "smallestExpertCache": 1610612736,
+          "projector": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "drafter": "mtp-Qwen4-35B-A3B-Q4_0.gguf",
+          "drafterBytes": 1234873003,
+          "onDemandTensors": "^per_layer_token_embd\\.weight$",
+          "memoryBytes": 24655167488,
+          "bytesPerToken": 35659,
+          "contextTokens": 1048576
+        }
+      ],
+      "files": [
+        {
+          "path": "models/qwen-4-35b-a3b/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "size": 10948032,
+          "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+          "size": 27989660224,
+          "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+          "size": 4897230240,
+          "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "size": 614194208,
+          "sha256": "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b/mtp-Qwen4-35B-A3B-Q4_0.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mtp-Qwen4-35B-A3B-Q4_0.gguf",
+          "size": 1087188640,
+          "sha256": "a0ffbc982c16e9a51d47a1cd71259ee1aef68bcf37f1435b1d6df23949e2ae57"
+        }
+      ]
+    },
+    {
+      "id": "qwen-4-35b-a3b-q8",
+      "tokenSampling": {
+        "thinking": {
+          "temperature": 1.0,
+          "topK": 20,
+          "topP": 0.95
+        },
+        "answering": {
+          "temperature": 0.7,
+          "topK": 20,
+          "topP": 0.8,
+          "presencePenalty": 1.5
+        }
+      },
+      "displayName": "Qwen 4 35B A3B (8-bit)",
+      "kind": "language",
+      "images": true,
+      "audio": false,
+      "toolCalls": true,
+      "parts": [
+        {
+          "role": "chat",
+          "runner": "llama-chat",
+          "folder": "models/qwen-4-35b-a3b-q8",
+          "file": "Qwen4-35B-A3B-Q8_0-00001-of-00003.gguf",
+          "shards": [
+            "Qwen4-35B-A3B-Q8_0-00002-of-00003.gguf",
+            "Qwen4-35B-A3B-Q8_0-00003-of-00003.gguf"
+          ],
+          "layers": 40,
+          "stateBytes": 66155397,
+          "expertBytes": 34225520640,
+          "projector": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "drafter": "mtp-Qwen4-35B-A3B-Q4_0.gguf",
+          "drafterBytes": 1234873003,
+          "onDemandTensors": "^per_layer_token_embd\\.weight$",
+          "memoryBytes": 41399877632,
+          "bytesPerToken": 35659,
+          "contextTokens": 1048576
+        }
+      ],
+      "files": [
+        {
+          "path": "models/qwen-4-35b-a3b-q8/Qwen4-35B-A3B-Q8_0-00001-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q8_0-00001-of-00003.gguf",
+          "size": 10948032,
+          "sha256": "b03df4acf9c15005f646f0fe5800e08f6612d8e91542037c5efec740752afe97"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b-q8/Qwen4-35B-A3B-Q8_0-00002-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q8_0-00002-of-00003.gguf",
+          "size": 42619392576,
+          "sha256": "3c4409015f3c39342f41797094ba5d0789c4001c8cf5ad0162292f9737146ff7"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b-q8/Qwen4-35B-A3B-Q8_0-00003-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q8_0-00003-of-00003.gguf",
+          "size": 6373625248,
+          "sha256": "1711040e2f336c3772a028c25efd184327278ee07461ae4f2e913da883f15a8d"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b-q8/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "size": 614194208,
+          "sha256": "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491"
+        },
+        {
+          "path": "models/qwen-4-35b-a3b-q8/mtp-Qwen4-35B-A3B-Q4_0.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mtp-Qwen4-35B-A3B-Q4_0.gguf",
+          "size": 1087188640,
+          "sha256": "a0ffbc982c16e9a51d47a1cd71259ee1aef68bcf37f1435b1d6df23949e2ae57"
         }
       ]
     },

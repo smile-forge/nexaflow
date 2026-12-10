@@ -22,7 +22,7 @@ internal static unsafe partial class LlamaNative
         public int GpuLayers;
         public SplitMode Split;
         public LoadMode LoadMode;
-        public int LazyMode;
+        public LazyMode LazyMode;
         public int MainGpu;
         public float* TensorSplit;
         public IntPtr ProgressCallback;
@@ -56,6 +56,18 @@ internal static unsafe partial class LlamaNative
         MmapMlock = 3,
         /// <summary>Read past the page cache, where the drive allows it.</summary>
         DirectIo = 4,
+    }
+
+    /// <summary>How llama.cpp reads the tensors a model's architecture marks to be read a row at a time (llama_lazy_mode) — a table each
+    /// token reads a few rows of.</summary>
+    public enum LazyMode
+    {
+        /// <summary>Read whole when the model loads, as every other tensor.</summary>
+        Off = 0,
+        /// <summary>Read from the file's mapping as tokens ask for its rows, where the tensor is over 4 GiB.</summary>
+        Auto = 1,
+        /// <summary>Read from the file's mapping as tokens ask for its rows.</summary>
+        On = 2,
     }
 
     public enum FlashAttention
@@ -212,6 +224,10 @@ internal static unsafe partial class LlamaNative
     [LibraryImport(Llama, EntryPoint = "llama_model_load_from_file", StringMarshalling = StringMarshalling.Utf8)]
     public static partial IntPtr ModelLoad(string path, ModelParams parameters);
 
+    /// <summary>Loads a model from its files in the order given: its GGUF's shards, then any part loaded with it — a drafting head.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_model_load_from_splits", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial IntPtr ModelLoadFiles(string[] paths, nuint count, ModelParams parameters);
+
     [LibraryImport(Llama, EntryPoint = "llama_model_free")]
     public static partial void ModelFree(IntPtr model);
 
@@ -340,6 +356,36 @@ internal static unsafe partial class LlamaNative
     /// <summary>Reads <paramref name="batch"/> into <paramref name="context"/>: 0 read, 1 no room left, 2 stopped, any other failed.</summary>
     [LibraryImport(Llama, EntryPoint = "llama_process")]
     public static partial int Process(IntPtr context, ProcessType type, IntPtr batch);
+
+    /// <summary><c>LLAMA_CONTEXT_TYPE_MTP</c>: a context that runs a model's multi-token prediction layers — a drafting head.</summary>
+    public const int DraftingContext = 1;
+
+    /// <summary><c>llama_embd</c>: rows of floats handed to a batch — here a token's state, the main model's hidden state before it.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Embedding
+    {
+        public float* Data;
+        public nuint Rows;
+        public nuint Width;
+    }
+
+    /// <summary>The width of the hidden state a model's last layer hands a drafting head.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_model_n_embd_out")]
+    public static partial int ModelOutputWidth(IntPtr model);
+
+    /// <summary>Whether a context's reads keep each token's hidden state for a drafting head (h_nextn): every token's, or where
+    /// <paramref name="masked"/>, only those whose scores are kept.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_set_embeddings_nextn")]
+    public static partial void KeepDraftingStates(IntPtr context, [MarshalAs(UnmanagedType.U1)] bool value, [MarshalAs(UnmanagedType.U1)] bool masked);
+
+    /// <summary>The hidden state the last read kept for a drafting head at its <paramref name="index"/>-th token, -1 the last; null for none.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_get_embeddings_nextn_ith")]
+    public static partial float* DraftingState(IntPtr context, int index);
+
+    /// <summary>Hands the batch's <paramref name="index"/>-th token <paramref name="state"/>, copied — what a drafting head reads with it.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_set_embd_state")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool BatchSetState(IntPtr batch, int index, Embedding state);
 
     [LibraryImport(Llama, EntryPoint = "llama_sampler_init_greedy")]
     public static partial IntPtr SamplerGreedy();

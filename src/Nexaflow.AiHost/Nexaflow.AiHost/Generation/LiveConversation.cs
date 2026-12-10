@@ -25,6 +25,13 @@ internal sealed class LiveConversation : IDisposable
     private bool _mediumRead;
     /// <summary>The token <see cref="Readying"/> gave, read once <see cref="Advanced"/> says so.</summary>
     private int _readying = -1;
+    /// <summary>The token chosen after what it last read, not yet read.</summary>
+    private int _chosen;
+    /// <summary>The tokens the drafting head guessed to follow the token it reads next, checked in that round; empty where none were.</summary>
+    private int[] _guesses = [];
+    /// <summary>The guesses its last round kept — read already — handed out in order (<see cref="TakeAhead"/>) before the token chosen
+    /// after them.</summary>
+    private readonly Queue<int> _ahead = new();
     /// <summary>Its partial state as saved at each position, for a model that holds such state (<see cref="LlamaContext.HoldsPartialState"/>):
     /// where it may be cut back to. Changed only under its log's gate.</summary>
     private readonly SortedList<int, byte[]> _checkpoints = [];
@@ -85,8 +92,9 @@ internal sealed class LiveConversation : IDisposable
     /// <summary>The position its next token is read at.</summary>
     public int Positions { get; private set; }
 
-    /// <summary>The token chosen to come next, from the logits the last read left; not yet read.</summary>
-    public int Next { get; private set; }
+    /// <summary>The token to come next, not yet handed out: a guess its last round kept, read already, or else the token chosen from the
+    /// scores the last read left, not yet read.</summary>
+    public int Next => _ahead.TryPeek(out int ahead) ? ahead : _chosen;
 
     /// <summary>The turns read, ending with the reply generated for them.</summary>
     public IReadOnlyList<ChatTurn> Read { get; private set; } = [];
@@ -113,7 +121,7 @@ internal sealed class LiveConversation : IDisposable
         Tokens += tokens.Length;
         Positions += tokens.Length;
         if (!_mediumRead) _history.AddRange(tokens);
-        if (next >= 0) Next = next;
+        if (next >= 0) _chosen = next;
     }
 
     /// <summary>Reads a medium through the model's projector.</summary>
@@ -122,11 +130,12 @@ internal sealed class LiveConversation : IDisposable
         _mediumRead = true;
         Positions = projector.Read(_context, piece, Sequence, Positions, sample, out var next, Sampler);
         Tokens += piece.TokenCount;
-        if (next is { } chosen) Next = chosen;
+        if (next is { } chosen) _chosen = chosen;
     }
 
-    /// <summary>The token generated last, ready to be read in a round (<see cref="TokenRounds"/>) — forgetting first, when
-    /// it keeps only so much of what it writes, the written token that leaves the window as it is read.</summary>
+    /// <summary>The token generated last, ready to be read in a round (<see cref="TokenRounds"/>) with the guesses that follow it, each
+    /// checked as it is read — forgetting first, when it keeps only so much of what it writes, the written token that leaves the window as
+    /// it is read (such a conversation is given no guesses).</summary>
     public SequenceRead Readying(int token)
     {
         if (_window is { } window && _written >= window)
@@ -136,17 +145,45 @@ internal sealed class LiveConversation : IDisposable
             Tokens--;
         }
         _readying = token;
-        return new SequenceRead(Sequence, Positions, new[] { token }, Sample: true, Sampler);
+        return new SequenceRead(Sequence, Positions, (int[])[token, .. _guesses], Sample: true, Sampler, Checks: _guesses.Length);
     }
 
-    /// <summary>The token <see cref="Readying"/> gave has been read, and <paramref name="next"/> chosen after it.</summary>
-    public void Advanced(int next)
+    /// <summary>The token <see cref="Readying"/> gave has been read, with the first <paramref name="kept"/> of its guesses — handed out next,
+    /// one by one — and <paramref name="next"/> chosen after them; <paramref name="guesses"/> follow it in the next round.</summary>
+    public void Advanced(int next, int kept = 0, int[]? guesses = null)
     {
-        Tokens++;
-        Positions++;
-        _written++;
-        if (!_mediumRead) _history.Add(_readying);
-        Next = next;
+        int read = 1 + kept;
+        Tokens += read;
+        Positions += read;
+        _written += read;
+        var keptGuesses = _guesses.AsSpan(0, kept);
+        if (!_mediumRead)
+        {
+            _history.Add(_readying);
+            _history.AddRange(keptGuesses);
+        }
+        foreach (int guess in keptGuesses) _ahead.Enqueue(guess);
+        _guesses = guesses ?? [];
+        _chosen = next;
+    }
+
+    /// <summary>Hands out the guess <see cref="Next"/> gave, read already: false where it gave the token chosen, which is read in a round.</summary>
+    public bool TakeAhead() => _ahead.TryDequeue(out _);
+
+    /// <summary>Its reply has stopped — on <see cref="Next"/>: where that is a guess its last round kept, read already, it and the guesses after
+    /// it are let go, and it is the token not yet read, as a reply stopping on a token chosen leaves it. Guesses for a next round go too.</summary>
+    public void UnreadAhead()
+    {
+        _guesses = [];
+        int unread = _ahead.Count;
+        if (unread == 0) return;
+        _context.Unread(Sequence, Positions - unread, unread);
+        Tokens -= unread;
+        Positions -= unread;
+        _written -= unread;
+        if (!_mediumRead) _history.RemoveRange(_history.Count - unread, unread);
+        _chosen = _ahead.Peek();
+        _ahead.Clear();
     }
 
     /// <summary>From here on each token written sees all that was read before it but only the last

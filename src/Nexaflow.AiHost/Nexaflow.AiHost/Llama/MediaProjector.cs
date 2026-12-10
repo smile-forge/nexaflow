@@ -111,7 +111,7 @@ internal sealed unsafe class MediaProjector : IDisposable
             int result = MtmdNative.EvalChunk(Handle, handle, piece.Chunk, position, sequence, context.Batch, sample, &past);
             after = past;
             return result;
-        }, sample, sampler);
+        }, sample, sampler, sequence);
         return after;
     }
 

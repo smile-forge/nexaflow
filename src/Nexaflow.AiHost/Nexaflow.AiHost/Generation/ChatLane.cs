@@ -21,13 +21,17 @@ internal sealed class ChatLane : IDisposable
         Replies = replies;
         // Its own lane holds the expert cache its spec gives; the lane for work nobody is watching is made only beside a model wholly on
         // its GPU, which keeps none.
+        // Its own lane guesses where the model has a drafting head; the lane for work nobody is watching writes a token a step.
+        bool guesses = !perConversation && model.Drafter is not null;
         Context = new LlamaContext(model.Model, contextTokens, perConversation ? replies : replies + ModelSpec.OpeningSequences, batch,
-                                   model.Spec.ContextCache, perConversation, perConversation ? 0 : model.Spec.ExpertCacheBytes);
+                                   model.Spec.ContextCache, perConversation, perConversation ? 0 : model.Spec.ExpertCacheBytes,
+                                   guesses ? MtpDrafter.Drafts : 0);
         Checkpoints = perConversation || !Context.HoldsPartialState ? 0 : model.Spec.Checkpoints;
         try
         {
+            if (guesses) Context.Drafter = new MtpDrafter(model.Drafter!, model.Model, Context);
             Prompts = new PromptReads(Context);
-            Rounds = new TokenRounds(Context, Prompts, writing => Conversations.Gather(writing));
+            Rounds = new TokenRounds(Context, Prompts, writing => Conversations.Gather(writing), (conversation, more) => MayGuess(model, conversation, more));
             Conversations = new ConversationLog(this, model.Spec.Id);
         }
         catch
@@ -64,6 +68,13 @@ internal sealed class ChatLane : IDisposable
     /// <summary>The longest a conversation in it may grow: the whole cache where its conversations share it, each one's slice where
     /// they do not.</summary>
     public int Longest => PerConversation ? Context.Tokens / Sequences : Context.Tokens;
+
+    /// <summary>Whether a reply in <paramref name="conversation"/> may have its next tokens guessed: it forgets nothing it writes, the guesses
+    /// fit in what it may grow to and in what the model was trained to read, and the cache holds <paramref name="more"/> cells for them beside
+    /// what is held.</summary>
+    private bool MayGuess(ChatModel model, LiveConversation conversation, int more)
+        => !conversation.Forgets && conversation.Length + 1 + MtpDrafter.Drafts < Longest
+           && conversation.Positions + 1 + MtpDrafter.Drafts < model.Model.TrainedContext && Conversations.HasRoomFor(more);
 
     public void Dispose()
     {
