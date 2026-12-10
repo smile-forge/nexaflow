@@ -349,6 +349,27 @@ public class DropRouterTests
     });
 
     [TestMethod]
+    public void ADragTheRightButtonStarted_StaysItsOwn_ThoughTheButtonReadsUpAtTheLastHover() => AvaloniaSession.Run(() =>
+    {
+        var child = Plain();
+        var target = new Target(DragKinds.Files);
+        DropSurface.SetTarget(child, target);
+        var buttons = new Buttons();
+
+        InWindow(child, (window, _, _, _) =>
+        {
+            var drag = new HeadlessDrag(window, Files(window));
+            buttons.RightHeld = true;
+            drag.Over(child);
+            buttons.RightHeld = false;   // let go to drop, just as the platform reports one more hover
+            drag.Over(child);
+            drag.Drop(child);
+
+            Assert.IsTrue(target.Taken[0].AsksChoice, "the right button's drag asks, however late the platform's last hover");
+        }, buttons: buttons);
+    });
+
+    [TestMethod]
     public void TheKeysHeld_AreTheRequestsModifiers() => AvaloniaSession.Run(() =>
     {
         var child = Plain();
