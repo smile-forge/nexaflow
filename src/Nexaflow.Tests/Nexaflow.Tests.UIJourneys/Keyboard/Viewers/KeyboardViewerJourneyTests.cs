@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.UIJourneys.KeyboardJourneys;
 /// <summary>
 /// A user of the keyboard alone opens every sample file from the file pane (<see cref="SampleSweepJourney"/>) the way the window
 /// means a keyboard to go: Ctrl+Tab to the AI bar to type the folder's path, Shift+F6 back to the file list beside it, the
-/// file's name typed to go to its row, Enter to open it, and Ctrl+W to close its viewer. Nothing is clicked, and nothing is
+/// file's name typed to go to its row (then an arrow, where a longer name begins with it), Enter to open it, and Ctrl+W to close its viewer. Nothing is clicked, and nothing is
 /// walked to a control at a time.
 /// </summary>
 [TestClass]
@@ -62,9 +62,18 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
         var list = WaitForId("FileListView", 2);
         if (list is null) return false;
 
+        // Typing goes to the first name from the keyboard's row beginning with it, as Explorer's list does — bundle.tar can stay on
+        // bundle.tar.gz — and the arrows step to the name itself, Up when the name stopped on sorts after it.
         Keyboard.Type(name);
         Wait.UntilInputIsProcessed();
-        if (!Retry.WhileFalse(() => SelectedName(list) == name, TimeSpan.FromSeconds(5)).Result) return false;
+        if (!Retry.WhileFalse(() => SelectedName(list)?.StartsWith(name, StringComparison.OrdinalIgnoreCase) == true, TimeSpan.FromSeconds(5)).Result)
+            return false;
+        for (var steps = 0; steps < 10 && SelectedName(list) is { } on && on != name; steps++)
+        {
+            Keyboard.Type(string.Compare(on, name, StringComparison.OrdinalIgnoreCase) > 0 ? VirtualKeyShort.UP : VirtualKeyShort.DOWN);
+            Wait.UntilInputIsProcessed();
+        }
+        if (SelectedName(list) != name) return false;
 
         Keyboard.Type(VirtualKeyShort.RETURN);
         Wait.UntilInputIsProcessed();

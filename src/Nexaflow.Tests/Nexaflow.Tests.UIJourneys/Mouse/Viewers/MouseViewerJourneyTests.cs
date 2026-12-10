@@ -54,7 +54,7 @@ public class MouseViewerJourneyTests : SampleSweepJourney
         double? wasAt = null;
         var seekingDown = true;
         string? firstShown = null;
-        for (var turns = 0; turns < 120; turns++)
+        for (var turns = 0; turns < 400; turns++)
         {
             int towards;
             if (Row(name, list) is { } row)
@@ -74,8 +74,8 @@ public class MouseViewerJourneyTests : SampleSweepJourney
             }
             else
             {
-                // Not drawn: the list is wheeled on, down first, and turned back once a turn shows the same first row.
-                var first = FirstRowName(list);
+                // Not drawn: the list is wheeled on, down first, and turned back once a turn draws the same rows.
+                var first = DrawnRowNames(list);
                 if (first is not null && first == firstShown)
                 {
                     if (!seekingDown) return false;
@@ -99,9 +99,9 @@ public class MouseViewerJourneyTests : SampleSweepJourney
         return cell;
     }
 
-    /// <summary>The name of the first row the list draws, to tell whether a turn of the wheel moved it.</summary>
-    private static string? FirstRowName(AutomationElement list)
-        => list.FindFirstDescendant(cf => cf.ByControlType(ControlType.DataItem))?.Name;
+    /// <summary>The names of the rows the list draws, to tell whether a turn of the wheel moved it: rows drawn past the view can stay put a turn.</summary>
+    private static string DrawnRowNames(AutomationElement list)
+        => string.Join("\n", list.FindAllDescendants(cf => cf.ByControlType(ControlType.DataItem)).Select(row => row.Name));
 
     /// <summary>Whether a row stands wholly inside the list, clear of its headers and its scroll bar — and if not, whether it is below.</summary>
     private static (bool Inside, bool Below) Where(AutomationElement row, AutomationElement list)
