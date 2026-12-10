@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Nexaflow.Markdown.Code;
 
@@ -32,4 +33,7 @@ public static class SyntaxTokenMap
     /// <summary>The <c>TextSwatch.*</c> resource key for a capture, or null if the capture has no colour role.</summary>
     public static string? ResourceKey(string capture) =>
         CaptureToToken.TryGetValue(capture, out var key) ? key : null;
+
+    /// <summary>Every <c>TextSwatch.*</c> key a role resolves to, once each — what a theme holds for code.</summary>
+    public static IReadOnlyCollection<string> ResourceKeys { get; } = [.. CaptureToToken.Values.Distinct()];
 }
