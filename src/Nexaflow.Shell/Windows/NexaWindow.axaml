@@ -172,7 +172,10 @@
 
             <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" BorderThickness="1,0,0,0"
                     Background="{DynamicResource Chrome.RightPanel}">
-                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,20,10">
+                <!-- The window's own actions are a keyboard region of their own: F6 reaches them after the ribbon, and the arrows go
+                     between them. -->
+                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,20,10" AutomationProperties.AutomationId="Chrome_WindowActions"
+                            beh:KeyboardRegion.IsRegion="True" beh:ArrowKeyBar.IsEnabled="True">
                     <!-- Help: this page's help, beside it (also F1); pressed again while it shows that page, it closes. -->
                     <Button Classes="topBarAction" Command="{Binding ToggleHelpCommand}" HorizontalAlignment="Right" Margin="0,0,0,4"
                             AutomationProperties.AutomationId="Chrome_HelpButton"
