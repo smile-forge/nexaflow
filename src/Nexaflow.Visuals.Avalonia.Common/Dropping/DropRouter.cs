@@ -93,7 +93,9 @@ public sealed class DropRouter
     {
         _moves++;
         _allowed = e.DragEffects;   // what the source allows, before anything on the route answers it
-        _rightButton = _rightButtonHeld();
+        // A drag is the right button's from the first hover that finds it held until it ends: asked again at each hover, the button let go
+        // to drop can already read as up at the platform's last hover before the drop, and the drag would drop as the left button's.
+        _rightButton |= _rightButtonHeld();
 
         if (FindTarget(e, PayloadOf(e.DataTransfer), untilOwnSurface: true) is not { } found) return;
         Offer(e, found);
@@ -221,6 +223,7 @@ public sealed class DropRouter
     private void End()
     {
         _moves++;
+        _rightButton = false;
         Hovering(null);
         _hint.Hide();
         _payload?.Dispose();
