@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Nexaflow.Services.Initiatives.Graph.Model;
+using Nexaflow.Syntax;
 
 namespace Nexaflow.Services.Initiatives.Graph;
 
@@ -614,7 +615,7 @@ public static class GraphQuery
         // A source file in a language the relation extractor does not read — the syntax-highlighting corpus is
         // .js/.py/.rb/.ts. No edge to it can exist, so its absence means nothing at all.
         if (n.FilePath is { } path && !path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
-                                   && !path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
+                                   && !TreeSitterLanguages.IsXamlView(path))
             return "a language whose references the extractor does not read yet";
 
         if (duplicateKeys.Contains(n.Label))
@@ -629,7 +630,7 @@ public static class GraphQuery
         // A XAML anchor is reached in ways nothing here records yet: a UI journey finds an AutomationId by
         // string, and ElementName / TargetName reference an x:Name from inside the XAML itself. Until those
         // are edges, an unreferenced anchor is not evidence of anything.
-        if (n.FilePath?.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) == true)
+        if (n.FilePath is { } view && TreeSitterLanguages.IsXamlView(view))
             return "a XAML anchor - a UI test's string id and an ElementName binding are not edges yet";
 
         if (attributes.TryGetValue(n.Id, out var attrs))

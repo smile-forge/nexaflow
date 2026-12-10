@@ -686,7 +686,7 @@ public static class GraphAsk
     /// <summary>Whether a compiler or an analyzer reads the file: C#, and the views analyzers are handed. A document in an owned
     /// set is not code that went unchecked.</summary>
     private static bool Compiled(string path) =>
-        path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
+        path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || TreeSitterLanguages.IsXamlView(path);
 
     /// <summary>The innermost declaration of a file whose lines hold <paramref name="line"/>, else the file itself.</summary>
     private static GraphNode? Holding(List<GraphNode>? nodes, int line)

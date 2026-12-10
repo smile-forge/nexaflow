@@ -791,7 +791,7 @@ internal static class Program
                   contains S, for a caller pinning an edit to what it read.
 
             xml:  a XAML id (T:View, N:Save, K:Style, A:Main_Save) takes every op above, on its element. Any XML-family
-                  file (.xaml .xml .props .targets .csproj …) takes file:<path> --at "<xpath>" to name one element:
+                  file (.xaml .axaml .xml .props .targets .csproj …) takes file:<path> --at "<xpath>" to name one element:
                   /a/b, //b, [n], [@attr], [@attr='v'], [child]. set-attribute --name N --text V | remove-attribute --name N
                   change one attribute; --all applies delete / set-attribute / remove-attribute to every match.
             chaining:   `nfi ask '<stage> | <stage>'` asks several of these at once and prints one answer -
@@ -813,7 +813,7 @@ internal static class Program
                   type), --scope owned when you mean "inside this feature". With no --from, content mode greps
                   every code node in the repo — the graph-native replacement for a blanket text search, and the
                   one that still reports the owning type/member of each hit.
-                  .xaml → its class is a `view_of` edge; .csproj deps are `depends_on`.
+                  .xaml/.axaml → its class is a `view_of` edge; .csproj deps are `depends_on`.
             """);
         return Clean;
     }
@@ -1980,7 +1980,7 @@ internal static class Program
             return false;
         }
 
-        if (mentions.Where(m => m.RelativePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } views)
+        if (mentions.Where(m => TreeSitterLanguages.IsXamlView(m.RelativePath)).ToList() is { Count: > 0 } views)
             notes.Add($"{views.Count} XAML line(s) name '{name}' and were left alone — a binding or handler names it as text, "
                     + "which the compiler does not resolve: " + string.Join(", ", views.Take(5).Select(v => $"{v.RelativePath}:{v.Line}")));
         foreach (var reason in found.NotChecked)

@@ -614,6 +614,30 @@ public class GraphAskTests
 
     [TestMethod]
     [CoversNode("graph-ask-diagnostics")]
+    public void AnAvaloniaView_IsHandedToTheCompiler_AsAWpfOneIs()
+    {
+        const string view = "<UserControl x:Class=\"App.View\">\n  <Grid>\n    <Button Content=\"a\"/>\n  </Grid>\n</UserControl>\n";
+        var repo = new KnowledgeGraph
+        {
+            Nodes = [FileNode("src/View.axaml"), Code("src/View.axaml", "T:View", 1, NodeType.Type)],
+            Edges = [E("file:src/View.axaml", "code:src/View.axaml#T:View", EdgeRelationship.Contains)],
+        };
+        string[]? asked = null;
+        GraphAsk.Diagnose compiler = (files, _, _) =>
+        {
+            asked = [.. files];
+            return ([new("src/View.axaml", 3, "NXUI001", "warning", "no automation id")], ["App (1 C# file(s)) by the compiler"], []);
+        };
+
+        var answer = GraphAsk.Run(repo, "node file:src/View.axaml | diagnostics",
+                                  rel => rel == "src/View.axaml" ? view.Split('\n') : null, diagnose: compiler);
+
+        CollectionAssert.AreEqual(new[] { "src/View.axaml" }, asked, "an .axaml is a view its project's analyzers read, not a file left out");
+        StringAssert.Contains(answer.Text, "--at \"/UserControl/Grid/Button", "and its finding is addressed as a view's is");
+    }
+
+    [TestMethod]
+    [CoversNode("graph-ask-diagnostics")]
     public void Diagnostics_WithNoCompilerToAsk_IsRefusedSayingSo()
     {
         var answer = Ask("diagnostics --project App");

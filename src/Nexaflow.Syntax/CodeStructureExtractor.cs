@@ -173,8 +173,8 @@ public sealed class CodeStructureExtractor
     private const string XamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     /// <summary>
-    /// A WPF view's structure. Only <em>anchors</em> become outline entries — the root element, anything with
-    /// an <c>x:Name</c>, and anything with an <c>x:Key</c> — because a large view holds thousands of elements
+    /// A XAML view's structure — WPF's <c>.xaml</c> or Avalonia's <c>.axaml</c>. Only <em>anchors</em> become outline
+    /// entries — the root element, anything with a name, and anything with an <c>x:Key</c> — because a large view holds thousands of elements
     /// and all but these are unaddressable anyway (there is nothing stable to name them by).
     ///
     /// <para>AST paths are deliberately <b>flat</b>: <c>N:HeaderPanel</c>, not <c>T:View/N:HeaderPanel</c>.
@@ -196,7 +196,8 @@ public sealed class CodeStructureExtractor
             {
                 foreach (var a in visit.Attributes)
                     if (a.Name.StartsWith("xmlns:", StringComparison.Ordinal)
-                        && a.Value.StartsWith("clr-namespace:", StringComparison.Ordinal))
+                        && (a.Value.StartsWith("clr-namespace:", StringComparison.Ordinal)        // WPF
+                            || a.Value.StartsWith("using:", StringComparison.Ordinal)))           // Avalonia
                         imports.Add(new ImportRef(a.Name + "=" + a.Value, null));   // a namespace, not a file
 
                 if (visit.Primary is { } primary)
@@ -286,7 +287,7 @@ public sealed class CodeStructureExtractor
                 var label = cls is { Value.Length: > 0 } c ? Simple(c.Value[(c.Value.LastIndexOf('.') + 1)..]) : local;
                 primary = new XamlId("T:" + label, label, cls is { Value.Length: > 0 } ? cls : null);
             }
-            else if (XamlDirectiveAttribute(attrs, scope, "Name") is { Value.Length: > 0 } named)
+            else if (XamlNameAttribute(attrs, scope) is { Value.Length: > 0 } named)
                 primary = new XamlId("N:" + named.Value, named.Value, named);
             else if (XamlDirectiveAttribute(attrs, scope, "Key") is { Value.Length: > 0 } keyed)
                 primary = new XamlId("K:" + keyed.Value, keyed.Value, keyed);
@@ -356,7 +357,7 @@ public sealed class CodeStructureExtractor
                      cls is { Length: > 0 } ? Simple(cls[(cls.LastIndexOf('.') + 1)..]) : XamlLocalName(tag));
                 isRoot = false;
             }
-            else if (XamlDirective(attrs, scope, "Name") is { Length: > 0 } named) Emit("N:" + named, named);
+            else if (XamlNameAttribute(attrs, scope)?.Value is { Length: > 0 } named) Emit("N:" + named, named);
             else if (XamlDirective(attrs, scope, "Key") is { Length: > 0 } keyed) Emit("K:" + keyed, keyed);
 
             if (XamlAutomationId(attrs) is { } aid) Emit("A:" + aid, aid);
@@ -395,7 +396,24 @@ public sealed class CodeStructureExtractor
         return null;
     }
 
-    /// <summary>An attribute whose last dotted segment ends with one of these reads as a WPF event.</summary>
+    /// <summary>
+    /// The attribute naming an element in its namescope: the <c>x:Name</c> directive, else the bare <c>Name</c>.
+    /// <para>
+    /// Both frameworks declare <c>Name</c> as the runtime name — WPF's <c>FrameworkElement</c> and Avalonia's
+    /// <c>StyledElement</c> — so the compiler registers either spelling in the namescope and generates the same
+    /// code-behind field for it. Avalonia views write the bare one as often as the directive.
+    /// </para>
+    /// </summary>
+    internal static XamlAttr? XamlNameAttribute(List<XamlAttr> attrs, Dictionary<string, string> scope)
+    {
+        if (XamlDirectiveAttribute(attrs, scope, "Name") is { } directive) return directive;
+        foreach (var a in attrs)
+            if (a.Name == "Name") return a;
+        return null;
+    }
+
+    /// <summary>An attribute whose last dotted segment ends with one of these reads as an event — WPF's or Avalonia's,
+    /// whose input and item events (<c>PointerPressed</c>, <c>Tapped</c>, <c>ContainerPrepared</c>) end in words of their own.</summary>
     private static readonly string[] EventNameSuffixes =
     [
         "Changed", "Changing", "Click", "Down", "Up", "Move", "Enter", "Leave", "Over", "Wheel",
@@ -403,6 +421,7 @@ public sealed class CodeStructureExtractor
         "Expanded", "Collapsed", "Drop", "Scroll", "Started", "Completed", "Requested", "Selected",
         "Invoked", "Executed", "Initialized", "Activated", "Deactivated", "Error", "Failed",
         "Navigate", "Input", "IntoView",
+        "Pressed", "Released", "Moved", "Entered", "Exited", "Lost", "Tapped", "Holding", "Prepared", "Clearing",
     ];
 
     /// <summary>
