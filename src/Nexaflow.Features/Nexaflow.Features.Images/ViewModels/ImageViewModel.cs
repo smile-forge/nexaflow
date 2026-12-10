@@ -30,7 +30,7 @@ using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
-public partial class ImageViewModel : ObservableObject, IPageViewModel, IContextPreview, IFeaturedPicture, IDisposable
+public partial class ImageViewModel : ObservableObject, IPageViewModel, IContextPreview, IFeaturedPicture, IDisposable, IAsyncDisposable
 {
     private const int ThumbSize = 200;
 
@@ -49,6 +49,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     private readonly IShellServices _shell;
     private readonly IUiTimer _autoTimer;
     private readonly CancellationTokenSource _cts = new();
+
+    // What the viewer has under way on its pictures' files off the UI thread: ratings read, bursts found, previews and thumbnails made.
+    private readonly PictureFileWork _work = new();
     private bool _thumbsRequested;
     private bool _collageComputed;
 
@@ -620,7 +623,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         var opened = _paths[0];
         var token  = _cts.Token;
         _walksFolder = true;
-        _ = Task.Run(async () =>
+        _work.Start(async () =>
         {
             var pictures = await ImageFileTypes.EnumerateImagesAsync(_editing.FileSystem, folder, token);
             if (pictures.Count > 1 && !token.IsCancellationRequested) await shell.RunOnUiAsync(() => JoinFolder(opened, pictures));
@@ -748,7 +751,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         var items = _all.ToList();
         var ratings = _editing.Ratings;
 
-        _ = Task.Run(async () =>
+        _work.Start(async () =>
         {
             var found = new List<(ImageThumbItem Item, PictureRating Rating)>();
             foreach (var item in items)
@@ -822,7 +825,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>Bursts found and marked on the cards: the toggle at the top.</summary>
     [ObservableProperty] private bool _showsBursts;
 
-    /// <summary>The set's shots still being read for bursts.</summary>
+    /// <summary>The set's shots still being read for bursts — until what was found is marked on their cards.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(KeepSharpestCommand))]
     private bool _isFindingBursts;
@@ -857,7 +860,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         IsFindingBursts = true;
         BurstsNote = Str.Get("Images.Bursts.Finding");
 
-        _ = Task.Run(async () =>
+        _work.Start(async () =>
         {
             IReadOnlyList<Burst> bursts;
             try { bursts = await looks.FindBurstsAsync([.. items.Select(i => i.FilePath)], token); }
@@ -865,8 +868,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             await shell.RunOnUiAsync(() =>
             {
                 if (token.IsCancellationRequested) return;
-                IsFindingBursts = false;
                 MarkBursts([.. bursts.Select(b => (b.Shots.Select(i => items[i]).ToArray(), items[b.Sharpest]))]);
+                IsFindingBursts = false;   // last: done finding means the cards are marked
             });
         }, token);
     }
@@ -990,7 +993,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     private void ClosePanes()
     {
-        foreach (var pane in ComparePanes) pane.Dispose();
+        foreach (var pane in ComparePanes)
+        {
+            pane.Dispose();
+            _work.Follow(pane.Stage.SettledAsync());
+        }
         ComparePanes.Clear();
     }
 
@@ -1078,7 +1085,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         var recipe = session.Recipe;
         var output = CropGeometry.OutputSize(recipe, proxy.SourceSize);
         double scale = Math.Min(1, (double)ThumbSize / Math.Max(output.Width, output.Height));
-        _ = Task.Run(() =>
+        _work.Start(() =>
         {
             using var picture = session.Snapshot(recipe, new RenderRequest(RenderFrame.Output, scale));
             if (picture is null) return;
@@ -1136,7 +1143,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _previewFor = session;
         var path  = session.Path;
         var token = _cts.Token;
-        _ = Task.Run(() =>
+        _work.Start(() =>
         {
             if (ShellThumbnail.TryGet(path, PreviewEdge) is not { } look || token.IsCancellationRequested) return;
             _ = shell.RunOnUiAsync(() =>
@@ -1497,5 +1504,16 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         MakeVideo.Dispose();
         ReadPage.Dispose();
         _cts.Dispose();
+    }
+
+    /// <summary>
+    /// Closes the viewer as <see cref="Dispose"/> does, and is done once the work it had under way on its pictures' files has let them
+    /// go — the ratings waiting written, the decodes and reads called off — so they can be moved or deleted at once.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        await Task.WhenAll(_work.SettledAsync(), Stage.SettledAsync(), _ratingWrites.WrittenAsync()).ConfigureAwait(false);
+        GC.SuppressFinalize(this);
     }
 }

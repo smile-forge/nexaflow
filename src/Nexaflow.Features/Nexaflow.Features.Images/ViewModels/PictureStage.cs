@@ -561,6 +561,9 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
         _display.Dispose();
     }
 
+    /// <summary>Done once the picture's decodes have stopped and let its files go (<see cref="ImageDisplay.SettledAsync"/>).</summary>
+    internal Task SettledAsync() => _display.SettledAsync();
+
     /// <summary>AI picture editing's models — the picture tools, picture selection and picture erasing — offered and fetched as one.</summary>
     public PictureModels Models { get; }
 }

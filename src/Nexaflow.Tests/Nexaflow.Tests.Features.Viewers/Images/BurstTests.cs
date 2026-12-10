@@ -88,7 +88,7 @@ public class BurstTests
     // ── In the viewer ───────────────────────────────────────────────────────
 
     [TestMethod]
-    public void Bursts_AreMarkedOnTheirCards_AndKeepingTheSharpest_RejectsTheRest_SparingWhatIsRated()
+    public async Task Bursts_AreMarkedOnTheirCards_AndKeepingTheSharpest_RejectsTheRest_SparingWhatIsRated()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-bursts-").FullName;
         try
@@ -106,7 +106,7 @@ public class BurstTests
             var shell = Substitute.For<IShellServices>();
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
             shell.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-            using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
+            await using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
             vm.RateCommand.Execute(3);   // the first picture, rated before its burst is found
 
             vm.ShowsBursts = true;

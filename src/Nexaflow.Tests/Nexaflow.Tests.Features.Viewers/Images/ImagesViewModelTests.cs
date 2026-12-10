@@ -276,7 +276,7 @@ public class ImagesViewModelTests
 
     [TestMethod]
     [CoversNode("images-wheel-keys")]
-    public void ThePicturesAStepAway_AreDecodedAhead_TheWayTheReaderSteps_SoAStepShowsOneAtOnce()
+    public async Task ThePicturesAStepAway_AreDecodedAhead_TheWayTheReaderSteps_SoAStepShowsOneAtOnce()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-ahead-").FullName;
         try
@@ -289,7 +289,7 @@ public class ImagesViewModelTests
             }
             var shell = Substitute.For<IShellServices>();
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-            using var vm = new ImageViewModel(paths, shell, ImageViewMode.Carousel, new ImageEditingServices(VirtualFileSystem.Instance));
+            await using var vm = new ImageViewModel(paths, shell, ImageViewMode.Carousel, new ImageEditingServices(VirtualFileSystem.Instance));
 
             bool Decoded(int index) => vm.SessionOpenFor(paths[index])?.Proxy is not null;
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -334,14 +334,14 @@ public class ImagesViewModelTests
 
     [TestMethod]
     [CoversNode("images-rating")]
-    public void AKey_RatesThePictureOnShow_AtOnce_AndIntoItsFile_OnceTheReaderSettles()
+    public async Task AKey_RatesThePictureOnShow_AtOnce_AndIntoItsFile_OnceTheReaderSettles()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-rate-").FullName;
         try
         {
             var paths = Photos(dir, 2);
             var editing = new ImageEditingServices(VirtualFileSystem.Instance);
-            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
+            await using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
 
             vm.RateCommand.Execute(3);
             vm.RateCommand.Execute(4);
@@ -360,7 +360,7 @@ public class ImagesViewModelTests
 
     [TestMethod]
     [CoversNode("images-rating")]
-    public void TheRatingsTheFilesHold_AreShownOnOpening_AndAPictureThatCannotHoldOneSaysWhy()
+    public async Task TheRatingsTheFilesHold_AreShownOnOpening_AndAPictureThatCannotHoldOneSaysWhy()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-rated-").FullName;
         try
@@ -372,7 +372,7 @@ public class ImagesViewModelTests
             File.WriteAllBytes(gif, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
 
             var shell = InlineShell();
-            using var vm = new ImageViewModel([paths[0], paths[1], gif], shell, ImageViewMode.Carousel, editing);
+            await using var vm = new ImageViewModel([paths[0], paths[1], gif], shell, ImageViewMode.Carousel, editing);
             Assert.IsTrue(Within(() => vm.Thumbnails[1].Rating == PictureRating.FromStars(5)), "a rating Explorer or Lightroom gave shows on opening");
 
             vm.GoToIndexCommand.Execute(2);
@@ -386,7 +386,7 @@ public class ImagesViewModelTests
 
     [TestMethod]
     [CoversNode("images-rating-filter")]
-    public void TheFilter_ShowsThePicturesRatedThatWay_KeepingThePictureOnShowWhereItPasses()
+    public async Task TheFilter_ShowsThePicturesRatedThatWay_KeepingThePictureOnShowWhereItPasses()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-filter-").FullName;
         try
@@ -396,7 +396,7 @@ public class ImagesViewModelTests
             editing.Ratings.WriteAsync(paths[0], PictureRating.FromStars(5)).GetAwaiter().GetResult();
             editing.Ratings.WriteAsync(paths[1], PictureRating.Rejected).GetAwaiter().GetResult();
             editing.Ratings.WriteAsync(paths[3], PictureRating.FromStars(3)).GetAwaiter().GetResult();
-            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
+            await using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
             Assert.IsTrue(Within(() => vm.Thumbnails[3].Rating == PictureRating.FromStars(3)), "the ratings are read as the set opens");
 
             RatingFilter Named(string key) => vm.RatingFilters.Single(f => f.Label == Nexaflow.Localization.Str.Get(key));
@@ -427,13 +427,13 @@ public class ImagesViewModelTests
 
     [TestMethod]
     [CoversNode("images-compare")]
-    public void PicturesPicked_AreComparedSideBySide_FourAtMost_AndDoneGoesBack()
+    public async Task PicturesPicked_AreComparedSideBySide_FourAtMost_AndDoneGoesBack()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-compare-").FullName;
         try
         {
             var paths = Photos(dir, 6);
-            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Album, new ImageEditingServices(VirtualFileSystem.Instance));
+            await using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Album, new ImageEditingServices(VirtualFileSystem.Instance));
             Assert.IsFalse(vm.ShowsCompare, "nothing picked, nothing to compare");
 
             vm.TogglePickCommand.Execute(1);

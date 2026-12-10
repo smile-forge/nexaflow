@@ -8,6 +8,7 @@ using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
 using Nexaflow.Features.Images.Editing.SceneDepth;
 using Nexaflow.Features.Images.Editing.Screen;
+using Nexaflow.Features.Images.Model;
 using SkiaSharp;
 using System;
 using System.IO;
@@ -49,6 +50,9 @@ public sealed class ImageDisplay : IDisposable
     private readonly SkiaBitmapPresenter _presenter;
 
     private readonly ToneReader _tones = new();
+
+    // The decodes under way off the UI thread, each holding its picture's file until it is done.
+    private readonly PictureFileWork _work = new();
 
     private ImageEditSession? _session;
     private LayeredSession? _document;
@@ -134,6 +138,9 @@ public sealed class ImageDisplay : IDisposable
         Show(null);
         _presenter.Clear();
     }
+
+    /// <summary>Done once no decode is under way — closing calls them off, and each lets its file go as it stops.</summary>
+    internal Task SettledAsync() => _work.SettledAsync();
 
     private void Forget()
     {
@@ -409,7 +416,7 @@ public sealed class ImageDisplay : IDisposable
             _decodeCts = cts;
             var rendering = _rendering;
 
-            _ = Task.Run(async () =>
+            _display._work.Start(async () =>
             {
                 DecodedImage decoded;
                 try
@@ -444,7 +451,7 @@ public sealed class ImageDisplay : IDisposable
             _cutOutCts = cts;
             var rendering = _rendering;
 
-            _ = Task.Run(() =>
+            _display._work.Start(() =>
             {
                 SKImage mask;
                 try
@@ -483,7 +490,7 @@ public sealed class ImageDisplay : IDisposable
             _sceneDepthCts = cts;
             var rendering = _rendering;
 
-            _ = Task.Run(() =>
+            _display._work.Start(() =>
             {
                 SceneDepthPlane plane;
                 try
@@ -521,7 +528,7 @@ public sealed class ImageDisplay : IDisposable
             _subjectCts = cts;
             var rendering = _rendering;
 
-            _ = Task.Run(() =>
+            _display._work.Start(() =>
             {
                 SKImage mask;
                 try
@@ -579,7 +586,7 @@ public sealed class ImageDisplay : IDisposable
                 _cts = cts;
                 var sourceSize = proxy.SourceSize;
 
-                _ = Task.Run(() =>
+                display._work.Start(() =>
                 {
                     DecodedImage picture;
                     try
