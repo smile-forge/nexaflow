@@ -1,14 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Matches Core's OS target (the Win10 SDK moniker, the session's floor). -->
+    <!-- Matches the shell's OS target (the Win10 SDK moniker, the session's floor). -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableMSTestRunner>true</EnableMSTestRunner>
     <OutputType>Exe</OutputType>
-    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,16 +23,17 @@
     <PackageReference Include="System.Speech" Version="10.0.14" />
     <PackageReference Include="FlaUI.Core" Version="5.0.0" />
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <!-- The session's UI thread, as the shell runs it: Avalonia's, on the headless platform drawing with Skia (UiTurns). -->
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Location.Memory\Nexaflow.IO.Location.Memory.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Core\Nexaflow.Core.csproj" />
-    <!-- The Avalonia app, for the features it ships: they land beside these tests as Core's do, so a guard over every
-         feature (the help pages' page kinds) sees them whichever app draws their views. -->
+    <!-- The app, whose platform the session is built over here as it is there, and the features it ships, which land beside these
+         tests so a guard over every feature (the help pages' page kinds) sees them. -->
     <ProjectReference Include="..\..\Nexaflow.Shell\Nexaflow.Shell.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
 
     <!-- Author-time coverage-declaration checks (NXCOV001/2). The tree feeds id-validity; absent on a
          clean checkout (gitignored), where the analyzer degrades to the presence check only. -->

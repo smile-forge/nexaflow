@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Requirement;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Requirement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -171,7 +171,7 @@ public class RequirementBuilderTests : MermaidBuilderContract
     /// <summary>Whether anything under a piece is drawn with a broken line.</summary>
     private static bool Dashed(LayoutPiece piece) =>
         piece.SelfAndDescendants().SelectMany(inner => inner.Marks.ToArray()).OfType<GeometryMark>()
-            .Any(mark => (mark.Stroke as WpfStroke)?.Dashes is not null);
+            .Any(mark => (mark.Stroke as AvaloniaStroke)?.Dashes is not null);
 
     [TestMethod]
     public void AnElementSaysWhatItIsOverItsName_AndEachFieldIsMermaidsWordForIt() => UiThread.Run(() =>
@@ -220,7 +220,7 @@ public class RequirementBuilderTests : MermaidBuilderContract
     public void ABoxIsFilledWithWhatStylesIt() => UiThread.Run(() =>
     {
         var box = Pieces(Lay("requirementDiagram\n  A:::blue\n  classDef blue fill:#0000ff"), RequirementPiece.Box).Single();
-        var fills = box.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().Select(mark => mark.Fill?.Brush()).OfType<SolidColorBrush>();
+        var fills = box.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().Select(mark => mark.Fill?.Brush()).OfType<ISolidColorBrush>();
 
         Assert.IsTrue(fills.Any(fill => fill.Color == Color.FromRgb(0, 0, 0xFF)), "filled as its class says");
     });

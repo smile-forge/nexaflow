@@ -7,10 +7,10 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using System.Collections.Concurrent;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -93,19 +93,19 @@ public class SlowStageTests
     [TestMethod]
     public void WhatIsSlowToFindIsNotWaitedFor_AndIsHungOnTheTreeOnceItLands() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         var source = $"Nothing checked teh words of {Guid.NewGuid():N} yet.";
         bool Marked() => engine.Readings.SelectMany(unit => unit.SelfAndDescendants()).Any(part => part.Trouble == "Misspelt.");
 
 
 
-        engine.Lay(Named, EditState.For(source), WpfStyles.Dark, 600, readOnly: true);
+        engine.Lay(Named, EditState.For(source), AvaloniaStyles.Dark, 600, readOnly: true);
         Assert.IsFalse(Marked(), "laid at once, before anything was found");
 
         Assert.IsTrue(SpinWait.SpinUntil(() => !engine.Rereading, TimeSpan.FromSeconds(10)), "and found in the end");
 
         engine.Forget();
-        engine.Lay(Named, EditState.For(source), WpfStyles.Dark, 600, readOnly: true);
+        engine.Lay(Named, EditState.For(source), AvaloniaStyles.Dark, 600, readOnly: true);
         Assert.IsTrue(Marked(), "then laid again with it");
     });
 
@@ -113,7 +113,7 @@ public class SlowStageTests
     public void WorkTakingTurns_IsDoneAPieceAtATime_TheNewestAskedFirst() => UiThread.Run(() =>
     {
         var asked = Enumerable.Range(0, 4).Select(at => $"Version {at} of {Guid.NewGuid():N}").ToList();
-        void Ask(string text) => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark).Lay(InTurn, EditState.For(text), WpfStyles.Dark, 600, readOnly: true);
+        void Ask(string text) => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(InTurn, EditState.For(text), AvaloniaStyles.Dark, 600, readOnly: true);
 
         // The first is being found when the rest are asked for, as a reading typed in asks again with every keystroke.
         Ask(asked[0]);

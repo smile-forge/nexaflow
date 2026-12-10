@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Er;
 using Nexaflow.Tests.Fixtures;
 
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Er;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -205,7 +205,7 @@ public class ErBuilderTests : MermaidBuilderContract
         var marks = Pieces(Lay($"erDiagram\n  {relation}"), ErPiece.Relation).Single()
             .SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().ToList();
 
-        return ([.. marks.Select(mark => PathGeometry.CreateFromGeometry(mark.Shape.Geometry()).ToString())], marks.Any(mark => (mark.Stroke as WpfStroke)?.Dashes is not null));
+        return ([.. marks.Select(mark => mark.Shape.Outline())], marks.Any(mark => (mark.Stroke as AvaloniaStroke)?.Dashes is not null));
     }
 
     [TestMethod]

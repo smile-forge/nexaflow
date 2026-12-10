@@ -1,18 +1,19 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Radar;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Radar;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.VisualTree;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -70,7 +71,7 @@ public class RadarEditingTests
     private static string Trouble(DocumentBlock radar) => string.Join(" | ", radar.Diagnostics.Select(diagnostic => diagnostic.Message));
 
     [TestMethod]
-    public void TypingInAnAxisLabelChangesTheLabel() => UiThread.Run(() =>
+    public void TypingInAnAxisLabelChangesTheLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, radar) =>
         {
             Assert.IsFalse(radar.IsReadOnly, "a radar's labels are written in");
@@ -85,7 +86,7 @@ public class RadarEditingTests
         }));
 
     [TestMethod]
-    public void TypingInALegendRowChangesTheCurvesLabel() => UiThread.Run(() =>
+    public void TypingInALegendRowChangesTheCurvesLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, radar) =>
         {
             PressPast(radar, "Alice");
@@ -96,7 +97,7 @@ public class RadarEditingTests
         }));
 
     [TestMethod]
-    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => UiThread.Run(() =>
+    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => VisualsSession.OnUi(() =>
         InADocument((editor, radar) =>
         {
             PressPast(radar, "UI");
@@ -111,15 +112,7 @@ public class RadarEditingTests
             StringAssert.Contains(radar.Source, "axis ui[\"Front\"]", radar.Source);
         }));
 
-    private static T? Find<T>(DependencyObject root) where T : DependencyObject
-    {
-        if (root is T hit) return hit;
-
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
-            if (Find<T>(VisualTreeHelper.GetChild(root, at)) is { } found) return found;
-
-        return null;
-    }
+    private static T? Find<T>(Visual root) where T : Visual => root.GetSelfAndVisualDescendants().OfType<T>().FirstOrDefault();
 
     [TestMethod]
     public void ASpaceTypedIntoABareAxisNamePutsItInQuotes()

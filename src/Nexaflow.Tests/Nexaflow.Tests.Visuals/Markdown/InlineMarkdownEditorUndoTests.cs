@@ -1,5 +1,5 @@
 using System.Linq;
-using System.Windows.Documents;
+
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Visuals.Markdown;

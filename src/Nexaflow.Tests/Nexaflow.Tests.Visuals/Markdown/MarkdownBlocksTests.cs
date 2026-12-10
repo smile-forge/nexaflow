@@ -1,4 +1,4 @@
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine;
 

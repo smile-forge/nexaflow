@@ -4,10 +4,10 @@ using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -47,8 +47,8 @@ public class MarkdownParityTests
         StringAssert.Contains(Drawn(laid), "Important");
         Assert.IsTrue(laid.Root.SelfAndDescendants().Any(piece => Marks(piece).Any(mark => mark switch
         {
-            RuleMark rule => ReferenceEquals(rule.Ink, WpfStyles.Dark.Important),
-            WashMark wash => ReferenceEquals(wash.Fill, WpfStyles.Dark.Important),
+            RuleMark rule => ReferenceEquals(rule.Ink, AvaloniaStyles.Dark.Important),
+            WashMark wash => ReferenceEquals(wash.Fill, AvaloniaStyles.Dark.Important),
             _ => false,
         })), "in the colour kept for it, not the accent every other alert could share");
     }
@@ -89,7 +89,7 @@ public class MarkdownParityTests
         var laid = Lay("> quoted\n");
         var quote = Pieces(laid, LayoutPieces.Block).First(piece => Marks(piece).OfType<RuleMark>().Any());
 
-        Assert.AreEqual(WpfStyles.Dark.Accent, Marks(quote).OfType<RuleMark>().Single().Ink);
+        Assert.AreEqual(AvaloniaStyles.Dark.Accent, Marks(quote).OfType<RuleMark>().Single().Ink);
     }
 
     [TestMethod]
@@ -236,7 +236,7 @@ public class MarkdownParityTests
         var laid = Lay("a ==marked `code`== b\n");
         var code = Words(laid).Single(piece => piece.Words!.Glyphs.Text == "code");
 
-        Assert.AreEqual(WpfStyles.Dark.Accent, Marks(code).OfType<TextMark>().Single().Ink);
+        Assert.AreEqual(AvaloniaStyles.Dark.Accent, Marks(code).OfType<TextMark>().Single().Ink);
     }
 
     [TestMethod]
@@ -349,7 +349,7 @@ public class MarkdownParityTests
 
     // ── Reading the answers ─────────────────────────────────────────────────
 
-    private static Laid Lay(string source, double room = 480) => Laying.Lay(null, source, room, WpfStyles.Dark);
+    private static Laid Lay(string source, double room = 480) => Laying.Lay(null, source, room, AvaloniaStyles.Dark);
 
     private static List<LayoutPiece> Pieces(Laid laid, string kind) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == kind)];

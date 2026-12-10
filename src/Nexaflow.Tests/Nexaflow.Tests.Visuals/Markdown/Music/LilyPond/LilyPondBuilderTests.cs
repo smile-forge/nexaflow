@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Music.LilyPond;
 using Nexaflow.Tests.Features.Fixtures;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Scores;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
@@ -572,7 +572,7 @@ public class LilyPondBuilderTests
               GABc dedB|dedB dedB|c2ec B2dB|A2F2 G4:|
             |:g2gf gdBd|g2f2 e2d2|c2ec B2dB|c2A2 A2df|
               g2gf g2Bd|g2f2 e2d2|c2ec B2dB|A2F2 G4:|
-            """, 900, WpfStyles.Light);
+            """, 900, AvaloniaStyles.Light);
 
         var ly = Lay("""
             \header { title = "Speed the Plough" }
@@ -601,7 +601,7 @@ public class LilyPondBuilderTests
 
     // ── Reading the picture ─────────────────────────────────────────────────
 
-    private static Laid Lay(string ly) => Laying.Engraved("lilypond", ly, 900, WpfStyles.Light);
+    private static Laid Lay(string ly) => Laying.Engraved("lilypond", ly, 900, AvaloniaStyles.Light);
 
     private static List<LayoutPiece> All(Laid layout, string kind) => All(layout.Root, kind);
 

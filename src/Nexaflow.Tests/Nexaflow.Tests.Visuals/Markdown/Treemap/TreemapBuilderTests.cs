@@ -120,7 +120,7 @@ public class TreemapBuilderTests : MermaidBuilderContract
         Assert.AreNotEqual(colours["a"], colours["c"], "each section in a colour of its own");
         CollectionAssert.AreEquivalent(colours.ToList(), Colours(reordered).ToList(), "written in another order, every item keeps its colour");
 
-        Dictionary<string, System.Windows.Media.Color?> Colours(string source) =>
+        Dictionary<string, Avalonia.Media.Color?> Colours(string source) =>
             Pieces(Lay(source), TreemapPiece.Leaf).Concat(Pieces(Lay(source), TreemapPiece.Section))
                 .ToDictionary(piece => Written(source, piece.Part).Split('\n')[0].Split(':')[0].Trim().Trim('"'), Fill);
     });

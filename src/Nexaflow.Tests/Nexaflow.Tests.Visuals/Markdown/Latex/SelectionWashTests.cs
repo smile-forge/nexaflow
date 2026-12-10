@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
@@ -34,7 +34,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 public class SelectionWashTests
 {
     [TestMethod]
-    public void TheWashReachesPastTheGlyphItMarks() => UiThread.Run(() =>
+    public void TheWashReachesPastTheGlyphItMarks() => VisualsSession.OnUi(() =>
     {
         // The three the report named, and a wide one beside them so the wash cannot simply be the
         // element: `i` and `l` for width, `a` for height.
@@ -46,12 +46,12 @@ public class SelectionWashTests
 
             var glyph = formula.LaidOut.Root.Leaves().Single(n => n.Sits().Start == offset);
             var wash = RectanglesDrawnBy(formula)
-                .Where(r => r.Contains(glyph.Bounds.ToWpf()))
+                .Where(r => r.Contains(glyph.Bounds.ToAvalonia()))
                 .OrderBy(r => r.Width * r.Height)
                 .First();
 
             var letter = formula.Document.ToString().Substring(offset, 1);
-            Assert.IsTrue(wash.Width < formula.RenderSize.Width,
+            Assert.IsTrue(wash.Width < formula.Bounds.Size.Width,
                 $"'{letter}': the wash marks the letter, not the formula");
             Assert.IsTrue(wash.Left < glyph.Bounds.Left && wash.Right > glyph.Bounds.Right,
                 $"'{letter}': {wash.Width} of wash around {glyph.Bounds.Width} of glyph leaves nothing to see");
@@ -63,7 +63,7 @@ public class SelectionWashTests
     /// <summary>A formula laid out and measured, so it has a render size to draw into.</summary>
     private static NexaTextSurface Measured(string latex)
     {
-        var formula = Alone.Drawn("latex", latex, WpfStyles.Dark with { TextSize = 22 });
+        var formula = Alone.Drawn("latex", latex, AvaloniaStyles.Dark with { TextSize = 22 });
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         formula.Arrange(new Rect(formula.DesiredSize));
         return formula;

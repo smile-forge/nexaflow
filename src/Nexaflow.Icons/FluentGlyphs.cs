@@ -4,7 +4,7 @@ namespace Nexaflow.Icons;
 
 /// <summary>
 /// Which glyph each Fluent UI System Icons name draws, read from the font's own name map — the font itself is
-/// Nexaflow.Visuals.Icons', and a glyph is set in it by its family name (<see cref="Family"/>).
+/// Nexaflow.Visuals.Avalonia.Icons', and a glyph is set in it by its family name (<see cref="Family"/>).
 /// <para>
 /// The map is streamed into name → glyph the first time a Fluent icon is asked for, keeping the first size of each icon,
 /// so nothing pays for it that never draws one.

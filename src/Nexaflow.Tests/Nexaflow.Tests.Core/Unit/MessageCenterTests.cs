@@ -1,5 +1,5 @@
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 
@@ -14,7 +14,7 @@ public class MessageCenterTests
     private MessageCenter _center = null!;
 
     [TestInitialize]
-    public void Reset() => _center = new MessageCenter(new WpfUiThread(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+    public void Reset() => _center = new MessageCenter(new InlineUi());
 
     [TestMethod]
     public void Post_InsertsNewestFirst_AndRaisesEvent()

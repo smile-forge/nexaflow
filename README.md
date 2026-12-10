@@ -92,13 +92,13 @@ On first launch, Nexaflow opens its Options panel so you can pick an AI provider
 
 ## For developers
 
-Nexaflow is a .NET 10 / WPF app built on a strict, modular architecture — a thin shell that hosts independent feature and provider modules. Building from source is two commands:
+Nexaflow is a .NET 10 / Avalonia app built on a strict, modular architecture — a thin shell that hosts independent feature and provider modules. Building from source is two commands:
 
 ```bash
 git clone https://github.com/smile-forge/nexaflow.git
 cd nexaflow
 dotnet build Nexaflow.slnx
-dotnet run --project src/Nexaflow.Core/Nexaflow.Core.csproj
+dotnet run --project src/Nexaflow.Shell/Nexaflow.Shell.csproj
 ```
 
 If you're interested in how it all fits together — the shell/feature/provider layering, how to add a new tab, the theming system, and testing — start here:

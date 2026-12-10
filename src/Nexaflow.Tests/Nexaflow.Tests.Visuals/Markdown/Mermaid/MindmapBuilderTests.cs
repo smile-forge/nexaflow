@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Mindmap;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Mindmap;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -114,10 +114,10 @@ public class MindmapBuilderTests : MermaidBuilderContract
             .SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().First(mark => mark.Stroke is not null);
         var words = node.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<TextMark>().First();
 
-        Assert.AreEqual(((SolidColorBrush)line.Stroke!.Ink!.Brush()).Color, ((SolidColorBrush)shape.Stroke!.Ink!.Brush()).Color, "edged in its branch's colour");
-        Assert.AreEqual(((SolidColorBrush)shape.Stroke.Ink!.Brush()).Color, ((SolidColorBrush)shape.Fill!.Brush()).Color, "washed in it");
+        Assert.AreEqual(((ISolidColorBrush)line.Stroke!.Ink!.Brush()).Color, ((ISolidColorBrush)shape.Stroke!.Ink!.Brush()).Color, "edged in its branch's colour");
+        Assert.AreEqual(((ISolidColorBrush)shape.Stroke.Ink!.Brush()).Color, ((ISolidColorBrush)shape.Fill!.Brush()).Color, "washed in it");
         Assert.IsTrue(shape.Fill!.Brush().Opacity < 0.5, "and only washed, not filled solid");
-        Assert.AreSame(WpfStyles.Dark.Text, words.Ink, "its words in the diagram's own ink");
+        Assert.AreSame(AvaloniaStyles.Dark.Text, words.Ink, "its words in the diagram's own ink");
     });
 
     [TestMethod]
@@ -144,7 +144,7 @@ public class MindmapBuilderTests : MermaidBuilderContract
 
     /// <summary>What a branch is drawn in, by the node it reaches.</summary>
     private static Color Stroke(Laid laid, string source, string reaches) =>
-        ((SolidColorBrush)Pieces(laid, MindmapPiece.Branch).Single(one => Written(source, one.Part).Trim() == reaches)
+        ((ISolidColorBrush)Pieces(laid, MindmapPiece.Branch).Single(one => Written(source, one.Part).Trim() == reaches)
             .SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().First(mark => mark.Stroke is not null).Stroke!.Ink!.Brush()).Color;
 
     [TestMethod]

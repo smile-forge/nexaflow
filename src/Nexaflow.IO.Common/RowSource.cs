@@ -9,7 +9,7 @@ public sealed record HydratedRow(int AbsoluteIndex, string[] Cells);
 public delegate bool RowFilter(string[] cells);
 
 /// <summary>
-/// A windowed source of rows for <see cref="Nexaflow.Visuals.Tables.VirtualizedRowsControl"/>.
+/// A windowed source of rows for a table view of more rows than it can hold — the Tabular viewer's grid.
 /// Every read returns a filter-aware window, so the view holds at most N visible rows however large
 /// the source is.
 /// </summary>

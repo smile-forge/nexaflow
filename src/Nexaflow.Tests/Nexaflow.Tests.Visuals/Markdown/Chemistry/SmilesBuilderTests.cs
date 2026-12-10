@@ -1,14 +1,14 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Chemistry;
 using Nexaflow.Markdown.Chemistry;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -33,9 +33,9 @@ public class SmilesBuilderTests
     }
 
     [TestMethod]
-    public void ASmilesFenceIsDrawnByItsLanguage() => UiThread.Run(() =>
+    public void ASmilesFenceIsDrawnByItsLanguage() => VisualsSession.OnUi(() =>
     {
-        var content = (NexaTextSurface)Alone.Drawn("smiles", "chemistry\nCCO \"Ethanol\"", WpfStyles.Dark);
+        var content = VisualsSession.Staged((NexaTextSurface)Alone.Drawn("smiles", "chemistry\nCCO \"Ethanol\"", AvaloniaStyles.Dark));
         content.Measure(new Size(600, double.PositiveInfinity));
 
         Assert.AreEqual(0, content.LaidOut.Trouble.Count);
@@ -43,7 +43,7 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void EveryAtomIsAPieceCarryingWhatWasTypedForIt() => UiThread.Run(() =>
+    public void EveryAtomIsAPieceCarryingWhatWasTypedForIt() => VisualsSession.OnUi(() =>
     {
         const string source = "CC(=O)O";
         var laid = Build(source);
@@ -53,7 +53,7 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void AWrittenBondCarriesItsSymbol_AndOneNobodyTypedCarriesNothing() => UiThread.Run(() =>
+    public void AWrittenBondCarriesItsSymbol_AndOneNobodyTypedCarriesNothing() => VisualsSession.OnUi(() =>
     {
         const string source = "C=CC1CC1";
         var laid = Build(source);
@@ -66,7 +66,7 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void TheCaptionIsLaidBeneathItsStructure() => UiThread.Run(() =>
+    public void TheCaptionIsLaidBeneathItsStructure() => VisualsSession.OnUi(() =>
     {
         const string source = "c1ccccc1 \"Benzene\"";
         var laid = Build(source);
@@ -79,7 +79,7 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void EntriesWrapToTheRoomTheyAreGiven() => UiThread.Run(() =>
+    public void EntriesWrapToTheRoomTheyAreGiven() => VisualsSession.OnUi(() =>
     {
         const string source = "c1ccccc1\nc1ccccc1\nc1ccccc1";
 
@@ -91,17 +91,17 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void HeteroatomsAreDrawnInThePalettesElementColours() => UiThread.Run(() =>
+    public void HeteroatomsAreDrawnInThePalettesElementColours() => VisualsSession.OnUi(() =>
     {
         var laid = Build("CO");
         var oxygen = Pieces(laid, MoleculePiece.Atom).Last();
 
         var ink = oxygen.Marks.ToArray().OfType<TextMark>().First().Ink;
-        Assert.AreEqual(((SolidColorBrush)WpfStyles.Light.Elements["O"].Brush()).Color, ((SolidColorBrush)ink!.Brush()).Color);
+        Assert.AreEqual(((ISolidColorBrush)AvaloniaStyles.Light.Elements["O"].Brush()).Color, ((ISolidColorBrush)ink!.Brush()).Color);
     });
 
     [TestMethod]
-    public void ABondAtTheBackOfACage_IsBrokenWhereItPassesBehind() => UiThread.Run(() =>
+    public void ABondAtTheBackOfACage_IsBrokenWhereItPassesBehind() => VisualsSession.OnUi(() =>
     {
         // A single bond between two carbons is one stroke; broken behind another bond it is two.
         var cage = Pieces(Build("C1C2CC3CC1CC(C2)C3"), MoleculePiece.Bond).Count(bond => bond.Marks.Length > 1);
@@ -112,7 +112,7 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void AnAtomWithTooManyBonds_IsMarkedInTheSourceWithTheReasonBeneath() => UiThread.Run(() =>
+    public void AnAtomWithTooManyBonds_IsMarkedInTheSourceWithTheReasonBeneath() => VisualsSession.OnUi(() =>
     {
         const string source = "C(C)(C)(C)(C)C";
         var laid = Build(source);
@@ -129,7 +129,7 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void AStringWithNoAtomThatReads_IsShownAsWrittenWithWhy() => UiThread.Run(() =>
+    public void AStringWithNoAtomThatReads_IsShownAsWrittenWithWhy() => VisualsSession.OnUi(() =>
     {
         var laid = Build("[Xx");
 
@@ -140,13 +140,13 @@ public class SmilesBuilderTests
     });
 
     [TestMethod]
-    public void ABlockOfNothingButTheKeyword_IsShownAsItsSource() => UiThread.Run(() =>
+    public void ABlockOfNothingButTheKeyword_IsShownAsItsSource() => VisualsSession.OnUi(() =>
     {
         Assert.IsTrue(Build("chemistry").ShowsSource);
     });
 
     private static Laid Build(string source, double room = double.PositiveInfinity) =>
-        Laying.Lay("smiles", source, room, WpfStyles.Light);
+        Laying.Lay("smiles", source, room, AvaloniaStyles.Light);
 
     private static IEnumerable<LayoutPiece> Pieces(Laid laid, string kind) =>
         laid.Root.SelfAndDescendants().Where(piece => piece.Kind == kind).ToList();

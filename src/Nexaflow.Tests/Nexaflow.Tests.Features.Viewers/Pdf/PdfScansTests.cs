@@ -1,7 +1,7 @@
 using Nexaflow.IO.Common;
 using System.IO;
 using System.Threading;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Pdf.Reading;
 using Nexaflow.Tests.Fixtures;
 

@@ -25,7 +25,7 @@ namespace Nexaflow.Session.Help;
 public sealed partial class HelpLibrary : IHelpPages
 {
     public const string IndexTopic = IHelpPages.IndexTopic;
-    private const string IndexName = "Nexaflow.Core/help/index.md";
+    private const string IndexName = "Nexaflow.Shell/help/index.md";
 
     private readonly LanguageManager _language;
 

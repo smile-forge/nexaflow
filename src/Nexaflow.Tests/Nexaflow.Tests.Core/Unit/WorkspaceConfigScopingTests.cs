@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Reflection;
-using Nexaflow.Core;
+using Nexaflow.Shell;
 
-using Nexaflow.Core.Models;
-using Nexaflow.Core.ViewModels;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Console;
 using Nexaflow.Features.Projects;

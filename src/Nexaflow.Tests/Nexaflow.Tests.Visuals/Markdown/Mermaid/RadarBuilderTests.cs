@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Radar;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Radar;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -65,8 +65,8 @@ public class RadarBuilderTests : MermaidBuilderContract
     public void TheFirstAxisPointsStraightUp_AndTheRestFollowClockwise() => UiThread.Run(() =>
     {
         var laid = Build(Restaurants);
-        var middle = Middle(Pieces(laid, RadarPiece.Ring).Last().Bounds.ToWpf());
-        var spokes = Pieces(laid, RadarPiece.Spoke).Select(spoke => Middle(spoke.Bounds.ToWpf())).ToList();
+        var middle = Middle(Pieces(laid, RadarPiece.Ring).Last().Bounds.ToAvalonia());
+        var spokes = Pieces(laid, RadarPiece.Spoke).Select(spoke => Middle(spoke.Bounds.ToAvalonia())).ToList();
 
         Assert.IsTrue(spokes[0].Y < middle.Y - 20, "the first up");
         Assert.IsTrue(spokes[1].X > middle.X + 20, "the second right");
@@ -136,7 +136,7 @@ public class RadarBuilderTests : MermaidBuilderContract
         const string source = "radar-beta\n  axis a, b, c, d\n  curve big{4, 4, 4, 4}\n  curve small{1, 1, 1, 1}\n  max 4";
         var laid = Build(source);
         var rim = Pieces(laid, RadarPiece.Ring).Last().Bounds;
-        var middle = Middle(rim.ToWpf()).ToLayout();
+        var middle = Middle(rim.ToAvalonia()).ToLayout();
 
         // Along the diagonal between two spokes, so no spoke is pressed.
         LayoutPoint Along(double share) => middle + new LayoutVector(share * rim.Width / 2 * Math.Sqrt(0.5), -share * rim.Width / 2 * Math.Sqrt(0.5));
@@ -154,7 +154,7 @@ public class RadarBuilderTests : MermaidBuilderContract
         foreach (var (source, round) in new[] { (circle, true), (circle + "\n  graticule polygon", false) })
         {
             var rim = Pieces(Build(source), RadarPiece.Ring).Last();
-            var diagonal = Middle(rim.Bounds.ToWpf()).ToLayout() + new LayoutVector(rim.Bounds.Width * 0.3, rim.Bounds.Width * 0.3);
+            var diagonal = Middle(rim.Bounds.ToAvalonia()).ToLayout() + new LayoutVector(rim.Bounds.Width * 0.3, rim.Bounds.Width * 0.3);
 
             Assert.AreEqual(round, rim.Region!.Contains(diagonal - rim.Anchor), round ? "a circle reaches out between the axes" : "a polygon does not");
         }
@@ -174,7 +174,7 @@ public class RadarBuilderTests : MermaidBuilderContract
     private static Color Stroke(LayoutPiece piece)
     {
         foreach (var mark in piece.Marks)
-            if (mark is GeometryMark { Stroke.Ink: WpfInk { Brush: SolidColorBrush stroke } }) return stroke.Color;
+            if (mark is GeometryMark { Stroke.Ink: AvaloniaInk { Brush: ISolidColorBrush stroke } }) return stroke.Color;
 
         throw new AssertFailedException($"a {piece.Kind} with no outline");
     }

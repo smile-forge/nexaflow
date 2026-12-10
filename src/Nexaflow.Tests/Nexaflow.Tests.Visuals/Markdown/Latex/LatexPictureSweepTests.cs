@@ -4,17 +4,17 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Tests.Fixtures;
 
-using Rect = System.Windows.Rect;
+using Rect = Avalonia.Rect;
 using Nexaflow.Tests.Visuals.Markdown.Latex;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 
@@ -291,27 +291,15 @@ public class LatexPictureSweepTests
         var height = (int)Math.Ceiling(layout.Size.Height) + (2 * pad);
         if (width <= 0 || height <= 0 || (long)width * height > 40_000_000) return null;
 
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
+        return AvaloniaHandles.Drawn(width, height, dc =>
         {
             dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
-            dc.PushTransform(new TranslateTransform(pad, pad));
-            WpfPainter.Paint(dc, layout.Root, Brushes.Black);
-            dc.Pop();
-        }
-
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
-        return bitmap;
+            using (dc.PushTransform(Avalonia.Matrix.CreateTranslation(pad, pad)))
+                AvaloniaPainter.Paint(dc, layout.Root, Brushes.Black);
+        });
     }
 
-    private static void Save(BitmapSource bitmap, string path)
-    {
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(path);
-        encoder.Save(stream);
-    }
+    private static void Save(Bitmap bitmap, string path) => bitmap.Save(path);
 
     /// <summary>
     /// Draws these formulas again and writes the pictures, for the rows of the review page somebody is
@@ -351,19 +339,16 @@ public class LatexPictureSweepTests
     }
 
     /// <summary>The same picture with the blank border taken off, give or take a few pixels.</summary>
-    private static BitmapSource Trimmed(RenderTargetBitmap drawing, int margin = 3)
+    private static Bitmap Trimmed(RenderTargetBitmap drawing, int margin = 3)
     {
         var (x, y, width, height) = GrayImage.FromBitmap(drawing).InkBounds();
         if (width == 0 || height == 0) return drawing;
 
         var left = Math.Max(0, x - margin);
         var top = Math.Max(0, y - margin);
+        var kept = new Rect(left, top, Math.Min(drawing.PixelSize.Width - left, width + (2 * margin)), Math.Min(drawing.PixelSize.Height - top, height + (2 * margin)));
 
-        return new CroppedBitmap(drawing, new System.Windows.Int32Rect(
-            left,
-            top,
-            Math.Min(drawing.PixelWidth - left, width + (2 * margin)),
-            Math.Min(drawing.PixelHeight - top, height + (2 * margin))));
+        return AvaloniaHandles.Drawn((int)kept.Width, (int)kept.Height, dc => dc.DrawImage(drawing, kept, new Rect(kept.Size)));
     }
 
     // ── the reference ────────────────────────────────────────────────────────────

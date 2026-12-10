@@ -7,13 +7,13 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Core;
+using Nexaflow.Shell;
 
 namespace Nexaflow.Tests.Core.Unit.ClientTools;
 

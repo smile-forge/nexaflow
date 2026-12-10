@@ -4,10 +4,10 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Music.Abc;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
@@ -51,7 +51,7 @@ public class AbcEditsTests
             .OrderBy(part => part.Length)
             .FirstOrDefault() ?? tune;
 
-        return AbcEdits.Instance.Edit(new ContentEdit(kind, text, new Landing(state, Laid.Nothing(WpfHandles.Medium), -1), default, at, tune));
+        return AbcEdits.Instance.Edit(new ContentEdit(kind, text, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, at, tune));
     }
 
     /// <summary>
@@ -152,7 +152,7 @@ public class AbcEditsTests
         // Just past the A, so the right-click puts the caret after it, as a key would find it.
         var a = written.IndexOf("GABc", StringComparison.Ordinal) + 1;
         var glyph = shown.Laid.Root.RangeRects(a, 1).First();
-    var at = new System.Windows.Point(glyph.X + (glyph.Size.Width * 0.9), glyph.Y + (glyph.Size.Height / 2));
+    var at = new Avalonia.Point(glyph.X + (glyph.Size.Width * 0.9), glyph.Y + (glyph.Size.Height / 2));
 
         // As a right-click does: the caret put where the press means it, then the ribbon for what is there.
         shown.Engine.MeantAt(at.ToLayout());

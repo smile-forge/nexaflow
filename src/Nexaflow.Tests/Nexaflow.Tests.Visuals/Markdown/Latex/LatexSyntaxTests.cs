@@ -4,7 +4,7 @@ using Nexaflow.Markdown.Latex;
 using Nexaflow.Tests.Features.Fixtures;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 
@@ -36,7 +36,7 @@ public class LatexSyntaxTests
             var drawn = Laying.Formula(latex, Scale, placeholders: true).Trouble
                 .Where(d => d.Severity == LayoutSeverity.Error)
                 .Select(Said).OrderBy(s => s).ToList();
-            var checkedOut = LatexSyntax.Check(WpfMedium.OnThisThread, WpfStyles.Light, latex).Select(Said).OrderBy(s => s).ToList();
+            var checkedOut = LatexSyntax.Check(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, latex).Select(Said).OrderBy(s => s).ToList();
 
             CollectionAssert.AreEqual(drawn, checkedOut,
                 $"{what}: the check said [{string.Join("; ", checkedOut)}], the renderer [{string.Join("; ", drawn)}]");
@@ -51,8 +51,8 @@ public class LatexSyntaxTests
     [DataRow(@"a \not= b")]
     [DataRow(@"a \coloneqq b")]
     public void WhatTheBuilderDrawsItselfIsFinished(string latex) => UiThread.Run(() =>
-        Assert.IsTrue(LatexSyntax.IsWellFormed(WpfMedium.OnThisThread, WpfStyles.Light, latex),
-            $"{latex}: {string.Join("; ", LatexSyntax.Check(WpfMedium.OnThisThread, WpfStyles.Light, latex).Select(Said))}"));
+        Assert.IsTrue(LatexSyntax.IsWellFormed(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, latex),
+            $"{latex}: {string.Join("; ", LatexSyntax.Check(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, latex).Select(Said))}"));
 
     private static string Said(LayoutDiagnostic d) => $"{d.Start}+{d.Length} {d.Message}";
 }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.Extensions.Logging;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 
 using Nexaflow.Tests.Fixtures;
 

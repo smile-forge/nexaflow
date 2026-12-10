@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Nexaflow.SiteGenerator;
 
-// The site reads the same wherever it is built. Not invariant globalization, which WPF's text cannot be laid out without.
+// The site reads the same wherever it is built.
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
@@ -19,11 +19,9 @@ var aheadOf = Named("--ahead-of");
 var corpus = HelpCorpus.Read(repo);
 var tree = ProductTree.Read(repo);
 
-// A page is laid out as the app lays it, which is WPF's to do, and WPF lays out on a thread of its own kind.
-var writing = new Thread(() => Site.Write(corpus, tree, repo, output, version, aheadOf));
-writing.SetApartmentState(ApartmentState.STA);
-writing.Start();
-writing.Join();
+// A page is laid out as the app lays it, in Avalonia's text medium.
+SiteApp.Start();
+Site.Write(corpus, tree, repo, output, version, aheadOf);
 Site.CopyImages(repo, output);
 
 Console.WriteLine($"Nexaflow {version} ({tree.Version} product tree): {corpus.Pages.Count} help pages written to {output}");
@@ -52,7 +50,7 @@ static string RepoRoot()
 // The one place the app's version is declared, so the site cannot claim a release that was never cut.
 static string VersionOf(string repo)
 {
-    var csproj = Path.Combine(repo, "src", "Nexaflow.Core", "Nexaflow.Core.csproj");
+    var csproj = Path.Combine(repo, "src", "Nexaflow.Shell", "Nexaflow.Shell.csproj");
     var match = Regex.Match(File.ReadAllText(csproj), @"<Version>\s*([^<\s]+)\s*</Version>");
 
     return match.Success

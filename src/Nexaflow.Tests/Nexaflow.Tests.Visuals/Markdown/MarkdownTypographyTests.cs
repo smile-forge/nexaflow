@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -35,7 +35,7 @@ public class MarkdownTypographyTests
 
     /// <summary>Heading, body and code all move with the body size, and keep their relative sizes.</summary>
     [TestMethod]
-    public void EverySize_ScalesWithTheBodySize() => UiThread.Run(() =>
+    public void EverySize_ScalesWithTheBodySize() => VisualsSession.OnUi(() =>
     {
         var (h1, body, code) = Sizes(13.5);
         var (h1Big, bodyBig, codeBig) = Sizes(27.0);   // exactly double
@@ -53,7 +53,7 @@ public class MarkdownTypographyTests
     /// app honour Options without its host wiring anything up.
     /// </summary>
     [TestMethod]
-    public void WithNoExplicitSize_TheSurfaceFollowsTheShellSetting() => UiThread.Run(() =>
+    public void WithNoExplicitSize_TheSurfaceFollowsTheShellSetting() => VisualsSession.OnUi(() =>
     {
         TextTypography.BaseFontSize = 21;
         var following = Body(Shown(new NexaTextSurface()));
@@ -67,7 +67,7 @@ public class MarkdownTypographyTests
     });
 
     [TestMethod]
-    public void ASizeTheHostGivesIsTheSizeItIsSetAt() => UiThread.Run(() =>
+    public void ASizeTheHostGivesIsTheSizeItIsSetAt() => VisualsSession.OnUi(() =>
     {
         TextTypography.BaseFontSize = 21;
 
@@ -82,7 +82,7 @@ public class MarkdownTypographyTests
     /// <summary>How large the heading, the body and the code run are set at a given body size — by where their baseline falls.</summary>
     private static (double H1, double Body, double Code) Sizes(double body)
     {
-        var laid = Laying.Lay(null, Doc, 600, WpfStyles.Dark with { TextSize = body });
+        var laid = Laying.Lay(null, Doc, 600, AvaloniaStyles.Dark with { TextSize = body });
         var words = laid.Root.SelfAndDescendants().Where(piece => piece.Words is not null).ToList();
 
         double Of(string said) => words.First(piece => piece.Words!.Glyphs.Text.Contains(said, StringComparison.Ordinal))

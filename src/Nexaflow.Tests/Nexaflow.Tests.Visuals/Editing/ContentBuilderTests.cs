@@ -1,15 +1,15 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -38,7 +38,7 @@ public class ContentBuilderTests
     /// <summary>A builder that draws nothing, however it is asked.</summary>
     private sealed class Unwilling(string source, Func<Laid?> read)
         : ContentBuilder(ContentReading.Of(ContentNode.Leaf(Kinds.Verbatim, source)), EditState.For(source),
-                                 WpfStyles.Dark, isReadOnly: true, WpfMedium.OnThisThread, Nexaflow.Tests.Visuals.Markdown.Laying.Hosting)
+                                 AvaloniaStyles.Dark, isReadOnly: true, AvaloniaMedium.OnThisThread, Nexaflow.Tests.Visuals.Markdown.Laying.Hosting)
     {
         protected override Laid? Build() => read();
 
@@ -46,7 +46,7 @@ public class ContentBuilderTests
     }
 
     [TestMethod]
-    public void ABuilderThatCanReadNothingStillLaysTheSourceOut() => UiThread.Run(() =>
+    public void ABuilderThatCanReadNothingStillLaysTheSourceOut() => VisualsSession.OnUi(() =>
     {
         var laid = new Unwilling("a+b", () => null).Lay();
 
@@ -57,7 +57,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void EveryCharacterIsAPlaceEvenWhenNoneOfItCouldBeRead() => UiThread.Run(() =>
+    public void EveryCharacterIsAPlaceEvenWhenNoneOfItCouldBeRead() => VisualsSession.OnUi(() =>
     {
         // The reason the fallback is a layout rather than a drawing: unreadable source is exactly what
         // somebody is in the middle of fixing, so the caret has to be able to walk it and a selection has
@@ -68,7 +68,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void ABuilderThatThrowsBecomesALayoutSayingSo() => UiThread.Run(() =>
+    public void ABuilderThatThrowsBecomesALayoutSayingSo() => VisualsSession.OnUi(() =>
     {
         var laid = new Unwilling("x^", () => throw new InvalidOperationException("ran off the end")).Lay();
 
@@ -81,7 +81,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void ABuilderThatThrowsSaysWhyUnderTheSource() => UiThread.Run(() =>
+    public void ABuilderThatThrowsSaysWhyUnderTheSource() => VisualsSession.OnUi(() =>
     {
         var laid = new Unwilling("x^", () => throw new InvalidOperationException("ran off the end")).Lay();
         var reason = laid.Root.SelfAndDescendants().Single(piece => piece.Kind == SourceShown.Reason);
@@ -92,14 +92,14 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void APartBlamedStandsOverItsOwnCharacters_AndIsWhatTheTroubleNames() => UiThread.Run(() =>
+    public void APartBlamedStandsOverItsOwnCharacters_AndIsWhatTheTroubleNames() => VisualsSession.OnUi(() =>
     {
         // A tree the builder was given: it names the part it could not draw, and the helper finds where that part's characters are.
         var tree = ContentPart.Of(ContentNode.Branch("line", [ContentNode.Leaf("word", "one "), ContentNode.Leaf("word", "two"), ContentNode.Leaf("word", " three")]));
         var two = tree.Children[1];
-        var medium = WpfMedium.OnThisThread;
-        var laid = SourceShown.Lay(tree, [(two, "Two is not a word here.")], medium, medium.Face("Consolas"), 13, WpfStyles.Dark.Text,
-                                           WpfStyles.Dark);
+        var medium = AvaloniaMedium.OnThisThread;
+        var laid = SourceShown.Lay(tree, [(two, "Two is not a word here.")], medium, medium.Face("Consolas"), 13, AvaloniaStyles.Dark.Text,
+                                           AvaloniaStyles.Dark);
 
         var unread = laid.Root.SelfAndDescendants().Single(piece => piece.Kind == SourceShown.Unread);
         var letters = laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutText.SourceKind + "-letter").ToList();
@@ -112,7 +112,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void ReadingThatFallsOverBeforeAnyBuilderIsShownAsWrittenWithWhy() => UiThread.Run(() =>
+    public void ReadingThatFallsOverBeforeAnyBuilderIsShownAsWrittenWithWhy() => VisualsSession.OnUi(() =>
     {
         var element = HandLaid.Unreadable("a+b");
         element.Measure(new Size(400, double.PositiveInfinity));
@@ -121,7 +121,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void EveryPlaceTheContentCanFallOverBeforeABuilderIsShownAsWrittenWithWhy() => UiThread.Run(() =>
+    public void EveryPlaceTheContentCanFallOverBeforeABuilderIsShownAsWrittenWithWhy() => VisualsSession.OnUi(() =>
     {
         // The builder's own promise covers a builder. These are the steps before it: reading the source, working the
         // reading over, binding what it refers to, and being handed something that is not a builder to lay it with. Each
@@ -150,7 +150,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void SourceNothingCouldReadIsStillSomethingToTypeInto() => UiThread.Run(() =>
+    public void SourceNothingCouldReadIsStillSomethingToTypeInto() => VisualsSession.OnUi(() =>
     {
         // Why the fallback is a layout rather than a drawing, one step up from ABuilderThatCanReadNothing: this is exactly
         // the document somebody is about to fix, and a fallback with nowhere to put the caret is one they cannot fix here.
@@ -161,7 +161,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void ABlockWhoseReadingFallsOverCostsTheBlockRatherThanTheDocument() => UiThread.Run(() =>
+    public void ABlockWhoseReadingFallsOverCostsTheBlockRatherThanTheDocument() => VisualsSession.OnUi(() =>
     {
         // Content in another language is read while the document's own builder is part-way through laying it, so a throw
         // let out would be blamed on the only tree that builder has — all of it.
@@ -181,7 +181,7 @@ public class ContentBuilderTests
     });
 
     [TestMethod]
-    public void EmptySourceIsAPlaceToPutTheCaretRatherThanNothingAtAll() => UiThread.Run(() =>
+    public void EmptySourceIsAPlaceToPutTheCaretRatherThanNothingAtAll() => VisualsSession.OnUi(() =>
     {
         var laid = new Unwilling("", () => null).Lay();
 

@@ -1,17 +1,19 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Engine;
+using Avalonia.Automation.Provider;
+using Nexaflow.Visuals.Avalonia.Automation;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 
@@ -26,7 +28,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 public class LaidLinkTests
 {
     [TestMethod]
-    public void EveryLinkIsOneHyperlink_NamedByTheWordsAReaderSees() => UiThread.Run(() =>
+    public void EveryLinkIsOneHyperlink_NamedByTheWordsAReaderSees() => VisualsSession.OnUi(() =>
     {
         var view = Shown("see [the **bold** page](https://example.org/a) and [two](https://example.org/b)\n");
 
@@ -35,12 +37,12 @@ public class LaidLinkTests
         CollectionAssert.AreEqual(new[] { "the bold page", "two" }, links.Select(link => link.GetName()).ToArray(),
             "a link whose words change face is still one link, and its name is all of its words");
         CollectionAssert.AreEqual(new[] { "https://example.org/a", "https://example.org/b" },
-            links.Select(link => ((IValueProvider)link.GetPattern(PatternInterface.Value)!).Value).ToArray(),
+            links.Select(link => link.GetProvider<IValueProvider>()!.Value).ToArray(),
             "where it goes is its value, as a hyperlink's is");
     });
 
     [TestMethod]
-    public void ALinkThatWraps_IsStillOneLink() => UiThread.Run(() =>
+    public void ALinkThatWraps_IsStillOneLink() => VisualsSession.OnUi(() =>
     {
         var view = Shown("[a link long enough that a narrow page has to carry it over onto another line](https://example.org/w)\n",
                          width: 140);
@@ -49,7 +51,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void AMarkTheHostSetsBesideALink_IsNotPartOfItsName() => UiThread.Run(() =>
+    public void AMarkTheHostSetsBesideALink_IsNotPartOfItsName() => VisualsSession.OnUi(() =>
     {
         // The help pane's locate: links carry a pin in front, which is the host's and not the writer's.
         var view = Shown("[the Help button](locate:Chrome_HelpButton)\n",
@@ -64,7 +66,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void InvokingALink_RaisesWhatAClickRaises() => UiThread.Run(() =>
+    public void InvokingALink_RaisesWhatAClickRaises() => VisualsSession.OnUi(() =>
     {
         var view = Shown("[one](https://example.org/1) and [two](https://example.org/2)\n");
         var followed = new List<string>();
@@ -76,7 +78,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void AnInPageLink_IsAnsweredByTheDocument_AndNeverHandedToTheHost() => UiThread.Run(() =>
+    public void AnInPageLink_IsAnsweredByTheDocument_AndNeverHandedToTheHost() => VisualsSession.OnUi(() =>
     {
         var view = Shown("## Notes\n\nwords\n\n[back up](#notes)\n");
         var followed = new List<string>();
@@ -88,7 +90,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void ALinkFromALayoutSinceReplaced_IsGone() => UiThread.Run(() =>
+    public void ALinkFromALayoutSinceReplaced_IsGone() => VisualsSession.OnUi(() =>
     {
         var view = Shown("[one](https://example.org/1)\n");
         var stale = Hyperlinks(view).Single();
@@ -121,7 +123,7 @@ public class LaidLinkTests
     private static List<AutomationPeer> Hyperlinks(NexaTextSurface view)
     {
         var found = new List<AutomationPeer>();
-        Walk(UIElementAutomationPeer.CreatePeerForElement(view));
+        Walk(ControlAutomationPeer.CreatePeerForElement(view));
         return found;
 
         void Walk(AutomationPeer? peer)
@@ -132,6 +134,5 @@ public class LaidLinkTests
         }
     }
 
-    private static void Invoke(AutomationPeer link) =>
-        ((IInvokeProvider)link.GetPattern(PatternInterface.Invoke)!).Invoke();
+    private static void Invoke(AutomationPeer link) => link.GetProvider<IInvokeProvider>()!.Invoke();
 }

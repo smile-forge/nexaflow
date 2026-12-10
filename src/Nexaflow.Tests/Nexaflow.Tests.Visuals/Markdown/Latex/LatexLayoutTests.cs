@@ -10,7 +10,7 @@ using Nexaflow.Markdown.Typesetting;
 using Nexaflow.Markdown.Typesetting.Tex.Rendering;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 
@@ -317,7 +317,7 @@ public class LatexLayoutTests
     });
 
     private static Nexaflow.Markdown.Typesetting.Tex.TexEnvironment Environment() =>
-        TexFonts.Of(WpfHandles.Medium, "Arial").Environment(TexStyle.Display, Scale);
+        TexFonts.Of(AvaloniaHandles.Medium, "Arial").Environment(TexStyle.Display, Scale);
 
     [TestMethod]
     [CoversNode("latex-source-map")]

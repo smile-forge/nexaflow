@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Engine;
@@ -9,8 +9,8 @@ using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 

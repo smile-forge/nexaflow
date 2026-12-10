@@ -1,13 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using System;
 using System.Runtime.CompilerServices;
 using Nexaflow.Markdown.Engine.Editing;
@@ -73,12 +73,13 @@ public class PaintingWhatIsShownTests
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Whole).Select(piece => piece.Painting!.Kept!)];
 
     /// <summary>The page drawn with <paramref name="showing"/> on screen — what holds the pictures it drew, as a page on screen does.</summary>
-    private static DrawingVisual Paint(Laid laid, Rect? showing)
+    private static PaintedPictures Paint(Laid laid, Rect? showing)
     {
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen()) WpfPainter.Paint(dc, laid.Root, Brushes.Black, showing);
+        var held = new PaintedPictures();
+        var drawing = new DrawingGroup();
+        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, laid.Root, Brushes.Black, showing?.ToLayout(), holding: held);
 
-        return visual;
+        return held;
     }
 
     /// <summary>The page drawn with <paramref name="showing"/> on screen and then drawn no more — in a frame of its own, so nothing still holds it once this returns.</summary>

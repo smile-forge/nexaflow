@@ -6,7 +6,7 @@ using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Pdf.Drawing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Printing;
 

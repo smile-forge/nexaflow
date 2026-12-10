@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Windows.Media;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Chemistry;
@@ -15,17 +15,17 @@ using Nexaflow.Markdown.Music.LilyPond;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using System.Diagnostics.Tracing;
 using System.Threading;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Editing;
 using System.Text;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -77,7 +77,7 @@ public partial class MarkdownLayoutBench
         var docs = TestSampleData.Files("markdown").OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
         docs.Add(Path.GetFullPath(Path.Combine(TestSampleData.Root, "..", "docs", "MarkdownSupport.md")));
 
-        var style = WpfStyles.Dark;
+        var style = AvaloniaStyles.Dark;
         var inputs = ContentInputs.None;
 
         var rows = new List<Dictionary<string, object>>();
@@ -137,7 +137,7 @@ public partial class MarkdownLayoutBench
                                                        Dictionary<string, (int Count, double Ms, double Kb)> stages,
                                                        Dictionary<string, (int Count, double Ms, double Kb)> kinds)
     {
-        var (open, openKb) = Cost(() => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs).Lay(language, EditState.For(text), style, Room, false));
+        var (open, openKb) = Cost(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(language, EditState.For(text), style, Room, false));
 
         // Opening it as a page does: shown at the room with a screen of it on screen, which for a document long enough to be
         // shown a stretch at a time lays only as far as that — and what the page holds once the rest has been read behind it.
@@ -147,7 +147,7 @@ public partial class MarkdownLayoutBench
 
         // A keystroke: the same content, laid again with one more character in the middle — a different one each time,
         // so nothing laid before is the answer.
-        var content = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
         content.Lay(language, EditState.For(text), style, Room, false);
         var middle = Middle(text);
         var typed = 0;
@@ -229,7 +229,7 @@ public partial class MarkdownLayoutBench
 
         // Painting what a keystroke laid, where the page was painted before it: what was kept of the blocks nobody typed in
         // is drawn as it was, and only the block typed in is painted.
-        var painter = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs);
+        var painter = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
         Painted(painter.Lay(language, EditState.For(text), style, Room, false), style);
         var retyped = 0;
         var (editPaint, editPaintKb) = Timed(() => painter.Lay(language, EditState.For(text.Insert(middle, new string('x', ++retyped))), style, Room, false),
@@ -239,7 +239,7 @@ public partial class MarkdownLayoutBench
         // and the reading kept so the next keystroke knows which blocks it has not touched.
         var retained = Retained(() =>
         {
-            var held = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs);
+            var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
             var shown = held.Lay(language, EditState.For(text), style, Room, false);
             Painted(shown, style);
 
@@ -248,7 +248,7 @@ public partial class MarkdownLayoutBench
 
         var retainedShown = Retained(() =>
         {
-            var held = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs);
+            var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
             var shown = held.Lay(language, EditState.For(text), style, Room, false);
             Painted(shown, style, Screen);
 
@@ -347,7 +347,7 @@ public partial class MarkdownLayoutBench
     private static ContentEngine Shown(string text, string? language, LayoutStyle style, ContentInputs inputs)
     {
         // In the order a surface does it: told how to show it, given its room as the window lays it out, and then handed the document.
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.View.OnScreen = Screen.ToLayout();
         engine.Show(new ShownAs(style) { Language = language, Inputs = inputs });
         engine.Fit(Room);
@@ -490,9 +490,9 @@ public partial class MarkdownLayoutBench
     private static double Painted(Laid laid, LayoutStyle style, Rect? showing = null)
     {
         var clock = Stopwatch.StartNew();
-        var visual = new DrawingVisual();
+        var drawing = new DrawingGroup();
 
-        using (var dc = visual.RenderOpen()) WpfPainter.Paint(dc, laid.Root, style.Text.Brush(), showing);
+        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, laid.Root, style.Text.Brush(), showing?.ToLayout());
 
         return clock.Elapsed.TotalMilliseconds;
     }
@@ -577,13 +577,13 @@ public partial class MarkdownLayoutBench
     {
         void Paint(Laid laid)
         {
-            var visual = new DrawingVisual();
-            using var dc = visual.RenderOpen();
-            WpfPainter.Paint(dc, laid.Root, style.Text.Brush());
+            var drawing = new DrawingGroup();
+            using var dc = drawing.Open();
+            AvaloniaPainter.Paint(dc, laid.Root, style.Text.Brush());
         }
 
         // Every cache warmed first, so what is held is what the document holds.
-        Paint(new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs).Lay(null, EditState.For(text), style, Room, false));
+        Paint(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, EditState.For(text), style, Room, false));
 
         static long Heap() => GC.GetTotalMemory(forceFullCollection: true);
 
@@ -613,14 +613,14 @@ public partial class MarkdownLayoutBench
         Thread.Sleep(500);
 
         var middle = Middle(text);
-        var typing = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs);
+        var typing = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
         typing.Lay(null, EditState.For(text), style, Room, false);
         var typed = 0;
 
         return new Dictionary<string, object>
         {
             ["held"] = held,
-            ["openByType"] = allocations.Sampled(() => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs).Lay(null, EditState.For(text), style, Room, false), 5),
+            ["openByType"] = allocations.Sampled(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, EditState.For(text), style, Room, false), 5),
             ["editByType"] = allocations.Sampled(() => typing.Lay(null, EditState.For(text.Insert(middle, new string('x', ++typed))), style, Room, false), 10),
         };
     }

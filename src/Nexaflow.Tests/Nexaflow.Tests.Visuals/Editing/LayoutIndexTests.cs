@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
@@ -37,7 +37,7 @@ public class LayoutIndexTests
     /// </summary>
     private static LayoutPiece Document()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.At(new LayoutRect(0, 0, 600, Blocks * BlockHeight), new TestPart(0, Blocks * BlockLength), "document");
 
         for (var block = 0; block < Blocks; block++)
@@ -222,7 +222,7 @@ public class LayoutIndexTests
     [TestMethod]
     public void BetweenTwoThingsAsNearAsEachOther_ThePressMeansTheOneDrawnFirst()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.At(new LayoutRect(0, 0, 100, 100), new TestPart(0, 2), "page");
         build.Leaf(new LayoutRect(0, 0, 10, 10), new TestPart(0, 1), "char");
         build.Leaf(new LayoutRect(30, 0, 10, 10), new TestPart(1, 1), "char");

@@ -20,18 +20,6 @@ public class BarReplyTests
         public IPageViewModel? ActivePageViewModel => null;
     }
 
-    private sealed class InlineUi : IUiThread
-    {
-        public bool IsCurrent => true;
-        public void Run(Action action) => action();
-        public T Run<T>(Func<T> func) => func();
-        public Task RunAsync(Action action) { action(); return Task.CompletedTask; }
-        public Task<T> RunAsync<T>(Func<Task<T>> action) => action();
-        public void Post(Action action) => action();
-        public void PostInBackground(Action action) => action();
-        public IUiTimer CreateTimer(TimeSpan interval, Action tick, UiTimerPriority priority, bool once) => throw new NotSupportedException();
-    }
-
     private static BarReply Reply() => new(new InlineUi(), new FakeHost());
 
     [TestMethod]

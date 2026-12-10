@@ -3,47 +3,27 @@
   <!-- Populates any submodule a fresh worktree is missing, before anything else runs (see the file). -->
   <Import Project="tools\ensure-submodules.targets" />
 
-  <!-- Nexaflow.Analyzers.Ui reads the views themselves (NXUI001: a button needs an AutomationId), and Roslyn
-       never sees a .xaml file — so hand every hand-authored WPF view to the compiler as an AdditionalFile. Wired
-       here rather than in each of the forty-odd WPF projects because the rule is about the surface as a whole:
-       a new feature should inherit it by being a WPF project, not by remembering a csproj line. Imported at
-       the end of the project, so the SDK's default Page/ApplicationDefinition globs are already populated.
-       Excluded: non-C# projects (the F# approvals suite, which Roslyn analyzers do not run in) and everything
-       under external/, where the submodules are somebody else's code held to somebody else's rules.
-
-       Also excluded is the _wpftmp pass. A WPF project compiles twice — once through a generated shadow
-       project that exists only to produce the markup's generated code — and both passes run the analyzers
-       over the same views, so without the _TargetAssemblyProjectName guard every warning appears twice under
-       two different project names. That reads as two problems and sends you looking for the second one. -->
-  <ItemGroup Condition="'$(UseWPF)' == 'true'
-                        And '$(MSBuildProjectExtension)' == '.csproj'
-                        And '$(_TargetAssemblyProjectName)' == ''
-                        And !$([System.String]::new('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)external', System.StringComparison.OrdinalIgnoreCase))">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)src\Nexaflow.Analyzers\Nexaflow.Analyzers.Ui\Nexaflow.Analyzers.Ui.csproj"
-                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <AdditionalFiles Include="@(Page)" />
-    <AdditionalFiles Include="@(ApplicationDefinition)" />
-  </ItemGroup>
-
-  <!-- The same rule for the Avalonia views. Avalonia's package lists a project's .axaml files as AvaloniaXaml items in its
-       props, so they are here by now, and a project that has any inherits the rule by having them, as a WPF project does
-       by being one. A WPF project already has the analyzer from the group above, so only its views are added there. -->
+  <!-- Nexaflow.Analyzers.Ui reads the views themselves (NXUI001: a button needs an AutomationId), and Roslyn never sees an
+       .axaml file — so every hand-authored view is handed to the compiler as an AdditionalFile. Avalonia's package lists a
+       project's .axaml files as AvaloniaXaml items in its props, so they are here by now, and a project that has any inherits
+       the rule by having them, not by remembering a csproj line: the rule is about the surface as a whole. Excluded: non-C#
+       projects (the F# approvals suite, which Roslyn analyzers do not run in) and everything under external/, where the
+       submodules are somebody else's code held to somebody else's rules. -->
   <ItemGroup Condition="'@(AvaloniaXaml)' != ''
                         And '$(MSBuildProjectExtension)' == '.csproj'
                         And !$([System.String]::new('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)external', System.StringComparison.OrdinalIgnoreCase))">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src\Nexaflow.Analyzers\Nexaflow.Analyzers.Ui\Nexaflow.Analyzers.Ui.csproj"
-                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(UseWPF)' != 'true'" />
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <AdditionalFiles Include="@(AvaloniaXaml)" />
   </ItemGroup>
 
   <!-- Nexaflow.Analyzers.Content holds what a content builder is (NXCB001-004): every builder the one shape, and only the
-       engine making one. Handed to Nexaflow.Markdown, where the builders live beside their parsers, and to every WPF project,
-       where the engine and its hosts are — apart from test projects, the one place a builder is made by hand, to hold the
-       base to what it promises. Excluded for the same reasons as above besides: external/, and the _wpftmp pass. -->
-  <ItemGroup Condition="('$(UseWPF)' == 'true' Or '$(MSBuildProjectName)' == 'Nexaflow.Markdown')
+       engine making one. Handed to Nexaflow.Markdown, where the builders live beside their parsers, to the text surface
+       (Nexaflow.Visuals.Avalonia.Text), and to every project with views, where the engine's hosts are — apart from test
+       projects, the one place a builder is made by hand, to hold the base to what it promises — and not under external/. -->
+  <ItemGroup Condition="('@(AvaloniaXaml)' != '' Or '$(MSBuildProjectName)' == 'Nexaflow.Markdown' Or '$(MSBuildProjectName)' == 'Nexaflow.Visuals.Avalonia.Text')
                         And '$(MSBuildProjectExtension)' == '.csproj'
                         And '$(IsTestProject)' != 'true'
-                        And '$(_TargetAssemblyProjectName)' == ''
                         And !$([System.String]::new('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)external', System.StringComparison.OrdinalIgnoreCase))">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src\Nexaflow.Analyzers\Nexaflow.Analyzers.Content\Nexaflow.Analyzers.Content.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
@@ -51,29 +31,20 @@
 
   <!-- Nexaflow.Analyzers.Io holds how a feature reaches a file (NXIO001-003): through the awaitable members of the file
        system, not a blocking one and not System.IO, because a path a person opened may be on another machine. Keyed on
-       where the project lives rather than on UseWPF, because the rule is about features and the shared visuals, and the
-       codec backends under src\Nexaflow.Features\ are not WPF projects. Test projects are left out (a test makes its own
-       files on this disk, which is what it is for), and so are external/ and the _wpftmp pass, for the reasons above. Every
-       path here is compared ignoring case: MSBuild names a folder in whichever case the project was reached by, so one
-       build can see D:\CodeDev\… for a project and d:\codedev\… for this file. -->
+       where the project lives, because the rule is about features and the shared visuals — the codec backends under
+       src\Nexaflow.Features\ with views or without. Test projects are left out (a test makes its own files on this disk,
+       which is what it is for), and so is external/. Every path here is compared ignoring case: MSBuild names a folder in
+       whichever case the project was reached by, so one build can see D:\CodeDev\… for a project and d:\codedev\… for this
+       file. -->
   <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'
                         And '$(IsTestProject)' != 'true'
-                        And '$(_TargetAssemblyProjectName)' == ''
                         And ($([System.String]::new('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)src\Nexaflow.Features\', System.StringComparison.OrdinalIgnoreCase))
                              Or $([System.String]::new('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)src\Nexaflow.Visuals.', System.StringComparison.OrdinalIgnoreCase)))">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src\Nexaflow.Analyzers\Nexaflow.Analyzers.Io\Nexaflow.Analyzers.Io.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <!-- The guards above keep the references out of the _wpftmp pass, but not the analyzers themselves: the markup pass is
-       handed the outer project's resolved Analyzer items, so an analyzer reading C# (NXIO, NXCB) would run over the same
-       sources a second time and report every finding twice under two project names. NXUI001 escapes only because the
-       pass is given no views. So the markup pass runs none of ours. -->
-  <Target Name="NexaflowAnalyzersStayOutOfTheMarkupPass" BeforeTargets="CoreCompile" Condition="'$(_TargetAssemblyProjectName)' != ''">
-    <ItemGroup>
-      <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::new('%(Filename)').StartsWith('Nexaflow.Analyzers.'))" />
-    </ItemGroup>
-  </Target>
+
 
   <!-- `dotnet build Nexaflow.slnx -t:Rebuild` failed with 278 errors in external/AngouriMath, every one of
        them a missing polyfill type (IsExternalInit, NotNullWhen) in its netstandard2.0 pass. Nothing had

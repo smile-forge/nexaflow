@@ -1,5 +1,5 @@
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
@@ -9,8 +9,8 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Visuals.Text.Printing;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Printing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Printing;
 
@@ -34,8 +34,8 @@ public class PaperThreadTests
                                  .WaitAsync(Patience);
 
         Assert.IsNotNull(picture);
-        Assert.AreEqual(180, picture.PixelWidth, "as wide as asked");
-        Assert.AreEqual(90, picture.PixelHeight, "and as tall as the page is for that width");
+        Assert.AreEqual(180, picture.PixelSize.Width, "as wide as asked");
+        Assert.AreEqual(90, picture.PixelSize.Height, "and as tall as the page is for that width");
         Assert.IsTrue(Colours(picture).Any(colour => colour.B > 200 && colour.R < 60 && colour.G < 60), "with what the page draws on it");
     }
 
@@ -116,8 +116,8 @@ public class PaperThreadTests
         resources.LetThrough();
 
         // Laid as the reader's surface lays it: the page pressed is the part its piece was laid from.
-        var laid = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light, new ContentInputs(PdfResources: resources))
-                       .Lay(PdfParser.Language, EditState.For(PdfPaperTests.Pictured), WpfStyles.Light, 900, readOnly: true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(PdfResources: resources))
+                       .Lay(PdfParser.Language, EditState.For(PdfPaperTests.Pictured), AvaloniaStyles.Light, 900, readOnly: true);
         var page = laid.Root.Placed().Single(placed => placed.Piece.Kind == PdfPieceKinds.Page).Piece.Part as ContentPart;
 
         Assert.IsNotNull(page);
@@ -143,18 +143,15 @@ public class PaperThreadTests
 
     /// <summary><paramref name="text"/>, a PDF as its reader writes it out, to be laid for paper — the last few pages kept, as pictures keep them.</summary>
     private static ContentPrint Print(string text, ContentInputs? inputs) =>
-        new("Pages", ContentDocument.Of(text), WpfStyles.Light, inputs, PdfParser.Language) { PagesKept = 8 };
+        new("Pages", ContentDocument.Of(text), AvaloniaStyles.Light, inputs, PdfParser.Language) { PagesKept = 8 };
 
     /// <summary>A page <paramref name="width"/> by <paramref name="height"/> points, laid.</summary>
     private static LayoutSize Page(double width, double height) =>
         new(width * PdfPageMeasure.DipsPerPoint, height * PdfPageMeasure.DipsPerPoint);
 
-    private static List<Color> Colours(BitmapSource picture)
+    private static List<Color> Colours(Bitmap picture)
     {
-        var converted = new FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0);
-        var stride = converted.PixelWidth * 4;
-        var pixels = new byte[stride * converted.PixelHeight];
-        converted.CopyPixels(pixels, stride, 0);
+        var pixels = picture.Bgra(premultiplied: false);
 
         var colours = new List<Color>(pixels.Length / 4);
         for (var at = 0; at < pixels.Length; at += 4) colours.Add(Color.FromArgb(pixels[at + 3], pixels[at + 2], pixels[at + 1], pixels[at]));

@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Packet;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Markdown.Mermaid;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Packet;
 
@@ -117,10 +117,10 @@ public class PacketBuilderTests : MermaidBuilderContract
 
         var labels = element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == PacketPiece.Label).ToList();
 
-        element.PointerAt(Middle(labels[0].Bounds.ToWpf()));
+        element.PointerAt(Middle(labels[0].Bounds.ToAvalonia()));
         Assert.AreEqual("Urgent pointer field", element.Saying, "too wide for one bit, so said whole");
 
-        element.PointerAt(Middle(labels[1].Bounds.ToWpf()));
+        element.PointerAt(Middle(labels[1].Bounds.ToAvalonia()));
         Assert.IsNull(element.Saying, "and one that fits says nothing more");
     });
 
@@ -141,7 +141,7 @@ public class PacketBuilderTests : MermaidBuilderContract
     [TestMethod]
     public void ALabelIsSetInTheThemesText_WhateverTheTheme() => UiThread.Run(() =>
     {
-        foreach (var style in new[] { WpfStyles.Dark, WpfStyles.Light })
+        foreach (var style in new[] { AvaloniaStyles.Dark, AvaloniaStyles.Light })
         {
             var label = Pieces(Laying.Lay(PacketParser.Language, "packet\n0-15: \"A\"", 700, style), PacketPiece.Label).Single();
     var words = label.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<TextMark>().First();

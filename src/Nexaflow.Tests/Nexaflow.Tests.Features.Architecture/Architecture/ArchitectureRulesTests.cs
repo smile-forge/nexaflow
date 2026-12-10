@@ -25,10 +25,10 @@ public class ArchitectureRulesTests
                     .ToList();
 
     /// <summary>
-    /// Both apps, by their own types: what each is called on disk (Nexaflow, NexaflowWpf) is a packaging choice that has changed
-    /// before, and a rule that names one by its file name stops checking anything the day it does.
+    /// The app, by its own type: what it is called on disk (Nexaflow) is a packaging choice that has changed before, and a rule that
+    /// names it by its file name stops checking anything the day it does.
     /// </summary>
-    private static readonly Assembly[] Apps = [typeof(Nexaflow.Core.App).Assembly, typeof(Nexaflow.Shell.App).Assembly];
+    private static readonly Assembly[] Apps = [typeof(Nexaflow.Shell.App).Assembly];
 
     [TestMethod]
     public void Features_never_reference_an_app()
@@ -212,8 +212,7 @@ public class ArchitectureRulesTests
                                           && !name.StartsWith("Nexaflow.Tests.", StringComparison.Ordinal))
                               .ToList();
 
-        CollectionAssert.Contains(looked, "Nexaflow", "the Avalonia app's assembly (Nexaflow.Shell, built as Nexaflow) is beside the suite, so the rule reads that shell too");
-        CollectionAssert.Contains(looked, "NexaflowWpf", "the WPF app's assembly (Nexaflow.Core, built as NexaflowWpf) is beside the suite, so the rule reads that shell too");
+        CollectionAssert.Contains(looked, "Nexaflow", "the app's assembly (Nexaflow.Shell, built as Nexaflow) is beside the suite, so the rule reads the shell too");
 
         var offenders = looked
             .SelectMany(name => LoadableTypes(Assembly.Load(name))

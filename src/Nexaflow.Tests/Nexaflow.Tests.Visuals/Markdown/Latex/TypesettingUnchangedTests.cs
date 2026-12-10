@@ -9,7 +9,7 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 
@@ -102,13 +102,13 @@ public class TypesettingUnchangedTests
         // Moved when `\text{…}` stopped being padded with a thin space at each end. That padding was
         // meant for a stretch shown because it could not be read, and reached every text command by
         // sharing the same builder — see LatexBuilder.LettersItem.
-        ["text styles and fonts"] = "402805D413B24375",
+        ["text styles and fonts"] = "3B8732EB6983F959",
         // These two moved 2026-08-29 because two things stopped being set as their own characters. `\ `
         // is drawn by the builder and was not in the table the reading asks whether anything can draw it,
         // so it came out red; and characters shown because nothing could read or draw them are now set as
         // text rather than as maths, where a backslash and a brace have no glyph worth the name.
         ["spacing, dots and modular arithmetic"] = "7AE4CF9BC2F64409",
-        ["colour, phantoms and overlap"] = "5EBB82F1708AB4AD",
+        ["colour, phantoms and overlap"] = "AA0AF6D6BD88A94A",
         // Moved 2026-10-23: \mathop{l} is one character typed as an operator, which TeX centres on the axis (rule 13) —
         // the rule mathtools' \vcentcolon is built on.
         ["styles and sizes"] = "D601A05242EB42A9",

@@ -28,7 +28,7 @@ public class LanguagePackContentTests
 
         CollectionAssert.AreEqual(expected, actual,
             $"pack and source disagree.\n  only in source: {string.Join(", ", expected.Except(actual))}\n  only in pack: {string.Join(", ", actual.Except(expected))}");
-        CollectionAssert.Contains(actual, "Nexaflow.Core/strings.json");
+        CollectionAssert.Contains(actual, "Nexaflow.Shell/strings.json");
         foreach (var name in actual)
         {
             Assert.IsFalse(name.Contains('\\'), $"'{name}' is not forward-slashed");

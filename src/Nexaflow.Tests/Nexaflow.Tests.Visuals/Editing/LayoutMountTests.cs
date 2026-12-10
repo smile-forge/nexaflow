@@ -1,11 +1,11 @@
 using System.Linq;
 
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -45,7 +45,7 @@ public class LayoutMountTests
 
         // The lines put down in a unit standing three lines along, which is put down ten characters further on again.
         var inner = Laid("inner", was, default);
-        var outerBuild = new LayoutBuilder(WpfMedium.OnThisThread);
+        var outerBuild = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         outerBuild.Open("unit", stops: LayoutStops.None);
         outerBuild.Mount(new LayoutMount(inner, was, 14), new LayoutPoint(0, 60));
         outerBuild.Close();
@@ -109,7 +109,7 @@ public class LayoutMountTests
 
         // The lines in a tree whose top keeps its picture once painted — as a line of code is laid — put down inside a unit put down in turn.
         var inner = Laid("inner", was, default, new LayoutPaint(Kept: new LayoutKept()));
-        var outerBuild = new LayoutBuilder(WpfMedium.OnThisThread);
+        var outerBuild = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         outerBuild.Open("unit", stops: LayoutStops.None);
         outerBuild.Mount(new LayoutMount(inner, was, 14), new LayoutPoint(0, 60));
         outerBuild.Close();
@@ -126,22 +126,16 @@ public class LayoutMountTests
     });
 
     /// <summary>The page painted black on white, pixel by pixel.</summary>
-    private static int[] Pixels(LayoutPiece page)
-    {
-        var picture = WpfPainter.Painted(page, new Rect(0, 0, 160, 160), 1, Brushes.Black, Brushes.White)!;
-        var pixels = new int[picture.PixelWidth * picture.PixelHeight];
-        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
-
-        return pixels;
-    }
+    private static byte[] Pixels(LayoutPiece page) =>
+        AvaloniaPainter.Painted(page, new LayoutRect(0, 0, 160, 160), 1, Brushes.Black, Brushes.White)!.Bgra();
 
     /// <summary>Where <paramref name="piece"/> is painted when it is painted on its own.</summary>
     private static Rect PaintedOne(LayoutPiece piece)
     {
         var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) WpfPainter.PaintOne(dc, piece, Brushes.Black);
+        using (var dc = drawn.Open()) AvaloniaPainter.PaintOne(dc, piece, Brushes.Black);
 
-        return drawn.Bounds;
+        return drawn.GetBounds();
     }
 
     private static string Said(LayoutPiece piece) => piece.Exists ? $"{piece.Kind} {piece.Part?.Start}+{piece.Part?.Length} {piece.Bounds}" : "nothing";
@@ -149,7 +143,7 @@ public class LayoutMountTests
     /// <summary>A tree whose top is called <paramref name="kind"/>, painted as <paramref name="paints"/> says, holding a piece for each of <paramref name="reading"/>'s parts.</summary>
     private static LayoutTree Laid(string kind, ContentPart reading, LayoutPoint at, LayoutPaint? paints = null)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open(kind, stops: LayoutStops.None, paints: paints);
         Blocks(build, reading, at);
         build.Close();
@@ -175,7 +169,7 @@ public class LayoutMountTests
     /// <summary>A page holding what <paramref name="put"/> puts in it.</summary>
     private static LayoutPiece Page(Action<LayoutBuilder> put)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page", stops: LayoutStops.None);
         put(build);
         build.Close();
@@ -209,7 +203,7 @@ public class LayoutMountTests
     public void ATreeMountedInAPieceDrawnSmaller_IsPaintedWhereItLands_AsMuchAsOneDrawnAtItsSize() => UiThread.Run(() =>
     {
         // A tree whose one mark is a thousand down it, put down in a piece drawn a quarter of its size: on the page it lands 250 down.
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("far", stops: LayoutStops.None);
         build.Open("line", at: new LayoutPoint(0, 1000));
         build.Draw(new RuleMark(new LayoutRect(0, 0, 40, 40), null));
@@ -225,8 +219,8 @@ public class LayoutMountTests
         });
 
         var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) WpfPainter.Paint(dc, page, Brushes.Black, new Rect(0, 0, 100, 300));
+        using (var dc = drawn.Open()) AvaloniaPainter.Paint(dc, page, Brushes.Black, new LayoutRect(0, 0, 100, 300));
 
-        Assert.AreEqual(new Rect(0, 250, 10, 10), drawn.Bounds, "on what is showing, a quarter of the way down a thousand, a quarter of its size");
+        Assert.AreEqual(new Rect(0, 250, 10, 10), drawn.GetBounds(), "on what is showing, a quarter of the way down a thousand, a quarter of its size");
     });
 }

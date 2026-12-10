@@ -64,7 +64,7 @@ public class EngineAssemblyRulesTests
 
     private static bool Forbidden(string name)
         => Toolkit.Contains(name)
-        || name is "Nexaflow" or "Nexaflow.Core" or "Nexaflow.Interaction"
+        || name is "Nexaflow" or "Nexaflow.Interaction"
         || name.StartsWith("Nexaflow.Visuals.", StringComparison.Ordinal)
         || name.StartsWith("Nexaflow.Features.", StringComparison.Ordinal);
 

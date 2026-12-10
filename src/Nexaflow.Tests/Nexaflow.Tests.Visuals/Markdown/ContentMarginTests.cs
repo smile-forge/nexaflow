@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 
+using Avalonia.VisualTree;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -25,7 +26,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 public class ContentMarginTests
 {
     [TestMethod]
-    public void TheLinesOnThePage_AreSaidWithTheirNumbers_EachStandingWhereItsRowsDo() => UiThread.Run(() =>
+    public void TheLinesOnThePage_AreSaidWithTheirNumbers_EachStandingWhereItsRowsDo() => VisualsSession.OnUi(() =>
     {
         var paragraph = string.Join(' ', Enumerable.Range(0, 80).Select(word => $"word{word}"));
 
@@ -42,7 +43,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void ScrolledFarDownALongDocument_TheLinesSaidAreTheOnesOnThePage() => UiThread.Run(() =>
+    public void ScrolledFarDownALongDocument_TheLinesSaidAreTheOnesOnThePage() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 30_000).Select(line => $"line {line} of the document\n"));
 
@@ -63,7 +64,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void ScrolledAFewLines_BeforeThePageIsPaintedAgain_TheLinesSaidStandWhereTheyAreDrawn() => UiThread.Run(() =>
+    public void ScrolledAFewLines_BeforeThePageIsPaintedAgain_TheLinesSaidStandWhereTheyAreDrawn() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 2_000).Select(line => $"line {line} of the document\n"));
 
@@ -86,7 +87,7 @@ public class ContentMarginTests
 
     [TestMethod]
     [CoversNode("windowed-reading")]
-    public void MovedWithinAUnitLaidInPart_EveryLineOnThePageIsLaidAndNumbered() => UiThread.Run(() =>
+    public void MovedWithinAUnitLaidInPart_EveryLineOnThePageIsLaidAndNumbered() => VisualsSession.OnUi(() =>
     {
         // Unit after unit of short lines: the line gone to is in the first unit, well past what its first screen laid.
         var text = string.Concat(Enumerable.Range(0, 30_000).Select(line => $"line {line} of the document\n"));
@@ -105,19 +106,19 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void MarginsStandOutwardFromThePage_InTheOrderListed_AndAreDrawnAtTheLinesTops() => UiThread.Run(() =>
+    public void MarginsStandOutwardFromThePage_InTheOrderListed_AndAreDrawnAtTheLinesTops() => VisualsSession.OnUi(() =>
     {
         var (near, far, after, beyond) = (new Marked(10), new Marked(20), new Marked(10), new Marked(20));
 
         Shown("one\ntwo\nthree", surface =>
         {
-            double Left(FrameworkElement margin) => margin.TranslatePoint(default, surface).X;
+            double Left(Control margin) => margin.TranslatePoint(default, surface)!.Value.X;
 
             Assert.IsTrue(Left(far) < Left(near), "the second margin leading the page does not stand outside the first");
             Assert.IsTrue(Left(after) < Left(beyond), "the second margin trailing the page does not stand outside the first");
-            Assert.AreEqual(near.ActualWidth, 10, 0.5, "a margin is not as wide as it measures");
+            Assert.AreEqual(near.Bounds.Width, 10, 0.5, "a margin is not as wide as it measures");
 
-            var shift = surface.TranslatePoint(default, near).Y;
+            var shift = surface.TranslatePoint(default, near)!.Value.Y;
             var lines = surface.LinesShown();
 
             CollectionAssert.AreEqual(lines.Select(line => line.Number).ToArray(), near.Drew.Select(line => line.Number).ToArray());
@@ -132,7 +133,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void AMarginTakenAway_StandsBesideNothing() => UiThread.Run(() =>
+    public void AMarginTakenAway_StandsBesideNothing() => VisualsSession.OnUi(() =>
     {
         var margin = new Marked(10);
 
@@ -144,12 +145,12 @@ public class ContentMarginTests
             MarkdownEditorHarness.Pump();
 
             Assert.IsNull(margin.Holder, "it still stands beside the surface it was taken from");
-            Assert.IsNull(VisualTreeHelper.GetParent(margin), "it is still on the page");
+            Assert.IsNull(margin.GetVisualParent(), "it is still on the page");
         }, surface => surface.LeadingMargins.Add(margin));
     });
 
     [TestMethod]
-    public void ContentLaidWithoutLines_HasNoneToSayBesideIt() => UiThread.Run(() =>
+    public void ContentLaidWithoutLines_HasNoneToSayBesideIt() => VisualsSession.OnUi(() =>
         Shown("# A heading\n\nSome words.\n", surface => Assert.AreEqual(0, surface.LinesShown().Count, "a rendered document said lines"), typed: false));
 
     /// <summary>
@@ -158,7 +159,7 @@ public class ContentMarginTests
     /// </summary>
     internal static void Shown(string text, Action<NexaTextSurface> test, Action<NexaTextSurface>? configure = null, bool typed = true)
     {
-        var surface = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var surface = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         if (typed) (surface.WrittenIn, surface.WrapsLines) = (ContentLanguages.AsTyped, true);
         configure?.Invoke(surface);
 
@@ -166,7 +167,7 @@ public class ContentMarginTests
         var window = new Window
         {
             Width = 600, Height = 400, Content = surface, ShowActivated = false,
-            WindowStartupLocation = WindowStartupLocation.Manual, Left = -2000, Top = -2000,
+            WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-2000, -2000),
         };
 
         try
@@ -190,7 +191,7 @@ public class ContentMarginTests
         for (var pass = 0; pass < 10; pass++)
         {
             surface.UpdateLayout();
-            System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle,
+            Avalonia.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, Avalonia.Threading.DispatcherPriority.ContextIdle,
                                                                          System.Threading.CancellationToken.None, TimeSpan.FromSeconds(2));
         }
     }

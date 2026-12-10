@@ -1,22 +1,23 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Venn;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout.Mermaid.Venn;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Mermaid.Venn;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.VisualTree;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -72,7 +73,7 @@ public class VennEditingTests
     }
 
     [TestMethod]
-    public void TypingInALabelChangesTheLabel() => UiThread.Run(() =>
+    public void TypingInALabelChangesTheLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             Assert.IsFalse(venn.IsReadOnly, "a Venn diagram's labels are written in");
@@ -87,7 +88,7 @@ public class VennEditingTests
         }));
 
     [TestMethod]
-    public void ABackslashInALabelIsOnlyACharacter() => UiThread.Run(() =>
+    public void ABackslashInALabelIsOnlyACharacter() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -107,7 +108,7 @@ public class VennEditingTests
     private const string Bare = "venn-beta\n  set Frontend\n    text A1[\"React\"]\n  set Backend[Server]";
 
     [TestMethod]
-    public void WhatABareNameCannotHoldPutsTheNameInQuotes() => UiThread.Run(() =>
+    public void WhatABareNameCannotHoldPutsTheNameInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -125,7 +126,7 @@ public class VennEditingTests
         }, Bare));
 
     [TestMethod]
-    public void AQuoteTypedIntoALabelIsWrittenAsItsEntityCode_AndReadsAsAQuote() => UiThread.Run(() =>
+    public void AQuoteTypedIntoALabelIsWrittenAsItsEntityCode_AndReadsAsAQuote() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -141,7 +142,7 @@ public class VennEditingTests
         }));
 
     [TestMethod]
-    public void ALabelInBracketsGivenABracketIsPutInQuotes() => UiThread.Run(() =>
+    public void ALabelInBracketsGivenABracketIsPutInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Server");
@@ -157,36 +158,36 @@ public class VennEditingTests
         + "  style Frontend fill:#4e79a7\n  style A1 color:red";
 
     [TestMethod]
-    public void CtrlAddsEachThingPressedToWhatIsChosen_AndTakesItBackOut() => UiThread.Run(() =>
+    public void CtrlAddsEachThingPressedToWhatIsChosen_AndTakesItBackOut() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             foreach (var words in new[] { "Frontend", "Shared" })
             {
-                venn.BeginPointerSelect(Middle(venn, words), ModifierKeys.Control);
+                venn.BeginPointerSelect(Middle(venn, words), KeyModifiers.Control);
                 venn.EndPointerSelect();
             }
 
             CollectionAssert.AreEqual(new[] { "Frontend", "Shared" }, Chosen(venn), "both, and nothing between them");
 
-            venn.BeginPointerSelect(Middle(venn, "Frontend"), ModifierKeys.Control);
+            venn.BeginPointerSelect(Middle(venn, "Frontend"), KeyModifiers.Control);
             venn.EndPointerSelect();
 
             CollectionAssert.AreEqual(new[] { "Shared" }, Chosen(venn), "and pressed again, the first is let go");
         }));
 
     [TestMethod]
-    public void ShiftChoosesFromTheCaretToThePress() => UiThread.Run(() =>
+    public void ShiftChoosesFromTheCaretToThePress() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
 
             var label = Words(venn, "Frontend");
-            venn.BeginPointerSelect(new Point(label.Bounds.X + 1, label.Bounds.Y + (label.Bounds.Height / 2)), ModifierKeys.Shift);
+            venn.BeginPointerSelect(new Point(label.Bounds.X + 1, label.Bounds.Y + (label.Bounds.Height / 2)), KeyModifiers.Shift);
             venn.EndPointerSelect();
 
             CollectionAssert.AreEqual(new[] { "Frontend" }, Chosen(venn), "back along the label to where it was pressed");
 
-            venn.BeginPointerSelect(Middle(venn, "Backend"), ModifierKeys.Shift);
+            venn.BeginPointerSelect(Middle(venn, "Backend"), KeyModifiers.Shift);
             venn.EndPointerSelect();
 
             var chosen = string.Concat(Chosen(venn));
@@ -213,7 +214,7 @@ public class VennEditingTests
         venn.Laid.Root.SelfAndDescendants().Any(piece => piece.Words?.Glyphs.Text == text);
 
     [TestMethod]
-    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => UiThread.Run(() =>
+    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Shared");
@@ -229,7 +230,7 @@ public class VennEditingTests
         }));
 
     [TestMethod]
-    public void UndoTakesAnEditBackWithTheDiagramStillDrawn() => UiThread.Run(() =>
+    public void UndoTakesAnEditBackWithTheDiagramStillDrawn() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -243,15 +244,7 @@ public class VennEditingTests
             Assert.IsNotNull(MarkdownEditorHarness.Block(editor), "and the diagram is still drawn, rather than opened as its source");
         }));
 
-    private static T? Find<T>(DependencyObject root) where T : DependencyObject
-    {
-        if (root is T hit) return hit;
-
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
-            if (Find<T>(VisualTreeHelper.GetChild(root, at)) is { } found) return found;
-
-        return null;
-    }
+    private static T? Find<T>(Visual root) where T : Visual => root.GetSelfAndVisualDescendants().OfType<T>().FirstOrDefault();
 
     [TestMethod]
     public void WhatAPlaceCannotHoldIsEscaped_SoTheLineStillReads()

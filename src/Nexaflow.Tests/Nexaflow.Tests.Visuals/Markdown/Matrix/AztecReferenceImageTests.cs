@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Markdown.Layout.Matrix;
@@ -144,13 +144,8 @@ public class AztecReferenceImageTests
     /// </summary>
     private static IModuleMatrix ReadModules(string path)
     {
-        var frame = BitmapDecoder.Create(new Uri(path), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        var gray  = new FormatConvertedBitmap(frame, PixelFormats.Gray8, null, 0);
-
-        int w = gray.PixelWidth, h = gray.PixelHeight;
-        int stride = (w + 3) / 4 * 4;
-        var px = new byte[stride * h];
-        gray.CopyPixels(px, stride, 0);
+        var (px, w, h) = AvaloniaHandles.Grey(path);
+        int stride = w;
         bool Dark(int x, int y) => px[y * stride + x] < 128;
 
         int left = w, right = -1, top = h, bottom = -1;

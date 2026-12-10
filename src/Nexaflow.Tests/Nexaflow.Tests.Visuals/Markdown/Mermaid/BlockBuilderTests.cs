@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Block;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Block;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -157,7 +157,7 @@ public class BlockBuilderTests : MermaidBuilderContract
         Assert.AreEqual(Color.FromRgb(0xBB, 0xBB, 0xFF), Filled(blocks[1]), "and the style written for it");
 
         var outline = Marks(blocks[1])[0];
-        Assert.AreEqual(Color.FromRgb(0xFF, 0x66, 0x66), ((SolidColorBrush)outline.Stroke!.Ink!.Brush()).Color);
+        Assert.AreEqual(Color.FromRgb(0xFF, 0x66, 0x66), ((ISolidColorBrush)outline.Stroke!.Ink!.Brush()).Color);
         Assert.AreEqual(3, outline.Stroke.Thickness);
     });
 
@@ -218,7 +218,7 @@ public class BlockBuilderTests : MermaidBuilderContract
 
     /// <summary>What a block's shape comes to as a path, which is the only thing that tells two shapes of the same size apart.</summary>
     private static string Outlined(LayoutPiece piece) =>
-        string.Join("|", Marks(piece).Select(mark => PathGeometry.CreateFromGeometry(mark.Shape.Geometry()).ToString(CultureInfo.InvariantCulture)));
+        string.Join("|", Marks(piece).Select(mark => mark.Shape.Outline()));
 
     private static Laid Build(string source, double room = 900) =>
         Laying.Lay("mermaid", source, room);
@@ -243,7 +243,7 @@ public class BlockBuilderTests : MermaidBuilderContract
         var laid = Build("block-beta\n  block:one[\"Outer\"]\n    columns 2\n    a b\n  end\n  a -- \"why\" --> b");
         var said = Pieces(laid, BlockPiece.Label).Single();
         var holding = Pieces(laid, BlockPiece.Holding).Single();
-        var at = Middle(said.Bounds.ToWpf()).ToLayout();
+        var at = Middle(said.Bounds.ToAvalonia()).ToLayout();
 
         Assert.IsTrue(holding.Bounds.Contains(at), "what is written on the link sits over the composite");
         Assert.IsFalse(Stands(holding, at), "and the composite does not stand there, so a press there means the link");
@@ -334,7 +334,7 @@ public class BlockBuilderTests : MermaidBuilderContract
         Assert.AreNotEqual(Outline(Link("--x")), Outline(Link("-->")), "a cross is not an arrow's head");
         Assert.AreNotEqual(Outline(Link("o--o")), Outline(Link("<-->")), "nor is a circle");
         Assert.IsTrue(Link("==>")[0].Stroke!.Thickness > Link("-->")[0].Stroke!.Thickness, "a link of equals signs is drawn thick");
-        Assert.IsNotNull(((WpfStroke)Link("-.->")[0].Stroke!).Dashes, "and a dotted one dotted");
+        Assert.IsNotNull(((AvaloniaStroke)Link("-.->")[0].Stroke!).Dashes, "and a dotted one dotted");
     });
 
     [TestMethod]
@@ -345,5 +345,5 @@ public class BlockBuilderTests : MermaidBuilderContract
     });
 
     private static string Outline(IReadOnlyList<GeometryMark> marks) =>
-        string.Join("|", marks.Select(mark => PathGeometry.CreateFromGeometry(mark.Shape.Geometry()).ToString(CultureInfo.InvariantCulture)));
+        string.Join("|", marks.Select(mark => mark.Shape.Outline()));
 }

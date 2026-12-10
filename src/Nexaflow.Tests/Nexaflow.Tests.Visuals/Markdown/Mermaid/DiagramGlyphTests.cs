@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
@@ -36,7 +36,7 @@ public class DiagramGlyphTests
         // Which is what makes two glyphs at the same place the same size as each other.
         foreach (var glyph in Glyphs)
         {
-            var bounds = DiagramGlyphs.Outline(WpfHandles.Medium, glyph, Box).Bounds;
+            var bounds = DiagramGlyphs.Outline(AvaloniaHandles.Medium, glyph, Box).Bounds;
 
             Assert.AreEqual(Box.Left, bounds.Left, 0.5, $"{glyph} starts where it was asked to");
             Assert.AreEqual(Box.Top, bounds.Top, 0.5, $"{glyph} starts where it was asked to");
@@ -50,7 +50,7 @@ public class DiagramGlyphTests
     {
         // A mark with a hole where the point is would put the point somewhere it is not.
         foreach (var glyph in Glyphs)
-            Assert.IsTrue(DiagramGlyphs.Outline(WpfHandles.Medium, glyph, Box).Contains(new LayoutPoint(30, 40)),
+            Assert.IsTrue(DiagramGlyphs.Outline(AvaloniaHandles.Medium, glyph, Box).Contains(new LayoutPoint(30, 40)),
                           $"{glyph} covers the point it stands at");
     });
 
@@ -80,8 +80,8 @@ public class DiagramGlyphTests
     public void ACrossReachesTheCornersAndAPlusDoesNot() => UiThread.Run(() =>
     {
         // Which is the whole of the difference between the two, and why both are worth having.
-        var cross = DiagramGlyphs.Outline(WpfHandles.Medium, DiagramGlyph.Cross, Box);
-        var plus = DiagramGlyphs.Outline(WpfHandles.Medium, DiagramGlyph.Plus, Box);
+        var cross = DiagramGlyphs.Outline(AvaloniaHandles.Medium, DiagramGlyph.Cross, Box);
+        var plus = DiagramGlyphs.Outline(AvaloniaHandles.Medium, DiagramGlyph.Plus, Box);
 
         var corner = new LayoutPoint(Box.Left + 2, Box.Top + 2);
 

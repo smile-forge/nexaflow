@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Wire DTOs shared by the privilege bridge (elevated exe), the Core launcher, and Features.Common.
-    Deliberately WPF-free and behavior-free: it is pure contract, which is why Features.Common may
+    Wire DTOs shared by the privilege bridge (elevated exe), the session's launcher, and Features.Common.
+    Deliberately toolkit-free and behavior-free: it is pure contract, which is why Features.Common may
     reference it without breaking the "features depend only on Features.Common" rule.
   -->
   <PropertyGroup>

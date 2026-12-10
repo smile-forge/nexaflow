@@ -1,25 +1,21 @@
 using System.IO;
 using System.Threading.Tasks;
-using System.Windows.Threading;
+using Avalonia;
 using Microsoft.Extensions.Logging;
-using Nexaflow.Core;
 using Nexaflow.Features.Common.Help;
-
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
-
-
-using Nexaflow.Core.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.Media.Audio;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Printing;
-using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Printing;
+using Nexaflow.Shell;
+using Nexaflow.Shell.Services;
+using Nexaflow.Shell.Themes;
+using Nexaflow.Shell.ViewModels;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using NSubstitute;
+using Nexaflow.Shell.Platform;
 
 namespace Nexaflow.Tests.Core;
 
@@ -58,15 +54,26 @@ internal static class TestRuntimes
     /// <summary>A logger in the suite's logs (<see cref="Logging"/>), for what a test builds that takes one.</summary>
     public static ILogger<T> LoggerFor<T>() => Logging.Factory.CreateLogger<T>();
 
-    /// <summary>The calling thread as the session's UI thread: what a test that builds session services on its own thread hands them.</summary>
-    public static IUiThread CurrentUi() => new WpfUiThread(Dispatcher.CurrentDispatcher);
+    /// <summary>The suite's UI thread (<see cref="UiTurns"/>), as the session's: what a test that builds session services hands them.</summary>
+    public static IUiThread CurrentUi() => UiTurns.Ui;
 
-    /// <summary>A catalogue of the features beside the tests, indexing WPF's views as the app's does.</summary>
+    /// <summary>A catalogue of the features beside the tests, indexing Avalonia's views as the app's does.</summary>
     public static FeatureCatalog NewCatalog() => new(Config.BaseDir, App.Version, typeof(ViewForAttribute),
-        [typeof(SetupWizardViewModel).Assembly, typeof(FeatureCatalog).Assembly, typeof(AIService).Assembly], LoggerFor<FeatureCatalog>());
+        [typeof(App).Assembly, typeof(FeatureCatalog).Assembly, typeof(AIService).Assembly], LoggerFor<FeatureCatalog>());
+
+    /// <summary>
+    /// The suite's appearance — the shell's themes over the suite's application, on a power source that never runs on battery —
+    /// made the first time a test asks, on the UI thread, which owns the resources it merges into.
+    /// </summary>
+    public static ShellAppearance Appearance => _appearance.Value;
+
+    private static readonly Lazy<ShellAppearance> _appearance = new(() =>
+        UiTurns.Ui.Run(() => new ShellAppearance(new ThemeManager(Application.Current!), new BatteryAnimationGuard(Substitute.For<IPowerSource>()))));
 
     /// <summary>Pages for no config: every section a test builds shows its settings as rows.</summary>
-    public static ConfigPageModels RowsOnly { get; } = new(_ => null, session: null);
+    public static ConfigPageModels RowsOnly => _rowsOnly.Value;
+
+    private static readonly Lazy<ConfigPageModels> _rowsOnly = new(() => new(_ => null, session: null, Appearance));
 
     /// <summary>A configuration of its own under <paramref name="baseDir"/>, what stays on this machine alone kept beside it as
     /// <c>local</c> — for a test that reads what it registers or saves — its faults on record in <paramref name="faultLog"/>, or
@@ -77,11 +84,12 @@ internal static class TestRuntimes
     /// <summary>A factory whose runtimes run their assistant's slow work on <paramref name="tasks"/>, telling
     /// <paramref name="notify"/> as each piece ends — their UI thread the calling thread — and write their workspace back to
     /// <paramref name="savedWorkspaces"/> (a list of one default workspace when none is given). Nobody holds a secret for their
-    /// connections, and none are made. Their shell and security settings are the defaults.</summary>
+    /// connections, and none are made. Their shell and security settings are the defaults. They have no window, so nothing is picked
+    /// in a file dialog.</summary>
     public static WorkspaceRuntimeFactory FactoryWith(BackgroundActivityManager? tasks, Action<NotificationItem> notify,
                                                       WorkspaceManager? savedWorkspaces = null, ISpeechDevices? speech = null)
     {
-        var ui        = new WpfUiThread(Dispatcher.CurrentDispatcher);
+        var ui        = UiTurns.Ui;
         var locations = new LocationProviderRegistry();
         var dependencies = new ExternalDependencyRegistry(ui, Features.Catalog, [new AiHostReading(holds: null)]);
         var shell     = new ShellConfig();
@@ -91,9 +99,9 @@ internal static class TestRuntimes
             Config, shell, security,
             Providers, savedWorkspaces ?? SavedListOf(), Features, tasks, notify, VirtualFileSystem.Instance, locations,
             new DiscoveredLocations(locations), Substitute.For<ICredentialSource>(), FirstDiscovery: () => Task.CompletedTask,
-            ui, new FolderActivity(ui), new ElevatedBridgeLauncher(), Substitute.For<IShellClipboard>(), new WpfFilePickers(),
+            ui, new FolderActivity(ui), new ElevatedBridgeLauncher(), Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
             dependencies, language,
-            PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, language, new WpfPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
+            PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
     }
 
     /// <summary>
@@ -132,13 +140,13 @@ internal static class TestRuntimes
     private static readonly Lazy<FeatureManager> _features = new(() =>
     {
         var features = new FeatureManager(NewCatalog(), Config,
-                                          new WpfUiThread(Dispatcher.CurrentDispatcher), new WpfThemeHost(), new LocationProviderRegistry(), Logging.Factory);
-        // As the app does: the session's help pages, and the window side's pictures of them.
+                                          UiTurns.Ui, Appearance, new LocationProviderRegistry(), Logging.Factory);
+        // As the app does: the session's help pages. The suite has no window, so nothing it builds prints.
         var language = new LanguageManager(Path.Combine(AppContext.BaseDirectory, "Languages"), AssemblyLanguagePack.Load,
                                            LoggerFor<LanguageManager>());
         var help     = new HelpLibrary(language, ContentLanguages.Draws);
         features.ProvideTool<IHelpPages>(help);
-        features.ProvideTool<IPrinting>(new WpfPrinting());
+        features.ProvideTool<IPrinting>(Substitute.For<IPrinting>());
         return features;
     });
 

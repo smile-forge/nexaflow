@@ -1,9 +1,10 @@
-using System.Runtime.ExceptionServices;
-using System.Windows.Threading;
-using Nexaflow.Core.Services;
+using Avalonia.Threading;
+
+using Nexaflow.Shell.Services;
 using Nexaflow.Media.Audio;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
+using static Nexaflow.Tests.Core.UiTurns;
 
 namespace Nexaflow.Tests.Core.Unit.Voice;
 
@@ -70,7 +71,7 @@ public class SpokenConversationTests
     }
 
     private static SpokenConversation Conversation(AIService service, bool heldByPage)
-        => new(service, new WpfUiThread(Dispatcher.CurrentDispatcher), () => null, () => false, new ShownConversation(), new FakeConfirmations(), heldByPage);
+        => new(service, Ui, () => null, () => false, new ShownConversation(), new FakeConfirmations(), heldByPage);
 
     [TestMethod]
     public void HeldInTheBar_ItHasANameOfItsOwn_WhichTheModelsForgetOnceItEnds() => OnUi(async () =>
@@ -84,7 +85,7 @@ public class SpokenConversationTests
         await conversation.StartAsync();
         var name = conversation.ConversationName;
         await conversation.StopAsync();
-        await Dispatcher.Yield(DispatcherPriority.Background);   // whatever the session posted as it ended
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);   // whatever the session posted as it ended
 
         StringAssert.StartsWith(name, "voice-");
         CollectionAssert.AreEqual(new[] { name }, model.Forgotten);
@@ -140,28 +141,5 @@ public class SpokenConversationTests
         ws.RaiseProvidersChanged();
 
         Assert.AreEqual(1, told);
-    }
-
-    private static void OnUi(Func<Task> body)
-    {
-        Exception? failed = null;
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            var frame = new DispatcherFrame();
-            dispatcher.InvokeAsync(async () =>
-            {
-                try { await body(); }
-                catch (Exception ex) { failed = ex; }
-                finally { frame.Continue = false; }
-            });
-            Dispatcher.PushFrame(frame);
-            dispatcher.InvokeShutdown();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        if (!thread.Join(TimeSpan.FromSeconds(30))) Assert.Fail("It did not finish within thirty seconds.");
-        if (failed is not null) ExceptionDispatchInfo.Capture(failed).Throw();
     }
 }

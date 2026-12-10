@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -180,7 +180,7 @@ public class FlowchartBuilderTests : MermaidBuilderContract
         var laid = Build("flowchart TB\n  subgraph one\n    a -- why --> b\n  end");
         var said = Pieces(laid, FlowchartPiece.Label).Single();
         var holding = Pieces(laid, FlowchartPiece.Holding).Single();
-        var at = Middle(said.Bounds.ToWpf()).ToLayout();
+        var at = Middle(said.Bounds.ToAvalonia()).ToLayout();
 
         Assert.IsTrue(holding.Bounds.Contains(at), "what is written on the link sits over the subgraph");
         Assert.IsFalse(Stands(holding, at), "and the subgraph does not stand there, so a press there means the link");
@@ -210,7 +210,7 @@ public class FlowchartBuilderTests : MermaidBuilderContract
         var said = Pieces(laid, FlowchartPiece.Label).Single();
 
         Assert.AreEqual("why", Said(said).Single().Words!.Glyphs.Text);
-        Assert.IsTrue(said.Bounds.Contains(Middle(link.ToWpf()).ToLayout()) || link.Contains(Middle(said.Bounds.ToWpf()).ToLayout()),
+        Assert.IsTrue(said.Bounds.Contains(Middle(link.ToAvalonia()).ToLayout()) || link.Contains(Middle(said.Bounds.ToAvalonia()).ToLayout()),
                       $"the label {said.Bounds} sits over the middle of the line {link}");
     });
 
@@ -309,23 +309,23 @@ public class FlowchartBuilderTests : MermaidBuilderContract
 
         Assert.AreEqual(48, shape.Bounds.Height, 0.5, "as tall as it is asked to be");
         Assert.IsTrue(words.Bounds.Bottom <= shape.Bounds.Top + 0.5, "with its label above it, as pos: t asks");
-        Assert.IsTrue(shape.Marks.ToArray().OfType<GeometryMark>().Any(mark => mark.Shape.Geometry() is EllipseGeometry), "standing in its circle");
+        Assert.IsTrue(shape.Marks.ToArray().OfType<GeometryMark>().Any(mark => mark.Shape is AvaloniaShape { Path.IsOval: true }), "standing in its circle");
     });
 
     [TestMethod]
     public void APictureIsTheOneTheHostFinds_AtTheSizeItIsAskedFor() => UiThread.Run(() =>
     {
-        var picture = System.Windows.Media.Imaging.BitmapSource.Create(4, 2, 96, 96, PixelFormats.Bgra32, null, new byte[4 * 2 * 4], 4 * 4);
-        var inputs = new ContentInputs(Pictures: name => name == "found.png" ? WpfPicture.Of(picture) : null);
+        var picture = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(4, 2), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        var inputs = new ContentInputs(Pictures: name => name == "found.png" ? AvaloniaPicture.Of(picture) : null);
         const string source = "flowchart LR\n  A@{ img: \"found.png\", label: \"Found\", h: 30 }\n  B@{ img: \"lost.png\", label: \"Lost\", w: 50, h: 40 }";
 
         var laid = Laying.Lay("mermaid", source, 900, inputs: inputs);
         var marks = laid.Root.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).ToList();
 
         var drawn = marks.OfType<PictureMark>().Single();
-        Assert.AreSame<ImageSource>(picture, ((WpfPicture)drawn.Picture).Source);
+        Assert.AreSame<IImage>(picture, ((AvaloniaPicture)drawn.Picture).Source);
         Assert.AreEqual(new LayoutSize(60, 30), drawn.Bounds.Size, "as tall as it is asked to be, and as wide as its own shape makes that");
-        Assert.IsTrue(marks.OfType<GeometryMark>().Any(mark => (mark.Stroke as WpfStroke)?.Dashes is { Count: > 0 } && System.Math.Abs(mark.Shape.Bounds.Width - 50) < 0.5),
+        Assert.IsTrue(marks.OfType<GeometryMark>().Any(mark => (mark.Stroke as AvaloniaStroke)?.Dashes is { Length: > 0 } && System.Math.Abs(mark.Shape.Bounds.Width - 50) < 0.5),
                       "and one nothing was found for is the box it would have filled, dashed");
     });
 
@@ -374,7 +374,7 @@ public class FlowchartBuilderTests : MermaidBuilderContract
 
     /// <summary>What a node's shape comes to as a path, which is the only thing that tells two shapes of the same size apart.</summary>
     private static string Outlined(LayoutPiece piece) =>
-        string.Join("|", Marks(piece).Select(mark => PathGeometry.CreateFromGeometry(mark.Shape.Geometry()).ToString(CultureInfo.InvariantCulture)));
+        string.Join("|", Marks(piece).Select(mark => mark.Shape.Outline()));
 
     /// <summary>The words drawn under a piece, in the order they were drawn.</summary>
     private static IEnumerable<LayoutPiece> Said(LayoutPiece piece) =>
@@ -547,5 +547,5 @@ public class FlowchartBuilderTests : MermaidBuilderContract
     /// <summary>The colour a link's line is drawn in.</summary>
     private static Color? Stroked(LayoutPiece link) =>
         link.SelfAndDescendants().SelectMany(part => part.Marks.ToArray()).OfType<GeometryMark>()
-            .Select(mark => (mark.Stroke?.Ink?.Brush() as SolidColorBrush)?.Color).FirstOrDefault(colour => colour is not null);
+            .Select(mark => (mark.Stroke?.Ink?.Brush() as ISolidColorBrush)?.Color).FirstOrDefault(colour => colour is not null);
 }

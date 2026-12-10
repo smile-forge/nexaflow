@@ -8,7 +8,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 public class FormulaPasteTests
 {
     [TestMethod]
-    public void WhatSaidThisIsMathsComesOffWhatIsPastedIntoAFormula() => UiThread.Run(() =>
+    public void WhatSaidThisIsMathsComesOffWhatIsPastedIntoAFormula() => VisualsSession.OnUi(() =>
     {
         foreach (var (pasted, formula) in new[]
                  {
@@ -26,7 +26,7 @@ public class FormulaPasteTests
     });
 
     [TestMethod]
-    public void AFormulaPastedIntoAnEmptyFieldIsTheFormulaAlone() => UiThread.Run(() =>
+    public void AFormulaPastedIntoAnEmptyFieldIsTheFormulaAlone() => VisualsSession.OnUi(() =>
     {
         // The Solver's field as it opens: nothing written yet, and a formula copied off a page pasted in.
         var surface = new ShownEngine(string.Empty, "latex", room: 400);
@@ -37,7 +37,7 @@ public class FormulaPasteTests
     });
 
     [TestMethod]
-    public void DollarsPastedIntoWordsStay() => UiThread.Run(() =>
+    public void DollarsPastedIntoWordsStay() => VisualsSession.OnUi(() =>
     {
         var surface = Alone.Document("Words ");
         surface.TakeCaret(6);

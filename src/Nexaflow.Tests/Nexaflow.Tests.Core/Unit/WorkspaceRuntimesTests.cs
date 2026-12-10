@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 
@@ -126,30 +126,6 @@ public class WorkspaceRuntimesTests
     private WorkspaceRuntimes Runtimes(WorkspaceRuntimeFactory? factory = null)
         => new(factory ?? TestRuntimes.FactoryWith(tasks: null, notify: _ => { }), new InlineUi(), () => TimeSpan.FromMinutes(5),
                _ => true, _time, TestRuntimes.LoggerFor<WorkspaceRuntimes>());
-
-    /// <summary>A UI thread that is always the calling one: what is posted to it runs at once.</summary>
-    private sealed class InlineUi : IUiThread
-    {
-        public bool IsCurrent => true;
-        public void Run(Action action) => action();
-        public T Run<T>(Func<T> func) => func();
-        public Task RunAsync(Action action) { action(); return Task.CompletedTask; }
-        public Task<T> RunAsync<T>(Func<Task<T>> action) => action();
-        public void Post(Action action) => action();
-        public void PostInBackground(Action action) => action();
-        public IUiTimer CreateTimer(TimeSpan interval, Action tick, UiTimerPriority priority, bool once) => new StillTimer(interval);
-    }
-
-    /// <summary>A timer that never ticks: nothing here waits on one.</summary>
-    private sealed class StillTimer(TimeSpan interval) : IUiTimer
-    {
-        public TimeSpan Interval { get; set; } = interval;
-        public bool IsRunning { get; private set; }
-        public void Start() => IsRunning = true;
-        public void Stop() => IsRunning = false;
-        public void Restart() => IsRunning = true;
-        public void Dispose() => IsRunning = false;
-    }
 
     /// <summary>A clock whose timers fire when the test says the time is up.</summary>
     private sealed class ManualTime : TimeProvider

@@ -8,15 +8,14 @@ using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using SkiaSharp;
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Tests.Fixtures;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using WinPdf = Windows.Data.Pdf;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -92,21 +91,22 @@ public class PdfCorpusDrawingTests
 
         const int index = 0;
         var drawn = await PdfSessions.DrawnAsync(session, index, budget.Token);
-        if (await PdfPagePainter.PaintedAsync(session, pages, index, ReviewWidth, budget.Token) is not { } painted) return null;
-        var ours = AvaloniaPlatform.ToWpf(painted);
+        using var painted = await PdfPagePainter.PaintedAsync(session, pages, index, ReviewWidth, budget.Token);
+        if (painted is null) return null;
+        using var ours = SkiaPictures.Of(painted);
 
-        var theirs = Windows(file, index, ReviewWidth);
+        using var theirs = Windows(file, index, ReviewWidth);
 
         var stem = Path.GetFileNameWithoutExtension(file);
         var oursName = $"{stem}-p{index + 1}-ours.png";
-        File.WriteAllBytes(Path.Combine(folder, oursName), WpfPainter.Png(ours));
+        File.WriteAllBytes(Path.Combine(folder, oursName), AvaloniaPainter.Png(painted));
 
         string theirsName = string.Empty;
         var score = double.NaN;
         if (theirs is not null)
         {
             theirsName = $"{stem}-p{index + 1}-windows.png";
-            File.WriteAllBytes(Path.Combine(folder, theirsName), WpfPainter.Png(theirs));
+            File.WriteAllBytes(Path.Combine(folder, theirsName), SkiaPictures.Png(theirs));
             score = Likeness(ours, theirs);
         }
 
@@ -114,7 +114,7 @@ public class PdfCorpusDrawingTests
     }
 
     /// <summary>Page <paramref name="index"/> drawn by Windows.Data.Pdf, <paramref name="width"/> pixels wide.</summary>
-    private static BitmapSource? Windows(string file, int index, int width)
+    private static SKBitmap? Windows(string file, int index, int width)
     {
         try
         {
@@ -134,15 +134,7 @@ public class PdfCorpusDrawingTests
                     reader.ReadBytes(bytes);
                 }
 
-                // A decoded frame stays tied to the decoder's thread; its pixels, copied out, belong to nobody.
-                var decoder = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-                var frame = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Pbgra32, null, 0);
-                var stride = frame.PixelWidth * 4;
-                var pixels = new byte[stride * frame.PixelHeight];
-                frame.CopyPixels(pixels, stride, 0);
-                var copy = BitmapSource.Create(frame.PixelWidth, frame.PixelHeight, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
-                copy.Freeze();
-                return copy;
+                return SkiaPictures.Decoded(bytes);
             }).GetAwaiter().GetResult();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -156,9 +148,9 @@ public class PdfCorpusDrawingTests
     /// How alike two drawings of a page are, 0..1: one less the mean difference of their greys, both brought to a common
     /// width. Coarse on purpose — it ranks, it does not judge.
     /// </summary>
-    private static double Likeness(BitmapSource a, BitmapSource b)
+    private static double Likeness(SKBitmap a, SKBitmap b)
     {
-        var height = (int)Math.Round(CompareWidth * (double)a.PixelHeight / a.PixelWidth);
+        var height = (int)Math.Round(CompareWidth * (double)a.Height / a.Width);
         var x = Grey(a, CompareWidth, height);
         var y = Grey(b, CompareWidth, height);
         double total = 0;
@@ -166,15 +158,16 @@ public class PdfCorpusDrawingTests
         return 1 - total / x.Length / 255;
     }
 
-    private static byte[] Grey(BitmapSource source, int width, int height)
+    /// <summary><paramref name="source"/> brought to <paramref name="width"/> by <paramref name="height"/>, a byte of grey to a pixel.</summary>
+    private static byte[] Grey(SKBitmap source, int width, int height)
     {
-        var scaled = new TransformedBitmap(source, new ScaleTransform((double)width / source.PixelWidth, (double)height / source.PixelHeight));
-        var grey = new FormatConvertedBitmap(scaled, PixelFormats.Gray8, null, 0);
-        var pixels = new byte[grey.PixelWidth * grey.PixelHeight];
-        grey.CopyPixels(pixels, grey.PixelWidth, 0);
-        if (pixels.Length == width * height) return pixels;
-        Array.Resize(ref pixels, width * height);
-        return pixels;
+        using var scaled = source.Resize(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul),
+                                         new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        var pixels = SkiaPictures.Bgra(scaled, width, height);
+        var grey = new byte[width * height];
+        for (var i = 0; i < grey.Length; i++)
+            grey[i] = (byte)Math.Round(0.114 * pixels[i * 4] + 0.587 * pixels[i * 4 + 1] + 0.299 * pixels[i * 4 + 2]);
+        return grey;
     }
 
     private static string Review(List<Row> rows, List<string> failures)

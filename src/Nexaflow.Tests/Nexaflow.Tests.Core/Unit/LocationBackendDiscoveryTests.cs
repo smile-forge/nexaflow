@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Location.Memory;
 using Nexaflow.Tests.Fixtures;

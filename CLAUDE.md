@@ -1,7 +1,7 @@
 # Nexaflow — Claude Context
 
-Nexaflow is a WPF shell replacement for Windows — file explorer, terminal, editors, viewers, project management and
-an AI assistant in one tabbed window. `.NET 10 / WPF / MVVM Community Toolkit`; solution `Nexaflow.slnx`, pinned x64.
+Nexaflow is a shell replacement for Windows — file explorer, terminal, editors, viewers, project management and
+an AI assistant in one tabbed window. `.NET 10 / Avalonia / MVVM Community Toolkit`; solution `Nexaflow.slnx`, pinned x64.
 
 This file is what every turn needs. Depth lives in the docs below — open one when the work enters its territory.
 
@@ -13,7 +13,7 @@ This file is what every turn needs. Depth lives in the docs below — open one w
 | a new feature or page kind | the `add-feature` skill · [docs/features.md](docs/features.md) |
 | colours, styles, themes | [docs/theming.md](docs/theming.md) |
 | anything under `external/` — **read first** | [docs/externals.md](docs/externals.md) |
-| menus, AutomationIds, `TextBox` in UIA, `RichTextBox` hit-testing | [docs/wpf-gotchas.md](docs/wpf-gotchas.md) |
+
 | strings, help pages, language packs | [docs/localization.md](docs/localization.md) |
 | a Mermaid diagram — adding one on the shared layout tree, or anything under `Markdown/Mermaid` | [docs/mermaid-diagrams.md](docs/mermaid-diagrams.md) · the `mermaid-diagram` skill |
 | an AI tool — a network run for a person or an assistant, not a provider: the picture tools, and adding one | [docs/ai-tools.md](docs/ai-tools.md) |
@@ -23,7 +23,7 @@ This file is what every turn needs. Depth lives in the docs below — open one w
 
 ```powershell
 & $nfi build Nexaflow.slnx
-dotnet run --project src/Nexaflow.Core/Nexaflow.Core.csproj
+dotnet run --project src/Nexaflow.Shell/Nexaflow.Shell.csproj
 ```
 
 Build with `nfi build` — a project or a solution; `--property Configuration=Release` is `-c Release` — not `dotnet build`.
@@ -35,7 +35,7 @@ Every session's builds then share the one set of MSBuild workers nfi's resident 
 `site/` is the published GitHub Pages site (smile-forge.github.io/nexaflow), written by
 `tools/site/Build-Site.ps1` from the help pages the app ships plus the newest `docs/product/v*.json`.
 `.github/workflows/pages.yml` only uploads it; nothing is built on the runner, because the figures are drawn by
-the app's own WPF renderer.
+the app's own renderer (Avalonia's text medium, headless).
 
 **Leave it alone.** Editing a help page, adding one, or changing the product tree does **not** mean regenerating
 `site/` — it is rebuilt when a release is cut, so the site matches the release somebody can actually download.
@@ -54,27 +54,27 @@ Two things follow from that, and both are already handled — do not re-solve th
 
 ```
 src/
-  Nexaflow.Core/                      the WPF app (NexaflowWpf.exe): shell chrome, main window, ribbon, AI input bar — views and view-models over Host
-  Nexaflow.Shell/                     the Avalonia app that replaces Core (Nexaflow.exe, what the installer ships): the same shell over Host (NexaWindow, ribbon, panes, AI bar, Options, Configure, setup wizard, pickers), themes as theme variants, its own lifetime; what Avalonia cannot answer sits behind Platform/
-  Nexaflow.Session/                   WPF-free shell session: workspaces + runtimes and which each window shows, config, FeatureManager, providers pool, first-run setup and settings edits, ribbons, inbox, logs, help
-  Nexaflow.Assistant/                 WPF-free assistant: each runtime's AIService, agent loop, tools, the AI bar's requests, spoken conversations — uses Session, which never references it
-  Nexaflow.Host/                      WPF-free composition root (ShellHost): wires Session + Assistant; a UI app fills its ShellPlatform
+  Nexaflow.Shell/                     the app (Nexaflow.exe, what the installer ships): the shell over Host (NexaWindow, ribbon, panes, AI bar, Options, Configure, setup wizard, pickers), themes as theme variants, its own lifetime; what Avalonia cannot answer sits behind Platform/
+  Nexaflow.Session/                   toolkit-free shell session: workspaces + runtimes and which each window shows, config, FeatureManager, providers pool, first-run setup and settings edits, ribbons, inbox, logs, help
+  Nexaflow.Assistant/                 toolkit-free assistant: each runtime's AIService, agent loop, tools, the AI bar's requests, spoken conversations — uses Session, which never references it
+  Nexaflow.Host/                      toolkit-free composition root (ShellHost): wires Session + Assistant; the app fills its ShellPlatform
   Nexaflow.Features/
-    Nexaflow.Features.Common/         ALL contracts (interfaces + small DTOs) — no FeatureManager, that's Core
+    Nexaflow.Features.Common/         ALL contracts (interfaces + small DTOs) — no FeatureManager, that's Session
     Nexaflow.Features.<Feature>/      one assembly per feature (~30)
       …Compressed.{Modern,SecureZip,SharpCompress}/   codec backends — reference IO.Common ONLY
-  Nexaflow.Interaction/               WPF-free input vocabulary: KeyModifiers, drag payloads, IDropTarget + IPasteTarget, the async clipboard — the window's DropRouter and ClipboardRouter do the rest; and the toolkit-free view-model helpers (collections, undo history, the shell's questions)
-  Nexaflow.Localization/              WPF-free words in the user's language: Str, and the size / duration / time formatters
-  Nexaflow.Visuals.Common/            shared WPF controls, converters, formatters — only what needs WPF; toolkit-free code goes in Interaction / IO.* / Media / Icons
-  Nexaflow.Markdown/                  WPF-free content pipeline: the syntax and layout trees, every language and builder, and the text engine (Engine/) that holds and decides everything a text surface shows and edits
-  Nexaflow.Visuals.Text/              the WPF text surface over that engine — NexaTextSurface paints and maps input; never hand-roll a RichTextBox
+  Nexaflow.Interaction/               toolkit-free input vocabulary: KeyModifiers, drag payloads, IDropTarget + IPasteTarget, the async clipboard — the window's DropRouter and ClipboardRouter do the rest; and the toolkit-free view-model helpers (collections, undo history, the shell's questions)
+  Nexaflow.Localization/              toolkit-free words in the user's language: Str, and the size / duration / time formatters
+  Nexaflow.Visuals.Avalonia.Common/   shared Avalonia controls, behaviours, converters, theming — only what needs Avalonia; toolkit-free code goes in Interaction / IO.* / Media / Icons
+  Nexaflow.Visuals.Avalonia.Icons/    the controls that draw icons, and every face the app ships (Fonts/)
+  Nexaflow.Markdown/                  toolkit-free content pipeline: the syntax and layout trees, every language and builder, and the text engine (Engine/) that holds and decides everything a text surface shows and edits
+  Nexaflow.Visuals.Avalonia.Text/     the text surface over that engine — NexaTextSurface paints and maps input; never hand-roll a text control
   Nexaflow.Terminal/                  the terminal engine, toolkit- and IO-free: the VT screen, its colours, and the display a terminal surface draws
   Nexaflow.Visuals.Avalonia.Terminal/ the Avalonia terminal surface (NexaTerminalSurface) over that display, handing what is typed to the page
-  Nexaflow.IO.Common/                 WPF-free IO leaves: encoding, glob, hashing, codec/archive contracts, VFS, file watching, the shell's file types, icons and cloud statuses
+  Nexaflow.IO.Common/                 toolkit-free IO leaves: encoding, glob, hashing, codec/archive contracts, VFS, file watching, the shell's file types, icons and cloud statuses
   Nexaflow.IO.Terminal/               PTY host, shells, a shell's life as a TerminalSession, and the console's toolkit-free logic
-  Nexaflow.Media/                     WPF-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and Windows' own sound and video stack — Audio (WASAPI speech; any sound file decoded, converted and played, Ogg Vorbis and Opus by NVorbis and Concentus), Video (MP4 written)
+  Nexaflow.Media/                     toolkit-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and Windows' own sound and video stack — Audio (WASAPI speech; any sound file decoded, converted and played, Ogg Vorbis and Opus by NVorbis and Concentus), Video (MP4 written)
   Nexaflow.Syntax/                    tree-sitter engine + StructuralEdit; grammars built from submodules (externals.md)
-  Nexaflow.Services.Initiatives/      WPF-free product tree + graph backend — never references WPF/Core/Features
+  Nexaflow.Services.Initiatives/      toolkit-free product tree + graph backend — never references a UI toolkit, the app or Features
   Nexaflow.Services.Initiatives.Cli/  nfi
   Nexaflow.Elevation/                 Elevation.Contracts (DTOs) + PrivilegeBridge (the elevated exe)
   Nexaflow.AiHost/                    the AI host: Contracts (pipe protocol) + Client (the app's side) + Catalog (the models it runs, and the planner that places them) + Provisioning (model files and their store) + the host exe — models Nexaflow runs itself
@@ -90,7 +90,7 @@ The feature inventory is deliberately not here — it is the product tree: `nfi 
 Find with `ask`, change with `graph edit`, prove with `test`. Each answer carries what the next step needs: the ids an
 edit takes, the errors an edit introduced and what uses what it changed, the tests that cover it. A check ends on one
 verdict, clean or not, that names what it covered, with anything wrong listed beneath it —
-`compile: no new errors in 2 file(s) — Nexaflow.Core (0.04s, all warm)`,
+`compile: no new errors in 2 file(s) — Nexaflow.Shell (0.04s, all warm)`,
 `0 node(s) - checked Nexaflow.Features.Json (41 C# file(s), 6 additional) by XamlAutomationIdAnalyzer`. That line is the
 build's answer and needs no build behind it; `not checked` lines are what it could not give, and `nothing was checked`
 is not a zero.
@@ -273,7 +273,7 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
 - **A change is not complete until you've asked who depends on it**: read the edit's `impact:` / `compile:` lines,
   then `nfi test <id>`. A package bump: `graph node external:<Name>` names every consuming project — a package two areas use
   is named by a grep of the feature you're in only once.
-- **After touching `Nexaflow.Core`, `.Session`, `.Assistant` or `.Host`, run their unit tests before committing**
+- **After touching `Nexaflow.Shell`, `.Session`, `.Assistant` or `.Host`, run their unit tests before committing**
   (`Tests.Core`, `--filter "FullyQualifiedName~Unit"` — [testing.md](docs/testing.md#fast-inner-loop)).
 - **Update the product tree as you build, not after merge** — concerns, snaplinks, descriptions. Snaplink edits on a
   branch land in `docs/product/pending/<branch>.json`; **commit it with the change**.
@@ -283,12 +283,12 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
 **Architecture** — the reference and dispatcher rules are enforced by `ArchitectureRulesTests` (in
 `Tests.Features.Architecture` and `Tests.Providers`); `FeatureTouchPointTests` names any missed add-a-feature step.
 
-- Features depend only on `Features.Common` and `Nexaflow.Visuals.*` — never Core, rarely each other. Providers depend
+- Features depend only on `Features.Common` and `Nexaflow.Visuals.*` — never the app, rarely each other. Providers depend
   only on `Providers.Common` and `Providers.OpenAICompatible` (the chat-completions wire format several backends
-  speak) — never Core, never each other. `Providers.Common` holds nothing of local models: a provider whose models run
+  speak) — never the app, never each other. `Providers.Common` holds nothing of local models: a provider whose models run
   on this machine also references `Providers.Local` (its catalog, what this machine cannot run) and the AI host SDK
   (`Nexaflow.AiHost.*` — the model files and their store, `AiHost.Provisioning`); a cloud provider references neither.
-- Core never instantiates feature views or view-models — all tab and viewlet creation goes through `FeatureManager`. A
+- The shell never instantiates feature views or view-models — all tab and viewlet creation goes through `FeatureManager`. A
   feature advertises a page with an `IPageRegistration` (`PageKind` + `CreatePage`, plus `static string
   StaticPageKind`), discovered by reflection.
 - Features reach the shell only through `IShellServices`: a feature's view-models, models and services **never touch the
@@ -329,7 +329,7 @@ to write: [Architecture.md → Ownership & Lifetime](docs/Architecture.md#owners
 
 | File | Why you'd touch it |
 |---|---|
-| `src/Nexaflow.Core/ViewModels/ShellViewModel.cs` | tab lifecycle, ribbon, AI routing — god object, be careful |
+| `src/Nexaflow.Shell/ViewModels/NexaWindowViewModel.cs` | a window's tabs, panes, ribbon, help pane and AI bar — the shell's busiest view-model, be careful |
 | `src/Nexaflow.Host/ShellHost.cs` | the session's composition root, and `ShellPlatform` — what the UI app must supply |
 | `src/Nexaflow.Session/Services/ShellServices.cs` | the `IShellServices` implementation |
 | `src/Nexaflow.Session/FeatureManager.cs` | the feature system; what a feature's constructor can be given is `FeatureInjectables` |
@@ -337,7 +337,7 @@ to write: [Architecture.md → Ownership & Lifetime](docs/Architecture.md#owners
 | `src/Nexaflow.Session/Services/WorkspaceManager.cs` | the saved workspace list: add / clone / rename / delete / persist — the live runtimes are `WorkspaceRuntimes` |
 | `src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Services/FileSystemFeatureRegistry.cs` | discovery for `IFileAction` / `IFolderAction` / `IFileCreateAction` / `IFolderViewlet` / `IThisPcItemProvider` — not `FeatureManager` |
 | `src/Nexaflow.Features/Nexaflow.Features.Common/*.cs` | contracts (`IPageRegistration`, `Page`, …) — changes here affect everything |
-| `src/Nexaflow.Core/Themes/Styles.xaml` | app-merged shared styles and brushes, referenced from any feature by `{StaticResource …}` |
+| `src/Nexaflow.Shell/Themes/Styles.axaml` · `Tokens.axaml` | the app's shared styles and palette tokens, reached from any feature's view by `{DynamicResource …}` |
 
 ## Style
 

@@ -12,7 +12,7 @@
   minutes, and the answer barely moves between one commit and the next. It is a review tool: run it when you
   are thinking about a subsystem's test quality, read the survivors, decide what to do.
 
-  Targets are the WPF-free leaves whose tests map cleanly onto them (tools/mutation/stryker-*.json).
+  Targets are the toolkit-free leaves whose tests map cleanly onto them (tools/mutation/stryker-*.json).
   Feature ViewModels are not mutated: most of their mutable surface is binding glue, their tests need a
   pumped UI context, and Stryker's project analysis already fails on several net10.0-windows feature
   projects. See docs/testing.md -> Mutation testing.
@@ -46,12 +46,9 @@
   Stryker resolves a config's relative paths against the CWD, and absolute ones do not care where it runs.
 
   CLEANING UP. Stryker rebuilds and re-runs per mutant, and it leaks: a sweep leaves dozens of MSBuild
-  node-reuse workers and test hosts behind. That is harmless for a WPF-free target, but the 'search' target
-  runs three UseWPF suites, and enough orphaned WPF hosts will exhaust the interactive session's desktop
-  heap. The symptom is nasty because it does not look like a resource problem: unrelated WPF tests start
-  failing with "Win32Exception: Not enough memory resources" out of HwndWrapper..ctor while the machine has
-  tens of GB free, and it does not clear until you sign out. This script therefore runs the cleanup itself
-  after every sweep. `-Cleanup` on its own does it without a run, for when a previous one was interrupted.
+  node-reuse workers and test hosts behind, holding memory and file handles long after it ends. This script
+  therefore runs the cleanup itself after every sweep. `-Cleanup` on its own does it without a run, for when
+  a previous one was interrupted.
 
   Stryker can also finish with "Failed to restore output assembly ... Mutated assembly is still in place"
   if a handle is held -- that leaves a MUTATED dll in the test project's bin. The script checks for it and
@@ -93,15 +90,15 @@ $RepoRoot = (Resolve-Path (Join-Path (Join-Path $PSScriptRoot '..') '..')).Path
 # absolute paths, which resolve the same wherever it is launched from.
 $Targets = [ordered]@{
     'io-common' = @{
-        Blurb = 'Nexaflow.IO.Common      via Tests.IO           - pure byte/text functions. WPF-free: safe to run locally.'
+        Blurb = 'Nexaflow.IO.Common      via Tests.IO           - pure byte/text functions. Toolkit-free: safe to run locally.'
         Tests = @('src/Nexaflow.Tests/Nexaflow.Tests.IO/Nexaflow.Tests.IO.csproj')
     }
     'initiatives' = @{
-        Blurb = 'Services.Initiatives    via Tests.Initiatives  - the product tree + the snaplink validator the installer gates on. WPF-free.'
+        Blurb = 'Services.Initiatives    via Tests.Initiatives  - the product tree + the snaplink validator the installer gates on. Toolkit-free.'
         Tests = @('src/Nexaflow.Tests/Nexaflow.Tests.Initiatives/Nexaflow.Tests.Initiatives.csproj')
     }
     'search' = @{
-        Blurb = 'Nexaflow.Search         via 3 Features suites  - query syntax + AQS. USES WPF SUITES: prefer a machine you are not using.'
+        Blurb = 'Nexaflow.Search         via 3 Features suites  - query syntax + AQS. The heaviest: prefer a machine you are not using.'
         Tests = @(
             'src/Nexaflow.Tests/Nexaflow.Tests.Features/Nexaflow.Tests.Features.csproj',
             'src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Nexaflow.Tests.Features.Viewers.csproj',
@@ -152,7 +149,7 @@ function Repair-MutatedOutput([string[]]$TestProjects) {
 
 if ($Cleanup) {
     Invoke-Cleanup ([datetime]::Today)
-    Write-Host 'done. If WPF tests are still failing with "Not enough memory resources", sign out and back in.' -ForegroundColor Yellow
+    Write-Host 'done.' -ForegroundColor Yellow
     exit 0
 }
 
@@ -175,12 +172,7 @@ try {
         $outDir  = Join-Path $RepoRoot "artifacts/mutation/$t"
         $tests   = @($Targets[$t].Tests | ForEach-Object { (Resolve-Path (Join-Path $RepoRoot $_)).Path })
 
-        if ($t -eq 'search') {
-            Write-Host ''
-            Write-Host 'NOTE: this target runs three UseWPF suites. Thousands of short-lived WPF hosts can exhaust' -ForegroundColor Yellow
-            Write-Host '      the desktop heap of the session you are sitting in. Cleanup runs afterwards, but if' -ForegroundColor Yellow
-            Write-Host '      unrelated WPF tests then fail with "Not enough memory resources", sign out.' -ForegroundColor Yellow
-        }
+
 
         $cores = if ($Concurrency -gt 0) { $Concurrency }
                  else { [Math]::Max(2, [int]([Environment]::ProcessorCount / 2)) }

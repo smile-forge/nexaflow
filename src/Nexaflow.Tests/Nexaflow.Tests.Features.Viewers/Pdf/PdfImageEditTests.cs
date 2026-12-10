@@ -1,5 +1,5 @@
 using System.IO;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.Images;
@@ -9,6 +9,7 @@ using Nexaflow.IO.Common.Locations;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Tests.Fixtures;
+using SkiaSharp;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Writer;
 
@@ -201,9 +202,8 @@ public class PdfImageEditTests
 
     private static (int Width, int Height) SizeOf(byte[] picture)
     {
-        using var stream = new MemoryStream(picture);
-        var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        return (frame.PixelWidth, frame.PixelHeight);
+        using var codec = SKCodec.Create(new MemoryStream(picture)) ?? throw new InvalidDataException("not a picture");
+        return (codec.Info.Width, codec.Info.Height);
     }
 
     private static string FirstImage(string extension) =>

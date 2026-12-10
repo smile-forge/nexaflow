@@ -1,9 +1,10 @@
 using System.Linq;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -19,7 +20,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 public class LineNumberMarginTests
 {
     [TestMethod]
-    public void EveryLineOnThePage_HasItsNumber_OnItsFirstRow() => UiThread.Run(() =>
+    public void EveryLineOnThePage_HasItsNumber_OnItsFirstRow() => VisualsSession.OnUi(() =>
     {
         var numbers = new LineNumberMargin();
         var paragraph = string.Join(' ', Enumerable.Range(0, 80).Select(word => $"word{word}"));
@@ -27,29 +28,29 @@ public class LineNumberMarginTests
         ContentMarginTests.Shown($"first\n{paragraph}\nthird", surface =>
         {
             var lines = surface.LinesShown();
-            var shift = surface.TranslatePoint(default, numbers).Y;
+            var shift = surface.TranslatePoint(default, numbers)!.Value.Y;
             var drawn = Glyphs(numbers);
 
-            Assert.AreEqual(lines.Count, drawn.Length, $"a number for every line, and none for a wrapped line's later rows: drew {VisualTreeHelper.GetDrawing(numbers)?.Children.Count ?? -1} item(s), {numbers.ActualWidth:0.#} wide");
+            Assert.AreEqual(lines.Count, drawn.Length, $"a number for every line, and none for a wrapped line's later rows: drew {numbers.OwnDrawing().Children.Count} item(s), {numbers.Bounds.Width:0.#} wide");
 
             for (var at = 0; at < lines.Count; at++)
             {
                 var (top, row) = (lines[at].Top + shift, lines[0].Height);
-                Assert.IsTrue(drawn[at].Bounds.Top >= top - 0.5 && drawn[at].Bounds.Bottom <= top + row + 0.5,
+                Assert.IsTrue(drawn[at].Box.Top >= top - 0.5 && drawn[at].Box.Bottom <= top + row + 0.5,
                               $"the number of line {lines[at].Number} is not on its first row");
             }
         }, surface => surface.LeadingMargins.Add(numbers));
     });
 
     [TestMethod]
-    public void TheColumn_IsAsWideAsTheDocumentsLastNumber_TwoDigitsAtTheLeast() => UiThread.Run(() =>
+    public void TheColumn_IsAsWideAsTheDocumentsLastNumber_TwoDigitsAtTheLeast() => VisualsSession.OnUi(() =>
     {
         double Wide(int lines)
         {
             var numbers = new LineNumberMargin();
             var width = 0.0;
 
-            ContentMarginTests.Shown(string.Join('\n', Enumerable.Range(1, lines)), _ => width = numbers.ActualWidth,
+            ContentMarginTests.Shown(string.Join('\n', Enumerable.Range(1, lines)), _ => width = numbers.Bounds.Width,
                                      surface => surface.LeadingMargins.Add(numbers));
             return width;
         }
@@ -60,14 +61,7 @@ public class LineNumberMarginTests
         Assert.IsTrue(ten000 > ninetyNine, "five-digit numbers stand in a two-digit column");
     });
 
-    /// <summary>What <paramref name="numbers"/> drew, top to bottom: one run of glyphs for each number.</summary>
-    private static GlyphRunDrawing[] Glyphs(LineNumberMargin numbers) =>
-        [.. (VisualTreeHelper.GetDrawing(numbers)?.Children ?? []).SelectMany(Runs).OrderBy(run => run.Bounds.Top)];
-
-    private static System.Collections.Generic.IEnumerable<GlyphRunDrawing> Runs(Drawing drawing) => drawing switch
-    {
-        GlyphRunDrawing run => [run],
-        DrawingGroup group => group.Children.SelectMany(Runs),
-        _ => [],
-    };
+    /// <summary>What <paramref name="numbers"/> drew, top to bottom: one run of glyphs for each number, with the box it stands in.</summary>
+    private static (GlyphRunDrawing Run, Rect Box)[] Glyphs(LineNumberMargin numbers) =>
+        [.. numbers.OwnDrawing().GlyphRuns().OrderBy(run => run.Box.Top)];
 }

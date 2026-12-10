@@ -14,8 +14,8 @@ namespace Nexaflow.Tests.Features.UI;
 /// launch by exercising every frame control in a single pass with <b>soft</b> checks, so one missing
 /// or broken control doesn't abort coverage of the rest.
 /// <para>
-/// The chrome lives in <c>Nexaflow.Core</c>, but this journey drives the <i>running</i> app via FlaUI
-/// (by AutomationId), so it needs no Core project reference and belongs alongside the other
+/// The chrome lives in <c>Nexaflow.Shell</c>, but this journey drives the <i>running</i> app via FlaUI
+/// (by AutomationId), so it needs no reference to the app and belongs alongside the other
 /// FlaUI journeys in Tests.Features.
 /// </para>
 /// <para>

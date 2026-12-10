@@ -1,5 +1,6 @@
 using System.Reflection;
-using System.Windows.Threading;
+
+using Avalonia.Threading;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Console;
 using Nexaflow.Features.Wsl;
@@ -30,7 +31,7 @@ public sealed class ConsoleAgentModelTests
     [ClassCleanup]
     public static Task Stop() => OwnedModelHarness.StopAsync();
 
-    /// <summary>A shell with a UI thread of its own, which is all the terminal asks of one here.</summary>
+    /// <summary>A shell on the suite's UI thread, which is all the terminal asks of one here.</summary>
     public class UiThreadShell : DispatchProxy
     {
         public Dispatcher Ui { get; set; } = null!;
@@ -42,7 +43,7 @@ public sealed class ConsoleAgentModelTests
         {
             if (method!.Name == nameof(IShellServices.RunOnUiAsync))
             {
-                if (args![0] is Action action) return Ui.InvokeAsync(action).Task;
+                if (args![0] is Action action) return Ui.InvokeAsync(action).GetTask();
                 var asked = (Delegate)args[0]!;
                 return Ui.CheckAccess() ? asked.DynamicInvoke() : Ui.Invoke(() => asked.DynamicInvoke());
             }
@@ -103,26 +104,16 @@ public sealed class ConsoleAgentModelTests
         }
     }
 
-    /// <summary>Opens the page <paramref name="registration"/> makes on <paramref name="folder"/>, on a UI thread of its own, and asks the
+    /// <summary>Opens the page <paramref name="registration"/> makes on <paramref name="folder"/>, on the suite's UI thread, and asks the
     /// assistant there for the code.</summary>
     private static async Task AsksAsync(RecordingModel model, Func<IShellServices, IAIService, IPageRegistration> registration,
                                         string folder, string? first)
     {
-        var running = new TaskCompletionSource<Dispatcher>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread  = new Thread(() =>
-        {
-            running.SetResult(Dispatcher.CurrentDispatcher);
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        var ui    = await running.Task;
+        var ui    = Dispatcher.UIThread;
         var shell = DispatchProxy.Create<IShellServices, UiThreadShell>();
         ((UiThreadShell)(object)shell).Ui = ui;
 
-        // Made and run on that thread, as the app's are: the service's shell services take the dispatcher they are made on.
+        // Made and run on that thread, as the app's are: the service's shell services take the thread they are made on.
         var service = ui.Invoke(() => OwnedModelHarness.Service(model));
         IPageViewModel page = null!;
         try
@@ -140,9 +131,9 @@ public sealed class ConsoleAgentModelTests
 
             var approver = new Approver();
             using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            var response = await (await ui.InvokeAsync(() => service.RunAgentAsync(
+            var response = await ui.InvokeAsync(() => service.RunAgentAsync(
                                page, "Print facts.txt in this folder and tell me the code on its first line.",
-                               true, approver, patience.Token))).WaitAsync(patience.Token);
+                               true, approver, patience.Token)).WaitAsync(patience.Token);
 
             Assert.IsTrue(approver.Batches.Any(batch => batch.Contains("run_command")), "it was asked to approve the command\n" + model.Transcript);
             StringAssert.Contains(response?.Text ?? "", Code, "the first of 80 lines came back\n" + model.Transcript);
@@ -150,7 +141,6 @@ public sealed class ConsoleAgentModelTests
         finally
         {
             ui.Invoke(() => (page as IDisposable)?.Dispose());
-            ui.InvokeShutdown();
         }
     }
 

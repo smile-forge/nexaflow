@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.TreeView;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Markdown.Mermaid;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.TreeView;
 
@@ -119,13 +120,18 @@ public class TreeViewBuilderTests : MermaidBuilderContract
     {
         var brushes = Pieces(Lay("treeView-beta\nsrc/ icon(material-icon-theme:aurelia)\na.vfl icon(material-icon-theme:vfl)"), TreeViewPiece.Icon)
             .SelectMany(icon => icon.Marks.ToArray().OfType<GeometryMark>())
-            .Select(mark => (mark.Fill as WpfInk)?.Brush)
-            .OfType<GradientBrush>()
+            .Select(mark => (mark.Fill as AvaloniaInk)?.Brush)
+            .OfType<IGradientBrush>()
             .ToList();
 
-        Assert.IsTrue(brushes.OfType<LinearGradientBrush>().Any(), "aurelia is graded along lines");
-        Assert.IsTrue(brushes.OfType<RadialGradientBrush>().Any(), "vfl is graded out from a point");
-        Assert.IsTrue(brushes.All(brush => brush.MappingMode == BrushMappingMode.Absolute), "in the outline's own coordinates, not its box");
+            Assert.IsTrue(brushes.OfType<ILinearGradientBrush>().Any(), "aurelia is graded along lines");
+            Assert.IsTrue(brushes.OfType<IRadialGradientBrush>().Any(), "vfl is graded out from a point");
+            Assert.IsTrue(brushes.All(brush => brush switch
+                          {
+                              ILinearGradientBrush along => along.StartPoint.Unit == RelativeUnit.Absolute && along.EndPoint.Unit == RelativeUnit.Absolute,
+                              IRadialGradientBrush round => round.Center.Unit == RelativeUnit.Absolute,
+                              _ => false,
+                          }), "in the outline's own coordinates, not its box");
     });
 
     [TestMethod]

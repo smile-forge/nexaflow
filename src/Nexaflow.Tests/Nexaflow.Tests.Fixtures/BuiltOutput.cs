@@ -22,23 +22,8 @@ public static class BuiltOutput
 
     private static readonly Lazy<string> RootLazy = new(LocateRoot);
 
-    /// <summary>
-    /// The environment variable naming the shell a journey drives: unset or <c>Core</c> for the WPF app, <c>Shell</c> for the
-    /// Avalonia one. Both keep the journeys' contract — the same switches, ids and window — so the same journeys drive either.
-    /// A <c>NEXAFLOW_TEST_</c> variable, so the Windows Sandbox tool carries it in and copies the build it names.
-    /// </summary>
-    public const string JourneyAppVariable = "NEXAFLOW_TEST_JOURNEY_APP";
-
-    /// <summary>
-    /// The app a journey drives, as <see cref="JourneyAppVariable"/> names it: <c>NexaflowWpf.exe</c> under
-    /// <c>src/Nexaflow.Core/bin</c>, or <c>Nexaflow.exe</c> — the app the installer ships — under <c>src/Nexaflow.Shell/bin</c>.
-    /// </summary>
-    public static string App => Environment.GetEnvironmentVariable(JourneyAppVariable) switch
-    {
-        null or "" or "Core" => Find("Nexaflow.Core", "NexaflowWpf.exe"),
-        "Shell"              => Find("Nexaflow.Shell", "Nexaflow.exe"),
-        var other            => throw new InvalidOperationException($"{JourneyAppVariable} is '{other}', which names no app: Core or Shell."),
-    };
+    /// <summary>The app a journey drives: <c>Nexaflow.exe</c>, the app the installer ships, under <c>src/Nexaflow.Shell/bin</c>.</summary>
+    public static string App => Find("Nexaflow.Shell", "Nexaflow.exe");
 
     /// <summary>The UI journey suite's runner, under <c>src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/bin</c>.</summary>
     public static string JourneyRunner =>
