@@ -239,10 +239,9 @@ node:markdown-dragdrop
 node:markdown-find
 node:markdown-heading-scroll
 node:markdown-links
-node:markdown-open-action
-node:markdown-package
+
 node:markdown-paste
-node:markdown-place-links
+
 node:markdown-save-as
 node:markdown-scroll-anchor
 node:messages-workspace-tag
@@ -315,12 +314,6 @@ node:ribbon-icon-picker
 node:ribbon-layout-sync
 node:ribbon-pin-group
 node:ribbon-quickedit-group
-node:rtf-file-reading
-node:rtf-find
-node:rtf-load-gate
-node:rtf-open-actions
-node:rtf-reload
-node:rtf-text-extractor
 node:run-in-sandbox
 node:sandstone
 node:scratchpad-config

@@ -122,6 +122,7 @@ using Nexaflow.Markdown.EventModeling.Stages;
 using Nexaflow.Markdown.Engine.EventModeling;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Layout.Pdf;
+using Nexaflow.Markdown.Engine.Rtf;
 
 namespace Nexaflow.Markdown.Engine.Languages;
 
@@ -172,7 +173,8 @@ internal static class Shipped
     /// RTF: a document written as formatting rather than marks — what Outlook keeps a message's body in, and what a word
     /// processor saves as rich text. Read into the same paragraphs, tables, links and pictures a document is
     /// (<see cref="RtfParser"/>) and drawn by the same builder, with the fonts, sizes, colours, indents and alignment it spells
-    /// out. Only read: nobody writes RTF by hand, so it is never written in here, and a reader reads it as what it draws.
+    /// out. Written in as it is drawn rather than as its source: what is typed is words among formatting nobody writes by hand
+    /// (<see cref="RtfEdits"/>), spelled as RTF spells them (<see cref="RtfSpelling"/>), and a reader reads it as what it draws.
     /// </summary>
     public static readonly ContentLanguage Rtf = new(
         Reads: static word => RtfParser.Language.Equals(word?.Trim(), StringComparison.OrdinalIgnoreCase),
@@ -190,7 +192,9 @@ internal static class Shipped
 
             // Laid by the markdown builder, whose blocks say the room between them — at a seam between two units as anywhere.
             Seam = MarkdownGaps.Between,
-            Editing = new ReadAsDrawn(),
+            Writable = true,
+            Editing = RtfEdits.Instance,
+            Transpile = Transpiles.By<RtfSpelling>(),
         };
 
     /// <summary>

@@ -2,7 +2,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 
-using Nexaflow.Features.Markdown.Model;
+using Nexaflow.Features.Writing.Markdown;
+using Nexaflow.Features.Writing.Model;
+using Nexaflow.IO.Documents.Writing;
 using Nexaflow.IO.Common;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
@@ -70,7 +72,7 @@ public class MarkdownModelTests
     [CoversNode("markdown-package")]
     public async Task AFileThatIsNotThere_IsANewDocument_ReadAsNothing()
     {
-        var file = new MarkdownFile(VirtualFileSystem.Instance, Path.Combine(_folder, "new.md"));
+        using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), Path.Combine(_folder, "new.md"));
 
         Assert.IsNull(await file.ReadAsync());
         Assert.AreEqual(_folder, file.Folder, "what it will show is read beside where it will be saved");
@@ -87,7 +89,7 @@ public class MarkdownModelTests
             using (var entry = zip.CreateEntry("attachments/cat.png").Open()) entry.Write([1, 2, 3]);
         }
 
-        var file = new MarkdownFile(VirtualFileSystem.Instance, package);
+        var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), package);
         var text = await file.ReadAsync();
 
         Assert.IsNotNull(text);
@@ -96,7 +98,7 @@ public class MarkdownModelTests
         Assert.IsTrue(File.Exists(Path.Combine(file.Folder!, "attachments", "cat.png")));
 
         var unpacked = file.Folder!;
-        file.Release();
+        file.Dispose();
         Assert.IsFalse(Directory.Exists(unpacked), "the working folder goes with the document");
     }
 
@@ -110,7 +112,7 @@ public class MarkdownModelTests
         File.WriteAllBytes(Path.Combine(source, "pics", "cat.png"), [1, 2, 3]);
         const string Markdown = "![cat](pics/cat.png)\n\n![dog](pics/dog.png)\n";
 
-        var file = new MarkdownFile(VirtualFileSystem.Instance, Path.Combine(source, "pets.md"));
+        using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), Path.Combine(source, "pets.md"));
         var lost = await file.WriteAsAsync(Markdown, Path.Combine(target, "pets.md"));
 
         Assert.AreEqual(1, lost.Count, "only the one not there is missing");
@@ -119,6 +121,64 @@ public class MarkdownModelTests
         Assert.AreEqual(Markdown, File.ReadAllText(Path.Combine(target, "pets.md")));
         Assert.AreEqual(Path.Combine(target, "pets.md"), file.Path, "the document is that file from now on");
         Assert.AreEqual(target, file.Folder, "and shows the pictures beside it");
+    }
+
+    [TestMethod]
+    [CoversNode("markdown-package")]
+    public async Task AFileEndedWithReturns_IsReadAsLineFeeds_AndWrittenBackAsItWas()
+    {
+        var path = Path.Combine(_folder, "notes.md");
+        File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("# Notes\r\n\r\nOne line.\r\n")]);
+
+        using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), path);
+        var text = await file.ReadAsync();
+        Assert.AreEqual("# Notes\n\nOne line.\n", text, "Markdown reads a line's end as a line feed");
+
+        await file.WriteAsync(text + "Two lines.\n");
+        var written = File.ReadAllBytes(path);
+        CollectionAssert.AreEqual(new byte[] { 0xEF, 0xBB, 0xBF }, written[..3], "the mark it opened with is kept");
+        Assert.AreEqual("# Notes\r\n\r\nOne line.\r\nTwo lines.\r\n", System.Text.Encoding.UTF8.GetString(written[3..]), "its lines end as the file ended them");
+    }
+
+    [TestMethod]
+    [CoversNode("markdown-package")]
+    public async Task Held_NoOtherProgramWritesTheFile_UntilItIsLetGo_AndASaveStillDoes()
+    {
+        var path = Path.Combine(_folder, "held.md");
+        File.WriteAllText(path, "# Held\n");
+
+        using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), path);
+        await file.ReadAsync();
+
+        Assert.AreEqual(ContentFileHold.Held, file.Hold());
+        Assert.ThrowsExactly<IOException>(() => File.WriteAllText(path, "another program"), "held, nothing else writes it");
+
+        await file.WriteAsync("# Held\n\nSaved.\n");
+        Assert.AreEqual("# Held\n\nSaved.\n", File.ReadAllText(path), "the page's own save is put in its place");
+        Assert.IsTrue(file.IsHeld, "and holds it again");
+        Assert.IsFalse(file.MayHaveChanged, "what it wrote is no change to hear of");
+
+        file.LetGo();
+        File.WriteAllText(path, "another program");
+        Assert.IsTrue(file.MayHaveChanged);
+    }
+
+    [TestMethod]
+    [CoversNode("markdown-package")]
+    public async Task AFileChangedSinceItWasRead_IsNotHeld_UntilItIsReadAgain()
+    {
+        var path = Path.Combine(_folder, "changed.md");
+        File.WriteAllText(path, "# First\n");
+
+        using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), path);
+        await file.ReadAsync();
+        File.WriteAllText(path, "# Changed elsewhere, and longer\n");
+
+        Assert.AreEqual(ContentFileHold.Changed, file.Hold(), "what would be saved over is not what was read");
+        Assert.IsFalse(file.IsHeld);
+
+        await file.ReadAsync();
+        Assert.AreEqual(ContentFileHold.Held, file.Hold());
     }
 
     // ── A link into a document at a place ─────────────────────────────────
@@ -142,7 +202,7 @@ public class MarkdownModelTests
     // ── The headings, as the assistant reads them ─────────────────────────
 
     [TestMethod]
-    [CoversNode("markdown-ai-context")]
+    [CoversNode("writing-ai-context")]
     public void TheHeadings_AreIndentedByWhatHoldsThem_AndCutShortPastTheMost()
     {
         Assert.AreEqual("Pets\n  Cats\n    Kittens\n  Dogs", DocumentHeadings.Indented("# Pets\n\n## Cats\n\n### Kittens\n\n## Dogs\n"));

@@ -76,5 +76,7 @@ public static class DragPayloadReading
 
     public static string? Html(this IDragPayload payload) => payload.Read(DragKinds.Html) as string;
 
+    public static string? Rtf(this IDragPayload payload) => payload.Read(DragKinds.Rtf) as string;
+
     public static byte[]? Image(this IDragPayload payload) => payload.Read(DragKinds.Image) as byte[];
 }

@@ -240,7 +240,7 @@ internal static class Site
             """);
 
         foreach (var (file, alt) in Proof)
-            body.Append($"<img src=\"help/_img/Nexaflow.Features.Markdown/images/markdown/{file}\" alt=\"{Encode(alt)}\" loading=\"lazy\">");
+            body.Append($"<img src=\"help/_img/Nexaflow.Features.Writing/images/markdown/{file}\" alt=\"{Encode(alt)}\" loading=\"lazy\">");
 
         body.Append($"""
               </div>

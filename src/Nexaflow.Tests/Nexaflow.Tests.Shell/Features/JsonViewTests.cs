@@ -64,11 +64,13 @@ public class JsonViewTests
         return path;
     }
 
+    /// <summary>Shell services whose UI thread is the headless one the view is on, as the app's own: a streamed read takes its batches
+    /// in there, never on the thread the read finished on.</summary>
     private static IShellServices Shell()
     {
         var shell = Substitute.For<IShellServices>();
-        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-        shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
+        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Action>()).GetTask());
+        shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Func<Task<bool>>>()));
         return shell;
     }
 

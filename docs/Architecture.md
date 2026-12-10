@@ -983,8 +983,8 @@ ShellServices:
 User selects file in file browser → clicks action button
   → FileActionViewModel awaits action.PerformActionAsync(path)
   → e.g. ShowMarkdownAction.PerformActionAsync(path)
-      _shellServices.OpenTab("Markdown", { "path": filePath })
-  → ShellServices → MarkdownTabRegistration.CreatePageDefinition(params) → tab opens
+      _shellServices.OpenTab("Writing", { "path": filePath, "format": "markdown" })
+  → ShellServices → WritingTabRegistration.CreatePageDefinition(params) → tab opens
 ```
 
 ### Ribbon persistence cycle

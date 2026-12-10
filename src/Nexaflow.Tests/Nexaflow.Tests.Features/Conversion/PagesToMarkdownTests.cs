@@ -181,7 +181,7 @@ public partial class PagesToMarkdownTests
         var caller = new Page();
         var shell = Shell(caller);
         Dictionary<string, string>? opened = null;
-        shell.When(s => s.OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>(), caller, true))
+        shell.When(s => s.OpenTab("Writing", Arg.Any<Dictionary<string, string>?>(), caller, true))
              .Do(call => opened = call.Arg<Dictionary<string, string>?>());
         var held = Substitute.For<IDisposable>();
 
@@ -214,7 +214,7 @@ public partial class PagesToMarkdownTests
 
         await job.RunAsync(new Row(), CancellationToken.None);
 
-        shell.Received(1).OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>());
+        shell.Received(1).OpenTab("Writing", Arg.Any<Dictionary<string, string>?>());
     }
 
     [TestMethod]
@@ -266,7 +266,7 @@ public partial class PagesToMarkdownTests
         var caller = new Page();
         var shell = Shell(caller);
         var drafts = new List<string>();
-        shell.When(s => s.OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>(), caller, true))
+        shell.When(s => s.OpenTab("Writing", Arg.Any<Dictionary<string, string>?>(), caller, true))
              .Do(call => { lock (drafts) drafts.Add(File.ReadAllText(call.Arg<Dictionary<string, string>?>()!["path"])); });
         bool holding = true;
         var begun = new List<int>();

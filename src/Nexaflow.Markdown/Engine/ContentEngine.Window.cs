@@ -603,6 +603,15 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>
+    /// Everything the content read to, as one tree: for a long document shown a stretch at a time, all of it, read to its end first;
+    /// for content read whole, the one unit it is, as it was worked over.
+    /// </summary>
+    internal ContentNode Reading =>
+        _window is { } window ? Everything(window)
+        : _shown is { Listed.Count: > 0 } shown && shown.Staged.TryGetValue(shown.Listed[0].Unit.Tree, out var staged) ? staged.Tree
+        : NothingRead.Node;
+
+    /// <summary>
     /// What the content reads as where that is what it draws (<see cref="ReadsAsDrawn"/>), read from what it read to — for a long
     /// document shown a stretch at a time, all of it, read to its end first, so a search or a copy reaches every word rather than
     /// what the reader has scrolled past.
@@ -613,8 +622,7 @@ public sealed partial class ContentEngine
         {
             if (_window is { } window) return window.Words ??= DrawnText.Of(Everything(window));
 
-            // Content read whole is one unit, as it was worked over.
-            var tree = _shown is { Listed.Count: > 0 } shown && shown.Staged.TryGetValue(shown.Listed[0].Unit.Tree, out var staged) ? staged.Tree : NothingRead.Node;
+            var tree = this.Reading;
             if (!ReferenceEquals(_wordsOf, tree)) (_words, _wordsOf) = (DrawnText.Of(tree), tree);
 
             return _words!;

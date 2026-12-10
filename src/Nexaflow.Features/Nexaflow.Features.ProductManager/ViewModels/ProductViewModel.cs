@@ -545,7 +545,7 @@ public partial class ProductViewModel : ObservableObject, IPageViewModel, IDispo
         else
         {
             if (link.TitlePath is { Count: > 0 } tp) p["heading"] = string.Join(">", tp);
-            _shell.OpenTab("Markdown", p);
+            _shell.OpenTab("Writing", p);
         }
     }
 

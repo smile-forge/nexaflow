@@ -160,7 +160,6 @@ ai:product-ai-act-read-graph
 ai:projects-ai-act-list-projects
 ai:projects-ai-act-read-backlog-item
 ai:projects-ai-act-read-project
-ai:rtf-read-text
 ai:scratchpad-ai-act-scratchpad-add-note
 ai:scratchpad-ai-act-scratchpad-list-notes
 ai:scratchpad-ai-act-scratchpad-read-notes
@@ -217,3 +216,8 @@ ai:win-registry-ai-act-registry-set-value
 ai:win-search-ai-act-search
 ai:windowsapps-ai-act-get-application-details
 ai:windowsapps-ai-act-list-installed-applications
+ai:writing-ai-copy-visible-text
+ai:writing-ai-edit-units
+ai:writing-ai-find-text
+ai:writing-ai-read-units
+ai:writing-ai-replace-in-range

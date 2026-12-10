@@ -12,7 +12,7 @@ for the ability to switch.
 |---|---|
 | **Source** | `src/<project>/Localization/<code>/…` — per project, beside the code it describes. A feature needs nothing from anyone else to ship its words. |
 | **Build** | `src/Nexaflow.Languages/Nexaflow.Language.<code>/` — a three-line project importing `LanguagePack.targets`, which embeds every `Localization/<code>/` file under `src/*/` and `src/*/*/` (test projects excepted). |
-| **Names** | Each file is embedded as `<ProjectFolder>/<path under Localization/<code>/>`, forward-slashed: `Nexaflow.Shell/strings.json`, `Nexaflow.Features.Markdown/help/images/markdown/qr-codes.png`. |
+| **Names** | Each file is embedded as `<ProjectFolder>/<path under Localization/<code>/>`, forward-slashed: `Nexaflow.Shell/strings.json`, `Nexaflow.Features.Writing/help/images/markdown/qr-codes.png`. |
 | **Ship** | `LanguagePacks.Deploy.targets` (imported by the app and Tests.Core) builds every pack and copies it to `$(OutDir)Languages\`. The installer's harvest ships the folder, and a guard fails the installer build when a pack is missing. |
 | **Run** | `LanguageManager` (Session, one per session: `ShellHost` makes it and points `Str` at it) lists packs by file name, loads the active pack and English — only those, and only on first use — and serves every resource along the chain *active → English*. |
 
@@ -41,8 +41,8 @@ page.Title = Str.Format("Help.Tab.TitleFormat", title);
 
 - **Where they live.** `Localization/<code>/strings.json` at a project's root: one flat object, key → text.
   Comments and trailing commas are allowed.
-- **Keys** are `<Area>.<Surface>.<Element>`. The area is the owning project's short name — `Markdown` for
-  `Nexaflow.Features.Markdown` — and the shell's projects own `Shell` and `Help`. Every project's table merges into one, so the
+- **Keys** are `<Area>.<Surface>.<Element>`. The area is the owning project's short name — `Writing` for
+  `Nexaflow.Features.Writing` — and the shell's projects own `Shell` and `Help`. Every project's table merges into one, so the
   area is what keeps them apart.
 - **One thing, one key.** Text that several features show for the same thing lives in the shared project they all
   reference, not once per feature — a runtime two features declare is described by one key there, so the two

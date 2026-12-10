@@ -25,4 +25,10 @@ public sealed record ContentCopy(string Markdown, ExportDocument? Shown = null, 
 {
     /// <summary>Whether it is a block of columns, a line of it a line — said so, for a paste to put it back as one.</summary>
     public bool Column { get; init; }
+
+    /// <summary>
+    /// The words a reader sees, where the engine has them exactly as they were picked out — content that reads as it draws — rather
+    /// than spelled again from <see cref="Shown"/>, which writes the blocks the stretch reaches whole. Null where they are spelled.
+    /// </summary>
+    public string? Words { get; init; }
 }

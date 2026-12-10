@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using System.IO;
+using FlaUI.Core.Input;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.UIJourneys.Infrastructure;
+
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
+
+/// <summary>
+/// The Writing page's file, end to end. A draft — a document made for the reader, open being edited and holding nothing, as a
+/// summary is — is written in, then changed on disk by another program: what the reader wrote stays, the banner offers the file as
+/// it now is, and Reload asks before losing what they wrote. Then a text file opened As Writing opens read-only, and Edit starts and
+/// stops editing it.
+/// </summary>
+[TestClass]
+[CoversNode("writing")]
+public class WritingJourneyTests : UiJourneyTestBase
+{
+    private string? _folder;
+
+    /// <summary>The run's own folder, holding the draft the page is launched on and the text file opened As Writing.</summary>
+    private string Folder => _folder ??= TestTemp.CreateSubdirectory("nexaflow-writing-").FullName;
+
+    private string Draft => Path.Combine(Folder, "draft.md");
+
+    protected override string? LaunchTabKind => "Writing";
+
+    protected override IReadOnlyDictionary<string, string> LaunchTabParams
+    {
+        get
+        {
+            File.WriteAllText(Draft, "# Draft\n\nWritten before.\n");
+            File.WriteAllText(Path.Combine(Folder, "notes.txt"), "Notes kept as plain text.\nA second line.\n");
+            return new Dictionary<string, string>
+            {
+                ["path"]   = Draft,
+                ["format"] = "markdown",
+                ["draft"]  = Folder,
+            };
+        }
+    }
+
+    [TestMethod]
+    [CoversNode("writing-changed-banner")]
+    [CoversNode("writing-edit-toggle")]
+    [JourneyCovers("node:writing-file-watch")]
+    [JourneyCovers("node:writing-as-writing")]
+    [JourneyCovers("node:writing-editing")]
+    public void A_draft_changed_on_disk_is_offered_to_reload_and_a_text_file_opened_as_writing_is_edited_on_request()
+    {
+        Assert.IsNotNull(WaitForId("WritingView", 15), "The Writing tab did not open on the draft it was launched with.");
+
+        Check("Written in, the draft holds what the reader wrote", () =>
+        {
+            var editor = WaitForId("Writing_Editor", 5);
+            if (editor is null) return false;
+            editor.Click();
+            Keyboard.Type("More words.");
+            Wait.UntilInputIsProcessed();
+            return true;
+        });
+
+        File.WriteAllText(Draft, "# Draft\n\nWritten elsewhere.\n");
+
+        CheckPresent("The banner offers the file as it now is", "Writing_Reload", 15);
+        CheckInvoke("Reload", "Writing_Reload");
+        Check("Reloading asks before losing what was written", () => PressInDialog("Chrome_ConfirmOk"));
+        Check("The file read again, the banner goes", () => WaitForFs(() => WaitForId("Writing_Reload", 1) is null, 5));
+
+        var page = OpenFileVia(Folder, "notes.txt", "AsWritingAction", "WritingView");
+        Check("A text file opened As Writing opens on a Writing page", () => page is not null);
+        CheckInvoke("Edit starts editing it", "Writing_Edit");
+        CheckInvoke("Edit again stops, nothing written to ask about", "Writing_Edit");
+
+        AssertJourney();
+    }
+}

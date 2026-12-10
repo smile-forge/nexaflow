@@ -341,6 +341,9 @@ public sealed class ContentView
     /// <summary>The first place in the source with somewhere to stand at or below the view's top.</summary>
     public int ShownFrom => _engine.ShownFrom;
 
+    /// <summary>Where what the page shows ends, <paramref name="height"/> tall (<see cref="ContentEngine.ShownUntil"/>).</summary>
+    public int ShownUntil(double height) => _engine.ShownUntil(height);
+
     /// <summary>Moves the view so <paramref name="offset"/> stands at its top — or the stretch to bring onto the screen of whatever holds content shown whole.</summary>
     public LayoutRect? StandFrom(int offset) => _engine.StandFrom(offset);
 

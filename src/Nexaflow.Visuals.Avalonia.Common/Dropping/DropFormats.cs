@@ -12,6 +12,9 @@ internal static class DropFormats
     /// <summary>The clipboard's HTML: UTF-8, ended by a NUL.</summary>
     public static readonly DataFormat<byte[]> Html = DataFormat.CreateBytesPlatformFormat("HTML Format");
 
+    /// <summary>The clipboard's rich text: RTF, which is ASCII whatever it spells, ended by a NUL.</summary>
+    public static readonly DataFormat<byte[]> Rtf = DataFormat.CreateBytesPlatformFormat("Rich Text Format");
+
     /// <summary>A picture as the source encoded it, transparency and all, where it offers one.</summary>
     public static readonly DataFormat<byte[]> Png = DataFormat.CreateBytesPlatformFormat("PNG");
 
@@ -52,6 +55,9 @@ internal static class DropFormats
                     break;
                 case DragKinds.Html:
                     formats.Add(Html);
+                    break;
+                case DragKinds.Rtf:
+                    formats.Add(Rtf);
                     break;
                 case DragKinds.Image:
                     formats.UnionWith([Png, DataFormat.Bitmap]);

@@ -121,7 +121,8 @@ public class RegistryViewTests
         var tree = Named<NexaTree>(view, "Registry_KeyTree");
 
         Assert.IsNotNull(vm.SelectedNode);
-        Assert.AreEqual(KeyPath, vm.SelectedNode!.FullPath);
+        // A key's path in the registry's own casing, which is not always the one typed: a Windows image may name it SOFTWARE.
+        Assert.AreEqual(KeyPath, vm.SelectedNode!.FullPath, ignoreCase: true);
         Assert.AreSame(vm.SelectedNode, tree.SelectedNode, "the tree marks the key the page is on");
         CollectionAssert.IsSubsetOf(new[] { "Alpha", "Beta", "Lines" }, vm.Values.Select(v => v.RawName).ToArray());
 
@@ -129,7 +130,7 @@ public class RegistryViewTests
         var child = vm.SelectedNode.Children.Single(c => c.Name == "Child");
         tree.SelectedItem = tree.Rows!.RowOf(child);   // as a click on its row picks it
         Settle(window);
-        Assert.AreEqual($@"{KeyPath}\Child", vm.CurrentKeyPath);
+        Assert.AreEqual($@"{KeyPath}\Child", vm.CurrentKeyPath, ignoreCase: true);
         window.Close();
     });
 

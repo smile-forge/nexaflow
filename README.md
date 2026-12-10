@@ -38,8 +38,8 @@ A live Markdown editor with LaTeX, native Mermaid diagrams, QR codes, barcodes, 
 Photos are edited without touching the file until you save, and **Artist** turns that into a proper paint program: layers, masks, brushes, and Photoshop files that open and save with their layers intact. With a capable graphics card AI Model enhanced editing lets you work with images like a pro.
 
 <p align="center">
-  <img src="src/Nexaflow.Features/Nexaflow.Features.Markdown/Localization/en/help/images/markdown/music-abc.png" width="56%" alt="A reel engraved from ABC notation, with beaming, repeats and a lyric line">
-  <img src="src/Nexaflow.Features/Nexaflow.Features.Markdown/Localization/en/help/images/markdown/qr-codes.png" width="38%" alt="QR codes generated from a fenced block">
+  <img src="src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/images/markdown/music-abc.png" width="56%" alt="A reel engraved from ABC notation, with beaming, repeats and a lyric line">
+  <img src="src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/images/markdown/qr-codes.png" width="38%" alt="QR codes generated from a fenced block">
 </p>
 
 **[Everything the Markdown editor draws →](https://smile-forge.github.io/nexaflow/author/)**

@@ -1,6 +1,6 @@
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Markdown;
-using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.Features.Writing;
+using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using System.IO;
@@ -11,6 +11,8 @@ using Nexaflow.IO.Common;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Features.Writing.Markdown;
+using Nexaflow.Tests.Features.Writing;
 
 namespace Nexaflow.Tests.Features.Markdown;
 
@@ -34,7 +36,7 @@ public class MarkdownDocumentWorkTests
     [TestCleanup]
     public void Cleanup() => Directory.Delete(_folder, recursive: true);
 
-    private async Task<(MarkdownViewModel Vm, IShellServices Shell, IAIService Ai)> MakeAsync(string name = "pets.md", bool works = true, string? draft = null,
+    private async Task<(WritingViewModel Vm, IShellServices Shell, IAIService Ai)> MakeAsync(string name = "pets.md", bool works = true, string? draft = null,
                                    IDocumentWorkWatch? watch = null)
     {
         var path = Path.Combine(_folder, name);
@@ -51,7 +53,7 @@ public class MarkdownDocumentWorkTests
         ai.Gate(Arg.Any<AiAbility[]>()).Returns(gate);
         ai.WatchDocumentWork(Arg.Any<string>()).Returns(watch ?? new WorkWatch());
 
-        var vm = new MarkdownViewModel(path, shell, VirtualFileSystem.Instance, draftFolder: draft, ai: ai);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance, draftFolder: draft, ai: ai);
         await vm.Loaded;
         return (vm, shell, ai);
     }
@@ -207,14 +209,14 @@ public class MarkdownDocumentWorkTests
 
         Assert.IsTrue(vm.FollowLink(new Uri(target).AbsoluteUri + "#heading%3Acats"));
 
-        shell.Received(1).OpenTab(MarkdownTabRegistration.StaticPageKind,
-            Arg.Is<Dictionary<string, string>>(asked => asked["path"] == target && asked[MarkdownTabRegistration.PlaceParameter] == "heading:cats"));
+        shell.Received(1).OpenTab(WritingTabRegistration.StaticPageKind,
+            Arg.Is<Dictionary<string, string>>(asked => asked["path"] == target && asked[WritingTabRegistration.PlaceParameter] == "heading:cats"));
         shell.DidNotReceiveWithAnyArgs().HandleObject(default!);
 
         var package = Path.Combine(_folder, "notes.mdz");
         Assert.IsTrue(vm.FollowLink(new Uri(package).AbsoluteUri + "#heading%3Adogs"), "a package is led into as a file is");
-        shell.Received(1).OpenTab(MarkdownTabRegistration.StaticPageKind,
-            Arg.Is<Dictionary<string, string>>(asked => asked["path"] == package && asked[MarkdownTabRegistration.PlaceParameter] == "heading:dogs"));
+        shell.Received(1).OpenTab(WritingTabRegistration.StaticPageKind,
+            Arg.Is<Dictionary<string, string>>(asked => asked["path"] == package && asked[WritingTabRegistration.PlaceParameter] == "heading:dogs"));
     }
 
     [TestMethod]
@@ -222,7 +224,7 @@ public class MarkdownDocumentWorkTests
     public void AMarkdownDraft_OpensBesideWhatTheReaderIsWorkingOn_OfferingTheFolderItWasMadeFrom()
     {
         var shell = Substitute.For<IShellServices>();
-        var handler = new MarkdownDraftHandler(shell);
+        var handler = new WritingDraftHandler(shell, WritingFormatHandles.Markdown);
         var draft = new DraftFile(Path.Combine(_folder, "pets (summary).md"), _folder);
         File.WriteAllText(draft.Path, "# Pets\n");
 
@@ -231,8 +233,9 @@ public class MarkdownDocumentWorkTests
 
         handler.Handle(draft);
 
-        shell.Received(1).OpenTab(MarkdownTabRegistration.StaticPageKind,
-            Arg.Is<Dictionary<string, string>>(asked => asked["path"] == draft.Path && asked[DraftFile.PageParameterName] == _folder),
+        shell.Received(1).OpenTab(WritingTabRegistration.StaticPageKind,
+            Arg.Is<Dictionary<string, string>>(asked => asked["path"] == draft.Path && asked[DraftFile.PageParameterName] == _folder
+                                                     && asked[WritingTabRegistration.FormatParameter] == "markdown"),
             null, true);
     }
 }

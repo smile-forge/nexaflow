@@ -140,7 +140,7 @@ public class ShowcaseCaptureTests : FileSystemUiTestBase
 
         // The diagrams are laid out and drawn after the document opens; a picture taken too early catches
         // the text with holes where they will be.
-        Assert.IsNotNull(WaitForId("MarkdownView", 20), "the Markdown tab did not open.");
+        Assert.IsNotNull(WaitForId("WritingView", 20), "the Markdown tab did not open.");
         Thread.Sleep(2500);
 
         Shot($"nexaflow-markdown-{Theme.ToLowerInvariant()}.png");

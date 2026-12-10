@@ -61,6 +61,7 @@ public sealed class DataTransferPayload : IDragPayload, IDisposable
             DragKinds.Link         => Link() is not null,
             DragKinds.Text         => Present(DataFormat.Text),
             DragKinds.Html         => Present(DropFormats.Html),
+            DragKinds.Rtf          => Present(DropFormats.Rtf),
             DragKinds.Image        => Present(DropFormats.Png) || Present(DataFormat.Bitmap),
             _                      => Present(DropFormats.Words(kind)) || Present(DropFormats.InProcess(kind)),
         };
@@ -78,6 +79,7 @@ public sealed class DataTransferPayload : IDragPayload, IDisposable
             DragKinds.Link         => Link(),
             DragKinds.Text         => Text(),
             DragKinds.Html         => Terminated(Raw(DropFormats.Html), Encoding.UTF8),
+            DragKinds.Rtf          => Terminated(Raw(DropFormats.Rtf), Encoding.Latin1),
             DragKinds.Image        => Picture(),
             _                      => Terminated(Raw(DropFormats.Words(kind)), Encoding.Unicode) ?? Raw(DropFormats.InProcess(kind)),
         };
