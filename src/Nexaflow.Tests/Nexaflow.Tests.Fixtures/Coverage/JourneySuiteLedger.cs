@@ -31,18 +31,17 @@ public static class JourneySuiteLedger
     private static readonly Regex Declared = new(@"JourneyCovers\(\s*""([^""]+)""\s*\)", RegexOptions.Compiled);
 
     /// <summary>
-    /// What a sweep of the sample corpus covers, named once: every extension the corpus holds a file of, in each family the viewer map
-    /// (<see cref="Nexaflow.Tests.Features.Fixtures.ViewerMap"/>) says which viewer opens — the files such a sweep opens one by one.
+    /// What a sweep of the sample corpus covers, named once: the extension of every sample file a double-click shows in the app — in a
+    /// viewer of its own or browsed in place (<see cref="BundledFileMap"/>) — the files such a sweep opens one by one.
     /// </summary>
     public const string SampledViewers = "viewer:sampled";
 
     /// <summary>The viewer keys <see cref="SampledViewers"/> stands for.</summary>
     public static IReadOnlySet<string> SampledViewerKeys() =>
-        Nexaflow.Tests.Features.Fixtures.ViewerMap.BySet
-            .SelectMany(set => TestSampleData.FileNames(set.SubDir))
-            .Select(name => Path.GetExtension(name).ToLowerInvariant())
-            .Where(extension => extension.Length > 1)
-            .Select(extension => "viewer:" + extension)
+        TestSampleData.SetNames
+            .SelectMany(TestSampleData.FileNames)
+            .Where(name => BundledFileMap.OutcomeOf(name) is DoubleClickOutcome.OpensIn or DoubleClickOutcome.BrowsedInPlace)
+            .Select(name => "viewer:" + BundledFileMap.ExtensionOf(name))
             .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The suite's folder in the journey project.</summary>

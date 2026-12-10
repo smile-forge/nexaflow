@@ -86,7 +86,6 @@ viewer:.ear
 viewer:.eml
 viewer:.enff
 viewer:.erb
-viewer:.exe
 viewer:.fbx
 viewer:.flac
 viewer:.flv
@@ -155,9 +154,6 @@ viewer:.mpeg
 viewer:.mpg
 viewer:.ms3d
 viewer:.msg
-viewer:.msi
-viewer:.msix
-viewer:.msixbundle
 viewer:.mts
 viewer:.ndo
 viewer:.nff
