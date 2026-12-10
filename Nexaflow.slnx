@@ -326,9 +326,7 @@
     <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Shell/Nexaflow.Tests.Shell.csproj">
       <Platform Project="x64" />
     </Project>
-    <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.TextParity/Nexaflow.Tests.TextParity.csproj">
-      <Platform Project="x64" />
-    </Project>
+
     <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia.Automation/Nexaflow.Tests.Visuals.Avalonia.Automation.csproj">
       <Platform Project="x64" />
     </Project>
@@ -338,9 +336,7 @@
   </Folder>
   <!-- The installer (nexaflowSetup.wixproj + nexaflowBundle.wixproj) lives in NexaflowSetup.slnx so a
        normal app build never compiles it. See that solution to build the MSI/bundle. -->
-  <Project Path="src/Nexaflow.Core/Nexaflow.Core.csproj" Id="eed52ce5-c185-4a39-af4b-8df86d69359a">
-    <Platform Project="x64" />
-  </Project>
+
   <Project Path="src/Nexaflow.Shell/Nexaflow.Shell.csproj">
     <Platform Project="x64" />
   </Project>
@@ -434,9 +430,7 @@
   <Project Path="src/Nexaflow.Syntax.Compiler/Nexaflow.Syntax.Compiler.csproj">
     <Platform Project="x64" />
   </Project>
-  <Project Path="src/Nexaflow.Visuals.Common/Nexaflow.Visuals.Common.csproj" Id="0096f396-9079-4b5a-8288-f593e0c1cadd">
-    <Platform Project="x64" />
-  </Project>
+
   <Project Path="src/Nexaflow.Icons/Nexaflow.Icons.csproj">
     <Platform Project="x64" />
   </Project>
@@ -453,11 +447,8 @@
     <Platform Project="x64" />
   </Project>
   <Project Path="src/Nexaflow.Interaction/Nexaflow.Interaction.csproj">
-          <Platform Project="x64" />
-        </Project>
-        <Project Path="src/Nexaflow.Visuals.Icons/Nexaflow.Visuals.Icons.csproj">
     <Platform Project="x64" />
-  </Project>
+        </Project>
   <Project Path="src/Nexaflow.Visuals.Avalonia.Icons/Nexaflow.Visuals.Avalonia.Icons.csproj">
     <Platform Project="x64" />
   </Project>
@@ -477,15 +468,7 @@
     <Platform Project="x64" />
   </Project>
 
-  <Project Path="src/Nexaflow.Visuals.Tables/Nexaflow.Visuals.Tables.csproj">
-    <Platform Project="x64" />
-  </Project>
-  <Project Path="src/Nexaflow.Visuals.Text/Nexaflow.Visuals.Text.csproj" Id="53d7c296-1e51-4186-8de9-dd7b940d0ba6">
-    <Platform Project="x64" />
-  </Project>
-  <Project Path="src/Nexaflow.Visuals.Viewport/Nexaflow.Visuals.Viewport.csproj">
-    <Platform Project="x64" />
-  </Project>
+
 
   <!--
     The submodule projects src/ references, listed for the IDE's sake.

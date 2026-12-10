@@ -94,23 +94,19 @@ public class AutomationIdJourneyCoverageTests
     }
 
     /// <summary>
-    /// The scan reads both toolkits' views. Ids an Avalonia view declares are as much a journey's contract as a WPF view's, and a
-    /// scan that silently stopped reading <c>.axaml</c> would pass both tests above while checking only half the app.
+    /// The scan reads the views. A scan that silently stopped finding <c>.axaml</c> would pass both tests above while checking nothing.
     /// </summary>
     [TestMethod]
     [TestCategory("Unit")]
-    public void The_scan_reads_WPF_and_Avalonia_views()
+    public void The_scan_reads_the_views()
     {
         var declaredIn = DeclaredIds().Values.Select(Path.GetExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        CollectionAssert.IsSubsetOf(new[] { ".xaml", ".axaml" }, declaredIn.ToArray(),
-            $"ids were found only in: {string.Join(", ", declaredIn)}");
+        CollectionAssert.Contains(declaredIn.ToArray(), ".axaml", $"ids were found only in: {string.Join(", ", declaredIn)}");
     }
 
     /// <summary>
-    /// Every literal AutomationId in a hand-authored view — a WPF <c>.xaml</c> or an Avalonia <c>.axaml</c> — mapped to the
-    /// view that declares it. The two write an id the same way, and the journeys drive either app, so one id is one id
-    /// whichever toolkit draws it.
+    /// Every literal AutomationId in a hand-authored view (<c>.axaml</c>), mapped to the view that declares it.
     /// </summary>
     private static Dictionary<string, string> DeclaredIds()
     {
@@ -131,8 +127,7 @@ public class AutomationIdJourneyCoverageTests
 
     /// <summary>The hand-authored views under <c>src/</c>, of both toolkits, in a stable order.</summary>
     private static IEnumerable<string> ViewFiles() =>
-        new[] { "*.xaml", "*.axaml" }
-            .SelectMany(pattern => Directory.EnumerateFiles(Path.Combine(Root, "src"), pattern, SearchOption.AllDirectories))
+        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.axaml", SearchOption.AllDirectories)
             .Where(file => !IsBuildOutput(file))
             .OrderBy(file => file, StringComparer.Ordinal);
 

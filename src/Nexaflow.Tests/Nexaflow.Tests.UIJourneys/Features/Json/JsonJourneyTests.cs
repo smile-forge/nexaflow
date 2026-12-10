@@ -9,7 +9,7 @@ namespace Nexaflow.Tests.Features.Json.UI;
 
 /// <summary>
 /// One-pass UI journeys for the JSON viewer, opened through the explicit <b>"ShowJsonAction"</b> ActionStrip button (not a
-/// default-mapping double-click). The page ships with the Avalonia app, so they run with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// default-mapping double-click).
 /// <para>
 /// It works the toolbar over an array of objects: the whole root array tabled in the grid that stands in the list's place, and back
 /// to the tree; a row's expander and the breadcrumb trail a selection builds; a nested array drawn as a table beneath its row and

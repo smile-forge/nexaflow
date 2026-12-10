@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// <summary>
 /// Keeps the language packs' sources honest where the build cannot. Every help page can be reached — it names a page
 /// kind its own project registers, or a page that can be reached links to it — because a typo, or a page kind that
-/// moved feature, would otherwise leave a help page nothing ever opens. Core alone owns the index. Every picture a
+/// moved feature, would otherwise leave a help page nothing ever opens. The app alone owns the index. Every picture a
 /// help page shows is in the pack. Every UI string the code asks for exists in English, under the area of the project
 /// asking. And no translation carries a key or a page English lacks.
 /// </summary>
@@ -18,7 +18,8 @@ namespace Nexaflow.Tests.Core.Unit;
 [NoCoverage("repo guard over the language-pack sources, not a product behaviour")]
 public partial class LocalizationContentGuardTests
 {
-    private const string CoreProject = "Nexaflow.Core";
+    /// <summary>The app's project, which alone ships the help index.</summary>
+    private const string AppProject = "Nexaflow.Shell";
 
     /// <summary>
     /// Every help page can be opened: it either names a page kind its own project registers, or a page that can be
@@ -40,7 +41,7 @@ public partial class LocalizationContentGuardTests
         Assert.AreEqual(0, problems.Count, string.Join("\n", problems));
     }
 
-    // Every help page there is a way into: the ones a project registers as a page kind, and Core's index, plus
+    // Every help page there is a way into: the ones a project registers as a page kind, and the app's index, plus
     // everything those link on to, followed as far as it goes. That is how a topic too big for one page — Markdown's
     // diagrams, codes and chemistry — reaches its sub-pages without each of them having to be a page kind of its own.
     private static HashSet<(string Project, string Language, string Topic)> ReachableTopics()
@@ -84,12 +85,12 @@ public partial class LocalizationContentGuardTests
     private static partial Regex HelpLinks();
 
     [TestMethod]
-    public void OnlyCoreShipsAnIndex_AndNoLanguageHasATopicTwice()
+    public void OnlyTheAppShipsAnIndex_AndNoLanguageHasATopicTwice()
     {
         var pages = HelpPages().ToList();
 
-        var strayIndex = pages.Where(p => p.Topic == "index" && p.Project != CoreProject).Select(p => p.Path).ToList();
-        Assert.AreEqual(0, strayIndex.Count, "only Core ships help/index.md:\n" + string.Join("\n", strayIndex));
+        var strayIndex = pages.Where(p => p.Topic == "index" && p.Project != AppProject).Select(p => p.Path).ToList();
+        Assert.AreEqual(0, strayIndex.Count, "only the app ships help/index.md:\n" + string.Join("\n", strayIndex));
 
         var duplicates = pages.GroupBy(p => (p.Language, Topic: p.Topic.ToLowerInvariant()))
                               .Where(g => g.Count() > 1)
@@ -104,7 +105,7 @@ public partial class LocalizationContentGuardTests
         var problems = new List<string>();
         foreach (var page in HelpPages())
         {
-            var root = Path.GetFullPath(Path.Combine(page.Project == CoreProject ? CoreRoot() : ProjectRoot(page), "Localization", page.Language))
+            var root = Path.GetFullPath(Path.Combine(ProjectRoot(page), "Localization", page.Language))
                        + Path.DirectorySeparatorChar;
             foreach (Match m in ImageRef().Matches(OutsideCode(File.ReadAllText(page.Path))))
             {
@@ -140,10 +141,9 @@ public partial class LocalizationContentGuardTests
 
         var twice = StringTables().Where(t => t.Language == "en")
             .SelectMany(t => t.Keys.Select(k => (Key: k, t.Project)))
-            .GroupBy(x => x.Key).Where(g => g.Count() > 1 && !Twinned([.. g.Select(x => x.Project)]))
+            .GroupBy(x => x.Key).Where(g => g.Count() > 1)
             .Select(g => $"'{g.Key}' is defined by {string.Join(" and ", g.Select(x => x.Project))}");
         problems.AddRange(twice);
-        problems.AddRange(TwinsSayingOtherwise());
 
         Assert.AreEqual(0, problems.Count, string.Join("\n", problems));
     }
@@ -327,20 +327,18 @@ public partial class LocalizationContentGuardTests
         }
     }
 
-    // A project's markup: WPF's .xaml and Avalonia's .axaml, which write a key ({loc:Str Key}) and an AutomationId the same way.
-    private static IEnumerable<string> MarkupFiles(string project)
-        => SourceFiles(project, "*.xaml").Concat(SourceFiles(project, "*.axaml"));
+    // A project's markup: its Avalonia views, which write a key ({loc:Str Key}) and an AutomationId as code does not.
+    private static IEnumerable<string> MarkupFiles(string project) => SourceFiles(project, "*.axaml");
 
     // The areas a project's keys live under: its short name (Nexaflow.Features.Markdown → Markdown); the shell's projects — the
-    // session, the assistant, the composition root and the app over them, and any project that is a shell project's twin — own the
-    // shell's and the help pane's.
+    // session, the assistant, the composition root and the app over them — own the shell's and the help pane's.
     private static HashSet<string> AreasOf(string project)
-        => ShellProjects.Contains(project) || (WpfTwinOf(project) is { } twin && ShellProjects.Contains(twin))
+        => ShellProjects.Contains(project)
             ? new(StringComparer.Ordinal) { "Shell", "Help" }
             : new(StringComparer.Ordinal) { project.Split('.')[^1] };
 
     private static readonly HashSet<string> ShellProjects = new(StringComparer.Ordinal)
-        { CoreProject, "Nexaflow.Session", "Nexaflow.Assistant", "Nexaflow.Host" };
+        { AppProject, "Nexaflow.Session", "Nexaflow.Assistant", "Nexaflow.Host" };
 
     // The projects whose tables a project's code may read a key from: its own, and every project it references, however far
     // down — a key lives with the lowest project that shows it, and what references that project shows it too.
@@ -351,7 +349,6 @@ public partial class LocalizationContentGuardTests
         while (pending.TryPop(out var next))
         {
             if (!seen.Add(next)) continue;
-            if (WpfTwinOf(next) is { } twin) pending.Push(twin);
             if (ProjectFiles.Value.GetValueOrDefault(next) is not { } csproj) continue;
             foreach (Match reference in ProjectReference().Matches(File.ReadAllText(csproj)))
                 pending.Push(Path.GetFileNameWithoutExtension(reference.Groups[1].Value.Replace('\\', '/').Split('/')[^1]));
@@ -359,49 +356,11 @@ public partial class LocalizationContentGuardTests
         return seen;
     }
 
-    // A project ported to Avalonia names the WPF project it replaces in its own project file — <WpfTwin>Nexaflow.Core</WpfTwin> —
-    // and is that project's twin: the same views saying the same words, under the same area. It reads the WPF one's table, and may
-    // keep a copy of its own — the WPF project goes once the app runs on Avalonia, and its words must not go with it. A copy says what
-    // its twin says (TwinsSayingOtherwise), so whichever of the two the language pack serves last, a reader sees one text. Declared
-    // by the project, so a new port needs nothing of this guard.
-    private static string? WpfTwinOf(string project) => DeclaredTwins.Value.GetValueOrDefault(project);
-
-    // Whether the projects defining one key are an Avalonia project and its WPF twin, which may both define it.
-    private static bool Twinned(IReadOnlyList<string> projects)
-        => projects.Count == 2 && (WpfTwinOf(projects[0]) == projects[1] || WpfTwinOf(projects[1]) == projects[0]);
-
-    // Every key an Avalonia project and its WPF twin both define, in a language both carry, that they word differently: the
-    // pack merges every table into one, so a twin's copy that drifted would leave which one a reader sees to the order they load in.
-    private static IEnumerable<string> TwinsSayingOtherwise()
-    {
-        var tables = StringTables().ToList();
-
-        foreach (var avalonia in tables)
-        {
-            if (WpfTwinOf(avalonia.Project) is not { } twin) continue;
-            if (tables.FirstOrDefault(t => t.Project == twin && t.Language == avalonia.Language) is not { } wpf) continue;
-
-            foreach (var (key, text) in avalonia.Texts)
-                if (wpf.Texts.TryGetValue(key, out var said) && !string.Equals(said, text, StringComparison.Ordinal))
-                    yield return $"{avalonia.Path}: '{key}' says \"{text}\" where {twin} says \"{said}\" — a twin's copy says what its twin says";
-        }
-    }
-
-    [GeneratedRegex(@"<WpfTwin>\s*([^<\s]+)\s*</WpfTwin>")]
-    private static partial Regex DeclaredTwin();
-
     // Each project's file, by its name.
     private static readonly Lazy<Dictionary<string, string>> ProjectFiles = new(() =>
         ProjectDirs().SelectMany(dir => Directory.GetFiles(dir, "*.csproj"))
                      .GroupBy(Path.GetFileNameWithoutExtension, StringComparer.Ordinal)
                      .ToDictionary(g => g.Key!, g => g.First(), StringComparer.Ordinal));
-
-    // Each project that names a WPF twin (<WpfTwin> in its project file), with the twin it names. After ProjectFiles, which it reads.
-    private static readonly Lazy<Dictionary<string, string>> DeclaredTwins = new(() =>
-        ProjectFiles.Value
-            .Select(p => (Project: p.Key, Twin: DeclaredTwin().Match(File.ReadAllText(p.Value))))
-            .Where(p => p.Twin.Success)
-            .ToDictionary(p => p.Project, p => p.Twin.Groups[1].Value.Trim(), StringComparer.Ordinal));
 
     [GeneratedRegex(@"<ProjectReference\s+Include=""([^""]+)""")]
     private static partial Regex ProjectReference();
@@ -412,11 +371,11 @@ public partial class LocalizationContentGuardTests
     {
         var kinds = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var files = Directory.GetFiles(AppContext.BaseDirectory, "Nexaflow.Features.*.dll")
-                             .Append(Path.Combine(AppContext.BaseDirectory, "NexaflowWpf.dll"));
+                             .Append(Path.Combine(AppContext.BaseDirectory, "Nexaflow.dll"));
         foreach (var file in files)
         {
             var assembly = Assembly.LoadFrom(file);
-            var project  = assembly.GetName().Name == "NexaflowWpf" ? CoreProject : assembly.GetName().Name!;
+            var project  = assembly.GetName().Name == "Nexaflow" ? AppProject : assembly.GetName().Name!;
             Type?[] types;
             try { types = assembly.GetTypes(); }
             catch (ReflectionTypeLoadException ex) { types = ex.Types; }
@@ -432,8 +391,6 @@ public partial class LocalizationContentGuardTests
     }
 
     private static string ProjectRoot(HelpPage page) => page.ProjectDir;
-
-    private static string CoreRoot() => Path.Combine(RepoRoot(), "src", CoreProject);
 
     // Fenced code and inline code are samples, not the page's own pictures — the Markdown showcase is full of them.
     private static string OutsideCode(string markdown)

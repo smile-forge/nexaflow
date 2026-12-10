@@ -108,13 +108,13 @@ public class LanguageManagerTests
     {
         Touch("Nexaflow.Language.en.dll");
         Touch("Nexaflow.Language.fr.dll");
-        var english = new FakePack("en", ("Nexaflow.Core/help/index.md", "# English"));
+        var english = new FakePack("en", ("Nexaflow.Shell/help/index.md", "# English"));
         var manager = new LanguageManager(_dir,
             (code, _) => code == "fr" ? throw new BadImageFormatException("not an assembly") : english,
             TestRuntimes.LoggerFor<LanguageManager>());
         manager.Select("fr");
 
-        using var reader = new StreamReader(manager.OpenResource("Nexaflow.Core/help/index.md")!);
+        using var reader = new StreamReader(manager.OpenResource("Nexaflow.Shell/help/index.md")!);
         Assert.AreEqual("# English", reader.ReadToEnd());
     }
 }

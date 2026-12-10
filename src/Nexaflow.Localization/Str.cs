@@ -4,7 +4,7 @@ namespace Nexaflow.Localization;
 
 /// <summary>
 /// A UI string in the active language: <c>Str.Get("Help.Search.Placeholder")</c> in code,
-/// <c>{loc:Str Help.Search.Placeholder}</c> in XAML (Nexaflow.Visuals.Common's <c>StrExtension</c>).
+/// <c>{loc:Str Help.Search.Placeholder}</c> in XAML (Nexaflow.Visuals.Avalonia.Common's <c>StrExtension</c>).
 /// <para>
 /// Keys are <c>&lt;Area&gt;.&lt;Surface&gt;.&lt;Element&gt;</c>, Area being the owning project's short name, and each
 /// project ships its English table as <c>Localization/en/strings.json</c> (docs/localization.md). A key the active

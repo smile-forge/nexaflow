@@ -37,7 +37,7 @@ internal sealed class HelpFixture : IDisposable
         var packs = new Dictionary<string, FakePack>
         {
             ["en"] = new FakePack("en",
-                    ("Nexaflow.Core/help/index.md", "# Nexaflow help\n\nEvery page has help.\n"),
+                    ("Nexaflow.Shell/help/index.md", "# Nexaflow help\n\nEvery page has help.\n"),
                     ("Nexaflow.Features.Text/help/Text.md", TextPage),
                     ("Nexaflow.Features.Markdown/help/Markdown.md", MarkdownPage),
                     ("Nexaflow.Features.Text/strings.json", "{}"))

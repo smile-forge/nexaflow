@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Nexaflow on Avalonia: the shell window, its ribbon, panes and AI bar, the Options and Configure overlays, the setup wizard and
-    the themes, drawn by Avalonia over the same session (Nexaflow.Host) the WPF app adapts. Its code names no feature: what it opens
-    is what the catalog finds beside it. Windows-only pieces sit behind Platform\ seams, each with its Windows implementation.
+    The app: the shell window, its ribbon, panes and AI bar, the Options and Configure overlays, the setup wizard and the themes,
+    drawn by Avalonia over the session (Nexaflow.Host). Its code names no feature: what it opens is what the catalog finds beside it.
+    Windows-only pieces sit behind Platform\ seams, each with its Windows implementation.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -23,12 +23,11 @@
     <FileVersion>1.9.1.0</FileVersion>
     <Version>1.9.1</Version>
     <NeutralLanguage>en</NeutralLanguage>
-    <!-- Nexaflow.exe: the app the installer ships. The WPF app it replaces builds as NexaflowWpf.exe. -->
+    <!-- Nexaflow.exe: the app the installer ships. -->
     <AssemblyName>Nexaflow</AssemblyName>
     <RootNamespace>Nexaflow.Shell</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <!-- The WPF app this one replaces: the localization guard reads it as this project's twin, which keeps a copy of its words. -->
-    <WpfTwin>Nexaflow.Core</WpfTwin>
+
     <!-- Published precompiled. Avalonia ships as IL where WPF comes compiled with the desktop runtime, so a JIT-compiled Shell spends
          about half a second compiling Avalonia's start-up on every launch before its first window draws. -->
     <PublishReadyToRun>true</PublishReadyToRun>

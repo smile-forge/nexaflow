@@ -15,7 +15,8 @@ namespace Nexaflow.Tests.Core.Unit;
 [NoCoverage("feature-discovery cache validity — infrastructure, no single product node")]
 public class FeatureCatalogStampTests
 {
-    private const string Core = "Nexaflow.Core.dll";
+    /// <summary>The app's own assembly, which carries registrations too and is stamped by name.</summary>
+    private const string App = "Nexaflow.dll";
 
     private string _dir = string.Empty;
 
@@ -24,7 +25,7 @@ public class FeatureCatalogStampTests
     {
         _dir = Path.Combine(TestTemp.Root, $"catalogstamp_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_dir);
-        Write(Core, "core");
+        Write(App, "app");
         Write("Nexaflow.Features.Alpha.dll", "alpha");
         Write("Nexaflow.Features.Beta.dll", "beta");
     }
@@ -40,19 +41,19 @@ public class FeatureCatalogStampTests
         File.WriteAllText(Path.Combine(_dir, name), content);
 
     private System.Collections.Generic.List<FeatureFileStamp> Capture() =>
-        FeatureCatalogStamp.Capture(_dir, [Core], TestRuntimes.LoggerFor<FeatureCatalog>());
+        FeatureCatalogStamp.Capture(_dir, [App], TestRuntimes.LoggerFor<FeatureCatalog>());
 
     // ── What it captures ─────────────────────────────────────────────────────
 
     [TestMethod]
-    public void Capture_CoversEveryFeatureAssemblyAndCore()
+    public void Capture_CoversEveryFeatureAssemblyAndTheApp()
     {
         var names = Capture().Select(s => s.Name).ToList();
 
         CollectionAssert.AreEquivalent(
-            new[] { Core, "Nexaflow.Features.Alpha.dll", "Nexaflow.Features.Beta.dll" },
+            new[] { App, "Nexaflow.Features.Alpha.dll", "Nexaflow.Features.Beta.dll" },
             names,
-            "Core carries registrations too and does not match the feature pattern — it must be stamped.");
+            "the app carries registrations too and does not match the feature pattern — it must be stamped.");
     }
 
     [TestMethod]
@@ -126,7 +127,7 @@ public class FeatureCatalogStampTests
     [TestMethod]
     public void UnreadableDirectory_YieldsAStampThatMatchesNothing()
     {
-        var missing = FeatureCatalogStamp.Capture(Path.Combine(_dir, "does-not-exist"), [Core], TestRuntimes.LoggerFor<FeatureCatalog>());
+        var missing = FeatureCatalogStamp.Capture(Path.Combine(_dir, "does-not-exist"), [App], TestRuntimes.LoggerFor<FeatureCatalog>());
 
         Assert.AreEqual(0, missing.Count);
         Assert.IsFalse(FeatureCatalogStamp.Matches(missing, Capture()));
