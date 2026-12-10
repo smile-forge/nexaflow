@@ -455,7 +455,7 @@ public class OptionsJourneyTests : OptionsOverlayJourney
         Check("The workspace selector opens the switcher", () =>
             PressNth("Workspace_Selector", 0) && WaitFor(() => FindInAppWindows("Workspace_SwitchItem"), 5) is not null);
 
-        // A right-click is a click outside the switcher, so it closes that popup on the way to the menu.
+        // Right-clicking the selector trades the open switcher for its menu.
         // "Use Tabset as Default" saves the open tabs as the startup set, which gives Default tabs a row to remove.
         Check("Use Tabset as Default captures the open tabs", () => FromSelectorMenu("Use Tabset as Default"));
         Check("Configure workspace… opens the panel", () =>

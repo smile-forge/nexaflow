@@ -17,8 +17,13 @@
 
         <Grid Grid.Row="1" ColumnDefinitions="180,*">
             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+                <!-- Every row is laid out, not only those on screen: a short index of the panel, each section within reach of a screen
+                     reader or a journey without scrolling to it. -->
                 <ListBox Classes="plain" Padding="8,4" AutomationProperties.AutomationId="WorkspacePanel_SectionList"
                          ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem" x:DataType="vm:ConfigEditViewModel">
                             <Setter Property="Padding" Value="10,8"/>

@@ -49,8 +49,12 @@
                 Click="OnTriggerClick" ContextRequested="OnTriggerContextRequested">
             <TextBlock Text="{Binding #Root.CurrentWorkspace?.Icon}" FontSize="22"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <!-- The switcher closes on a click outside it and lets that click through, so it lands where it was aimed — another
+                 ribbon button, a tab — rather than being spent closing the list. The selector itself stays live under it: pressed
+                 again it closes the list, right-clicked it trades the list for its menu. -->
             <FlyoutBase.AttachedFlyout>
-                <Flyout Placement="BottomEdgeAlignedLeft">
+                <Flyout Placement="BottomEdgeAlignedLeft" OverlayDismissEventPassThrough="True"
+                        OverlayInputPassThroughElement="{Binding #TriggerButton}">
                     <Border Classes="popup" MinWidth="180" Padding="0,4" CornerRadius="4">
                         <ItemsControl ItemsSource="{Binding #Root.Workspaces}">
                             <ItemsControl.ItemTemplate>
