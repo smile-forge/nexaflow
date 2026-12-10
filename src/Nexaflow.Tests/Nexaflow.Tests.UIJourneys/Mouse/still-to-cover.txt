@@ -25,24 +25,15 @@ page:WindowsRegistry
 shell:background-tasks
 shell:binding-error-log
 shell:chat-interface
-shell:chrome-breadcrumb
-shell:chrome-frame
 shell:chrome-jumplist
 shell:chrome-prompts
-shell:chrome-tabstrip
 shell:crash-log
 shell:feature-startup
-shell:languages
-shell:messages
-shell:options
-shell:ribbon
 shell:safety-log
 shell:shell-clipboard
 shell:shell-session
 shell:shell-ui-timers
-shell:themes
 shell:window-handling
-shell:workspaces
 
 # viewer
 viewer:.3d
