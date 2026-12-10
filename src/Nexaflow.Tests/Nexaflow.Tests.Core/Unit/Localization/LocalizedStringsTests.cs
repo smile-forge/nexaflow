@@ -2,7 +2,8 @@ using System.IO;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Localization;
+using Nexaflow.Visuals.Avalonia.Common.Localization;
+
 
 namespace Nexaflow.Tests.Core.Unit;
 

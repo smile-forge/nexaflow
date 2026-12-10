@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Search;

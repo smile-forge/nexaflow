@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Tests.Fixtures;
 

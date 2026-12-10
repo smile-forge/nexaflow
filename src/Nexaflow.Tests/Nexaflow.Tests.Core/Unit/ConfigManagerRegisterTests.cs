@@ -1,4 +1,4 @@
-using Nexaflow.Core;
+using Nexaflow.Shell;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Core.Unit;

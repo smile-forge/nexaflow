@@ -1,6 +1,6 @@
-using Nexaflow.Core;
+using Nexaflow.Shell;
 
-using Nexaflow.Core.ViewModels;
+using Nexaflow.Shell.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;

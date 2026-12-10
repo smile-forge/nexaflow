@@ -3,8 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
-using Nexaflow.Core;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell;
+using Nexaflow.Shell.Services;
 
 using Nexaflow.Tests.Fixtures;
 

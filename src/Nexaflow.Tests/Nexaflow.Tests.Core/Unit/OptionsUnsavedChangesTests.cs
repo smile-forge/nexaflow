@@ -1,4 +1,4 @@
-using Nexaflow.Core.ViewModels;
+using Nexaflow.Shell.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 
@@ -61,7 +61,7 @@ public class OptionsUnsavedChangesTests
         TrackedConfig   => new TrackedPage(),
         UntrackedConfig => new UntrackedPage(),
         _               => null,
-    }, session: null);
+    }, session: null, TestRuntimes.Appearance);
 
     [TestMethod]
     public void A_page_that_saves_nothing_never_holds_unsaved_edits()

@@ -1,9 +1,9 @@
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Tests.Fixtures;
-using static Nexaflow.Tests.Core.Unit.UiTurns;
+using static Nexaflow.Tests.Core.UiTurns;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
 
 namespace Nexaflow.Tests.Core.Unit;
