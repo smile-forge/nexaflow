@@ -1,0 +1,26 @@
+{
+  "branch": "claude/visual-alignment",
+  "nodes": {
+    "sr-layout": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Scores/Engraver.Engrave.cs",
+          "class": "Engraver",
+          "method": "Stack"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Scores/Engraver.Engrave.cs",
+          "class": "Engraver",
+          "method": "SungApart"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 1,
+  "touched_nodes": [
+    "sr-layout"
+  ]
+}
