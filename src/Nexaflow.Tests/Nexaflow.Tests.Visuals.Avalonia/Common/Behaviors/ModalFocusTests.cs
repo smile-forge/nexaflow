@@ -88,4 +88,23 @@ public class ModalFocusTests
             Assert.AreSame(first, Focused(window), "the focus stays in the host, not lost to nothing");
         });
     });
+
+    [TestMethod]
+    public void WhatIsMarkedAsWhereTheKeyboardStarts_TakesTheFocusAheadOfTheFirstTabStop() => AvaloniaSession.Run(() =>
+    {
+        var host = new ContentControl();
+        ModalFocus.SetIsEnabled(host, true);
+
+        Themed.Showing(host, window =>
+        {
+            var close = new Button { Content = "✕" };
+            var sections = new ListBox { ItemsSource = new[] { "Shell", "Security", "Workspaces" }, SelectedIndex = 1 };
+            ModalFocus.SetStartsHere(sections, true);
+            host.Content = new StackPanel { Children = { close, sections } };
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.AreSame(sections.ContainerFromIndex(1), Focused(window), "the section list's selected row, not the close mark, has the focus");
+        });
+    });
 }

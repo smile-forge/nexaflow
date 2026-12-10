@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -26,6 +27,17 @@ public static class ModalFocus
     public static void SetIsEnabled(AvaloniaObject element, bool value) => element.SetValue(IsEnabledProperty, value);
 
     public static bool GetIsEnabled(AvaloniaObject element) => element.GetValue(IsEnabledProperty);
+
+    /// <summary>
+    /// Marks where the keyboard starts in what a modal host shows — a panel's index of sections, say — when that is not its first tab
+    /// stop, which is often the close mark.
+    /// </summary>
+    public static readonly AttachedProperty<bool> StartsHereProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("StartsHere", typeof(ModalFocus));
+
+    public static void SetStartsHere(AvaloniaObject element, bool value) => element.SetValue(StartsHereProperty, value);
+
+    public static bool GetStartsHere(AvaloniaObject element) => element.GetValue(StartsHereProperty);
 
     static ModalFocus()
     {
@@ -70,12 +82,29 @@ public static class ModalFocus
         }, DispatcherPriority.Loaded);
     }
 
-    /// <summary>What the host shows takes the focus on its first tab stop, unless something in it has it already.</summary>
+    /// <summary>
+    /// What the host shows takes the focus where it starts — the control marked <see cref="StartsHereProperty"/>, else its first tab
+    /// stop — unless something in it has it already.
+    /// </summary>
     private static void FocusInside(ContentControl host)
     {
         if (host.Content is null || host.IsKeyboardFocusWithin) return;
         var byKeyboard = host.GetValue(CameFromProperty) is { ByKeyboard: true };
-        FocusTargets.FirstTabStop(host)?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        (StartOf(host) ?? FocusTargets.FirstTabStop(host))?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+    }
+
+    /// <summary>
+    /// Where the keyboard starts in <paramref name="host"/>'s content: the control marked so, or — a list, which does not take the
+    /// focus itself — the row it has selected, else its first.
+    /// </summary>
+    private static InputElement? StartOf(ContentControl host)
+    {
+        if (host.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => GetStartsHere(control) && control.IsEffectivelyVisible)
+            is not { } marked) return null;
+        if (FocusTargets.CanTakeFocus(marked)) return marked;
+        if (marked is SelectingItemsControl { SelectedIndex: >= 0 } list && list.ContainerFromIndex(list.SelectedIndex) is InputElement row
+            && FocusTargets.CanTakeFocus(row)) return row;
+        return FocusTargets.FirstTabStop(marked);
     }
 
     /// <summary>The focus back where it was, while that is still there to take it and nothing else has taken the focus since.</summary>
