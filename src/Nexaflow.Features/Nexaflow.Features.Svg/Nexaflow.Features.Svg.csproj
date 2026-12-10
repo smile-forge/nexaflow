@@ -22,8 +22,8 @@
          (Directory.Build.props). Avalonia.Skia: the view plays the picture back on the compositor's own Skia canvas, so it is drawn
          vector-crisp at any zoom rather than as a scaled bitmap. -->
     <PackageReference Include="Svg.Skia" Version="5.2.5" />
-    <PackageReference Include="SkiaSharp" Version="4.155.0" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.155.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 

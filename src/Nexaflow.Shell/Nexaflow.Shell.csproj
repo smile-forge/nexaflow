@@ -39,9 +39,9 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
     <!-- The machine's power changes (Platform\Windows\WindowsPowerSource), which WPF carries itself and Avalonia does not. -->
-    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

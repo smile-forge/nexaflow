@@ -22,7 +22,7 @@
     <!-- What NativeWebView does not report of WebView2 — the document's title as it changes, its history changing, a picture of
          the page — read through the ICoreWebView2 it hands over. Only the SDK's Core assembly is taken: the package's build
          targets would also reference its WPF and WinForms hosts, which an Avalonia feature has no use for. -->
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" ExcludeAssets="all" GeneratePathProperty="true" />
     <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(PkgMicrosoft_Web_WebView2)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.Core.dll" />
   </ItemGroup>
 
