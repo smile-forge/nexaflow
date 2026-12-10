@@ -69,10 +69,10 @@ public class CompressedJourneyTests : UiJourneyTestBase
         CheckPresent("Status line", "Compressed_Status");
         CheckPresent("Entry list", "Compressed_EntryList");
 
-        // One id on N controls: the chevron lives in the name column's cell template, so it is stamped on
-        // every realized folder row and this finds whichever comes first. That is enough to prove the
+        // One id on N controls: the chevron lives in the file pane's name cell, so it is stamped on every
+        // realized folder row of an outline and this finds whichever comes first. That is enough to prove the
         // expand path works; which row it expanded is not what this journey is asserting.
-        CheckInvoke("Row expand chevron", "Compressed_RowExpand");
+        CheckInvoke("Row expand chevron", "FileList_OutlineToggle");
 
         // ── Destructive: present, never pressed ───────────────────────────────
         CheckPresent("Extract",  "Compressed_Extract");

@@ -1,24 +1,20 @@
 <!--
-    The file browser: the operations panel over the folder tree on the left; on the right the folder's viewlets, the list
-    of what is in it (or This PC's places) with its footer of counts that filter, and the action strip beside them. The
-    create picker and the Define-New wizard cover the whole page while open. Right-click a row, a folder or the strip's
-    empty space for what can be done there; drag rows out, or files in.
+    The file browser: the shared file pane — the folder tree, the list of what is in a folder (or This PC's places) with its
+    footer of counts that filter — with the browser's own around it: the operations in flight over the tree, the folder's
+    viewlets over the list, the action strip beside it. The create picker and the Define-New wizard cover the whole page while
+    open. Right-click a row, a folder or the strip's empty space for what can be done there; drag rows out, or files in.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
-             xmlns:model="using:Nexaflow.Features.WindowsFileSystem.Model"
              xmlns:views="using:Nexaflow.Features.WindowsFileSystem.Views"
              xmlns:controls="using:Nexaflow.Features.WindowsFileSystem.Controls"
-             xmlns:beh="using:Nexaflow.Features.WindowsFileSystem.Behaviors"
              xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
              xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
              xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
-             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
-             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
-                          xmlns:common="using:Nexaflow.Features.Common"
+             xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
              x:Class="Nexaflow.Features.WindowsFileSystem.Views.FileSystemView"
              x:DataType="vm:FileSystemViewModel"
              Background="{DynamicResource BgBrush}">
@@ -98,29 +94,7 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <!-- A folder's row, named by the folder's name for UI Automation. -->
-        <Style Selector="trees|NexaTree#DirectoryTree trees|NexaTreeItem" x:DataType="model:FileSystemTreeNode">
-            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
-        </Style>
 
-        <Style Selector="TextBlock.cell">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="8,0"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-        </Style>
-
-        <!-- The footer's counts: each filters the list to its kind while clicked, shown in the accent colour while it does. -->
-        <Style Selector="TextBlock.count">
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-        </Style>
-        <Style Selector="TextBlock.count.filtering">
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-        </Style>
 
         <Style Selector="TextBlock.wzLabel">
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
@@ -145,312 +119,80 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ── Left: the operations panel over the folder tree ── -->
-        <DockPanel Grid.Column="0">
-            <!-- Grows while a copy, move or delete runs, pushing the tree down; here rather than on the right, where the
-                 folder-busy panel covers everything. -->
-            <views:FileOperationsPanel DockPanel.Dock="Top" DataContext="{Binding FileOperations}" IsVisible="{Binding IsVisible}"
-                                       x:DataType="vm:FileOperationsPanelViewModel"
-                                       AutomationProperties.AutomationId="FileOps_Panel"/>
-
-            <Border Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-                <!-- The folder tree: rows only for what is on screen, so a folder of thousands of folders costs a screenful of rows, and the
-                     folder gone to is scrolled to exactly. It shows the tab's selection; a folder picked in it is where the tab goes. -->
-                <trees:NexaTree x:Name="DirectoryTree" Roots="{Binding TreeRoots}" SelectedNode="{Binding SelectedTreeNode}" Padding="8"
-                                NodeChosen="OnTreeNodeChosen"
-                                AutomationProperties.AutomationId="DirectoryTree">
-                    <trees:NexaTree.ItemTemplate>
-                        <DataTemplate x:DataType="model:FileSystemTreeNode">
-                            <StackPanel Orientation="Horizontal">
-                                <Panel Width="18" Height="18" Margin="0,0,5,0" VerticalAlignment="Center">
-                                    <TextBlock Text="💻" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=ThisPc}"/>
-                                    <!-- The shell's own folder icon, so a customised folder wears its own. -->
-                                    <icons:FileIcon Path="{Binding FullPath}" IsFolder="True" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                    IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Folder}"/>
-                                    <controls:DriveGlyph Kind="{Binding DriveIconType}" Status="{Binding DriveStatus}"
-                                                         Width="18" Height="18" GlyphSize="12" DotSize="6"
-                                                         IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Drive}"/>
-                                </Panel>
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                            </StackPanel>
+        <!-- The pane: the folder tree under the operations in flight, the folder's viewlets over its list, and the action strip beside
+             it; a full viewlet in the list's place. -->
+        <fpv:FilePaneView x:Name="Pane" Grid.ColumnSpan="3" DataContext="{Binding Model.Pane}"
+                          ShowsList="{Binding $parent[UserControl].((vm:FileSystemViewModel)DataContext).Viewlets.ShowsFiles}">
+            <fpv:FilePaneView.TreeHeader>
+                <!-- Grows while a copy, move or delete runs, pushing the tree down; here rather than on the right, where the busy panel
+                     covers everything. -->
+                <views:FileOperationsPanel x:Name="OperationsPanel" x:DataType="vm:FileOperationsPanelViewModel" IsVisible="{Binding IsVisible}"
+                                           AutomationProperties.AutomationId="FileOps_Panel"/>
+            </fpv:FilePaneView.TreeHeader>
+            <fpv:FilePaneView.ListHeader>
+                <!-- The viewlets in a bar mode, stacked above the list. -->
+                <ItemsControl x:Name="StackedViewlets" x:DataType="vm:FileSystemViewModel" ItemsSource="{Binding Viewlets.Stacked}" Margin="2,2,2,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="3"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ViewletHostViewModel">
+                            <controls:ViewletHost/>
                         </DataTemplate>
-                    </trees:NexaTree.ItemTemplate>
-                </trees:NexaTree>
-            </Border>
-        </DockPanel>
-
-        <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
-
-        <!-- ── Right: the viewlets, the list and its footer, the action strip ── -->
-        <Grid Grid.Column="2" ColumnDefinitions="*,Auto" RowDefinitions="Auto,*,Auto">
-
-            <!-- The viewlets in a bar mode, stacked above the list. -->
-            <ItemsControl Grid.Row="0" Grid.ColumnSpan="2" ItemsSource="{Binding Viewlets.Stacked}" Margin="2,2,2,0">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Spacing="3"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ViewletHostViewModel">
-                        <controls:ViewletHost/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <!-- A full viewlet, in the list's place. -->
-            <controls:ViewletHost Grid.RowSpan="3" Grid.ColumnSpan="2" ZIndex="5"
-                                  DataContext="{Binding Viewlets.InFront}" IsVisible="{Binding $parent[UserControl].((vm:FileSystemViewModel)DataContext).Viewlets.ShowsFullViewlet}"/>
-
-            <!-- A long change to this folder is under way — a worktree being deleted. -->
-            <Border Grid.RowSpan="3" Grid.ColumnSpan="2" ZIndex="10" Background="{DynamicResource BgBrush}" IsVisible="{Binding IsFolderBusy}">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
-                    <TextBlock Text="⏳" FontSize="30" HorizontalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
-                    <TextBlock Text="{Binding FolderBusyMessage}" Margin="0,12,0,0" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"
-                               TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
-                    <TextBlock Text="{loc:Str WindowsFileSystem.List.Busy}" Margin="0,6,0,0" FontSize="11" HorizontalAlignment="Center"
-                               TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- This PC's places. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" SelectionMode="Extended" ShowsRowLines="False" RowHeight="30" FontSize="13"
-                             Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
-                             AutomationProperties.AutomationId="DriveListView">
-                <tables:NexaGrid.IsVisible>
-                    <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="IsThisPcMode"/>
-                        <Binding Path="Viewlets.ShowsFiles"/>
-                    </MultiBinding>
-                </tables:NexaGrid.IsVisible>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="300" SortKey="Name" Text="{Binding Name}"
-                                               NamesRow="True" AutomationProperties.AutomationId="DriveList_Column_Name">
-                    <tables:NexaGridTemplateColumn.Header>
-                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
-                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                    </tables:NexaGridTemplateColumn.Header>
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
-                            <controls:DriveGlyph Kind="{Binding DriveIconType}" Status="{Binding DriveStatus}" Margin="0,0,6,0"/>
-                            <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource TextBrush}"/>
-                        </StackPanel>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="90" SortKey="TypeLabel" Text="{Binding TypeLabel}"
-                                               AutomationProperties.AutomationId="DriveList_Column_Type">
-                    <tables:NexaGridTemplateColumn.Header>
-                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
-                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                    </tables:NexaGridTemplateColumn.Header>
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="75" CanSort="False" Text="{Binding FileSystem}"
-                                               Header="{loc:Str WindowsFileSystem.Columns.Filesystem}">
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding FileSystem}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="160" SortKey="SizeBytes" Text="{Binding SizeLabel}"
-                                               AutomationProperties.AutomationId="DriveList_Column_Size">
-                    <tables:NexaGridTemplateColumn.Header>
-                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
-                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                    </tables:NexaGridTemplateColumn.Header>
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-            </tables:NexaGrid>
-
-            <!-- What is in the folder. A name is typed over in place — F2, or a slow second click on it — as Explorer's is. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" SelectionMode="Extended" ShowsRowLines="False" RowHeight="28" FontSize="13"
-                             Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
-                             CanReorderColumns="True"
-                             IsHitTestVisible="{Binding !HoldsPreviousFolder}"
-                             AutomationProperties.AutomationId="FileListView">
-                <tables:NexaGrid.IsVisible>
-                    <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="!IsThisPcMode"/>
-                        <Binding Path="Viewlets.ShowsFiles"/>
-                    </MultiBinding>
-                </tables:NexaGrid.IsVisible>
-                <!-- Where each file stands with its cloud sync provider: led with, in a synced folder only. -->
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="StatusColumn" Width="56" CanSort="False"
-                                               Header="{loc:Str WindowsFileSystem.Columns.Status}">
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <icons:CloudStatusIcon Path="{Binding FullPath}" Listed="{Binding CloudState}" Revision="{Binding StatusRevision}"
-                                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="300" SortKey="Name" Text="{Binding ShownName}"
-                                               NamesRow="True" IsEditable="True" AutomationProperties.AutomationId="FileList_Column_Name">
-                    <tables:NexaGridTemplateColumn.Header>
-                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
-                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                    </tables:NexaGridTemplateColumn.Header>
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
-                            <!-- The shell's icon for the row, as Explorer draws it; a link carries an arrow in its corner. -->
-                            <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
-                                <icons:FileIcon Path="{Binding FullPath}" IsFolder="{Binding IsDirectory}" NameOnly="{Binding InContainer}"
-                                                Stamp="{Binding Modified}"/>
-                                <Border Width="10" Height="10" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
-                                        IsVisible="{Binding IsLink}">
-                                    <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.2" StrokeLineCap="Round" StrokeJoin="Round"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L5,0 M1.8,0 L5,0 L5,3.2"/>
-                                </Border>
-                            </Panel>
-                            <TextBlock Text="{Binding ShownName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource TextBrush}"/>
-                            <!-- A link's target, after its name as ls -l shows it. -->
-                            <TextBlock Text="{Binding LinkTargetLabel}" ToolTip.Tip="{Binding SymlinkTarget}" FontSize="12" Margin="6,0,0,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"
-                                       IsVisible="{Binding IsLink}"/>
-                            <!-- A companion's badge: the file has one beside it (an edited photo's recipe). -->
-                            <TextBlock DataContext="{Binding Companion}" x:DataType="common:FileCompanionKind"
-                                       Text="{Binding Badge}" ToolTip.Tip="{Binding BadgeTooltip}"
-                                       FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
-                                       IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                        </StackPanel>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="150" SortKey="TypeLabel" Text="{Binding TypeLabel}"
-                                               AutomationProperties.AutomationId="FileList_Column_Type">
-                    <tables:NexaGridTemplateColumn.Header>
-                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
-                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                    </tables:NexaGridTemplateColumn.Header>
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="80" SortKey="SizeBytes" Text="{Binding SizeLabel}"
-                                               AutomationProperties.AutomationId="FileList_Column_Size">
-                    <tables:NexaGridTemplateColumn.Header>
-                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
-                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                    </tables:NexaGridTemplateColumn.Header>
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="150" SortKey="Modified" Text="{Binding ModifiedLabel}"
-                                               AutomationProperties.AutomationId="FileList_Column_Modified">
-                    <tables:NexaGridTemplateColumn.Header>
-                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Modified}" Key="Modified"
-                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                    </tables:NexaGridTemplateColumn.Header>
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding ModifiedLabel}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <!-- A location's permissions, owner and group: after the others, on a location that reports them only. -->
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="PosixColumn" Width="96" CanSort="False"
-                                               Text="{Binding PermissionsLabel}" Header="{loc:Str WindowsFileSystem.Columns.Permissions}">
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding PermissionsLabel}" FontFamily="Consolas"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="PosixColumn" Width="90" CanSort="False"
-                                               Text="{Binding Owner}" Header="{loc:Str WindowsFileSystem.Columns.Owner}">
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding Owner}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="PosixColumn" Width="90" CanSort="False"
-                                               Text="{Binding Group}" Header="{loc:Str WindowsFileSystem.Columns.Group}">
-                    <DataTemplate x:DataType="model:FileSystemEntry">
-                        <TextBlock Classes="cell" Text="{Binding Group}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-            </tables:NexaGrid>
-            <!-- A folder still being read, off the UI thread: up while rows stream in, so a large folder says there is more. -->
-            <Border Grid.Row="1" ZIndex="4" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                    CornerRadius="8" Padding="18,12" IsVisible="{Binding IsLoadingEntries}">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="⏳" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="{loc:Str WindowsFileSystem.List.Loading}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Why the folder could not be read through, and a way to try again. -->
-            <Border Grid.Row="1" ZIndex="5" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520"
-                    Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                    CornerRadius="8" Padding="18,12" IsVisible="{Binding HasListingFailure}">
-                <StackPanel>
-                    <TextBlock Text="{Binding ListingFailureText}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                    <Button Classes="dialog" Content="{loc:Str WindowsFileSystem.List.Retry}" Command="{Binding RetryListingCommand}"
-                            HorizontalAlignment="Right" Margin="0,10,0,0" AutomationProperties.AutomationId="FileListRetryButton"/>
-                </StackPanel>
-            </Border>
-
-            <!-- The footer: the counts double as a filter — click one to see only that kind, again to see all. -->
-            <Border Grid.Row="2" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="0,1,0,0" Padding="10,4">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding SelectionSummary}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" AutomationProperties.AutomationId="FileSystem_SelectionSummary"/>
-                    <TextBlock Text="{loc:Str WindowsFileSystem.Footer.NoItems}" FontSize="11" VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsEmpty}"/>
-                    <TextBlock Classes="count" Classes.filtering="{Binding ShowsFoldersOnly}" Text="{Binding FolderCountText}"
-                               ToolTip.Tip="{loc:Str WindowsFileSystem.Footer.FoldersOnly.Tooltip}" IsVisible="{Binding HasFolders}"
-                               Tapped="OnFolderCountTapped"/>
-                    <TextBlock Text=",  " FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"
-                               IsVisible="{Binding ShowCountSeparator}"/>
-                    <TextBlock Classes="count" Classes.filtering="{Binding ShowsFilesOnly}" Text="{Binding FileCountText}"
-                               ToolTip.Tip="{loc:Str WindowsFileSystem.Footer.FilesOnly.Tooltip}" IsVisible="{Binding HasFiles}"
-                               Tapped="OnFileCountTapped"/>
-                </StackPanel>
-            </Border>
-
-            <!-- The action strip: what can be done to the selection, two to a row. -->
-            <Border x:Name="ActionStrip" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="120"
-                    Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
-                    IsVisible="{Binding Viewlets.ShowsFiles}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding FileActions}" Margin="4,6" VerticalAlignment="Top">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="2"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:FileActionViewModel">
-                                <Button Theme="{StaticResource ActionTile}" Command="{Binding ExecuteCommand}"
-                                        ToolTip.Tip="{Binding ButtonTooltip}" AutomationProperties.AutomationId="{Binding AutomationId}"
-                                        AutomationProperties.Name="{Binding DisplayName}"
-                                        Classes.shell="{Binding IsShellHandler}" Classes.destructive="{Binding IsDestructive}"
-                                        Classes.forced="{Binding ShiftHeld}">
-                                    <Panel>
-                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <!-- The verb's own program icon when it has one, its glyph until then. -->
-                                            <icons:ResourceIcon Icon="{Binding Icon}" Resource="{Binding IconResource}" FontSize="18"
-                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="9" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                       MaxWidth="48" Margin="0,3,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
-                                        </StackPanel>
-                                        <!-- Dimmed while another tile flashes its success. -->
-                                        <Border Background="{DynamicResource ScrimBrush}" CornerRadius="4" Margin="-2" IsVisible="{Binding IsDimmed}"/>
-                                        <!-- The success tick. -->
-                                        <Border Background="{DynamicResource SuccessBrush}" Opacity="0.8" CornerRadius="4" Margin="-2" IsVisible="{Binding IsFlashing}">
-                                            <TextBlock Text="✔" FontSize="20" Foreground="{DynamicResource OnAccentBrush}"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </Panel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </Border>
-        </Grid>
-
-        <!-- ── Modal overlays: over the whole page, tree and all ── -->
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </fpv:FilePaneView.ListHeader>
+            <fpv:FilePaneView.ListCover>
+                <!-- A full viewlet, in the list's place. -->
+                <Panel x:Name="FullViewlet" x:DataType="vm:FileSystemViewModel" IsVisible="{Binding Viewlets.ShowsFullViewlet}">
+                    <controls:ViewletHost DataContext="{Binding Viewlets.InFront}"/>
+                </Panel>
+            </fpv:FilePaneView.ListCover>
+            <fpv:FilePaneView.ListSide>
+                <!-- The action strip: what can be done to the selection, two to a row. -->
+                <Border x:Name="ActionStrip" x:DataType="vm:FileSystemViewModel" Width="120"
+                        Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+                        IsVisible="{Binding Viewlets.ShowsFiles}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding FileActions}" Margin="4,6" VerticalAlignment="Top">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FileActionViewModel">
+                                    <Button Theme="{StaticResource ActionTile}" Command="{Binding ExecuteCommand}"
+                                            ToolTip.Tip="{Binding ButtonTooltip}" AutomationProperties.AutomationId="{Binding AutomationId}"
+                                            AutomationProperties.Name="{Binding DisplayName}"
+                                            Classes.shell="{Binding IsShellHandler}" Classes.destructive="{Binding IsDestructive}"
+                                            Classes.forced="{Binding ShiftHeld}">
+                                        <Panel>
+                                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <!-- The verb's own program icon when it has one, its glyph until then. -->
+                                                <icons:ResourceIcon Icon="{Binding Icon}" Resource="{Binding IconResource}" FontSize="18"
+                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="9" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                           MaxWidth="48" Margin="0,3,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                            <!-- Dimmed while another tile flashes its success. -->
+                                            <Border Background="{DynamicResource ScrimBrush}" CornerRadius="4" Margin="-2" IsVisible="{Binding IsDimmed}"/>
+                                            <!-- The success tick. -->
+                                            <Border Background="{DynamicResource SuccessBrush}" Opacity="0.8" CornerRadius="4" Margin="-2" IsVisible="{Binding IsFlashing}">
+                                                <TextBlock Text="✔" FontSize="20" Foreground="{DynamicResource OnAccentBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </Panel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </fpv:FilePaneView.ListSide>
+        </fpv:FilePaneView><!-- ── Modal overlays: over the whole page, tree and all ── -->
 
         <!-- New: a file kind from the icons, named below. -->
         <vcc:ModalCard Grid.ColumnSpan="3" ZIndex="21" Tone="Accent" CardWidth="520" CardMaxHeight="760"

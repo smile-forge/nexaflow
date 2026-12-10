@@ -1,5 +1,6 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using System.Collections.Generic;
 using System.IO;
@@ -127,8 +128,8 @@ public sealed class FileCompanions
 public sealed class CompanionListing
 {
     private readonly FileCompanions _companions;
-    private readonly Dictionary<string, FileSystemEntry> _files = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<(FileSystemEntry Entry, FileCompanionKind Kind, string PrimaryName)> _held = [];
+    private readonly Dictionary<string, FilePaneItem> _files = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(FilePaneItem Entry, FileCompanionKind Kind, string PrimaryName)> _held = [];
 
     internal CompanionListing(FileCompanions companions) => _companions = companions;
 
@@ -136,9 +137,9 @@ public sealed class CompanionListing
     /// Takes one entry. True when it is held back — a possible companion, decided by <see cref="Finish"/>; false when
     /// the caller lists it now.
     /// </summary>
-    public bool Hold(FileSystemEntry entry)
+    public bool Hold(FilePaneItem entry)
     {
-        if (entry.IsDirectory) return false;
+        if (entry.IsFolder) return false;
         if (_companions.Parse(entry.Name) is { } parsed)
         {
             _held.Add((entry, parsed.Kind, parsed.PrimaryName));
@@ -149,20 +150,26 @@ public sealed class CompanionListing
     }
 
     /// <summary>
-    /// The folder has been read. Each held companion whose primary was listed badges it and is dropped; the rest —
-    /// orphans — are returned, to be listed as ordinary files.
+    /// The folder has been read. Each held companion whose primary was listed is dropped, and the mark its primary wears is
+    /// returned with it, for the caller to set on the thread that shows the row; the rest — orphans — are returned, to be listed
+    /// as ordinary files.
     /// </summary>
-    public IReadOnlyList<FileSystemEntry> Finish()
+    public CompanionsFound Finish()
     {
-        var orphans = new List<FileSystemEntry>();
+        var orphans = new List<FilePaneItem>();
+        var badges  = new List<(FilePaneItem Row, FilePaneMark Mark)>();
         foreach (var (entry, kind, primaryName) in _held)
         {
             if (_files.TryGetValue(primaryName, out var primary))
             {
-                if (kind.Badge is not null) primary.Companion = kind;
+                if (kind.Badge is { } badge) badges.Add((primary, new FilePaneMark(badge, kind.BadgeTooltip)));
             }
             else orphans.Add(entry);
         }
-        return orphans;
+        return new CompanionsFound(orphans, badges);
     }
-}
+            }
+
+            /// <summary>What a folder's companions came to once it was read: those listed as the ordinary files they are, and the marks their
+            /// files wear.</summary>
+            public sealed record CompanionsFound(IReadOnlyList<FilePaneItem> Orphans, IReadOnlyList<(FilePaneItem Row, FilePaneMark Mark)> Badges);

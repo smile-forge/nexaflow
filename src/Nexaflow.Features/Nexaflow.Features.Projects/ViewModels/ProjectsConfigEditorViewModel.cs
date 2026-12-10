@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Projects.Model;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Avalonia.Common.Theming;
@@ -91,7 +92,7 @@ public sealed partial class ProjectsConfigEditorViewModel : ObservableObject
     }
 
     private async Task<string?> PickFolder(string? initial) =>
-        _shell is null ? null : await _shell.PickFolderAsync(string.IsNullOrWhiteSpace(initial) ? null : initial);
+        _shell is null ? null : await _shell.PickFolderAsync(string.IsNullOrWhiteSpace(initial) ? null : initial, reach: FileReach.ThisComputer);
 
     // ── Statuses ──
 

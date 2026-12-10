@@ -21,7 +21,7 @@
         WindowDecorations="BorderOnly">
 
     <Window.KeyBindings>
-        <KeyBinding Gesture="Escape" Command="{Binding EscapeCommand}"/>
+
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseActiveTabCommand}"/>
         <KeyBinding Gesture="F1" Command="{Binding ToggleHelpCommand}"/>
     </Window.KeyBindings>

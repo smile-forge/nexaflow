@@ -1,4 +1,6 @@
+using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ThisPc;
+using Nexaflow.Features.WindowsFileSystem.FileSystems;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization;
@@ -6,27 +8,25 @@ using Nexaflow.Localization;
 namespace Nexaflow.Features.WindowsFileSystem.Services;
 
 /// <summary>
-/// Puts the runtime's locations in "This PC" — each WSL distro, each connected server — opened at their own root through
-/// the runtime's file system. A connection that could not be mounted is listed too, unavailable, saying why. Nothing here
-/// touches a location: drawing This PC never starts a distro or dials a server, so each row's detail is what the runtime
-/// already knows.
+/// The runtime's locations in This PC that no other feature lists: each mounted location this computer's provider answers for — a
+/// server, a share — a row that opens it, and each connection that could not be mounted, a row saying why. A location whose places have
+/// a file-system provider of their own — a WSL distro, a phone — is that feature's to list, with what it knows of it.
 /// </summary>
 public sealed class LocationThisPcProvider : IThisPcItemProvider
 {
-    /// <summary>The kind a WSL distro's location has (<see cref="MountedLocation.Kind"/>): a Linux beside Windows.</summary>
-    private const string WslKind = "wsl";
-
     private readonly ILocationDirectory _locations;
+    private readonly IShellServices _shell;
 
-    public LocationThisPcProvider(ILocationDirectory locations)
+    public LocationThisPcProvider(ILocationDirectory locations, IShellServices shell)
     {
         _locations = locations;
+        _shell     = shell;
         _locations.Changed += () => Changed?.Invoke();
     }
 
     public string ProviderId => "locations";
 
-    /// <summary>After the volumes and the cloud folders.</summary>
+    /// <summary>After the volumes, the cloud folders and the places with features of their own.</summary>
     public int SortOrder => 40;
 
     public event Action? Changed;
@@ -34,8 +34,8 @@ public sealed class LocationThisPcProvider : IThisPcItemProvider
     public IReadOnlyList<ThisPcItem> GetItems()
     {
         var items = new List<ThisPcItem>();
-        // Grouped by kind, each kind's rows in the order the runtime mounted them — a default distro first.
-        foreach (var location in _locations.Mounted.OrderBy(l => l.Kind, StringComparer.Ordinal))
+        // Grouped by kind, each kind's rows in the order the runtime mounted them.
+        foreach (var location in _locations.Mounted.Where(l => IsThisComputers(l.Root)).OrderBy(l => l.Kind, StringComparer.Ordinal))
             items.Add(Row(location.Id, location.Label, location.Root, location.Kind, location.Capabilities, items.Count));
         foreach (var unreachable in _locations.Unreachable)
         {
@@ -46,22 +46,20 @@ public sealed class LocationThisPcProvider : IThisPcItemProvider
         return items;
     }
 
+    /// <summary>Whether this computer's provider answers for <paramref name="root"/>, rather than one a feature brings for its kind.</summary>
+    private bool IsThisComputers(string root) => _shell.FileSystems.ProviderFor(root).Id == WindowsFileSystemProvider.WindowsId;
+
     private static ThisPcItem Row(string id, string label, string root, string kind, LocationCapabilities capabilities, int order)
         => new()
         {
             Id         = id,
             Label      = label,
             TargetPath = root,
-            TypeLabel  = KindLabel(kind),
-            Icon       = kind == WslKind ? ThisPcItemIcon.Linux
-                       : (capabilities & LocationCapabilities.SameMachine) != 0 ? ThisPcItemIcon.Disk
-                       : ThisPcItemIcon.Network,
+            TypeLabel  = Str.Format("WindowsFileSystem.Locations.KindFormat", kind.ToUpperInvariant()),
+            Icon       = (capabilities & LocationCapabilities.SameMachine) != 0 ? ThisPcItemIcon.Disk : ThisPcItemIcon.Network,
             Backing    = ThisPcItemBacking.Virtual,
             SortOrder  = order,
         };
-
-    private static string KindLabel(string kind)
-        => kind == WslKind ? Str.Get("WindowsFileSystem.Locations.Wsl") : Str.Format("WindowsFileSystem.Locations.KindFormat", kind.ToUpperInvariant());
 
     /// <summary>A mounted location is there and opens as a folder; one that could not be mounted says why.</summary>
     public Task<ThisPcItemDetail> GetDetailAsync(ThisPcItem item, CancellationToken ct = default)

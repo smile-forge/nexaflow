@@ -1,13 +1,14 @@
+<!--
+    The shell's file picker: the shared file pane — This PC's places, the folder tree and what each folder holds — with what a
+    picker adds around it: the file or files chosen, or, as a Save As, the name to write and what writing it would mean.
+-->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
-        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
-        xmlns:ctrl="using:Nexaflow.Shell.Controls"
-        xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
+        xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
         x:Class="Nexaflow.Shell.Windows.FileBrowserWindow"
-        x:DataType="ctrl:FileBrowserViewModel"
         Title="{loc:Str Shell.Picker.SelectFile}"
-        Width="720" Height="640" MinWidth="560" MinHeight="460"
+        Width="960" Height="660" MinWidth="640" MinHeight="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         ExtendClientAreaToDecorationsHint="True" WindowDecorations="BorderOnly"
         Background="{DynamicResource BgBrush}">
@@ -22,22 +23,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Only the rows on screen are made, so a folder of thousands of files opens at once. -->
-        <trees:NexaTree x:Name="FileTree" Grid.Row="1" Classes="picker" Roots="{Binding Roots}"
-                        SelectedNodeChanged="OnSelectionChanged" KeyDown="OnTreeKeyDown" DoubleTapped="OnTreeDoubleTapped">
-            <trees:NexaTree.ItemTemplate>
-                <DataTemplate x:DataType="ctrl:FileNodeViewModel">
-                    <StackPanel Orientation="Horizontal">
-                        <!-- Choosing several: a tick beside each file. -->
-                        <CheckBox IsChecked="{Binding IsTicked}" Focusable="False" Margin="0,0,6,0" VerticalAlignment="Center" MinWidth="0"
-                                  AutomationProperties.AutomationId="FileBrowser_Tick" IsVisible="{Binding CanTick}"/>
-                        <icons:FileIcon Path="{Binding IconPath}" IsFolder="{Binding IsDirectory}" Fallback="{Binding Glyph}" Margin="0,0,4,0"
-                                        VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                    </StackPanel>
-                </DataTemplate>
-            </trees:NexaTree.ItemTemplate>
-        </trees:NexaTree>
+        <fpv:FilePaneView x:Name="PaneView" Grid.Row="1"/>
 
         <!-- What a save would come to: the name being typed, the file it makes, and what writing it would mean. Shown in place of
              the row below, which is all an Open needs. -->

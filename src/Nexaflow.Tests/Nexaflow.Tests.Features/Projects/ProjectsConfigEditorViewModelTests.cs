@@ -1,4 +1,5 @@
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Projects;
 using Nexaflow.Features.Projects.Model;
 using Nexaflow.Features.Projects.ViewModels;
@@ -120,7 +121,8 @@ public class ProjectsConfigEditorViewModelTests
     public async Task Browse_PicksAFolderThroughTheShell_StartingFromTheOneSet()
     {
         var shell = Substitute.For<IShellServices>();
-        shell.PickFolderAsync(@"C:\work\shelf").Returns(@"E:\shelved");
+        // The projects folders are read and written with System.IO, so the picker is asked for a folder on this computer.
+        shell.PickFolderAsync(@"C:\work\shelf", FileReach.ThisComputer).Returns(@"E:\shelved");
         var editor = new ProjectsConfigEditorViewModel(Config());
         editor.AttachShell(shell);
 

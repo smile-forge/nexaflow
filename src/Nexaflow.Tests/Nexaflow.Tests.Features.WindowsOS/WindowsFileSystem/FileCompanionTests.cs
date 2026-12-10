@@ -15,6 +15,8 @@ using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using Nexaflow.Icons;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
+
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -49,7 +51,7 @@ public class FileCompanionTests
 
     private static IShellServices Shell()
     {
-        var shell = Substitute.For<IShellServices>().Runs();
+        var shell = Substitute.For<IShellServices>().Runs().CopiesPlainly();
         shell.DiscoverImplementations<IFileAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFolderAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());
@@ -72,7 +74,7 @@ public class FileCompanionTests
     private static async Task<FileSystemViewModel> ListedAsync(string path, IShellServices shell)
     {
         var vm = new FileBrowserRuntime(shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).Browse(path);
-        for (var i = 0; i < 400 && (vm.IsLoadingEntries || vm.Entries.Count == 0); i++) await Task.Delay(25);
+        for (var i = 0; i < 400 && (vm.Model.Listing.IsLoadingEntries || vm.Model.Listing.Entries.Count == 0); i++) await Task.Delay(25);
         return vm;
     }
 
@@ -85,12 +87,12 @@ public class FileCompanionTests
 
         var vm = await ListedAsync(dir, Shell());
 
-        CollectionAssert.AreEquivalent(new[] { "gone.png.nfedit", "notes.txt", "photo.jpg" }, vm.Entries.Select(e => e.Name).ToArray(),
+        CollectionAssert.AreEquivalent(new[] { "gone.png.nfedit", "notes.txt", "photo.jpg" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray(),
                                        "a companion goes with its file; one whose file is gone is listed, so it can be found");
-        var photo = vm.Entries.Single(e => e.Name == "photo.jpg");
-        Assert.AreEqual("✎", photo.Companion?.Badge);
-        Assert.IsNull(vm.Entries.Single(e => e.Name == "notes.txt").Companion);
-        Assert.AreEqual("3 files", vm.FileCountText, "and the count is of what is listed");
+        var photo = vm.Model.Listing.Entries.Single(e => e.Name == "photo.jpg");
+        Assert.AreEqual("✎", photo.Mark?.Glyph);
+        Assert.IsNull(vm.Model.Listing.Entries.Single(e => e.Name == "notes.txt").Mark);
+        Assert.AreEqual("3 files", vm.Model.Pane.FileCountText, "and the count is of what is listed");
     }
 
     [TestMethod]
@@ -103,11 +105,11 @@ public class FileCompanionTests
         File.WriteAllText(Path.Combine(dir, "a.jpg"), "photo");
 
         var vm = await ListedAsync(dir, Shell());
-        for (var i = 0; i < 400 && vm.Entries.Count < 1101; i++) await Task.Delay(25);
+        for (var i = 0; i < 400 && vm.Model.Listing.Entries.Count < 1101; i++) await Task.Delay(25);
 
-        Assert.AreEqual(1101, vm.Entries.Count);
-        Assert.IsFalse(vm.Entries.Any(e => e.Name == "a.jpg.nfedit"));
-        Assert.AreEqual("✎", vm.Entries.Single(e => e.Name == "a.jpg").Companion?.Badge);
+        Assert.AreEqual(1101, vm.Model.Listing.Entries.Count);
+        Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Name == "a.jpg.nfedit"));
+        Assert.AreEqual("✎", vm.Model.Listing.Entries.Single(e => e.Name == "a.jpg").Mark?.Glyph);
     }
 
     // ── Operations ──────────────────────────────────────────────────────────
@@ -237,7 +239,7 @@ public class FileCompanionTests
         Directory.CreateDirectory(Path.Combine(dir, "album"));
         var action = new RevertLike();
 
-        FileSystemEntry Entry(string name) => new() { Name = name, FullPath = Path.Combine(dir, name), IsDirectory = Directory.Exists(Path.Combine(dir, name)) };
+        FilePaneItem Entry(string name) => new() { Name = name, Path = Path.Combine(dir, name), IsFolder = Directory.Exists(Path.Combine(dir, name)) };
         bool Offered(params string[] names) => FileActionManager.HasRequiredCompanions(action, [.. names.Select(Entry)], VirtualFileSystem.Instance);
 
         Assert.IsTrue(Offered("edited.jpg"));

@@ -8,6 +8,7 @@ using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -46,8 +47,8 @@ public class TreeExpandToPathTests
         return vm;
     }
 
-    private static FileSystemTreeNode Node(FileSystemViewModel vm, string name)
-        => vm.TreeRoots[0].Children.Single(c => c.Name == name);
+    private static FilePaneTreeNode Node(FileSystemViewModel vm, string name)
+        => vm.Model.Navigation.TreeRoots[0].Children.Single(c => c.Name == name);
 
     [TestMethod]
     public async Task ExpandTo_Target_IsExpandedAndSelected()
@@ -57,7 +58,7 @@ public class TreeExpandToPathTests
         await vm.ExpandToPathAsync(Path.Combine(_root, "Datasets"));
 
         var target = Node(vm, "Datasets");
-        Assert.AreSame(target, vm.SelectedTreeNode, "the target node should be selected");
+        Assert.AreSame(target, vm.Model.Navigation.SelectedTreeNode, "the target node should be selected");
         Assert.IsTrue(target.IsExpanded, "the target node should be expanded");
     }
 
@@ -81,7 +82,7 @@ public class TreeExpandToPathTests
 
         await vm.ExpandToPathAsync(Path.Combine(_root, "Datasets"));
 
-        Assert.AreNotSame(Node(vm, "Data"), vm.SelectedTreeNode);
+        Assert.AreNotSame(Node(vm, "Data"), vm.Model.Navigation.SelectedTreeNode);
     }
 
     [TestMethod]

@@ -4,13 +4,15 @@ using System.Runtime.Versioning;
 namespace Nexaflow.IO.Common.Hardware;
 
 /// <summary>
-/// The configuration manager's device interfaces: the present interfaces of a class, and the devnode that owns one.
+/// The configuration manager's device interfaces: the present interfaces of a class, the devnode that owns one, and the name
+/// Windows shows for it.
 /// None of it needs privilege.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static class DeviceInterfaces
 {
     static readonly Guid InstanceIdSet = new("78c34fc8-104a-4aca-9ea4-524d52996e57");
+    static readonly Guid FriendlyNameSet = new("026e516e-b814-414b-83cd-856d6fef4822");
     const uint Success = 0, BufferSmall = 0x1A, Present = 0;
 
     /// <summary>Every present interface of <paramref name="interfaceClass"/>, as symbolic links.</summary>
@@ -27,14 +29,21 @@ internal static class DeviceInterfaces
     }
 
     /// <summary>The device instance id of the devnode that owns <paramref name="interfacePath"/>, or null.</summary>
-    public static string? InstanceIdOf(string interfacePath)
+    public static string? InstanceIdOf(string interfacePath) => TextOf(interfacePath, new DevPropKey { FormatId = InstanceIdSet, PropertyId = 256 });
+
+    /// <summary>The name Windows shows for the device that owns <paramref name="interfacePath"/>
+    /// (DEVPKEY_DeviceInterface_FriendlyName), or null when it gives none.</summary>
+    public static string? FriendlyNameOf(string interfacePath) => TextOf(interfacePath, new DevPropKey { FormatId = FriendlyNameSet, PropertyId = 2 });
+
+    /// <summary>A string property of an interface, or null when it has none.</summary>
+    static string? TextOf(string interfacePath, DevPropKey key)
     {
-        var key = new DevPropKey { FormatId = InstanceIdSet, PropertyId = 256 };
         uint size = 0;
         if (CM_Get_Device_Interface_PropertyW(interfacePath, ref key, out _, null, ref size, 0) != BufferSmall || size == 0) return null;
         var buffer = new byte[size];
         if (CM_Get_Device_Interface_PropertyW(interfacePath, ref key, out _, buffer, ref size, 0) != Success) return null;
-        return System.Text.Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0');
+        var text = System.Text.Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0');
+        return text.Length == 0 ? null : text;
     }
 
     [StructLayout(LayoutKind.Sequential)]

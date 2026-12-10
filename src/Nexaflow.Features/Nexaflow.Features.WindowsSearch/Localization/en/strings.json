@@ -51,10 +51,7 @@
   "WindowsSearch.Banner.ScanFoundManyFormat": "Folder scan found {0} matches.",
   "WindowsSearch.Banner.ScanFailedFormat": "Scan failed: {0}",
 
-  "WindowsSearch.Column.Name": "Name",
   "WindowsSearch.Column.Location": "Location",
-  "WindowsSearch.Column.Size": "Size",
-  "WindowsSearch.Column.Modified": "Modified",
 
   "WindowsSearch.Badge.Queued": "Queued — not checked yet",
   "WindowsSearch.Badge.Uncertain": "Probably matches — found in a file type we can't read properly, so it may be incidental",

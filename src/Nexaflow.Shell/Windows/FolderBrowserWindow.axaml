@@ -1,13 +1,14 @@
+<!--
+    The shell's folder picker: the shared file pane — This PC's places, the folder tree and the folders each holds — with the folder
+    chosen beneath it.
+-->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
-        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
-        xmlns:ctrl="using:Nexaflow.Shell.Controls"
-        xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
+        xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
         x:Class="Nexaflow.Shell.Windows.FolderBrowserWindow"
-        x:DataType="ctrl:FolderBrowserViewModel"
         Title="{loc:Str Shell.Picker.SelectFolder}"
-        Width="640" Height="600" MinWidth="520" MinHeight="440"
+        Width="900" Height="620" MinWidth="600" MinHeight="440"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         ExtendClientAreaToDecorationsHint="True" WindowDecorations="BorderOnly"
         Background="{DynamicResource BgBrush}">
@@ -21,17 +22,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Only the rows on screen are made, so a folder of thousands of folders opens at once. -->
-        <trees:NexaTree x:Name="FolderTree" Grid.Row="1" Classes="picker" Roots="{Binding Roots}" SelectedNodeChanged="OnSelectionChanged">
-            <trees:NexaTree.ItemTemplate>
-                <DataTemplate x:DataType="ctrl:FolderNodeViewModel">
-                    <StackPanel Orientation="Horizontal">
-                        <icons:FileIcon Path="{Binding IconPath}" IsFolder="True" Fallback="{Binding Glyph}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                    </StackPanel>
-                </DataTemplate>
-            </trees:NexaTree.ItemTemplate>
-        </trees:NexaTree>
+        <fpv:FilePaneView x:Name="PaneView" Grid.Row="1"/>
 
         <Border Grid.Row="2" Classes="pickerFoot">
             <StackPanel Orientation="Horizontal">

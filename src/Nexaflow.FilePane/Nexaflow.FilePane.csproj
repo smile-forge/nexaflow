@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The file pane's engine, as Nexaflow.Terminal is the terminal's: what a pane listing a place shows and does, named in no UI
+    toolkit and reading nothing itself — the rows of the folder open and how they are sorted, filtered and kept up with, the
+    folder tree beside them, where the pane is and the way there, what is selected, and how it is shown. What a folder holds
+    comes through IFilePaneSource, which the shell fills from the file-system providers the features publish (This PC, this
+    computer's disks, a WSL distro, a phone); Nexaflow.Visuals.Avalonia.FilePane draws it. Plain net10.0: no toolkit, no
+    file system and no feature can get in.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Rows, nodes and the pane are observable, and carry commands any toolkit binds. -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A list filled in one change (RangeObservableCollection), a row's copied text. -->
+    <ProjectReference Include="..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
+    <!-- What a row's size and time say, in the user's language. -->
+    <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
+    <!-- A menu line's icon is named, not drawn: IconRef for its glyph, ShellIconRef for a picture in a program's resources. -->
+    <ProjectReference Include="..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
+  </ItemGroup>
+
+</Project>

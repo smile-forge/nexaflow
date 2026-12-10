@@ -7,6 +7,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.Features.Compressed.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
@@ -87,7 +88,7 @@ public class CompressedSearchableTests : SearchableContentConformanceTests
     {
         var vfs = new VirtualFileSystem();
         vfs.RegisterHandler(new ZipArchiveHandler());
-        var vm = new CompressedViewModel(_zip, RunningShell(), vfs);
+        var vm = new CompressedViewModel(_zip, PaneShells.Over(vfs, RunningShell()), vfs);
         await vm.Loaded;
         return vm;
     }
@@ -98,7 +99,7 @@ public class CompressedSearchableTests : SearchableContentConformanceTests
     {
         var vm = (CompressedViewModel)page;
         return $"{vm.IsSearchActive}|{vm.SearchMatchCount}|{vm.CurrentSearchTerm}|" +
-               string.Join(",", vm.VisibleRows.Select(r => $"{r.ArchivePath}{(r.IsSearchHit ? "*" : "")}"));
+               string.Join(",", PaneShells.Shown(vm.Pane).Select(r => $"{Inner(r)}{(r.IsHighlighted ? "*" : "")}"));
     }
 
     private static SearchRequest Query(string text) =>
@@ -107,8 +108,11 @@ public class CompressedSearchableTests : SearchableContentConformanceTests
     private static string[] Ids(SearchOutcome outcome) =>
         outcome.Hits.Select(h => h.Id).OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
-    private static string[] Rows(CompressedViewModel vm) =>
-        vm.VisibleRows.Select(r => r.ArchivePath).ToArray();
+    private string[] Rows(CompressedViewModel vm) => PaneShells.InnerPaths(vm.Pane, _zip);
+
+    private string Inner(FilePaneItem row) => Path.GetRelativePath(_zip, row.Path).Replace(Path.DirectorySeparatorChar, '/');
+
+    private FilePaneItem Row(CompressedViewModel vm, string inner) => PaneShells.Row(vm.Pane, _zip, inner);
 
     // ── Archive-specific behaviour beyond the shared contract ─────────────────
 
@@ -119,8 +123,8 @@ public class CompressedSearchableTests : SearchableContentConformanceTests
 
         // Collapse everything first: without it the tab's own auto-expand would hide the fact that the
         // search walks the manifest rather than the visible rows.
-        foreach (var folder in vm.VisibleRows.Where(r => r.IsFolder).ToList())
-            vm.ActivateRowCommand.Execute(folder);
+        foreach (var folder in vm.Pane.Listing.Entries.Where(r => r.IsExpanded).ToList())
+            vm.Pane.Listing.Collapse(folder);
         Assert.IsFalse(Rows(vm).Contains(DeepHit), "the nested entry is not on screen");
 
         var outcome = await vm.SearchAsync(Query("alpha42"), display: false, default);
@@ -149,10 +153,9 @@ public class CompressedSearchableTests : SearchableContentConformanceTests
         CollectionAssert.AreEqual(new[] { "docs", DeepHit, RootHit }, Rows(vm),
             "folders first, then files — the tree's own order, narrowed");
         Assert.AreEqual(2, vm.SearchMatchCount, "the folder is context, not a match");
-        Assert.IsFalse(vm.VisibleRows.Single(r => r.ArchivePath == "docs").IsSearchHit,
-            "…and it says so, so the wash marks only what was asked for");
-        Assert.IsTrue(vm.VisibleRows.Single(r => r.ArchivePath == "docs").IsExpanded,
-            "the folder is opened, or reaching the hit still takes a click");
+        Assert.IsFalse(Row(vm, "docs").IsHighlighted, "…and it says so, so the wash marks only what was asked for");
+        Assert.IsTrue(Row(vm, DeepHit).IsHighlighted);
+        Assert.IsTrue(Row(vm, "docs").IsExpanded, "the folder is opened, or reaching the hit still takes a click");
     });
 
     [TestMethod]
@@ -196,15 +199,15 @@ public class CompressedSearchableTests : SearchableContentConformanceTests
         Assert.AreEqual(0, outcome.MatchCount);
         Assert.IsFalse(outcome.Failed, "running and finding nothing is not a failure");
         Assert.IsTrue(vm.IsSearchActive, "\"no matches for X\" is a result the user has to be able to see");
-        Assert.AreEqual(0, vm.VisibleRows.Count);
+        Assert.AreEqual(0, PaneShells.Shown(vm.Pane).Count);
     });
 
     [TestMethod]
     public void ClearSearch_PutsBackTheTree_AndTheFoldersTheUserHadOpen() => WithPage(async page =>
     {
         var vm = (CompressedViewModel)page;
-        var docs = vm.VisibleRows.Single(r => r.ArchivePath == "docs");
-        if (docs.IsExpanded) vm.ActivateRowCommand.Execute(docs);   // the user closed it
+        var docs = Row(vm, "docs");
+        if (docs.IsExpanded) vm.Pane.Listing.Collapse(docs);   // the user closed it
         var before = Rows(vm);
 
         await vm.SearchAsync(Query("alpha42"), display: true, default);
@@ -216,7 +219,7 @@ public class CompressedSearchableTests : SearchableContentConformanceTests
         Assert.AreEqual(string.Empty, vm.CurrentSearchTerm);
         Assert.IsFalse(docs.IsExpanded, "dismissing the search hands back the tree as it was, not splayed open");
         CollectionAssert.AreEqual(before, Rows(vm));
-        Assert.IsFalse(vm.VisibleRows.Any(r => r.IsSearchHit));
+        Assert.IsFalse(vm.Pane.Listing.Entries.Any(r => r.IsHighlighted));
     });
 
     [TestMethod]

@@ -1,0 +1,5 @@
+{
+  "PortableDevices.TypeLabel": "Téléphone ou appareil photo",
+  "PortableDevices.Open.NothingOpensFormat": "Rien dans l'application n'ouvre {0}.",
+  "PortableDevices.Rename.CannotNameFormat": "« {0} » ne peut pas être un nom de fichier ou de dossier sur cet appareil."
+}

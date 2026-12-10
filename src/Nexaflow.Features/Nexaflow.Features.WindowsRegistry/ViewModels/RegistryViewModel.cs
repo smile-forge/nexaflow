@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.WindowsRegistry.ClientTools;
 using Nexaflow.Features.WindowsRegistry.Model;
 using Nexaflow.Features.WindowsRegistry.Services;
@@ -336,7 +337,7 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
     private async Task Export()
     {
         var key  = Current;
-        var file = await _shell.PickSaveFileAsync(key.Label + ".reg", [".reg"]);
+        var file = await _shell.PickSaveFileAsync(key.Label + ".reg", [".reg"], reach: FileReach.ThisComputer);
         if (file is null) return;
 
         var exitCode = await _transfer.ExportAsync(key, file, _cts.Token);
@@ -347,7 +348,7 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
     [RelayCommand]
     private async Task Import()
     {
-        var file = await _shell.PickOpenFileAsync([".reg"]);
+        var file = await _shell.PickOpenFileAsync([".reg"], reach: FileReach.ThisComputer);
         if (file is null) return;
 
         if (Report(await _transfer.ImportAsync(file, _cts.Token)))

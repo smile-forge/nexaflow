@@ -25,7 +25,7 @@ public sealed partial class WslShellViewModel
     {
         if (sources.Count == 0) return;
         _shell.StartWorkspaceJob(new DistroCopy(_shell, _session.Route.Files, sources, CurrentPath, ShownPath, Tab,
-                                                landed: () => _ = _shell.RunOnUiAsync(RefreshFiles)));
+                                                landed: () => _ = _shell.RunOnUiAsync(RefreshFilesPane)));
     }
 
     /// <summary>Files picked from this PC, copied into the shell's folder.</summary>
@@ -51,31 +51,17 @@ public sealed partial class WslShellViewModel
         CopyIn(payload);
     }
 
-    /// <summary>An entry of the Files panel, opened: a folder is changed into; a file opens in Nexaflow's viewer for it.</summary>
-    [RelayCommand]
-    private void OpenEntry(TerminalFsEntry? entry)
+    /// <summary>A file or folder of the Files panel, copied to a folder of this PC the person picks.</summary>
+    internal async Task CopyToWindowsAsync(string path)
     {
-        if (entry is null) return;
-        if (entry.IsDirectory) NavigateInto(entry);
-        else _shell.HandleObject(new FileViewRequest(entry.FullPath));
+        if (await _shell.PickFolderAsync() is not { Length: > 0 } folder) return;
+        _shell.StartWorkspaceJob(new DistroCopy(_shell, _session.Route.Files, [path], folder, folder, Tab));
     }
 
-    /// <summary>An entry of the Files panel, copied to a folder of this PC the person picks.</summary>
-    [RelayCommand]
-    private async Task CopyToWindows(TerminalFsEntry? entry)
-    {
-        if (entry is null || await _shell.PickFolderAsync() is not { Length: > 0 } folder) return;
-        _shell.StartWorkspaceJob(new DistroCopy(_shell, _session.Route.Files, [entry.FullPath], folder, folder, Tab));
-    }
-
-    /// <summary>An entry of the Files panel put on the clipboard as a file — by its <c>\\wsl.localhost</c> path — for Explorer, or any
+    /// <summary>A file put on the clipboard by <paramref name="windowsPath"/> — the path Windows reaches it by — for Explorer, or any
     /// program, to paste.</summary>
-    [RelayCommand]
-    private async Task CopyEntry(TerminalFsEntry? entry)
-    {
-        if (entry is null) return;
-        await _shell.Clipboard.WriteAsync(ComposedPayload.OfFiles([WindowsPathOf(entry)], cut: false));
-    }
+    internal async Task PutOnClipboardAsync(string windowsPath)
+        => await _shell.Clipboard.WriteAsync(ComposedPayload.OfFiles([windowsPath], cut: false));
 
     /// <summary>The shell's folder, opened in the file browser — the distro's folder, browsed as any other.</summary>
     [RelayCommand]

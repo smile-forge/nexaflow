@@ -14,13 +14,16 @@ using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Visuals.Avalonia.Common.Trees;
 using Nexaflow.Features.WindowsFileSystem.Controls;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
+using Nexaflow.Features.WindowsFileSystem.FileSystems;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.Operations;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Features.WindowsFileSystem.Views;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Session;
+using Nexaflow.Session.FileSystems;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
@@ -72,29 +75,6 @@ public class FileSystemViewTests
         return shell;
     }
 
-    /// <summary>A shell delay on the UI dispatcher: stopped, then told, as the shell's own are.</summary>
-    private sealed class DispatcherDelay : IUiTimer
-    {
-        private readonly DispatcherTimer _timer;
-
-        public DispatcherDelay(TimeSpan interval, Action elapsed)
-        {
-            _timer = new DispatcherTimer { Interval = interval };
-            _timer.Tick += (_, _) =>
-            {
-                _timer.Stop();
-                elapsed();
-            };
-        }
-
-        public TimeSpan Interval { get => _timer.Interval; set => _timer.Interval = value; }
-        public bool IsRunning => _timer.IsEnabled;
-        public void Start() => _timer.Start();
-        public void Stop() => _timer.Stop();
-        public void Restart() { _timer.Stop(); _timer.Start(); }
-        public void Dispose() => _timer.Stop();
-    }
-
     /// <summary>Lays the window out and lets the dispatcher idle — its timers come due — until <paramref name="done"/>.</summary>
     private static async Task Pumped(Window window, Func<bool> done, string what)
     {
@@ -108,7 +88,10 @@ public class FileSystemViewTests
         window.UpdateLayout();
     }
 
-    /// <summary>A browser tab on <paramref name="folder"/>, or on This PC, with the services one runtime holds.</summary>
+    /// <summary>
+    /// A browser tab on <paramref name="folder"/>, or on This PC, with the services one runtime holds — the file-system providers the
+    /// browser publishes among them, routed as the session routes them, This PC's places collected on the UI thread as the shell does.
+    /// </summary>
     private static FileSystemViewModel Browse(string? folder)
     {
         var shell      = Shell();
@@ -118,6 +101,11 @@ public class FileSystemViewTests
         var companions = new FileCompanions(shell);
         var operations = new FileOperationQueue(shell, vfs, companions);
         var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions);
+        var thisPc     = new ThisPcFileSystemProvider(shell, vfs, registry);
+        var disks      = new WindowsFileSystemProvider(shell, vfs, registry, companions);
+        shell.FileSystems.Returns(new RuntimeFileSystems(() => [thisPc, disks], new ShellFilePaneHost(shell), new VfsPlaces(vfs, shell)));
+        shell.RunOnUiAsync(Arg.Any<Func<Task<IReadOnlyList<FilePaneItem>>>>())
+             .Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Func<Task<IReadOnlyList<FilePaneItem>>>>()));
         return folder is null
             ? FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions)
             : new FileSystemViewModel(folder, shell, ai, configs, vfs, registry, operations, companions);
@@ -237,11 +225,11 @@ public class FileSystemViewTests
 
         File.WriteAllText(Path.Combine(_scratch, "one.txt"), "x");
         _ = vm.BrowseToAsync(_scratch);
-        Until(window, () => files.IsVisible && !vm.IsLoadingEntries && vm.Entries.Count == 1, "the folder to open");
+        Until(window, () => files.IsVisible && !vm.Model.Listing.IsLoadingEntries && vm.Model.Listing.Entries.Count == 1, "the folder to open");
 
         Assert.IsFalse(drives.IsVisible);
         Assert.IsNull(drives.ItemsSource, "the drive list lets go of the rows once the folder's list has them");
-        Assert.AreEqual("one.txt", ((FileSystemEntry)RowsOnScreen(files).Single().DataContext!).Name);
+        Assert.AreEqual("one.txt", ((FilePaneItem)RowsOnScreen(files).Single().DataContext!).Name);
         window.Close();
     });
 
@@ -254,14 +242,14 @@ public class FileSystemViewTests
         var vm = Browse(_scratch);
         var window = Show(new FileSystemView(vm));
         var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
-        Until(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
+        Until(window, () => !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
 
-        vm.ToggleFolderFilterCommand.Execute(null);
+        vm.Model.Pane.ToggleFolderFilterCommand.Execute(null);
         Settle(window);
-        Assert.IsTrue(vm.ShowsFoldersOnly);
-        Assert.AreEqual("folder", ((FileSystemEntry)RowsOnScreen(files).Single().DataContext!).Name);
+        Assert.IsTrue(vm.Model.Pane.ShowsFoldersOnly);
+        Assert.AreEqual("folder", ((FilePaneItem)RowsOnScreen(files).Single().DataContext!).Name);
 
-        vm.ToggleFolderFilterCommand.Execute(null);
+        vm.Model.Pane.ToggleFolderFilterCommand.Execute(null);
         Settle(window);
         Assert.AreEqual(2, RowsOnScreen(files).Count);
         window.Close();
@@ -274,11 +262,12 @@ public class FileSystemViewTests
         var vm = Browse(_scratch);
         var window = Show(new FileSystemView(vm));
         var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
+        Until(window, () => vm.Model.Location.Folder is not null, "the folder to open");
 
-        Assert.IsFalse(vm.ShowsCloudStatus);
-        Assert.IsFalse(vm.ShowsPosixColumns);
+        Assert.AreEqual(0, vm.Model.Location.Folder!.Fields.Count, "no cloud status outside a synced folder");
+        Assert.IsFalse(vm.Model.Location.Folder.ShowsPosix);
         // Out of the grid, not hidden in it: a grid makes a cell for every column it holds.
-        Assert.IsFalse(files.Columns.Any(c => Equals(c.Tag, "StatusColumn") || Equals(c.Tag, "PosixColumn")));
+        Assert.IsFalse(files.Columns.Any(c => Equals(c.Tag, WindowsFileSystemProvider.CloudField) || Equals(c.Tag, "PosixColumn")));
         window.Close();
     });
 
@@ -290,19 +279,23 @@ public class FileSystemViewTests
         var window = Show(new FileSystemView(vm));
         var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
         // Read through first: the read itself says which columns the folder carries.
-        Until(window, () => !vm.IsLoadingEntries, "the folder to be read");
+        Until(window, () => vm.Model.Location.Folder is not null && !vm.Model.Listing.IsLoadingEntries, "the folder to be read");
         var plain = files.Columns.ToList();
+        var ordinary = vm.Model.Location.Folder!;
 
-        vm.Model.Listing.ShowsPosixColumns = true;
-        vm.Model.Listing.ShowsCloudStatus  = true;
+        // The folder as its provider describes one in a synced folder on a place that reports permissions.
+        vm.Model.Location.Folder = ordinary with
+        {
+            ShowsPosix = true,
+            Fields     = [new FilePaneField(WindowsFileSystemProvider.CloudField, "Status", 56)],
+        };
         Settle(window);
         var tags = files.Columns.Select(c => c.Tag as string).ToList();
-        Assert.AreEqual("StatusColumn", tags[0], "the cloud status leads");
+        Assert.AreEqual(WindowsFileSystemProvider.CloudField, tags[0], "the cloud status leads");
         CollectionAssert.AreEqual(plain, files.Columns.Skip(1).Take(plain.Count).ToList(), "the plain columns keep their order");
         CollectionAssert.AreEqual(new[] { "PosixColumn", "PosixColumn", "PosixColumn" }, tags.Skip(1 + plain.Count).ToArray(), "permissions, owner and group close the row");
 
-        vm.Model.Listing.ShowsPosixColumns = false;
-        vm.Model.Listing.ShowsCloudStatus  = false;
+        vm.Model.Location.Folder = ordinary;
         Settle(window);
         CollectionAssert.AreEqual(plain, files.Columns.ToList());
         window.Close();
@@ -321,7 +314,7 @@ public class FileSystemViewTests
         var view = new FileSystemView(vm);
         var window = Show(view);
         var files = Named<NexaGrid>(view, "FileListView");
-        Until(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
+        Until(window, () => !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
 
         var row = RowsOnScreen(files)[1];
         var at = row.TranslatePoint(new Point(40, row.Bounds.Height / 2), window)!.Value;
@@ -387,18 +380,18 @@ public class FileSystemViewTests
     /// <summary>The rows the tree has made, on screen or held for reuse.</summary>
     private static List<NexaTreeItem> RowsMade(NexaTree tree) => [.. tree.GetVisualDescendants().OfType<NexaTreeItem>()];
 
-    private static NexaTreeItem? RowOf(NexaTree tree, FileSystemTreeNode node)
+    private static NexaTreeItem? RowOf(NexaTree tree, FilePaneTreeNode node)
         => RowsMade(tree).FirstOrDefault(r => r.IsEffectivelyVisible && ReferenceEquals(r.Node, node));
 
     /// <summary>Where the node's row is, down from the top of the tree's viewport; null while it has none.</summary>
-    private static double? TopOf(NexaTree tree, FileSystemTreeNode node)
+    private static double? TopOf(NexaTree tree, FilePaneTreeNode node)
     {
         var view = tree.GetVisualDescendants().OfType<ScrollViewer>().First();
         return RowOf(tree, node) is { Header: { Bounds.Height: > 0 } row } ? row.TranslatePoint(default, view)?.Y : null;
     }
 
     /// <summary>Whether the node's row is wholly inside the tree's viewport.</summary>
-    private static bool OnScreen(NexaTree tree, FileSystemTreeNode node)
+    private static bool OnScreen(NexaTree tree, FilePaneTreeNode node)
     {
         var view = tree.GetVisualDescendants().OfType<ScrollViewer>().First();
         return TopOf(tree, node) is { } top && RowOf(tree, node)!.Header is { } row
@@ -406,9 +399,9 @@ public class FileSystemViewTests
     }
 
     private static bool IsSelectedFolder(NexaTree tree, string path)
-        => tree.SelectedNode is FileSystemTreeNode node && string.Equals(node.FullPath, path, StringComparison.OrdinalIgnoreCase);
+        => tree.SelectedNode is FilePaneTreeNode node && string.Equals(node.Path, path, StringComparison.OrdinalIgnoreCase);
 
-    private static FileSystemTreeNode Selected(NexaTree tree) => (FileSystemTreeNode)tree.SelectedNode!;
+    private static FilePaneTreeNode Selected(NexaTree tree) => (FilePaneTreeNode)tree.SelectedNode!;
 
     private static void Press(Window window, Key key, PhysicalKey physical, int times = 1)
     {
@@ -443,7 +436,7 @@ public class FileSystemViewTests
         Settle(window);
         Assert.AreEqual(at, TopOf(tree, Selected(tree)), "shut, the folder stays where it is");
         Selected(tree).IsExpanded = true;
-        Until(window, () => RowsMade(tree).Any(r => r.IsEffectivelyVisible && r.Node is FileSystemTreeNode { Name: "inner" }), "its folder back");
+        Until(window, () => RowsMade(tree).Any(r => r.IsEffectivelyVisible && r.Node is FilePaneTreeNode { Name: "inner" }), "its folder back");
         Assert.AreEqual(at, TopOf(tree, Selected(tree)), "opened again, it stays where it is");
         window.Close();
     });
@@ -496,19 +489,19 @@ public class FileSystemViewTests
         var window = Show(view);
         var files = Named<NexaGrid>(view, "FileListView");
         bool OffersNew() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: NewMenuAction });
-        await Pumped(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2 && OffersNew(), "the folder and its New");
+        await Pumped(window, () => !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 2 && OffersNew(), "the folder and its New");
 
-        files.SelectedItem = vm.Entries.First(e => e.Name == "docs");
+        files.SelectedItem = vm.Model.Listing.Entries.First(e => e.Name == "docs");
         await Pumped(window, () => vm.FileActions.Count > 0 && !OffersNew(), "the selected folder's actions");
 
         // A double-click on another row: its first click selects it, its second opens it.
-        var spikes = vm.Entries.First(e => e.Name == "spikes");
+        var spikes = vm.Model.Listing.Entries.First(e => e.Name == "spikes");
         files.SelectedItem = spikes;
         vm.OpenEntryCommand.Execute(spikes);
-        await Pumped(window, () => vm.CurrentPath == spikes.FullPath && !vm.IsLoadingEntries && RowsOnScreen(files).Count == 1, "spikes to list");
+        await Pumped(window, () => vm.CurrentPath == spikes.Path && !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 1, "spikes to list");
         await Task.Delay(400);   // past any settle window
 
-        Assert.AreEqual(0, vm.CurrentSelection.Count, $"a folder opens with nothing selected: {string.Join(", ", vm.CurrentSelection.Select(e => e.FullPath))}; grid holds {files.SelectedItems.Count}");
+        Assert.AreEqual(0, vm.CurrentSelection.Count, $"a folder opens with nothing selected: {string.Join(", ", vm.CurrentSelection.Select(e => e.Path))}; grid holds {files.SelectedItems.Count}");
         Assert.IsTrue(OffersNew(), $"the strip offers what the new folder offers, not the row left behind: {string.Join(", ", vm.FileActions.Select(t => t.DisplayName))}");
         window.Close();
     });
@@ -516,19 +509,19 @@ public class FileSystemViewTests
     // ── The reader's place ────────────────────────────────────────────────────
 
     /// <summary>A folder of <see cref="Photos"/> photos open in the browser, scrolled so <c>photo_0300</c> is on top.</summary>
-    private (FileSystemViewModel Vm, Window Window, NexaGrid List, FileSystemEntry Looking) ScrolledDown()
+    private (FileSystemViewModel Vm, Window Window, NexaGrid List, FilePaneItem Looking) ScrolledDown()
     {
         MakePhotos(Photos);
         var listed = Directory.EnumerateFileSystemEntries(_scratch).Count();
         var vm = Browse(_scratch);
         var window = Show(new FileSystemView(vm));
         var list = Named<NexaGrid>((Control)window.Content!, "FileListView");
-        Until(window, () => !vm.IsLoadingEntries && vm.Entries.Count == listed, "the folder to load");
+        Until(window, () => !vm.Model.Listing.IsLoadingEntries && vm.Model.Listing.Entries.Count == listed, "the folder to load");
 
         // Scrolled to the bottom of the list first, then up to the row, so the row lands on top.
-        list.ScrollIntoView(vm.Entries[^1]);
+        list.ScrollIntoView(vm.Model.Listing.Entries[^1]);
         Settle(window);
-        var looking = vm.Entries[300];
+        var looking = vm.Model.Listing.Entries[300];
         list.ScrollIntoView(looking);
         Settle(window);
         Assert.AreSame(looking, Top(list), "scrolled before anything changed");
@@ -541,8 +534,8 @@ public class FileSystemViewTests
     {
         var (vm, window, list, looking) = ScrolledDown();
 
-        vm.Entries.RemoveAt(0);
-        vm.Entries.RemoveAt(3);
+        vm.Model.Listing.Entries.RemoveAt(0);
+        vm.Model.Listing.Entries.RemoveAt(3);
         Settle(window);
 
         Assert.AreSame(looking, Top(list));
@@ -555,9 +548,9 @@ public class FileSystemViewTests
     {
         var (vm, window, list, looking) = ScrolledDown();
 
-        vm.Entries.Insert(0, new FileSystemEntry { Name = "new a", FullPath = Path.Combine(_scratch, "new a") });
-        vm.Entries.Insert(10, new FileSystemEntry { Name = "new b", FullPath = Path.Combine(_scratch, "new b") });
-        vm.Entries.Move(5, 1000);
+        vm.Model.Listing.Entries.Insert(0, new FilePaneItem { Name = "new a", Path = Path.Combine(_scratch, "new a") });
+        vm.Model.Listing.Entries.Insert(10, new FilePaneItem { Name = "new b", Path = Path.Combine(_scratch, "new b") });
+        vm.Model.Listing.Entries.Move(5, 1000);
         Settle(window);
 
         Assert.AreSame(looking, Top(list));
@@ -578,15 +571,15 @@ public class FileSystemViewTests
 
         File.Delete(Path.Combine(_scratch, "album.zip"));
         vm.Refresh();
-        Until(window, () => !vm.IsLoadingEntries && vm.Entries.Count == Photos,
+        Until(window, () => !vm.Model.Listing.IsLoadingEntries && vm.Model.Listing.Entries.Count == Photos,
               "the reload to finish");
 
-        var top = vm.Entries.IndexOf(looking);
+        var top = vm.Model.Listing.Entries.IndexOf(looking);
         Assert.AreNotEqual(-1, top, "the file the reader was looking at is still the same row, not one read again in its place");
         var rows = RowsOnScreen(list);
         Assert.AreSame(looking, rows[0].DataContext, "the top row is the file that was on top before the reload");
         for (var i = 1; i < rows.Count; i++)
-            Assert.AreSame(vm.Entries[top + i], rows[i].DataContext, $"row {i} on screen is the next entry, none skipped");
+            Assert.AreSame(vm.Model.Listing.Entries[top + i], rows[i].DataContext, $"row {i} on screen is the next entry, none skipped");
         window.Close();
     });
 }

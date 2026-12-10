@@ -48,7 +48,7 @@ public sealed class GetFileListTool(FileSystemModel model) : IClientTool
             }
         }
 
-        if (model.Location.IsThisPc)
+        if (model.Location.IsHome)
         {
             var drives = string.Join('\n', model.Listing.Entries.Select(e => $"[drive] {e.Name}"));
             return ToolResult.Ok($"{model.Listing.Entries.Count} drive(s)", "This PC drives:\n" + drives);
@@ -58,9 +58,9 @@ public sealed class GetFileListTool(FileSystemModel model) : IClientTool
 
         var sb = new StringBuilder("Contents of ").Append(model.Location.CurrentPath).Append(":\n");
         foreach (var e in model.Listing.Entries)
-            sb.Append(e.IsDirectory ? "[dir]  " : "[file] ").Append(e.Name).Append('\n');
+            sb.Append(e.IsFolder ? "[dir]  " : "[file] ").Append(e.Name).Append('\n');
 
-        var shownFolders = model.Listing.Entries.Count(e => e.IsDirectory);
+        var shownFolders = model.Listing.Entries.Count(e => e.IsFolder);
         return ToolResult.Ok($"{shownFolders} folders, {model.Listing.Entries.Count - shownFolders} files", sb.ToString().TrimEnd());
     }
 }

@@ -33,7 +33,8 @@ public class VirtualDiskSurfaceTests
 
     private static async Task<VirtualDiskViewModel> LoadedAsync(string path, IShellServices? shell = null)
     {
-        var vm = new VirtualDiskViewModel(path, shell ?? Substitute.For<IShellServices>(), DiskVfs());
+        var vfs = DiskVfs();
+        var vm  = new VirtualDiskViewModel(path, PaneShells.Over(vfs, shell), vfs);
         await vm.WhenLoaded;
         return vm;
     }
@@ -98,7 +99,7 @@ public class VirtualDiskSurfaceTests
 
         var vm = await LoadedAsync(fix.VhdPath);
 
-        var kinds = vm.VisibleRows.Select(r => r.IsFolder).ToList();
+        var kinds = vm.Pane.Listing.Entries.Select(r => r.IsFolder).ToList();
         CollectionAssert.AreEqual(kinds.OrderByDescending(k => k).ToList(), kinds,
                                   "folders group at the top, as they do everywhere else in the app");
     }
@@ -109,14 +110,14 @@ public class VirtualDiskSurfaceTests
     {
         using var fix = new DiskSampleFactory.Fixtures();
         var vm = await LoadedAsync(fix.VhdPath);
-        var folder = vm.VisibleRows.First(r => r.IsFolder);
-        Assert.AreEqual(0, folder.Children.Count, "a whole filesystem is not walked up front");
+        var folder = vm.Pane.Listing.Entries.First(r => r.IsFolder);
+        Assert.IsTrue(vm.Pane.Listing.Entries.All(r => r.Depth == 0), "a whole filesystem is not walked up front");
 
-        await vm.ActivateRowCommand.ExecuteAsync(folder);
+        await vm.Pane.Navigation.OpenAsync(folder);
 
         Assert.IsTrue(folder.IsExpanded);
-        Assert.IsTrue(folder.Children.Count > 0);
-        Assert.IsTrue(vm.VisibleRows.Count > 1, "and the children join the flat row list");
+        Assert.IsTrue(vm.Pane.Listing.Entries.Any(r => r.Depth == 1), "and its entries join the rows, beneath it");
+        Assert.AreEqual(fix.VhdPath, vm.Pane.CurrentPath, "the pane stays at the image's root");
     }
 
     [TestMethod]
@@ -125,15 +126,19 @@ public class VirtualDiskSurfaceTests
     {
         using var fix = new DiskSampleFactory.Fixtures();
         var vm = await LoadedAsync(fix.VhdPath);
-        var folder = vm.VisibleRows.First(r => r.IsFolder);
-        await vm.ActivateRowCommand.ExecuteAsync(folder);
-        var expandedRows = vm.VisibleRows.Count;
+        var folder = vm.Pane.Listing.Entries.First(r => r.IsFolder);
+        await vm.Pane.Navigation.OpenAsync(folder);
+        var expandedRows = vm.Pane.Listing.Entries.Count;
+        var firstInside  = vm.Pane.Listing.Entries[vm.Pane.Listing.Entries.IndexOf(folder) + 1];
 
-        await vm.ActivateRowCommand.ExecuteAsync(folder);
+        await vm.Pane.Navigation.OpenAsync(folder);
 
         Assert.IsFalse(folder.IsExpanded);
-        Assert.IsTrue(vm.VisibleRows.Count < expandedRows);
-        Assert.IsTrue(folder.Children.Count > 0, "re-opening it must not re-read the directory");
+        Assert.IsTrue(vm.Pane.Listing.Entries.Count < expandedRows);
+
+        await vm.Pane.Navigation.OpenAsync(folder);
+        Assert.AreSame(firstInside, vm.Pane.Listing.Entries[vm.Pane.Listing.Entries.IndexOf(folder) + 1],
+                       "re-opening it puts back what it held rather than reading the directory again");
     }
 
     // ── Actions ───────────────────────────────────────────────────────────────
@@ -192,7 +197,7 @@ public class VirtualDiskSurfaceTests
         var vm = await LoadedAsync(fix.VhdPath);
         var summary = vm.StatusText;
 
-        await vm.ActivateRowCommand.ExecuteAsync(vm.VisibleRows.First(r => r.IsFolder));
+        await vm.Pane.Navigation.OpenAsync(vm.Pane.Listing.Entries.First(r => r.IsFolder));
 
         Assert.AreEqual(summary, vm.StatusText, "the read is over, so the line no longer says it is reading");
         Assert.IsFalse(vm.IsBusy);

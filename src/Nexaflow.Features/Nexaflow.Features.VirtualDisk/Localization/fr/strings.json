@@ -29,10 +29,6 @@
   "VirtualDisk.Volume.UsageFormat": "{0} utilisés sur {1}",
   "VirtualDisk.Volume.UnknownFileSystem": "Inconnu",
 
-  "VirtualDisk.Column.Name": "Nom",
-  "VirtualDisk.Column.Size": "Taille",
-  "VirtualDisk.Column.Modified": "Modifié le",
-
   "VirtualDisk.Toolbar.Extract": "Extraire",
   "VirtualDisk.Toolbar.Mount": "Monter",
 

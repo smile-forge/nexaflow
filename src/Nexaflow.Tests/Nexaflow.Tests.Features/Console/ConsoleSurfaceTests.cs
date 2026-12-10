@@ -11,6 +11,10 @@ using Nexaflow.IO.Terminal;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.Console.ViewModels;
 using NSubstitute;
+using Nexaflow.Features.Common.FileSystems;
+using Nexaflow.FilePane;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Nexaflow.Tests.Features.Console;
 
@@ -26,6 +30,30 @@ public class ConsoleSurfaceTests
     {
         shell = Substitute.For<IShellServices>();
         return Consoles.Cmd(shell);
+    }
+
+    /// <summary>File systems whose every folder holds <paramref name="rows"/>, each path handed over as itself.</summary>
+    private static IFileSystems Holding(params FilePaneItem[] rows)
+    {
+        var source = Substitute.For<IFilePaneSource>();
+        source.OpenFolderAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+              .Returns(call => ValueTask.FromResult<FilePaneFolder?>(new FilePaneFolder { Path = call.Arg<string>() }));
+        source.ListAsync(Arg.Any<FilePaneFolder>(), Arg.Any<FilePaneRead>(), Arg.Any<CancellationToken>()).Returns(_ => Listed(rows));
+        source.ChildFoldersAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<FilePaneItem>>([]));
+
+        var fileSystems = Substitute.For<IFileSystems>();
+        fileSystems.CreatePane(Arg.Any<FileReach>()).Returns(_ => new FilePaneModel(source, Substitute.For<IFilePaneHost>()));
+        fileSystems.HandOverAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call => ValueTask.FromResult<string?>(call.Arg<string>()));
+        return fileSystems;
+    }
+
+    private static async IAsyncEnumerable<FilePaneItem> Listed(FilePaneItem[] rows)
+    {
+        foreach (var row in rows)
+        {
+            await Task.Yield();
+            yield return row;
+        }
     }
 
     private string _tmp = string.Empty;
@@ -47,48 +75,57 @@ public class ConsoleSurfaceTests
 
     [TestMethod]
     [CoversNode("console-files-panel")]
-    public async Task TheFilesPanelListsFilesFirst_ThenFolders()
+    public async Task TheFilesPanel_ListsTheShellsFolder_FilesFirst_ThenFolders()
     {
         // Explorer puts folders first. This panel does the opposite on purpose: it exists mainly to drag
         // a path onto the console or the AI bar, and that is nearly always a file.
-        Directory.CreateDirectory(Path.Combine(_tmp, "zeta-folder"));
-        Directory.CreateDirectory(Path.Combine(_tmp, "alpha-folder"));
-        File.WriteAllText(Path.Combine(_tmp, "b.txt"), "");
-        File.WriteAllText(Path.Combine(_tmp, "a.txt"), "");
+        var vm = Terminal(out var shell);
+        var fileSystems = Holding(
+            new FilePaneItem { Name = "zeta-folder", Path = @"C:\work\zeta-folder", IsFolder = true },
+            new FilePaneItem { Name = "b.txt", Path = @"C:\work\b.txt" },
+            new FilePaneItem { Name = "alpha-folder", Path = @"C:\work\alpha-folder", IsFolder = true },
+            new FilePaneItem { Name = "a.txt", Path = @"C:\work\a.txt" });
+        shell.FileSystems.Returns(fileSystems);
 
-        var listed = await TerminalFileList.ListAsync(VirtualFileSystem.Instance, _tmp, path => path, CancellationToken.None);
+        var pane = vm.FilesPane;
+        await pane.Navigation.Browsing;
+        await pane.Listing.EntriesLoaded;
 
-        CollectionAssert.AreEqual(new[] { "a.txt", "b.txt", "alpha-folder", "zeta-folder" },
-                                  listed.Select(e => Path.GetFileName(e.FullPath)).ToArray());
-        Assert.IsFalse(listed[0].IsDirectory);
-        Assert.IsTrue(listed[3].IsDirectory);
+        Assert.AreEqual(vm.CurrentPath, pane.CurrentPath, "the panel shows the folder the shell is in");
+        CollectionAssert.AreEqual(new[] { "a.txt", "b.txt", "alpha-folder", "zeta-folder" }, pane.Listing.Entries.Select(e => e.Name).ToArray());
     }
 
     [TestMethod]
     [CoversNode("console-files-panel")]
-    public async Task AFolderTheShellCannotReachListsEmpty_RatherThanThrowing()
+    public void OpeningAFolderCdsIntoIt_ButAFileIsNotACommand()
     {
-        // The panel follows a live shell, which can be sitting anywhere — including a path that has just
-        // been removed under it, or one it has no rights to.
-        var files = VirtualFileSystem.Instance;
-        Assert.AreEqual(0, (await TerminalFileList.ListAsync(files, Path.Combine(_tmp, "gone"), p => p, CancellationToken.None)).Count);
-        Assert.AreEqual(0, (await TerminalFileList.ListAsync(files, null, p => p, CancellationToken.None)).Count);
-        Assert.AreEqual(0, (await TerminalFileList.ListAsync(files, "", p => p, CancellationToken.None)).Count);
-    }
+        var vm = Terminal(out var shell);
+        var fileSystems = Holding();
+        shell.FileSystems.Returns(fileSystems);
+        var commands = vm.FilesPane.Commands!;
 
-    [TestMethod]
-    [CoversNode("console-files-panel")]
-    public void DoubleClickingAFolderCdsIntoIt_ButAFileIsNotACommand()
-    {
-        var vm = Terminal(out _);
-
-        vm.NavigateInto(new TerminalFsEntry(@"C:\work\src", "src", @"C:\work\src", isDirectory: true));
+        Assert.IsTrue(commands.Open(new FilePaneItem { Name = "src", Path = @"C:\work\src", IsFolder = true }));
         Assert.AreEqual(1, vm.CommandHistory.Count);
         StringAssert.Contains(vm.CommandHistory[0], @"cd /d ""C:\work\src""",
                               "the quoted /d form, so a drive change works and a space in the path survives");
 
-        vm.NavigateInto(new TerminalFsEntry(@"C:\work\notes.txt", "notes.txt", @"C:\work\notes.txt", isDirectory: false));
+        Assert.IsTrue(commands.Open(new FilePaneItem { Name = "notes.txt", Path = @"C:\work\notes.txt" }),
+                      "the panel opens a file its own way, which is not at all");
         Assert.AreEqual(1, vm.CommandHistory.Count, "a file is there to be dragged, not to be run");
+    }
+
+    [TestMethod]
+    [CoversNode("console-files-panel")]
+    public async Task AnEntryDraggedOut_CarriesThePathWindowsNamesItBy()
+    {
+        var vm = Terminal(out var shell);
+        var fileSystems = Holding();
+        fileSystems.HandOverAsync(@"C:\work\notes.txt", Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<string?>(@"\\?\C:\work\notes.txt"));
+        shell.FileSystems.Returns(fileSystems);
+
+        var dragged = await vm.FilesPane.Commands!.PathsToDragAsync([new FilePaneItem { Name = "notes.txt", Path = @"C:\work\notes.txt" }]);
+
+        CollectionAssert.AreEqual(new[] { @"\\?\C:\work\notes.txt" }, dragged.ToArray());
     }
 
     // ── History panel ─────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ using System.Threading;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -25,79 +26,79 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem;
 public class ThisPcProvidedRowsTests
 {
     /// <summary>The settle runs off the UI thread (as every row's probe does), so poll rather than assume.</summary>
-    private static void WaitFor(Func<bool> condition, string because)
+    private static async Task WaitForAsync(Func<bool> condition, string because)
     {
-        for (int i = 0; i < 200 && !condition(); i++) Thread.Sleep(10);
+        for (int i = 0; i < 200 && !condition(); i++) await Task.Delay(10);
         Assert.IsTrue(condition(), because);
     }
 
-    /// <summary>This fixture's row, by identity rather than position.</summary>
-    private static FileSystemEntry Row(ProvidedRootFixture fx, FileSystemViewModel vm)
-        => vm.Entries.Single(e => e.ProviderId == fx.MountId);
+    /// <summary>This fixture's row, by the path it is browsed at rather than by position.</summary>
+    private static FilePaneItem Row(ProvidedRootFixture fx, FileSystemViewModel vm)
+        => vm.Model.Listing.Entries.Single(e => e.Path == fx.VirtualRoot);
 
     [TestMethod]
-    public void AProvidedLocationAppearsAfterTheRealDrives()
+    public async Task AProvidedLocationAppearsAfterTheRealDrives()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
         var driveCount = DriveInfo.GetDrives().Length;
-        Assert.AreEqual(driveCount + 1, vm.Entries.Count);
-        Assert.AreEqual(fx.Label, vm.Entries[^1].Name, "provided rows follow the drives");
+        Assert.AreEqual(driveCount + 1, vm.Model.Listing.Entries.Count);
+        Assert.AreEqual(fx.Label, vm.Model.Listing.Entries[^1].Name, "provided rows follow the drives");
     }
 
     [TestMethod]
-    public void AProvidedRowCarriesItsProviderIdTypeAndCloudIcon()
+    public async Task AProvidedRowCarriesItsTypeAndCloudIcon()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, await fx.ThisPcAsync());
 
-        Assert.AreEqual(fx.MountId, row.ProviderId);
-        Assert.AreEqual("Test Cloud", row.DriveKindLabel);
+        Assert.AreEqual("Test Cloud", row.Place!.KindLabel);
         Assert.AreEqual("Test Cloud", row.TypeLabel);
-        Assert.AreEqual(DriveIconType.Cloud, row.DriveIconType);
-        Assert.IsTrue(row.IsThisPcItem, "it is a top-level This PC row, like a drive");
-        Assert.IsTrue(row.IsDirectory);
+        Assert.AreEqual(PlaceIcon.Cloud, row.Place.Icon);
+        Assert.IsNotNull(row.Place, "it is a top-level This PC row, like a drive");
+        Assert.IsTrue(row.IsFolder);
     }
 
     [TestMethod]
-    public void AProvidedRowPointsAtItsVirtualRootNotTheRealFolder()
+    public async Task AProvidedRowPointsAtItsVirtualRootNotTheRealFolder()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var vm  = await fx.ThisPcAsync();
+        var row = vm.Model.Listing.Entries.Single(e => e.Name == fx.Label);
 
-        Assert.AreEqual(fx.VirtualRoot, row.FullPath);
-        Assert.IsFalse(row.FullPath.Contains(fx.RealRoot, StringComparison.OrdinalIgnoreCase));
+        Assert.AreEqual(fx.VirtualRoot, row.Path);
+        Assert.IsFalse(row.Path.Contains(fx.RealRoot, StringComparison.OrdinalIgnoreCase));
     }
 
     [TestMethod]
-    public void AProvidedRowSettlesReadyWhenItsLocationIsThere()
+    public async Task AProvidedRowSettlesReadyWhenItsLocationIsThere()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, await fx.ThisPcAsync());
 
-        WaitFor(() => row.DriveStatus == DriveStatus.Ready, "an existing location settles Ready");
+        await WaitForAsync(() => row.Place!.Status == PlaceStatus.Ready, "an existing location settles Ready");
     }
 
     [TestMethod]
-    public void AProvidedRowSettlesUnavailableWhenItsLocationHasGone()
+    public async Task AProvidedRowSettlesUnavailableWhenItsLocationHasGone()
     {
         using var fx = new ProvidedRootFixture();
         Directory.Delete(fx.RealRoot, recursive: true);
 
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, await fx.ThisPcAsync());
 
-        WaitFor(() => row.DriveStatus == DriveStatus.Unavailable,
-                "a sync folder that has gone shows the unavailable badge rather than pretending to work");
+        await WaitForAsync(() => row.Place!.Status == PlaceStatus.Unavailable,
+                           "a sync folder that has gone shows the unavailable badge rather than pretending to work");
     }
 
     [TestMethod]
-    public void AProvidedRowShowsNoSizeBecauseWeDoNotWalkTheTreeToInventOne()
+    public async Task AProvidedRowShowsNoSizeBecauseWeDoNotWalkTheTreeToInventOne()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, await fx.ThisPcAsync());
 
-        WaitFor(() => row.DriveStatus == DriveStatus.Ready, "settled");
+        await WaitForAsync(() => row.Place!.Status == PlaceStatus.Ready, "settled");
         Assert.AreEqual(string.Empty, row.SizeLabel);
     }
 
@@ -105,45 +106,46 @@ public class ThisPcProvidedRowsTests
     public async Task ReturningToThisPcRefreshesTheProvidedRowWithoutDuplicatingIt()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
-        var before = vm.Entries.Count;
+        var vm = await fx.ThisPcAsync();
+        var before = vm.Model.Listing.Entries.Count;
 
         await vm.BrowseToAsync(fx.VirtualRoot);
-        vm.GoToThisPc();
+        await vm.GoToThisPcAsync();
+        await vm.EntriesLoaded;
 
-        Assert.AreEqual(before, vm.Entries.Count);
-        Assert.AreEqual(1, vm.Entries.Count(e => e.ProviderId == fx.MountId));
+        Assert.AreEqual(before, vm.Model.Listing.Entries.Count);
+        Assert.AreEqual(1, vm.Model.Listing.Entries.Count(e => e.Path == fx.VirtualRoot));
     }
 
     [TestMethod]
-    public void WithNoProvidersThisPcIsExactlyTheDriveListItAlwaysWas()
+    public async Task WithNoProvidersThisPcIsExactlyTheDriveListItAlwaysWas()
     {
         using var fx = new ProvidedRootFixture(withProvider: false);
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
-        Assert.AreEqual(DriveInfo.GetDrives().Length, vm.Entries.Count);
-        Assert.IsTrue(vm.Entries.All(e => e.ProviderId is null));
+        Assert.AreEqual(DriveInfo.GetDrives().Length, vm.Model.Listing.Entries.Count);
+        Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Path == fx.VirtualRoot));
     }
 
     [TestMethod]
-    public void TheFolderTreeGetsANodeForTheProvidedLocation()
+    public async Task TheFolderTreeGetsANodeForTheProvidedLocation()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
-        var thisPc = vm.TreeRoots.Single(n => n.Kind == TreeNodeKind.ThisPc);
-        var node   = thisPc.Children.SingleOrDefault(c => c.FullPath == fx.VirtualRoot);
+        var thisPc = vm.Model.Navigation.TreeRoots.Single(n => n.Kind == FilePaneNodeKind.Home);
+        var node   = thisPc.Children.SingleOrDefault(c => c.Path == fx.VirtualRoot);
 
         Assert.IsNotNull(node, "the provided location sits beside the drives in the tree");
         Assert.AreEqual(fx.Label, node!.Name);
-        Assert.AreEqual(DriveIconType.Cloud, node.DriveIconType);
+        Assert.AreEqual(PlaceIcon.Cloud, node.Item!.Place!.Icon);
     }
 
     [TestMethod]
-    public void AProvidedRowGetsTheThisPcContextMenuJustLikeADrive()
+    public async Task AProvidedRowGetsTheThisPcContextMenuJustLikeADrive()
     {
         using var fx = new ProvidedRootFixture();
-        var vm  = fx.ThisPc();
+        var vm  = await fx.ThisPcAsync();
         var row = Row(fx, vm);
 
         // The guard in BuildContextActions short-circuits This PC mode unless the selection is a

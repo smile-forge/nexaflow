@@ -8,6 +8,7 @@
              xmlns:vm="using:Nexaflow.Features.Console.ViewModels"
              xmlns:io="using:Nexaflow.IO.Terminal"
              xmlns:term="using:Nexaflow.Visuals.Avalonia.Terminal"
+             xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
              xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
              xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
@@ -107,24 +108,8 @@
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                 <TabControl x:Name="SidePanel" AutomationProperties.AutomationId="Console_SidePanelTabs">
                     <TabItem Header="{loc:Str Console.Side.Files}" AutomationProperties.AutomationId="Console_FilesTab">
-                        <Grid RowDefinitions="*">
-                            <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0"
-                                     Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     ItemContainerTheme="{DynamicResource PlainListBoxItem}"
-                                     behaviors:ListActivation.Command="{Binding NavigateIntoCommand}"
-                                     AutomationProperties.AutomationId="Console_FilesList">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="io:TerminalFsEntry">
-                                        <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent"
-                                                    ToolTip.Tip="{Binding ShownPath}">
-                                            <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Classes="mono" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Grid>
+                        <!-- The shell's folder, files first: dragged onto the console or the bar, or out to another program; a folder opened is changed into. -->
+                        <fpv:FilePaneView DataContext="{Binding FilesPane}" ShowsTree="False" AutomationProperties.AutomationId="Console_FilesList"/>
                     </TabItem>
 
                     <TabItem Header="{loc:Str Console.Side.Environment}" AutomationProperties.AutomationId="Console_EnvironmentTab">

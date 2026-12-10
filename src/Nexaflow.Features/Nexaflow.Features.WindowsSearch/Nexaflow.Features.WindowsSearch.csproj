@@ -29,9 +29,11 @@
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <!-- The file text extractors a content check reads through, and the local-disk marker the folder scan wears. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- [ViewFor], {loc:Str} and the grid (NexaGrid) with its theme. -->
+    <!-- [ViewFor] and {loc:Str}. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
-    <!-- The shell's file and folder icons on each result, and the glyphs of the header and the action strip. -->
+    <!-- The results: the shared file pane over them. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.FilePane\Nexaflow.Visuals.Avalonia.FilePane.csproj" />
+    <!-- The glyphs of the header and the action strip. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 

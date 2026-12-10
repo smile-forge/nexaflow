@@ -266,7 +266,7 @@ public sealed class DeleteTool(FileSystemModel model) : IClientTool
     private bool IsFolder(string full)
     {
         var comparison = model.Vfs.GetNameComparison(full);
-        if (model.Listing.Entries.FirstOrDefault(entry => string.Equals(entry.FullPath, full, comparison)) is { } listed) return listed.IsDirectory;
+        if (model.Listing.Entries.FirstOrDefault(entry => string.Equals(entry.Path, full, comparison)) is { } listed) return listed.IsFolder;
         return !model.Vfs.IsOnLocation(full) && Directory.Exists(full);
     }
 

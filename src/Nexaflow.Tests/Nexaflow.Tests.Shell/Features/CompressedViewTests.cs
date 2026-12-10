@@ -18,6 +18,7 @@ using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.Features.Compressed.SecureZip;
 using Nexaflow.Features.Compressed.ViewModels;
 using Nexaflow.Features.Compressed.Views;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Search;
 using Nexaflow.Session;
@@ -84,6 +85,8 @@ public class CompressedViewTests
         var shell = Substitute.For<IShellServices>();
         shell.RunOnUiAsync(Arg.Any<Func<Task<SearchOutcome>>>()).Returns(call => call.Arg<Func<Task<SearchOutcome>>>()());
         shell.DiscoverImplementations<IArchiveEncryptor>().Returns([typeof(SecureZipEncryptor)]);
+        // The entries are a file pane over the runtime's file systems, reading the test's own archives.
+        TestFileSystems.Wire(shell, Vfs);
         return shell;
     }
 
@@ -137,8 +140,16 @@ public class CompressedViewTests
             .Select(AutomationProperties.GetAutomationId).OfType<string>().ToHashSet();
 
     /// <summary>The chevron on <paramref name="row"/>'s row — the grid draws its rows in whatever order it makes them.</summary>
-    private static Button ChevronOf(Control view, ArchiveNode row) =>
-        All<Button>(view, "Compressed_RowExpand").Single(b => ReferenceEquals(b.DataContext, row));
+    private static Button ChevronOf(Control view, FilePaneItem row) =>
+        All<Button>(view, "FileList_OutlineToggle").Single(b => ReferenceEquals(b.DataContext, row));
+
+    /// <summary>The rows the page's pane shows, named as the archive names them.</summary>
+    private static string[] Rows(CompressedViewModel page) =>
+        [.. page.Pane.Listing.Entries.Where(row => page.Pane.RowFilter?.Invoke(row) ?? true)
+                .Select(row => Path.GetRelativePath(page.ArchivePath, row.Path).Replace(Path.DirectorySeparatorChar, '/'))];
+
+    private static FilePaneItem Row(CompressedViewModel page, string inner) =>
+        page.Pane.Listing.Entries.Single(row => Path.GetRelativePath(page.ArchivePath, row.Path).Replace(Path.DirectorySeparatorChar, '/') == inner);
 
     /// <summary>Presses <paramref name="button"/> as UI Automation does — the way a journey presses it.</summary>
     private static void Invoke(Button button) =>
@@ -158,7 +169,7 @@ public class CompressedViewTests
             var ids = Ids(view);
             foreach (var id in new[]
                      {
-                         "CompressedView", "Compressed_EntryList", "Compressed_RowExpand", "Compressed_EntryCount", "Compressed_SignatureText",
+                         "CompressedView", "Compressed_EntryList", "FileList_OutlineToggle", "Compressed_EntryCount", "Compressed_SignatureText",
                          "Compressed_Status", "Compressed_Extract", "Compressed_AddFile", "Compressed_Test", "Compressed_Encrypt",
                          "Compressed_Decrypt", "Compressed_Sign", "Compressed_Verify", "Compressed_Recompress", "Compressed_Convert",
                      })
@@ -184,29 +195,28 @@ public class CompressedViewTests
 
     [TestMethod]
     [CoversNode("compressed-entry-tree")]
-    public void TheEntriesAreTheGridsRows_AndTheChevronOpensAFolder() => HeadlessShell.RunAsync(async () =>
+    public void TheEntriesAreThePanesRows_AndTheChevronOpensAFolder() => HeadlessShell.RunAsync(async () =>
     {
             var (page, view, window) = await OpenAsync(Sample());
-            var grid = Named<NexaGrid>(view, "Compressed_EntryList");
+            var grid = Named<NexaGrid>(view, "FileListView");
 
             // The first level opens itself: docs, what is in it, and the file beside it.
-            CollectionAssert.AreEqual(new[] { "docs", "docs/img", "docs/guide.md", "readme.txt" },
-                                      page.VisibleRows.Select(r => r.ArchivePath).ToArray());
-            Assert.AreSame(page.VisibleRows, grid.ItemsSource);
+            CollectionAssert.AreEqual(new[] { "docs", "docs/img", "docs/guide.md", "readme.txt" }, Rows(page));
+            Assert.AreSame(page.Pane.Listing.Entries, grid.ItemsSource);
 
             // docs' chevron shuts the folder, and pressing it again opens it.
-            var docs = page.VisibleRows.Single(r => r.ArchivePath == "docs");
+            var docs = Row(page, "docs");
             Invoke(ChevronOf(view, docs));
             Settle(window);
-            CollectionAssert.AreEqual(new[] { "docs", "readme.txt" }, page.VisibleRows.Select(r => r.ArchivePath).ToArray());
-            Assert.IsTrue(ChevronOf(view, docs).Classes.Contains("open") is false, "the chevron points the way the folder is");
+            CollectionAssert.AreEqual(new[] { "docs", "readme.txt" }, Rows(page));
+            Assert.IsFalse(ChevronOf(view, docs).Classes.Contains("open"), "the chevron points the way the folder is");
 
             Invoke(ChevronOf(view, docs));
             Settle(window);
-            Assert.IsTrue(page.VisibleRows.Any(r => r.ArchivePath == "docs/guide.md"));
+            CollectionAssert.Contains(Rows(page), "docs/guide.md");
 
             // A file has no chevron: only docs and docs/img hold anything.
-            Assert.AreEqual(2, All<Button>(view, "Compressed_RowExpand").Count());
+            Assert.AreEqual(2, All<Button>(view, "FileList_OutlineToggle").Count(b => b.IsVisible));
             window.Close();
     });
 
@@ -217,18 +227,17 @@ public class CompressedViewTests
             var shell = Shell();
             var path = Sample();
             var (page, view, window) = await OpenAsync(path, shell);
-            var grid = Named<NexaGrid>(view, "Compressed_EntryList");
+            var grid = Named<NexaGrid>(view, "FileListView");
 
-            Assert.AreSame(page.ActivateRowCommand, grid.RowActivatedCommand, "a double-click or Enter on a row is the page's to answer");
-
-            var readme = page.VisibleRows.Single(r => r.ArchivePath == "readme.txt");
-            grid.RowActivatedCommand!.Execute(readme);
+            grid.ActivateRow(page.Pane.Listing.Entries.IndexOf(Row(page, "readme.txt")), NexaGridActivation.Keyboard);
             shell.Received(1).HandleObject(Path.Combine(path, "readme.txt"));
 
-            var docs = page.VisibleRows.Single(r => r.ArchivePath == "docs");
-            grid.RowActivatedCommand.Execute(docs);
+            var docs = Row(page, "docs");
+            grid.ActivateRow(page.Pane.Listing.Entries.IndexOf(docs), NexaGridActivation.Keyboard);
+            await page.Pane.Listing.EntriesLoaded;
             Settle(window);
-            Assert.IsFalse(docs.IsExpanded);
+            Assert.IsFalse(docs.IsExpanded, "a folder opens and shuts where it stands");
+            Assert.AreEqual(path, page.Pane.CurrentPath);
             window.Close();
     });
 
@@ -242,8 +251,8 @@ public class CompressedViewTests
             Settle(window);
 
             var washed = view.GetVisualDescendants().OfType<Panel>()
-                .Where(p => p.Classes.Contains("cell") && p.Classes.Contains("hit"))
-                .Select(p => ((ArchiveNode)p.DataContext!).ArchivePath)
+                .Where(p => p.Classes.Contains("nameCell") && p.Classes.Contains("highlighted"))
+                .Select(p => Path.GetRelativePath(page.ArchivePath, ((FilePaneItem)p.DataContext!).Path).Replace(Path.DirectorySeparatorChar, '/'))
                 .ToHashSet();
             CollectionAssert.AreEquivalent(new[] { "docs/guide.md" }, washed.ToArray(), "the hit, and not docs, which is only on the way to it");
             Assert.IsTrue(Ids(view).Contains("Compressed_SearchClear"), "the chip offers to clear it");

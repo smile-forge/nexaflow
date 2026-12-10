@@ -476,6 +476,15 @@ free of it. A view draws both with `ResourceIcon` (`Visuals.Icons`): the glyph a
 glyph's size, so its arrival never moves the layout. A ribbon button pinned from an action keeps the picture for as
 long as the user keeps the icon it was pinned with.
 
+### File systems (`FileSystems/`, `ThisPc/`) — [file-systems.md](file-systems.md)
+| Interface | What it's for |
+|---|---|
+| `IFileSystemProvider` | What a kind of place means — the paths it owns, whether Windows reaches them, how they read, what a hand-over and a copy to or from them take — found in the feature catalog by the runtime's `IFileSystems`. |
+| `IFileSystems` | The runtime's router (`IShellServices.FileSystems`): the provider owning a path, a file pane over every place or this computer's only, a place of rows a host gathers. |
+| `IFilePlaces` | The runtime's file system read as places, which a provider lists with, adding only its own columns and meanings. |
+| `IFileOpener` | `[ServedByAFeature]`, served by WindowsFileSystem: opens a file as a pane's double-click does — an archive browsed into, anything else as the file map says — for every provider. |
+| `IThisPcItemProvider` | Rows a feature adds to This PC — a cloud folder, a location, a phone. |
+
 ### Folder viewlets (`Viewlets/`)
 | Interface | What it's for |
 |---|---|

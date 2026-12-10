@@ -1,0 +1,30 @@
+<!--
+    The file pane's own colours, merged by the app beside the shared controls' themes: each place home lists is tinted by its
+    kind. They live here rather than in the categorical Swatch.* bank because the relationship BETWEEN them carries meaning an
+    arbitrary hue would lose: a solid-state disk is deliberately a deeper shade of a disk's blue ("both are internal disks, one
+    is faster"), and a theme retuning one should be able to keep that reading. Any theme may retune a key by name.
+
+    The disk kinds share one glyph and are told apart by a coloured dot; a cloud, a Linux and a phone have silhouettes of their
+    own, so they take the tint on their stroke and carry no dot (as a removable drive carries none).
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Internal disks: the same blue, solid state darker. -->
+    <SolidColorBrush x:Key="Place.Disk"       Color="#0047AB"/>
+    <SolidColorBrush x:Key="Place.SolidState" Color="#002D8A"/>
+
+    <!-- Elsewhere: something the machine reaches rather than holds. -->
+    <SolidColorBrush x:Key="Place.Network"    Color="#00AA44"/>
+    <SolidColorBrush x:Key="Place.Cloud"      Color="#0A84C1"/>
+
+    <!-- A Linux installed beside Windows — a WSL distro. -->
+    <SolidColorBrush x:Key="Place.Linux"      Color="#D9A520"/>
+
+    <!-- A phone or a camera, reached over the cable. -->
+    <SolidColorBrush x:Key="Place.Phone"      Color="#7A4FD0"/>
+
+    <!-- Removable, optical, a folder, and anything a contributor hasn't classified. -->
+    <SolidColorBrush x:Key="Place.Unknown"    Color="#888888"/>
+
+</ResourceDictionary>

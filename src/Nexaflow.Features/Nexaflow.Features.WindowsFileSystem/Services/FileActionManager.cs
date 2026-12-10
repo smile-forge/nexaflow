@@ -2,6 +2,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using System.Collections.Generic;
 using System.IO;
@@ -59,7 +60,7 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
     /// <summary>
     /// Returns the subset of file actions that are applicable to <paramref name="selected"/>.
     /// </summary>
-    public IReadOnlyList<IFileAction> GetActionsFor(IReadOnlyList<FileSystemEntry> selected)
+    public IReadOnlyList<IFileAction> GetActionsFor(IReadOnlyList<FilePaneItem> selected)
     {
         var canPerform = SnapshotCanPerform();
         return FilterActions(selected, canPerform.File);
@@ -91,25 +92,25 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
     /// right-click menu so a secondary capability (e.g. "As Archive" on a <c>*.docx</c>) is hidden there.
     /// </param>
     public IReadOnlyList<IFileAction> FilterActions(
-        IReadOnlyList<FileSystemEntry> selected,
+        IReadOnlyList<FilePaneItem> selected,
         bool[]                         canPerform,
         bool                           includeOptional = true)
     {
         if (selected.Count == 0) return [];
 
         var file = File;
-        bool anyDrives     = selected.Any(e => e.IsThisPcItem);
-        bool multipleFiles = selected.Count(e => !e.IsDirectory) > 1 || selected.Count > 1;
+        bool anyDrives     = selected.Any(e => e.Place is not null);
+        bool multipleFiles = selected.Count(e => !e.IsFolder) > 1 || selected.Count > 1;
 
         // An action that launches the file in another program may need its neighbours — a dependency,
         // a sidecar, an installer payload. Inside an archive only the one file can be produced, so such
         // an action is withheld rather than offered and left to fail confusingly; on a remote location
         // not even that file is on disk. A mount is fine: the whole subtree is on disk behind it.
         bool fullyBacked = selected.All(e =>
-            Vfs.GetBacking(e.FullPath).IsFullyOnDisk());
+            Vfs.GetBacking(e.Path).IsFullyOnDisk());
 
         // An action that changes files with Windows' own calls is not offered on a location, which changes only through itself.
-        bool onLocation = selected.Any(e => Vfs.IsOnLocation(e.FullPath));
+        bool onLocation = selected.Any(e => Vfs.IsOnLocation(e.Path));
 
         var filtered = new List<IFileAction>();
         for (int i = 0; i < file.Count; i++)
@@ -135,9 +136,9 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
     /// this disk; a file on a location is not offered an action about one.
     /// </summary>
     [LocalDiskOnly("a companion beside a file the file system resolved to this disk")]
-    public static bool HasRequiredCompanions(IFileAction action, IReadOnlyList<FileSystemEntry> selected, IVirtualFileSystem vfs) =>
+    public static bool HasRequiredCompanions(IFileAction action, IReadOnlyList<FilePaneItem> selected, IVirtualFileSystem vfs) =>
         action.RequiredCompanionSuffix is not { } suffix
-        || selected.All(e => !e.IsDirectory && FileSubject.Of(vfs, e.FullPath).LocalFile is { } local
+        || selected.All(e => !e.IsFolder && FileSubject.Of(vfs, e.Path).LocalFile is { } local
                              && System.IO.File.Exists(local + suffix));
 
     /// <summary>
@@ -146,18 +147,18 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
     /// result uniformly as <see cref="IFileAction"/>.
     /// </summary>
     public IReadOnlyList<IFileAction> FilterFolderActions(
-        IReadOnlyList<FileSystemEntry> selected,
+        IReadOnlyList<FilePaneItem> selected,
         bool[]                         canPerform,
         string?                        currentFolderPath = null)
     {
         var folder = Folder;
         bool emptySelection = selected.Count == 0;
-        bool anyDrives      = selected.Any(e => e.IsThisPcItem);
+        bool anyDrives      = selected.Any(e => e.Place is not null);
         bool multipleItems  = selected.Count > 1;
         // An action that changes folders with Windows' own calls is not offered on a location, which changes only through itself.
         bool onLocation     = emptySelection
             ? currentFolderPath is not null && Vfs.IsOnLocation(currentFolderPath)
-            : selected.Any(e => Vfs.IsOnLocation(e.FullPath));
+            : selected.Any(e => Vfs.IsOnLocation(e.Path));
 
         var filtered = new List<IFileAction>();
         for (int i = 0; i < folder.Count; i++)
@@ -176,7 +177,7 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
                 if (!ContentsMatch(action, selected)) continue;
                 // Per-path gate (e.g. Unmount only on image-backed drives). Default is true, so unaffected
                 // actions cost only one virtual call per selected item.
-                if (!selected.All(e => action.AppliesToFolder(e.FullPath))) continue;
+                if (!selected.All(e => action.AppliesToFolder(e.Path))) continue;
             }
             else if (IsConstrained(action))
             {
@@ -200,7 +201,7 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
 
     private bool FileMatches(
         IFileAction                    action,
-        IReadOnlyList<FileSystemEntry> selected,
+        IReadOnlyList<FilePaneItem> selected,
         bool                           anyDrives,
         bool                           multipleFiles,
         bool                           includeOptional)
@@ -209,30 +210,30 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
         if (anyDrives) return false;  // drives use folder actions (IFolderAction.AppliesToDrives)
 
         // Lookup via FileMapManager reverse index
-        var files = selected.Where(e => !e.IsDirectory).ToList();
+        var files = selected.Where(e => !e.IsFolder).ToList();
         if (files.Count == 0) return false;
 
         foreach (var entry in files)
         {
-            var experiences = FileMapManager.Instance.GetExperiencesForFile(FileSubject.Of(_registry.Vfs, entry.FullPath), includeOptional);
+            var experiences = FileMapManager.Instance.GetExperiencesForFile(FileSubject.Of(_registry.Vfs, entry.Path), includeOptional);
             if (!experiences.Contains(action.ExperienceId, System.StringComparer.OrdinalIgnoreCase))
                 return false;
         }
         return true;
     }
 
-    private static bool FolderNameMatches(IFolderAction action, IReadOnlyList<FileSystemEntry> selected)
+    private static bool FolderNameMatches(IFolderAction action, IReadOnlyList<FilePaneItem> selected)
     {
         var glob = action.FolderNameGlob;
         if (glob is "*") return true;
-        return selected.Where(e => e.IsDirectory)
+        return selected.Where(e => e.IsFolder)
                        .All(e => GlobMatch(e.Name, glob));
     }
 
-    private bool ContentsMatch(IFolderAction action, IReadOnlyList<FileSystemEntry> selected)
+    private bool ContentsMatch(IFolderAction action, IReadOnlyList<FilePaneItem> selected)
     {
-        foreach (var entry in selected.Where(e => e.IsDirectory))
-            if (!FolderContentsMatch(action, entry.FullPath)) return false;
+        foreach (var entry in selected.Where(e => e.IsFolder))
+            if (!FolderContentsMatch(action, entry.Path)) return false;
         return true;
     }
 

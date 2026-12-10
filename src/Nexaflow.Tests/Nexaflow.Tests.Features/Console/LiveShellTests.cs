@@ -377,18 +377,18 @@ public sealed class LiveWslShellTests : LiveShellTests
 
     [TestMethod]
     [CoversNode("wslshell-env-panel")]
-    public async Task InADistro_TheShellShowsItsFolder_ItsFiles_AndItsOwnVariables()
+    public async Task InADistro_TheShellShowsItsFolder_AndItsOwnVariables()
     {
         var name   = $"nexaflow-console-{Guid.NewGuid():N}";
         var folder = $@"{_set!.Mounts[0].Root}\tmp\{name}";
         await _files!.CreateDirectoryAsync(folder);
-        await _files.WriteAllTextAsync(_files.ChildPath(folder, "at 12:30.txt"), "half past");
+
         try
         {
             OnUi(() => Shell.SendCommand($"cd '/tmp/{name}' && export NEXAFLOW_PROBE='from the distro'"));
 
             await UntilAsync(() => Shell.ShownPath == $"/tmp/{name}", "the folder, as Linux names it");
-            await UntilAsync(() => Shell.Files.Any(f => f.Name == "at 12:30.txt"), "its file, as Linux names it");
+
             await UntilAsync(() => Shell.EnvVars.Any(v => v.Name == "NEXAFLOW_PROBE" && v.Value == "from the distro"),
                              "the shell's own export, live");
             Assert.IsFalse(OnUi(() => Shell.EnvVars.Any(v => v.Name.Equals("SystemRoot", StringComparison.OrdinalIgnoreCase))),

@@ -1,7 +1,11 @@
 {
   "StorageTools.Title": "Mass storage",
-  "StorageTools.Description": "The device's volumes in a file browser, and copies to and from them — every copy read back from the media and checked by SHA-256.",
+  "StorageTools.Description": "The device's volumes, each with its file system and room, each opened in a file browser tab — a copy onto it read back from the media and checked.",
   "StorageTools.Status.NotRead": "Open to read its volumes",
+  "StorageTools.Open": "Open",
+  "StorageTools.Refresh": "Read again",
+  "StorageTools.Volume.Space": "{0} free of {1}",
+  "StorageTools.Volume.ReadOnly": "read-only",
   "StorageTools.Note.NoDisk": "Windows has not made a disk of this function yet.",
   "StorageTools.Note.NoVolume": "The disk has no volume Windows could mount — no media, or a file system Windows does not read."
 }

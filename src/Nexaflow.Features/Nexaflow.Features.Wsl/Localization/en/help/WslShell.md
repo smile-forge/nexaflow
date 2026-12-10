@@ -14,7 +14,7 @@ Runs a WSL distro's own shell in a tab — bash, zsh or whichever shell your Lin
 - Up and Down choose, Tab takes the choice, Esc puts the list away. Enter runs the line as typed. With no list up, every key is the shell's, Tab included.
 
 ## Files between Windows and Linux
-- [The Files tab](locate:Wsl_FilesTab) lists the shell's folder through the distro, with its files named as Linux names them — `at 12:30.txt` too.
+- [The Files tab](locate:Wsl_FilesTab) lists the shell's folder on the same list the file browser shows folders on, files first, with its files named as Linux names them — `at 12:30.txt` too. It follows the shell as it moves.
 - Drop files from Windows on the list to copy them into the folder, [paste](locate:Wsl_PasteFiles) files you copied in Explorer, or pick them [from Windows](locate:Wsl_CopyFromWindows). Each copy carries on in the background — listed with the AI bar's tasks — keeps Linux's permissions, and tells you when it is done.
 - Double-click a folder to change into it, or a file to open it in Nexaflow. Right-click a file to [open it, copy it for Explorer to paste, or copy it to a folder of Windows](locate:Wsl_FileOpen,Wsl_FileCopy,Wsl_FileCopyToWindows). Drag an entry onto the terminal to type its Linux path, or out to another program.
 - While a shell is open, the file browser offers **Copy to** *your distro* on this PC's files and folders: they go into the folder of the shell you looked at last.

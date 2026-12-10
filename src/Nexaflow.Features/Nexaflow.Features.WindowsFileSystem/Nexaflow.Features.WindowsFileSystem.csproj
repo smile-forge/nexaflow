@@ -39,6 +39,8 @@
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- The shell's file and folder icons, cloud sync marks, and the actions' glyphs. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+        <!-- The file pane the browser is drawn around: its tree, list and footer. -->
+        <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.FilePane\Nexaflow.Visuals.Avalonia.FilePane.csproj" />
   </ItemGroup>
 
 </Project>

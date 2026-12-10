@@ -9,6 +9,7 @@
              xmlns:models="using:Nexaflow.Features.Wsl.Models"
              xmlns:io="using:Nexaflow.IO.Terminal"
              xmlns:term="using:Nexaflow.Visuals.Avalonia.Terminal"
+             xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
              xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
              xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
@@ -92,14 +93,6 @@
         <!-- Each list's row menu, opened on its row by the code-behind (PointerMenus): it keeps the view's data context, so its items
              reach the view model's commands, and carries the row as its Tag. A menu declared inside a row's template is a popup of its
              own, from which nothing above the row is found. -->
-        <ContextMenu x:Key="FileMenu" x:DataType="vm:WslShellViewModel">
-            <MenuItem Header="{loc:Str Wsl.Files.Open}" Command="{Binding OpenEntryCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
-                      AutomationProperties.AutomationId="Wsl_FileOpen"/>
-            <MenuItem Header="{loc:Str Wsl.Files.Copy}" Command="{Binding CopyEntryCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
-                      AutomationProperties.AutomationId="Wsl_FileCopy"/>
-            <MenuItem Header="{loc:Str Wsl.Files.CopyToWindows}" Command="{Binding CopyToWindowsCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
-                      AutomationProperties.AutomationId="Wsl_FileCopyToWindows"/>
-        </ContextMenu>
         <ContextMenu x:Key="EnvVarMenu" x:DataType="vm:WslShellViewModel">
             <MenuItem Header="{loc:Str Wsl.EnvList.Copy}" Command="{Binding CopyEnvVarCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
                       AutomationProperties.AutomationId="Wsl_EnvCopy"/>
@@ -172,22 +165,8 @@
                             <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Files.DropHint}" FontSize="11"
                                        Margin="10,6" TextWrapping="Wrap"/>
                             <Grid>
-                                <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0"
-                                         Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         ItemContainerTheme="{DynamicResource PlainListBoxItem}"
-                                         behaviors:ListActivation.Command="{Binding OpenEntryCommand}"
-                                         AutomationProperties.AutomationId="Wsl_FilesList">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="io:TerminalFsEntry">
-                                            <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding ShownPath}">
-
-                                                <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                <TextBlock Classes="mono" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                <!-- The shell's folder, files first: dragged onto the shell or the bar, or out to another program; a folder opened is changed into. -->
+                                <fpv:FilePaneView DataContext="{Binding FilesPane}" ShowsTree="False" AutomationProperties.AutomationId="Wsl_FilesList"/>
                                 <!-- Files dragged over the panel: where they will land. -->
                                 <Border x:Name="FilesDropHint" IsVisible="False" IsHitTestVisible="False" Margin="4" CornerRadius="6"
                                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2">

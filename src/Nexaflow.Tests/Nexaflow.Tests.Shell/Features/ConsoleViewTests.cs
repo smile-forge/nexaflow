@@ -79,6 +79,8 @@ public class ConsoleViewTests
     {
         var shell = Substitute.For<IShellServices>();
         shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
+        // The Files panel is a file pane over the runtime's file systems.
+        TestFileSystems.Wire(shell);
         return shell;
     }
 

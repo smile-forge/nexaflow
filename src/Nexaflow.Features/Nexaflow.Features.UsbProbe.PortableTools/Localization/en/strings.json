@@ -1,8 +1,9 @@
 {
   "PortableTools.Title": "Phone files",
-  "PortableTools.Description": "The storage a phone or camera shares over MTP, in a file browser, with copies to and from it — every copy read back and checked by SHA-256.",
-  "PortableTools.Status.NotRead": "Open to read what it shares",
+  "PortableTools.Description": "The storage a phone or camera shares over MTP, opened in a file browser tab where its files are copied, renamed and deleted as anywhere else.",
+  "PortableTools.Status.NotRead": "Open to find what it shares",
+  "PortableTools.Status.Ready": "Its files are at {0}",
+  "PortableTools.Open": "Open its files",
   "PortableTools.Note.NoDevice": "Windows has not made a portable device of it yet: unlock the phone and choose File transfer in its USB settings.",
-  "PortableTools.Note.OpenFailed": "The device could not be opened: {0}",
-  "PortableTools.Note.NothingShared": "The phone shares no storage yet: unlock it, and choose File transfer in its USB settings. It shows here as soon as it does."
+  "PortableTools.Note.Share": "A locked phone shares nothing: unlock it, and choose File transfer in its USB settings. Its storage shows as soon as it does."
 }

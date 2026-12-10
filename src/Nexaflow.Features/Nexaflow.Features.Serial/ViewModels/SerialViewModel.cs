@@ -6,6 +6,7 @@ using System.IO.Ports;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Serial.Models;
 using Nexaflow.Features.Serial.Services;
 using Nexaflow.IO.Common;
@@ -335,7 +336,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     [LocalDiskOnly("a transcript of this computer's serial port, saved where the Windows save dialog picked")]
     private async Task SaveAsync()
     {
-        if (await _shell.PickSaveFileAsync($"{Port} {DateTime.Now:yyyy-MM-dd HHmm}.txt", [".txt"]) is not { } path) return;
+        if (await _shell.PickSaveFileAsync($"{Port} {DateTime.Now:yyyy-MM-dd HHmm}.txt", [".txt"], reach: FileReach.ThisComputer) is not { } path) return;
         await File.WriteAllTextAsync(path, TranscriptText(Transcript.Count, withHex: true));
         Status = Str.Format("Serial.Status.Saved", Path.GetFileName(path));
     }

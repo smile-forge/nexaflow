@@ -19,6 +19,7 @@ using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.VirtualDisk.Handlers;
 using Nexaflow.Features.VirtualDisk.ViewModels;
 using Nexaflow.Features.VirtualDisk.Views;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Search;
 using Nexaflow.Session;
@@ -81,6 +82,8 @@ public class VirtualDiskViewTests
     {
         var shell = Substitute.For<IShellServices>();
         shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
+        // The contents are a file pane over the runtime's file systems, reading the image as the shell does.
+        TestFileSystems.Wire(shell, DiskVfs());
         return shell;
     }
 
@@ -136,15 +139,19 @@ public class VirtualDiskViewTests
     private static NexaGridColumn Column(NexaGrid grid, string automationId) =>
         grid.Columns.Single(c => AutomationProperties.GetAutomationId(c) == automationId);
 
-    private static DiskNode Row(VirtualDiskViewModel page, string name) =>
-        page.VisibleRows.Single(r => r.InnerPath.Equals(name, StringComparison.OrdinalIgnoreCase));
+    private static FilePaneItem Row(VirtualDiskViewModel page, string name) =>
+        page.Pane.Listing.Entries.Single(r => Inner(page, r).Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A row's path inside the image: the outline's root is the image.</summary>
+    private static string Inner(VirtualDiskViewModel page, FilePaneItem row) =>
+        Path.GetRelativePath(page.Pane.CurrentPath, row.Path).Replace(Path.DirectorySeparatorChar, '/');
 
     private static string[] Names(VirtualDiskViewModel page) =>
-        page.VisibleRows.Select(r => r.InnerPath.ToLowerInvariant()).ToArray();
+        [.. page.Pane.Listing.Entries.Where(r => page.Pane.RowFilter?.Invoke(r) ?? true).Select(r => Inner(page, r).ToLowerInvariant())];
 
     /// <summary>The chevron on <paramref name="row"/>'s row — the grid draws its rows in whatever order it makes them.</summary>
-    private static Button ChevronOf(Control view, DiskNode row) =>
-        All<Button>(view, "VirtualDisk_RowExpand").Single(b => ReferenceEquals(b.DataContext, row));
+    private static Button ChevronOf(Control view, FilePaneItem row) =>
+        All<Button>(view, "FileList_OutlineToggle").Single(b => ReferenceEquals(b.DataContext, row));
 
     /// <summary>Presses <paramref name="button"/> as UI Automation does — the way a journey presses it.</summary>
     private static void Invoke(Button button) =>
@@ -164,7 +171,7 @@ public class VirtualDiskViewTests
         var ids = Ids(view);
         foreach (var id in new[]
                  {
-                     "VirtualDiskView", "VirtualDisk_Format", "VirtualDisk_Volumes", "VirtualDisk_Contents", "VirtualDisk_RowExpand",
+                     "VirtualDiskView", "VirtualDisk_Format", "VirtualDisk_Volumes", "VirtualDisk_Contents", "FileList_OutlineToggle",
                      "VirtualDisk_Status", "VirtualDisk_Extract", "VirtualDisk_Mount",
                  })
             Assert.IsTrue(ids.Contains(id), $"{id} is on the page");
@@ -194,26 +201,43 @@ public class VirtualDiskViewTests
 
     [TestMethod]
     [CoversNode("vdisk-contents-tree")]
-    public void TheEntriesAreTheGridsRows_AndTheChevronOpensAFolder() => HeadlessShell.RunAsync(async () =>
+    public void TheEntriesAreThePanesRows_AndTheChevronOpensAFolder() => HeadlessShell.RunAsync(async () =>
     {
         var (page, view, window) = await OpenAsync();
-        var grid = Named<NexaGrid>(view, "VirtualDisk_Contents");
+        var grid = Named<NexaGrid>(view, "FileListView");
 
-        Assert.AreSame(page.VisibleRows, grid.ItemsSource);
-        Assert.AreSame(page.ActivateRowCommand, grid.RowActivatedCommand, "a double-click or Enter on a row is the page's to answer");
+        Assert.AreSame(page.Pane.Listing.Entries, grid.ItemsSource);
         CollectionAssert.AreEqual(new[] { "docs", "big.bin", "mid.log", "readme.txt" }, Names(page), "folders first, then files, by name");
 
         var docs = Row(page, "docs");
         Invoke(ChevronOf(view, docs));
-        await Until(window, () => docs.IsExpanded, "the chevron opens the folder, read from the image");
-        CollectionAssert.AreEqual(new[] { "docs", "docs/guide.txt", "big.bin", "mid.log", "readme.txt" }, Names(page));
+        await Until(window, () => Names(page).Contains("docs/guide.txt"), "the chevron opens the folder, read from the image");
+        CollectionAssert.AreEqual(new[] { "docs", "docs/guide.txt", "big.bin", "mid.log", "readme.txt" }, Names(page), string.Join(",", Names(page)));
         Assert.IsTrue(ChevronOf(view, docs).Classes.Contains("open"), "the chevron points the way the folder is");
 
         Invoke(ChevronOf(view, docs));
         await Until(window, () => !docs.IsExpanded, "and closes it again");
         Assert.IsFalse(ChevronOf(view, docs).Classes.Contains("open"));
 
-        Assert.AreEqual(1, All<Button>(view, "VirtualDisk_RowExpand").Count(), "a file has no chevron: only docs holds anything");
+        Assert.AreEqual(1, All<Button>(view, "FileList_OutlineToggle").Count(), "a file has no chevron: only docs holds anything");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("vdisk-contents-tree")]
+    public void AFolderShutRoundTheSelection_TakesTheSelection() => HeadlessShell.RunAsync(async () =>
+    {
+        var (page, view, window) = await OpenAsync();
+        var grid = Named<NexaGrid>(view, "FileListView");
+        var docs = Row(page, "docs");
+        Invoke(ChevronOf(view, docs));
+        await Until(window, () => Names(page).Contains("docs/guide.txt"), "docs opens, read from the image");
+        grid.SelectedItem = Row(page, "docs/guide.txt");
+        Settle(window);
+
+        Invoke(ChevronOf(view, docs));
+
+        await Until(window, () => ReferenceEquals(grid.SelectedItem, docs), "the row the selection was on has gone, so the folder takes it");
         window.Close();
     });
 
@@ -222,23 +246,21 @@ public class VirtualDiskViewTests
     public void RightAndLeft_OpenAndCloseTheSelectedFolder() => HeadlessShell.RunAsync(async () =>
     {
         var (page, view, window) = await OpenAsync();
-        var grid = Named<NexaGrid>(view, "VirtualDisk_Contents");
+        var grid = Named<NexaGrid>(view, "FileListView");
         var docs = Row(page, "docs");
-        page.SelectedRow = docs;
+        grid.SelectedItem = docs;
         Settle(window);
-        Assert.AreSame(docs, grid.SelectedItem, "the page's selection is the grid's");
         grid.Focus();
 
         window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
-        await Until(window, () => docs.IsExpanded, "Right opens the selected folder");
+        await Until(window, () => Names(page).Contains("docs/guide.txt"), "Right opens the selected folder");
 
         window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
-        await Until(window, () => page.SelectedRow?.Name.Equals("guide.txt", StringComparison.OrdinalIgnoreCase) == true,
+        await Until(window, () => (grid.SelectedItem as FilePaneItem)?.Name.Equals("guide.txt", StringComparison.OrdinalIgnoreCase) == true,
                     "Right again steps into it");
-        Assert.AreSame(page.SelectedRow, grid.SelectedItem, "and the grid's selection follows");
 
         window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
-        await Until(window, () => ReferenceEquals(page.SelectedRow, docs), "Left steps out to the folder");
+        await Until(window, () => ReferenceEquals(grid.SelectedItem, docs), "Left steps out to the folder");
 
         window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
         await Until(window, () => !docs.IsExpanded, "and closes it");
@@ -247,28 +269,22 @@ public class VirtualDiskViewTests
 
     [TestMethod]
     [CoversNode("vdisk-contents-order")]
-    public void AHeader_OrdersEachFolder_AndShowsWhichWay() => HeadlessShell.RunAsync(async () =>
+    public void AHeader_OrdersEachFolder_AndClickedAgainTurnsItRound() => HeadlessShell.RunAsync(async () =>
     {
         var (page, view, window) = await OpenAsync();
-        var grid = Named<NexaGrid>(view, "VirtualDisk_Contents");
-        var size = Column(grid, "VirtualDisk_Column_Size");
-        var name = Column(grid, "VirtualDisk_Column_Name");
+        var grid = Named<NexaGrid>(view, "FileListView");
+        var size = Column(grid, "FileList_Column_Size");
 
         grid.Sort(size);
         Settle(window);
         CollectionAssert.AreEqual(new[] { "docs", "readme.txt", "mid.log", "big.bin" }, Names(page), "smallest first, the folder still on top");
-        Assert.AreEqual(ListSortDirection.Ascending, size.SortDirection, "the header shows the way the rows run");
-        Assert.IsNull(name.SortDirection);
+        Assert.AreEqual(FilePaneSortKeys.Size, page.Pane.Listing.SortColumn, "the header shows the column the rows run by");
+        Assert.IsTrue(page.Pane.Listing.SortAscending);
 
         grid.Sort(size);
         Settle(window);
         CollectionAssert.AreEqual(new[] { "docs", "big.bin", "mid.log", "readme.txt" }, Names(page), "then largest first");
-        Assert.AreEqual(ListSortDirection.Descending, size.SortDirection);
-
-        grid.Sort(size);
-        Settle(window);
-        CollectionAssert.AreEqual(new[] { "docs", "big.bin", "mid.log", "readme.txt" }, Names(page), "and a third time back to by name");
-        Assert.IsNull(size.SortDirection);
+        Assert.IsFalse(page.Pane.Listing.SortAscending);
         window.Close();
     });
 
@@ -277,14 +293,12 @@ public class VirtualDiskViewTests
     public void ASearchHit_IsWashed_ApartFromTheFolderAboveIt() => HeadlessShell.RunAsync(async () =>
     {
         var (page, view, window) = await OpenAsync();
-        var grid = Named<NexaGrid>(view, "VirtualDisk_Contents");
-
         await page.SearchAsync(SearchSyntax.ParseRequest("guide", [new GlobTermRecognizer()]), display: true, default);
         Settle(window);
 
-        var rows = grid.RealizedRows.ToList();
-        var hit = rows.Single(r => r.DataContext is DiskNode { IsSearchHit: true });
-        var docs = rows.Single(r => r.DataContext is DiskNode { IsFolder: true });
+        var cells = view.GetVisualDescendants().OfType<Panel>().Where(p => p.Classes.Contains("nameCell") && p.IsEffectivelyVisible).ToList();
+        var hit   = cells.Single(p => p.DataContext is FilePaneItem { IsFolder: false });
+        var docs  = cells.Single(p => p.DataContext is FilePaneItem { IsFolder: true });
         Assert.IsTrue(hit.TryFindResource("Search.RowWash", hit.ActualThemeVariant, out var wash));
         Assert.AreSame(wash, hit.Background, "the entry found is washed");
         Assert.AreNotSame(wash, docs.Background, "the folder it is in is not: it is only on the way to it");

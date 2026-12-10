@@ -99,6 +99,9 @@
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.OneDrive/Nexaflow.Features.OneDrive.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.PortableDevices/Nexaflow.Features.PortableDevices.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Pdf/Nexaflow.Features.Pdf.csproj">
       <Platform Project="x64" />
     </Project>
@@ -395,6 +398,13 @@
   <Project Path="src/Nexaflow.Terminal/Nexaflow.Terminal.csproj">
     <Platform Project="x64" />
   </Project>
+  <!-- The file pane's engine: what a pane listing a place shows and does, read through the file-system providers. Toolkit-, IO- and feature-free. -->
+  <Project Path="src/Nexaflow.FilePane/Nexaflow.FilePane.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="src/Nexaflow.IO.Location.Wpd/Nexaflow.IO.Location.Wpd.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.IO.Location.Wsl/Nexaflow.IO.Location.Wsl.csproj">
     <Platform Project="x64" />
   </Project>
@@ -451,6 +461,9 @@
   <Project Path="src/Nexaflow.Visuals.Avalonia.Icons/Nexaflow.Visuals.Avalonia.Icons.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.Visuals.Avalonia.FilePane/Nexaflow.Visuals.Avalonia.FilePane.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.Visuals.Avalonia.Common/Nexaflow.Visuals.Avalonia.Common.csproj">
     <Platform Project="x64" />
   </Project>
@@ -463,9 +476,7 @@
   <Project Path="src/Nexaflow.Visuals.Avalonia.Terminal/Nexaflow.Visuals.Avalonia.Terminal.csproj">
     <Platform Project="x64" />
   </Project>
-  <Project Path="src/Nexaflow.Visuals.Stores/Nexaflow.Visuals.Stores.csproj">
-    <Platform Project="x64" />
-  </Project>
+
   <Project Path="src/Nexaflow.Visuals.Tables/Nexaflow.Visuals.Tables.csproj">
     <Platform Project="x64" />
   </Project>

@@ -111,7 +111,6 @@ internal sealed class RecordingHost : IUsbToolHost
 {
     public bool Confirm = true;
     public string? PickedFile;
-    public string? PickedFolder { get; set; }
     public string? SavedFile { get; set; }
     public readonly List<string> Confirmations = [], Logged = [];
     public readonly List<(string Kind, IReadOnlyDictionary<string, string> Parameters)> Opened = [];
@@ -127,17 +126,7 @@ internal sealed class RecordingHost : IUsbToolHost
         action();
         return Task.CompletedTask;
     }
-
-    public List<string> Copied { get; } = [];
-
-    public Task<bool> CopyTextAsync(string text)
-    {
-        Copied.Add(text);
-        return Task.FromResult(true);
-    }
-
-    public string? Answer;
-    public readonly List<string> OpenedFiles = [];
+    public readonly List<string> OpenedPaths = [];
 
     public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct, string? confirmLabel = null)
     {
@@ -145,23 +134,12 @@ internal sealed class RecordingHost : IUsbToolHost
         return Task.FromResult(Confirm);
     }
 
-    public Task<string?> PromptAsync(string title, string label, string initialValue) => Task.FromResult(Answer);
-
-    public bool OpenFile(string path)
+    public bool OpenPath(string path)
     {
-        OpenedFiles.Add(path);
+        OpenedPaths.Add(path);
         return true;
     }
-
-    /// <summary>The run's own folder, so a fetched file is gone with the test host rather than left in this PC's temp space.</summary>
-    public string FetchedFilesFolder => _fetched.Value;
-    private readonly Lazy<string> _fetched = new(() => TestTemp.CreateSubdirectory("nexaflow-usb-fetched-").FullName);
-
     public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions) => Task.FromResult(PickedFile);
-    public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions) =>
-        Task.FromResult<IReadOnlyList<string>>(PickedFiles ?? (PickedFile is { } one ? [one] : []));
-    public IReadOnlyList<string>? PickedFiles;
-    public Task<string?> PickFolderAsync() => Task.FromResult(PickedFolder);
     public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions) => Task.FromResult(SavedFile);
     public void OpenPage(string pageKind, IReadOnlyDictionary<string, string> parameters) => Opened.Add((pageKind, parameters));
     public void Log(IUsbTool tool, string message) => Logged.Add(message);

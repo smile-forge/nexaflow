@@ -90,9 +90,9 @@ public class FileCreationTests
     }
 
     [TestMethod]
-    public void OnThisPc_NoItemCanBeMade()
+    public async Task OnThisPc_NoItemCanBeMade()
     {
-        var model = ModelHarness.ThisPc();
+        var model = await ModelHarness.ThisPcAsync();
 
         Assert.IsFalse(model.Location.CanCreateHere);
     }

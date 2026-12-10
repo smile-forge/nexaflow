@@ -12,6 +12,7 @@ using Nexaflow.Search;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.IO.Common;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Features.VirtualDisk.ViewModels;
 
@@ -27,10 +28,9 @@ namespace Nexaflow.Features.VirtualDisk.ViewModels;
 /// number that quietly meant "the first few folders" is not.
 /// </para>
 /// <para>
-/// Results are shown by <b>rebuilding the tree from the hits</b> — each match plus the folders it lives
-/// under, expanded. That keeps the answer inside the one surface this tab has, and it is why dismissing
-/// the search re-reads the root: the filtered tree is a different tree, not a hidden subset of the real
-/// one. Every row on screen is a match, so there is nowhere to step to — see <see cref="HasSearchMatches"/>.
+/// Results are shown on the page's pane: each match and the folders it lives under, opened, and nothing
+/// else; dismissing the search shows every row again and shuts the folders it opened. Every row on screen
+/// is a match or the way to one, so there is nowhere to step to — see <see cref="HasSearchMatches"/>.
 /// </para>
 /// </summary>
 public sealed partial class VirtualDiskViewModel : ISearchable
@@ -93,10 +93,10 @@ public sealed partial class VirtualDiskViewModel : ISearchable
         foreach (var m in scan.Matches) _lastScan[m.InnerPath] = m;
 
         if (display)
-            await _shell.RunOnUiAsync(() =>
+            await _shell.RunOnUiAsync(async () =>
             {
-                Apply(scan.Matches, SearchSyntax.Format(request), scan.Truncated);
-                return Task.FromResult(true);
+                await ApplyAsync(scan.Matches, SearchSyntax.Format(request), scan.Truncated);
+                return true;
             });
 
         var hits = scan.Matches.Select(HitFor).ToList();
@@ -116,7 +116,7 @@ public sealed partial class VirtualDiskViewModel : ISearchable
     /// <summary>Narrows the contents tree to exactly the entries the agent chose.</summary>
     public Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
     {
-        // Only ids this page produced: an id it never returned has no row to rebuild, and inventing one
+        // Only ids this page produced: an id it never returned has no row to show, and inventing one
         // from the string would put a file on screen that may not be in the image at all.
         var chosen = hits.Select(h => h.Id)
                          .Where(id => _lastScan.ContainsKey(id))
@@ -125,67 +125,38 @@ public sealed partial class VirtualDiskViewModel : ISearchable
                          .ToList();
         if (chosen.Count == 0) return Task.FromResult(false);
 
-        return _shell.RunOnUiAsync(() =>
+        return _shell.RunOnUiAsync(async () =>
         {
             var term = CurrentSearchTerm.Length == 0
                 ? Str.Format("VirtualDisk.Search.SelectedFormat", chosen.Count)
                 : CurrentSearchTerm;
-            Apply(chosen, term, truncated: false);
-            return Task.FromResult(true);
+            await ApplyAsync(chosen, term, truncated: false);
+            return true;
         });
     }
 
     // ── Applying ──────────────────────────────────────────────────────────────
 
-    /// <summary>Replaces the contents tree with the matches and the folder spine above them.</summary>
-    private void Apply(IReadOnlyList<DiskEntry> matches, string term, bool truncated)
+    /// <summary>Shows only the matches and the folders they live under, opened, on the pane.</summary>
+    private async Task ApplyAsync(IReadOnlyList<DiskEntry> matches, string term, bool truncated)
     {
-        _roots.Clear();
-        var folders = new Dictionary<string, DiskNode>(StringComparer.OrdinalIgnoreCase);
-        foreach (var m in matches) Place(m, folders);
-        OrderTree(_roots);
-        ShowTree();
-
         CurrentSearchTerm = term;
         SearchMatchCount  = matches.Count;
         IsSearchTruncated = truncated;
         IsSearchActive    = true;      // a zero-match search is still a result the user should see
+        await Pane.ShowFoundAsync([.. matches.Select(match => _contents.PathOf(match.InnerPath))]);
     }
 
-    private void Place(DiskEntry match, Dictionary<string, DiskNode> folders)
-    {
-        if (match.IsFolder) { FolderFor(match.InnerPath, folders, match).IsSearchHit = true; return; }
-
-        var folder = match.FolderPath is { } above ? FolderFor(above, folders) : null;
-        (folder?.Children ?? _roots).Add(new DiskNode(match, folder) { IsSearchHit = true });
-    }
-
-    /// <summary>The folder row for this path, creating it (and its own ancestors) as unmarked context
-    /// rows. Already <c>Loaded</c> and expanded: a filtered tree has exactly the children it was built
-    /// with, and a hit five folders down is no use if reaching it still takes five clicks.</summary>
-    private DiskNode FolderFor(string innerPath, Dictionary<string, DiskNode> folders, DiskEntry? self = null)
-    {
-        if (folders.TryGetValue(innerPath, out var existing)) return existing;
-
-        var entry = self ?? new DiskEntry(innerPath, IsFolder: true, 0, default);
-        var above = entry.FolderPath is { } path ? FolderFor(path, folders) : null;
-        var node = new DiskNode(entry, above) { Loaded = true, IsExpanded = true };
-        folders[innerPath] = node;
-        (above?.Children ?? _roots).Add(node);
-        return node;
-    }
-
-    /// <summary>Dismisses the search and re-reads the image root — the filtered tree is a different tree,
-    /// so there is no hidden full one to un-hide.</summary>
+    /// <summary>Dismisses the search: every row shown again, and the folders it opened shut, as the person had them.</summary>
     [RelayCommand]
-    private async Task ClearSearch()
+    private void ClearSearch()
     {
         IsSearchActive    = false;
         IsSearchTruncated = false;
         SearchMatchCount  = 0;
         CurrentSearchTerm = string.Empty;
         _lastScan.Clear();
-        await LoadRootAsync();
+        Pane.ClearFound();
     }
 
     /// <summary>Declared rather than omitted so the chip's bindings resolve instead of failing silently.

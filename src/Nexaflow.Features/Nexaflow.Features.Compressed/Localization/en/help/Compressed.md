@@ -9,7 +9,8 @@ Lists what is inside an archive, and lets you read, test, extract, repack, encry
 - Double-click an archive on the [File System](help:FileSystem) page to walk into it as if it were a folder.
 - A `.docx`, `.odt` or `.epub` is a zip underneath, and can be browsed as one when you ask for that; opening it normally still gives you its usual viewer.
 - Double-click a file inside the archive, or select it and press Enter, to open it in its own tab, in the viewer that suits it — text in the [Text viewer](help:Text), Markdown in the [Markdown page](help:Markdown). Nothing is extracted to read it.
-- Click a folder's arrow, or double-click the folder, to open or close it. [Show me](locate:Compressed_EntryList)
+- Click a folder's arrow, or double-click the folder, to open or close it where it stands. With a folder selected, Right opens it and Left closes it. [Show me](locate:Compressed_EntryList)
+- Inside an archive, Packed says what each file is squeezed down to and Saved how much room that saves.
 - An archive inside an archive opens all the way down.
 - The folder part of the breadcrumb goes back to the folder the archive came from. [Show me](locate:Chrome_BreadcrumbBar)
 

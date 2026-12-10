@@ -13,6 +13,7 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsSearch.Models;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Features.WindowsSearch.ViewModels;
 
@@ -47,6 +48,12 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     }
 
     public ObservableCollection<SearchResultEntry> Results { get; } = [];
+
+    private SearchResultRows? _resultRows;
+
+    /// <summary>The results on the shared file pane — made when the list is first drawn, and kept up with the results from then on.</summary>
+    public FilePaneModel ResultsPane =>
+        (_resultRows ??= new SearchResultRows(_shellServices.FileSystems, Results, SearchQuery, OpenResult, entry => SelectedEntry = entry)).Pane;
 
     /// <summary>The empty state: nothing listed, and nothing still on its way.</summary>
     public bool ShowsNoResults => !IsSearching && ResultCount == 0;
@@ -102,7 +109,11 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         Tab.Breadcrumbs.Add(new BreadcrumbSegment { Label = Str.Format("WindowsSearch.Breadcrumb.QueryFormat", SearchQuery) });
     }
 
-    partial void OnSearchQueryChanged(string value) => SyncTab();
+    partial void OnSearchQueryChanged(string value)
+    {
+        SyncTab();
+        if (_resultRows is { } rows) rows.Label = value;
+    }
 
     partial void OnSearchRootChanged(string value)
     {
@@ -1165,5 +1176,6 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
         _aqs.Dispose();
         _coverage.Dispose();
+        _resultRows?.Dispose();
     }
 }

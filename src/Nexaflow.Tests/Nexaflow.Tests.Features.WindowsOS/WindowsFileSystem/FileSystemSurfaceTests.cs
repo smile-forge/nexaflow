@@ -19,6 +19,7 @@ using Nexaflow.Features.Common.Ribbon;
 using Nexaflow.Features.WindowsFileSystem.RibbonHandlers;
 using Nexaflow.Interaction;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -66,18 +67,19 @@ public class FileSystemSurfaceTests
     public async Task ClickingANewColumnStartsAscending_AndClickingItAgainFlips()
     {
         var (vm, _) = await AtScratchAsync();
-        Assert.AreEqual(nameof(FileSystemEntry.Name), vm.SortColumn, "a folder opens sorted by name");
-        Assert.IsTrue(vm.SortAscending);
+        var listing = vm.Model.Listing;
+        Assert.AreEqual(FilePaneSortKeys.Name, listing.SortColumn, "a folder opens sorted by name");
+        Assert.IsTrue(listing.SortAscending);
 
-        vm.SortByCommand.Execute(nameof(FileSystemEntry.SizeBytes));
-        Assert.AreEqual(nameof(FileSystemEntry.SizeBytes), vm.SortColumn);
-        Assert.IsTrue(vm.SortAscending, "a new column starts ascending, whatever the last one was doing");
+        vm.Model.Pane.SortByCommand.Execute(FilePaneSortKeys.Size);
+        Assert.AreEqual(FilePaneSortKeys.Size, listing.SortColumn);
+        Assert.IsTrue(listing.SortAscending, "a new column starts ascending, whatever the last one was doing");
 
-        vm.SortByCommand.Execute(nameof(FileSystemEntry.SizeBytes));
-        Assert.IsFalse(vm.SortAscending, "the same column again is the only way to get descending");
+        vm.Model.Pane.SortByCommand.Execute(FilePaneSortKeys.Size);
+        Assert.IsFalse(listing.SortAscending, "the same column again is the only way to get descending");
 
-        vm.SortByCommand.Execute(nameof(FileSystemEntry.Modified));
-        Assert.IsTrue(vm.SortAscending, "and moving on resets the direction rather than inheriting it");
+        vm.Model.Pane.SortByCommand.Execute(FilePaneSortKeys.Modified);
+        Assert.IsTrue(listing.SortAscending, "and moving on resets the direction rather than inheriting it");
     }
 
     // ── Footer counts + quick filter ──────────────────────────────────────────
@@ -88,11 +90,11 @@ public class FileSystemSurfaceTests
     {
         var (vm, _) = await AtScratchAsync();
 
-        vm.ToggleFolderFilterCommand.Execute(null);
-        Assert.AreEqual(EntryFilter.FoldersOnly, vm.ActiveFilter);
+        vm.Model.Pane.ToggleFolderFilterCommand.Execute(null);
+        Assert.AreEqual(FilePaneFilter.FoldersOnly, vm.Model.Listing.ActiveFilter);
 
-        vm.ToggleFolderFilterCommand.Execute(null);
-        Assert.AreEqual(EntryFilter.None, vm.ActiveFilter, "the same tally again is how you get back out");
+        vm.Model.Pane.ToggleFolderFilterCommand.Execute(null);
+        Assert.AreEqual(FilePaneFilter.None, vm.Model.Listing.ActiveFilter, "the same tally again is how you get back out");
     }
 
     [TestMethod]
@@ -101,10 +103,10 @@ public class FileSystemSurfaceTests
     {
         var (vm, _) = await AtScratchAsync();
 
-        vm.ToggleFolderFilterCommand.Execute(null);
-        vm.ToggleFileFilterCommand.Execute(null);
+        vm.Model.Pane.ToggleFolderFilterCommand.Execute(null);
+        vm.Model.Pane.ToggleFileFilterCommand.Execute(null);
 
-        Assert.AreEqual(EntryFilter.FilesOnly, vm.ActiveFilter,
+        Assert.AreEqual(FilePaneFilter.FilesOnly, vm.Model.Listing.ActiveFilter,
                         "clicking the other tally switches to it — a filter showing neither kind shows nothing");
     }
 
@@ -122,13 +124,13 @@ public class FileSystemSurfaceTests
         AsyncPump.Run(async () =>
         {
             var (vm, _) = await AtScratchAsync();
-            for (int i = 0; i < 400 && vm.IsLoadingEntries; i++)
+            for (int i = 0; i < 400 && vm.Model.Listing.IsLoadingEntries; i++)
                 await Task.Delay(25);
-            Assert.IsFalse(vm.IsLoadingEntries, "the folder to finish loading");
+            Assert.IsFalse(vm.Model.Listing.IsLoadingEntries, "the folder to finish loading");
 
-            Assert.AreEqual(Str.Format("WindowsFileSystem.Footer.FolderCountOne", 1), vm.FolderCountText);
-            Assert.AreEqual(Str.Format("WindowsFileSystem.Footer.FileCountMany", 2), vm.FileCountText);
-            Assert.IsTrue(vm.ShowCountSeparator, "the dot between them only earns its place when both are there");
+            Assert.AreEqual(Str.Format("FilePane.Footer.FolderCountOne", 1), vm.Model.Pane.FolderCountText);
+            Assert.AreEqual(Str.Format("FilePane.Footer.FileCountMany", 2), vm.Model.Pane.FileCountText);
+            Assert.IsTrue(vm.Model.Pane.ShowCountSeparator, "the dot between them only earns its place when both are there");
         });
     }
 
@@ -138,11 +140,11 @@ public class FileSystemSurfaceTests
     {
         var (vm, _) = await AtScratchAsync();
 
-        vm.OnSelectionChanged([new FileSystemEntry { Name = "a" }, new FileSystemEntry { Name = "b" }]);
-        Assert.AreEqual(Str.Format("WindowsFileSystem.Footer.SelectedFormat", 2), vm.SelectionSummary);
+        vm.Model.Pane.Selection = [new FilePaneItem { Name = "a" }, new FilePaneItem { Name = "b" }];
+        Assert.AreEqual(Str.Format("FilePane.Footer.SelectedFormat", 2), vm.Model.Pane.SelectionSummary);
 
-        vm.OnSelectionChanged([]);
-        Assert.AreEqual(string.Empty, vm.SelectionSummary);
+        vm.Model.Pane.Selection = [];
+        Assert.AreEqual(string.Empty, vm.Model.Pane.SelectionSummary);
     }
 
     // ── Drag & drop ───────────────────────────────────────────────────────────
@@ -456,8 +458,8 @@ public class FileSystemSurfaceTests
     public async Task PinningAFileActionCapturesTheFilesItWasAimedAt()
     {
         var (vm, shell) = await AtScratchAsync();
-        vm.OnSelectionChanged([new FileSystemEntry { Name = "a.txt", FullPath = @"C:\work\a.txt" },
-                               new FileSystemEntry { Name = "b.txt", FullPath = @"C:\work\b.txt" }]);
+        vm.Model.Pane.Selection = [new FilePaneItem { Name = "a.txt", Path = @"C:\work\a.txt" },
+                                   new FilePaneItem { Name = "b.txt", Path = @"C:\work\b.txt" }];
 
         var paths = PinnedPaths(vm, shell, new FileActionViewModel(new CopyFiles(shell, VirtualFileSystem.Instance, vm.Companions)));
 
@@ -470,7 +472,7 @@ public class FileSystemSurfaceTests
     public async Task PinningAFolderActionCapturesTheFolder_NotWhateverWasSelectedInIt()
     {
         var (vm, shell) = await AtScratchAsync();
-        vm.OnSelectionChanged([new FileSystemEntry { Name = "a.txt", FullPath = @"C:\work\a.txt" }]);
+        vm.Model.Pane.Selection = [new FilePaneItem { Name = "a.txt", Path = @"C:\work\a.txt" }];
 
         var folderAction = new FileActionViewModel(new FolderActionAdapter(new CopyFiles(shell, VirtualFileSystem.Instance, vm.Companions)));
         var paths = PinnedPaths(vm, shell, folderAction);
@@ -485,7 +487,7 @@ public class FileSystemSurfaceTests
     public async Task PinningAShellVerb_GivesTheButtonItsProgramIcon()
     {
         var (vm, shell) = await AtScratchAsync();
-        vm.OnSelectionChanged([new FileSystemEntry { Name = "a.txt", FullPath = @"C:\work\a.txt" }]);
+        vm.Model.Pane.Selection = [new FilePaneItem { Name = "a.txt", Path = @"C:\work\a.txt" }];
         var program = new ShellIconRef(@"%SystemRoot%\System32\notepad.exe", 0);
         var verb    = new ShellVerbAction(VirtualFileSystem.Instance, "open", "Open", "notepad.exe \"%1\"", "/text", program);
 
@@ -574,7 +576,7 @@ public class FileSystemSurfaceTests
     public void InThisPcModeOnlyAnEmptySelectionHasNoTarget()
     {
         var (shell, ai, configs) = Deps();
-        var vm = new FileBrowserRuntime(shell, ai, configs, VirtualFileSystem.Instance).ThisPc();
+        var vm = new FileBrowserRuntime(shell, ai, configs, VirtualFileSystem.Instance).ThisPcTab();
 
         Assert.AreEqual(0, vm.BuildContextActions([]).Count,
                         "This PC has no open folder, so a right-click on nothing has nothing to act on");

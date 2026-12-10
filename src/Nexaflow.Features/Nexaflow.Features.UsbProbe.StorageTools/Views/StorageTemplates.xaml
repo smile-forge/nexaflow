@@ -1,11 +1,42 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:s="clr-namespace:Nexaflow.Features.UsbProbe.StorageTools"
-                    xmlns:stores="clr-namespace:Nexaflow.Visuals.Stores;assembly=Nexaflow.Visuals.Stores">
+                    xmlns:conv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
+                    xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common">
 
-    <!-- How the device page draws a mass-storage tool: the shared file browser over its volumes. -->
+    <!-- How the device page draws a mass-storage tool: each volume with its file system and room, opened in a file browser tab;
+         or why there is none. -->
+
+    <conv:NullToVisibilityConverter x:Key="StorageTools.NullToVis" />
 
     <DataTemplate DataType="{x:Type s:UsbStorageTool}">
-        <stores:StoreBrowserView DataContext="{Binding Browser}" />
+        <StackPanel>
+            <TextBox Style="{StaticResource SelectableText}" Text="{Binding Note, Mode=OneWay}" Foreground="{StaticResource TextMutedBrush}"
+                     AutomationProperties.AutomationId="UsbStorage_Note"
+                     Visibility="{Binding Note, Converter={StaticResource StorageTools.NullToVis}}" />
+            <Button Content="{loc:Str StorageTools.Refresh}" HorizontalAlignment="Right"
+                    AutomationProperties.AutomationId="UsbStorage_Refresh"
+                    Command="{Binding ReadVolumesCommand}" />
+            <ItemsControl ItemsSource="{Binding Volumes}" AutomationProperties.AutomationId="UsbStorage_Volumes">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type s:UsbStorageVolume}">
+                        <Grid Margin="0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextBrush}" />
+                                <TextBlock Text="{Binding Facts}" Foreground="{StaticResource TextMutedBrush}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="{loc:Str StorageTools.Open}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="UsbStorage_OpenVolume"
+                                    Command="{Binding DataContext.OpenVolumeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
     </DataTemplate>
 </ResourceDictionary>

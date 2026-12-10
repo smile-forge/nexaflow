@@ -104,7 +104,7 @@ public class FileSystemQueryHandlerTests
     public void CanProcess_ThisPcMode_RelativePath_IsRejected()
     {
         var (shell, ai, configs) = Deps();
-        var vm = new FileBrowserRuntime(shell, ai, configs, VirtualFileSystem.Instance).ThisPc();
+        var vm = new FileBrowserRuntime(shell, ai, configs, VirtualFileSystem.Instance).ThisPcTab();
 
         // No folder root to resolve against.
         Assert.AreEqual(0f, new FileSystemQueryHandler().CanProcess("anything", false, vm));

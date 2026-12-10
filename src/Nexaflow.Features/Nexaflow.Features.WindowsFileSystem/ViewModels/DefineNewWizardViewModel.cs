@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Nexaflow.Icons;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Features.WindowsFileSystem.ViewModels;
 
@@ -244,14 +245,14 @@ public partial class DefineNewWizardViewModel : ObservableObject
     [RelayCommand]
     private async Task BrowseAppPathAsync()
     {
-        var picked = await _shell.PickOpenFileAsync();
+        var picked = await _shell.PickOpenFileAsync(reach: FileReach.ThisComputer);
         if (!string.IsNullOrEmpty(picked)) NewAppPath = picked;
     }
 
     [RelayCommand]
     private async Task BrowseIconPathAsync()
     {
-        var picked = await _shell.PickOpenFileAsync([".ico", ".exe", ".dll"]);
+        var picked = await _shell.PickOpenFileAsync([".ico", ".exe", ".dll"], reach: FileReach.ThisComputer);
         if (!string.IsNullOrEmpty(picked)) NewAppIconPath = picked;
     }
 

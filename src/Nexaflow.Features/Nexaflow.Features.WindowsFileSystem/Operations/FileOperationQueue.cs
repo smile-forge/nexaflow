@@ -76,6 +76,15 @@ public sealed class FileOperationQueue : IFileOperationHost
     {
         if (sources.Count == 0 || string.IsNullOrEmpty(destinationFolder)) return null;
 
+        // What the places at either end ask of a transfer between them: one may refuse it outright — This PC holds places, not
+        // files — and one may ask that every file be read back and checked, as a stick or a phone does.
+        var terms = _shell.FileSystems.TransferTerms(sources, destinationFolder);
+        if (terms.Refusal is { } refused)
+        {
+            _shell.ShowError(refused);
+            return null;
+        }
+
         // Planned as Windows names the files, which is how a clipboard or a drag names them; each file carries its
         // companions, which the engine sends after it under its resolved name. Then both ends as the change is made by:
         // a location's file keeps the location's path, however it was named, so the change goes through the location.
@@ -96,7 +105,7 @@ public sealed class FileOperationQueue : IFileOperationHost
         }
 
         var request = new FileTransferRequest(
-            move ? TransferKind.Move : TransferKind.Copy, items, ConflictPolicy.AutoRename) { FileSystem = FileSystem };
+            move ? TransferKind.Move : TransferKind.Copy, items, ConflictPolicy.AutoRename, Verify: terms.Verify) { FileSystem = FileSystem };
 
         var op = new FileOperation(
             move ? Str.Get("WindowsFileSystem.Operations.Moving") : Str.Get("WindowsFileSystem.Operations.Copying"),

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Elevation.Contracts;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Interaction;
 
@@ -141,6 +142,12 @@ public interface IShellServices
     IShellClipboard Clipboard { get; }
 
     /// <summary>
+    /// The runtime's file-system providers as one: what a path on This PC, this computer, a distro or a phone means — its
+    /// address, what Windows is handed for it, what a copy into or out of it takes — and the file panes that list them.
+    /// </summary>
+    FileSystems.IFileSystems FileSystems { get; }
+
+    /// <summary>
     /// Returns the first globally-open tab whose <see cref="Page.PageKind"/>
     /// matches and whose params are compatible (see param-matching rules), or null.
     /// </summary>
@@ -212,19 +219,21 @@ public interface IShellServices
     /// <c>Microsoft.Win32</c> dialog. <paramref name="extensions"/> (e.g. <c>[".reg"]</c>) limits the
     /// selectable files; null/empty offers any. Marshals to the UI thread.
     /// </summary>
-    Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null);
+    Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null,
+                                    FileReach reach = FileReach.Anywhere);
 
     /// <summary>
     /// The app's file picker with a tick beside each file, for choosing one or several: the files ticked, or the one
     /// selected when none is; empty when cancelled. Folders are never an answer.
     /// </summary>
-    Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null);
+    Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null,
+                                                   FileReach reach = FileReach.Anywhere);
 
     /// <summary>
     /// Shows the shell's themed folder picker and returns the chosen folder path, or null if cancelled.
     /// Use this rather than a <c>Microsoft.Win32</c> dialog. Marshals to the UI thread.
     /// </summary>
-    Task<string?> PickFolderAsync(string? initialPath = null);
+    Task<string?> PickFolderAsync(string? initialPath = null, FileReach reach = FileReach.Anywhere);
 
     /// <summary>
     /// Shows the shell's save-target picker and returns the chosen full destination path (folder +
@@ -234,14 +243,16 @@ public interface IShellServices
     /// extension). Marshals to the UI thread.
     /// </summary>
     Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions = null,
-                                    string? initialPath = null, long bytes = 0);
+                                    string? initialPath = null, long bytes = 0,
+                                    FileReach reach = FileReach.Anywhere);
 
     /// <summary>
-    /// As <see cref="PickSaveFileAsync(string, IReadOnlyList{string}?, string?, long)"/>, the file written as one of
+    /// As <see cref="PickSaveFileAsync(string, IReadOnlyList{string}?, string?, long, FileReach)"/>, the file written as one of
     /// <paramref name="types"/>: the first, unless the reader picks another or types an extension of one.
     /// </summary>
     Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<SaveFileType> types,
-                                    string? initialPath = null, long bytes = 0);
+                                    string? initialPath = null, long bytes = 0,
+                                    FileReach reach = FileReach.Anywhere);
 
     /// <summary>
     /// Refreshes the focused window's active page (re-initialises it with its current params).

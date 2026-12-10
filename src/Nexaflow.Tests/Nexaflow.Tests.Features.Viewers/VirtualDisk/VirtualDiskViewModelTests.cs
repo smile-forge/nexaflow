@@ -25,46 +25,53 @@ public class VirtualDiskViewModelTests
         return vfs;
     }
 
+    /// <summary>The page on <paramref name="path"/>, its pane reading the image through the runtime's file systems.</summary>
+    private static VirtualDiskViewModel Page(string path, IShellServices? shell = null)
+    {
+        var vfs = DiskVfs();
+        return new VirtualDiskViewModel(path, PaneShells.Over(vfs, shell), vfs);
+    }
+
     [TestMethod]
     public async Task Load_PopulatesMetadataVolumesAndRoot()
     {
         using var fix = new DiskSampleFactory.Fixtures();
-        var vm = new VirtualDiskViewModel(fix.VhdPath, Substitute.For<IShellServices>(), DiskVfs());
+        var vm = Page(fix.VhdPath);
         await vm.WhenLoaded;
 
         Assert.IsTrue(vm.IsRecognised);
         Assert.AreEqual("VHD", vm.Format);
         Assert.AreEqual(1, vm.Volumes.Count);
         Assert.IsTrue(vm.CanMount);   // .vhd is natively mountable
-        Assert.IsTrue(vm.VisibleRows.Any(r => r.Name.Equals("readme.txt", StringComparison.OrdinalIgnoreCase)));
+        Assert.IsTrue(vm.Pane.Listing.Entries.Any(r => r.Name.Equals("readme.txt", StringComparison.OrdinalIgnoreCase)));
     }
 
     [TestMethod]
-    public async Task ActivateRow_ExpandsFolderLazily()
+    public async Task OpeningAFolder_ReadsItThen_InPlace()
     {
         using var fix = new DiskSampleFactory.Fixtures();
-        var vm = new VirtualDiskViewModel(fix.VhdPath, Substitute.For<IShellServices>(), DiskVfs());
+        var vm = Page(fix.VhdPath);
         await vm.WhenLoaded;
 
-        var docs = vm.VisibleRows.First(r => r.Name.Equals("docs", StringComparison.OrdinalIgnoreCase));
-        Assert.IsFalse(vm.VisibleRows.Any(r => r.Name.Equals("guide.txt", StringComparison.OrdinalIgnoreCase)));
+        var docs = vm.Pane.Listing.Entries.First(r => r.Name.Equals("docs", StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(vm.Pane.Listing.Entries.Any(r => r.Name.Equals("guide.txt", StringComparison.OrdinalIgnoreCase)));
 
-        await vm.ActivateRowCommand.ExecuteAsync(docs);
-        Assert.IsTrue(vm.VisibleRows.Any(r => r.Name.Equals("guide.txt", StringComparison.OrdinalIgnoreCase)));
+        await vm.Pane.Navigation.OpenAsync(docs);
+        Assert.IsTrue(vm.Pane.Listing.Entries.Any(r => r.Name.Equals("guide.txt", StringComparison.OrdinalIgnoreCase)));
     }
 
     [TestMethod]
-    public async Task ActivateRow_OnFile_NeverOpensAnything()
+    public async Task OpeningAFile_NeverOpensAnything()
     {
         using var fix = new DiskSampleFactory.Fixtures();
         var shell = Substitute.For<IShellServices>();
-        var vm = new VirtualDiskViewModel(fix.VhdPath, shell, DiskVfs());
+        var vm = Page(fix.VhdPath, shell);
         await vm.WhenLoaded;
 
-        var file = vm.VisibleRows.First(r => r.Name.Equals("readme.txt", StringComparison.OrdinalIgnoreCase));
-        await vm.ActivateRowCommand.ExecuteAsync(file);
+        var file = vm.Pane.Listing.Entries.First(r => r.Name.Equals("readme.txt", StringComparison.OrdinalIgnoreCase));
+        Assert.IsTrue(vm.Pane.Commands!.Open(file), "the page answers a file opened, so the pane does not open it its own way");
 
-        // The As-Disk tab is display-only: activating a file must not open a tab, hand it off, or launch it.
+        // The As-Disk tab is display-only: opening a file must not open a tab, hand it off, or launch it.
         shell.DidNotReceive().HandleObject(Arg.Any<object>());
         shell.DidNotReceive().OpenTab(Arg.Any<string>(), Arg.Any<System.Collections.Generic.Dictionary<string, string>>(),
                                       Arg.Any<Page?>(), Arg.Any<bool>());
@@ -74,7 +81,7 @@ public class VirtualDiskViewModelTests
     public async Task Iso_LoadsAndIsMountable()
     {
         using var fix = new DiskSampleFactory.Fixtures();
-        var vm = new VirtualDiskViewModel(fix.IsoPath, Substitute.For<IShellServices>(), DiskVfs());
+        var vm = Page(fix.IsoPath);
         await vm.WhenLoaded;
 
         Assert.IsTrue(vm.IsRecognised);
@@ -91,7 +98,7 @@ public class VirtualDiskViewModelTests
         // A non-existent path loads straight to the no-file state, so once that load is done, forcing the
         // not-yet-loaded state is deterministic. IsRecognised is false while loading AND on a genuine failure —
         // the fix keys GetContext off IsLoaded so the two are no longer conflated.
-        var vm = new VirtualDiskViewModel(@"Z:\does-not-exist.vhd", Substitute.For<IShellServices>(), DiskVfs());
+        var vm = Page(@"Z:\does-not-exist.vhd");
         await vm.WhenLoaded;
         Assert.IsTrue(vm.IsLoaded, "precondition: the no-file load has finished");
 
@@ -107,7 +114,7 @@ public class VirtualDiskViewModelTests
     public async Task Context_AfterLoad_IsReady_AndReflectsTheDisk()
     {
         using var fix = new DiskSampleFactory.Fixtures();
-        var vm = new VirtualDiskViewModel(fix.VhdPath, Substitute.For<IShellServices>(), DiskVfs());
+        var vm = Page(fix.VhdPath);
         await vm.WhenLoaded;
 
         Assert.IsTrue(vm.IsContextReady);
@@ -124,7 +131,7 @@ public class VirtualDiskViewModelTests
     public async Task ClientTools_ReadVolumesFilesAndContent()
     {
         using var fix = new DiskSampleFactory.Fixtures();
-        var vm = new VirtualDiskViewModel(fix.VhdPath, Substitute.For<IShellServices>(), DiskVfs());
+        var vm = Page(fix.VhdPath);
         await vm.WhenLoaded;
 
         // Scope boundary = the disk-image file path; context stays honest.

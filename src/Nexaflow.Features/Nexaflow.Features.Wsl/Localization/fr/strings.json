@@ -16,6 +16,9 @@
   "Wsl.Files.Open": "Ouvrir",
   "Wsl.Files.Copy": "Copier",
   "Wsl.Files.CopyToWindows": "Copier vers Windows…",
+  "Wsl.Open.NothingOpensFormat": "Rien dans l'application n'ouvre {0}.",
+  "Wsl.Rename.CannotNameFormat": "« {0} » ne peut pas être un nom dans un dossier Linux.",
+  "Wsl.ThisPc.TypeLabel": "Linux (WSL)",
 
   "Wsl.Copy.IntoFormat": "Copie de {0} vers {1}",
   "Wsl.Copy.ItemsFormat": "{0} éléments",

@@ -8,6 +8,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -23,9 +24,9 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem;
 [CoversNode("winfs-thispc-providers")]
 public class VirtualNavigationTests
 {
-    private static async Task<List<(string Label, string Path)>> Crumbs(FileSystemViewModel vm)
+    private static async Task<List<FilePaneCrumb>> Crumbs(FileSystemViewModel vm)
     {
-        List<(string, string)> captured = [];
+        List<FilePaneCrumb> captured = [];
         vm.NavigationChanged += segs => { captured = [.. segs]; };
         await vm.BrowseToAsync(vm.CurrentPath);   // re-fire for the current location
         return captured;
@@ -33,7 +34,7 @@ public class VirtualNavigationTests
 
     private static void WaitForEntries(FileSystemViewModel vm, int expected)
     {
-        for (int i = 0; i < 200 && vm.Entries.Count != expected; i++) Thread.Sleep(10);
+        for (int i = 0; i < 200 && vm.Model.Listing.Entries.Count != expected; i++) Thread.Sleep(10);
     }
 
     // ── The mounted journey ──────────────────────────────────────────────────
@@ -42,29 +43,29 @@ public class VirtualNavigationTests
     public async Task EnteringAProvidedLocationListsItsContents()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
         await vm.BrowseToAsync(fx.VirtualRoot);
         WaitForEntries(vm, 2);
 
         CollectionAssert.AreEquivalent(
             new[] { "Documents", "top.txt" },
-            vm.Entries.Select(e => e.Name).ToArray());
+            vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
     }
 
     [TestMethod]
     public async Task NothingInsideAProvidedLocationEverRevealsTheRealFolder()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
         await vm.BrowseToAsync(fx.VirtualRoot);
         WaitForEntries(vm, 2);
 
         Assert.IsFalse(vm.CurrentPath.Contains(fx.RealRoot, StringComparison.OrdinalIgnoreCase));
-        foreach (var entry in vm.Entries)
-            Assert.IsFalse(entry.FullPath.Contains(fx.RealRoot, StringComparison.OrdinalIgnoreCase),
-                $"'{entry.Name}' leaked the real location: {entry.FullPath}");
+        foreach (var entry in vm.Model.Listing.Entries)
+            Assert.IsFalse(entry.Path.Contains(fx.RealRoot, StringComparison.OrdinalIgnoreCase),
+                $"'{entry.Name}' leaked the real location: {entry.Path}");
     }
 
     [TestMethod]
@@ -73,21 +74,21 @@ public class VirtualNavigationTests
         // The regression this guards: the streaming loader reports FileSystemInfo.FullName, which IS the
         // real path. Child paths must be composed from the virtual parent instead.
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents"));
         WaitForEntries(vm, 2);
 
         Assert.AreEqual($@"{fx.VirtualRoot}\Documents", vm.CurrentPath);
-        var notes = vm.Entries.Single(e => e.Name == "notes.txt");
-        Assert.AreEqual($@"{fx.VirtualRoot}\Documents\notes.txt", notes.FullPath);
+        var notes = vm.Model.Listing.Entries.Single(e => e.Name == "notes.txt");
+        Assert.AreEqual($@"{fx.VirtualRoot}\Documents\notes.txt", notes.Path);
     }
 
     [TestMethod]
     public async Task GoingUpWalksBackToTheProvidedRootAndThenToThisPc()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents", "Nested"));
         Assert.AreEqual($@"{fx.VirtualRoot}\Documents\Nested", vm.CurrentPath);
@@ -109,7 +110,7 @@ public class VirtualNavigationTests
     public async Task TheBreadcrumbNamesTheLocationNotItsId()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents"));
 
@@ -124,13 +125,13 @@ public class VirtualNavigationTests
     public async Task AVirtualPathSurvivesTheRoundTripThroughSavedTabState()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents"));
 
         // What the page registration persists is the last breadcrumb's path.
         var persisted = (await Crumbs(vm))[^1].Path;
 
-        var restored = fx.ThisPc();
+        var restored = await fx.ThisPcAsync();
         await restored.BrowseToAsync(persisted);
 
         Assert.AreEqual($@"{fx.VirtualRoot}\Documents", restored.CurrentPath);
@@ -140,18 +141,19 @@ public class VirtualNavigationTests
     public async Task TheTreeExpandsAProvidedLocationIntoItsRealSubfolders()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
 
-        var node = vm.TreeRoots.Single(n => n.Kind == TreeNodeKind.ThisPc)
-                     .Children.Single(c => c.FullPath == fx.VirtualRoot);
+        var node = vm.Model.Navigation.TreeRoots.Single(n => n.Kind == FilePaneNodeKind.Home)
+                     .Children.Single(c => c.Path == fx.VirtualRoot);
 
-        for (int i = 0; i < 200 && node.Children.Count == 0; i++) Thread.Sleep(10);
+        // The place offers its expander once its probe says it is there and holds folders.
+        for (int i = 0; i < 200 && node.Children.Count == 0; i++) await Task.Delay(10);
         node.IsExpanded = true;
-        await node.LoadChildrenAsync();
+        for (int i = 0; i < 200 && !node.Children.Any(c => c.Name == "Documents"); i++) await Task.Delay(10);
 
         var child = node.Children.SingleOrDefault(c => c.Name == "Documents");
         Assert.IsNotNull(child, "a mounted node expands like any other folder");
-        Assert.AreEqual($@"{fx.VirtualRoot}\Documents", child!.FullPath,
+        Assert.AreEqual($@"{fx.VirtualRoot}\Documents", child!.Path,
                         "and its children stay in the virtual path space");
     }
 
@@ -185,7 +187,7 @@ public class VirtualNavigationTests
             WaitForEntries(vm, 2);
 
             Assert.AreEqual(dir, vm.CurrentPath);
-            Assert.AreEqual(Path.Combine(dir, "a.txt"), vm.Entries.Single(e => e.Name == "a.txt").FullPath);
+            Assert.AreEqual(Path.Combine(dir, "a.txt"), vm.Model.Listing.Entries.Single(e => e.Name == "a.txt").Path);
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }
     }
@@ -196,7 +198,7 @@ public class VirtualNavigationTests
     public async Task ATabInsideAProvidedLocationCannotFollowItAfterItIsWithdrawn()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = await fx.ThisPcAsync();
         await vm.BrowseToAsync(fx.VirtualRoot);
         Assert.AreEqual(fx.VirtualRoot, vm.CurrentPath);
 

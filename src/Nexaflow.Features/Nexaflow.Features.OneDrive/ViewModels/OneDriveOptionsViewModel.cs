@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.OneDrive.Models;
 using Nexaflow.Features.OneDrive.Services;
 using Nexaflow.Localization;
@@ -48,7 +49,7 @@ public sealed partial class OneDriveOptionsViewModel : ObservableObject
         if (_shell is null) return;
         AddNotice = null;
 
-        var picked = await _shell.PickFolderAsync(StartFolder());
+        var picked = await _shell.PickFolderAsync(StartFolder(), reach: FileReach.ThisComputer);
         if (string.IsNullOrWhiteSpace(picked)) return;
 
         if (Rows.FirstOrDefault(r => SyncLocations.SameFolder(r.FolderPath, picked)) is { } listed)

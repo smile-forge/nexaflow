@@ -34,14 +34,6 @@ public sealed partial class CompressedViewModel : ISearchable
     /// tool result, not the filter — every match stays visible on the page.</summary>
     private const int SearchHitCap = 200;
 
-    /// <summary>The rows a search filter allows through, or null when no search is active. Reference
-    /// identity: rows are rebuilt from scratch by <see cref="LoadAsync"/>, which also drops the search.</summary>
-    private HashSet<ArchiveNode>? _searchVisible;
-
-    /// <summary>Which folders the user had open before the search expanded things, so dismissing the
-    /// search puts the tree back rather than leaving it splayed open.</summary>
-    private HashSet<ArchiveNode>? _expandedBeforeSearch;
-
     [ObservableProperty] private bool _isSearchActive;
     [ObservableProperty] private int _searchMatchCount;
     [ObservableProperty] private string _currentSearchTerm = string.Empty;
@@ -71,17 +63,17 @@ public sealed partial class CompressedViewModel : ISearchable
 
         // Marshalled even when not displaying: the tree is the bound row list, and the agent reads it from
         // its own thread.
-        return _shell.RunOnUiAsync(() => Task.FromResult(RunSearch(request, display)));
+        return _shell.RunOnUiAsync(() => RunSearchAsync(request, display));
     }
 
-    private SearchOutcome RunSearch(SearchRequest request, bool display)
+    private async Task<SearchOutcome> RunSearchAsync(SearchRequest request, bool display)
     {
         if (_contents is null)
             return SearchOutcome.None(Str.Format("Compressed.Search.NoArchiveFormat", FileName));
 
         var hits = _contents.Find(request);
 
-        if (display) Apply(hits, SearchSyntax.Format(request));
+        if (display) await ApplyAsync(hits, SearchSyntax.Format(request));
 
         if (hits.Count == 0) return SearchOutcome.None();
 
@@ -96,79 +88,35 @@ public sealed partial class CompressedViewModel : ISearchable
     {
         if (hits.Count == 0) return Task.FromResult(false);
 
-        return _shell.RunOnUiAsync(() =>
+        return _shell.RunOnUiAsync(async () =>
         {
-            if (_contents is null) return Task.FromResult(false);
+            if (_contents is null) return false;
 
             var chosen = _contents.At(hits.Select(h => h.Id));
-            if (chosen.Count == 0) return Task.FromResult(false);
+            if (chosen.Count == 0) return false;
 
-            Apply(chosen, CurrentSearchTerm.Length == 0 ? Str.Format("Compressed.Search.SelectedFormat", chosen.Count) : CurrentSearchTerm);
-            return Task.FromResult(true);
+            await ApplyAsync(chosen, CurrentSearchTerm.Length == 0 ? Str.Format("Compressed.Search.SelectedFormat", chosen.Count) : CurrentSearchTerm);
+            return true;
         });
     }
 
     // ── Applying the filter ───────────────────────────────────────────────────
 
-    private void Apply(IReadOnlyList<ArchiveEntryNode> hits, string term)
+    private async Task ApplyAsync(IReadOnlyList<ArchiveEntryNode> hits, string term)
     {
-        if (_root is null) return;
-
-        // Snapshot the user's own expansion state once per search run, not per query — re-snapshotting on
-        // a second search would record the first search's forced expansion as "what they had open".
-        _expandedBeforeSearch ??= Descendants(_root).Where(n => n.IsExpanded).ToHashSet();
-
-        var hitRows = hits.Select(entry => _rowOf[entry]).ToHashSet();
-        var visible = new HashSet<ArchiveNode>();
-        KeepMatchingBranches(_root, hitRows, visible);
-
-        foreach (var row in Descendants(_root))
-        {
-            row.IsSearchHit = hitRows.Contains(row);
-            // Everything that survives is opened: a hit five folders down is no use to anyone if reaching
-            // it still takes five clicks.
-            if (row.IsFolder && visible.Contains(row)) row.IsExpanded = true;
-        }
-
-        _searchVisible    = visible;
         CurrentSearchTerm = term;
         SearchMatchCount  = hits.Count;
         IsSearchActive    = true;      // a zero-match search is still a result the user should see
-        RebuildVisibleRows();
-    }
-
-    /// <summary>Adds every hit and every folder on the way to one. Returns whether this row's subtree held
-    /// a hit, which is how an ancestor learns it has to stay.</summary>
-    private static bool KeepMatchingBranches(ArchiveNode row, HashSet<ArchiveNode> hits, HashSet<ArchiveNode> visible)
-    {
-        var any = false;
-        foreach (var child in row.Children)
-        {
-            var keep = KeepMatchingBranches(child, hits, visible) || hits.Contains(child);
-            if (keep) { visible.Add(child); any = true; }
-        }
-        return any;
+        await Pane.ShowFoundAsync([.. hits.Select(hit => _archive.EntryPath(hit.ArchivePath))]);
     }
 
     [RelayCommand]
     private void ClearSearch()
     {
-        _searchVisible    = null;
         IsSearchActive    = false;
         SearchMatchCount  = 0;
         CurrentSearchTerm = string.Empty;
-
-        if (_root is not null)
-        {
-            var open = _expandedBeforeSearch;
-            foreach (var row in Descendants(_root))
-            {
-                row.IsSearchHit = false;
-                if (open is not null) row.IsExpanded = open.Contains(row);
-            }
-        }
-        _expandedBeforeSearch = null;
-        RebuildVisibleRows();
+        Pane.ClearFound();
     }
 
     /// <summary>Declared rather than omitted so the chip's bindings resolve instead of failing silently.
@@ -178,15 +126,6 @@ public sealed partial class CompressedViewModel : ISearchable
     [RelayCommand] private void FindPreviousMatch() { }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private static IEnumerable<ArchiveNode> Descendants(ArchiveNode row)
-    {
-        foreach (var child in row.Children)
-        {
-            yield return child;
-            foreach (var grand in Descendants(child)) yield return grand;
-        }
-    }
 
     private static IReadOnlyList<SearchHit> HitsFor(IEnumerable<ArchiveEntryNode> entries) =>
         entries.Select(n => new SearchHit(

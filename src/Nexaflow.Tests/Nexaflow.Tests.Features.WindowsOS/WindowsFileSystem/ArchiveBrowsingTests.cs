@@ -10,6 +10,8 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
+using Nexaflow.Features.WindowsFileSystem.FileSystems;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -34,13 +36,13 @@ public class ArchiveBrowsingTests
     {
         using var fix = new Fixture();
         await fix.Vm.BrowseToAsync(fix.ZipPath);
-        await fix.Vm.EntriesLoaded;
+        await fix.Vm.Model.Listing.EntriesLoaded;
 
         Assert.AreEqual(fix.ZipPath, fix.Vm.CurrentPath);
-        var names = fix.Vm.Entries.Select(e => e.Name).ToHashSet();
+        var names = fix.Vm.Model.Listing.Entries.Select(e => e.Name).ToHashSet();
         CollectionAssert.AreEquivalent(new[] { "docs", "readme.txt" }, names.ToList());
-        Assert.IsTrue(fix.Vm.Entries.Single(e => e.Name == "docs").IsDirectory);
-        Assert.IsFalse(fix.Vm.Entries.Single(e => e.Name == "readme.txt").IsDirectory);
+        Assert.IsTrue(fix.Vm.Model.Listing.Entries.Single(e => e.Name == "docs").IsFolder);
+        Assert.IsFalse(fix.Vm.Model.Listing.Entries.Single(e => e.Name == "readme.txt").IsFolder);
     }
 
     [TestMethod]
@@ -48,10 +50,29 @@ public class ArchiveBrowsingTests
     {
         using var fix = new Fixture();
         await fix.Vm.BrowseToAsync(Path.Combine(fix.ZipPath, "docs"));
-        await fix.Vm.EntriesLoaded;
+        await fix.Vm.Model.Listing.EntriesLoaded;
 
-        var names = fix.Vm.Entries.Select(e => e.Name).ToList();
+        var names = fix.Vm.Model.Listing.Entries.Select(e => e.Name).ToList();
         CollectionAssert.AreEqual(new[] { "guide.md" }, names);
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-providers")]
+    public async Task InsideAnArchive_EachFileSaysWhatItIsPackedDownTo_AfterThePanesOwnColumns()
+    {
+        using var fix = new Fixture();
+        await fix.Vm.BrowseToAsync(fix.ZipPath);
+        await fix.Vm.Model.Listing.EntriesLoaded;
+
+        var fields = fix.Vm.Model.Location.Folder!.Fields;
+        CollectionAssert.AreEqual(new[] { WindowsFileSystemProvider.PackedField, WindowsFileSystemProvider.RatioField },
+                                  fields.Select(f => f.Key).ToArray());
+        Assert.IsTrue(fields.All(f => f.Place == FilePaneFieldPlace.Trailing && f.Sortable));
+
+        var readme = fix.Vm.Model.Listing.Entries.Single(e => e.Name == "readme.txt");
+        Assert.IsInstanceOfType<FilePaneMeasure>(readme.Facets[WindowsFileSystemProvider.PackedField]);
+        Assert.IsFalse(fix.Vm.Model.Listing.Entries.Single(e => e.Name == "docs").Facets.ContainsKey(WindowsFileSystemProvider.PackedField),
+                       "a folder is packed down to nothing of its own");
     }
 
     [TestMethod]
@@ -59,12 +80,12 @@ public class ArchiveBrowsingTests
     {
         using var fix = new Fixture();
         // Simulate the browser sitting in the real folder, then double-clicking the zip.
-        var zipEntry = new FileSystemEntry { Name = "a.zip", FullPath = fix.ZipPath, IsDirectory = false };
+        var zipEntry = new FilePaneItem { Name = "a.zip", Path = fix.ZipPath };
         await fix.Vm.OpenEntryCommand.ExecuteAsync(zipEntry);
-        await fix.Vm.EntriesLoaded;
+        await fix.Vm.Model.Listing.EntriesLoaded;
 
         Assert.AreEqual(fix.ZipPath, fix.Vm.CurrentPath);
-        Assert.IsTrue(fix.Vm.Entries.Any(e => e.Name == "readme.txt"));
+        Assert.IsTrue(fix.Vm.Model.Listing.Entries.Any(e => e.Name == "readme.txt"));
     }
 
     private sealed class Fixture : IDisposable

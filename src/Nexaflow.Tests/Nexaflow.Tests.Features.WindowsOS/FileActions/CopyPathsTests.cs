@@ -10,6 +10,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using NSubstitute;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.FileActions;
 
@@ -80,18 +81,18 @@ public class CopyPathsTests
         shell.DiscoverImplementations<IFolderViewlet>().Returns(Array.Empty<Type>());
 
         var vm = new FileBrowserRuntime(
-            shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPc();
+            shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPcTab();
 
         CollectionAssert.Contains(
-            Offered(vm, new FileSystemEntry { Name = "docs", FullPath = @"C:\docs", IsDirectory = true }),
+            Offered(vm, new FilePaneItem { Name = "docs", Path = @"C:\docs", IsFolder = true }),
             Str.Get("WindowsFileSystem.Actions.CopyPath"), "a folder in the tree");
 
         CollectionAssert.Contains(
-            Offered(vm, new FileSystemEntry { Name = @"C:\", FullPath = @"C:\", IsDirectory = true, IsThisPcItem = true }),
+            Offered(vm, new FilePaneItem { Name = @"C:\", Path = @"C:\", IsFolder = true, Place = new PlaceFacts() }),
             Str.Get("WindowsFileSystem.Actions.CopyPath"), "a drive");
     }
 
-    private static List<string> Offered(FileSystemViewModel vm, FileSystemEntry entry)
+    private static List<string> Offered(FileSystemViewModel vm, FilePaneItem entry)
         => vm.BuildContextActions([entry]).Select(a => a.DisplayName).ToList();
 
     [TestMethod]

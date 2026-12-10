@@ -80,9 +80,9 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
         CheckPresent("Contents grid", "VirtualDisk_Contents");
         CheckPresent("Status line", "VirtualDisk_Status");
 
-        // One id on N controls: the chevron is in the row template and only renders for a folder row — the fixture's docs/
-        // folder — so this presses whichever folder row comes first. Expanding is a lazy read of the image, never a write.
-        CheckDoes("Row expand chevron opens the folder", "VirtualDisk_RowExpand", () => WaitForFs(HasGuide, 10));
+        // One id on N controls: the chevron is in the file pane's name cell and only renders for a folder row — the fixture's
+        // docs/ folder — so this presses whichever folder row comes first. Expanding is a lazy read of the image, never a write.
+        CheckDoes("Row expand chevron opens the folder", "FileList_OutlineToggle", () => WaitForFs(HasGuide, 10));
 
         // The tree's keys, on the folder's row: Left closes it, Right opens it again.
         Check("Left closes the selected folder", () =>
@@ -100,9 +100,9 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
         });
 
         // Every column orders each folder's entries within it.
-        CheckSortsBy("The Name header orders the rows", "VirtualDisk_Contents", "VirtualDisk_Column_Name");
-        CheckSortsBy("The Size header orders the rows", "VirtualDisk_Contents", "VirtualDisk_Column_Size");
-        CheckSortsBy("The Modified header orders the rows", "VirtualDisk_Contents", "VirtualDisk_Column_Modified");
+        CheckSortsBy("The Name header orders the rows", "FileListView", "FileList_Column_Name");
+        CheckSortsBy("The Size header orders the rows", "FileListView", "FileList_Column_Size");
+        CheckSortsBy("The Modified header orders the rows", "FileListView", "FileList_Column_Modified");
 
         CheckPresent("Extract", "VirtualDisk_Extract");
         CheckPresent("Mount",   "VirtualDisk_Mount");

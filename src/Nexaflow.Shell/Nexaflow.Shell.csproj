@@ -102,6 +102,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.VirtualDisk\Nexaflow.Features.VirtualDisk.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Serial\Nexaflow.Features.Serial.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.OneDrive\Nexaflow.Features.OneDrive.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.PortableDevices\Nexaflow.Features.PortableDevices.csproj" />
     <!-- The archive page's codec backends: subfeatures with no view, shipped beside the page whose file system reads through them. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Compressed.SharpCompress\Nexaflow.Features.Compressed.SharpCompress.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Compressed.Modern\Nexaflow.Features.Compressed.Modern.csproj" />
@@ -127,12 +128,15 @@
     <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
     <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+    <!-- The file pane every list of files is drawn as — the file and folder pickers among them — and its colours. -->
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.FilePane\Nexaflow.Visuals.Avalonia.FilePane.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <!-- What the shell's own text is copied to the clipboard as (ContentClipboard). -->
     <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <ProjectReference Include="..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <!-- Location backends: found by the catalog's sweep of Nexaflow.IO.Location.*.dll beside the app, so referenced only to land
          there. The WSL one brings its in-distro helpers with it, under wsl-helper\. -->
+    <ProjectReference Include="..\Nexaflow.IO.Location.Wpd\Nexaflow.IO.Location.Wpd.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Location.Wsl\Nexaflow.IO.Location.Wsl.csproj" />
     <!-- Subfeature metadata the catalog scan reads. -->
     <ProjectReference Include="..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />

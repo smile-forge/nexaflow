@@ -19,9 +19,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- [ViewFor], ModalCard, the search chip, {loc:Str}, the depth indent and the grid (NexaGrid) with its theme. -->
+    <!-- [ViewFor], ModalCard, the search chip and {loc:Str}. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
-    <!-- FileIcon for an entry by its name, and IconGlyph for the actions, tinted in the text colour as the shell draws every icon. -->
+    <!-- The entries: the shared file pane, as an outline. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.FilePane\Nexaflow.Visuals.Avalonia.FilePane.csproj" />
+    <!-- IconGlyph for the actions, tinted in the text colour as the shell draws every icon. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 

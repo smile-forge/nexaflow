@@ -1,6 +1,7 @@
 <!--
-    The archive inspector: the archive's facts down the left, its entries as an indented tree in the middle — a double-click or
-    Enter opens a folder or a file, the chevron opens a folder — the status line and the "?" search chip under them, and the actions
+    The archive inspector: the archive's facts down the left, its entries on the shared file pane as an outline in the middle — a
+    double-click or Enter opens a folder in place or a file in its viewer, the chevron opens a folder, Right and Left open and shut
+    one — the status line and the "?" search chip under them, and the actions
     down the right. Recompress and Convert ask which level or format in the choice card; Encrypt and Decrypt ask for the password in
     the password card. Files dropped on the page are added to the archive.
 -->
@@ -11,7 +12,7 @@
              xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
-             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
              x:Class="Nexaflow.Features.Compressed.Views.CompressedView"
              x:DataType="vm:CompressedViewModel"
              AutomationProperties.AutomationId="CompressedView"
@@ -70,42 +71,6 @@
             <Setter Property="MaxWidth" Value="48"/>
             <Setter Property="Margin" Value="0,3,0,0"/>
         </Style>
-
-        <!-- A cell of an entry's row: the row a "?" search matched is washed, so a hit reads apart from a folder that is only on
-             screen because it is on the way to one. -->
-        <Style Selector="Panel.cell">
-            <Setter Property="Background" Value="Transparent"/>
-        </Style>
-        <Style Selector="Panel.cell.hit">
-            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
-        </Style>
-        <Style Selector="TextBlock.measure">
-            <Setter Property="Margin" Value="8,0"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-        </Style>
-
-        <!-- An entry's name; a folder's in a heavier weight, so the tree's shape reads at a glance. -->
-        <Style Selector="TextBlock.name">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-        </Style>
-        <Style Selector="TextBlock.name.folder">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-
-        <!-- A folder's chevron: pointing right while shut, down while open. -->
-        <Style Selector="Button.chevron Path">
-            <Setter Property="Data" Value="M 6 4 L 10 8 L 6 12"/>
-            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
-        </Style>
-        <Style Selector="Button.chevron.open Path">
-            <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
-            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
-        </Style>
     </UserControl.Styles>
 
     <Grid>
@@ -151,69 +116,8 @@
 
             <!-- ── The entries, and under them the status line with the search chip at its end ── -->
             <Grid Grid.Column="1" RowDefinitions="*,Auto">
-                <tables:NexaGrid x:Name="EntryList" ItemsSource="{Binding VisibleRows}" RowHeight="26" FontSize="13"
-                                 Background="{DynamicResource BgBrush}" BorderThickness="0" IsReadOnly="True" CanCopyRows="True"
-                                 RowActivatedCommand="{Binding ActivateRowCommand}"
-                                 AutomationProperties.AutomationId="Compressed_EntryList">
-                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Name}" Width="*"
-                                                   MinWidth="160" CanSort="False" NamesRow="True" Text="{Binding Name}">
-                        <DataTemplate x:DataType="vm:ArchiveNode">
-                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                                            Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}, ConverterParameter=14}">
-                                    <!-- A folder's chevron opens it with one click, as the file browser's tree does; a file keeps the
-                                         chevron's width, so names line up under their folder's. -->
-                                    <Panel Width="16" Height="16" Margin="4,0,0,0">
-                                        <Button Classes="bare chevron" Classes.open="{Binding IsExpanded}" Focusable="False"
-                                                IsVisible="{Binding HasChildren}"
-                                                Command="{Binding $parent[tables:NexaGrid].((vm:CompressedViewModel)DataContext).ActivateRowCommand}"
-                                                CommandParameter="{Binding}"
-                                                AutomationProperties.Name="{Binding Name}"
-                                                AutomationProperties.AutomationId="Compressed_RowExpand">
-                                            <Path Width="16" Height="16" StrokeThickness="1.5" StrokeJoin="Round"/>
-                                        </Button>
-                                    </Panel>
-                                    <!-- Inside the archive, so drawn by its kind from the name alone. -->
-                                    <icons:FileIcon Path="{Binding Name}" IsFolder="{Binding IsFolder}" NameOnly="True"
-                                                    VerticalAlignment="Center" Margin="2,0,5,0"/>
-                                    <TextBlock Classes="name" Classes.folder="{Binding IsFolder}" Text="{Binding Name}"/>
-                                </StackPanel>
-                            </Panel>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Size}" Width="90"
-                                                   CanSort="False" Text="{Binding SizeText}">
-                        <DataTemplate x:DataType="vm:ArchiveNode">
-                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
-                                <TextBlock Classes="measure" Text="{Binding SizeText}"/>
-                            </Panel>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Packed}" Width="90"
-                                                   CanSort="False" Text="{Binding CompressedText}">
-                        <DataTemplate x:DataType="vm:ArchiveNode">
-                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
-                                <TextBlock Classes="measure" Text="{Binding CompressedText}"/>
-                            </Panel>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Ratio}" Width="58"
-                                                   CanSort="False" Text="{Binding RatioText}">
-                        <DataTemplate x:DataType="vm:ArchiveNode">
-                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
-                                <TextBlock Classes="measure" Text="{Binding RatioText}"/>
-                            </Panel>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Modified}" Width="140"
-                                                   CanSort="False" Text="{Binding ModifiedText}">
-                        <DataTemplate x:DataType="vm:ArchiveNode">
-                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
-                                <TextBlock Classes="measure" Text="{Binding ModifiedText}"/>
-                            </Panel>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-                </tables:NexaGrid>
+                <!-- The entries: the shared file pane rooted at the archive, as an outline. -->
+                <fpv:FilePaneView DataContext="{Binding Pane}" ShowsTree="False" AutomationProperties.AutomationId="Compressed_EntryList"/>
 
                 <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,5">

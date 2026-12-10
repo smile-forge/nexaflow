@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Common.Ribbon;
 using Nexaflow.Features.WindowsRegistry.RibbonHandlers;
 using Nexaflow.Features.WindowsRegistry.ViewModels;
@@ -229,14 +230,14 @@ public class RegistrySurfaceTests
     public async Task Export_OffersTheKeyNameAsTheFileName_AndAbortsWhenTheDialogIsCancelled()
     {
         var vm = AtSubKey(out var shell, @"HKCU\Software\Microsoft");
-        shell.PickSaveFileAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<long>())
+        shell.PickSaveFileAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<FileReach>())
              .Returns(Task.FromResult<string?>(null));      // the user cancels
 
         await vm.ExportCommand.ExecuteAsync(null);
 
         // reg.exe writes the file, so nothing here can state a size ahead of it — and the dialog must still open.
         await shell.Received().PickSaveFileAsync("Microsoft.reg",
-            Arg.Is<IReadOnlyList<string>>(e => e.Contains(".reg")), Arg.Any<string>(), 0);
+            Arg.Is<IReadOnlyList<string>>(e => e.Contains(".reg")), Arg.Any<string>(), 0, FileReach.ThisComputer);
         shell.DidNotReceiveWithAnyArgs().ShowError(default!);
         shell.DidNotReceiveWithAnyArgs().ShowNotification(default!);
     }
@@ -246,13 +247,13 @@ public class RegistrySurfaceTests
     public async Task Import_AbortsCleanlyWhenTheDialogIsCancelled()
     {
         var vm = AtSubKey(out var shell);
-        shell.PickOpenFileAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>())
+        shell.PickOpenFileAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<FileReach>())
              .Returns(Task.FromResult<string?>(null));      // the user cancels
 
         await vm.ImportCommand.ExecuteAsync(null);
 
         await shell.Received().PickOpenFileAsync(
-            Arg.Is<IReadOnlyList<string>>(e => e.Contains(".reg")), Arg.Any<string>());
+            Arg.Is<IReadOnlyList<string>>(e => e.Contains(".reg")), Arg.Any<string>(), FileReach.ThisComputer);
         shell.DidNotReceiveWithAnyArgs().ShowError(default!);
         shell.DidNotReceiveWithAnyArgs().ShowNotification(default!);
     }

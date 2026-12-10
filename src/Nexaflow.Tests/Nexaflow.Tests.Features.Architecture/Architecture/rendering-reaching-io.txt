@@ -9,6 +9,5 @@
 Nexaflow.Visuals.Avalonia.Icons -> Nexaflow.IO.Common
 Nexaflow.Visuals.Icons -> Nexaflow.IO.Common
 
-# A device store browsed, and its files opened, by the view that lists it.
-Nexaflow.Visuals.Stores -> Nexaflow.IO.Common
+
 

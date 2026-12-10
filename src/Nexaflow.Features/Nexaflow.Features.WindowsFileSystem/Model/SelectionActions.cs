@@ -2,6 +2,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Services;
 
+using Nexaflow.FilePane;
 using Nexaflow.Icons;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Shell;
@@ -27,11 +28,11 @@ public sealed record SelectionActionSet(IReadOnlyList<IFileAction> Actions, bool
 /// </summary>
 public sealed class SelectionActions
 {
-    private readonly FolderLocation _location;
+    private readonly FilePaneLocation _location;
     private readonly FileActionManager _actions;
     private readonly IVirtualFileSystem _vfs;
 
-    public SelectionActions(FolderLocation location, FileActionManager actions, IVirtualFileSystem vfs)
+    public SelectionActions(FilePaneLocation location, FileActionManager actions, IVirtualFileSystem vfs)
     {
         _location = location;
         _actions  = actions;
@@ -42,7 +43,7 @@ public sealed class SelectionActions
     /// The actions the strip offers for <paramref name="selected"/>. Asked on the UI thread, whose state the actions read
     /// whether they can act; the filtering, the shell's verbs and the external apps are worked out off it.
     /// </summary>
-    public async Task<SelectionActionSet> ForStripAsync(IReadOnlyList<FileSystemEntry> selected)
+    public async Task<SelectionActionSet> ForStripAsync(IReadOnlyList<FilePaneItem> selected)
     {
         // Snapshot CanPerformAction here, on the UI thread whose state the actions read.
         var canPerform = _actions.SnapshotCanPerform();
@@ -62,7 +63,7 @@ public sealed class SelectionActions
             // user has enabled registry-based file type mapping.
             List<ShellVerbAction> verbs = [];
             if (ExternalAppRegistry.Instance.UseRegistryMapping &&
-                !useFolderActions && selected.Count == 1 && !selected[0].IsDirectory)
+                !useFolderActions && selected.Count == 1 && !selected[0].IsFolder)
             {
                 var entry = selected[0];
                 var ext   = Path.GetExtension(entry.Name);
@@ -121,12 +122,12 @@ public sealed class SelectionActions
     /// The actions a right-click menu offers for <paramref name="entries"/> — "Open With" last. Secondary capabilities (an
     /// OptionalExtension experience, like inspecting a .docx as an archive) stay on the strip and off the menu.
     /// </summary>
-    public IReadOnlyList<IFileAction> ForMenu(IReadOnlyList<FileSystemEntry> entries)
+    public IReadOnlyList<IFileAction> ForMenu(IReadOnlyList<FilePaneItem> entries)
     {
         // On This PC there is no open folder, so an empty selection has no target and the menu is empty.
         // Anything that WAS clicked is a target though — a drive in the list, or a folder in the directory
         // tree, which builds its own entry and is not restricted to what the list happens to be showing.
-        if (_location.IsThisPc && entries.Count == 0) return [];
+        if (_location.IsHome && entries.Count == 0) return [];
 
         var canPerform = _actions.SnapshotCanPerform();
         IReadOnlyList<IFileAction> applicable = UsesFolderActions(entries)
@@ -138,14 +139,14 @@ public sealed class SelectionActions
     }
 
     /// <summary>The paths actions for <paramref name="entries"/> act on: theirs, or the open folder when there are none.</summary>
-    public IReadOnlyList<string> TargetsOf(IReadOnlyList<FileSystemEntry> entries)
+    public IReadOnlyList<string> TargetsOf(IReadOnlyList<FilePaneItem> entries)
         => entries.Count > 0
-            ? entries.Select(e => e.FullPath).ToList()
+            ? entries.Select(e => e.Path).ToList()
             : (!string.IsNullOrEmpty(_location.CurrentPath) ? [_location.CurrentPath] : new List<string>());
 
     /// <summary>Nothing, only folders, or any of This PC's places selected: what applies is what acts on a folder.</summary>
-    private static bool UsesFolderActions(IReadOnlyList<FileSystemEntry> selected)
-        => selected.Count == 0 || selected.All(e => e.IsDirectory) || selected.Any(e => e.IsThisPcItem);
+    private static bool UsesFolderActions(IReadOnlyList<FilePaneItem> selected)
+        => selected.Count == 0 || selected.All(e => e.IsFolder) || selected.Any(e => e.Place is not null);
 
     /// <summary>Drops folder actions that don't make sense inside an archive (e.g. "Zip It"), when the folder they would
     /// act on is one — <paramref name="inContainer"/>, settled when it was browsed to.</summary>

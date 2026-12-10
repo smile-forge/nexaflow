@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.UsbProbe.ClientTools;
 using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.IO.Usb.Browsing;
@@ -298,7 +299,9 @@ public class UsbDeviceViewModelTests
     public async Task DebugDetails_AreSavedWhereAsked_WithWhatTheOpenToolsSee_AndWhatTheyDid()
     {
         string path = Path.Combine(_dir, "lg.json");
-        _shell.PickSaveFileAsync("usb-043e-9a39-debug.json", Arg.Any<IReadOnlyList<string>?>()).Returns(path);
+        // A report on a device on this computer is written with System.IO, so it is asked for somewhere on this computer.
+        _shell.PickSaveFileAsync(Arg.Is("usb-043e-9a39-debug.json"), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<string?>(), Arg.Any<long>(),
+                                 Arg.Is(FileReach.ThisComputer)).Returns(path);
         var vm = await PageAsync("1-2.4", HidTools());
         vm.AddLog("Tool test.hid", "read the layout");
 

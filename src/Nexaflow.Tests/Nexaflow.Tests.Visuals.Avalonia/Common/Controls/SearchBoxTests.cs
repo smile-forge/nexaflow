@@ -72,4 +72,30 @@ public class SearchBoxTests
 
         Assert.AreEqual(string.Empty, box.Text);
     });
+
+    /// <summary>
+    /// The shell's window closes what is open on an Escape nothing below it claimed, heard as the key bubbles up; inside a filter
+    /// holding text, Esc is the filter's.
+    /// </summary>
+    [TestMethod]
+    public void Esc_ClearsWhatWasTyped_BeforeTheWindowClosesAnything() => WithBox((box, window) =>
+    {
+        var windowEscapes = 0;
+        window.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            windowEscapes++;
+            e.Handled = true;
+        }, RoutingStrategies.Bubble);
+        box.Text = "fox";
+        box.FocusInput();
+
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+
+        Assert.AreEqual(string.Empty, box.Text, "the filter empties");
+        Assert.AreEqual(0, windowEscapes, "the window's Escape waits until the filter is empty");
+
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Assert.AreEqual(1, windowEscapes, "an empty filter leaves Escape to the window");
+    });
 }

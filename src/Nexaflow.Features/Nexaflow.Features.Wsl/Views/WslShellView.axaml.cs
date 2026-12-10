@@ -17,8 +17,8 @@ namespace Nexaflow.Features.Wsl.Views;
 /// <summary>
 /// Draws a <see cref="WslShellViewModel"/>: the WSL shell page. Everything is bound; what is here is what only the controls can say — the
 /// terminal taking the keyboard when the page opens and whenever the variable editor closes, the value box taking it when the editor
-/// opens, Ctrl+wheel zooming wherever the pointer is over the page, a file of the Files panel dragged out as itself, and files dropped on
-/// the terminal typed in as their Linux paths, or on the Files panel copied into the shell's folder.
+/// opens, Ctrl+wheel zooming wherever the pointer is over the page, and files dropped on the terminal typed in as their Linux paths, or on
+/// the Files panel copied into the shell's folder. The Files panel is the shared file pane, which drags its rows out itself.
 /// <para>
 /// Made once for its page and kept, moved between panes and windows, until the page closes; the view-model, and the shell with it, is let
 /// go of when the shell lets go of this.
@@ -30,11 +30,6 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
     private static readonly string[] DroppedKinds = [DragKinds.Files, DragKinds.FileContents];
 
     private WslShellViewModel? _model;
-
-    // A press on the Files panel that may become a drag out of it.
-    private readonly DragArming _fileDrag = new();
-    private PointerPressedEventArgs? _filePressed;
-
     public WslShellView() => InitializeComponent();
 
     internal WslShellView(WslShellViewModel model) : this()
@@ -46,11 +41,6 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
         // Ctrl+wheel zooms wherever it is over the page; a plain wheel goes on to what is under it.
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
 
-        FilesList.AddHandler(PointerPressedEvent, OnFilePressed, RoutingStrategies.Tunnel);
-        FilesList.AddHandler(PointerMovedEvent, OnFileMoved, RoutingStrategies.Tunnel);
-        FilesList.AddHandler(PointerReleasedEvent, (_, _) => _fileDrag.Disarm(), RoutingStrategies.Tunnel);
-
-        FilesList.ContextRequested   += (_, e) => OpenRowMenu<TerminalFsEntry>(e, FilesList, "FileMenu");
         EnvList.ContextRequested     += (_, e) => OpenRowMenu<EnvVar>(e, EnvList, "EnvVarMenu");
         HistoryList.ContextRequested += (_, e) => OpenRowMenu<string>(e, HistoryList, "HistoryMenu");
 
@@ -130,38 +120,7 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
         Terminal.Focus();
     }
 
-    // ── A file dragged out of the Files panel ─────────────────────────────
 
-    private void OnFilePressed(object? sender, PointerPressedEventArgs e)
-    {
-        var point = e.GetCurrentPoint(FilesList);
-        if (!point.Properties.IsLeftButtonPressed || e.ClickCount > 1)
-        {
-            _fileDrag.Disarm();
-            return;
-        }
-        _filePressed = e;
-        _fileDrag.Arm(point.Position);
-    }
-
-    private void OnFileMoved(object? sender, PointerEventArgs e)
-    {
-        var point = e.GetCurrentPoint(FilesList);
-        _fileDrag.ObserveButton(point.Properties.IsLeftButtonPressed);
-        if (!_fileDrag.ShouldStart(point.Position)) return;
-        _fileDrag.Disarm();
-        _ = DragFileOutAsync();
-    }
-
-    /// <summary>The selected entry dragged out as itself — its <c>\\wsl.localhost</c> path — so it drops on another program, or on the bar.</summary>
-    private async Task DragFileOutAsync()
-    {
-        if (_model is not { } model || _filePressed is not { } pressed || FilesList.SelectedItem is not TerminalFsEntry entry
-            || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
-
-        using var data = await PayloadTransfer.FromAsync(ComposedPayload.OfFiles([model.WindowsPathOf(entry)], cut: false), storage);
-        await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy);
-    }
 
     // ── Files dropped on the terminal ─────────────────────────────────────
 

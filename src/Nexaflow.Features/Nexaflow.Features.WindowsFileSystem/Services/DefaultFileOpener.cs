@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Features.WindowsFileSystem.Services;
 
@@ -65,7 +66,7 @@ public sealed class DefaultFileOpener
     /// </summary>
     public async Task<bool> OpenAsync(string filePath)
     {
-        var entry    = new FileSystemEntry { Name = Path.GetFileName(filePath), FullPath = filePath, IsDirectory = false };
+        var entry    = new FilePaneItem { Name = Path.GetFileName(filePath), Path = filePath, IsFolder = false };
         var file     = FileSubject.Of(_actions.Vfs, filePath);
         var ext      = Path.GetExtension(filePath);
 
@@ -127,7 +128,7 @@ public sealed class DefaultFileOpener
     /// </summary>
     public async Task<bool> OpenInViewerAsync(string filePath)
     {
-        var entry      = new FileSystemEntry { Name = Path.GetFileName(filePath), FullPath = filePath, IsDirectory = false };
+        var entry      = new FilePaneItem { Name = Path.GetFileName(filePath), Path = filePath, IsFolder = false };
         var file       = FileSubject.Of(_actions.Vfs, filePath);
         var canPerform = _actions.SnapshotCanPerform();
 

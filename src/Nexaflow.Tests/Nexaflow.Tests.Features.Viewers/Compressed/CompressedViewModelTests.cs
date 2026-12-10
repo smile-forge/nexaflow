@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.Features.Compressed.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
@@ -35,7 +36,7 @@ public class CompressedViewModelTests
         StringAssert.Contains(vm.EntryCountText, "3 file");
 
         // Top level: the "docs" folder and "readme.txt".
-        var topNames = vm.VisibleRows.Where(r => r.Depth == 0).Select(r => r.Name).ToHashSet();
+        var topNames = vm.Pane.Listing.Entries.Where(r => r.Depth == 0).Select(r => r.Name).ToHashSet();
         CollectionAssert.AreEquivalent(new[] { "docs", "readme.txt" }, topNames.ToList());
     }
 
@@ -102,25 +103,27 @@ public class CompressedViewModelTests
 
     [TestMethod]
     [CoversNode("compressed-entry-tree")]
-    public async Task ActivateRow_TogglesFolderVisibility()
+    public async Task AFolder_OpensInPlace_AndShutsAgain()
     {
         using var fix = new Fixture();
         var vm = new CompressedViewModel(fix.ZipPath, fix.Shell, fix.Vfs);
         await vm.Loaded;
+        Assert.AreEqual(FilePaneLayout.Outline, vm.Pane.Layout, "the entries are an outline rooted at the archive");
 
-        var docs = vm.VisibleRows.First(r => r.Name == "docs");
-        // Collapse if auto-expanded, then expand and confirm children appear.
-        if (docs.IsExpanded) vm.ActivateRowCommand.Execute(docs);
-        Assert.IsFalse(vm.VisibleRows.Any(r => r.Name == "guide.md"));
+        var docs = PaneShells.Row(vm.Pane, fix.ZipPath, "docs");
+        Assert.IsTrue(docs.IsExpanded, "a small archive's first level is opened, for an immediately useful view");
+        await vm.Pane.ToggleOutlineCommand.ExecuteAsync(docs);
+        Assert.IsFalse(PaneShells.Shown(vm.Pane).Any(r => r.Name == "guide.md"));
 
-        vm.ActivateRowCommand.Execute(docs);
-        Assert.IsTrue(vm.VisibleRows.Any(r => r.Name == "guide.md"));
+        await vm.Pane.Navigation.OpenAsync(docs);
+        Assert.IsTrue(PaneShells.Shown(vm.Pane).Any(r => r.Name == "guide.md"), "opening a folder opens it where it stands");
+        Assert.AreEqual(fix.ZipPath, vm.Pane.CurrentPath);
     }
 
     private sealed class Fixture : IDisposable
     {
         public VirtualFileSystem Vfs { get; }
-        public IShellServices Shell { get; } = Substitute.For<IShellServices>();
+        public IShellServices Shell { get; }
         public string ZipPath { get; }
         private readonly string _dir;
 
@@ -128,6 +131,7 @@ public class CompressedViewModelTests
         {
             Vfs = new VirtualFileSystem();
             Vfs.RegisterHandler(new ZipArchiveHandler());
+            Shell = PaneShells.Over(Vfs);
             _dir = Path.Combine(TestTemp.Root, "nexa-cvm-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_dir);
             ZipPath = Path.Combine(_dir, "a.zip");

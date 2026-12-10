@@ -31,6 +31,8 @@
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- The terminal surface the shell is drawn on and typed into. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Terminal\Nexaflow.Visuals.Avalonia.Terminal.csproj" />
+    <!-- The Files panel: the shell's folder on the shared file pane. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.FilePane\Nexaflow.Visuals.Avalonia.FilePane.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Localization;
 using Nexaflow.Shell.ViewModels;
 using Nexaflow.Shell.Windows;
@@ -125,9 +126,7 @@ public partial class WorkspaceIdentityControl : UserControl, IConfigChangeTracke
         var shell = Shell;
 
         // The window's own picker, which lists its workspace's places.
-        var destination = _windowShell is not null ? await _windowShell.PickFolderAsync()
-                        : TopLevel.GetTopLevel(this) is Window owner ? await FolderBrowserWindow.PickAsync(owner)
-                        : null;
+        var destination = _windowShell is not null ? await _windowShell.PickFolderAsync(reach: FileReach.ThisComputer) : null;
         if (string.IsNullOrEmpty(destination)) return;
 
         try

@@ -4,7 +4,6 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Stores;
 using Nexaflow.IO.Usb.Binding;
 using Nexaflow.IO.Usb.Diagnostics;
 using Nexaflow.IO.Usb.Inventory;
@@ -13,6 +12,7 @@ using Nexaflow.IO.Usb.Tools;
 using Nexaflow.IO.Usb.Windows;
 using Nexaflow.Plugins;
 using Nexaflow.Localization;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Features.UsbProbe;
 
@@ -40,7 +40,7 @@ sealed class UsbDebugCollector(IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>
     }
 
     /// <summary>Where to save the details, asked before they are read so the reading is not waited on for nothing.</summary>
-    public Task<string?> PickSaveFileAsync(UsbDeviceNode device) => shell.PickSaveFileAsync(FileNameOf(device), [".json"]);
+    public Task<string?> PickSaveFileAsync(UsbDeviceNode device) => shell.PickSaveFileAsync(FileNameOf(device), [".json"], reach: FileReach.ThisComputer);
 
     /// <summary>The details, saved to <paramref name="path"/>; the status line saying where.</summary>
     [LocalDiskOnly("a debug report on a device plugged into this computer, saved where the Windows save dialog picked")]
@@ -111,16 +111,9 @@ sealed class UsbDebugCollector(IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>
         public UsbIdsDatabase? Names => names.Current;
         public IUsbDeviceBroker DriverBroker { get; } = ReadOnlyUsbDeviceBroker.ForMachine();
         public Task RunOnUiAsync(Action action) => shell.RunOnUiAsync(action);
-
-        public Task<bool> CopyTextAsync(string text) => shell.Clipboard.WriteAsync(ComposedPayload.OfText(text));
         public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct, string? confirmLabel = null) => Task.FromResult(false);
-        public Task<string?> PromptAsync(string title, string label, string initialValue) => Task.FromResult<string?>(null);
-        public bool OpenFile(string path) => false;
-
-        public string FetchedFilesFolder => IStoreBrowserHost.DefaultFetchedFilesFolder;
+        public bool OpenPath(string path) => false;
         public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions) => Task.FromResult<string?>(null);
-        public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions) => Task.FromResult<IReadOnlyList<string>>([]);
-        public Task<string?> PickFolderAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions) => Task.FromResult<string?>(null);
         public void OpenPage(string pageKind, IReadOnlyDictionary<string, string> parameters) { }
 

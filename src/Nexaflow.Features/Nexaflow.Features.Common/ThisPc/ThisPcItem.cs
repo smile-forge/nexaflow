@@ -34,6 +34,9 @@ public enum ThisPcItemIcon
 
     /// <summary>A Linux installed beside Windows on this computer — a WSL distro.</summary>
     Linux,
+
+    /// <summary>A phone or a camera, reached over its cable.</summary>
+    Phone,
 }
 
 /// <summary>

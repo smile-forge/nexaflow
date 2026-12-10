@@ -1,6 +1,7 @@
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.Icons;
 using Nexaflow.IO.Common;
 using System;
@@ -51,14 +52,14 @@ public sealed class ExternalAppRegistry
     /// as <paramref name="files"/> says Windows finds them.
     /// Safe to call from a background thread; each action's icon is named (<see cref="ResolveIcon"/>), never loaded.
     /// </summary>
-    public IReadOnlyList<CustomAction> Resolve(IReadOnlyList<FileSystemEntry> selected, IVirtualFileSystem files)
+    public IReadOnlyList<CustomAction> Resolve(IReadOnlyList<FilePaneItem> selected, IVirtualFileSystem files)
         => [.. MatchingApps(selected).Select(def => new CustomAction(def, files, ResolveIcon(def)))];
 
     /// <summary>
     /// The definitions whose extension matches every file in <paramref name="selected"/> and whose multi-file mode
     /// permits the current selection size.
     /// </summary>
-    public IReadOnlyList<ExternalAppDefinition> MatchingApps(IReadOnlyList<FileSystemEntry> selected)
+    public IReadOnlyList<ExternalAppDefinition> MatchingApps(IReadOnlyList<FilePaneItem> selected)
     {
         var apps = _config.Apps;
         if (apps == null || apps.Count == 0 || selected.Count == 0) return Array.Empty<ExternalAppDefinition>();
@@ -67,7 +68,7 @@ public sealed class ExternalAppRegistry
         bool multi = selected.Count > 1;
 
         // All selected entries must be files (CustomAction targets files, not folders/drives).
-        if (selected.Any(e => e.IsDirectory || e.IsThisPcItem)) return Array.Empty<ExternalAppDefinition>();
+        if (selected.Any(e => e.IsFolder || e.Place is not null)) return Array.Empty<ExternalAppDefinition>();
 
         var exts = selected
             .Select(e => Path.GetExtension(e.Name).TrimStart('.').ToLowerInvariant())
@@ -112,7 +113,7 @@ public sealed class ExternalAppRegistry
     /// <see cref="CriteriaType.Extension"/> and <see cref="CriteriaType.PathPattern"/>
     /// are honored — the wizard never emits the others for an external app.
     /// </summary>
-    private static bool MatchesCriteria(IReadOnlyList<FileSelectionCriteria> criteria, IReadOnlyList<FileSystemEntry> selected)
+    private static bool MatchesCriteria(IReadOnlyList<FileSelectionCriteria> criteria, IReadOnlyList<FilePaneItem> selected)
     {
         foreach (var entry in selected)
         {
@@ -124,11 +125,11 @@ public sealed class ExternalAppRegistry
         return true;
     }
 
-    private static bool CriterionMatches(FileSelectionCriteria c, FileSystemEntry entry) => c.Type switch
+    private static bool CriterionMatches(FileSelectionCriteria c, FilePaneItem entry) => c.Type switch
     {
         CriteriaType.Extension   => ExtensionMatches(c.Value,
                                         Path.GetExtension(entry.Name).TrimStart('.').ToLowerInvariant()),
-        CriteriaType.PathPattern => c.Value is "*" or "*.*" || Glob.IsMatch(entry.FullPath, c.Value),
+        CriteriaType.PathPattern => c.Value is "*" or "*.*" || Glob.IsMatch(entry.Path, c.Value),
         _                        => false,
     };
 

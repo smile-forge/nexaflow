@@ -14,6 +14,7 @@ using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Features.VirtualDisk.ViewModels;
 
@@ -50,22 +51,12 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
     [NotifyCanExecuteChangedFor(nameof(MountCommand))]
     private bool _canMount;
 
-    /// <summary>The contents row the keyboard and the selection are on, which Right and Left open and close.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExpandSelectedCommand), nameof(CollapseSelectedCommand))]
-    private DiskNode? _selectedRow;
-
     /// <summary>Formatted volume rows for the metadata pane.</summary>
     public ObservableCollection<DiskVolumeRow> Volumes { get; } = [];
 
-    /// <summary>The contents tree as the rows on screen: every root entry, and under each opened folder its entries, in order.
-    /// A folder opened or closed inserts or removes only its own rows, so the list keeps its place and its selection.</summary>
-    public RangeObservableCollection<DiskNode> VisibleRows { get; } = [];
-
-    private readonly List<DiskNode> _roots = [];
-
-    /// <summary>How each folder's entries are listed — by name until a column asks otherwise.</summary>
-    private DiskEntryOrder _order = DiskEntryOrder.ByName;
+    /// <summary>The image's contents: a file pane rooted at the image, as an outline — each folder opens in place beneath itself, read
+    /// through the runtime's file systems the first time it is opened and kept while it is shut — narrowed by a "?" search.</summary>
+    public FilePaneModel Pane { get; }
 
     /// <summary>The image's facts as read — invariant values the AI tools report. The bound <c>Format</c>,
     /// <c>PartitionScheme</c> and <see cref="Volumes"/> are their labels in the person's language.</summary>
@@ -80,6 +71,9 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         _contents = new DiskImageContents(vfs, path);
         _fileName = _contents.HasImage ? _contents.DisplayName : Str.Get("VirtualDisk.Info.UntitledImage");
         CanMount = _contents.HasImage && MountSupport.CanMount(_contents.ImagePath);
+        Pane = shell.FileSystems.CreatePane();
+        Pane.Layout = FilePaneLayout.Outline;
+        Pane.Commands = new DiskEntryCommands();
         WhenLoaded = LoadAsync();
     }
 
@@ -125,7 +119,7 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
             Volumes.Clear();
             foreach (var v in info.Volumes) Volumes.Add(DiskVolumeRow.From(v));
 
-            await LoadRootAsync();
+            await ShowContentsAsync();
             StatusText = info.Volumes.Count == 1
                 ? Str.Get("VirtualDisk.Status.OneVolume")
                 : Str.Format("VirtualDisk.Status.VolumesFormat", info.Volumes.Count);
@@ -146,137 +140,17 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         _                             => scheme,
     };
 
-    /// <summary>Reads the image root afresh and shows it as the whole tree, every folder closed.</summary>
-    private async Task LoadRootAsync()
+    /// <summary>The image's contents on the pane, rooted at the image as an outline with every folder shut: a whole filesystem is not
+    /// walked up front.</summary>
+    private async Task ShowContentsAsync()
     {
-        IReadOnlyList<DiskEntry> entries = [];
-        await RunBusyAsync(Str.Get("VirtualDisk.Status.Reading"), async () => entries = await _contents.ListAsync(string.Empty, _order));
-        _roots.Clear();
-        foreach (var e in entries) _roots.Add(new DiskNode(e, parent: null));
-        ShowTree();
+        await Pane.Navigation.StartAt(_contents.ImagePath);
+        await Pane.Listing.EntriesLoaded;
     }
 
     // ── Opening and closing folders ──────────────────────────────────────────
 
-    /// <summary>A row activated — its chevron, a double-click, Enter: a folder opens or closes. A file does nothing at all.</summary>
-    [RelayCommand]
-    private async Task ActivateRow(DiskNode? node)
-    {
-        // The "As Disk" tab is a read-only display of the image itself — it NEVER opens or launches a file
-        // (no internal viewer, no external shell). Content is opened by browsing the disk in the file
-        // explorer (double-click the image there). Folders still expand so the on-disk structure can be
-        // inspected here.
-        if (node is null || !node.IsFolder) return;
-
-        if (node.IsExpanded) Collapse(node);
-        else await ExpandAsync(node);
-    }
-
-    /// <summary>Right on the selected row: a closed folder opens; an open one hands the selection to its first entry.</summary>
-    [RelayCommand(CanExecute = nameof(HasSelectedRow))]
-    private async Task ExpandSelected()
-    {
-        if (SelectedRow is not { IsFolder: true } node) return;
-
-        if (!node.IsExpanded) await ExpandAsync(node);
-        else if (node.Children.Count > 0) SelectedRow = node.Children[0];
-    }
-
-    /// <summary>Left on the selected row: an open folder closes; anything else hands the selection to the folder it is in.</summary>
-    [RelayCommand(CanExecute = nameof(HasSelectedRow))]
-    private void CollapseSelected()
-    {
-        if (SelectedRow is not { } node) return;
-
-        if (node.IsExpanded) Collapse(node);
-        else if (node.Parent is { } parent) SelectedRow = parent;
-    }
-
-    private bool HasSelectedRow() => SelectedRow is not null;
-
-    /// <summary>Opens a folder — read from the image the first time — and puts its rows under it.</summary>
-    private async Task ExpandAsync(DiskNode node)
-    {
-        await EnsureChildrenAsync(node);
-        if (node.IsExpanded) return;
-
-        node.IsExpanded = true;
-        var at = VisibleRows.IndexOf(node);
-        if (at < 0) return;
-        foreach (var row in Shown(node.Children)) VisibleRows.Insert(++at, row);
-    }
-
-    /// <summary>Closes a folder: its rows, and those of every folder open under it, leave the list. They stay read.</summary>
-    private void Collapse(DiskNode node)
-    {
-        var at = VisibleRows.IndexOf(node);
-        var count = Shown(node.Children).Count();
-        var selectionGoes = SelectedRow is { } selected && IsInside(selected, node);
-        node.IsExpanded = false;
-        if (at < 0) return;
-
-        // From the end of the run, so no row still to go is shifted by one already gone.
-        for (var i = at + count; i > at; i--) VisibleRows.RemoveAt(i);
-
-        // The selection was on a row that has gone: the folder that held it takes it, as the keyboard was on its way out of it.
-        if (selectionGoes) SelectedRow = node;
-    }
-
-    private static bool IsInside(DiskNode node, DiskNode folder)
-    {
-        for (var above = node.Parent; above is not null; above = above.Parent)
-            if (ReferenceEquals(above, folder)) return true;
-        return false;
-    }
-
-    private async Task EnsureChildrenAsync(DiskNode node)
-    {
-        if (node.Loaded) return;
-        IReadOnlyList<DiskEntry> entries = [];
-        await RunBusyAsync(Str.Get("VirtualDisk.Status.Reading"), async () => entries = await _contents.ListAsync(node.InnerPath, _order));
-        node.Children.Clear();
-        foreach (var e in entries) node.Children.Add(new DiskNode(e, node));
-        node.Loaded = true;
-    }
-
-    /// <summary>The rows <paramref name="nodes"/> show: each, and under each open folder its own, in order.</summary>
-    private static IEnumerable<DiskNode> Shown(IEnumerable<DiskNode> nodes)
-    {
-        foreach (var node in nodes)
-        {
-            yield return node;
-            if (node.IsFolder && node.IsExpanded)
-                foreach (var below in Shown(node.Children)) yield return below;
-        }
-    }
-
-    /// <summary>Shows the tree held as a new list of rows, read from its top.</summary>
-    private void ShowTree()
-    {
-        SelectedRow = null;
-        VisibleRows.ReplaceAll(Shown(_roots));
-    }
-
     // ── Ordering ─────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Orders every folder's entries — the root's, and each folder already read — by <paramref name="key"/>, the way asked, or by
-    /// name for no key. Folders stay before files, and an entry never leaves its folder, so the tree keeps its shape; the rows
-    /// move rather than being replaced, so the selection and the place scrolled to are kept. Folders read later are listed the
-    /// same way.
-    /// </summary>
-    public void SortContents(string? key, bool ascending)
-    {
-        _order = key is null ? DiskEntryOrder.ByName : DiskEntryOrder.For(key, ascending);
-        OrderTree(_roots);
-        VisibleRows.MatchTo(Shown(_roots).ToList(), node => node, EqualityComparer<DiskNode>.Default, (_, _) => true);
-    }
-
-    private void OrderTree(List<DiskNode> nodes)
-    {
-        nodes.Sort((a, b) => _order.Compare(a.Entry, b.Entry));
-        foreach (var node in nodes) OrderTree(node.Children);
-    }
 
     // ── Actions ──────────────────────────────────────────────────────────────
 
