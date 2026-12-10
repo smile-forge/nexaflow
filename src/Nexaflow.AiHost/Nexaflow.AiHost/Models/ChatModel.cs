@@ -26,10 +26,11 @@ internal sealed class ChatModel : IHostModel
     private int _inBackground;
     private DateTime _backgroundUsed;
 
-    private ChatModel(ModelSpec spec, LlamaModel model, MediaProjector? projector, JinjaTemplate template, string templateSource)
+    private ChatModel(ModelSpec spec, LlamaModel model, LlamaModel? drafter, MediaProjector? projector, JinjaTemplate template, string templateSource)
     {
         Spec      = spec;
         Model     = model;
+        Drafter   = drafter;
         Projector = projector;
         Template  = template;
         Shared    = new ChatLane(this, spec.ContextTokens, spec.Sequences, spec.BatchTokens, perConversation: false);
@@ -41,6 +42,9 @@ internal sealed class ChatModel : IHostModel
     public ModelSpec Spec { get; }
 
     public LlamaModel Model { get; }
+
+    /// <summary>Its drafting head (MTP), guessing the tokens its own lane's replies check, where its spec gives one; null otherwise.</summary>
+    public LlamaModel? Drafter { get; }
 
     /// <summary>Its own lane: one cache its conversations share, as long as its spec gives it.</summary>
     public ChatLane Shared { get; }
@@ -151,6 +155,7 @@ internal sealed class ChatModel : IHostModel
         IntPtr? device = spec.Device is { } number ? LlamaBackends.Gpus[number].Device : null;
         var model = LlamaModel.Load(LlamaFiles.Of(spec), device, spec.GpuLayers, spec.ExpertsInHost);
         MediaProjector? projector = null;
+        LlamaModel? drafter = null;
         try
         {
             string source = model.ChatTemplate
@@ -159,10 +164,12 @@ internal sealed class ChatModel : IHostModel
             try { template = JinjaTemplate.Parse(source); }
             catch (JinjaException ex) { throw new HostRequestException(HostErrorKind.Invalid, $"{spec.Id}'s chat template cannot be read: {ex.Message}"); }
             if (spec.Projector is { } file) projector = MediaProjector.Load(Path.Combine(spec.Folder, file), model, device);
-            return new ChatModel(spec, model, projector, template, source);
+            if (LlamaFiles.DrafterOf(spec) is { } head) drafter = LlamaModel.Load(head, device);
+            return new ChatModel(spec, model, drafter, projector, template, source);
         }
         catch
         {
+            drafter?.Dispose();
             projector?.Dispose();
             model.Dispose();
             throw;
@@ -179,6 +186,7 @@ internal sealed class ChatModel : IHostModel
         }
         Shared.Dispose();
         Projector?.Dispose();
+        Drafter?.Dispose();
         Model.Dispose();
     }
 }

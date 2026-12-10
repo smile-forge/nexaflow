@@ -401,4 +401,12 @@ internal sealed class ConversationLog : IDisposable
             _openings.Clear();
         }
     }
+
+    /// <summary>Whether the cache holds <paramref name="more"/> cells past the next token of every reply being written — what replies'
+    /// guesses take to be checked — without letting any kept conversation go.</summary>
+    public bool HasRoomFor(int more)
+    {
+        if (_lane.PerConversation) return false;
+        lock (_gate) return Held + (_live.Count - _kept.Count) + more <= _lane.Context.Tokens;
+    }
 }

@@ -357,6 +357,36 @@ internal static unsafe partial class LlamaNative
     [LibraryImport(Llama, EntryPoint = "llama_process")]
     public static partial int Process(IntPtr context, ProcessType type, IntPtr batch);
 
+    /// <summary><c>LLAMA_CONTEXT_TYPE_MTP</c>: a context that runs a model's multi-token prediction layers — a drafting head.</summary>
+    public const int DraftingContext = 1;
+
+    /// <summary><c>llama_embd</c>: rows of floats handed to a batch — here a token's state, the main model's hidden state before it.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Embedding
+    {
+        public float* Data;
+        public nuint Rows;
+        public nuint Width;
+    }
+
+    /// <summary>The width of the hidden state a model's last layer hands a drafting head.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_model_n_embd_out")]
+    public static partial int ModelOutputWidth(IntPtr model);
+
+    /// <summary>Whether a context's reads keep each token's hidden state for a drafting head (h_nextn): every token's, or where
+    /// <paramref name="masked"/>, only those whose scores are kept.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_set_embeddings_nextn")]
+    public static partial void KeepDraftingStates(IntPtr context, [MarshalAs(UnmanagedType.U1)] bool value, [MarshalAs(UnmanagedType.U1)] bool masked);
+
+    /// <summary>The hidden state the last read kept for a drafting head at its <paramref name="index"/>-th token, -1 the last; null for none.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_get_embeddings_nextn_ith")]
+    public static partial float* DraftingState(IntPtr context, int index);
+
+    /// <summary>Hands the batch's <paramref name="index"/>-th token <paramref name="state"/>, copied — what a drafting head reads with it.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_set_embd_state")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool BatchSetState(IntPtr batch, int index, Embedding state);
+
     [LibraryImport(Llama, EntryPoint = "llama_sampler_init_greedy")]
     public static partial IntPtr SamplerGreedy();
 
