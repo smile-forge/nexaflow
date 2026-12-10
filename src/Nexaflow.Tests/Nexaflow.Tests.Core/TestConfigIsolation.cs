@@ -26,6 +26,7 @@ public static class TestConfigIsolation
         Environment.SetEnvironmentVariable(AppDataFolders.IsolatedRootVariable, TestTemp.CreateSubdirectory("config-").FullName);
         Str.Source = new EnglishTable(EnglishStringTable.Load());
         UiTurns.Start();
+        TestRuntimes.MakeAppearance();
     }
 
     private sealed class EnglishTable(IReadOnlyDictionary<string, string> strings) : ILocalizedStringSource
