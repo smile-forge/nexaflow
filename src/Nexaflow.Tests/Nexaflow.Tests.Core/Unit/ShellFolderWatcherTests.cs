@@ -6,6 +6,7 @@ using System.Linq;
 using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.IO.Native.Windows;
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -37,7 +38,7 @@ public class ShellFolderWatcherTests
     [TestMethod]
     public void AFileMadeInTheFolder_IsTold() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
+        using var watcher = new SettledFolderWatcher(UiTurns.Ui, new ShellChangeNotices());
         var told = new List<FolderChange>();
         using var watch = watcher.Watch(_folder, told.Add);
         await Armed(told);
@@ -50,7 +51,7 @@ public class ShellFolderWatcherTests
     [TestMethod]
     public void ABurstOfChanges_IsToldOnce() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
+        using var watcher = new SettledFolderWatcher(UiTurns.Ui, new ShellChangeNotices());
         var told = new List<FolderChange>();
         using var watch = watcher.Watch(_folder, told.Add);
         await Armed(told);
@@ -67,7 +68,7 @@ public class ShellFolderWatcherTests
     [TestMethod]
     public void AWatchLetGo_IsToldNothingMore() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
+        using var watcher = new SettledFolderWatcher(UiTurns.Ui, new ShellChangeNotices());
         var told = new List<FolderChange>();
         var watch = watcher.Watch(_folder, told.Add);
         await Armed(told);
@@ -82,7 +83,7 @@ public class ShellFolderWatcherTests
     [TestMethod]
     public void TwoWatchesOnOneFolder_AreBothTold() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
+        using var watcher = new SettledFolderWatcher(UiTurns.Ui, new ShellChangeNotices());
         var first = new List<FolderChange>();
         var second = new List<FolderChange>();
         using var one = watcher.Watch(_folder, first.Add);
@@ -98,7 +99,7 @@ public class ShellFolderWatcherTests
     [TestMethod]
     public void TheWatchedFolderDeleted_IsToldWhole() => UiTurns.OnUi(async () =>
     {
-        using var watcher = new ShellFolderWatcher(UiTurns.Ui);
+        using var watcher = new SettledFolderWatcher(UiTurns.Ui, new ShellChangeNotices());
         var told = new List<FolderChange>();
         using var watch = watcher.Watch(_folder, told.Add);
         await Armed(told);

@@ -1,4 +1,5 @@
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Location;
@@ -11,13 +12,15 @@ public sealed class CredentialManagerStoreTests
 {
     private readonly string _target = $"nexaflow-tests:{Guid.NewGuid():N}";
 
+    private static readonly CredentialManagerStore Store = new();
+
     [TestCleanup]
-    public void Cleanup() => CredentialManagerStore.Default.Delete(_target);
+    public void Cleanup() => Store.Delete(_target);
 
     [TestMethod]
     public void ASecretIsStoredReadBackReplacedAndForgotten()
     {
-        var store = CredentialManagerStore.Default;
+        var store = Store;
         Assert.IsNull(store.Read(_target), "nothing is stored under a new target");
 
         store.Write(_target, "adam", "first");
@@ -34,7 +37,7 @@ public sealed class CredentialManagerStoreTests
     [TestMethod]
     public void ASecretLongerThanCredentialManagerHoldsIsRefused()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => CredentialManagerStore.Default.Write(_target, null, new string('x', 1281)));
-        Assert.IsNull(CredentialManagerStore.Default.Read(_target));
+        Assert.ThrowsExactly<ArgumentException>(() => Store.Write(_target, null, new string('x', 1281)));
+        Assert.IsNull(Store.Read(_target));
     }
 }

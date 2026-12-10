@@ -3,6 +3,7 @@ using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Features.Conversion.Pages;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Imaging;
 using Nexaflow.Localization;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Markdown.Mermaid;
@@ -17,7 +18,7 @@ namespace Nexaflow.Features.Conversion;
 /// draft of its own, never kept as the reading. Stopped or deleted, what it read is let go.
 /// </summary>
 [LocalDiskOnly(PageReadings.Here + ", and drafts in the app's drafts folder")]
-internal sealed class PagesToMarkdownJob(PagePictures pages, Page? caller, IPageReading reading, IAIService ai, IDiagramPictures? diagrams,
+internal sealed class PagesToMarkdownJob(PagePictures pages, Page? caller, IPageReading reading, IAIService ai, IPictureDecoder pictures, IDiagramPictures? diagrams,
                                          PageReadings readings, IShellServices shell, string? drafts) : IPauseViewableJob
 {
     /// <summary>The reading under way; null until it begins, or where the pages were found read before.</summary>
@@ -47,7 +48,7 @@ internal sealed class PagesToMarkdownJob(PagePictures pages, Page? caller, IPage
     {
         using var underWay = readings.Begin(_folder);
         run.Tell(Str.Get("Conversion.Preparing"));
-        _reader = new PageReader(reading, ai, diagrams);
+        _reader = new PageReader(reading, pictures, ai, diagrams);
         try
         {
             var (read, drawings) = await _reader.ReadAsync(pages, PageReadings.FiguresOf(_folder), PageReadings.FiguresLink,

@@ -1,7 +1,7 @@
 using Nexaflow.Features.Common.ThisPc;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization;
-using Devices = Nexaflow.IO.Common.Hardware.PortableDevices;
+using Devices = Nexaflow.IO.Native.Windows.PortableDevices;
 
 namespace Nexaflow.Features.PortableDevices;
 

@@ -343,6 +343,9 @@
   <Project Path="src/Nexaflow.IO.Common/Nexaflow.IO.Common.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.IO.Native/Nexaflow.IO.Native.csproj">
+    <Platform Project="x64" />
+  </Project>
   <!-- The rendering domain, toolkit-free: one formal syntax tree every rendered language is read into, the
        pipeline of stages that re-read it, and the per-language parsers. Music and maths live here; the
        rest follow. See docs/markdown-ast.md. -->

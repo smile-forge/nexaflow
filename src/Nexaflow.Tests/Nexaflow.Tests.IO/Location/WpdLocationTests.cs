@@ -1,6 +1,7 @@
 using Nexaflow.IO.Common.Hardware;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Location.Wpd;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Location;

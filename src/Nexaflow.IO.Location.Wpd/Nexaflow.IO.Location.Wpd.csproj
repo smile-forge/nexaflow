@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The portable devices Windows lists and watches (PortableDevices): WPD is Windows by nature. -->
+    <ProjectReference Include="..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
   </ItemGroup>
 
   <ItemGroup>

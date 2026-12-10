@@ -1,25 +1,20 @@
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 
-namespace Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Common.Hardware;
 
-/// <summary>A COM port: its name, what Windows calls the device behind it, and that device's instance id.</summary>
-public sealed record SerialPortInfo(string Name, string? Description, string? InstanceId)
-{
-    /// <summary>"COM5 — USB Serial Device", or the name alone.</summary>
-    public string DisplayName => Description is null ? Name : $"{Name} — {Description}";
-}
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// The machine's COM ports. The serial driver map (<c>HARDWARE\DEVICEMAP\SERIALCOMM</c>) is the list of ports that
 /// exist now, virtual ones included; the COM-port interface class names the devices behind the ones that have one.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public static class SerialPortCatalog
+public sealed class SerialPortCatalog : ISerialPorts
 {
     static readonly Guid ComPortInterface = new("86E0D1E0-8089-11D0-9CE4-08003E301F73");
 
-    public static IReadOnlyList<SerialPortInfo> List()
+    public IReadOnlyList<SerialPortInfo> List()
     {
         var devices = Devices();
         using var map = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");

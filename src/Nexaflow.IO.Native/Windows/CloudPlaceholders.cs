@@ -1,20 +1,9 @@
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace Nexaflow.IO.Common.Cloud;
+using Nexaflow.IO.Common.Cloud;
 
-/// <summary>The cloud-files placeholder states Windows reports (<c>CF_PLACEHOLDER_STATE</c>).</summary>
-[Flags]
-public enum CloudPlaceholderFlags : uint
-{
-    None                 = 0x00,
-    Placeholder          = 0x01,
-    SyncRoot             = 0x02,
-    EssentialPropPresent = 0x04,
-    InSync               = 0x08,
-    Partial              = 0x10,
-    PartiallyOnDisk      = 0x20,
-}
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// The Cloud Files API's view of a directory listing. A sync provider's files are placeholders whose state travels in each

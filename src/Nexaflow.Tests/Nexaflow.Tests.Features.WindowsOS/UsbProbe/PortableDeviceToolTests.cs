@@ -1,6 +1,7 @@
 using Nexaflow.Features.UsbProbe.PortableTools;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.IO.Usb.Diagnostics;
 using Nexaflow.IO.Usb.Inventory;
 using Nexaflow.Tests.Fixtures;

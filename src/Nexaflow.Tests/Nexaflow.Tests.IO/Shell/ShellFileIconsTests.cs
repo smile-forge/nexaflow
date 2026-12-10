@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Nexaflow.Icons;
 using Nexaflow.IO.Common.Shell;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Shell;
@@ -156,11 +157,11 @@ public class ShellFileIconsTests
     [TestMethod]
     public void TheShellNamesAKindOfFile_AsExplorersTypeColumnDoes()
     {
-        string text = ShellFileTypes.NameFor(".txt", isFolder: false);
+        string text = new ShellFileTypes().NameFor(".txt", isFolder: false);
 
         Assert.IsFalse(string.IsNullOrWhiteSpace(text));
         Assert.AreNotEqual("TXT", text, "the shell's name, not the extension");
-        Assert.IsFalse(string.IsNullOrWhiteSpace(ShellFileTypes.NameFor(string.Empty, isFolder: true)), "a folder has one too");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(new ShellFileTypes().NameFor(string.Empty, isFolder: true)), "a folder has one too");
     }
 
     [TestMethod]
@@ -220,5 +221,7 @@ public class ShellFileIconsTests
         public bool DrawsItsOwnIcon(string extension) => extension == ".exe";
 
         public bool IsCustomizedFolder(string path) => CustomizedFolders.Contains(path);
+
+        public int SmallIconPixels => 16;
     }
 }

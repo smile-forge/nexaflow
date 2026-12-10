@@ -7,6 +7,7 @@ using Nexaflow.Media.Png;
 using Nexaflow.Providers.Common;
 using Nexaflow.Providers.Local;
 using Nexaflow.AiHost.Catalog;
+using Nexaflow.IO.Native.Windows;
 
 namespace Nexaflow.Providers.AiHost;
 
@@ -194,7 +195,7 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
         foreach (var picture in pictures)
         {
             RgbPicture rgb;
-            try { rgb = PictureDecoder.DecodeRgb(picture.Bytes); }
+            try { rgb = new PictureDecoder().DecodeRgb(picture.Bytes); }
             catch (InvalidDataException ex) { throw new ArgumentException($"A picture to work from cannot be read: {ex.Message}", nameof(pictures), ex); }
             sources.Add(rgb);
         }
@@ -209,7 +210,7 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
     private static byte[] Redrawn(MediaBytes stencil, RgbPicture first)
     {
         AlphaPicture alpha;
-        try { alpha = PictureDecoder.DecodeAlpha(stencil.Bytes); }
+        try { alpha = new PictureDecoder().DecodeAlpha(stencil.Bytes); }
         catch (InvalidDataException ex) { throw new ArgumentException($"The mask cannot be read: {ex.Message}", nameof(stencil), ex); }
         if ((alpha.Width, alpha.Height) != (first.Width, first.Height))
             throw new ArgumentException($"The mask is {alpha.Width}x{alpha.Height}, not the {first.Width}x{first.Height} of the picture it lies over.", nameof(stencil));

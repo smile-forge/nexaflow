@@ -11,9 +11,10 @@ public static class PageFigures
 {
     /// <summary>Each of <paramref name="figures"/> cut from the page in <paramref name="page"/> as a PNG; null for one
     /// too small to be a picture of anything.</summary>
-    public static IReadOnlyList<byte[]?> Cut(string page, IReadOnlyList<PageBlock> figures)
+    /// <param name="pictures">What reads the page's picture.</param>
+    public static IReadOnlyList<byte[]?> Cut(IPictureDecoder pictures, string page, IReadOnlyList<PageBlock> figures)
     {
-        var picture = PictureDecoder.DecodeRgb(File.ReadAllBytes(page));
+        var picture = pictures.DecodeRgb(File.ReadAllBytes(page));
         return [.. figures.Select(f => Cut(picture, f))];
     }
 

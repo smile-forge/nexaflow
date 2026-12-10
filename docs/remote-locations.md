@@ -39,7 +39,7 @@ The groundwork is real but synchronous and Windows-path shaped, so the first job
 | `IThisPcItemProvider` | `Features.Common/ThisPc` | Every row of This PC is a provider's: the volumes (the file browser's own provider), OneDrive's sync folders; each provider describes its own rows, and connections use the same seam | — |
 | `PathScope` | `IO.Common/PathScope.cs` | Assistant reach equals what the user has open; a location's path (`::{id}\…`) is made full within its root and compared as the file system holding it says | The file browser's own tools work in location paths; every other tool gets the browser's grant on a distro as the Windows folder showing it, its names compared as the distro compares them (`GetNameComparison` knows that folder as the location's). A terminal's grant is the folder its shell's host says the shell is in |
 | `PseudoConsoleHostService` + `TerminalScreen` | `IO.Terminal` | The ConPTY transport for cmd/pwsh, started by `PseudoConsoleLauncher`, and a VT100 screen buffer sized to the console the shell is shown in | The view is a scrolling list of finished lines, so full-screen programs (vim, htop, tmux) are not drawn |
-| `ProtectedData` | `Core/ConfigManager.cs` | DPAPI protects stored secrets | Per-file, not a credential store with per-host entries |
+| `ISecretProtector` | `Session/ConfigManager.cs`, sealed by `IO.Native/Windows/DpapiSecretProtector.cs` | DPAPI protects stored secrets | Per-file, not a credential store with per-host entries |
 
 ## Locations and addressing
 
@@ -209,7 +209,7 @@ Manager; none of this needs admin rights.
 | Thing | Scope | Stored |
 | --- | --- | --- |
 | `ConnectionProfile` (kind, host, port, user, root, options) | per `Workspace`, beside provider configs | `Contexts\<name>\connections\config_<version>.json`, through `ConfigManager` like every per-workspace config, so it migrates the same way |
-| Secret (password, key passphrase) | per user | Credential Manager (`CredentialManagerStore`): target `nexaflow:{connectionId}` for the password, `nexaflow:{connectionId}:keypassphrase` for a key's passphrase, via `CredWrite` / `CredRead` / `CredDelete`; removing the connection deletes them |
+| Secret (password, key passphrase) | per user | Credential Manager (`ISecretStore`, on Windows `CredentialManagerStore` in IO.Native): target `nexaflow:{connectionId}` for the password, `nexaflow:{connectionId}:keypassphrase` for a key's passphrase, via `CredWrite` / `CredRead` / `CredDelete`; removing the connection deletes them |
 | SSH host keys | per user | `%USERPROFILE%\.ssh\known_hosts`, read and appended, so OpenSSH and Nexaflow agree |
 | Live `ILocationSession` | per `WorkspaceRuntime` | memory only, in the runtime's `LocationSessionPool`, counted by the sets that hold it like provider instances |
 

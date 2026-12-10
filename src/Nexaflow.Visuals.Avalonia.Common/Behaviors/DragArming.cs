@@ -1,5 +1,5 @@
-using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Input;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Behaviors;
 
@@ -41,7 +41,7 @@ public sealed class DragArming
     }
 
     /// <summary>
-    /// True exactly once: when the pointer has travelled far enough from the press for Windows to call it a drag. Disarms
+    /// True exactly once: when the pointer has travelled far enough from the press for the OS to call it a drag. Disarms
     /// as it says so, so one press cannot start two drags.
     /// </summary>
     public bool ShouldStart(Point now)
@@ -52,22 +52,35 @@ public sealed class DragArming
     }
 }
 
-/// <summary>How far a pressed pointer travels before Windows calls it a drag rather than a click — the system's own
-/// setting, so a press here starts a drag exactly where it would in Explorer.</summary>
+/// <summary>
+/// How far a pressed pointer travels before the OS calls it a drag rather than a click — the system's own setting, as Avalonia's
+/// platform reads it (on Windows, SM_CXDRAG and SM_CYDRAG), so a press here starts a drag exactly where it would in the OS's file
+/// manager.
+/// </summary>
 public static class DragThreshold
 {
-    private const int DragWidth = 68, DragHeight = 69;   // SM_CXDRAG, SM_CYDRAG
+    /// <summary>Avalonia's own box for a mouse, where no platform answers — a control with no app around it.</summary>
+    private static readonly Size Unanswered = new(4, 4);
 
-    private static readonly Lazy<Size> Box = new(() =>
+    private static Size? _box;
+
+    /// <summary>The box around a press the pointer leaves to make a drag, read once from the platform.</summary>
+    private static Size Box
     {
-        int width = GetSystemMetrics(DragWidth), height = GetSystemMetrics(DragHeight);
-        return new Size(width > 0 ? width : 4, height > 0 ? height : 4);
-    });
+        get
+        {
+            if (_box is { } known) return known;
+            if (Application.Current?.PlatformSettings is not { } settings) return Unanswered;
+            var box = settings.GetTapSize(PointerType.Mouse);
+            _box = box;
+            return box;
+        }
+    }
 
     /// <summary>True once <paramref name="now"/> has left the box around <paramref name="pressed"/>.</summary>
     public static bool Exceeded(Point pressed, Point now)
-        => Math.Abs(now.X - pressed.X) >= Box.Value.Width || Math.Abs(now.Y - pressed.Y) >= Box.Value.Height;
-
-    [DllImport("user32.dll")]
-    private static extern int GetSystemMetrics(int index);
+    {
+        var box = Box;
+        return Math.Abs(now.X - pressed.X) >= box.Width || Math.Abs(now.Y - pressed.Y) >= box.Height;
+    }
 }

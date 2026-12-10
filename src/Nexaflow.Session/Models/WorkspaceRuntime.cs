@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Session.Models;
 
@@ -63,6 +64,9 @@ public sealed class WorkspaceRuntime : IAsyncDisposable
     /// <summary>The session's feature system, which builds this runtime's feature instances (<see cref="Features"/>) and opens its
     /// pages.</summary>
     public FeatureManager FeatureManager { get; }
+
+    /// <summary>The other applications' windows open on the desktop, which the assistant may be told of.</summary>
+    internal IDesktopWindowList DesktopWindows => _session.Session.DesktopWindows;
 
     /// <summary>The session's provider pool, which <see cref="Providers"/> is acquired from and the workspace's provider configs are
     /// read through.</summary>

@@ -7,6 +7,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Cloud;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Common.Shell;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Localization;
 using Nexaflow.Localization.Formatting;
 

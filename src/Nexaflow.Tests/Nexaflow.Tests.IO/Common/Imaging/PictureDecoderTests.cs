@@ -1,5 +1,6 @@
 using Nexaflow.IO.Common.Imaging;
 
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Common.Imaging;
@@ -14,13 +15,13 @@ public class PictureDecoderTests
 {
     [TestMethod]
     public void BytesThatAreNoPicture_AreRefused() =>
-        Assert.ThrowsExactly<InvalidDataException>(() => PictureDecoder.DecodeRgb("not a picture"u8.ToArray()));
+        Assert.ThrowsExactly<InvalidDataException>(() => new PictureDecoder().DecodeRgb("not a picture"u8.ToArray()));
 
     [TestMethod]
     public void APng_ReadsBackAtItsSize_InItsOneColour()
     {
         // A solid-colour PNG of the image sample set, which ImageSamples writes byte for byte.
-        var picture = PictureDecoder.DecodeRgb(File.ReadAllBytes(TestSampleData.Path("images", "photo_15.png")));
+        var picture = new PictureDecoder().DecodeRgb(File.ReadAllBytes(TestSampleData.Path("images", "photo_15.png")));
 
         Assert.AreEqual((180, 180), (picture.Width, picture.Height));
         int differing = 0;

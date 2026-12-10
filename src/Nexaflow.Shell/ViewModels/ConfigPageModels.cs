@@ -35,7 +35,7 @@ public sealed class ConfigPageModels(Func<object, object?> pageOf, WindowService
     public object ModelFor(object config) => (config, session) switch
     {
         (AboutConfig, { } s)           => new AboutViewModel(s.Dependencies, s.Updates, s.Workspaces),
-        (ShellConfig shell, { } s)     => new ShellConfigViewModel(shell, s.Language, s.Logging.Session, appearance),
+        (ShellConfig shell, { } s)     => new ShellConfigViewModel(shell, s.Language, s.Logging.Session, appearance, s.LoginStartup),
         (WorkspacesConfig list, { } s) => new WorkspacesConfigViewModel(list, s, this),
         _                              => config,
     };

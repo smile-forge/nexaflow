@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using Nexaflow.Icons;
 
 namespace Nexaflow.IO.Common.Shell;
@@ -9,12 +8,14 @@ namespace Nexaflow.IO.Common.Shell;
 /// one and kept in a bounded most-recently-used set. A request answers at once from either; what is not in hand is drawn
 /// through a <see cref="ShellRequestQueue{TKey,TResult}"/>, rows on screen first.
 /// </summary>
-[SupportedOSPlatform("windows")]
 public sealed class ShellFileIcons
 {
     /// <summary>The app's one set: operating-system icons are the same for every window and workspace.</summary>
-    public static ShellFileIcons Shared { get; } =
-        new(new SystemShellIconSource(), quiet: TimeSpan.FromMilliseconds(60), patience: TimeSpan.FromMilliseconds(200), pathCapacity: 4096);
+    public static ShellFileIcons Shared => _shared.Value;
+
+    private static readonly Lazy<ShellFileIcons> _shared = new(
+        () => new(NativeBinding.ShellIcons, quiet: TimeSpan.FromMilliseconds(60), patience: TimeSpan.FromMilliseconds(200), pathCapacity: 4096),
+        LazyThreadSafetyMode.PublicationOnly);
 
     private readonly IShellIconSource _source;
     private readonly int _pathCapacity;
@@ -37,7 +38,7 @@ public sealed class ShellFileIcons
     }
 
     /// <summary>The size the shell draws at for an icon <paramref name="pixels"/> wide on screen.</summary>
-    public static ShellIconSize SizeFor(double pixels) => pixels <= ShellInterop.SmallIconPixels ? ShellIconSize.Small : ShellIconSize.Large;
+    public ShellIconSize SizeFor(double pixels) => pixels <= _source.SmallIconPixels ? ShellIconSize.Small : ShellIconSize.Large;
 
     /// <summary>
     /// The icon for <paramref name="query"/>, as far as it is known now. When a better one is to come it is handed to

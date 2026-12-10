@@ -16,6 +16,7 @@ using Nexaflow.Shell.ViewModels;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using NSubstitute;
 using Nexaflow.Shell.Platform;
+using Nexaflow.IO.Native;
 
 namespace Nexaflow.Tests.Core;
 
@@ -38,8 +39,13 @@ internal static class TestRuntimes
     private static readonly Lazy<ConfigManager> _config = new(() =>
     {
         var folders = AppDataFolders.ForThisProcess();
-        return new ConfigManager(folders.BaseDir, folders.LocalDir, LoggerFor<ConfigManager>());
+        return new ConfigManager(folders.BaseDir, folders.LocalDir, Native.Protector, Native.Secrets, LoggerFor<ConfigManager>());
     });
+
+    /// <summary>What this OS answers, made as the session makes it.</summary>
+    public static NativeSystem Native => _native.Value;
+
+    private static readonly Lazy<NativeSystem> _native = new(NativeSystem.ForThisMachine);
 
     /// <summary>
     /// The suite's logs, made as the app makes them over this process's folders — the suite's own config root
@@ -79,7 +85,7 @@ internal static class TestRuntimes
     /// <c>local</c> — for a test that reads what it registers or saves — its faults on record in <paramref name="faultLog"/>, or
     /// in the suite's logs.</summary>
     public static ConfigManager ConfigIn(string baseDir, ILogger<ConfigManager>? faultLog = null)
-        => new(baseDir, Path.Combine(baseDir, "local"), faultLog ?? LoggerFor<ConfigManager>());
+        => new(baseDir, Path.Combine(baseDir, "local"), Native.Protector, Native.Secrets, faultLog ?? LoggerFor<ConfigManager>());
 
     /// <summary>A factory whose runtimes run their assistant's slow work on <paramref name="tasks"/>, telling
     /// <paramref name="notify"/> as each piece ends — their UI thread the calling thread — and write their workspace back to
@@ -91,7 +97,7 @@ internal static class TestRuntimes
     {
         var ui        = UiTurns.Ui;
         var locations = new LocationProviderRegistry();
-        var dependencies = new ExternalDependencyRegistry(ui, Features.Catalog, [new AiHostReading(holds: null)]);
+        var dependencies = new ExternalDependencyRegistry(ui, Features.Catalog, [new AiHostReading(holds: null), Native.ComputeHardware]);
         var shell     = new ShellConfig();
         var security  = new SecurityConfig();
         var language  = new LanguageManager(Path.Combine(AppContext.BaseDirectory, "Languages"), AssemblyLanguagePack.Load, LoggerFor<LanguageManager>());
@@ -99,7 +105,8 @@ internal static class TestRuntimes
             Config, shell, security,
             Providers, savedWorkspaces ?? SavedListOf(), Features, tasks, notify, VirtualFileSystem.Instance, locations,
             new DiscoveredLocations(locations), Substitute.For<ICredentialSource>(), FirstDiscovery: () => Task.CompletedTask,
-            ui, new FolderActivity(ui), new ElevatedBridgeLauncher(), Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
+            ui, new FolderActivity(ui, Native.FolderChanges), new ElevatedBridgeLauncher(), Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
+            Native.DesktopWindows,
             dependencies, language,
             PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
     }
@@ -147,6 +154,9 @@ internal static class TestRuntimes
         var help     = new HelpLibrary(language, ContentLanguages.Draws);
         features.ProvideTool<IHelpPages>(help);
         features.ProvideTool<IPrinting>(Substitute.For<IPrinting>());
+        // What the OS answers that a feature may ask for, as the host provides it.
+        features.ProvideTool(Native.SerialPorts);
+        features.ProvideTool(Native.Pictures);
         return features;
     });
 
