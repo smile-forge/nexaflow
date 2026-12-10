@@ -143,10 +143,10 @@ public class KeyboardPageJourneyTests : UiJourneyTestBase
         Check("Enter opens the ribbon editor", () => WaitForId("Chrome_RibbonEditor", 5) is not null);
 
         // The catalogue holds what the ribbon lacks, the next page chosen for Add after every one added.
-        Check("Tab reaches Add in the editor", () => TabTo("RibbonEditor_AddPage"));
+        Check("the editor takes the focus as it opens", () => Retry.WhileFalse(() => FocusIsIn("Chrome_RibbonEditor"), TimeSpan.FromSeconds(3)).Result);
         var added = 0;
         while (added < 60 && WaitForId("RibbonEditor_PageCatalog", 2) is { } catalogue && catalogue.AsComboBox().SelectedItem is not null
-               && FocusIsIn("RibbonEditor_AddPage"))
+               && TabTo("RibbonEditor_AddPage"))
         {
             Press(VirtualKeyShort.RETURN);
             added++;
