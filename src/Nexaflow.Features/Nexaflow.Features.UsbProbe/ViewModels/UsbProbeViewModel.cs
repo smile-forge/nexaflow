@@ -173,12 +173,21 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
         if (Current is { } current && _browser.Parent(current) is { } parent) Go(parent, select: current.Path);
     }
 
-    /// <summary>Opens a row or tree node that has something inside it; a leaf is already shown in full by selecting it.</summary>
-    [RelayCommand]
+    /// <summary>
+    /// Opens a place as the tree shows it: a tree node, a bus or a hub is gone into; a device opens on its own page, with its
+    /// live tools, rather than into what it is made of, which the tree does not show. Anything else — a port, a configuration,
+    /// an interface — is already shown in full by selecting it.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanOpen))]
     private void Open(object? target)
     {
-        if (LocationOf(target) is { } location && (target is UsbTreeNode || _browser.Children(location).Count > 0)) Go(location);
+        if (LocationOf(target) is not { } location) return;
+        if (target is UsbTreeNode || IsTopology(location)) Go(location);
+        else if (UsbLocationCopy.DeviceOf(location) is { } device) OpenDevicePage(device);
     }
+
+    private bool CanOpen(object? target) =>
+        LocationOf(target) is { } location && (target is UsbTreeNode || IsTopology(location) || UsbLocationCopy.DeviceOf(location) is not null);
 
     /// <summary>Reads the tree again; descriptors already read are kept.</summary>
     [RelayCommand]
@@ -387,6 +396,7 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
 
     void NotifyCommands()
     {
+        OpenCommand.NotifyCanExecuteChanged();
         ReReadCommand.NotifyCanExecuteChanged();
         OpenDeviceCommand.NotifyCanExecuteChanged();
         CopyPathCommand.NotifyCanExecuteChanged();

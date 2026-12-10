@@ -85,8 +85,18 @@ public class UsbProbeViewModelTests
         Assert.AreEqual("1-2.4", vm.SelectedRow?.Path, "going up selects where you came from");
         Assert.IsTrue(vm.IsTopologyListing);
 
+        // A device opens on its own page, not into what it is made of, which the tree does not show.
         vm.OpenCommand.Execute(vm.SelectedRow);
-        Assert.AreEqual("1-2.4", vm.CurrentPath);
+        Assert.AreEqual("1-2", vm.CurrentPath, "opening a device does not drill into it");
+        _shell.Received().OpenTab(UsbDevicePageRegistration.StaticPageKind,
+            Arg.Is<Dictionary<string, string>>(p => p[UsbDevicePageRegistration.DeviceParam] == "1-2.4"));
+
+        // A hub is a place the tree holds, so it is gone into; inside a device, a configuration is shown by selecting it.
+        vm.UpCommand.Execute(null);
+        vm.OpenCommand.Execute(vm.SelectedRow);
+        Assert.AreEqual("1-2", vm.CurrentPath, "the hub is gone into");
+        Assert.IsTrue(vm.Navigate("1-2.4"));
+        Assert.IsFalse(vm.OpenCommand.CanExecute(vm.Rows.First()), "a configuration has nothing to open");
         Assert.IsFalse(vm.Navigate("logitech"));
     }
 

@@ -127,8 +127,15 @@ public class UsbJourneyTests : UsbJourneyBase
             Keyboard.Type(VirtualKeyShort.ESCAPE);
             Check("the right-clicked row is the one selected", () => IsSelected(device));
 
-            device.DoubleClick();
-            WaitForFs(() => !RowsOf(list).Any(r => IdsOf(r) == ids), 3);
+            // A device opens on its own page, not into what it is made of; its tab is left open, and the USB page brought back.
+            Check("double-clicking a device opens its page", () =>
+            {
+                device.DoubleClick();
+                return WaitForId("UsbDeviceView", Affordable(15)) is not null;
+            });
+            MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("TabItem_UsbProbe"))?.Click();
+            WaitForId("UsbProbeView", 5);
+            list = WaitForId("Usb_Listing", 5)!;
             RowsOf(list)[0].Click();
             WaitForFs(() => IsSelected(RowsOf(list)[0]), 2);
         }
