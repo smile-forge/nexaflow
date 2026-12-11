@@ -86,27 +86,33 @@ public sealed partial class OdtBuilder
 
         for (var row = 0; row < rows.Count; row++)
         {
-            var into = new LayoutBuilder(Medium);
-            into.Open(OdtPieceKinds.Row, rows[row].Part, stops: LayoutStops.None);
-
-            if (rows[row].Look.Background is { } rowWash)
-                into.Draw(new WashMark(new LayoutRect(0, 0, wide, heights[row]), Ink(rowWash)));
-
+            // What goes where the row goes — the notes its cells cite, the frames anchored in them — is known without laying it.
             List<OdtSlice>? notes = null;
             List<OdtFloat>? floats = null;
 
             foreach (var cell in cells.Where(cell => cell.Row == row))
             {
-                var left = lefts[cell.Column];
-                var across = lefts[Math.Min(cell.Column + cell.Columns, widths.Count)] - left;
-                var down = Enumerable.Range(row, Math.Min(cell.Rows, rows.Count - row)).Sum(at => heights[at]);
+                var inset = ((cell.Look.Box.BorderLeft?.Width ?? 0) + cell.Look.Box.PaddingLeft) * k;
+                var y = ((cell.Look.Box.BorderTop?.Width ?? 0) + cell.Look.Box.PaddingTop) * k;
 
-                Cell(into, cell, left, across, down, ref notes, ref floats);
+                foreach (var held in cell.Slices)
+                {
+                    y += held.Before;
+                    if (held.Notes is { } cited) (notes ??= []).AddRange(cited);
+                    if (held.Floats is { } own)
+                        foreach (var drift in own) (floats ??= []).Add(drift.OnPage ? drift : drift with { X = drift.X + lefts[cell.Column] + inset + held.X, Y = drift.Y + y });
+                    y += held.Height + held.After;
+                }
             }
 
-            into.Close();
-
-            var slice = new OdtSlice(into.Seal(), heights[row]) { X = x, Notes = notes, Floats = floats };
+            var at = row;
+            var slice = new OdtSlice(() => Row(rows[at], cells, at, lefts, widths.Count, heights, wide), heights[row])
+            {
+                X = x,
+                Notes = notes,
+                Floats = floats,
+                Source = (rows[row].Part.Start, rows[row].Part.End),
+            };
 
             // A cell covering the rows after this one keeps them with it.
             slice.KeepWithNext = rows[row].Heading || cells.Any(cell => cell.Row <= row && cell.Row + cell.Rows - 1 > row) || rows[row].Look.KeepTogether;
@@ -134,8 +140,30 @@ public sealed partial class OdtBuilder
         return slices;
     }
 
+    /// <summary>A row laid: what is washed behind it, and every cell starting in it, a cell covering rows drawn as tall as all of them.</summary>
+    private LayoutTree Row((ContentPart Part, OdtRowLook Look, bool Heading) row, List<Celled> cells, int at, double[] lefts, int columns,
+                           double[] heights, double wide)
+    {
+        var into = new LayoutBuilder(Medium);
+        into.Open(OdtPieceKinds.Row, row.Part, stops: LayoutStops.None);
+
+        if (row.Look.Background is { } wash) into.Draw(new WashMark(new LayoutRect(0, 0, wide, heights[at]), Ink(wash)));
+
+        foreach (var cell in cells.Where(cell => cell.Row == at))
+        {
+            var left = lefts[cell.Column];
+            var across = lefts[Math.Min(cell.Column + cell.Columns, columns)] - left;
+            var down = Enumerable.Range(at, Math.Min(cell.Rows, heights.Length - at)).Sum(index => heights[index]);
+
+            Cell(into, cell, left, across, down);
+        }
+
+        into.Close();
+        return into.Seal();
+    }
+
     /// <summary>One cell drawn in its row: its wash, its borders, and what it holds set where its vertical alignment puts it.</summary>
-    private void Cell(LayoutBuilder into, Celled cell, double left, double across, double down, ref List<OdtSlice>? notes, ref List<OdtFloat>? floats)
+    private void Cell(LayoutBuilder into, Celled cell, double left, double across, double down)
     {
         var k = K;
         var box = cell.Look.Box;
@@ -165,11 +193,6 @@ public sealed partial class OdtBuilder
         {
             y += slice.Before;
             into.Graft(slice.Tree, new LayoutPoint(inset + slice.X, y));
-
-            if (slice.Notes is { } cited) (notes ??= []).AddRange(cited);
-            if (slice.Floats is { } own)
-                foreach (var drift in own) (floats ??= []).Add(drift.OnPage ? drift : drift with { X = drift.X + left + inset + slice.X, Y = drift.Y + y });
-
             y += slice.Height + slice.After;
         }
 

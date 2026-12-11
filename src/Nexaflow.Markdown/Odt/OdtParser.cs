@@ -54,6 +54,15 @@ public static class OdtParser
     /// to a line, its references read as what they spell, none of its XML.
     /// </summary>
     public static string Text(string? source) => Nexaflow.Markdown.Engine.DrawnText.Of(Worked(source)).Text;
+
+    /// <summary>
+    /// A parse the engine reads the document through as content it lays where the reader is: one unit, the whole of it, since every page stands
+    /// where the pages before it end — asking for more until what it is handed reaches the end, and then reading all of it.
+    /// </summary>
+    public static Func<ContentStretch, ContentParse> Windowed() => static stretch =>
+        stretch.Ends && stretch.From == 0
+            ? ContentParse.Of(Parse(stretch.Window))
+            : new ContentParse(new BlockNode(Language, [])) { NeedsMore = true };
 }
 
 /// <summary>What a piece of an OpenDocument's source is, as XML spells it.</summary>

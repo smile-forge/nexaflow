@@ -120,8 +120,27 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         var writes = new List<ContentWrite> { new(at, 0, spelled) };
         writes.AddRange(taken);
 
+        // A space written as text:s only because nothing followed it yet is written as itself once words follow it.
+        if (taken.Count == 0 && Plainer(root, at, words) is { } plain) writes.Add(plain);
+
         var change = new ContentChange(Ordered(writes), 0);
         return change with { Caret = change.Carried(at, leansAfter: true) };
+    }
+
+    /// <summary>
+    /// Where words go straight after a single <c>text:s</c> that stands after something drawn — a space typed at a paragraph's end, which ODF
+    /// would not have drawn written as itself — that space written as a plain one, now words follow it and ODF draws it.
+    /// </summary>
+    private static ContentWrite? Plainer(ContentPart root, int at, string words)
+    {
+        if (words.Length == 0 || char.IsWhiteSpace(words[0]) || words[0] == OdtSpelling.LineBreak) return null;
+        if (OdtDrawn.Before(root, at) is not { Kind: OdtPieceKind.Whole } space || space.End != at) return null;
+        if (space.Part.Node is not OdtElementNode element || !element.Is(Text.S) || element[Text.C] is { } count && count != "1") return null;
+        if (OdtDrawn.Paragraph(root, at) is not { } paragraph) return null;
+
+        return OdtSpelling.DrawnBefore(root, space.Start, paragraph) is { } before && !char.IsWhiteSpace(before) && before != OdtSpelling.LineBreak
+            ? new ContentWrite(space.Start, space.End - space.Start, " ")
+            : null;
     }
 
     /// <summary>Writes in the order they stand, an insertion before a taking at the same place.</summary>

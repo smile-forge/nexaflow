@@ -334,13 +334,51 @@ internal static class OdtGeometry
         }
     }
 
-    /// <summary>The shape a custom shape names without a path of its own: an ellipse for its kinds of ellipse, a rectangle for anything else.</summary>
-    private static LayoutShape Preset(ILayoutMedium medium, string? type, double width, double height) => type switch
+    /// <summary>
+    /// The shape a custom shape names by its type without writing a path of its own — what an office suite draws for each, its points given across
+    /// a unit square and drawn at the shape's size; a rectangle for a type it does not name.
+    /// </summary>
+    private static LayoutShape Preset(ILayoutMedium medium, string? type, double width, double height)
     {
-        "ellipse" or "circle" or "ring" => medium.Ellipse(new LayoutRect(0, 0, width, height)),
-        "round-rectangle" or "round-square" => medium.Rectangle(new LayoutRect(0, 0, width, height), Math.Min(width, height) / 6, Math.Min(width, height) / 6),
-        _ => medium.Rectangle(new LayoutRect(0, 0, width, height)),
-    };
+        var box = new LayoutRect(0, 0, width, height);
+        var corner = Math.Min(width, height) / 6;
+
+        double[]? points = type switch
+        {
+            "diamond" or "flowchart-decision" => [0.5, 0, 1, 0.5, 0.5, 1, 0, 0.5],
+            "isosceles-triangle" or "flowchart-merge" => [0.5, 0, 1, 1, 0, 1],
+            "right-triangle" => [0, 0, 1, 1, 0, 1],
+            "parallelogram" or "flowchart-data" => [0.25, 0, 1, 0, 0.75, 1, 0, 1],
+            "trapezoid" or "flowchart-manual-operation" => [0, 0, 1, 0, 0.75, 1, 0.25, 1],
+            "pentagon" => [0.5, 0, 1, 0.38, 0.81, 1, 0.19, 1, 0, 0.38],
+            "hexagon" or "flowchart-preparation" => [0.25, 0, 0.75, 0, 1, 0.5, 0.75, 1, 0.25, 1, 0, 0.5],
+            "octagon" => [0.29, 0, 0.71, 0, 1, 0.29, 1, 0.71, 0.71, 1, 0.29, 1, 0, 0.71, 0, 0.29],
+            "star5" => [0.5, 0, 0.62, 0.38, 1, 0.38, 0.69, 0.62, 0.81, 1, 0.5, 0.76, 0.19, 1, 0.31, 0.62, 0, 0.38, 0.38, 0.38],
+            "right-arrow" => [0, 0.25, 0.6, 0.25, 0.6, 0, 1, 0.5, 0.6, 1, 0.6, 0.75, 0, 0.75],
+            "left-arrow" => [1, 0.25, 0.4, 0.25, 0.4, 0, 0, 0.5, 0.4, 1, 0.4, 0.75, 1, 0.75],
+            "up-arrow" => [0.25, 1, 0.25, 0.4, 0, 0.4, 0.5, 0, 1, 0.4, 0.75, 0.4, 0.75, 1],
+            "down-arrow" => [0.25, 0, 0.25, 0.6, 0, 0.6, 0.5, 1, 1, 0.6, 0.75, 0.6, 0.75, 0],
+            "cross" => [0.33, 0, 0.67, 0, 0.67, 0.33, 1, 0.33, 1, 0.67, 0.67, 0.67, 0.67, 1, 0.33, 1, 0.33, 0.67, 0, 0.67, 0, 0.33, 0.33, 0.33],
+            _ => null,
+        };
+
+        if (points is not null)
+        {
+            var outline = medium.Outline();
+            outline.Begin(new LayoutPoint(points[0] * width, points[1] * height));
+            for (var at = 2; at + 1 < points.Length; at += 2) outline.LineTo(new LayoutPoint(points[at] * width, points[at + 1] * height));
+
+            return outline.Close();
+        }
+
+        return type switch
+        {
+            "ellipse" or "circle" or "ring" or "flowchart-connector" => medium.Ellipse(box),
+            "round-rectangle" or "round-square" or "flowchart-alternate-process" => medium.Rectangle(box, corner, corner),
+            "flowchart-terminator" => medium.Rectangle(box, height / 2, height / 2),
+            _ => medium.Rectangle(box),
+        };
+    }
 
     private static double Positive(double degrees) => ((degrees % 360) + 360) % 360;
 

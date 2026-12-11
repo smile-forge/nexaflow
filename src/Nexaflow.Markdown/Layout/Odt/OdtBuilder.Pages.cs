@@ -8,11 +8,33 @@ namespace Nexaflow.Markdown.Layout.Odt;
 /// what the pages need to know to place it: how tall it is, the room above and below it, whether it may be parted from what follows, what
 /// breaks before it, and the footnotes and frames that go where it goes.
 /// </summary>
-internal sealed class OdtSlice(LayoutTree tree, double height)
+internal sealed class OdtSlice
 {
-    public LayoutTree Tree { get; } = tree;
+    private readonly Func<LayoutTree> _lay;
+    private LayoutTree? _tree;
 
-    public double Height { get; } = height;
+    /// <summary>A slice laid already.</summary>
+    public OdtSlice(LayoutTree tree, double height)
+    {
+        _tree = tree;
+        _lay = () => tree;
+        Height = height;
+    }
+
+    /// <summary>A slice whose tree is laid only once the page it lands on is laid: its height said from what was measured of it.</summary>
+    public OdtSlice(Func<LayoutTree> lay, double height)
+    {
+        _lay = lay;
+        Height = height;
+    }
+
+    /// <summary>Its tree, laid the first time something asks for it.</summary>
+    public LayoutTree Tree => _tree ??= _lay();
+
+    public double Height { get; }
+
+    /// <summary>The stretch of source it is drawn from — what a page laid of it says it laid — or null for a slice drawn from none.</summary>
+    public (int Start, int End)? Source { get; set; }
 
     /// <summary>How far in from the left of the room it is laid in it stands.</summary>
     public double X { get; set; }
@@ -52,7 +74,7 @@ internal sealed class OdtSlice(LayoutTree tree, double height)
     public bool Repeated { get; set; }
 
     /// <summary>The same tree placed again: a table's heading row repeated on another page.</summary>
-    public OdtSlice Again() => new(Tree, Height) { X = X };
+    public OdtSlice Again() => new(() => Tree, Height) { X = X, Source = Source };
 }
 
 /// <summary>A block set in columns of its own: how the columns stand, and its slices, each laid at a column's width.</summary>
@@ -249,7 +271,8 @@ public sealed partial class OdtBuilder
 
         private void Begin(OdtMasterPage? master, int number)
         {
-            var look = master?.Page ?? OdtPageLook.Usual;
+            // A left-hand page — an even one — of a mirrored layout has its margins the other way round.
+            var look = (master?.Page ?? OdtPageLook.Usual).Facing(left: number % 2 == 0);
             var first = _pages.Count == 0 || _page.Master != master;
 
             _page = new OdtPage(master, look, number, first);
@@ -477,45 +500,136 @@ public sealed partial class OdtBuilder
 
     // ── Putting the pages down ──────────────────────────────────────────────
 
+    /// <summary>
+    /// The pages put down one under another. Where the host asks for only what the reader reaches (<see cref="ContentBuilder.ReaderReach"/>),
+    /// only the pages it reaches — and those holding a place it names — are laid whole; every other is its paper alone, as tall as it is, and
+    /// none of its lines is set. What was laid is said as the stretches of source its pages were drawn from.
+    /// </summary>
     private Laid Emit(List<OdtPage> pages)
     {
+        var asked = ReaderReach;
         var into = new LayoutBuilder(Medium);
         into.Open(OdtPieceKinds.Pages, Reading.Root, stops: LayoutStops.None);
 
+        var placed = asked is null ? null : Placed(pages, asked);
+        var stretches = new List<(int Start, int End)>();
         var (wide, tall) = (0.0, 0.0);
 
-        foreach (var page in pages)
+        for (var index = 0; index < pages.Count; index++)
         {
+            var page = pages[index];
             var paper = new LayoutRect(0, 0, page.Look.Width * K, page.Look.Height * K);
+            var top = tall + PageMargin;
 
-            into.Open(OdtPieceKinds.Page, at: new LayoutPoint(PageMargin, tall + PageMargin), stops: LayoutStops.None);
+            var laid = asked is null || (top < asked.Bottom && top + paper.Height > asked.Top) || placed!.ContainsKey(index);
+
+            into.Open(OdtPieceKinds.Page, at: new LayoutPoint(PageMargin, top), stops: LayoutStops.None);
             into.PageOn(paper);
 
             Papered(into, page, paper);
 
-            foreach (var drift in page.Floats.Where(drift => drift.Behind)) Floated(into, drift);
+            if (laid)
+            {
+                foreach (var drift in page.Floats.Where(drift => drift.Behind)) Floated(into, drift);
 
-            Region(into, page, pages.Count, header: true);
+                Region(into, page, pages.Count, header: true);
 
-            into.Open(OdtPieceKinds.Body, stops: LayoutStops.None);
-            foreach (var (slice, x, y) in page.Placed) into.Graft(slice.Tree, new LayoutPoint(x, y));
-            Separated(into, page);
+                // The body and its notes are laid knowing the page they stand on, for the page numbers written in them.
+                _fields = (page.Number, pages.Count);
+
+                into.Open(OdtPieceKinds.Body, stops: LayoutStops.None);
+                foreach (var (slice, x, y) in page.Placed) into.Graft(slice.Tree, new LayoutPoint(x, y));
+                Separated(into, page);
+                into.Close();
+
+                Noted(into, page);
+                _fields = null;
+                Region(into, page, pages.Count, header: false);
+
+                foreach (var drift in page.Floats.Where(drift => !drift.Behind)) Floated(into, drift);
+
+                if (asked is not null && Stretch(page, placed!.GetValueOrDefault(index)) is { } stretch) stretches.Add(stretch);
+            }
+            else
+            {
+                into.Covers(paper);
+            }
+
             into.Close();
 
-            Noted(into, page);
-            Region(into, page, pages.Count, header: false);
-
-            foreach (var drift in page.Floats.Where(drift => !drift.Behind)) Floated(into, drift);
-
-            into.Close();
-
-            var beside = page.Floats.Where(drift => drift.Margin).Select(drift => drift.X + drift.Width).DefaultIfEmpty(paper.Width).Max();
+            var beside = laid ? page.Floats.Where(drift => drift.Margin).Select(drift => drift.X + drift.Width).DefaultIfEmpty(paper.Width).Max() : paper.Width;
             wide = Math.Max(wide, Math.Max(paper.Width, beside) + (2 * PageMargin));
             tall += paper.Height + (2 * PageMargin);
         }
 
         into.Close();
-        return new Laid(into.Seal(), Math.Max(wide, 1), Math.Max(tall, 1), _trouble);
+
+        return new Laid(into.Seal(), Math.Max(wide, 1), Math.Max(tall, 1), _trouble)
+        {
+            Reached = asked is null ? null : new LayoutReached(asked.Top, asked.Bottom, Merged(stretches)),
+        };
+    }
+
+    /// <summary>
+    /// Which page each place the host names stands on, with the places it holds: the page drawn from the stretch of source the place is in —
+    /// or, for a place between what any page draws, the first page drawn from past it, else the last.
+    /// </summary>
+    private static Dictionary<int, List<int>> Placed(List<OdtPage> pages, LayoutReach asked)
+    {
+        var placed = new Dictionary<int, List<int>>();
+
+        foreach (var place in asked.Places)
+        {
+            var on = pages.Count - 1;
+
+            for (var index = 0; index < pages.Count; index++)
+                if (Stretch(pages[index], null) is { } stretch && stretch.End >= place)
+                {
+                    on = index;
+                    break;
+                }
+
+            if (on < 0) continue;
+            if (!placed.TryGetValue(on, out var held)) placed[on] = held = [];
+            held.Add(place);
+        }
+
+        return placed;
+    }
+
+    /// <summary>The stretch of source a page's body is drawn from, reaching the places laid with it — or null for a page drawn from none.</summary>
+    private static (int Start, int End)? Stretch(OdtPage page, List<int>? places)
+    {
+        int? start = null, end = null;
+
+        foreach (var (slice, _, _) in page.Placed)
+            if (slice.Source is { } source)
+            {
+                start = Math.Min(start ?? source.Start, source.Start);
+                end = Math.Max(end ?? source.End, source.End);
+            }
+
+        foreach (var place in places ?? [])
+        {
+            start = Math.Min(start ?? place, place);
+            end = Math.Max(end ?? place, place);
+        }
+
+        return start is { } from && end is { } to ? (from, to) : null;
+    }
+
+    /// <summary>Stretches in order, those that meet or overlap made one.</summary>
+    private static List<(int Start, int End)> Merged(List<(int Start, int End)> stretches)
+    {
+        var merged = new List<(int Start, int End)>();
+
+        foreach (var (start, end) in stretches.OrderBy(stretch => stretch.Start))
+        {
+            if (merged.Count > 0 && start <= merged[^1].End) merged[^1] = (merged[^1].Start, Math.Max(merged[^1].End, end));
+            else merged.Add((start, end));
+        }
+
+        return merged;
     }
 
     /// <summary>The page's paper: its colour or white, a faint edge round it, and what its layout washes and rules inside its margins.</summary>

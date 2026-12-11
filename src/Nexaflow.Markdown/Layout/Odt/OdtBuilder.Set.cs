@@ -21,9 +21,9 @@ public sealed partial class OdtBuilder
     }
 
     /// <summary>
-    /// The lines of a paragraph set: each line's runs set in their faces, the line as tall as its tallest letters by the paragraph's line height,
-    /// its tabs reaching their stops, its words set to its alignment — and each line a slice of its own, its share of the paragraph's box drawn
-    /// with it.
+    /// The lines of a paragraph as slices: each line as tall as its tallest letters by the paragraph's line height — measured from the faces
+    /// its runs are set in, so nothing is shaped to know it — and its tree laid only when the page it lands on is laid: its runs set in their
+    /// faces, its tabs reaching their stops, its words set to its alignment, its share of the paragraph's box drawn with it.
     /// </summary>
     private List<OdtSlice> Set(ContentPart paragraph, OdtParagraphLook look, List<Run> runs, List<Line> lines, double width, double indent,
                                double inset, double outset, double right, List<Anchored> anchored)
@@ -38,9 +38,9 @@ public sealed partial class OdtBuilder
         {
             var line = lines[index];
             var last = index == lines.Count - 1;
-            var groups = Groups(line, runs, look, last);
+            var first = index == 0;
 
-            var (ascent, descent) = Metrics(groups, look);
+            var (ascent, descent) = Metrics(line, runs, look);
             var natural = ascent + descent;
 
             var (height, baseline) = look.LineHeight.Kind switch
@@ -53,40 +53,27 @@ public sealed partial class OdtBuilder
 
             // Lines a frame lets no text beside start below it.
             var gap = Math.Max(0, line.Top - bottom);
-            var top = gap + (index == 0 ? ((box.BorderTop?.Width ?? 0) + box.PaddingTop) * k : 0);
+            var top = gap + (first ? ((box.BorderTop?.Width ?? 0) + box.PaddingTop) * k : 0);
             var below = last ? ((box.BorderBottom?.Width ?? 0) + box.PaddingBottom) * k : 0;
-
-            Placed(groups, line, look, last, origin);
-
-            var into = new LayoutBuilder(Medium);
-            into.Open(OdtPieceKinds.Line, paragraph, stops: LayoutStops.None);
-
             var whole = top + height + below;
-            Boxed(into, box, indent, width - right, gap, whole - gap, index == 0, last);
 
-            var notes = (List<OdtSlice>?)null;
-            var floats = (List<OdtFloat>?)null;
+            // What goes where the line goes — the notes it cites, the frames anchored in it — is known from what was measured.
+            List<OdtSlice>? notes = null;
+            List<OdtFloat>? floats = null;
 
-            foreach (var group in groups)
+            foreach (var piece in line.Pieces)
             {
-                Drawn(into, group, top + baseline, behind: box.Background);
+                var run = runs[piece.Run];
+                if (run.Notes is { } cited && !(notes?.Contains(cited[0]) ?? false)) (notes ??= []).AddRange(cited);
 
-                if (group.Run.Notes is { } cited && group.Run.Text.Length >= 0 && !(notes?.Contains(cited[0]) ?? false))
-                    (notes ??= []).AddRange(cited);
-
-                if (group.Run.Floats is { } own)
+                if (run.Floats is { } own)
                     foreach (var drift in own)
-                        (floats ??= []).Add(drift.OnPage ? drift : drift with { X = drift.X + group.X, Y = drift.Y + top });
+                        (floats ??= []).Add(drift.OnPage ? drift : drift with { X = drift.X + origin + piece.X, Y = drift.Y + top });
             }
 
-            if (groups.Count == 0) Caret(into, paragraph, origin + line.Start, top, look);
-
-            if (index == 0)
-                foreach (var (drift, _) in anchored)
-                {
-                    if (drift.OnPage) (floats ??= []).Add(drift);
-                    else into.Graft(drift.Tree, new LayoutPoint(drift.X, drift.Y));
-                }
+            if (first)
+                foreach (var (drift, _) in anchored.Where(each => each.Drift.OnPage))
+                    (floats ??= []).Add(drift);
 
             // The last line stands tall enough that no frame anchored in the paragraph reaches into what follows it.
             if (last)
@@ -95,13 +82,46 @@ public sealed partial class OdtBuilder
                 whole = Math.Max(whole, reaches - bottom);
             }
 
-            into.Close();
+            var drawn = whole;
+            slices.Add(new OdtSlice(() => Drawn(paragraph, look, runs, line, last, first, origin, width, indent, right, gap, top, baseline, drawn, anchored), whole)
+            {
+                Notes = notes,
+                Floats = floats,
+                Source = (paragraph.Start, paragraph.End),
+            });
 
-            slices.Add(new OdtSlice(into.Seal(), whole) { Notes = notes, Floats = floats });
             bottom += whole;
         }
 
         return slices;
+    }
+
+    /// <summary>
+    /// One line of a paragraph laid: its share of the paragraph's box, its runs set and placed along it standing on <paramref name="baseline"/>,
+    /// a caret's place where it holds nothing, and — on the first line — the frames anchored in the paragraph.
+    /// </summary>
+    private LayoutTree Drawn(ContentPart paragraph, OdtParagraphLook look, List<Run> runs, Line line, bool last, bool first, double origin,
+                             double width, double indent, double right, double gap, double top, double baseline, double whole,
+                             List<Anchored> anchored)
+    {
+        var groups = Groups(line, runs, look, last);
+        Placed(groups, line, look, last, origin);
+
+        var into = new LayoutBuilder(Medium);
+        into.Open(OdtPieceKinds.Line, paragraph, stops: LayoutStops.None);
+
+        Boxed(into, look.Box, indent, width - right, gap, whole - gap, first, last);
+
+        foreach (var group in groups) Drawn(into, group, top + baseline, behind: look.Box.Background);
+
+        if (groups.Count == 0) Caret(into, paragraph, origin + line.Start, top, look);
+
+        if (first)
+            foreach (var (drift, _) in anchored)
+                if (!drift.OnPage) into.Graft(drift.Tree, new LayoutPoint(drift.X, drift.Y));
+
+        into.Close();
+        return into.Seal();
     }
 
     // ── Setting a line's runs ───────────────────────────────────────────────
@@ -114,7 +134,7 @@ public sealed partial class OdtBuilder
 
         for (var at = 0; at < line.Pieces.Count;)
         {
-            var (index, start, end) = line.Pieces[at++];
+            var (index, start, end, _) = line.Pieces[at++];
             var run = runs[index];
 
             if (run.Kind == RunKind.Break) continue;
@@ -150,7 +170,9 @@ public sealed partial class OdtBuilder
     /// <summary>A run's characters from <paramref name="start"/> to <paramref name="end"/>, set in its face.</summary>
     private Group SetGroup(Run run, int start, int end)
     {
-        var text = start == 0 && end == run.Text.Length ? run.Text : run.Text[start..end];
+        var text = run.Field is { } field && _fields is { } page ? field.Said(page.Number, page.Count)
+            : start == 0 && end == run.Text.Length ? run.Text
+            : run.Text[start..end];
         var look = run.Look;
         var ink = run.Marking switch
         {
@@ -168,42 +190,65 @@ public sealed partial class OdtBuilder
         var spacing = look.LetterSpacing * K;
         var part = !run.Maps || (start == 0 && end == run.Text.Length) ? run.Part : new PartSlice(run.Part, start, end - start);
 
-        return new Group(run, part, glyphs, glyphs.Width + spacing, glyphs.WidthWithSpace + spacing)
+        return new Group(run, part, glyphs, (glyphs.Width * look.Widen) + spacing, (glyphs.WidthWithSpace * look.Widen) + spacing)
         {
             Drop = -look.Raise * look.Size * K,
         };
     }
 
-    /// <summary>How far above and below its baseline a line's groups reach — an empty line its paragraph's own letters.</summary>
-    private (double Ascent, double Descent) Metrics(List<Group> groups, OdtParagraphLook look)
+    /// <summary>
+    /// How far above and below its baseline a line reaches: each run's face at its size, raised or lowered as it is set, and each box standing
+    /// in it — an empty line its paragraph's own face. Said from the faces alone, so a line's height is known before anything on it is shaped.
+    /// </summary>
+    private (double Ascent, double Descent) Metrics(Line line, List<Run> runs, OdtParagraphLook look)
     {
         var (ascent, descent) = (0.0, 0.0);
         var any = false;
 
-        foreach (var group in groups)
+        foreach (var piece in line.Pieces)
         {
-            if (group.Glyphs is { } glyphs)
+            var run = runs[piece.Run];
+
+            switch (run.Kind)
             {
-                ascent = Math.Max(ascent, glyphs.Baseline - group.Drop);
-                descent = Math.Max(descent, glyphs.Height - glyphs.Baseline + group.Drop);
-                any = true;
+                case RunKind.Break:
+                    continue;
+
+                case RunKind.Inset:
+                    ascent = Math.Max(ascent, run.InsetBaseline);
+                    descent = Math.Max(descent, run.InsetHeight - run.InsetBaseline);
+                    any = true;
+                    continue;
             }
-            else if (group.Run.Kind == RunKind.Inset)
-            {
-                ascent = Math.Max(ascent, group.Run.InsetBaseline);
-                descent = Math.Max(descent, group.Run.InsetHeight - group.Run.InsetBaseline);
-                any = true;
-            }
+
+            var (baseline, height) = FaceMetrics(run.Look);
+            var drop = -run.Look.Raise * run.Look.Size * K;
+
+            ascent = Math.Max(ascent, baseline - drop);
+            descent = Math.Max(descent, height - baseline + drop);
+            any = true;
         }
 
         if (!any || ascent + descent <= 0)
         {
-            var space = Medium.Shape(" ", Face(look.Run), Size(look.Run), Ink(Black));
-            ascent = Math.Max(ascent, space.Baseline);
-            descent = Math.Max(descent, space.Height - space.Baseline);
+            var (baseline, height) = FaceMetrics(look.Run);
+            ascent = Math.Max(ascent, baseline);
+            descent = Math.Max(descent, height - baseline);
         }
 
         return (ascent, descent);
+    }
+
+    private readonly Dictionary<(LayoutFace Face, double Size), (double Baseline, double Height)> _faceMetrics = [];
+
+    /// <summary>How far down a line of <paramref name="run"/>'s face its baseline stands, and how tall the line is — set once for each face and size.</summary>
+    private (double Baseline, double Height) FaceMetrics(OdtRunLook run)
+    {
+        var key = (Face(run), Size(run));
+        if (_faceMetrics.TryGetValue(key, out var known)) return known;
+
+        var space = Medium.Shape(" ", key.Item1, key.Item2, Ink(Black));
+        return _faceMetrics[key] = (space.Baseline, space.Height);
     }
 
     /// <summary>
@@ -362,8 +407,7 @@ public sealed partial class OdtBuilder
 
         if (run.Link is null && run.Tip is null)
         {
-            LayoutText.Words(into, glyphs, new LayoutPoint(group.X, top), double.PositiveInfinity, LayoutAlign.Left, group.Part, OdtPieceKinds.Words,
-                             maps: run.Maps, writes: !run.Maps, ink: ink);
+            Lettered(into, glyphs, new LayoutPoint(group.X, top), group.Part, run.Maps, ink, run.Look.Widen);
             return;
         }
 
@@ -371,8 +415,32 @@ public sealed partial class OdtBuilder
         if (run.Link is { } href) into.Links(href, href);
         if (run.Tip is { } tip) into.Tip(tip);
 
-        LayoutText.Words(into, glyphs, default, double.PositiveInfinity, LayoutAlign.Left, group.Part, OdtPieceKinds.Words,
-                         maps: run.Maps, writes: !run.Maps, ink: ink);
+        Lettered(into, glyphs, default, group.Part, run.Maps, ink, run.Look.Widen);
+        into.Close();
+    }
+
+    /// <summary>
+    /// Letters set at <paramref name="at"/> as one run with a place between any two of them — set as wide as their face makes them, or, where the
+    /// writer scaled them across (<c>style:text-scale</c>), drawn through that scale, the run standing in the letters as drawn.
+    /// </summary>
+    private void Lettered(LayoutBuilder into, IShapedText glyphs, LayoutPoint at, ISourcePart part, bool maps, LayoutInk ink, double widen)
+    {
+        if (widen == 1)
+        {
+            LayoutText.Words(into, glyphs, at, double.PositiveInfinity, LayoutAlign.Left, part, OdtPieceKinds.Words, maps: maps, writes: !maps, ink: ink);
+            return;
+        }
+
+        glyphs.Bound(double.PositiveInfinity, LayoutAlign.Left);
+
+        var scale = new LayoutPaint([Medium.Turn(LayoutMatrix.Scaling(widen, 1))]);
+        var letters = new LayoutRect(0, 0, glyphs.Width, glyphs.Height);
+
+        into.Open(OdtPieceKinds.Words, part, at, LayoutStops.Both, gathers: false, paints: scale);
+        into.Draw(new TextMark(glyphs, default, ink));
+        into.Words(new LayoutWords(glyphs, default, maps, !maps));
+        into.Covers(LayoutRect.Transform(letters, scale.Turn![0].Matrix));
+        into.Occupies(Medium.Rectangle(LayoutRect.Transform(letters, scale.Turn![0].Matrix)));
         into.Close();
     }
 

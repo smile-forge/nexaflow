@@ -539,6 +539,13 @@ internal sealed record OdtPageLook
     /// <summary>The most of a page footnotes take, or null for as much as they need.</summary>
     public double? FootnotesAtMost { get; init; }
 
+    /// <summary>Whether a left-hand page has its margins the other way round — a layout for pages bound as a book, mirrored.</summary>
+    public bool Mirrored { get; init; }
+
+    /// <summary>The layout as a page of it on the <paramref name="left"/> hand stands: its margins swapped, where the layout mirrors them.</summary>
+    public OdtPageLook Facing(bool left) =>
+        Mirrored && left ? this with { Box = Box with { MarginLeft = Box.MarginRight, MarginRight = Box.MarginLeft } } : this;
+
     /// <summary>The line drawn over a page's footnotes, and the room either side of it.</summary>
     public OdtFootnoteRule Rule { get; init; } = new(0.5, 0xFF000000, 0.25, "left", 2, 2);
 
@@ -568,6 +575,7 @@ internal sealed record OdtPageLook
             Header = Region(layout.Element(Style.HeaderStyle), header: true),
             Footer = Region(layout.Element(Style.FooterStyle), header: false),
             FootnotesAtMost = said.Points(Style.FootnoteMaxHeight) is > 0 and var most ? most : null,
+            Mirrored = layout[Style.PageUsage] == "mirrored",
             Rule = rule,
         };
     }

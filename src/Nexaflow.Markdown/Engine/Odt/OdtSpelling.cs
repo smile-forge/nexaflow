@@ -173,7 +173,7 @@ internal sealed class OdtSpelling : ITranspile
     }
 
     /// <summary>The character drawn just before <paramref name="at"/> in <paramref name="paragraph"/>, or null at its start.</summary>
-    private static char? DrawnBefore(ContentPart root, int at, ContentPart paragraph)
+    internal static char? DrawnBefore(ContentPart root, int at, ContentPart paragraph)
     {
         foreach (var piece in OdtDrawn.Within(root, paragraph.Start, at).AsEnumerable().Reverse())
         {

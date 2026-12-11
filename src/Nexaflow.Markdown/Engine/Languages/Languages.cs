@@ -244,6 +244,8 @@ internal static class Shipped
         ],
     Builder: ContentLayouts.Odt)
         {
+            // Read whole as one unit, so its pages follow one another, and laid where the reader is: only the pages they reach are set.
+            Windowed = Nexaflow.Markdown.Odt.OdtParser.Windowed,
             Writable = true,
             Editing = Nexaflow.Markdown.Engine.Odt.OdtEdits.Instance,
             Transpile = Transpiles.By<Nexaflow.Markdown.Engine.Odt.OdtSpelling>(),

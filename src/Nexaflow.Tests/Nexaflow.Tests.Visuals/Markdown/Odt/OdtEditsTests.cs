@@ -197,4 +197,23 @@ public class OdtEditsTests
         foreach (var part in source.Split("<?xml", StringSplitOptions.RemoveEmptyEntries))
             System.Xml.Linq.XDocument.Parse("<?xml" + part);
     }
+
+    [TestMethod]
+    public void TypingAKeyAtATime_AfterTwoSpaces_GoesOnWhereTheCaretWasLeft()
+    {
+        var source = Document;
+        var caret = At("First point") + "First point".Length;
+
+        foreach (var key in "with  two spaces.")
+        {
+            var state = new EditState(source, caret);
+            var change = Answered(source, caret, EditKind.Typing, key.ToString());
+            var made = state.Made(change);
+
+            source = made.Document.ToString();
+            caret = made.Caret;
+        }
+
+        StringAssert.Contains(source, "First pointwith<text:s/><text:s/>two spaces.</text:p>", source);
+    }
 }

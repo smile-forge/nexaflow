@@ -28,6 +28,14 @@ public sealed partial class OdtBuilder
         Deleted,
     }
 
+    /// <summary>A field saying something of the page it stands on: the page's number — this page's, the one before or after, moved on by some — or how many pages there are.</summary>
+    private sealed record PageField(bool Count, string Select, int Adjust)
+    {
+        /// <summary>What it says on page <paramref name="number"/> of <paramref name="count"/>.</summary>
+        public string Said(int number, int count) =>
+            (Count ? count : Select switch { "previous" => number - 1, "next" => number + 1, _ => number } + Adjust).ToString(CultureInfo.InvariantCulture);
+    }
+
     /// <summary>
     /// One run of a paragraph, gathered from its tree: what is drawn, the part it is drawn from, how it is set, and whether each of its letters
     /// is a letter written (<paramref name="Maps"/>) or it stands for its part whole.
@@ -61,10 +69,16 @@ public sealed partial class OdtBuilder
 
         /// <summary>Whether it is what leads a paragraph rather than its words: its label, a note's number.</summary>
         public bool Leads { get; init; }
+
+        /// <summary>For a page number or the page count, what it says on the page it lands on — set as that page is laid.</summary>
+        public PageField? Field { get; init; }
     }
 
-    /// <summary>One stretch of a run set on a line: the run, and which of its characters — none, for a tab or a box.</summary>
-    private readonly record struct Piece(int Run, int Start, int End);
+    /// <summary>
+    /// One stretch of a run set on a line: the run, which of its characters — none, for a tab or a box — and how far along the line it was
+    /// measured to stand, which is where what is anchored in it goes.
+    /// </summary>
+    private readonly record struct Piece(int Run, int Start, int End, double X = 0);
 
     /// <summary>A tab set on a line: where it stands among the line's pieces, its stop and kind, and what fills the room to it.</summary>
     private sealed record TabSet(int At, double Stop, OdtTabKind Kind, char Decimal, string? Leader);
@@ -106,7 +120,12 @@ public sealed partial class OdtBuilder
 
         var runs = new List<Run>();
         var anchored = new List<Anchored>();
-        if (lead is not null) runs.Add(lead with { Leads = true });
+        if (lead is not null)
+        {
+            // A note's number leads its words, which a tab takes on to where the paragraph's lines start: past the number, its first line hanging.
+            runs.Add(lead with { Leads = true });
+            runs.Add(new Run(RunKind.Tab, string.Empty, lead.Part, lead.Look, Maps: false) { Stop = 0, Leads = true });
+        }
         if (look.Label is { Text.Length: > 0 } label)
         {
             runs.Add(Labelled(label, paragraph) with { Leads = true });
@@ -294,15 +313,14 @@ public sealed partial class OdtBuilder
             {
                 Framed(part, element, look, runs, anchored, width);
             }
-            else if (name == Text.PageNumber && _fields is { } fields)
+            else if (name == Text.PageNumber || name == Text.PageCount)
             {
-                var adjust = int.TryParse(element[Text.PageAdjust], out var by) ? by : 0;
-                var shown = element[Text.SelectPage] switch { "previous" => fields.Number - 1, "next" => fields.Number + 1, _ => fields.Number } + adjust;
-                runs.Add(new Run(RunKind.Words, shown.ToString(CultureInfo.InvariantCulture), part, look, Maps: false));
-            }
-            else if (name == Text.PageCount && _fields is { } counted)
-            {
-                runs.Add(new Run(RunKind.Words, counted.Count.ToString(CultureInfo.InvariantCulture), part, look, Maps: false));
+                // Measured as what it says where that is known yet — a header's page — else as what the document last wrote in it; set as
+                // what it says on the page it lands on when that page is laid.
+                var field = new PageField(name == Text.PageCount, element[Text.SelectPage] ?? "current", int.TryParse(element[Text.PageAdjust], out var by) ? by : 0);
+                var said = _fields is { } fields ? field.Said(fields.Number, fields.Count) : OdtWords.Characters(element) is { Length: > 0 } written ? written : "1";
+
+                runs.Add(new Run(RunKind.Words, said, part, look, Maps: false) { Marking = marking, Link = link, Field = field });
             }
             else if (name == Text.SoftPageBreak || name == Text.Bookmark || name == Text.BookmarkStart || name == Text.BookmarkEnd
                      || name == Office.AnnotationEnd || name.Local.EndsWith("-mark", StringComparison.Ordinal)
@@ -362,6 +380,34 @@ public sealed partial class OdtBuilder
     // ── Breaking ────────────────────────────────────────────────────────────
 
     /// <summary>
+    /// The words of a face at a size as they measure, each measured once in a laying however often it is written — a document's words repeat, and
+    /// every one of them is measured to break the lines and fill the pages.
+    /// </summary>
+    private sealed class WordMeasure(TextMeasure measure)
+    {
+        private readonly Dictionary<string, (double Width, double Advance)> _known = new(StringComparer.Ordinal);
+
+        public (double Width, double Advance) Of(string text, int start, int length)
+        {
+            var word = start == 0 && length == text.Length ? text : text.Substring(start, length);
+            if (_known.TryGetValue(word, out var known)) return known;
+
+            return _known[word] = measure.Of(word);
+        }
+    }
+
+    private readonly Dictionary<(LayoutFace Face, double Size), WordMeasure> _measures = [];
+
+    /// <summary>How the words of <paramref name="run"/>'s face at its size measure, kept for the laying.</summary>
+    private WordMeasure Measured(OdtRunLook run)
+    {
+        var key = (Face(run), Size(run));
+        if (_measures.TryGetValue(key, out var known)) return known;
+
+        return _measures[key] = new WordMeasure(Medium.Measuring(key.Item1, key.Item2));
+    }
+
+    /// <summary>
     /// <paramref name="runs"/> broken into lines of <paramref name="room"/>: a word at a time, a word wider than a whole line a letter at a time,
     /// a line ended where a break is written, the first line starting <paramref name="first"/> further in, and each line kept clear of the
     /// frames anchored in the paragraph.
@@ -402,12 +448,12 @@ public sealed partial class OdtBuilder
 
                 case RunKind.Inset:
                     if (x > 0 && x + run.InsetWidth > line.Room) Close();
-                    line.Pieces.Add(new Piece(index, 0, 0));
+                    line.Pieces.Add(new Piece(index, 0, 0, line.Start + x));
                     x += run.InsetWidth;
                     continue;
             }
 
-            var measure = Medium.Measuring(Face(run.Look), Size(run.Look));
+            var measure = Measured(run.Look);
             var text = run.Text;
             var spacing = run.Look.LetterSpacing * K;
             var at = 0;
@@ -419,8 +465,9 @@ public sealed partial class OdtBuilder
                 if (end == at) end++;
                 while (end < text.Length && char.IsWhiteSpace(text[end])) end++;
 
-                var (inked, advance) = measure.Of(text.AsSpan(at, end - at));
-                advance += spacing * (end - at);
+                var (inked, advance) = measure.Of(text, at, end - at);
+                inked *= run.Look.Widen;
+                advance = (advance * run.Look.Widen) + (spacing * (end - at));
 
                 if (x > 0 && x + inked > line.Room) Close();
 
@@ -428,16 +475,16 @@ public sealed partial class OdtBuilder
                 if (x == 0 && inked > line.Room && end - at > 1)
                 {
                     var fits = at + 1;
-                    while (fits < end && measure.Of(text.AsSpan(at, fits + 1 - at)).Item1 <= line.Room) fits++;
+                    while (fits < end && measure.Of(text, at, fits + 1 - at).Width <= line.Room) fits++;
 
-                    line.Pieces.Add(new Piece(index, at, fits));
-                    x += measure.Of(text.AsSpan(at, fits - at)).Advance;
+                    line.Pieces.Add(new Piece(index, at, fits, line.Start + x));
+                    x += measure.Of(text, at, fits - at).Advance;
                     Close();
                     at = fits;
                     continue;
                 }
 
-                line.Pieces.Add(new Piece(index, at, end));
+                line.Pieces.Add(new Piece(index, at, end, line.Start + x));
                 x += advance;
                 at = end;
             }

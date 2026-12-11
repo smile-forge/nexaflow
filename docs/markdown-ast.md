@@ -1150,9 +1150,14 @@ automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a parag
 each list and the outline give a paragraph and where it stands (`NumberLists`); which headings the outline holds
 (`PromoteHeadings`); which pictures the host finds (`FindPictures`); and which changes are tracked (`ReadChanges`).
 
-**Pages are the builder's.** `OdtBuilder` lays every line of every paragraph and every row of every table once as a tree of its
-own, then fills pages with them in order — each page its layout's size and margins, its header and footer laid for that page, its
-body in its columns, the footnotes its lines cite at its foot — and marks each page a sheet of its own for paper. Its paragraphs are
+**Pages are the builder's.** `OdtBuilder` breaks every paragraph into lines and every table into rows, each a slice as tall as
+measuring its words and its faces says, then fills pages with the slices in order — each page its layout's size and margins, mirrored
+on left-hand pages where the layout says, its header and footer laid for that page, its body in its columns, the footnotes its lines
+cite at its foot — and marks each page a sheet of its own for paper. The document is read as one unit whose windowed parse never
+stops short (`OdtParser.Windowed`), so its pages follow one another and the engine still asks for only what the reader reaches: a
+slice's tree is set only when a page it lands on is, the pages the reader does not reach stand as their paper, and what was set is
+said as the stretches of source those pages were drawn from (`Laid.Reached`). A page number written in the text says the page it
+lands on, since it is set as that page is laid. Its paragraphs are
 set by its own line setter, since ODF's paragraph model is its own: mixed runs, alignment and justification, tab stops of every
 kind with their leaders, line heights, borders, drop capitals and frames the lines run round. What it draws is read as its words
 (`IDrawnWords`), never its XML, so it is searched and copied as a reader reads it. An edit (`OdtEdits`) writes words where they are
