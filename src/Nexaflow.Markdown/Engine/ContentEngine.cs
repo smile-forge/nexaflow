@@ -287,6 +287,7 @@ public sealed partial class ContentEngine
             BoxedAsWritten = static holder => ContentNested.Language(holder) is { } named && ContentLanguages.For(named) is { BoxedAsWritten: true },
             SlideOf = holder => SlideOf(holding, holder),
             Slid = Slid,
+            Memory = showing.Memory,
         };
 
         return folds is null ? host : host with { Folds = folds };
