@@ -69,6 +69,9 @@ internal static class DocxWords
         }
     }
 
+    /// <summary>The words of a paragraph, or of whatever holds runs, as a reader reads them, into <paramref name="text"/>.</summary>
+    internal static void Said(DocxElement holder, StringBuilder text) => Words(holder, text);
+
     /// <summary>The words of a paragraph, or of whatever holds runs, into <paramref name="text"/>.</summary>
     private static void Words(DocxElement holder, StringBuilder text)
     {

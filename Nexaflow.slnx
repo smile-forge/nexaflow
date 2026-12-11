@@ -120,6 +120,9 @@
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/Nexaflow.Features.Writing.Rtf.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Docx/Nexaflow.Features.Writing.Docx.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Scratchpad/Nexaflow.Features.Scratchpad.csproj" Id="6bb477f1-beea-4167-88fc-68bc0ff640be">
       <Platform Project="x64" />
     </Project>

@@ -358,7 +358,7 @@ reflect the tab's current state (set it after in-tab navigation so `FindTab` and
 | Feature | Params |
 |---------|--------|
 | Search | `query`, `root` |
-| Writing | `path`, `format` (optional — a format's id, `markdown` \| `rtf` \| `plain`; else the first format whose extensions take the file's, else plain text), `heading` (optional — titles to land at), `place` (optional — a saved place in the document), `draft` (optional — the folder a draft's Save as starts in) |
+| Writing | `path`, `format` (optional — a format's id, `markdown` \| `rtf` \| `docx` \| `plain`; else the first format whose extensions take the file's, else plain text), `heading` (optional — titles to land at), `place` (optional — a saved place in the document), `draft` (optional — the folder a draft's Save as starts in) |
 | Code | `path`, `ast` (optional — member to jump to) |
 | Notebook / Model3D / Svg / Compressed | `path` |
 | Email | `path` (a `.eml` or `.msg` file) |
@@ -428,7 +428,7 @@ its `Value` is read.
 The Writing page is the worked example. One page kind, `Writing`, opens, holds, watches and saves a document, and asks its
 format only what differs between formats: the language it is written in and read by, its views, whether it has an outline, its
 footer (`IWritingTally`), the units the assistant reads and edits it in (`UnitsOf`), and what Save as offers. Markdown
-(`Nexaflow.Features.Writing.Markdown`) and rich text (`Nexaflow.Features.Writing.Rtf`) are its sub-features; plain text is
+(`Nexaflow.Features.Writing.Markdown`), rich text (`Nexaflow.Features.Writing.Rtf`) and Word documents (`Nexaflow.Features.Writing.Docx`) are its sub-features; plain text is
 built in, for a text file opened **As Writing**. Each format is toolkit-free — it says what a document is, and the page draws it.
 
 ## Converting content — `IContentConversion`

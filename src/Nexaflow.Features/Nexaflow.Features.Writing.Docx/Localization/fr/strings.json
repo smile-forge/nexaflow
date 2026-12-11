@@ -1,0 +1,10 @@
+{
+  "Docx.Format.Name": "Document Word (DOCX)",
+  "Docx.Action.AsDocx": "En document Word",
+  "Docx.Action.AsDocxTip": "Afficher le document tel que Word le met en page sur ses pages, et écrire dedans",
+  "Docx.Action.AsDocxDescription": "Documents Word dans une page Rédaction : mis en page sur leurs pages comme Word les met en page, modifiables sur place, avec leurs mots pour l'assistant (.docx, .docm, .dotx, .dotm)",
+
+  "Docx.Footer.WordsFormat": "{0:N0} mots",
+  "Docx.Footer.ParagraphsFormat": "{0:N0} paragraphes",
+  "Docx.Error.NotDocx": "Ce fichier n'est pas un document Word : son paquet ne contient aucun document WordprocessingML."
+}
