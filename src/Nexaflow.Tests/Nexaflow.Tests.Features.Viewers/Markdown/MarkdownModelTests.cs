@@ -113,7 +113,7 @@ public class MarkdownModelTests
         const string Markdown = "![cat](pics/cat.png)\n\n![dog](pics/dog.png)\n";
 
         using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), Path.Combine(source, "pets.md"));
-        var lost = await file.WriteAsAsync(Markdown, Path.Combine(target, "pets.md"));
+        var lost = (await file.WriteAsAsync(Markdown, Path.Combine(target, "pets.md"))).Missing;
 
         Assert.AreEqual(1, lost.Count, "only the one not there is missing");
         Assert.AreEqual(Path.Combine("pics", "dog.png"), lost[0].Replace('/', Path.DirectorySeparatorChar), "the one not there is named, not lost without a word");

@@ -195,6 +195,26 @@ internal readonly record struct OdtBorder(double Width, OdtLine Style, uint Colo
     }
 }
 
+/// <summary>How a picture behind a box is laid over it: tiled from its corner at its own size, stretched over it, or once, where its position puts it.</summary>
+internal enum OdtTiling
+{
+    Repeat,
+    Stretch,
+    Once,
+}
+
+/// <summary>A picture behind a box — a page, a paragraph, a cell, a frame — by the name it is found by, and how it is laid over the box.</summary>
+/// <param name="Position">Where a picture laid once stands in the box: <c>center</c>, or a side and a centre or two sides, as <c>top left</c>.</param>
+internal sealed record OdtBackdrop(string Picture, OdtTiling Tiling, string Position)
+{
+    /// <summary>What a <c>style:background-image</c> says, or null where it names no picture — as an office suite writes one it emptied.</summary>
+    public static OdtBackdrop? Of(OdtElementNode? image) =>
+        image?[Xlink.Href] is { Length: > 0 } href
+            ? new OdtBackdrop(href, image[Style.Repeat] switch { "stretch" => OdtTiling.Stretch, "no-repeat" => OdtTiling.Once, _ => OdtTiling.Repeat },
+                              image[Style.Position] ?? "center")
+            : null;
+}
+
 /// <summary>What a box is drawn with round what it holds: room outside it, its borders, room inside them, and what is washed behind.</summary>
 internal sealed record OdtBoxLook
 {
@@ -217,8 +237,8 @@ internal sealed record OdtBoxLook
 
     public uint? Background { get; init; }
 
-    /// <summary>A picture laid behind it, by the name it is found by, where the style names one.</summary>
-    public string? BackgroundPicture { get; init; }
+    /// <summary>A picture laid behind it, where the style names one.</summary>
+    public OdtBackdrop? Backdrop { get; init; }
 
     public bool Bordered => BorderLeft is not null || BorderRight is not null || BorderTop is not null || BorderBottom is not null;
 
@@ -229,7 +249,7 @@ internal sealed record OdtBoxLook
     public double Down => (BorderTop?.Width ?? 0) + PaddingTop + PaddingBottom + (BorderBottom?.Width ?? 0);
 
     /// <summary>What <paramref name="said"/> says of a box.</summary>
-    public static OdtBoxLook From(OdtProperties said, string? backgroundPicture = null)
+    public static OdtBoxLook From(OdtProperties said, OdtBackdrop? backdrop = null)
     {
         var margin = said.Points(Fo.Margin);
         var padding = said.Points(Fo.Padding);
@@ -250,7 +270,7 @@ internal sealed record OdtBoxLook
             PaddingTop = said.Points(Fo.PaddingTop) ?? padding ?? 0,
             PaddingBottom = said.Points(Fo.PaddingBottom) ?? padding ?? 0,
             Background = said.Colour(Fo.BackgroundColor),
-            BackgroundPicture = backgroundPicture,
+            Backdrop = backdrop,
         };
 
         return look == None ? None : look;
@@ -471,10 +491,49 @@ internal enum OdtAnchor
     Frame,
 }
 
+/// <summary>What kind of control a form shows on the page, as it is drawn.</summary>
+internal enum OdtControlKind
+{
+    /// <summary>A box of words: a text field, a date, a time, a number.</summary>
+    Field,
+
+    /// <summary>A box of lines of words.</summary>
+    Area,
+
+    /// <summary>A list dropped down from a box showing the one chosen, or a combo box.</summary>
+    Drop,
+
+    /// <summary>A list open, its choices one under another.</summary>
+    List,
+
+    Button,
+
+    /// <summary>A check box and its label.</summary>
+    Check,
+
+    /// <summary>A radio button and its label.</summary>
+    Choice,
+
+    /// <summary>Words fixed on the form.</summary>
+    Label,
+
+    /// <summary>A box its label opens, round the controls it groups.</summary>
+    Group,
+
+    /// <summary>A picture's place.</summary>
+    Picture,
+}
+
+/// <summary>A form's control as a shape shows it: its kind, the words in or beside it, whether it is ticked or chosen, the choices a list offers, and the look of its words.</summary>
+internal sealed record OdtControl(OdtControlKind Kind, string Shown, bool Chosen, IReadOnlyList<(string Said, bool Chosen)> Options, OdtRunLook Words);
+
 /// <summary>How a frame or a shape is set: where, how big, how text runs round it, and what it is drawn with.</summary>
 internal sealed record OdtFrameLook
 {
     public OdtAnchor Anchor { get; init; } = OdtAnchor.Paragraph;
+
+    /// <summary>The form's control the shape shows, where it is a <c>draw:control</c> naming one the document's forms declare.</summary>
+    public OdtControl? Control { get; init; }
 
     public int? AnchorPage { get; init; }
 

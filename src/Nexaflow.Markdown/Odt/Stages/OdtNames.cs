@@ -24,6 +24,7 @@ internal static class OdtNames
     public const string MetaSpace = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0";
     public const string NumberSpace = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
     public const string LoextSpace = "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
+    public const string FormSpace = "urn:oasis:names:tc:opendocument:xmlns:form:1.0";
     public const string XmlSpace = "http://www.w3.org/XML/1998/namespace";
     public const string XmlnsSpace = "http://www.w3.org/2000/xmlns/";
 
@@ -42,6 +43,7 @@ internal static class OdtNames
         MetaSpace => "meta",
         NumberSpace => "number",
         LoextSpace => "loext",
+        FormSpace => "form",
         XmlSpace => "xml",
         "" => null,
         _ => null,
@@ -74,6 +76,8 @@ internal static class OdtNames
         public static readonly OdtName Settings = new(OfficeSpace, "settings");
         public static readonly OdtName Scripts = new(OfficeSpace, "scripts");
         public static readonly OdtName Forms = new(OfficeSpace, "forms");
+
+        public static readonly OdtName StringValue = new(OfficeSpace, "string-value");
     }
 
     public static class Style
@@ -390,6 +394,11 @@ internal static class OdtNames
         public static readonly OdtName MirrorHorizontal = new(DrawSpace, "mirror-horizontal");
         public static readonly OdtName MirrorVertical = new(DrawSpace, "mirror-vertical");
         public static readonly OdtName TextAreas = new(DrawSpace, "text-areas");
+
+        public static readonly OdtName BackgroundSize = new(DrawSpace, "background-size");
+
+        /// <summary>A form's control shown on the page — the element, and the attribute on it naming the control.</summary>
+        public static readonly OdtName Control = new(DrawSpace, "control");
     }
 
     public static class Svg
@@ -429,6 +438,23 @@ internal static class OdtNames
         public static readonly OdtName Title = new(DcSpace, "title");
     }
 
+    public static class Form
+    {
+        public static readonly OdtName Id = new(FormSpace, "id");
+        public static readonly OdtName Label = new(FormSpace, "label");
+        public static readonly OdtName Value = new(FormSpace, "value");
+        public static readonly OdtName CurrentValue = new(FormSpace, "current-value");
+        public static readonly OdtName State = new(FormSpace, "state");
+        public static readonly OdtName CurrentState = new(FormSpace, "current-state");
+        public static readonly OdtName Selected = new(FormSpace, "selected");
+        public static readonly OdtName CurrentSelected = new(FormSpace, "current-selected");
+        public static readonly OdtName Dropdown = new(FormSpace, "dropdown");
+        public static readonly OdtName Option = new(FormSpace, "option");
+        public static readonly OdtName Properties = new(FormSpace, "properties");
+        public static readonly OdtName Property = new(FormSpace, "property");
+        public static readonly OdtName PropertyName = new(FormSpace, "property-name");
+    }
+
     public static class Xml
     {
         public static readonly OdtName Id = new(XmlSpace, "id");
@@ -443,5 +469,5 @@ internal static class OdtNames
     public static bool Shaped(OdtName name) =>
         name == Draw.Frame || name == Draw.Rect || name == Draw.Ellipse || name == Draw.Circle || name == Draw.Line
         || name == Draw.Polyline || name == Draw.Polygon || name == Draw.Path || name == Draw.CustomShape || name == Draw.G
-        || name == Draw.Connector;
+        || name == Draw.Connector || name == Draw.Control;
 }

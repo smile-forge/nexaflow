@@ -34,11 +34,21 @@ public static class OdtPackage
     /// <summary>What an OpenDocument text says it is.</summary>
     public const string TextType = "application/vnd.oasis.opendocument.text";
 
+    /// <summary>What an OpenDocument text template's package says it is.</summary>
+    public const string TemplateType = "application/vnd.oasis.opendocument.text-template";
+
+    /// <summary>What a package written to <paramref name="package"/> says it is: a template for an <c>.ott</c>, else a text.</summary>
+    public static string MimeTypeOf(string package) =>
+        string.Equals(Path.GetExtension(package), ".ott", StringComparison.OrdinalIgnoreCase) ? TemplateType : TextType;
+
     /// <summary>The entry holding the document's text.</summary>
     public const string Content = "content.xml";
 
     /// <summary>The entry holding the styles every part shares.</summary>
     public const string Styles = "styles.xml";
+
+    /// <summary>Where a package's manifest is.</summary>
+    public const string Manifest = "META-INF/manifest.xml";
 
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -130,17 +140,17 @@ public static class OdtPackage
 
         using (var zip = new ZipArchive(packed, ZipArchiveMode.Create, leaveOpen: true))
         {
-            // What the package is goes first, stored as it is, as ODF asks of every package.
-            var type = await vfs.ExistsAsync(Path.Combine(root, MimeType), ct)
-                ? await vfs.ReadAllBytesAsync(Path.Combine(root, MimeType), ct)
-                : Encoding.ASCII.GetBytes(TextType);
-
-            await Written(zip, MimeType, type, CompressionLevel.NoCompression, ct);
+            // What the package is goes first, stored as it is, as ODF asks of every package: what the file it is written to is named as — a text
+            // saved as a template is a template — and its manifest says the same of it.
+            var type = MimeTypeOf(package);
+            await Written(zip, MimeType, Encoding.ASCII.GetBytes(type), CompressionLevel.NoCompression, ct);
 
             foreach (var file in await FilesAsync(vfs, root, root, ct))
             {
                 if (file == MimeType) continue;
-                await Written(zip, file, await vfs.ReadAllBytesAsync(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)), ct), CompressionLevel.Optimal, ct);
+
+                var bytes = await vfs.ReadAllBytesAsync(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)), ct);
+                await Written(zip, file, file == Manifest ? Typed(bytes, type) : bytes, CompressionLevel.Optimal, ct);
             }
         }
 
@@ -208,8 +218,19 @@ public static class OdtPackage
         return Encoding.UTF8.GetString(bytes);
     }
 
+    /// <summary>A manifest saying the package it is in is <paramref name="type"/>: its entry for the package itself made so, all else as it was.</summary>
+    private static byte[] Typed(byte[] manifest, string type)
+    {
+        var said = Decoded(manifest);
+        var entry = System.Text.RegularExpressions.Regex.Match(said, "<manifest:file-entry\\b[^>]*manifest:full-path=\"/\"[^>]*>");
+        if (!entry.Success) return manifest;
+
+        var typed = System.Text.RegularExpressions.Regex.Replace(entry.Value, "manifest:media-type=\"[^\"]*\"", $"manifest:media-type=\"{type}\"");
+        return typed == entry.Value ? manifest : Utf8.GetBytes(string.Concat(said.AsSpan(0, entry.Index), typed, said.AsSpan(entry.Index + entry.Length)));
+    }
+
     /// <summary>Every file under <paramref name="folder"/>, by its path from <paramref name="root"/> as a package names it.</summary>
-    private static async Task<List<string>> FilesAsync(IVirtualFileSystem vfs, string root, string folder, CancellationToken ct)
+    internal static async Task<List<string>> FilesAsync(IVirtualFileSystem vfs, string root, string folder, CancellationToken ct)
     {
         var files = new List<string>();
         var entries = new List<LocationEntry>();

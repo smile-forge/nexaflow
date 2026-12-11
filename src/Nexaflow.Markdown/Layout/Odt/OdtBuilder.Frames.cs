@@ -98,10 +98,11 @@ public sealed partial class OdtBuilder
         if (element.Is(Draw.Frame))
         {
             var held = Elements(part).ToList();
-            var image = held.FirstOrDefault(child => Is(child, Draw.Image));
+            // A frame may hold the same thing several ways, the first it can be drawn as first — an object, then a picture standing for it.
+            var (image, picture) = held.Where(child => Is(child, Draw.Image)).Select(child => (child, Picture(child))).FirstOrDefault(each => each.Item2 is not null);
             var text = held.FirstOrDefault(child => Is(child, Draw.TextBox));
 
-            if (image is not null && Picture(image) is { } picture)
+            if (image is not null && picture is not null)
             {
                 if (look.Height is null && look.RelativeHeight is null)
                 {
@@ -157,7 +158,20 @@ public sealed partial class OdtBuilder
         into.Covers(new LayoutRect(0, 0, Math.Max(width, 1), Math.Max(height, 1)));
         into.Close();
 
-        return (into.Seal(), Math.Max(width, 1), Math.Max(height, 1));
+        var drawn = into.Seal();
+        if (OdtGeometry.Transform(element[Draw.Transform], k) is not { } turn) return (drawn, Math.Max(width, 1), Math.Max(height, 1));
+
+        // A shape turned or moved by its transform is drawn through it, standing where the transform puts it.
+        var paint = new LayoutPaint([Medium.Turn(turn)]);
+        var reach = LayoutRect.Transform(new LayoutRect(0, 0, Math.Max(width, 1), Math.Max(height, 1)), turn);
+
+        var turned = new LayoutBuilder(Medium);
+        turned.Open(OdtPieceKinds.Frame, part, stops: LayoutStops.None, paints: paint);
+        turned.Graft(drawn, default);
+        turned.Covers(reach);
+        turned.Close();
+
+        return (turned.Seal(), Math.Max(reach.Right, 1), Math.Max(reach.Bottom, 1));
     }
 
     /// <summary>A frame's wash and its borders.</summary>
@@ -166,10 +180,51 @@ public sealed partial class OdtBuilder
         var rect = new LayoutRect(0, 0, Math.Max(width, 1), Math.Max(height, 1));
 
         if (box.Background is { } wash) into.Draw(new WashMark(rect, Ink(wash)));
-        if (box.BackgroundPicture is { } named && Document.Pictures.TryGetValue(named, out var picture)) into.Draw(new PictureMark(picture, rect));
+        Backdropped(into, box.Backdrop, rect);
 
         Bordered(into, box, rect);
     }
+
+    /// <summary>
+    /// A picture laid behind <paramref name="area"/> as its box says: tiled from the area's corner at the picture's own size, stretched over it, or
+    /// once at its own size where its position puts it — clipped to the area. A picture so small its tiles would be past counting is stretched.
+    /// </summary>
+    private void Backdropped(LayoutBuilder into, OdtBackdrop? backdrop, LayoutRect area)
+    {
+        if (backdrop is null || !Document.Pictures.TryGetValue(backdrop.Picture, out var picture) || area.Width <= 0 || area.Height <= 0) return;
+
+        var (wide, tall) = (picture.Width, picture.Height);
+        var sized = wide > 0 && tall > 0 && !double.IsNaN(wide) && !double.IsNaN(tall);
+
+        if (backdrop.Tiling == OdtTiling.Stretch || !sized || (backdrop.Tiling == OdtTiling.Repeat && Math.Ceiling(area.Width / wide) * Math.Ceiling(area.Height / tall) > MostTiles))
+        {
+            into.Draw(new PictureMark(picture, area));
+            return;
+        }
+
+        into.Open(OdtPieceKinds.Picture, at: new LayoutPoint(area.X, area.Y), stops: LayoutStops.None,
+                  paints: new LayoutPaint(Clip: Medium.Rectangle(new LayoutRect(0, 0, area.Width, area.Height))));
+
+        if (backdrop.Tiling == OdtTiling.Once)
+        {
+            var words = backdrop.Position.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var x = words.Contains("left") ? 0 : words.Contains("right") ? area.Width - wide : (area.Width - wide) / 2;
+            var y = words.Contains("top") ? 0 : words.Contains("bottom") ? area.Height - tall : (area.Height - tall) / 2;
+            into.Draw(new PictureMark(picture, new LayoutRect(x, y, wide, tall)));
+        }
+        else
+        {
+            for (var y = 0.0; y < area.Height; y += tall)
+                for (var x = 0.0; x < area.Width; x += wide)
+                    into.Draw(new PictureMark(picture, new LayoutRect(x, y, wide, tall)));
+        }
+
+        into.Covers(new LayoutRect(0, 0, area.Width, area.Height));
+        into.Close();
+    }
+
+    /// <summary>The most tiles a picture behind a box is laid in; past it, the picture is stretched over the box instead.</summary>
+    private const int MostTiles = 4096;
 
     /// <summary>The picture an image names, as its host found it — or as written into the document, read from its bytes.</summary>
     private LayoutPicture? Picture(ContentPart image)
@@ -208,6 +263,12 @@ public sealed partial class OdtBuilder
             : null;
 
         LayoutShape? outline = null;
+
+        if (look.Control is { } control)
+        {
+            Controlled(into, part, control, width, height);
+            return (width, height);
+        }
 
         if (element.Is(Draw.Rect))
         {
@@ -258,7 +319,8 @@ public sealed partial class OdtBuilder
             return (width, height);
         }
 
-        if (outline is not null) into.Draw(new GeometryMark(outline, fill, stroke));
+        // A shape neither filled nor outlined draws nothing: a mark with neither is drawn in the ink of the text.
+        if (outline is not null && (fill is not null || stroke is not null)) into.Draw(new GeometryMark(outline, fill, stroke));
 
         // A shape's own words, set in the middle of it.
         var slices = new List<OdtSlice>();

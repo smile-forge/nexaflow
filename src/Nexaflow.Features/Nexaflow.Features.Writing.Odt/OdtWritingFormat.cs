@@ -26,7 +26,7 @@ public sealed class OdtWritingFormat : IWritingFormat
     public const string FormatId = "odt";
 
     /// <summary>A flat OpenDocument's extension: the whole document as one XML file.</summary>
-    public const string FlatExtension = ".fodt";
+    public const string FlatExtension = OdtFlat.Extension;
 
     public string Id => FormatId;
 
@@ -34,11 +34,20 @@ public sealed class OdtWritingFormat : IWritingFormat
 
     public IReadOnlyList<string> Extensions { get; } = [.. OdtPackage.Extensions, FlatExtension];
 
-    /// <summary>A package is saved as a package, a flat document as a flat document: the one is not the other's parts rearranged.</summary>
-    public IReadOnlyList<WritingFileType> SaveTypesFor(string path) =>
-        string.Equals(Path.GetExtension(path), FlatExtension, StringComparison.OrdinalIgnoreCase)
-            ? [new(Str.Get("Odt.Format.Flat"), FlatExtension)]
-            : [new(Str.Get("Odt.Format.Name"), ".odt"), new(Str.Get("Odt.Format.Template"), ".ott")];
+    /// <summary>The type it was opened as first, then the others it may be saved as: a package, a template, or one flat file.</summary>
+    public IReadOnlyList<WritingFileType> SaveTypesFor(string path)
+    {
+        WritingFileType package = new(Str.Get("Odt.Format.Name"), ".odt");
+        WritingFileType template = new(Str.Get("Odt.Format.Template"), ".ott");
+        WritingFileType flat = new(Str.Get("Odt.Format.Flat"), FlatExtension);
+
+        return Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            FlatExtension => [flat, package, template],
+            ".ott" => [template, package, flat],
+            _ => [package, template, flat],
+        };
+    }
 
     public string? WrittenIn(string path) => OdtParser.Language;
 
@@ -50,6 +59,9 @@ public sealed class OdtWritingFormat : IWritingFormat
 
     /// <summary>None: what a package shows is in it, and what a flat document shows is written into it.</summary>
     public IWritingAttachments? Attachments => null;
+
+    /// <summary>A package saved flat has its pictures written into it, and a flat document saved as a package has them written out beside its parts.</summary>
+    public IWritingRespelling? Respelling => OdtWritingRespelling.Instance;
 
     public WritingViews Views => WritingViews.Rendered;
 

@@ -174,12 +174,12 @@ public sealed partial class WritingViewModel
                                            string.IsNullOrEmpty(offered) ? null : offered) is not { } target) return;
 
         var folder = DocumentFolder;
-        IReadOnlyList<string> missing;
+        WritingSavedAs saved;
         try
         {
             IsBusy = true;
             Watching();
-            missing = await _session.WriteAsAsync(Source, target);
+            saved = await _session.WriteAsAsync(Source, target);
         }
         catch (Exception ex) when (Unwritable(ex))
         {
@@ -191,6 +191,14 @@ public sealed partial class WritingViewModel
             IsBusy = false;
         }
 
+        // A file that holds the document written another way: the page shows it as that file reads it from now on.
+        if (saved.Text is { } respelled)
+        {
+            var putBack = HoldPlace?.Invoke();
+            Document.Load(respelled);
+            putBack?.Invoke();
+        }
+
         FolderMoved(folder);
         OnPropertyChanged(nameof(FilePath));
         OnPropertyChanged(nameof(FileName));
@@ -199,7 +207,7 @@ public sealed partial class WritingViewModel
         Saved();
         _reading = WatchAsync();
         Moved?.Invoke(target);
-        NotFound(missing);
+        NotFound(saved.Missing);
     }
 
     private bool CanSaveAs => !IsBusy;

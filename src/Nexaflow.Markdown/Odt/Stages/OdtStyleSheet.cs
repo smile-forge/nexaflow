@@ -323,13 +323,13 @@ internal sealed class OdtStyleSheet
         return null;
     }
 
-    private string? BackgroundPicture(string family, string? name, OdtPart part)
+    private OdtBackdrop? BackgroundPicture(string family, string? name, OdtPart part)
     {
         var seen = new HashSet<OdtElementNode>();
 
         for (var style = Named(family, name, part); style is not null && seen.Add(style); style = Named(family, style[Style.ParentStyleName], part))
             foreach (var properties in style.Elements)
-                if (properties.Element(Style.BackgroundImage)?[Xlink.Href] is { Length: > 0 } href) return href;
+                if (OdtBackdrop.Of(properties.Element(Style.BackgroundImage)) is { } backdrop) return backdrop;
 
         return null;
     }
@@ -539,6 +539,9 @@ internal sealed record OdtPageLook
     /// <summary>The most of a page footnotes take, or null for as much as they need.</summary>
     public double? FootnotesAtMost { get; init; }
 
+    /// <summary>Whether its background covers the whole sheet, margins and all, rather than what stands inside its margins.</summary>
+    public bool BackgroundFull { get; init; }
+
     /// <summary>Whether a left-hand page has its margins the other way round — a layout for pages bound as a book, mirrored.</summary>
     public bool Mirrored { get; init; }
 
@@ -570,7 +573,8 @@ internal sealed record OdtPageLook
         {
             Width = said.Points(Fo.PageWidth) is > 0 and var width ? width : Usual.Width,
             Height = said.Points(Fo.PageHeight) is > 0 and var height ? height : Usual.Height,
-            Box = OdtBoxLook.From(said, properties?.Element(Style.BackgroundImage)?[Xlink.Href]),
+            Box = OdtBoxLook.From(said, OdtBackdrop.Of(properties?.Element(Style.BackgroundImage))),
+            BackgroundFull = said[Draw.BackgroundSize] == "full",
             Columns = OdtStyleSheet.Columned(properties?.Element(Style.Columns)),
             Header = Region(layout.Element(Style.HeaderStyle), header: true),
             Footer = Region(layout.Element(Style.FooterStyle), header: false),
@@ -598,7 +602,11 @@ internal sealed record OdtPageLook
 /// <summary>
 /// How a header or a footer is set: exactly how tall, or at least how tall, with the room between it and the page's body, and its own box.
 /// </summary>
-internal sealed record OdtRegionLook(double? Height, double MinHeight, double Spacing, OdtBoxLook Box);
+internal sealed record OdtRegionLook(double? Height, double MinHeight, double Spacing, OdtBoxLook Box)
+{
+    /// <summary>A header or footer its page's layout says nothing of: as tall as it is written, against the body, with no box.</summary>
+    public static OdtRegionLook Bare { get; } = new(null, 0, 0, OdtBoxLook.None);
+}
 
 /// <summary>The line over a page's footnotes: how thick, its colour, how much of the page's width, where along, and the room above and below.</summary>
 internal sealed record OdtFootnoteRule(double Width, uint Colour, double Share, string Adjustment, double Before, double After);

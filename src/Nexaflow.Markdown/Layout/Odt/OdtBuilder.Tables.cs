@@ -172,7 +172,7 @@ public sealed partial class OdtBuilder
 
         var local = new LayoutRect(0, 0, across, down);
         if (box.Background is { } wash) into.Draw(new WashMark(local, Ink(wash)));
-        if (box.BackgroundPicture is { } named && Document.Pictures.TryGetValue(named, out var picture)) into.Draw(new PictureMark(picture, local));
+        Backdropped(into, box.Backdrop, local);
         Bordered(into, box, local);
 
         var content = cell.Height - (box.Down * k);

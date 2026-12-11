@@ -45,6 +45,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtGeometry.cs",
           "class": "OdtGeometry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtFormControls.cs",
+          "class": "OdtFormControls"
         }
       ],
       "concerns": {
@@ -53,6 +58,16 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtDrawingTests.cs",
             "class": "OdtDrawingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtShapesTests.cs",
+            "class": "OdtShapesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtPagesTests.cs",
+            "class": "OdtPagesTests"
           }
         ]
       }
@@ -101,6 +116,21 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtParagraphUnits.cs",
           "class": "OdtParagraphUnits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/OdtWritingRespelling.cs",
+          "class": "OdtWritingRespelling"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/OdtFlat.cs",
+          "class": "OdtFlat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Writing/IWritingRespelling.cs",
+          "class": "IWritingRespelling"
         }
       ],
       "concerns": {
@@ -109,6 +139,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtWritingFormatTests.cs",
             "class": "OdtWritingFormatTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtSaveAsTests.cs",
+            "class": "OdtSaveAsTests"
           }
         ],
         "docs": [

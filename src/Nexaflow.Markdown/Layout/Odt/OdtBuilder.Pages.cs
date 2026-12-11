@@ -313,6 +313,12 @@ public sealed partial class OdtBuilder
 
         private bool AtTop => _inColumn.Count == 0;
 
+        /// <summary>
+        /// Whether what comes next opens the column: nothing stands in it yet, or nothing but a table's rows repeated over it — a row too tall for a
+        /// page under its table's headings goes there all the same, as it would at the top, rather than onwards under them for ever.
+        /// </summary>
+        private bool Opening => _inColumn.TrueForAll(at => _page.Placed[at].Slice.Repeated);
+
         private double Room => _page.BodyBottom - _page.NotesHeight - NoteRule;
 
         private double NoteRule => _page.Notes.Count == 0 ? 0 : (_page.Look.Rule.Before + _page.Look.Rule.Width + _page.Look.Rule.After) * builder.K;
@@ -332,7 +338,7 @@ public sealed partial class OdtBuilder
             var notes = slice.Notes?.Sum(note => note.Height) ?? 0;
             var rule = notes > 0 && _page.Notes.Count == 0 ? (_page.Look.Rule.Before + _page.Look.Rule.Width + _page.Look.Rule.After) * builder.K : 0;
 
-            if (!AtTop && _y + before + slice.Height > Room - notes - rule)
+            if (!Opening && _y + before + slice.Height > Room - notes - rule)
             {
                 // What it may not be parted from goes onwards with it, unless that is all this column holds.
                 var start = _inColumn.Count;
@@ -462,8 +468,10 @@ public sealed partial class OdtBuilder
         var key = (master, header, page.First, page.Left);
         if (_regionHeights.TryGetValue(key, out var known)) return known;
 
-        var region = header ? page.Look.Header : page.Look.Footer;
-        if (region is null || RegionPart(master, page, header) is not { } part) return _regionHeights[key] = 0;
+        if (RegionPart(master, page, header) is not { } part) return _regionHeights[key] = 0;
+
+        // A master page's header is shown whether or not its page's layout says how it is set.
+        var region = (header ? page.Look.Header : page.Look.Footer) ?? OdtRegionLook.Bare;
 
         _fields = (page.Number, Math.Max(page.Number, 1));
         var width = RegionWidth(page, region);
@@ -643,8 +651,10 @@ public sealed partial class OdtBuilder
         var inner = new LayoutRect(box.MarginLeft * K, box.MarginTop * K, (page.Look.Width - box.MarginLeft - box.MarginRight) * K,
                                    (page.Look.Height - box.MarginTop - box.MarginBottom) * K);
 
-        if (box.Background is { } wash) into.Draw(new WashMark(box.MarginLeft == 0 && box.MarginTop == 0 ? paper : inner, Ink(wash)));
-        if (box.BackgroundPicture is { } named && Document.Pictures.TryGetValue(named, out var picture)) into.Draw(new PictureMark(picture, inner));
+        // A page's background covers what stands inside its margins, or the whole sheet where its layout says so.
+        var behind = page.Look.BackgroundFull || (box.MarginLeft == 0 && box.MarginTop == 0) ? paper : inner;
+        if (box.Background is { } wash) into.Draw(new WashMark(behind, Ink(wash)));
+        Backdropped(into, box.Backdrop, behind);
 
         Bordered(into, box, inner);
     }
@@ -687,8 +697,9 @@ public sealed partial class OdtBuilder
     {
         if (page.Master is not { } master) return;
 
-        var region = header ? page.Look.Header : page.Look.Footer;
-        if (region is null || RegionPart(master, page, header) is not { } part) return;
+        if (RegionPart(master, page, header) is not { } part) return;
+
+        var region = (header ? page.Look.Header : page.Look.Footer) ?? OdtRegionLook.Bare;
 
         _fields = (page.Number, count);
         var width = RegionWidth(page, region);

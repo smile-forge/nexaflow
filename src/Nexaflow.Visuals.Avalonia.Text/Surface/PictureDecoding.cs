@@ -14,6 +14,9 @@ internal static class PictureDecoding
 {
     public static Bitmap? Decode(byte[] bytes)
     {
+        // A metafile no decoder reads is played, as one written into a document's own source is.
+        if (EmbeddedPictures.Metafile(bytes) is { } played) return played;
+
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);

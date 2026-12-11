@@ -20,7 +20,7 @@ internal sealed class ResolveStyles : IAstStage
         if (tree is not BlockNode root) return tree;
 
         var sheet = OdtStyleSheet.Of(root.Children.OfType<OdtElementNode>());
-        var walk = new Walk(sheet);
+        var walk = new Walk(sheet, OdtFormControls.Of(root));
         var parts = new ContentNode[root.Children.Count];
 
         for (var at = 0; at < parts.Length; at++)
@@ -33,7 +33,7 @@ internal sealed class ResolveStyles : IAstStage
     }
 
     /// <summary>One walk of the document with its style sheet.</summary>
-    private sealed class Walk(OdtStyleSheet sheet)
+    private sealed class Walk(OdtStyleSheet sheet, IReadOnlyDictionary<string, OdtElementNode> controls)
     {
         /// <summary>A part's root: its master pages' headers and footers, and its text, each read as blocks.</summary>
         public OdtElementNode Part(OdtElementNode document, OdtPart part) => Held(document, part, OdtProperties.None, inline: false);
@@ -103,6 +103,10 @@ internal sealed class ResolveStyles : IAstStage
                 // What a frame or a shape holds — a text box's paragraphs, a shape's own words — is read as blocks of its own.
                 var frame = sheet.Frame(element, part);
                 var words = element[Draw.TextStyleName] is { } textStyle ? sheet.Properties("paragraph", textStyle, part, Style.TextProperties) : OdtProperties.None;
+
+                // A form's control shown on the page: what it shows, read from the forms that declare it.
+                if (name == Draw.Control && element[Draw.Control] is { } id && controls.TryGetValue(id, out var control))
+                    frame = frame with { Control = OdtFormControls.Read(control, sheet.Run(words)) };
 
                 return Held(element, part, words, inline: false).Working(frame);
             }

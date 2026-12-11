@@ -1157,7 +1157,16 @@ cite at its foot — and marks each page a sheet of its own for paper. The docum
 stops short (`OdtParser.Windowed`), so its pages follow one another and the engine still asks for only what the reader reaches: a
 slice's tree is set only when a page it lands on is, the pages the reader does not reach stand as their paper, and what was set is
 said as the stretches of source those pages were drawn from (`Laid.Reached`). A page number written in the text says the page it
-lands on, since it is set as that page is laid. Its paragraphs are
+lands on, since it is set as that page is laid.
+
+**Frames and shapes are the builder's too.** A frame holding the same thing several ways — an object, then a picture standing for
+it — is drawn as the first it can be. A shape's `draw:transform` is drawn through its matrix, each operation in the order written
+(an office suite turns a shape about its corner, then moves it), ODF's counter-clockwise radians the page's clockwise degrees. A
+shape neither filled nor outlined draws no mark, since a geometry mark with neither is drawn in the text's ink. A picture behind a
+box (`style:background-image`) is tiled at its own size, stretched, or set once where its position says, clipped to the box — a
+page's to what stands inside its margins unless its layout says `draw:background-size="full"`. A form's control is a shape too
+(`draw:control`): `ResolveStyles` finds the control it names among the document's `office:forms` and hangs what it shows on the
+shape's look (`OdtControl` — a field's words, a box ticked, a radio chosen, a list's choices), and the builder draws it filled in. Its paragraphs are
 set by its own line setter, since ODF's paragraph model is its own: mixed runs, alignment and justification, tab stops of every
 kind with their leaders, line heights, borders, drop capitals and frames the lines run round. What it draws is read as its words
 (`IDrawnWords`), never its XML, so it is searched and copied as a reader reads it. An edit (`OdtEdits`) writes words where they are

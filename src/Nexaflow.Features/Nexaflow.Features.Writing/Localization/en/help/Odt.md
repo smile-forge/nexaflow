@@ -21,7 +21,10 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
 - Lists with their own bullets and numbers — `a)`, `iv.`, `2.3.` — each level indented as its list style says.
 - Tables with their column widths, borders and backgrounds, cells merged across or down, and heading rows repeated on every page the table runs onto.
 - Sections set in columns, and pages set in columns.
-- Pictures in frames, text boxes and drawn shapes, in the line or anchored beside the text with the text running round them.
+- Pictures in frames, text boxes and drawn shapes, in the line or anchored beside the text with the text running round them —
+  shapes turned and placed as the document turns them, and Windows metafile pictures (`.wmf`, `.emf`) drawn too.
+- A picture behind a page, a paragraph, a cell or a frame, tiled, stretched or set once as its style says.
+- A form's controls — fields, check boxes, radio buttons, lists and buttons — drawn filled in as the form was saved.
 - Footnotes at the foot of the page that cites them, and endnotes after the end of the text.
 - Comments beside the page, level with the words they are about, with who wrote them and when.
 - Tracked changes: what was put in underlined in blue, what was taken out struck through in red.
@@ -37,6 +40,8 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
 - Everything you don't touch stays exactly as the file had it: its styles, settings, pictures and anything else are saved unchanged.
 - A table's cells are written in one at a time: a change that would run from one cell into another is not made.
 - **Save** packs the document again as an OpenDocument, so LibreOffice, OpenOffice and Word open it as you left it.
+- **Save as** writes it as any of the three: a document, a template, or one flat `.fodt` file. Saved flat, its pictures
+  are written into the file; saved from a flat file as a document or template, they are packed with it again.
 
 ## Searching
 - Search from [the AI bar](locate:AiInputBox) with `?`. The matches light up on the page and their places show in the strip beside it.

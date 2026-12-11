@@ -687,4 +687,53 @@ internal static class OdtGeometry
             while (_at < written.Length && char.IsWhiteSpace(written[_at])) _at++;
         }
     }
+
+    /// <summary>
+    /// A shape's <c>draw:transform</c> as the matrix it is drawn through, its lengths in points times <paramref name="k"/> — each operation taken
+    /// in the order it is written, as an office suite writes them: turned about the shape's own corner, then moved to where it stands. ODF turns
+    /// counter-clockwise in radians; the page's turn is clockwise, in degrees. Null for none, or for one that says nothing it can read.
+    /// </summary>
+    public static LayoutMatrix? Transform(string? written, double k)
+    {
+        if (string.IsNullOrWhiteSpace(written)) return null;
+
+        var matrix = LayoutMatrix.Identity;
+        var any = false;
+        var at = 0;
+
+        while (at < written.Length)
+        {
+            var open = written.IndexOf('(', at);
+            var close = open < 0 ? -1 : written.IndexOf(')', open);
+            if (close < 0) break;
+
+            var name = written[at..open].Trim();
+            var values = written[(open + 1)..close].Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+            at = close + 1;
+
+            double Length(int index) => index < values.Length ? (OdtMeasure.Points(values[index]) ?? Plain(values[index])) * k : 0;
+            double Number(int index) => index < values.Length ? Plain(values[index]) : 0;
+
+            LayoutMatrix? step = name switch
+            {
+                "rotate" => LayoutMatrix.Rotation(-Number(0) * 180 / Math.PI),
+                "translate" => LayoutMatrix.Translation(Length(0), Length(1)),
+                "scale" => LayoutMatrix.Scaling(Number(0), values.Length > 1 ? Number(1) : Number(0)),
+                "skewX" => new LayoutMatrix(1, 0, Math.Tan(-Number(0)), 1, 0, 0),
+                "skewY" => new LayoutMatrix(1, Math.Tan(-Number(0)), 0, 1, 0, 0),
+                "matrix" when values.Length >= 6 => new LayoutMatrix(Number(0), Number(1), Number(2), Number(3), Length(4), Length(5)),
+                _ => null,
+            };
+
+            if (step is not { } each) continue;
+
+            matrix *= each;
+            any = true;
+        }
+
+        return any && !matrix.IsIdentity ? matrix : null;
+
+        static double Plain(string value) =>
+            double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : 0;
+    }
 }
