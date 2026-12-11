@@ -6,6 +6,7 @@ using Nexaflow.Markdown.Odt;
 using Nexaflow.Markdown.Odt.Stages;
 
 using static Nexaflow.Markdown.Odt.Stages.OdtNames;
+using Nexaflow.Markdown.Hyphenation;
 
 namespace Nexaflow.Markdown.Layout.Odt;
 
@@ -97,6 +98,9 @@ public sealed partial class OdtBuilder
         public double Top { get; set; }
 
         public bool Broken { get; set; }
+
+        /// <summary>The look of the hyphen it ends with, where it breaks a word hyphenated; null where it ends between words.</summary>
+        public OdtRunLook? Hyphen { get; set; }
 
         public double Width { get; set; }
     }
@@ -523,7 +527,28 @@ public sealed partial class OdtBuilder
                 inked *= run.Look.Widen;
                 advance = (advance * run.Look.Widen) + (spacing * (end - at));
 
-                if (x > 0 && x + inked > line.Room) Close();
+                // A word that does not fit breaks where it may — at a hyphen it holds, or a place its language's patterns hyphenate it — as far
+                // along as fits with the hyphen drawn after it; the rest goes on the next line.
+                // Where it cannot break on this line, it goes to the next, and breaks there if it is still too wide for a line of its own.
+                if (x + inked > line.Room)
+                {
+                    var split = Hyphenated(run, text, at, end, line.Room - x, measure, spacing, look.HyphenLadder, lines);
+                    if (split is null && x > 0)
+                    {
+                        Close();
+                        if (inked > line.Room) split = Hyphenated(run, text, at, end, line.Room, measure, spacing, look.HyphenLadder, lines);
+                    }
+
+                    if (split is { } broken)
+                    {
+                        line.Pieces.Add(new Piece(index, at, broken.Place, line.Start + x));
+                        x += (measure.Of(text, at, broken.Place - at).Advance * run.Look.Widen) + (spacing * (broken.Place - at)) + broken.Hyphen;
+                        line.Hyphen = broken.Hyphen > 0 ? run.Look : null;
+                        Close();
+                        at = broken.Place;
+                        continue;
+                    }
+                }
 
                 // A word wider than the whole line goes on a letter at a time.
                 if (x == 0 && inked > line.Room && end - at > 1)
@@ -565,6 +590,70 @@ public sealed partial class OdtBuilder
             x = 0;
         }
     }
+
+    /// <summary>
+    /// Where the word <paramref name="text"/> holds from <paramref name="at"/> to <paramref name="end"/> breaks to fit <paramref name="room"/>, and
+    /// how wide the hyphen drawn after the break is — or null where it cannot. It breaks after a hyphen written in it, at a soft hyphen, or where
+    /// its language's patterns hyphenate it when its look says it may be — each as far along as fits — but not once the lines before it, as many
+    /// as the paragraph's ladder allows, all ended hyphenated, nor for a word in capitals or shorter than the document hyphenates where it says so.
+    /// </summary>
+    private (int Place, double Hyphen)? Hyphenated(Run run, string text, int at, int end, double room, WordMeasure measure, double spacing, int? ladder, List<Line> lines)
+    {
+        const char Soft = '­';
+
+        // The word itself: past what leads it, short of the spaces and marks after it.
+        var first = at;
+        while (first < end && !char.IsLetterOrDigit(text[first])) first++;
+        var last = end;
+        while (last > first && !char.IsLetterOrDigit(text[last - 1])) last--;
+        if (last - first < 2) return null;
+
+        if (ladder is { } most && lines.Count >= most && lines.Skip(lines.Count - most).All(each => each.Hyphen is not null)) return null;
+
+        var hyphen = measure.Of("-", 0, 1).Width * run.Look.Widen;
+        var places = new List<(int Place, double Hyphen)>();
+
+        for (var letter = first + 1; letter < last; letter++)
+        {
+            if (text[letter - 1] == Soft) places.Add((letter, hyphen));
+            else if (text[letter - 1] is '-' or '‐') places.Add((letter, 0));
+        }
+
+        var word = text.AsSpan(first, last - first);
+        if (run.Look.Hyphenates && !word.Contains(Soft) && !word.ContainsAny('-', '‐')
+            && (run.Look.HyphenShortest is not { } shortest || word.Length >= shortest)
+            && !(run.Look.HyphenNoCaps && !word.ContainsAnyExcept(Capitals))
+            && Hyphenator.For(run.Look.Language, run.Look.Country) is { } hyphenator)
+        {
+            foreach (var place in hyphenator.Points(word, run.Look.HyphenLeft, run.Look.HyphenRight)) places.Add((first + place, hyphen));
+        }
+
+        // The furthest along that fits with its hyphen, found by halving: a word only grows wider along it, so a few measures find it, however
+        // many places it may break.
+        places.Sort(static (a, b) => a.Place.CompareTo(b.Place));
+        var (low, high, found) = (0, places.Count - 1, -1);
+
+        while (low <= high)
+        {
+            var middle = (low + high) >>> 1;
+            var (place, drawn) = places[middle];
+
+            if ((measure.Of(text, at, place - at).Width * run.Look.Widen) + (spacing * (place - at)) + drawn <= room)
+            {
+                found = middle;
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return found < 0 ? null : places[found];
+    }
+
+    /// <summary>The letters that make a word written in capitals alone.</summary>
+    private static readonly System.Buffers.SearchValues<char> Capitals = System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞŒŸ'’");
 
     /// <summary>
     /// Where a line starting <paramref name="top"/> down the paragraph may stand among the frames anchored in it: how far in it starts, how much

@@ -1176,6 +1176,14 @@ shape's gradient (`draw:gradient`, named from `office:styles`) is laid as the me
 colour along the middle — and its shadow is its outline moved and drawn first. Words turned in their line (`style:text-rotation-angle`,
 ninety or two hundred and seventy degrees) are set as a box of their own as long as they are, the line grown to hold it.
 
+**Hyphenation is the document engine's, for any language that sets lines.** `Nexaflow.Markdown/Hyphenation` holds Liang's patterns
+for each language carried (tex-hyphen's, embedded; `HyphenationLanguages` maps a language and country to them) and the words its writers
+hyphenate by hand, read into a flat tree of letters the first time a word in that language asks: `Hyphenator.For(language, country)`
+answers where a word may break. The ODT builder asks it when a word will not fit its line and the run says `fo:hyphenate` — after a hard
+hyphen or a soft one first, whatever it says — keeping the fewest letters either side, the paragraph's ladder, and LibreOffice's
+no-capitals and shortest-word rules; the break furthest along that fits with its hyphen is found by halving, and the hyphen is drawn at
+the line's end, counted in its last word's width, written nowhere.
+
 **Values are written by their data styles.** A cell or a form's control holding a value apart from its words — `office:value-type`
 and its value, or a control's `form:current-value` — shows it as its data style writes it (`OdtDataStyles`: the `number:` number,
 currency, percentage, date, time and boolean styles, part by part). A cell shows its `office:string-value` in place of its

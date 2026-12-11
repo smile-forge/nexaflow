@@ -23,6 +23,25 @@ internal sealed record OdtRunLook
 
     public OdtLine Strike { get; init; }
 
+    /// <summary>Whether its words may be hyphenated at the end of a line.</summary>
+    public bool Hyphenates { get; init; }
+
+    /// <summary>The language its words are written in, and the country, as the document says — what they are hyphenated by.</summary>
+    public string? Language { get; init; }
+
+    public string? Country { get; init; }
+
+    /// <summary>The fewest letters a hyphenated word leaves before its break and after it, where the document says; the language's own where not.</summary>
+    public int? HyphenLeft { get; init; }
+
+    public int? HyphenRight { get; init; }
+
+    /// <summary>Whether a word in capitals alone is left whole.</summary>
+    public bool HyphenNoCaps { get; init; }
+
+    /// <summary>The shortest word hyphenated, in letters, where the document says.</summary>
+    public int? HyphenShortest { get; init; }
+
     /// <summary>
     /// How far the words are turned in their line, counter-clockwise: nought, ninety or two hundred and seventy degrees — what a word processor
     /// turns words by, any other turn written set as the last of these, as Writer sets it.
@@ -86,6 +105,13 @@ internal sealed record OdtRunLook
             Overline = Line(said[Style.TextOverlineStyle], said[Style.TextOverlineType]),
             OverlineColour = said[Style.TextOverlineColor] is "font-color" ? null : said.Colour(Style.TextOverlineColor),
             Strike = Line(said[Style.TextLineThroughStyle], said[Style.TextLineThroughType]),
+            Hyphenates = said.True(Fo.Hyphenate),
+            Language = said[Fo.Language] is { } language && language is not ("zxx" or "none") ? language : null,
+            Country = said[Fo.Country] is { } country && country != "none" ? country : null,
+            HyphenLeft = said.Number(Fo.HyphenationRemainCharCount),
+            HyphenRight = said.Number(Fo.HyphenationPushCharCount),
+            HyphenNoCaps = said.True(Loext.HyphenationNoCaps),
+            HyphenShortest = said.Number(Loext.HyphenationWordCharCount),
             Turned = said[Style.TextRotationAngle] is { } angle && double.TryParse(angle.TrimEnd('d', 'e', 'g'), System.Globalization.NumberStyles.Float,
                                                                                     System.Globalization.CultureInfo.InvariantCulture, out var degrees)
                 ? ((((int)Math.Round(degrees) % 360) + 360) % 360) switch { 0 => 0, 90 => 90, _ => 270 }
@@ -367,6 +393,9 @@ internal sealed record OdtParagraphLook
 
     /// <summary>Whether its first line is indented by the size of its letters, the writer having said so rather than how far.</summary>
     public bool AutoFirstLine { get; init; }
+
+    /// <summary>The most lines in a row that end hyphenated, where the document limits them.</summary>
+    public int? HyphenLadder { get; init; }
 
     public OdtLineHeight LineHeight { get; init; } = OdtLineHeight.Single;
 

@@ -16,6 +16,9 @@ public sealed partial class OdtBuilder
     {
         public double X { get; set; }
 
+        /// <summary>The hyphen drawn after it where its line breaks a word hyphenated, already counted in its width.</summary>
+        public IShapedText? Hyphen { get; init; }
+
         /// <summary>How far down from the line's baseline it is set: up for a superscript.</summary>
         public double Drop { get; init; }
     }
@@ -164,8 +167,26 @@ public sealed partial class OdtBuilder
             groups.Add(SetGroup(run, start, end));
         }
 
+        // A line breaking a word hyphenated ends with its hyphen, as wide as the last of its words grows by.
+        if (line.Hyphen is { } ended && groups.Count > 0 && groups[^1] is { Glyphs: not null } before)
+        {
+            var hyphen = Hyphen(ended);
+            var wide = hyphen.Width * ended.Widen;
+            groups[^1] = before with { Width = before.Width + wide, Advance = before.Advance + wide, Hyphen = hyphen, X = before.X };
+        }
+
         return groups;
     }
+
+    /// <summary>The hyphen a line set in <paramref name="look"/> ends with when it breaks a word — shaped once for each look.</summary>
+    private IShapedText Hyphen(OdtRunLook look)
+    {
+        if (_hyphens.TryGetValue(look, out var known)) return known;
+
+        return _hyphens[look] = Medium.Shape("-", Face(look), Size(look), Inked(look, look.Wash));
+    }
+
+    private readonly Dictionary<OdtRunLook, IShapedText> _hyphens = [];
 
     /// <summary>A run's characters from <paramref name="start"/> to <paramref name="end"/>, set in its face.</summary>
     private Group SetGroup(Run run, int start, int end)
@@ -411,15 +432,24 @@ public sealed partial class OdtBuilder
         if (run.Link is null && run.Tip is null)
         {
             Lettered(into, glyphs, new LayoutPoint(group.X, top), group.Part, run.Maps, ink, run.Look.Widen);
-            return;
+        }
+        else
+        {
+            into.Open(OdtPieceKinds.Box, group.Part, new LayoutPoint(group.X, top));
+            if (run.Link is { } href) into.Links(href, href);
+            if (run.Tip is { } tip) into.Tip(tip);
+
+            Lettered(into, glyphs, default, group.Part, run.Maps, ink, run.Look.Widen);
+            into.Close();
         }
 
-        into.Open(OdtPieceKinds.Box, group.Part, new LayoutPoint(group.X, top));
-        if (run.Link is { } href) into.Links(href, href);
-        if (run.Tip is { } tip) into.Tip(tip);
-
-        Lettered(into, glyphs, default, group.Part, run.Maps, ink, run.Look.Widen);
-        into.Close();
+        // The hyphen a line breaking the word ends with, after its letters — drawn, not written: nothing in the document stands for it.
+        if (group.Hyphen is { } hyphen)
+        {
+            into.Open(OdtPieceKinds.Words, at: new LayoutPoint(group.X + (glyphs.Width * run.Look.Widen), top + glyphs.Baseline - hyphen.Baseline), stops: LayoutStops.None);
+            into.Draw(new TextMark(hyphen, default, ink));
+            into.Close();
+        }
     }
 
     /// <summary>

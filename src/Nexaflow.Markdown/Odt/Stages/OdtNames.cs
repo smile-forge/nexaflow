@@ -256,6 +256,12 @@ internal static class OdtNames
         public static readonly OdtName Width = new(FoSpace, "width");
         public static readonly OdtName Height = new(FoSpace, "height");
         public static readonly OdtName WrapOption = new(FoSpace, "wrap-option");
+
+        public static readonly OdtName Language = new(FoSpace, "language");
+        public static readonly OdtName Country = new(FoSpace, "country");
+        public static readonly OdtName HyphenationRemainCharCount = new(FoSpace, "hyphenation-remain-char-count");
+        public static readonly OdtName HyphenationPushCharCount = new(FoSpace, "hyphenation-push-char-count");
+        public static readonly OdtName HyphenationLadderCount = new(FoSpace, "hyphenation-ladder-count");
     }
 
     public static class Text
@@ -511,6 +517,9 @@ internal static class OdtNames
     public static class Loext
     {
         public static readonly OdtName ContourColor = new(LoextSpace, "contour-color");
+
+        public static readonly OdtName HyphenationNoCaps = new(LoextSpace, "hyphenation-no-caps");
+        public static readonly OdtName HyphenationWordCharCount = new(LoextSpace, "hyphenation-word-char-count");
     }
 
     /// <summary>

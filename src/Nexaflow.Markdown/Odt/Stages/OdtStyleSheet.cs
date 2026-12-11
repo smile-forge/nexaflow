@@ -299,6 +299,7 @@ internal sealed class OdtStyleSheet
             LastAlign = Aligned(said[Fo.TextAlignLast]),
             FirstLine = said.Points(Fo.TextIndent) ?? 0,
             AutoFirstLine = said.True(new OdtName(StyleSpace, "auto-text-indent")),
+            HyphenLadder = said.Number(Fo.HyphenationLadderCount) is > 0 and var ladder ? ladder : null,
             LineHeight = LineHeight(said),
             Box = OdtBoxLook.From(said, BackgroundPicture("paragraph", style, part)),
             Stops = Stops("paragraph", style, part),

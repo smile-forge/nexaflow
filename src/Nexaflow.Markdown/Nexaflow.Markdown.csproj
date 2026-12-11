@@ -69,6 +69,22 @@
   </ItemGroup>
 
   <!--
+    Hyphenation patterns (Liang's, as tex-hyphen publishes them for each language) and the words hyphenated by hand, from the
+    external/tex-hyphen submodule — read the first time a word in that language is hyphenated (Hyphenation/HyphenationLanguages.cs).
+    Another language is two lines here and a row in that table.
+  -->
+  <PropertyGroup>
+    <HyphenationPatterns>..\..\external\tex-hyphen\hyph-utf8\tex\generic\hyph-utf8\patterns\txt\</HyphenationPatterns>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-us.pat.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-us.pat" />
+    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-us.hyp.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-us.hyp" />
+    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-gb.pat.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-gb.pat" />
+    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-gb.hyp.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-gb.hyp" />
+    <EmbeddedResource Include="$(HyphenationPatterns)hyph-fr.pat.txt" LogicalName="Nexaflow.Markdown.Hyphenation.fr.pat" />
+  </ItemGroup>
+
+  <!--
     How TeX sets maths, from XAML-Math (MIT; see the app's ThirdPartyNotices): the metrics of every glyph of the maths faces and the
     glue between classes, read by the typesetter. The faces themselves are a renderer's to open — a medium is handed their file
     names — so they stay with the renderer that draws them. Manifest names pinned to what the readers ask for.

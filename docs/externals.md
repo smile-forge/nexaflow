@@ -120,6 +120,21 @@ with a `Root` in `tools/tree-sitter-grammars.props`, compiled by the same target
 | Do **NOT** reference | Nothing else in the repo is used. |
 | Notes | The vendor/product/class name database. A bump is recipe 6 — upstream commits a new `usb.ids` every few weeks — and needs no code change. linux-usb.org offers `usb.ids` under GPL-2.0-or-later or BSD-3-Clause; our fork's `LICENSE` quotes that and carries the BSD-3-Clause text Nexaflow ships it under, in place of the mirror's GPL-3.0 file ([ADR-001](adr/ADR-001-usb-raw-access.md)). |
 
+…and the second that carries no code, the hyphenation patterns:
+
+| | **tex-hyphen** |
+|---|---|
+| Submodule path | `external/tex-hyphen` |
+| `origin` (committed, our fork) | `https://github.com/smile-forge/tex-hyphen.git` |
+| `upstream` (original) | `https://github.com/hyphenation/tex-hyphen.git` |
+| **Upstream default branch** | **`master`** |
+| Tracked integration branch | `nexaflow` |
+| In-flight feature branches | *(none — `nexaflow` is `upstream/master`)* |
+| Nexaflow consumer project | `src/Nexaflow.Markdown/Nexaflow.Markdown.csproj` |
+| Wired project(s) | **None.** Each language's `hyph-utf8/tex/generic/hyph-utf8/patterns/txt/hyph-<lang>.pat.txt` (and `.hyp.txt`, its words hyphenated by hand) is an `EmbeddedResource` named `Nexaflow.Markdown.Hyphenation.<lang>.pat` / `.hyp`, read the first time a word in that language is hyphenated (`Hyphenation/HyphenationLanguages.cs`). |
+| Do **NOT** reference | Everything else — the TeX sources, the converters, the other languages' files until they are wanted. |
+| Notes | Liang's patterns, one file per language, each with its own licence in its `.tex` header: American English as its notice states, British English, French, German, Spanish MIT, Italian LPPL or MIT. Carried now: `en-us`, `en-gb`, `fr`; another language is two `EmbeddedResource` lines and a row in `HyphenationLanguages`. A bump is recipe 6 and needs no code change. |
+
 …and **PdfPig**, the PDF reader:
 
 | | **PdfPig** |
