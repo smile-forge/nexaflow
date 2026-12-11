@@ -125,7 +125,8 @@ public class CodeJourneyTests : UiJourneyTestBase
     {
         NavigateFileBrowserTo(TestSampleData.Path("code"));
 
-        var row = WaitForName(fileName, 8);
+        // The folder holds a sample of every extension the code page reads, more than one screen of rows, so the list is scrolled to it.
+        var row = FindInFileList(fileName, 10);
         Assert.IsNotNull(row, $"File '{fileName}' not found in the file list.");
         row!.DoubleClick();
         Wait.UntilInputIsProcessed();
