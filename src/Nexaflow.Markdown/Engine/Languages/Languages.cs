@@ -214,7 +214,7 @@ internal static class Shipped
             new DocxReadPackage(show.Memory),
             new DocxFormatting(show.Memory),
             new DocxDrawings(show.Inputs.Pictures, show.Memory),
-            Nexaflow.Markdown.Docx.Charts.DocxCharts.Instance,
+            new Nexaflow.Markdown.Docx.Charts.DocxCharts(show.Memory),
             new DocxFields(show.Memory),
             new DocxNotes(show.Memory),
             new DocxMath(show.Memory),

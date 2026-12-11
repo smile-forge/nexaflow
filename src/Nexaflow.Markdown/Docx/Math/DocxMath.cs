@@ -50,7 +50,7 @@ internal sealed class DocxMath(StageMemory? memory = null) : IAstStage
             var part = parts[at];
             if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) continue;
 
-            var walked = Walked(part, new Place(facts, settings, null, memory));
+            var walked = DocxKeeping.Part(memory, typeof(DocxMath), part, (facts, settings), () => Walked(part, new Place(facts, settings, null, memory)));
             if (ReferenceEquals(walked, part)) continue;
 
             made ??= [.. parts];

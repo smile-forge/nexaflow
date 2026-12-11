@@ -37,7 +37,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         // A text box's story is laid as any story is: what lays blocks is made after what it lays objects with, and asked for once it is.
         DocxBlockLaying? stories = null;
         var objects = new DocxObjects(types, this, (story, inPart, width) => stories!.Stacked(story, inPart, width, null));
-        var laying = stories = new DocxBlockLaying(types, objects);
+        var laying = stories = new DocxBlockLaying(types, objects, Memory, IsReadOnly);
 
         var head = -1;
         var tail = -1;

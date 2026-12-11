@@ -139,35 +139,42 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
 
         for (var at = 0; at < parts.Count; at++)
         {
-            var uses = new Dictionary<DocxRun, DocxFieldUse>(ReferenceEqualityComparer.Instance);
-            var recalled = new Dictionary<ContentNode, ContentNode>(ReferenceEqualityComparer.Instance);
-            var whole = new Dictionary<ContentNode, (int Before, int After)>(ReferenceEqualityComparer.Instance);
-            this.Read(parts[at], uses, recalled, whole);
-
-            if (uses.Count == 0 && recalled.All(pair => ReferenceEquals(pair.Key, pair.Value)))
-            {
-                // Nothing in the story is a field's: every block read whole is kept as itself.
-                foreach (var (block, (before, after)) in whole) memory?.Keep(typeof(DocxFields), block, new FieldsAs(before, after, block));
-                continue;
-            }
-
-            var read = AstRewrite.Each(parts[at],
-                node => node is DocxRun run && uses.TryGetValue(run, out var use) ? run.InField(use) : node,
-                (block, afresh) =>
-                {
-                    if (recalled.TryGetValue(block, out var kept)) return kept;
-
-                    var fields = afresh();
-                    if (whole.TryGetValue(block, out var counted)) memory?.Keep(typeof(DocxFields), block, new FieldsAs(counted.Before, counted.After, fields));
-                    return fields;
-                });
-            if (ReferenceEquals(read, parts[at])) continue;
+            var part = parts[at];
+            var read = DocxKeeping.Part(memory, typeof(DocxFields), part, null, () => this.Fielded(part));
+            if (ReferenceEquals(read, part)) continue;
 
             made ??= [.. parts];
             made[at] = read;
         }
 
         return made is null ? tree : document.With(made);
+    }
+
+    /// <summary>Every run of <paramref name="part"/> that is a field's carrying what it is to the field — the part itself where none is.</summary>
+    private ContentNode Fielded(ContentNode part)
+    {
+        var uses = new Dictionary<DocxRun, DocxFieldUse>(ReferenceEqualityComparer.Instance);
+        var recalled = new Dictionary<ContentNode, ContentNode>(ReferenceEqualityComparer.Instance);
+        var whole = new Dictionary<ContentNode, (int Before, int After)>(ReferenceEqualityComparer.Instance);
+        this.Read(part, uses, recalled, whole);
+
+        if (uses.Count == 0 && recalled.All(pair => ReferenceEquals(pair.Key, pair.Value)))
+        {
+            // Nothing in the story is a field's: every block read whole is kept as itself.
+            foreach (var (block, (before, after)) in whole) memory?.Keep(typeof(DocxFields), block, new FieldsAs(before, after, block));
+            return part;
+        }
+
+        return AstRewrite.Each(part,
+            node => node is DocxRun run && uses.TryGetValue(run, out var use) ? run.InField(use) : node,
+            (block, afresh) =>
+            {
+                if (recalled.TryGetValue(block, out var kept)) return kept;
+
+                var fields = afresh();
+                if (whole.TryGetValue(block, out var counted)) memory?.Keep(typeof(DocxFields), block, new FieldsAs(counted.Before, counted.After, fields));
+                return fields;
+            });
     }
 
     /// <summary>A block no field runs into or out of, with its runs' fields worked out, and how many fields stood before it and after it.</summary>

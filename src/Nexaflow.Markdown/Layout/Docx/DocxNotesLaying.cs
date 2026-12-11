@@ -63,9 +63,10 @@ internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlo
     {
         var blocks = new List<DocxFlowBlock>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var part in body.SelfAndDescendants())
+        // The marks are found among the nodes: only which notes, in what order, is asked — nothing of where any stands.
+        foreach (var node in body.Node.SelfAndDescendants())
         {
-            if (part.Node is not DocxNoteMark { Endnote: true, InNote: false } mark || !seen.Add(mark.Id)) continue;
+            if (node is not DocxNoteMark { Endnote: true, InNote: false } mark || !seen.Add(mark.Id)) continue;
 
             var (note, name) = Note("endnote", mark.Id);
             if (note is null) continue;

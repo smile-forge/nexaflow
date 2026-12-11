@@ -51,7 +51,7 @@ internal sealed class DocxChartDrawn : ContentNode, IDocxWorkedOut
 /// (<see cref="DocxChart"/>, held by <see cref="DocxChartSpace"/> in its root's place), its style and colours taken from the parts its own
 /// relationships lead to — and on every drawing of a chart, what that chart is drawn from (<see cref="DocxChartDrawn"/>).
 /// </summary>
-internal sealed class DocxCharts : IAstStage
+internal sealed class DocxCharts(StageMemory? memory = null) : IAstStage
 {
     public static DocxCharts Instance { get; } = new();
 
@@ -85,19 +85,27 @@ internal sealed class DocxCharts : IAstStage
 
         if (made is null) return tree;
 
-        // Every drawing of a chart carries what its chart is drawn from.
+        // Every drawing of a chart carries what its chart is drawn from — a part, or a block, holding none the same as it was, and one whose
+        // charts are drawn from what they were drawn from kept as it came to.
+        var drawnFrom = DocxKeptEntries.Of(charts.Select(pair => new KeyValuePair<string, object?>(pair.Key, pair.Value)));
         for (var at = 0; at < made.Length; at++)
         {
             if (made[at].Kind != DocxKinds.Part || DocxParts.Root(made[at]) is DocxChartSpace) continue;
 
-            made[at] = AstRewrite.Each(made[at], node =>
-                node is DocxDrawing { Graphic: DrawingChart chart } drawing && charts.TryGetValue(chart.Part, out var written) && !Carries(drawing)
-                    ? drawing.With([.. drawing.Children, new DocxChartDrawn(ContentNode.Branch(DocxKinds.Element, [ContentNode.Holding(DocxKinds.Element, Drawn, written)], Roles.Derived), written)])
-                    : node);
+            var part = made[at];
+            made[at] = DocxKeeping.Part(memory, typeof(DocxCharts), part, drawnFrom,
+                () => AstRewrite.Each(part, node => Carried(node, charts),
+                    (block, afresh) => DocxKeeping.Part(memory, typeof(DocxCharts), block, drawnFrom, afresh)));
         }
 
         return document.With(made);
     }
+
+    /// <summary><paramref name="node"/> carrying what its chart is drawn from, where it is a drawing of one of <paramref name="charts"/> carrying nothing yet.</summary>
+    private static ContentNode Carried(ContentNode node, Dictionary<string, DocxChartWritten> charts) =>
+        node is DocxDrawing { Graphic: DrawingChart chart } drawing && charts.TryGetValue(chart.Part, out var written) && !Carries(drawing)
+            ? drawing.With([.. drawing.Children, new DocxChartDrawn(ContentNode.Branch(DocxKinds.Element, [ContentNode.Holding(DocxKinds.Element, Drawn, written)], Roles.Derived), written)])
+            : node;
 
     private static bool Carries(DocxDrawing drawing)
     {

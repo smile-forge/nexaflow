@@ -72,11 +72,16 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
 
         if (drawn.Count == 0) return tree;
 
+        // What every note is drawn as: a part whose marks were drawn from the same is what it was.
+        var numbers = DocxKeptEntries.Of(drawn.Select(pair => new KeyValuePair<string, object?>($"{pair.Key.Item1}|{pair.Key.Item2}", pair.Value)));
+
         var parts = document.Children;
         ContentNode[]? made = null;
         for (var at = 0; at < parts.Count; at++)
         {
-            var marked = AstRewrite.Each(parts[at], node => Marked(node, drawn), (block, afresh) => this.KeptMarked(block, afresh, drawn));
+            var part = parts[at];
+            var marked = DocxKeeping.Part(memory, typeof(DocxNotes), part, numbers,
+                                          () => AstRewrite.Each(part, node => Marked(node, drawn), (block, afresh) => this.KeptMarked(block, afresh, drawn)));
             if (ReferenceEquals(marked, parts[at])) continue;
 
             made ??= [.. parts];

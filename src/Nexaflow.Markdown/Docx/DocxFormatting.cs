@@ -164,7 +164,9 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
             var part = parts[at];
             if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) continue;
 
-            var walked = Walked(part, new Place(facts, new DocxCounters(facts.Numbering), null, null, false, memory));
+            // A story counts its lists from its start, so a part worked over with the same facts comes to what it came to.
+            var walked = DocxKeeping.Part(memory, typeof(DocxFormatting), part, facts,
+                                          () => Walked(part, new Place(facts, new DocxCounters(facts.Numbering), null, null, false, memory)));
             if (ReferenceEquals(walked, part)) continue;
 
             made ??= [.. parts];

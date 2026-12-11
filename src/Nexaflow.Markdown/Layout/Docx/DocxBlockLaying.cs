@@ -1,5 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
+using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
@@ -8,7 +10,7 @@ namespace Nexaflow.Markdown.Layout.Docx;
 /// each mounted where it stands in the paragraph; a table's rows, each mounted where it stands in the table, its cells' borders, shading and
 /// lines inside it. Where a page puts each line or row is the paging's (<see cref="DocxPaging"/>); this lays what goes where.
 /// </summary>
-internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects objects)
+internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects objects, StageMemory? memory = null, bool readOnly = false)
 {
     private readonly DocxLineSetter _lines = new(types);
 
@@ -27,7 +29,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     /// </summary>
     public (LayoutTree Tree, double Height)? Lay(ContentPart block, string inPart, double width, DocxPlace? place = null)
     {
-        if (place is null) return Laid(block, inPart, width, null);
+        if (place is null) return this.Kept(block, inPart, width, null);
 
         if (!_dynamic.TryGetValue(block, out var dynamic))
             _dynamic[block] = dynamic = block.Node.SelfAndDescendants().Any(node => node is DocxRun { Field.Field.Dynamic: true });
@@ -36,7 +38,40 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         var key = (block, width, placed);
         if (_placed.TryGetValue(key, out var known)) return known;
 
-        return _placed[key] = Laid(block, inPart, width, placed);
+        return _placed[key] = this.Kept(block, inPart, width, placed);
+    }
+
+    /// <summary>
+    /// <paramref name="block"/> laid <paramref name="width"/> wide at <paramref name="place"/> — kept from one laying to the next by the block
+    /// itself, where the document keeps its builder's work (<see cref="StageMemory"/>), and set down again for where it now stands: a block
+    /// read as it was is the same object, everything worked out about it with it, so what it was laid as is what it lays as.
+    /// </summary>
+    private (LayoutTree Tree, double Height)? Kept(ContentPart block, string inPart, double width, DocxPlace? place)
+    {
+        if (memory is null) return Laid(block, inPart, width, place);
+
+        var layings = memory.Recalled<BlockLayings>(typeof(DocxBlockLaying), block.Node);
+        if (layings is not null && layings.Laid.TryGetValue((width, place), out var last) && last.IsReadOnly == readOnly && last.At(block) is { } moved)
+        {
+            var tree = last.Tree.Parted(moved.Parts, moved.Mounts);
+            layings.Laid[(width, place)] = last with { Part = block, Tree = tree };
+            return (tree, last.Height);
+        }
+
+        var laid = Laid(block, inPart, width, place);
+        if (laid is { } made)
+        {
+            if (layings is null) memory.Keep(typeof(DocxBlockLaying), block.Node, layings = new BlockLayings());
+            layings.Laid[(width, place)] = new KeptLaying(block, made.Tree, made.Height, width, [], width, readOnly);
+        }
+
+        return laid;
+    }
+
+    /// <summary>What a block was laid as, at each width and place it was laid at.</summary>
+    private sealed class BlockLayings
+    {
+        public Dictionary<(double Width, DocxPlace? Place), KeptLaying> Laid { get; } = [];
     }
 
     /// <summary>What was laid standing somewhere on a page, by where — for a block showing something worked out there — and which blocks do.</summary>

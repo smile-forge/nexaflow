@@ -158,10 +158,14 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
             if (DocxParts.NameOf(parts[at]) is not { } name) continue;
 
             var relationships = document.Facts.RelationshipsOf(name);
-            var read = AstRewrite.Each(parts[at], node => node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing and not DocxDrawing
-                ? Drawn(drawing, relationships)
-                : node,
-                (block, afresh) => this.Kept(block, afresh, relationships));
+            var part = parts[at];
+            var unfound = _unfound;
+            var read = DocxKeeping.Part(memory, typeof(DocxDrawings), part, (relationships, pictures),
+                () => AstRewrite.Each(part, node => node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing and not DocxDrawing
+                    ? Drawn(drawing, relationships)
+                    : node,
+                    (block, afresh) => this.Kept(block, afresh, relationships)),
+                keeps: () => _unfound == unfound);
 
             if (ReferenceEquals(read, parts[at])) continue;
 
