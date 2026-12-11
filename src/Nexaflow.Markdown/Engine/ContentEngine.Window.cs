@@ -819,6 +819,9 @@ public sealed partial class ContentEngine
         /// <summary>What the background has worked the units read over into, by the tree each was read into, waiting to be taken in.</summary>
         public ConcurrentQueue<(ContentNode Tree, UnitFacts Facts)> Worked { get; private set; } = new();
 
+        /// <summary>What the stages of this reading keep of their own work from one reading of it to the next.</summary>
+        public StageMemory Memory { get; } = new();
+
         /// <summary>What stops the background reading, once one has started.</summary>
         public CancellationTokenSource? Reading { get; set; }
 

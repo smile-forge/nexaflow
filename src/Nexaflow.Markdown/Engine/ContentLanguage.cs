@@ -221,6 +221,12 @@ public sealed record ContentShowing(string Named, LayoutStyle Style, bool Writin
     /// </summary>
     public bool WrapsLines { get; init; }
 
+    /// <summary>
+    /// What the stages of the document the content is in keep of their own work from one reading to the next (<see cref="StageMemory"/>) —
+    /// null where nothing keeps it, as for a document worked over in the background with nothing a host said.
+    /// </summary>
+    public StageMemory? Memory { get; init; }
+
     /// <summary><see cref="Shown"/> counted in this content's own source, or null where it is not inside it.</summary>
     public RawZone? Own(int length) =>
         Shown is { } zone && zone.Start >= At && zone.End <= At + length ? zone with { Start = zone.Start - At, End = zone.End - At } : null;
