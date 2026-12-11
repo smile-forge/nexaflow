@@ -690,9 +690,15 @@ public sealed partial class ContentEngine
     /// is the engine's to work out. Words as the reader means them are put into the language's own syntax before any is written.
     /// </para>
     /// </summary>
-    internal bool Used(LayoutPoint at, Func<ContentEdit, ContentChange?> made)
+    internal bool Used(LayoutPoint at, Func<ContentEdit, ContentChange?> made) => Used(_laid.Root.PieceAt(at), made);
+
+    /// <summary>A control used where the caret stands, as a key is: what a toolbar beside the content does with what it offers.</summary>
+    internal bool UsedAtCaret(Func<ContentEdit, ContentChange?> made) => Used(default(LayoutPiece), made);
+
+    /// <summary>A control used from <paramref name="from"/> — or, where that is no piece, from the piece the caret stands against.</summary>
+    private bool Used(LayoutPiece from, Func<ContentEdit, ContentChange?> made)
     {
-        var edit = Walked(EditKind.Choosing, string.Empty, Landing, _laid.Root.PieceAt(at));
+        var edit = Walked(EditKind.Choosing, string.Empty, Landing, from);
 
         // A control's callback is the language's code, run on a click. One that falls over costs the reader that control, not the window.
         ContentChange? said;

@@ -84,7 +84,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         if (Cleared(root, move.Carried, out var words) is not { } taken || words.Length == 0) return ContentChange.Stay(state);
         if (Inserted(root, to, words) is not { } written) return ContentChange.Stay(state);
 
-        var writes = taken.Concat(written.Writes).OrderBy(write => write.Start).ToList();
+        var writes = taken.Concat(written.Writes).OrderBy(write => write.Start).ThenBy(write => write.Length).ToList();
         if (Overlapping(writes)) return ContentChange.Stay(state);
 
         var change = new ContentChange(writes, 0);
@@ -117,7 +117,8 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         if (Inserted(root, at, words) is not { } written) return ContentChange.Stay(state);
 
         // What is taken where the words go is part of the same write, so the two never overlap.
-        var writes = taken.Where(write => write.End <= at || write.Start >= at).Concat(written.Writes).OrderBy(write => write.Start).ToList();
+        var writes = taken.Where(write => write.End <= at || write.Start >= at).Concat(written.Writes)
+                          .OrderBy(write => write.Start).ThenBy(write => write.Length).ToList();
         if (Overlapping(writes)) return ContentChange.Stay(state);
 
         var change = new ContentChange(writes, 0);
@@ -197,7 +198,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         writes.Add(new ContentWrite(at, 0, spelled.ToString()));
 
         // Words written at the edge of a run's words, or with a space at their edge, keep their spaces only where the words say so.
-        if (place == Where.InWords && chain.Count > 0 && Unpreserved(chain[0]) is { } tag)
+        if (place == Where.InWords && chain.Count > 0 && words.Any(char.IsWhiteSpace) && Unpreserved(chain[0]) is { } tag)
             writes.Add(new ContentWrite(tag.Start, tag.Length, Preserving(tag.Node.Text)));
 
         return new Insertion([.. writes.OrderBy(write => write.Start)], caretAfter);
@@ -550,7 +551,8 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
 
         if (writes.Count == 0) return null;
 
-        var ordered = writes.OrderBy(write => write.Start).ToList();
+        // A run's words cut at both ends are told to keep their spaces once.
+        var ordered = writes.DistinctBy(write => (write.Start, write.Length, write.Text)).OrderBy(write => write.Start).ToList();
         if (Overlapping(ordered)) return null;
 
         var change = new ContentChange(ordered, 0);

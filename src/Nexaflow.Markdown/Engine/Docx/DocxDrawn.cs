@@ -121,9 +121,16 @@ internal static class DocxDrawn
     /// <summary>What <paramref name="paragraph"/> draws, piece by piece, its end last.</summary>
     public static IEnumerable<DocxPiece> Pieces(ContentPart paragraph)
     {
+        var pieces = Content(paragraph);
+        pieces.Add(Ending(paragraph));
+        return pieces;
+    }
+
+    /// <summary>What <paramref name="paragraph"/> draws, piece by piece, without its end.</summary>
+    private static List<DocxPiece> Content(ContentPart paragraph)
+    {
         var pieces = new List<DocxPiece>();
         Gather(paragraph, paragraph, null, pieces);
-        pieces.Add(Ending(paragraph));
         return pieces;
     }
 
@@ -258,7 +265,7 @@ internal static class DocxDrawn
     }
 
     /// <summary>Whether <paramref name="paragraph"/> holds nothing drawn.</summary>
-    public static bool Empty(ContentPart paragraph) => !Pieces(paragraph).Any(piece => piece.Kind is not (DocxPieceKind.End or DocxPieceKind.Stop));
+    public static bool Empty(ContentPart paragraph) => Content(paragraph).Count == 0;
 
     /// <summary>The paragraph before <paramref name="paragraph"/> in its story, where the block before it is one — null where it is not.</summary>
     public static ContentPart? Previous(ContentPart paragraph)
