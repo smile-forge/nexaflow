@@ -57,7 +57,7 @@ internal sealed class DocxWorkedOut(IReadOnlyList<object?> facts) : IEquatable<D
 /// lays again one by one — with what stands before and after them gathered round them (<see cref="DocxBodyHead"/>,
 /// <see cref="DocxBodyTail"/>), and on each block everything worked out about it (<see cref="DocxWorkedOut"/>).
 /// </summary>
-internal sealed class DocxBlocks : IAstStage
+internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
 {
     public static DocxBlocks Instance { get; } = new();
 
@@ -74,7 +74,7 @@ internal sealed class DocxBlocks : IAstStage
         for (var at = 0; at < parts.Count; at++)
         {
             if (DocxParts.NameOf(parts[at]) is not { } name || !string.Equals(name, document.Facts.Main, StringComparison.OrdinalIgnoreCase)) continue;
-            if (Spread(parts[at], name) is not { } spread) return tree;
+            if (Spread(parts[at], name, memory) is not { } spread) return tree;
 
             return document.With([.. parts.Take(at), .. spread, .. parts.Skip(at + 1)]);
         }
@@ -83,7 +83,7 @@ internal sealed class DocxBlocks : IAstStage
     }
 
     /// <summary>The main part as its head, its body's blocks and its tail — or null where it holds no body to spread.</summary>
-    private static List<ContentNode>? Spread(ContentNode part, string name)
+    private static List<ContentNode>? Spread(ContentNode part, string name, StageMemory? memory)
     {
         var children = part.Children;
         var documentAt = -1;
@@ -143,7 +143,7 @@ internal sealed class DocxBlocks : IAstStage
         for (var at = firstBlock; at < tailFrom; at++)
         {
             var block = blocks[at];
-            spread.Add(block is DocxElement && !block.IsDerived ? Worked(block) : block);
+            spread.Add(block is DocxElement && !block.IsDerived ? Worked(block, memory) : block);
         }
 
         var section = sectionAt >= 0 ? ((DocxSectionElement)blocks[sectionAt]).Section : DocxSection.Usual;
@@ -158,7 +158,18 @@ internal sealed class DocxBlocks : IAstStage
         ContentNode.Branch(DocxKinds.Element, pieces, Roles.Trivia, offset);
 
     /// <summary><paramref name="block"/> with everything worked out about it hung on it.</summary>
-    private static ContentNode Worked(ContentNode block)
+    private static ContentNode Worked(ContentNode block, StageMemory? memory)
+    {
+        // A block worked over as it was is the block it came to: what is hung on it is read from it alone.
+        if (memory?.Recalled<ContentNode>(typeof(DocxBlocks), block) is { } kept) return kept;
+
+        var made = Hung(block);
+        memory?.Keep(typeof(DocxBlocks), block, made);
+        return made;
+    }
+
+    /// <summary><paramref name="block"/> with everything worked out about it hung on it, worked out now.</summary>
+    private static ContentNode Hung(ContentNode block)
     {
         var facts = new List<object?>();
         foreach (var node in block.SelfAndDescendants())

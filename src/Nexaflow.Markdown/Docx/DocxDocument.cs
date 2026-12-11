@@ -176,7 +176,7 @@ internal sealed record DocxSettings
 /// The second of a document's stages: what its parts say of the whole of it (<see cref="DocxFacts"/>) read once and held by the root, which
 /// becomes the document's own (<see cref="DocxDocument"/>).
 /// </summary>
-internal sealed class DocxReadPackage : IAstStage
+internal sealed class DocxReadPackage(StageMemory? memory = null) : IAstStage
 {
     public static DocxReadPackage Instance { get; } = new();
 
@@ -185,7 +185,30 @@ internal sealed class DocxReadPackage : IAstStage
     public ContentNode Run(ContentNode tree) => tree switch
     {
         DocxDocument => tree,
-        BlockNode package => new DocxDocument(package, DocxFacts.Of(package)),
+        BlockNode package => new DocxDocument(package, this.Facts(package)),
         _ => tree,
     };
+
+    /// <summary>
+    /// What <paramref name="package"/>'s parts say of the whole of it — kept, and found again while every part but the main document, which
+    /// none of it is read from, is the part it was.
+    /// </summary>
+    private DocxFacts Facts(BlockNode package)
+    {
+        if (memory is null || package.Children.Count == 0) return DocxFacts.Of(package);
+
+        var main = DocxParts.MainDocument(package);
+        var others = package.Children.Where(part => !string.Equals(DocxParts.NameOf(part), main, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var first = package.Children[0];
+
+        if (memory.Recalled<FactsAs>(typeof(DocxReadPackage), first) is { } kept && kept.Parts.SequenceEqual(others, ReferenceEqualityComparer.Instance))
+            return kept.Facts;
+
+        var facts = DocxFacts.Of(package);
+        memory.Keep(typeof(DocxReadPackage), first, new FactsAs(others, facts));
+        return facts;
+    }
+
+    /// <summary>What a package's parts said of the whole of it, and the parts it was read from.</summary>
+    private sealed record FactsAs(ContentNode[] Parts, DocxFacts Facts);
 }

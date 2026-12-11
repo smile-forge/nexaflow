@@ -141,14 +141,15 @@ internal sealed class DocxSectionElement : DocxElement
 /// What every paragraph, run, table and section of a document comes to (<see cref="DocxStyles"/>): each made the document's own node
 /// carrying it — and each item of a list its label, counted through its story as Word counts it.
 /// </summary>
-internal sealed class DocxFormatting : IAstStage
+internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
 {
     public static DocxFormatting Instance { get; } = new();
 
     public string Name => "docx:formatting";
 
     /// <summary>Where something stands while the walk goes down: in which table's style's condition, in which paragraph, counting which lists.</summary>
-    private sealed record Place(DocxFacts Facts, DocxCounters Counters, DocxStyleCondition? Table, string? ParagraphStyle, bool InParagraph);
+    /// <remarks>It carries where the document keeps its stages' work (<see cref="StageMemory"/>), so a block formatted before is found again.</remarks>
+    private sealed record Place(DocxFacts Facts, DocxCounters Counters, DocxStyleCondition? Table, string? ParagraphStyle, bool InParagraph, StageMemory? Memory);
 
     public ContentNode Run(ContentNode tree)
     {
@@ -163,7 +164,7 @@ internal sealed class DocxFormatting : IAstStage
             var part = parts[at];
             if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) continue;
 
-            var walked = Walked(part, new Place(facts, new DocxCounters(facts.Numbering), null, null, false));
+            var walked = Walked(part, new Place(facts, new DocxCounters(facts.Numbering), null, null, false, memory));
             if (ReferenceEquals(walked, part)) continue;
 
             made ??= [.. parts];
@@ -205,7 +206,7 @@ internal sealed class DocxFormatting : IAstStage
 
         for (var at = 0; at < children.Count; at++)
         {
-            var walked = Walked(children[at], place);
+            var walked = children[at].IsOrigin && place.Memory is { } kept ? Kept(children[at], place, kept) : Walked(children[at], place);
             if (ReferenceEquals(walked, children[at])) continue;
 
             made ??= [.. children];
@@ -214,6 +215,29 @@ internal sealed class DocxFormatting : IAstStage
 
         return made is null ? node : node.With(made);
     }
+
+    /// <summary>
+    /// A block of a body formatted where it stands — found again where the same block stands in the same place, after the same counts of every
+    /// list, the counts then left as formatting it left them.
+    /// </summary>
+    private static ContentNode Kept(ContentNode block, Place place, StageMemory memory)
+    {
+        var before = place.Counters.Snapshot();
+        if (memory.Recalled<FormattedAs>(typeof(DocxFormatting), block) is { } kept && ReferenceEquals(kept.Facts, place.Facts)
+            && Equals(kept.Table, place.Table) && kept.ParagraphStyle == place.ParagraphStyle && kept.InParagraph == place.InParagraph
+            && kept.Before.Equals(before))
+        {
+            place.Counters.Restore(kept.After);
+            return kept.Made;
+        }
+
+        var made = Walked(block, place);
+        memory.Keep(typeof(DocxFormatting), block, new FormattedAs(place.Facts, place.Table, place.ParagraphStyle, place.InParagraph, before, place.Counters.Snapshot(), made));
+        return made;
+    }
+
+    /// <summary>A block as formatted, and where it stood: the facts, the place in a table and a paragraph, the counts before it and after.</summary>
+    private sealed record FormattedAs(DocxFacts Facts, DocxStyleCondition? Table, string? ParagraphStyle, bool InParagraph, DocxCounts Before, DocxCounts After, ContentNode Made);
 
     private static ContentNode Paragraph(DocxElement paragraph, Place place)
     {
@@ -426,4 +450,25 @@ internal sealed class DocxCounters(DocxNumbering numbering)
 
         return _overridden[list] = any;
     }
+
+    /// <summary>Where every list's count stands now — compared by value, so a block counted from the same counts counts the same.</summary>
+    public DocxCounts Snapshot() =>
+        new([.. _counts.OrderBy(pair => pair.Key).Select(pair => (pair.Key, (int?[])pair.Value.Clone()))]);
+
+    /// <summary>Every list's count set back to where <paramref name="counts"/> says it stood.</summary>
+    public void Restore(DocxCounts counts)
+    {
+        _counts.Clear();
+        foreach (var (key, values) in counts.Lists) _counts[key] = (int?[])values.Clone();
+    }
+}
+
+/// <summary>Where every list's count stood at one place in a story (<see cref="DocxCounters.Snapshot"/>), compared by value.</summary>
+internal sealed record DocxCounts(IReadOnlyList<((int Definition, int List) Key, int?[] Counts)> Lists)
+{
+    public bool Equals(DocxCounts? other) =>
+        other is not null && Lists.Count == other.Lists.Count
+        && Lists.Zip(other.Lists).All(pair => pair.First.Key == pair.Second.Key && pair.First.Counts.AsSpan().SequenceEqual(pair.Second.Counts));
+
+    public override int GetHashCode() => Lists.Count;
 }

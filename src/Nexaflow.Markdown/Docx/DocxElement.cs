@@ -188,8 +188,13 @@ internal static class DocxSpaces
 /// The first of a document's stages: every element as the markup means it (<see cref="DocxElement"/>) — its vocabulary found from the
 /// prefixes declared round it, its attributes read — and of each choice the markup offers between ways of writing the same thing, the one
 /// this reader takes, the others passed over.
+///
+/// <para>
+/// What it made of a part, and of a block of a body, it keeps where the document keeps its stages' work (<see cref="StageMemory"/>):
+/// a part or a block the parser hands back as the same object, named in the same scope, is what it was named as last time.
+/// </para>
 /// </summary>
-internal sealed class DocxNaming : IAstStage
+internal sealed class DocxNaming(StageMemory? memory = null) : IAstStage
 {
     public static DocxNaming Instance { get; } = new();
 
@@ -235,9 +240,41 @@ internal sealed class DocxNaming : IAstStage
         public Scope? Outer { get; } = outer;
 
         public Dictionary<string, string>? Bound { get; } = bound;
+
+        /// <summary>Whether this binds every prefix <paramref name="other"/> binds, to the same vocabulary, at every depth.</summary>
+        public bool Same(Scope? other)
+        {
+            for (Scope? one = this, two = other; ; one = one.Outer, two = two.Outer)
+            {
+                if (ReferenceEquals(one, two)) return true;
+                if (one is null || two is null || !Alike(one.Bound, two.Bound)) return false;
+            }
+        }
+
+        private static bool Alike(Dictionary<string, string>? one, Dictionary<string, string>? other) =>
+            one is null ? other is null
+            : other is not null && one.Count == other.Count && one.All(pair => other.TryGetValue(pair.Key, out var space) && space == pair.Value);
     }
 
-    private static ContentNode Named(ContentNode node, Scope scope, bool ignored)
+    /// <summary>
+    /// <paramref name="node"/> as the markup means it, in <paramref name="scope"/> — passed over with everything in it where
+    /// <paramref name="ignored"/> — kept for a part or a block of a body, and found again for one the parser hands back as the same object.
+    /// </summary>
+    private ContentNode Named(ContentNode node, Scope scope, bool ignored)
+    {
+        if (memory is null || !(node.IsOrigin || node.Kind == DocxKinds.Part)) return this.NamedAfresh(node, scope, ignored);
+
+        if (memory.Recalled<NamedAs>(typeof(DocxNaming), node) is { } kept && kept.Ignored == ignored && kept.Scope.Same(scope)) return kept.Made;
+
+        var made = this.NamedAfresh(node, scope, ignored);
+        memory.Keep(typeof(DocxNaming), node, new NamedAs(scope, ignored, made));
+        return made;
+    }
+
+    /// <summary>What a piece was named as, and in what scope and whether passed over — which it is named as again only where both are the same.</summary>
+    private sealed record NamedAs(Scope Scope, bool Ignored, ContentNode Made);
+
+    private ContentNode NamedAfresh(ContentNode node, Scope scope, bool ignored)
     {
         if (node.IsLeaf) return node;
 
@@ -289,7 +326,7 @@ internal sealed class DocxNaming : IAstStage
         return new DocxElement(shaped, space, local, read, ignored);
     }
 
-    private static ContentNode Rebuilt(ContentNode node, Scope scope, bool ignored)
+    private ContentNode Rebuilt(ContentNode node, Scope scope, bool ignored)
     {
         var children = node.Children;
         ContentNode[]? rebuilt = null;
