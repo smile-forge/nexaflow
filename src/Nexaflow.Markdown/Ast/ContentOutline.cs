@@ -122,13 +122,11 @@ public sealed class OutlineUnit : IContentWidth
 
     /// <summary>
     /// The outline marks in <paramref name="part"/> and under it, standing at <paramref name="stands"/>, each with how far into it it stands —
-    /// read once for a part that places what is inside it itself, an origin or one saying where it stands, and kept with it: a block read as
-    /// it was is the same object, with the same marks.
+    /// read once for an origin and kept with it, since an origin read as it was is the same object (§2 of the content pipeline): any other
+    /// part is made again whenever what is written before it moves, so its marks are read where it stands, keeping nothing for it.
     /// </summary>
     private static IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)> MarksOf(ContentNode part, int stands) =>
-        part.IsOrigin || part.Offset is not null
-            ? KeptMarks.GetValue(part, static block => Found(block, 0, block.IsOrigin ? 0 : -(block.Offset ?? 0)))
-            : Found(part, stands, 0);
+        part.IsOrigin ? KeptMarks.GetValue(part, static block => Found(block, 0, 0)) : Found(part, stands, 0);
 
     /// <summary>Each part's outline marks, by the part, as <see cref="MarksOf"/> reads them.</summary>
     private static readonly ConditionalWeakTable<ContentNode, IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)>> KeptMarks = new();

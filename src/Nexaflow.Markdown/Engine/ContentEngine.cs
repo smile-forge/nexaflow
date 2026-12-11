@@ -438,7 +438,7 @@ public sealed partial class ContentEngine
             // What it read is given those marks back where they stand, so every part names its characters in the document.
             var read = new Parsed(language, named, Stretched(reading, holding.Document, body), reading.Tree);
             var root = ContentNested.Spliced(Staged(read, showing), placed);
-            _readings.AddOrUpdate(root, within.Address);
+            _readings.AddOrUpdate(root, new RootLaid(within.Address, null));
 
             return new LayoutInset(Builder(language, ContentReading.Of(root, body.Start, read.Document), showing, standing, within).Lay(room));
         }
