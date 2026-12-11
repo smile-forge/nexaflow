@@ -31,6 +31,9 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     /// <summary>What its body holds: each tree, and where it is put down on the page.</summary>
     public List<(LayoutMount Mount, LayoutPoint At)> Body { get; } = [];
 
+    /// <summary>The drawings floating among its body's text, each where its anchor landed on it.</summary>
+    public List<DocxAnchorAt> Anchors { get; } = [];
+
     /// <summary>What is drawn on it round what its body holds — a paragraph's border, its shading — in the order drawn, behind the body.</summary>
     public List<Action<LayoutBuilder>> Behind { get; } = [];
 
@@ -52,7 +55,7 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
 /// of a page where it asks for that, a table's heading rows set again at the top of every page it runs onto, and the breaks written in the
 /// text obeyed.
 /// </summary>
-internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, Func<DocxPage, bool, (LayoutTree Tree, double Height)?> margins)
+internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, string story, Func<DocxPage, bool, (LayoutTree Tree, double Height)?> margins)
 {
     private readonly List<DocxPage> _pages = [];
 
@@ -282,10 +285,11 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         _y += before;
         var mark = (Lines: lines, Index: 0);
+        var top = _y;
 
         for (var at = 0; at < lines.Count; at++)
         {
-            var (line, top, height, breaks) = lines[at];
+            var (line, _, height, breaks) = lines[at];
 
             if (height > Room && !AtTop)
             {
@@ -301,10 +305,12 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 Decorate(paragraph, mark.Index, at, lines, closesBelow: false);
                 Next();
                 mark.Index = at;
-                (line, top, height, breaks) = lines[at];
+                (line, _, height, breaks) = lines[at];
+                top = _y;
             }
 
             _page!.Body.Add((line, new LayoutPoint(ColumnX, _y)));
+            Anchors(line.Tree, top);
             _y += height;
             _natural = false;
 
@@ -325,6 +331,16 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         Decorate(paragraph, mark.Index, lines.Count, lines, closesBelow: true);
         _y += after;
+    }
+
+    /// <summary>
+    /// Notes each drawing anchored in <paramref name="tree"/>, just put down at the column's start and the filling's height, for its page to
+    /// place — <paramref name="paragraphTop"/> being where the paragraph holding it starts on the page.
+    /// </summary>
+    private void Anchors(LayoutTree tree, double paragraphTop)
+    {
+        foreach (var (part, drawing, line, x) in DocxFloating.Anchored(tree, new LayoutPoint(ColumnX, _y)))
+            _page!.Anchors.Add(new DocxAnchorAt(part, drawing, line.Y, paragraphTop, x, ColumnX, ColumnWidth, story));
     }
 
     /// <summary>Takes back the last <paramref name="count"/> lines put down on the page.</summary>
@@ -386,6 +402,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
             }
 
             _page!.Body.Add((row, new LayoutPoint(ColumnX, _y)));
+            Anchors(row.Tree, _y);
             _y += height;
             _natural = false;
         }

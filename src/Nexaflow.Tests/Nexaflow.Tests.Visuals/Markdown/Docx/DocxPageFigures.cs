@@ -4,6 +4,8 @@ using System.IO;
 using Avalonia.Media;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents.Docx;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
@@ -40,7 +42,9 @@ public class DocxPageFigures
 
                 UiThread.Run(() =>
                 {
-                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+                    // The pictures it names are read from where it was unpacked, as a Writing page reads them.
+                    var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, unpacked));
+                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(Pictures: pictures));
                     var watch = Stopwatch.StartNew();
                     var laid = engine.Lay("docx", EditState.For(text), AvaloniaStyles.Light, 1000, true);
                     var first = watch.ElapsedMilliseconds;

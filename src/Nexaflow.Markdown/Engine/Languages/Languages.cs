@@ -125,6 +125,7 @@ using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Engine.Rtf;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Layout.Docx;
+using Nexaflow.Markdown.Docx.Drawing;
 
 namespace Nexaflow.Markdown.Engine.Languages;
 
@@ -211,6 +212,8 @@ internal static class Shipped
             DocxNaming.Instance,
             DocxReadPackage.Instance,
             DocxFormatting.Instance,
+            new DocxDrawings(show.Inputs.Pictures), 
+            DocxFields.Instance,
 
             // Last of the document's own: the body's blocks made the document's, each carrying everything worked out about it.
             DocxBlocks.Instance,

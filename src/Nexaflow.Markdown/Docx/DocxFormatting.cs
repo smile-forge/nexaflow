@@ -36,14 +36,24 @@ internal sealed class DocxParagraph : DocxElement
 /// <param name="Picture">The picture a picture bullet is drawn as, by the part it is in — or null.</param>
 internal sealed record DocxListLabel(string Text, DocxRunLook Look, string Suffix, string Justification, int Level, int List, string? Picture);
 
-/// <summary>A run (<c>w:r</c>): characters set one way, and what that way comes to.</summary>
+/// <summary>A run (<c>w:r</c>): characters set one way, what that way comes to, and what it is to the field it stands in, where it stands in one.</summary>
 internal sealed class DocxRun : DocxElement
 {
-    public DocxRun(DocxElement element, DocxRunLook look) : base(element) => Look = look;
+    public DocxRun(DocxElement element, DocxRunLook look, DocxFieldUse? field = null) : base(element)
+    {
+        Look = look;
+        Field = field;
+    }
 
     public DocxRunLook Look { get; }
 
-    protected override ContentNode Reshaped(ContentNode shape) => new DocxRun(new DocxElement(shape, Space, Local, Attributes, Ignored), Look);
+    /// <summary>What it is to the field it stands in (<see cref="DocxFields"/>), or null for a run in none.</summary>
+    public DocxFieldUse? Field { get; }
+
+    /// <summary>The same run, standing in a field as <paramref name="use"/> says.</summary>
+    public DocxRun InField(DocxFieldUse use) => new(this, Look, use);
+
+    protected override ContentNode Reshaped(ContentNode shape) => new DocxRun(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Field);
 }
 
 /// <summary>A table (<c>w:tbl</c>): what it is set in, its grid's columns in points, and how many of its rows head every page it runs onto.</summary>

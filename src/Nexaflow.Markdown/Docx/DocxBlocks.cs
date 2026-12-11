@@ -173,6 +173,7 @@ internal sealed class DocxBlocks : IAstStage
                     break;
                 case DocxRun run:
                     facts.Add(run.Look);
+                    facts.Add(run.Field);
                     break;
                 case DocxTable table:
                     facts.Add(table.Look);

@@ -94,6 +94,15 @@ internal static class DocxParts
 
         return "/" + string.Join('/', steps);
     }
+
+    /// <summary>The name of the part <paramref name="piece"/> stands in, found from the parts holding it — or null for one in none.</summary>
+    public static string? Holding(Ast.ContentPart piece)
+    {
+        for (var up = piece; up is not null; up = up.Parent)
+            if (NameOf(up.Node) is { } name) return name;
+
+        return null;
+    }
 }
 
 /// <summary>One relationship of a part: what it is called in the part, what kind of thing it leads to, and where.</summary>

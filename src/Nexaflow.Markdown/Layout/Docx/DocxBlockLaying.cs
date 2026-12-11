@@ -19,21 +19,21 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     private const double UsualCellMargin = 5.4;
 
     /// <summary><paramref name="block"/>, in the part named <paramref name="inPart"/>, laid <paramref name="width"/> wide — or null for nothing that lays.</summary>
-    public (LayoutTree Tree, double Height)? Lay(ContentPart block, string inPart, double width)
+    public (LayoutTree Tree, double Height)? Lay(ContentPart block, string inPart, double width, DocxPlace? place = null)
     {
         switch (block.Node)
         {
             case DocxParagraph paragraph:
-                return Paragraph(block, paragraph, inPart, width);
+                return Paragraph(block, paragraph, inPart, width, place);
 
             case DocxTable table:
-                return Table(block, table, inPart, width);
+                return Table(block, table, inPart, width, place);
 
             case DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "sdt" } when Content(block) is { } content:
-                return Blocks(block, content, inPart, width);
+                return Blocks(block, content, inPart, width, place);
 
             case DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "customXml" or "ins" or "moveTo" or "del" or "moveFrom" }:
-                return Blocks(block, block, inPart, width);
+                return Blocks(block, block, inPart, width, place);
 
             default:
                 return null;
@@ -43,14 +43,14 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     private static ContentPart? Content(ContentPart sdt) => sdt.Children.FirstOrDefault(part => part.Node is DocxElement { Local: "sdtContent" });
 
     /// <summary>What holds several blocks — a content control's, a block-level change's — laid one under another, each mounted.</summary>
-    private (LayoutTree, double)? Blocks(ContentPart holder, ContentPart blocks, string inPart, double width)
+    private (LayoutTree, double)? Blocks(ContentPart holder, ContentPart blocks, string inPart, double width, DocxPlace? place)
     {
         var build = new LayoutBuilder(Medium);
         build.Open(DocxPieceKinds.Paragraph, holder, stops: LayoutStops.None);
         var y = 0.0;
         foreach (var child in blocks.Children)
         {
-            if (Lay(child, inPart, width) is not { } laid) continue;
+            if (Lay(child, inPart, width, place) is not { } laid) continue;
             build.Mount(new LayoutMount(laid.Tree), new LayoutPoint(0, y));
             y += laid.Height;
         }
@@ -62,10 +62,10 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
 
     // ── Paragraphs ──────────────────────────────────────────────────────────
 
-    private (LayoutTree, double) Paragraph(ContentPart part, DocxParagraph node, string inPart, double width)
+    private (LayoutTree, double) Paragraph(ContentPart part, DocxParagraph node, string inPart, double width, DocxPlace? place)
     {
         var behind = DocxColours.Shaded(node.Look.Shade, types.Facts.Theme, 0xFF000000);
-        var items = DocxInlines.Of(part, node, types.Facts, inPart, objects);
+        var items = DocxInlines.Of(part, node, types.Facts, inPart, objects, place);
         var lines = _lines.Set(part, node, items, width, behind);
 
         var build = new LayoutBuilder(Medium);
@@ -108,7 +108,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     /// <summary>A cell as laid before its row's height is known: where it stands, its content and how tall that is.</summary>
     private sealed record LaidCell(ContentPart Part, DocxCell Node, double X, double Width, LayoutTree Content, double Height, int Row, int Down);
 
-    private (LayoutTree, double) Table(ContentPart part, DocxTable node, string inPart, double room)
+    private (LayoutTree, double) Table(ContentPart part, DocxTable node, string inPart, double room, DocxPlace? place)
     {
         var look = node.Look;
         var columns = Columns(part, node, room);
@@ -135,7 +135,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
                 var x = x0 + columns.Take(Math.Min(cellNode.Column, columns.Length)).Sum();
                 var width = columns.Skip(cellNode.Column).Take(cellNode.Span).Sum();
                 var (start, end) = Margins(cellNode);
-                var (content, height) = CellContent(cell, inPart, Math.Max(width - start - end, 4));
+                var (content, height) = Stacked(cell, inPart, Math.Max(width - start - end, 4), place);
                 laid.Add(new LaidCell(cell, cellNode, x, width, content, height, r, cellNode.Down));
             }
 
@@ -234,7 +234,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     }
 
     /// <summary>What a cell holds, laid one block under another — the spacing between its paragraphs as the paging would give it.</summary>
-    private (LayoutTree, double) CellContent(ContentPart cell, string inPart, double width)
+    public (LayoutTree Tree, double Height) Stacked(ContentPart cell, string inPart, double width, DocxPlace? place)
     {
         var build = new LayoutBuilder(Medium);
         build.Open(DocxPieceKinds.Paragraph, cell, stops: LayoutStops.None);
@@ -245,7 +245,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         for (var at = 0; at < blocks.Count; at++)
         {
             var block = blocks[at];
-            if (Lay(block, inPart, width) is not { } laid) continue;
+            if (Lay(block, inPart, width, place) is not { } laid) continue;
 
             if (block.Node is DocxParagraph paragraph)
             {

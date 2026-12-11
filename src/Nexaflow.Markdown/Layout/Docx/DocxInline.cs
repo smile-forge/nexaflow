@@ -45,17 +45,20 @@ internal sealed record DocxObjectInline(ContentPart Part, DocxRunLook Look, doub
 /// </summary>
 internal static class DocxInlines
 {
-    /// <summary>What <paramref name="paragraph"/> sets on its lines, its label first where it is an item of a list.</summary>
-    public static List<DocxInline> Of(ContentPart paragraph, DocxParagraph node, DocxFacts facts, string part, IDocxObjects objects)
+    /// <summary>
+    /// What <paramref name="paragraph"/> sets on its lines, its label first where it is an item of a list — each field that shows where it is
+    /// laid showing what it comes to at <paramref name="place"/>, or what Word saved for it where that is not known.
+    /// </summary>
+    public static List<DocxInline> Of(ContentPart paragraph, DocxParagraph node, DocxFacts facts, string part, IDocxObjects objects, DocxPlace? place)
     {
         var items = new List<DocxInline>();
         if (node.Label is { } label) items.Add(new DocxLabelInline(label));
 
-        Gather(paragraph, new Context(facts, part, null, null, objects), items);
+        Gather(paragraph, new Context(facts, part, null, null, objects, place), items);
         return items;
     }
 
-    private sealed record Context(DocxFacts Facts, string Part, string? Link, DocxTracked? Tracked, IDocxObjects Objects);
+    private sealed record Context(DocxFacts Facts, string Part, string? Link, DocxTracked? Tracked, IDocxObjects Objects, DocxPlace? Place);
 
     private static void Gather(ContentPart holder, Context context, List<DocxInline> items)
     {
@@ -107,6 +110,23 @@ internal static class DocxInlines
     {
         var look = node.Look;
         if (look.Hidden == true) return;
+
+        // What a field is told, and its marks, are no reader's; what it shows is — worked out here, where it is worked out where it is laid.
+        if (node.Field is { } use)
+        {
+            if (use.Role != DocxFieldRole.Result) return;
+
+            if (use.Field.Dynamic && context.Place is { } place)
+            {
+                if (use.First) items.Add(Whole(run, look, place.Says(use.Field)) with { Link = context.Link, Tracked = context.Tracked });
+                return;
+            }
+
+            if (use.Field.Kind == "HYPERLINK" && use.Field.Argument is { } address)
+                context = context with { Link = use.Field.Switch("\\l") is { Length: > 0 } anchor ? address + "#" + anchor : address };
+            else if (use.Field.Kind == "HYPERLINK" && use.Field.Switch("\\l") is { Length: > 0 } bookmark)
+                context = context with { Link = "#" + bookmark };
+        }
 
         foreach (var child in run.Children)
         {

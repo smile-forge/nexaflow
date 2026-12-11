@@ -34,8 +34,10 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         var root = Reading.Root;
         var facts = document.Facts;
         var types = new DocxTypesetting(Medium, facts);
-        var objects = new DocxObjects(types, this);
-        var laying = new DocxBlockLaying(types, objects);
+        // A text box's story is laid as any story is: what lays blocks is made after what it lays objects with, and asked for once it is.
+        DocxBlockLaying? stories = null;
+        var objects = new DocxObjects(types, this, (story, inPart, width) => stories!.Stacked(story, inPart, width, null));
+        var laying = stories = new DocxBlockLaying(types, objects);
 
         var head = -1;
         var tail = -1;
@@ -50,12 +52,23 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         var main = ((DocxBodyHead)root.Children[head].Node).Story;
         var sections = Sections(root, head, tail, ((DocxBodyTail)root.Children[tail].Node).Section, main, laying);
 
+        // Pages are poured with each header's page number standing for the count of pages it cannot know yet, and their headers and
+        // footers set again once the counts are known.
         var headers = new DocxMargins(root, facts, laying, main);
-        var paging = new DocxPaging(types, laying, (page, header) => headers.Laid(page, header, sections));
+        var paging = new DocxPaging(types, laying, main, (page, header) =>
+            headers.Laid(page, header, sections, new DocxPlace(page.Number, page.Section.PageNumberFormat, page.Number, page.SectionIndex + 1, page.Number)));
         var pages = paging.Pages(sections);
 
+        var inSection = pages.GroupBy(page => page.SectionIndex).ToDictionary(group => group.Key, group => group.Count());
+        foreach (var page in pages)
+        {
+            var place = new DocxPlace(page.Number, page.Section.PageNumberFormat, pages.Count, page.SectionIndex + 1, inSection[page.SectionIndex]);
+            if (page.Header is { } header && headers.Laid(page, true, sections, place) is { } again) page.Header = (again.Tree, header.At);
+            if (page.Footer is { } footer && headers.Laid(page, false, sections, place) is { } below) page.Footer = (below.Tree, footer.At);
+        }
+
         var paper = Background(root.Children[head].Node as DocxBodyHead, facts, types);
-        return Composed(pages, paper);
+        return Composed(pages, paper, objects);
     }
 
     /// <summary>Unreadable source shown in a monospaced face, so it reads as the markup it is.</summary>
@@ -121,8 +134,22 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         return types.Ink(0xFF000000 | ((uint)Paper.R << 16) | ((uint)Paper.G << 8) | Paper.B);
     }
 
+    /// <summary>
+    /// Every drawing floating on <paramref name="page"/> — anchored in its body, or in its header or footer, which stand on every page they head —
+    /// with where it stands, in the order they are stacked.
+    /// </summary>
+    private static List<(DocxAnchorAt Anchor, LayoutRect Box)> Floating(DocxPage page)
+    {
+        var anchors = new List<DocxAnchorAt>(page.Anchors);
+        foreach (var (tree, at) in new[] { page.Header, page.Footer }.OfType<(LayoutTree Tree, LayoutPoint At)>())
+            foreach (var (part, drawing, line, x) in DocxFloating.Anchored(tree, at))
+                anchors.Add(new DocxAnchorAt(part, drawing, line.Y, line.Y, x, at.X, DocxUnits.Dip(page.Section.TextWidth), DocxParts.Holding(part) ?? string.Empty));
+
+        return [.. anchors.OrderBy(anchor => anchor.Drawing.Placement.Order).Select(anchor => (anchor, DocxFloating.Box(page, anchor)))];
+    }
+
     /// <summary>Every page one under another, each at its own size on its paper, with room round it.</summary>
-    private Laid Composed(IReadOnlyList<DocxPage> pages, LayoutInk paper)
+    private Laid Composed(IReadOnlyList<DocxPage> pages, LayoutInk paper, DocxObjects objects)
     {
         var build = new LayoutBuilder(Medium, pages.Count * 8);
         build.Open(DocxPieceKinds.Pages, stops: LayoutStops.None);
@@ -142,9 +169,17 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
                 build.Close();
             }
 
+            // What floats among the text is stacked by its order: what stands behind the text under it, the rest over it.
+            var floating = Floating(page);
+            foreach (var (anchor, box) in floating.Where(placed => placed.Anchor.Drawing.Placement.Behind))
+                objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
+
             if (page.Header is { } header) build.Mount(new LayoutMount(header.Tree), header.At);
             foreach (var (mount, at) in page.Body) build.Mount(mount, at);
             if (page.Footer is { } footer) build.Mount(new LayoutMount(footer.Tree), footer.At);
+
+            foreach (var (anchor, box) in floating.Where(placed => !placed.Anchor.Drawing.Placement.Behind))
+                objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
 
             build.Covers(sheet);
             build.Close();
@@ -160,13 +195,16 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
 
 /// <summary>
 /// The headers and footers of a document's pages: which of a section's a page takes — its first page's, an even page's, or its usual one —
-/// each a section does not name taken from the section before it, as Word takes them; each laid at the width of its section's text.
+/// each a section does not name taken from the section before it, as Word takes them; each laid at the width of its section's text, and
+/// laid again for each page where it shows a field worked out where it is laid — the page's number.
 /// </summary>
 internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLaying laying, string main)
 {
-    private readonly Dictionary<(string Part, double Width), (LayoutTree, double)?> _laid = [];
+    private readonly Dictionary<(string Part, double Width, DocxPlace? Place), (LayoutTree, double)?> _laid = [];
+    private readonly Dictionary<string, (ContentPart? Story, bool Dynamic)> _stories = new(StringComparer.OrdinalIgnoreCase);
 
-    public (LayoutTree Tree, double Height)? Laid(DocxPage page, bool header, IReadOnlyList<DocxFlowSection> sections)
+    /// <summary>The header — or, where not <paramref name="header"/>, the footer — <paramref name="page"/> takes, laid as it is at <paramref name="place"/>.</summary>
+    public (LayoutTree Tree, double Height)? Laid(DocxPage page, bool header, IReadOnlyList<DocxFlowSection> sections, DocxPlace place)
     {
         var kind = page.FirstOfSection && page.Section.TitlePage ? "first"
                  : facts.Settings.EvenAndOddHeaders && page.Number % 2 == 0 ? "even"
@@ -182,14 +220,21 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
 
         if (id is null || facts.RelationshipsOf(main)[id] is not { External: false } relationship) return null;
 
-        var width = DocxUnits.Dip(page.Section.TextWidth);
-        if (_laid.TryGetValue((relationship.Target, width), out var known)) return known;
+        var (story, dynamic) = Story(relationship.Target);
+        if (story is null) return null;
 
-        return _laid[(relationship.Target, width)] = Lay(relationship.Target, width);
+        var width = DocxUnits.Dip(page.Section.TextWidth);
+        var key = (relationship.Target, width, dynamic ? place : null);
+        if (_laid.TryGetValue(key, out var known)) return known;
+
+        return _laid[key] = Lay(story, relationship.Target, width, place);
     }
 
-    private (LayoutTree, double)? Lay(string name, double width)
+    /// <summary>The story of the part named <paramref name="name"/> — its <c>w:hdr</c> or <c>w:ftr</c> — and whether it shows a field worked out where it is laid.</summary>
+    private (ContentPart? Story, bool Dynamic) Story(string name)
     {
+        if (_stories.TryGetValue(name, out var known)) return known;
+
         ContentPart? part = null;
         foreach (var child in root.Children)
             if (DocxParts.NameOf(child.Node) is { } named && string.Equals(named, name, StringComparison.OrdinalIgnoreCase))
@@ -199,8 +244,13 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
             }
 
         var story = part?.Children.FirstOrDefault(child => child.Node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "hdr" or "ftr" });
-        if (story is null) return null;
+        var dynamic = story is not null && story.Node.SelfAndDescendants().Any(node => node is DocxRun { Field.Field.Dynamic: true });
 
+        return _stories[name] = (story, dynamic);
+    }
+
+    private (LayoutTree, double)? Lay(ContentPart story, string name, double width, DocxPlace place)
+    {
         var build = new LayoutBuilder(laying.Medium);
         build.Open(DocxPieceKinds.Header, story, stops: LayoutStops.None);
 
@@ -210,7 +260,7 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
         for (var at = 0; at < blocks.Count; at++)
         {
             var block = blocks[at];
-            if (laying.Lay(block, name, width) is not { } laid) continue;
+            if (laying.Lay(block, name, width, place) is not { } laid) continue;
 
             if (block.Node is DocxParagraph paragraph)
             {

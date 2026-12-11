@@ -147,6 +147,10 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                     Label(label, behind, atoms);
                     break;
 
+                case DocxAnchorInline:
+                    atoms.Add(new Atom { Item = item, Type = types.Type(item.Look, DocxScript.Ascii, behind), BreaksAfter = false });
+                    break;
+
                 case DocxObjectInline drawn:
                     atoms.Add(new Atom { Item = item, Type = types.Type(item.Look, DocxScript.Ascii, behind), Width = drawn.Width, Advance = drawn.Width });
                     break;
@@ -507,6 +511,12 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             case DocxObjectInline drawn:
                 drawn.Lay(build, new LayoutPoint(first.X, baseline - drawn.Height - first.Type.Lift));
                 break;
+
+            // Where a floating drawing is anchored: nothing drawn, and nowhere to stand — the page the line lands on places the drawing.
+            case DocxAnchorInline anchored:
+                build.Open(DocxPieceKinds.Anchor, anchored.Part, new LayoutPoint(first.X, 0), LayoutStops.None);
+                build.Close();
+                break;
         }
     }
 
@@ -702,6 +712,7 @@ public static class DocxPieceKinds
     public const string Label = "docx-label";
     public const string Tab = "docx-tab";
     public const string Break = "docx-break";
+    public const string Anchor = "docx-anchor";
     public const string Mark = "docx-mark";
     public const string Table = "docx-table";
     public const string Row = "docx-row";
