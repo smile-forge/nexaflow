@@ -326,11 +326,64 @@
           }
         ]
       }
+    },
+    "code": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Code/CodeJourneyTests.cs",
+            "class": "CodeJourneyTests",
+            "method": "Code_is_edited_searched_mapped_and_taken_up_when_changed_on_disk"
+          }
+        ]
+      }
+    },
+    "code-map-toggle": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Code/CodeJourneyTests.cs",
+            "class": "CodeJourneyTests",
+            "method": "Code_is_edited_searched_mapped_and_taken_up_when_changed_on_disk"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeViewModelTests.cs",
+            "class": "CodeViewModelTests",
+            "method": "TogglePanel_FlipsOpenState"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeViewModelTests.cs",
+            "class": "CodeViewModelTests"
+          }
+        ]
+      }
+    },
+    "code-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Code/CodeJourneyTests.cs",
+            "class": "CodeJourneyTests",
+            "method": "Code_is_edited_searched_mapped_and_taken_up_when_changed_on_disk"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 19,
+  "changed_sets": 22,
   "touched_nodes": [
+    "code",
+    "code-map-toggle",
+    "code-ui",
     "email",
     "email-open",
     "email-ui",

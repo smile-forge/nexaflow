@@ -113,11 +113,8 @@ node:chrome-titlebar
 node:chrome-toast
 node:chrome-topbar
 node:code-config
-node:code-find
 node:code-folding
 node:code-highlighting
-node:code-open-action
-node:code-reload
 node:configure-workspace
 node:console-cmd-here
 node:console-environments-group

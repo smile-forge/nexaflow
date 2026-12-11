@@ -9,7 +9,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The archive inspector and the archive actions do what they are for, end to end, on a copy of the sample zip in a folder of the
-/// journey's own, so what they write is the journey's. <b>As Archive</b> opens it on its entries; a folder row opens on what it holds; a
+/// journey's own, so what they write is the journey's. <b>As Archive</b> opens it on its entries, its folders open since it is small; a folder row's chevron closes and opens it; a
 /// "?" search from the AI bar narrows the tree to the hits and the folders above them, and clearing it lets every entry back; the
 /// integrity test runs; each overlay opens and closes without committing anything. Then the file pane walks into the zip like a folder,
 /// <b>Unzip here</b> extracts it beside itself, and <b>Zip It</b> packs that folder again.
@@ -43,7 +43,10 @@ public class CompressedJourneyTests : UiJourneyTestBase
         CheckPresent("Entry list", "Compressed_EntryList");
         Check("Its entries are listed: readme.txt and the docs folder", () =>
             WaitForName("readme.txt", 5) is not null && WaitForName("docs", 5) is not null);
-        CheckDoes("The docs folder's chevron opens it onto data.json", "FileList_OutlineToggle", () => WaitForFs(() => InEntryList("data.json"), 10));
+        // A small archive opens with its first level open, so what docs holds is shown from the start.
+        Check("A small archive opens with its folders open: docs shows data.json", () => WaitForFs(() => InEntryList("data.json"), 5));
+        CheckDoes("The docs folder's chevron closes it", "FileList_OutlineToggle", () => WaitForFs(() => !InEntryList("data.json"), 5));
+        CheckDoes("and opens it again", "FileList_OutlineToggle", () => WaitForFs(() => InEntryList("data.json"), 5));
 
         // ── "?" from the AI bar ───────────────────────────────────────────────
         Check("'?data' narrows the tree to data.json and the folder above it", () =>
