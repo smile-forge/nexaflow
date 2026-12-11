@@ -387,7 +387,7 @@ public sealed partial class ContentEngine
             try
             {
                 Func<ContentPart, LayoutFold>? folds = window.Placing is null ? Folding : null;
-                var made = Builder(language, reading, Building(window, showing), standingAs, holding, folds, reaches).Lay(room);
+                var made = Builder(language, reading, Building(window, showing) with { Memory = window.Memory }, standingAs, holding, folds, reaches).Lay(room);
 
                 staged.Laid = new LaidUnit(made, Where(window, start), reading.Root, room, readOnly, this.Folds(window, start, unit.Width), _slidVersion);
                 staged.LaidStale = false;

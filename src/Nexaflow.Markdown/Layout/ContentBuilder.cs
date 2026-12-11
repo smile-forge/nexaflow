@@ -2,6 +2,7 @@ using System.Globalization;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Layout;
 
@@ -63,6 +64,12 @@ public sealed record LayoutHost(LayoutStanding Standing, LayoutNesting Nesting)
 
     /// <summary>How far along the reader has slid what the host knows by the object <see cref="SlideOf"/> handed out.</summary>
     public Func<object, double> Slid { get; init; } = static _ => 0;
+
+    /// <summary>
+    /// What the document keeps of its builder's work from one laying to the next (<see cref="StageMemory"/>), as its stages keep theirs —
+    /// what a builder made of a piece, kept by the piece and set down again for where it now stands. Null where nothing keeps it.
+    /// </summary>
+    public StageMemory? Memory { get; init; }
 }
 
 /// <summary>
@@ -149,6 +156,9 @@ public abstract class ContentBuilder
 
     /// <summary>What the layout is made in.</summary>
     protected ILayoutMedium Medium { get; }
+
+    /// <summary>What the document keeps of this builder's work from one laying to the next, or null where nothing keeps it.</summary>
+    protected StageMemory? Memory => _host.Memory;
 
     /// <summary>
     /// How wide it may be laid out, in the content's own units — infinity where nothing says. The one size a builder is told, because
