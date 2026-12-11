@@ -11,6 +11,10 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Docx;
+using Nexaflow.Markdown.Pipeline;
+using Nexaflow.Markdown.Engine.Languages;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Docx;
 
@@ -98,6 +102,67 @@ public class DocxPageFigures
             {
                 try { Directory.Delete(unpacked, recursive: true); } catch (IOException) { }
             }
+        }
+    }
+
+    /// <summary>
+    /// Where a document's memory goes, a layer at a time, each held while the next is measured: the text it is held as, what the parser reads
+    /// it to, what the stages work that over to — without keeping their work, and keeping it — and all of it read, worked over and laid as a
+    /// page lays it. Opt-in, as the pictures are: <c>NEXAFLOW_DOCX_PAGES</c> names the documents.
+    /// </summary>
+    [TestMethod]
+    public void WhereEachDocumentsMemoryGoes()
+    {
+        var documents = Environment.GetEnvironmentVariable("NEXAFLOW_DOCX_PAGES");
+        if (string.IsNullOrEmpty(documents)) Assert.Inconclusive("set NEXAFLOW_DOCX_PAGES to the documents to measure");
+
+        foreach (var path in documents.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var unpacked = Path.Combine(Path.GetTempPath(), "docx-figures", Guid.NewGuid().ToString("N")[..8]);
+            try
+            {
+                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+
+                UiThread.Run(() =>
+                {
+                    var floor = GC.GetTotalMemory(forceFullCollection: true);
+                    var read = DocxParser.Parse(text);
+                    var parsed = GC.GetTotalMemory(forceFullCollection: true) - floor;
+
+                    var bare = Worked(read, memory: null);
+                    var worked = GC.GetTotalMemory(forceFullCollection: true) - floor - parsed;
+                    GC.KeepAlive(bare);
+                    bare = null;
+
+                    var kept = Worked(read, new StageMemory());
+                    var keeping = GC.GetTotalMemory(forceFullCollection: true) - floor - parsed;
+                    GC.KeepAlive(kept);
+                    GC.KeepAlive(read);
+                    (read, kept) = (null!, null!);
+
+                    var before = GC.GetTotalMemory(forceFullCollection: true);
+                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+                    var laid = engine.Lay("docx", EditState.For(text), AvaloniaStyles.Light, 1000, false);
+                    var all = GC.GetTotalMemory(forceFullCollection: true) - before;
+                    GC.KeepAlive(laid);
+                    GC.KeepAlive(engine);
+
+                    Console.WriteLine($"{Path.GetFileNameWithoutExtension(path)}: text {Mb((long)text.Length * 2)} MB, read {Mb(parsed)} MB,"
+                                      + $" worked over {Mb(worked)} MB more ({Mb(keeping)} MB keeping the stages' work), all of it laid {Mb(all)} MB"
+                                      + $" — so the laying {Mb(all - parsed - keeping)} MB");
+                });
+            }
+            finally
+            {
+                try { Directory.Delete(unpacked, recursive: true); } catch (IOException) { }
+            }
+        }
+
+        static ContentNode Worked(ContentNode tree, StageMemory? memory)
+        {
+            var showing = new ContentShowing("docx", AvaloniaStyles.Light, false, null, 0, ContentInputs.None) { Reads = ContentLanguages.Reads, Memory = memory };
+            foreach (var stage in Shipped.Docx.Stages(tree, showing).OfType<IAstStage>()) tree = stage.Run(tree);
+            return tree;
         }
     }
 
