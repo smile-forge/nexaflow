@@ -61,6 +61,7 @@ public class DocxPageFigures
                     var typed = text;
                     var keystrokes = new List<long>();
                     var held = GC.GetTotalMemory(forceFullCollection: true) - floor;
+                    var laidPrivate = Process.GetCurrentProcess().PrivateMemorySize64 - floorPrivate;
                     var (paused, full) = (GC.GetTotalPauseDuration(), GC.CollectionCount(2));
                     for (var letter = 0; letter < Typed && middle > 0; letter++)
                     {
@@ -88,7 +89,7 @@ public class DocxPageFigures
                     GC.KeepAlive(engine);
 
                     Console.WriteLine($"{name}: {page} page(s), laid in {first} ms, laid again after a keystroke in {again} ms ({warm} ms warm), {laid.Trouble.Count} trouble");
-                    Console.WriteLine($"{name}: held {Mb(held)} MB laid, {Mb(heldPainted)} MB typed in and every page painted, {Mb(addedPrivate)} MB more private memory;"
+                    Console.WriteLine($"{name}: held {Mb(held)} MB laid ({Mb(laidPrivate)} MB more private memory), {Mb(heldPainted)} MB typed in and every page painted ({Mb(addedPrivate)} MB more private memory);"
                                       + $" typing {Typed} letters paused {paused.TotalMilliseconds:F0} ms collecting, {full} full collection(s)");
                 });
             }
