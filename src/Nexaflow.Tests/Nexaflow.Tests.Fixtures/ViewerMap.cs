@@ -21,6 +21,7 @@ public static class ViewerMap
         ("binary",   "HexView"),
         ("images",   "ImageView"),
         ("model3d",  "Model3DView"),
+        ("model3d-formats", "Model3DView"),
         ("audio",    "AudioView"),
         ("video",    "VideoView"),
         ("font",     "FontView"),
