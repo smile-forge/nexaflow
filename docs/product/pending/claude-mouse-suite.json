@@ -336,12 +336,29 @@
           }
         ]
       }
+    },
+    "compressed-backends": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Common/VirtualFileSystem.cs",
+          "class": "VirtualFileSystem",
+          "method": "RegisterHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/Handlers/ChromeExtensionHeader.cs",
+          "class": "ChromeExtensionHeader"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 14,
+  "changed_sets": 15,
   "touched_nodes": [
     "chrome-tooltips",
+    "compressed-backends",
     "keyboard-bars",
     "keyboard-regions",
     "nexa-grid",
