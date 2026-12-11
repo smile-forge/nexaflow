@@ -25,11 +25,15 @@ public sealed partial class ContentEngine
     /// <summary>Each body's stretch of the document, as a document of its own: made the first time it is laid, and kept as long as the body is.</summary>
     private readonly ConditionalWeakTable<ContentBody, ContentDocument> _stretches = new();
 
-    /// <summary>Which reading each tree laid is the root of (<see cref="Keeping.Address"/>), so a carry knows the content it was picked up in.</summary>
-    private readonly ConditionalWeakTable<ContentNode, object> _readings = new();
+    /// <summary>
+    /// What each tree laid is the root of, by the tree: which reading (<see cref="Keeping.Address"/>), so a carry knows the content it was
+    /// picked up in, and what that reading's stages keep of their own work, which an edit landing in it is handed. One entry for both, since
+    /// every entry is a handle the collector walks.
+    /// </summary>
+    private readonly ConditionalWeakTable<ContentNode, RootLaid> _readings = new();
 
-    /// <summary>Each reading laid, by its root, with what its stages keep of their own work — what an edit landing in it is handed.</summary>
-    private readonly ConditionalWeakTable<ContentNode, StageMemory> _memories = new();
+    /// <summary>What a tree laid is the root of: its reading, and what that reading's stages keep of their work — none for one laid whole inside another.</summary>
+    private sealed record RootLaid(object Address, StageMemory? Memory);
 
     /// <summary>The window over each body read a stretch at a time, kept against the body through every version of it (<see cref="ContentBody.Continuity"/>).</summary>
     private readonly ConditionalWeakTable<object, ContentWindow> _bodies = new();
@@ -314,10 +318,10 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>The reading <paramref name="root"/> was laid as the root of (<see cref="Keeping.Address"/>) — or the tree itself, where it was laid as none.</summary>
-    private object ReadingOf(ContentNode root) => _readings.TryGetValue(root, out var address) ? address : root;
+    private object ReadingOf(ContentNode root) => _readings.TryGetValue(root, out var laid) ? laid.Address : root;
 
     /// <summary>What the stages of the reading <paramref name="root"/> is the root of keep of their own work, or null for one nothing laid.</summary>
-    private StageMemory? MemoryOf(ContentNode root) => _memories.TryGetValue(root, out var memory) ? memory : null;
+    private StageMemory? MemoryOf(ContentNode root) => _readings.TryGetValue(root, out var laid) ? laid.Memory : null;
 
     /// <summary>
     /// A reading the bodies written inside it are kept in: the content's own, or a body's. Each is found from where its holder starts,

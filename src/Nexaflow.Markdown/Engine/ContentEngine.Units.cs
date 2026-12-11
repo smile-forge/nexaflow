@@ -378,8 +378,7 @@ public sealed partial class ContentEngine
             var (unit, start) = window.Listed[index];
             var staged = window.Staged[unit.Tree];
             var reading = PlacedIn(window, staged, start);
-            _readings.AddOrUpdate(reading.Root.Node, holding.Address);
-            _memories.AddOrUpdate(reading.Root.Node, window.Memory);
+            _readings.AddOrUpdate(reading.Root.Node, new RootLaid(holding.Address, window.Memory));
 
             var asking = (_asking, _askingLays, _askingIn);
             (_asking, _askingLays, _askingIn) = (unit.Tree, true, window);
