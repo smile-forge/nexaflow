@@ -49,11 +49,13 @@ public sealed class AssimpModelLoader : IModelLoader
     {
         using var context = new AssimpContext();
         context.SetConfig(new NormalSmoothingAngleConfig(SmoothingAngle));
-        var scene = context.ImportFile(path,
-            PostProcessSteps.Triangulate
-            | PostProcessSteps.GenerateSmoothNormals
-            | PostProcessSteps.JoinIdenticalVertices
-            | PostProcessSteps.PreTransformVertices);
+        const PostProcessSteps steps = PostProcessSteps.Triangulate
+                                       | PostProcessSteps.GenerateSmoothNormals
+                                       | PostProcessSteps.JoinIdenticalVertices
+                                       | PostProcessSteps.PreTransformVertices;
+        var scene = Path.GetExtension(path).Equals(".ifczip", StringComparison.OrdinalIgnoreCase)
+            ? ImportIfcZip(context, path, steps)
+            : context.ImportFile(path, steps);
 
         var meshes = new List<SceneMesh>();
         var materials = new List<ModelMaterial>();
@@ -113,6 +115,21 @@ public sealed class AssimpModelLoader : IModelLoader
             Materials = materials,
             UnsupportedElements = DescribeUnsupported(scene, hasBones),
         };
+    }
+
+    /// <summary>
+    /// An IFCZIP's model, read from the IFC file inside it: the Assimp the viewer ships finds no member in any IFCZIP — one 7-Zip wrote
+    /// as much as any other — so the archive is opened here and its IFC handed over as the text it is.
+    /// </summary>
+    private static Scene ImportIfcZip(AssimpContext context, string path, PostProcessSteps steps)
+    {
+        using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+        var ifc = zip.Entries.FirstOrDefault(entry => entry.FullName.EndsWith(".ifc", StringComparison.OrdinalIgnoreCase))
+                  ?? throw new InvalidDataException(Str.Get("Model3D.Load.IfcZipHoldsNoIfc"));
+        using var model = new MemoryStream();
+        using (var member = ifc.Open()) member.CopyTo(model);
+        model.Position = 0;
+        return context.ImportFileFromStream(model, steps, "ifc");
     }
 
     private static List<int> Triangles(Mesh mesh)
