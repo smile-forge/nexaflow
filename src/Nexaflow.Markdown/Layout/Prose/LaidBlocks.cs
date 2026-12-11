@@ -44,8 +44,14 @@ internal sealed class LaidBlocks
 /// What one block was laid as, carried from one reading to the next for as long as the block reads the same. Filled by
 /// the builder that lays it: the reading only says which block carries which.
 /// </summary>
-internal sealed class LaidBlock
+internal sealed class LaidBlock(int shape)
 {
+    /// <summary>
+    /// What its block says, hashed (<see cref="WithUnchanged"/>): only a block saying the same takes it over, so it stays true of every block
+    /// it is carried to, and a block handed over is matched by it without being walked again.
+    /// </summary>
+    public int Shape { get; } = shape;
+
     /// <summary>The layout this block was last given, or null where it has not been laid — or was laid as it was written.</summary>
     public KeptLaying? Last { get; set; }
 
