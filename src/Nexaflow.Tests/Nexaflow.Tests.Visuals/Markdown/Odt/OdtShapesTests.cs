@@ -86,6 +86,53 @@ public class OdtShapesTests
     }
 
     [TestMethod]
+    public void AListLabelledWithAPicture_ShowsItBeforeEachItem()
+    {
+        var bullet = Picture(12, 12);
+        var laid = Lay(Document(
+            "<text:list-style style:name=\"L1\"><text:list-level-style-image text:level=\"1\" xlink:href=\"media/image1.gif\">"
+            + "<style:list-level-properties fo:width=\"0.35cm\" fo:height=\"0.35cm\"/></text:list-level-style-image></text:list-style>",
+            "<text:list text:style-name=\"L1\"><text:list-item><text:p>First.</text:p></text:list-item><text:list-item><text:p>Second.</text:p></text:list-item></text:list>"),
+            named => named == "media/image1.gif" ? bullet : null);
+
+        Assert.AreEqual(2, Pieces(laid).SelectMany(Marks).OfType<PictureMark>().Count(mark => ReferenceEquals(mark.Picture, bullet)), "one before each item");
+    }
+
+    [TestMethod]
+    public void AStylesOwnColour_IsItsColour_WhateverItsParentSaysOfTheWindows()
+    {
+        var styles = OdtTexts.Styles.Replace("<style:text-properties style:font-name=\"Liberation Serif\" fo:font-size=\"12pt\"/>",
+                                             "<style:text-properties style:font-name=\"Liberation Serif\" fo:font-size=\"12pt\" style:use-window-font-color=\"true\"/>",
+                                             StringComparison.Ordinal);
+        Assert.AreNotEqual(OdtTexts.Styles, styles);
+
+        var laid = Lay(Document(
+            "<style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Standard\"><style:text-properties fo:color=\"#4F81BD\"/></style:style>",
+            "<text:p text:style-name=\"P1\">Blue.</text:p>", styles));
+
+        var words = Pieces(laid).SelectMany(Marks).OfType<TextMark>().First(mark => mark.Glyphs.Text.StartsWith("Blue", StringComparison.Ordinal));
+        Assert.AreEqual(new LayoutColor(255, 0x4F, 0x81, 0xBD), words.Ink.Color);
+    }
+
+    [TestMethod]
+    public void WordsTurnedInTheirLine_ReadUpwards_AndTheLineGrowsToHoldThem()
+    {
+        string Source(string angle) => Document(
+            $"<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties style:text-rotation-angle=\"{angle}\"/></style:style>",
+            "<text:p>Flat <text:span text:style-name=\"T1\">turned a quarter</text:span> again.</text:p><text:p>Next.</text:p>");
+
+        var turned = Lay(Source("90"));
+        var piece = Pieces(turned).Single(each => each.Kind == OdtPieceKinds.Words && each.Painting?.Turn is { Count: > 0 });
+        var turn = piece.Painting!.Turn![0].Matrix;
+        var along = turn.Transform(new LayoutPoint(100, 0)) - turn.Transform(new LayoutPoint(0, 0));
+
+        Assert.AreEqual(-100, along.Y, 0.01, "its length runs up the page");
+
+        double Next(Laid laid) => Pieces(laid).First(each => each.Words?.Glyphs.Text.StartsWith("Next", StringComparison.Ordinal) == true).Bounds.Y;
+        Assert.IsTrue(Next(turned) > Next(Lay(Source("0"))) + 20, "the line holding them is as tall as they are long");
+    }
+
+    [TestMethod]
     public void APictureBehindABox_IsTiledAtItsOwnSize_OrStretchedOverIt_AsItsStyleSays()
     {
         var tile = Picture(16, 16);

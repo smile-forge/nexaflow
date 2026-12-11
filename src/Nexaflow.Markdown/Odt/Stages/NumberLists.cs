@@ -133,7 +133,7 @@ internal sealed class NumberLists : IAstStage
 
                 // The item's first paragraph carries its label; every other stands where its words do.
                 var label = labelled || header || wrapper
-                    ? Label(level, list, child, string.Empty)
+                    ? Label(level, list, child, string.Empty, shown: false)
                     : Label(level, list, child, Said(level, list.Counters, list.Level, list.Style, list.Part));
 
                 labelled = true;
@@ -286,7 +286,7 @@ internal sealed class NumberLists : IAstStage
         /// The label <paramref name="said"/> as <paramref name="level"/> sets it before <paramref name="paragraph"/>: in the paragraph's own text,
         /// with the level's text properties and character style over it, and standing where the level says.
         /// </summary>
-        private OdtLabel Label(OdtElementNode? level, Within list, OdtElementNode paragraph, string said)
+        private OdtLabel Label(OdtElementNode? level, Within list, OdtElementNode paragraph, string said, bool shown = true)
         {
             var text = sheet.ParagraphText(paragraph[Text.CondStyleName] ?? paragraph[Text.StyleName], list.Part);
 
@@ -299,13 +299,14 @@ internal sealed class NumberLists : IAstStage
             var place = Place(level?.Element(Style.ListLevelProperties), list.Level);
             var label = new OdtLabel(said, run, place);
 
-            if (level is not null && level.Is(Text.ListLevelStyleImage))
+            // A picture bullet stands for the label only where the paragraph is labelled: a list's header and an item's later paragraphs take its place, not its label.
+            if (shown && level is not null && level.Is(Text.ListLevelStyleImage))
             {
                 var properties = level.Element(Style.ListLevelProperties);
                 var width = properties?[Fo.Width] is { } w ? OdtMeasure.Points(w) ?? run.Size : run.Size;
                 var height = properties?[Fo.Height] is { } h ? OdtMeasure.Points(h) ?? run.Size : run.Size;
 
-                label = label with { Picture = level[Xlink.Href], PictureSize = (width, height) };
+                label = label with { Picture = level[Xlink.Href], PictureSize = (width, height), PictureAlign = properties?[Style.VerticalPos] ?? "bottom" };
             }
 
             return label;

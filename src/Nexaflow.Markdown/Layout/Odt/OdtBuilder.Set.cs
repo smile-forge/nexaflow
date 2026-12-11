@@ -182,7 +182,7 @@ public sealed partial class OdtBuilder
         };
 
         var lines = (look.Underline is OdtLine.None ? TextLines.None : look.Underline == OdtLine.Dotted ? TextLines.Dotted : TextLines.Under)
-                    | (look.Strike is OdtLine.None ? TextLines.None : TextLines.Through)
+                    | (look.Strike is OdtLine.None || look.StrikeWith is not null ? TextLines.None : TextLines.Through)
                     | (run.Marking == Marking.Inserted ? TextLines.Under : TextLines.None)
                     | (run.Marking == Marking.Deleted ? TextLines.Through : TextLines.None);
 
@@ -405,6 +405,8 @@ public sealed partial class OdtBuilder
             _ => Inked(run.Look, run.Look.Wash ?? behind),
         };
 
+        if (run.Look.StrikeWith is { } struck) Overstruck(into, run.Look, struck, glyphs, new LayoutPoint(group.X, top), ink);
+
         if (run.Link is null && run.Tip is null)
         {
             Lettered(into, glyphs, new LayoutPoint(group.X, top), group.Part, run.Maps, ink, run.Look.Widen);
@@ -416,6 +418,26 @@ public sealed partial class OdtBuilder
         if (run.Tip is { } tip) into.Tip(tip);
 
         Lettered(into, glyphs, default, group.Part, run.Maps, ink, run.Look.Widen);
+        into.Close();
+    }
+
+    /// <summary>
+    /// Words struck through with a character: the character written over every letter of <paramref name="glyphs"/>, in their face and size, as
+    /// many times as they have letters and spread across them.
+    /// </summary>
+    private void Overstruck(LayoutBuilder into, OdtRunLook look, string struck, IShapedText glyphs, LayoutPoint at, LayoutInk ink)
+    {
+        var letters = glyphs.Text.Count(letter => !char.IsWhiteSpace(letter));
+        if (letters == 0 || glyphs.Width <= 0) return;
+
+        var marks = Medium.Shape(string.Concat(Enumerable.Repeat(struck, letters)), Face(look), Size(look), ink);
+        if (marks.Width <= 0) return;
+
+        var widen = glyphs.Width / marks.Width;
+        var paint = new LayoutPaint([Medium.Turn(new LayoutMatrix(widen, 0, 0, 1, at.X - (at.X * widen), 0))]);
+
+        into.Open(OdtPieceKinds.Box, stops: LayoutStops.None, paints: paint);
+        into.Draw(new TextMark(marks, new LayoutPoint(at.X, at.Y + glyphs.Baseline - marks.Baseline), ink));
         into.Close();
     }
 

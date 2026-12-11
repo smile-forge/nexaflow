@@ -82,7 +82,8 @@ public sealed partial class OdtBuilder(ContentReading reading, EditState state, 
         foreach (var root in Elements(Reading.Root))
         {
             if (!Is(root, OdtNames.Office.DocumentContent) && !Is(root, OdtNames.Office.Document)) continue;
-            if (Child(root, OdtNames.Office.Body) is { } body && Child(body, OdtNames.Office.Text) is { } text) return text;
+            if (Child(root, OdtNames.Office.Body) is not { } body) continue;
+            if ((Child(body, OdtNames.Office.Text) ?? Elements(body).FirstOrDefault(held => !OdtNames.OtherDocument(Element(held).Name))) is { } text) return text;
         }
 
         return null;

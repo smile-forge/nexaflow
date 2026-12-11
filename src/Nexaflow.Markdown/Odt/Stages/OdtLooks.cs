@@ -23,6 +23,15 @@ internal sealed record OdtRunLook
 
     public OdtLine Strike { get; init; }
 
+    /// <summary>
+    /// How far the words are turned in their line, counter-clockwise: nought, ninety or two hundred and seventy degrees — what a word processor
+    /// turns words by, any other turn written set as the last of these, as Writer sets it.
+    /// </summary>
+    public int Turned { get; init; }
+
+    /// <summary>The character the words are struck through with, written over each letter, where the strike is one rather than a line.</summary>
+    public string? StrikeWith { get; init; }
+
     /// <summary>The underline's own colour, or null for the letters'.</summary>
     public uint? UnderlineColour { get; init; }
 
@@ -66,6 +75,11 @@ internal sealed record OdtRunLook
             Underline = Line(said[Style.TextUnderlineStyle], said[Style.TextUnderlineType]),
             UnderlineColour = said[Style.TextUnderlineColor] is "font-color" ? null : said.Colour(Style.TextUnderlineColor),
             Strike = Line(said[Style.TextLineThroughStyle], said[Style.TextLineThroughType]),
+            Turned = said[Style.TextRotationAngle] is { } angle && double.TryParse(angle.TrimEnd('d', 'e', 'g'), System.Globalization.NumberStyles.Float,
+                                                                                    System.Globalization.CultureInfo.InvariantCulture, out var degrees)
+                ? ((((int)Math.Round(degrees) % 360) + 360) % 360) switch { 0 => 0, 90 => 90, _ => 270 }
+                : 0,
+            StrikeWith = said[Style.TextLineThroughText] is { Length: > 0 } with && Line(said[Style.TextLineThroughStyle], said[Style.TextLineThroughType]) != OdtLine.None ? with : null,
             Ink = said.True(Style.UseWindowFontColor) ? null : said.Colour(Fo.Color),
             Wash = said.Colour(Fo.BackgroundColor),
             Raise = raise,
@@ -401,6 +415,9 @@ internal sealed record OdtLabel(string Text, OdtRunLook Run, OdtLabelPlace Place
 
     /// <summary>How big the picture is drawn, in points.</summary>
     public (double Width, double Height)? PictureSize { get; init; }
+
+    /// <summary>Where the picture stands against its line: its middle on the line's (<c>middle</c>), its top at the line's (<c>top</c>), or on its baseline.</summary>
+    public string PictureAlign { get; init; } = "bottom";
 }
 
 /// <summary>
@@ -527,6 +544,53 @@ internal enum OdtControlKind
 /// <summary>A form's control as a shape shows it: its kind, the words in or beside it, whether it is ticked or chosen, the choices a list offers, and the look of its words.</summary>
 internal sealed record OdtControl(OdtControlKind Kind, string Shown, bool Chosen, IReadOnlyList<(string Said, bool Chosen)> Options, OdtRunLook Words);
 
+/// <summary>
+/// A shape's gradient fill as <c>draw:gradient</c> says it: its kind (linear, axial, radial, ellipsoid, square, rectangular), its colours as
+/// their intensities make them, how far it is turned in degrees counter-clockwise from running top to bottom, how much of it at its start is
+/// the start colour alone, and where a round one's centre stands across and down the shape, each as a fraction.
+/// </summary>
+internal sealed record OdtGradient(string Kind, uint Start, uint End, double Angle, double Border, double CentreX, double CentreY)
+{
+    /// <summary>What a <c>draw:gradient</c> says, or null for none.</summary>
+    public static OdtGradient? Of(OdtElementNode? gradient)
+    {
+        if (gradient is null) return null;
+
+        uint Coloured(OdtName name, OdtName intensity, uint otherwise)
+        {
+            var colour = gradient[name] is { } written ? OdtMeasure.Colour(written) ?? otherwise : otherwise;
+            var strength = gradient[intensity] is { } said ? OdtMeasure.Percent(said) ?? 1 : 1;
+
+            byte Part(int shift) => (byte)Math.Round(((colour >> shift) & 0xFF) * Math.Clamp(strength, 0, 1));
+            return 0xFF000000 | ((uint)Part(16) << 16) | ((uint)Part(8) << 8) | Part(0);
+        }
+
+        double Fraction(OdtName name, double otherwise) => gradient[name] is { } said ? OdtMeasure.Percent(said) ?? otherwise : otherwise;
+
+        return new OdtGradient(gradient[Draw.GradientStyle] ?? "linear",
+                               Coloured(Draw.StartColor, Draw.StartIntensity, 0xFF000000), Coloured(Draw.EndColor, Draw.EndIntensity, 0xFFFFFFFF),
+                               Degrees(gradient[Draw.Angle]), Math.Clamp(Fraction(Draw.Border, 0), 0, 1), Fraction(Draw.Cx, 0.5), Fraction(Draw.Cy, 0.5));
+    }
+
+    /// <summary>An angle as ODF writes one — with its unit, or, bare, in tenths of a degree as an office suite writes it — in degrees.</summary>
+    private static double Degrees(string? written)
+    {
+        if (string.IsNullOrWhiteSpace(written)) return 0;
+
+        var said = written.Trim();
+        double Number(string text) => double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0;
+
+        if (said.EndsWith("deg", StringComparison.Ordinal)) return Number(said[..^3]);
+        if (said.EndsWith("grad", StringComparison.Ordinal)) return Number(said[..^4]) * 0.9;
+        if (said.EndsWith("rad", StringComparison.Ordinal)) return Number(said[..^3]) * 180 / Math.PI;
+
+        return Number(said) / 10;
+    }
+}
+
+/// <summary>A shape's shadow: how far across and down from it in points, in what colour, how opaque.</summary>
+internal sealed record OdtShadow(double X, double Y, uint Colour, double Opacity);
+
 /// <summary>How a frame or a shape is set: where, how big, how text runs round it, and what it is drawn with.</summary>
 internal sealed record OdtFrameLook
 {
@@ -565,6 +629,12 @@ internal sealed record OdtFrameLook
 
     /// <summary>What a shape is filled with, or null for nothing.</summary>
     public uint? Fill { get; init; }
+
+    /// <summary>The gradient it is filled with instead, where its style fills it with one.</summary>
+    public OdtGradient? Gradient { get; init; }
+
+    /// <summary>The shadow it casts, where its style casts one.</summary>
+    public OdtShadow? Shadow { get; init; }
 
     /// <summary>The line round a shape, or null for none.</summary>
     public OdtBorder? Stroke { get; init; }

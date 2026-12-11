@@ -126,7 +126,8 @@ public sealed partial class OdtBuilder
             runs.Add(lead with { Leads = true });
             runs.Add(new Run(RunKind.Tab, string.Empty, lead.Part, lead.Look, Maps: false) { Stop = 0, Leads = true });
         }
-        if (look.Label is { Text.Length: > 0 } label)
+        // A label is set where it says something: its words, or the picture it is.
+        if (look.Label is { } label && (label.Text.Length > 0 || label.Picture is not null))
         {
             runs.Add(Labelled(label, paragraph) with { Leads = true });
 
@@ -137,6 +138,7 @@ public sealed partial class OdtBuilder
                 runs.Add(new Run(RunKind.Words, " ", Inside(paragraph), label.Run, Maps: false));
         }
         Gather(paragraph, look.Run, Marking.None, null, runs, anchored, width, look.Box.Background);
+        Upright(runs);
 
         // Where its lines stand: the list's place where a list labels it, else its own margins and first line.
         var (indent, first) = look.Label is { } placed
@@ -180,10 +182,60 @@ public sealed partial class OdtBuilder
         if (label.Picture is { } named && Document.Pictures.TryGetValue(named, out var picture) && label.PictureSize is var (w, h))
         {
             var tree = Pictured(picture, w * K, h * K, paragraph);
-            return new Run(RunKind.Inset, string.Empty, Inside(paragraph), label.Run, Maps: false) { Inset = tree, InsetWidth = w * K, InsetHeight = h * K, InsetBaseline = h * K };
+            var baseline = label.PictureAlign switch
+            {
+                "middle" or "center" => (h * K / 2) + (Size(label.Run) * 0.3),
+                "top" => Size(label.Run) * 0.8,
+                _ => h * K,
+            };
+
+            return new Run(RunKind.Inset, string.Empty, Inside(paragraph), label.Run, Maps: false) { Inset = tree, InsetWidth = w * K, InsetHeight = h * K, InsetBaseline = baseline };
         }
 
         return new Run(RunKind.Words, label.Text, Inside(paragraph), label.Run, Maps: false);
+    }
+
+    /// <summary>
+    /// Words turned in their line set as a box of their own: as wide as they are tall, as tall as they are long, their middle on the line's —
+    /// the line grown to hold them, as a word processor grows it.
+    /// </summary>
+    private void Upright(List<Run> runs)
+    {
+        for (var at = 0; at < runs.Count; at++)
+        {
+            var run = runs[at];
+            if (run.Kind != RunKind.Words || run.Look.Turned == 0 || run.Text.Length == 0) continue;
+
+            // The words turned together stand together, one box: every run after it set alike is taken into it.
+            while (at + 1 < runs.Count && runs[at + 1] is { Kind: RunKind.Words } next && next.Look == run.Look && next.Link == run.Link)
+            {
+                run = run with { Text = run.Text + next.Text };
+                runs.RemoveAt(at + 1);
+            }
+
+            var ink = Inked(run.Look, null);
+            var glyphs = Medium.Shape(run.Text, Face(run.Look), Size(run.Look), ink);
+            var (length, tall) = (Math.Max(glyphs.Width, 1), Math.Max(glyphs.Height, 1));
+
+            // Ninety degrees reads upwards, from its foot; two hundred and seventy downwards, from its head.
+            var turn = run.Look.Turned == 90
+                ? LayoutMatrix.Rotation(-90) * LayoutMatrix.Translation(0, length)
+                : LayoutMatrix.Rotation(90) * LayoutMatrix.Translation(tall, 0);
+
+            var into = new LayoutBuilder(Medium);
+            into.Open(OdtPieceKinds.Box, run.Part, stops: LayoutStops.None);
+            into.Open(OdtPieceKinds.Words, run.Part, stops: LayoutStops.None, paints: new LayoutPaint([Medium.Turn(turn)]));
+            into.Draw(new TextMark(glyphs, default, ink));
+            into.Close();
+            into.Covers(new LayoutRect(0, 0, tall, length));
+            into.Close();
+
+            runs[at] = new Run(RunKind.Inset, string.Empty, run.Part, run.Look, Maps: false)
+            {
+                Inset = into.Seal(), InsetWidth = tall, InsetHeight = length, InsetBaseline = (length / 2) + (Size(run.Look) * 0.3),
+                Link = run.Link, Marking = run.Marking,
+            };
+        }
     }
 
     /// <summary>

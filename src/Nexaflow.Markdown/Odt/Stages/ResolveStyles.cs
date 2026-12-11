@@ -45,6 +45,9 @@ internal sealed class ResolveStyles : IAstStage
         private ContentNode Node(ContentNode node, OdtPart part, OdtProperties text, bool inline) =>
             node is OdtElementNode element ? Element(element, part, text, inline) : node;
 
+        /// <summary>The character style of the link the walk is inside, or null outside every link.</summary>
+        private OdtProperties? _link;
+
         private OdtElementNode Element(OdtElementNode element, OdtPart part, OdtProperties text, bool inline)
         {
             var name = element.Name;
@@ -62,9 +65,23 @@ internal sealed class ResolveStyles : IAstStage
                 return Held(element, part, own, inline: true).Working(look);
             }
 
-            if (name == Text.Span || name == Text.A)
+            if (name == Text.A)
             {
-                var said = sheet.SpanText(element[Text.StyleName], part, text);
+                // A link sets what it holds in its own character style, over the text round it — and over any character style a span inside it names.
+                var link = sheet.LinkText(element[Text.StyleName], part);
+                var said = link.Over(text);
+
+                var outside = _link;
+                _link = link;
+                var held = Held(element, part, said, inline: true);
+                _link = outside;
+
+                return held.Working(sheet.Run(said));
+            }
+
+            if (name == Text.Span)
+            {
+                var said = _link is { } within ? sheet.SpanInLink(element[Text.StyleName], part, text, within) : sheet.SpanText(element[Text.StyleName], part, text);
                 return Held(element, part, said, inline: true).Working(sheet.Run(said));
             }
 

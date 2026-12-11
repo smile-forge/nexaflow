@@ -185,6 +185,12 @@ internal static class OdtNames
         public static readonly OdtName RunThrough = new(StyleSpace, "run-through");
         public static readonly OdtName ShrinkToFit = new(StyleSpace, "shrink-to-fit");
         public static readonly OdtName DynamicSpacing = new(StyleSpace, "dynamic-spacing");
+
+        /// <summary>The character a strike-through is written with, over every letter, instead of a line.</summary>
+        public static readonly OdtName TextLineThroughText = new(StyleSpace, "text-line-through-text");
+
+        /// <summary>How far words are turned in their line, counter-clockwise, in degrees.</summary>
+        public static readonly OdtName TextRotationAngle = new(StyleSpace, "text-rotation-angle");
     }
 
     public static class Fo
@@ -399,6 +405,25 @@ internal static class OdtNames
 
         /// <summary>A form's control shown on the page — the element, and the attribute on it naming the control.</summary>
         public static readonly OdtName Control = new(DrawSpace, "control");
+
+        public static readonly OdtName Gradient = new(DrawSpace, "gradient");
+        public static readonly OdtName FillGradientName = new(DrawSpace, "fill-gradient-name");
+
+        /// <summary>A gradient's shape — linear, axial, radial, ellipsoid, square, rectangular.</summary>
+        public static readonly OdtName GradientStyle = new(DrawSpace, "style");
+        public static readonly OdtName StartColor = new(DrawSpace, "start-color");
+        public static readonly OdtName EndColor = new(DrawSpace, "end-color");
+        public static readonly OdtName StartIntensity = new(DrawSpace, "start-intensity");
+        public static readonly OdtName EndIntensity = new(DrawSpace, "end-intensity");
+        public static readonly OdtName Angle = new(DrawSpace, "angle");
+        public static readonly OdtName Border = new(DrawSpace, "border");
+        public static readonly OdtName Cx = new(DrawSpace, "cx");
+        public static readonly OdtName Cy = new(DrawSpace, "cy");
+        public static readonly OdtName Shadow = new(DrawSpace, "shadow");
+        public static readonly OdtName ShadowOffsetX = new(DrawSpace, "shadow-offset-x");
+        public static readonly OdtName ShadowOffsetY = new(DrawSpace, "shadow-offset-y");
+        public static readonly OdtName ShadowColor = new(DrawSpace, "shadow-color");
+        public static readonly OdtName ShadowOpacity = new(DrawSpace, "shadow-opacity");
     }
 
     public static class Svg
@@ -464,6 +489,13 @@ internal static class OdtNames
     {
         public static readonly OdtName ContourColor = new(LoextSpace, "contour-color");
     }
+
+    /// <summary>
+    /// Whether a child of <c>office:body</c> named <paramref name="name"/> holds another kind of document's content — a spreadsheet's, a
+    /// drawing's — rather than a text's. A text's is <c>office:text</c>; one a writer misnamed is read as a text's all the same, as an office suite reads it.
+    /// </summary>
+    public static bool OtherDocument(OdtName name) =>
+        name.Space == OfficeSpace && name.Local is "spreadsheet" or "presentation" or "drawing" or "chart" or "image" or "database" or "formula";
 
     /// <summary>Whether <paramref name="name"/> is a frame or a shape — what stands in a line or on a page holding a flow of its own.</summary>
     public static bool Shaped(OdtName name) =>

@@ -45,10 +45,10 @@ internal sealed class OdtDocumentNode : BlockNode
     /// <summary>The roots of what was read: a package's styles and content parts, or a flat document's one.</summary>
     public IEnumerable<OdtElementNode> Roots => Children.OfType<OdtElementNode>();
 
-    /// <summary>The document's text — <c>office:text</c> — or null where none was written.</summary>
+    /// <summary>The document's text — its <c>office:text</c>, or what stands in for it under <c>office:body</c> where a writer misnamed it — or null where it holds none.</summary>
     public OdtElementNode? Body =>
         Roots.Where(part => part.Is(Office.DocumentContent) || part.Is(Office.Document))
-             .Select(part => part.Element(Office.Body)?.Element(Office.Text))
+             .Select(part => part.Element(Office.Body) is { } body ? body.Element(Office.Text) ?? body.Elements.FirstOrDefault(held => !OtherDocument(held.Name)) : null)
              .FirstOrDefault(text => text is not null);
 
     /// <summary>The part <paramref name="root"/> is, by what its root element is.</summary>

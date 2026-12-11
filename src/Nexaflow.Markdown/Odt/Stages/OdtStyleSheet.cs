@@ -30,6 +30,9 @@ internal sealed class OdtStyleSheet
     private readonly Dictionary<string, OdtElementNode> _commonLists = [];
     private readonly Dictionary<string, OdtElementNode>[] _automaticLists = [[], []];
     private readonly Dictionary<string, OdtElementNode> _pageLayouts = [];
+
+    /// <summary>The gradients the document's styles fill shapes with, by name.</summary>
+    private readonly Dictionary<string, OdtElementNode> _gradients = [];
     private readonly Dictionary<string, OdtMasterPage> _masters = [];
     private readonly Dictionary<string, string> _fonts = [];
     private readonly ConcurrentDictionary<(string Family, string? Name, OdtPart Part, OdtName Properties), OdtProperties> _resolved = new();
@@ -91,6 +94,7 @@ internal sealed class OdtStyleSheet
             else if (style.Is(Text.OutlineStyle)) Outline ??= style;
             else if (style.Is(Text.NotesConfiguration)) Noted(style);
             else if (style.Is(Style.PageLayout) && style[Style.Name] is { } layout) _pageLayouts.TryAdd(layout, style);
+            else if (style.Is(Draw.Gradient) && style[Draw.Name] is { } gradient) _gradients.TryAdd(gradient, style);
         }
     }
 
@@ -199,6 +203,44 @@ internal sealed class OdtStyleSheet
     /// <summary>The text properties a span of <paramref name="style"/> sets what it holds in, over <paramref name="around"/>.</summary>
     public OdtProperties SpanText(string? style, OdtPart part, OdtProperties around) =>
         style is null ? around : Chain("text", style, part, Style.TextProperties).Over(around);
+
+    /// <summary>
+    /// The character style a link sets what it holds in: the one it names, else the document's Internet link style, else an office suite's own —
+    /// navy, underlined.
+    /// </summary>
+    public OdtProperties LinkText(string? style, OdtPart part) =>
+        style is not null && Named("text", style, part) is not null ? Chain("text", style, part, Style.TextProperties)
+        : Named("text", InternetLink, part) is not null ? Chain("text", InternetLink, part, Style.TextProperties)
+        : InternetLinkLook;
+
+    /// <summary>
+    /// The text properties a span of <paramref name="style"/> sets what it holds in inside a link set in <paramref name="link"/>, as a word
+    /// processor ranks them: the span's own formatting over the link's style, and the link's style over the character style the span names.
+    /// </summary>
+    public OdtProperties SpanInLink(string? style, OdtPart part, OdtProperties around, OdtProperties link)
+    {
+        if (style is null) return around;
+
+        var automatic = _automatic[(int)part].GetValueOrDefault(("text", style));
+        var own = automatic is not null ? Own(automatic, Style.TextProperties) : OdtProperties.None;
+        var named = automatic is null ? Chain("text", style, part, Style.TextProperties)
+            : automatic[Style.ParentStyleName] is { } parent ? Chain("text", parent, part, Style.TextProperties)
+            : OdtProperties.None;
+
+        return own.Over(link.Over(named.Over(around)));
+    }
+
+    /// <summary>The name of the character style links are set in where they name none.</summary>
+    private const string InternetLink = "Internet_20_link";
+
+    /// <summary>How an office suite sets a link where the document has no Internet link style: navy, underlined.</summary>
+    private static readonly OdtProperties InternetLinkLook = OdtProperties.Of(new Dictionary<OdtName, string>
+    {
+        [Fo.Color] = "#000080",
+        [Style.TextUnderlineStyle] = "solid",
+
+        [Style.TextUnderlineColor] = "font-color",
+    });
 
     /// <summary>A style's own chain of properties, not reaching its family's default — what a span lays over the text round it.</summary>
     private OdtProperties Chain(string family, string name, OdtPart part, OdtName properties)
@@ -466,6 +508,13 @@ internal sealed class OdtStyleSheet
             VerticalRelation = said[Style.VerticalRel] ?? (anchor == OdtAnchor.AsCharacter ? "baseline" : "paragraph"),
             Box = OdtBoxLook.From(said, BackgroundPicture("graphic", style, part)),
             Fill = fill,
+            Gradient = said[Draw.Fill] == "gradient" && said[Draw.FillGradientName] is { } gradient && _gradients.TryGetValue(gradient, out var graded)
+                ? OdtGradient.Of(graded)
+                : null,
+            Shadow = said[Draw.Shadow] == "visible"
+                ? new OdtShadow(said.Points(Draw.ShadowOffsetX) ?? 0, said.Points(Draw.ShadowOffsetY) ?? 0, said.Colour(Draw.ShadowColor) ?? 0xFF808080,
+                                said.Percent(Draw.ShadowOpacity) ?? 1)
+                : null,
             Stroke = stroke,
             Opacity = said.Percent(Draw.Opacity) ?? 1,
             ZIndex = int.TryParse(frame[Draw.ZIndex], out var z) ? z : 0,

@@ -1168,6 +1168,14 @@ page's to what stands inside its margins unless its layout says `draw:background
 (`draw:control`): `ResolveStyles` finds the control it names among the document's `office:forms` and hangs what it shows on the
 shape's look (`OdtControl` — a field's words, a box ticked, a radio chosen, a list's choices), and the builder draws it filled in.
 
+**Styles rank as a word processor ranks them.** Two names that set the same thing — a colour of its own, `fo:color`, and the window's,
+`style:use-window-font-color` — are one property when styles inherit: the nearer one said wins (`OdtProperties.Over`). A link sets
+what it holds in its own character style, or the document's Internet link style, or navy underlined where there is none; a span inside
+it sets its own formatting over the link's style, and the link's style over the character style the span names (`SpanInLink`). A
+shape's gradient (`draw:gradient`, named from `office:styles`) is laid as the medium's linear or radial ink — an axial one its start
+colour along the middle — and its shadow is its outline moved and drawn first. Words turned in their line (`style:text-rotation-angle`,
+ninety or two hundred and seventy degrees) are set as a box of their own as long as they are, the line grown to hold it.
+
 **A StarView metafile is laid like anything else.** LibreOffice keeps an `.svm` picture standing for each chart, formula or other
 object it embeds. `StarViewReader` (`Layout/StarView/`) reads one into its actions — every action says how long it is, so one not drawn
 is passed over whole — and `StarViewLaying` plays them into marks through the medium, keeping VCL's drawing state: line, fill and text

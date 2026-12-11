@@ -26,6 +26,7 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
   - Charts, formulas and other embedded objects, drawn from the picture LibreOffice saves standing for each.
 - A picture behind a page, a paragraph, a cell or a frame, tiled, stretched or set once as its style says.
 - A form's controls — fields, check boxes, radio buttons, lists and buttons — drawn filled in as the form was saved.
+- Shapes filled with gradients and casting shadows, words turned on their side, and words struck through with a character.
 - Footnotes at the foot of the page that cites them, and endnotes after the end of the text.
 - Comments beside the page, level with the words they are about, with who wrote them and when.
 - Tracked changes: what was put in underlined in blue, what was taken out struck through in red.

@@ -111,7 +111,7 @@ public sealed partial class OdtBuilder
                     inner = new LayoutRect(inner.X, inner.Y, inner.Width, Math.Max(height - down, 1));
                 }
 
-                Washed(into, box, width, height);
+                Washed(into, box, width, height, look);
                 into.Open(OdtPieceKinds.Picture, image, new LayoutPoint(inner.X, inner.Y));
                 into.Draw(new PictureMark(picture, new LayoutRect(0, 0, inner.Width, inner.Height)));
                 into.Close();
@@ -124,7 +124,7 @@ public sealed partial class OdtBuilder
                 if (look.Height is null) height = Math.Max(height, content + down);
                 inner = new LayoutRect(inner.X, inner.Y, inner.Width, Math.Max(height - down, 1));
 
-                Washed(into, box, width, height);
+                Washed(into, box, width, height, look);
 
                 var y = inner.Y + look.VerticalAlign switch
                 {
@@ -143,7 +143,7 @@ public sealed partial class OdtBuilder
             else
             {
                 // An object nothing here draws, with no picture standing for it: its frame, empty.
-                Washed(into, box, width, height);
+                Washed(into, box, width, height, look);
                 foreach (var shape in held.Where(child => OdtNames.Shaped(Element(child).Name)))
                 {
                     var (tree, _, _) = Frame(shape, Element(shape), Element(shape).Worked as OdtFrameLook ?? new OdtFrameLook(), inner.Width);
@@ -176,14 +176,66 @@ public sealed partial class OdtBuilder
     }
 
     /// <summary>A frame's wash and its borders.</summary>
-    private void Washed(LayoutBuilder into, OdtBoxLook box, double width, double height)
+    private void Washed(LayoutBuilder into, OdtBoxLook box, double width, double height, OdtFrameLook? look = null)
     {
         var rect = new LayoutRect(0, 0, Math.Max(width, 1), Math.Max(height, 1));
 
-        if (box.Background is { } wash) into.Draw(new WashMark(rect, Ink(wash)));
+        if (look?.Gradient is { } gradient) into.Draw(new WashMark(rect, Graded(gradient, rect, look.Opacity)));
+        else if (box.Background is { } wash) into.Draw(new WashMark(rect, Ink(wash)));
         Backdropped(into, box.Backdrop, rect);
 
         Bordered(into, box, rect);
+    }
+
+    /// <summary>
+    /// A gradient laid over <paramref name="box"/> as an office suite lays it: a linear one from its start colour to its end along its angle,
+    /// counter-clockwise from running down; an axial one from its end colour at either edge to its start in the middle; a round one from its
+    /// start colour at the edge to its end at its centre — each holding its outer colour alone over its border.
+    /// </summary>
+    private LayoutInk Graded(OdtGradient gradient, LayoutRect box, double opacity)
+    {
+        LayoutColor Coloured(uint colour) => new((byte)Math.Round(255 * Math.Clamp(opacity, 0, 1)), (byte)(colour >> 16), (byte)(colour >> 8), (byte)colour);
+
+        var (start, end) = (Coloured(gradient.Start), Coloured(gradient.End));
+        var border = gradient.Border;
+        var centre = new LayoutPoint(box.X + (box.Width / 2), box.Y + (box.Height / 2));
+
+        if (gradient.Kind is "linear" or "axial")
+        {
+            var turned = gradient.Angle * Math.PI / 180;
+            var (across, down) = (Math.Sin(turned), Math.Cos(turned));
+            var reach = ((Math.Abs(across) * box.Width) + (Math.Abs(down) * box.Height)) / 2;
+            var from = new LayoutPoint(centre.X - (across * reach), centre.Y - (down * reach));
+            var to = new LayoutPoint(centre.X + (across * reach), centre.Y + (down * reach));
+
+            // An axial one is its start colour along its middle, its end colour at either edge.
+            IReadOnlyList<(LayoutColor, double)> stops = gradient.Kind == "axial"
+                ? [(end, 0), (end, border / 2), (start, 0.5), (end, 1 - (border / 2)), (end, 1)]
+                : [(start, 0), (start, border), (end, 1)];
+
+            return Medium.LinearGradient(stops, from, to, LayoutMatrix.Identity);
+        }
+
+        // Round: from its centre outwards, as far as the farthest corner.
+        var middle = new LayoutPoint(box.X + (box.Width * gradient.CentreX), box.Y + (box.Height * gradient.CentreY));
+        var farthest = Math.Sqrt(Math.Pow(Math.Max(middle.X - box.X, box.Right - middle.X), 2) + Math.Pow(Math.Max(middle.Y - box.Y, box.Bottom - middle.Y), 2));
+        var (radiusX, radiusY) = gradient.Kind is "ellipsoid" or "rectangular"
+            ? (farthest * box.Width / Math.Max(Math.Max(box.Width, box.Height), 1), farthest * box.Height / Math.Max(Math.Max(box.Width, box.Height), 1))
+            : (farthest, farthest);
+
+        return Medium.RadialGradient([(end, 0), (start, 1 - border), (start, 1)], middle, Math.Max(radiusX, 1), Math.Max(radiusY, 1), middle, LayoutMatrix.Identity);
+    }
+
+    /// <summary>
+    /// A shape's shadow: its outline again, moved by the shadow's distance, in the shadow's colour — filled where the shape is, else outlined —
+    /// drawn before the shape, so the shape stands over it.
+    /// </summary>
+    private void Shadowed(LayoutBuilder into, LayoutShape outline, OdtShadow shadow, bool filled, LayoutStroke? stroke)
+    {
+        var ink = Ink(Faded(shadow.Colour, shadow.Opacity));
+        var moved = Medium.Transformed(outline, LayoutMatrix.Translation(shadow.X * K, shadow.Y * K));
+
+        into.Draw(filled ? new GeometryMark(moved, ink, null) : new GeometryMark(moved, null, Medium.Stroke(ink, Math.Max(K * 0.75, 0.75))));
     }
 
     /// <summary>
@@ -320,8 +372,14 @@ public sealed partial class OdtBuilder
             return (width, height);
         }
 
+        if (look.Gradient is { } gradient && fill is not null) fill = Graded(gradient, new LayoutRect(0, 0, width, height), look.Opacity);
+
         // A shape neither filled nor outlined draws nothing: a mark with neither is drawn in the ink of the text.
-        if (outline is not null && (fill is not null || stroke is not null)) into.Draw(new GeometryMark(outline, fill, stroke));
+        if (outline is not null && (fill is not null || stroke is not null))
+        {
+            if (look.Shadow is { } shadow) Shadowed(into, outline, shadow, filled: fill is not null, stroke);
+            into.Draw(new GeometryMark(outline, fill, stroke));
+        }
 
         // A shape's own words, set in the middle of it.
         var slices = new List<OdtSlice>();

@@ -41,6 +41,11 @@ internal sealed class OdtProperties
 
         var merged = new Dictionary<OdtName, string>(under._said);
 
+        // A name that sets what another sets too, said nearer, takes the other's place beneath it: a style's own colour is its colour, whatever
+        // its parent said of the window's.
+        foreach (var (name, value) in _said)
+            if (Alike.TryGetValue(name, out var alike) && value != "false") merged.Remove(alike);
+
         foreach (var (name, value) in _said)
         {
             if (OdtMeasure.Percent(value) is { } percent && Relative.Contains(name) && under[name] is { } beneath
@@ -62,6 +67,13 @@ internal sealed class OdtProperties
         OdtNames.Fo.FontSize, new OdtName(OdtNames.StyleSpace, "font-size-asian"), new OdtName(OdtNames.StyleSpace, "font-size-complex"),
         OdtNames.Fo.MarginLeft, OdtNames.Fo.MarginRight, OdtNames.Fo.MarginTop, OdtNames.Fo.MarginBottom, OdtNames.Fo.TextIndent,
     }.ToFrozenSet();
+
+    /// <summary>Names that set the same thing as each other, each by the other: a colour of its own, or the window's.</summary>
+    private static readonly FrozenDictionary<OdtName, OdtName> Alike = new Dictionary<OdtName, OdtName>
+    {
+        [OdtNames.Fo.Color] = OdtNames.Style.UseWindowFontColor,
+        [OdtNames.Style.UseWindowFontColor] = OdtNames.Fo.Color,
+    }.ToFrozenDictionary();
 
     /// <summary>A measure, in points — or null where it says none, or one that is not a measure.</summary>
     public double? Points(OdtName name) => this[name] is { } value ? OdtMeasure.Points(value) : null;
