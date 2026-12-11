@@ -103,9 +103,7 @@ Projects_Refresh
 Video_Subtitles
 
 # src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.axaml
-Video_BigPlay
 # Scene-strip thumbnails are built from decoded keyframes, which the undecodable corpus clip never yields.
-Video_Keyframe
 
 
 # src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.axaml

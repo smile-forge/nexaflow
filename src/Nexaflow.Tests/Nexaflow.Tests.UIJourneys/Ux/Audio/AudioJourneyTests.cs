@@ -4,7 +4,7 @@ using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.Audio.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the Audio player: a draft recording's strip; a track opened via the explicit <b>"ShowAudioAction"</b>
@@ -12,8 +12,9 @@ namespace Nexaflow.Tests.Features.Audio.UI;
 /// queued by <b>"Play Folder"</b>, with its playlist and the queue's own controls; and background play, whose remote the chrome
 /// holds while the player's tab is left — soft-asserting each so a single gap doesn't hide the rest.
 ///
-/// The sandbox may have no audio output device, so nothing here depends on sound actually playing: what is checked is what the
-/// player shows and offers either way.
+/// What each step does is checked, not only that it is offered: a track opens titled for its file; setting the waveform seeks it and Stop
+/// takes it back to the start; a title typed in the tag editor and saved is written into the file and read back from it; Play Folder
+/// queues every track. The sandbox may have no audio output device, so nothing here depends on sound actually playing.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -39,7 +40,10 @@ public class AudioJourneyTests : UiJourneyTestBase
     [TestMethod]
     [CoversNode("audio-ui")]
     [CoversNode("made-file-drafts")]
-    public void Audio_Journey()
+    [JourneyCovers("node:audio-open")]
+    [JourneyCovers("node:audio-engine")]
+    [JourneyCovers("node:audio-tag-io")]
+    public void A_track_is_opened_sought_retagged_and_a_folder_queued_and_played_in_the_background()
     {
         RunStep("a draft recording says it is not saved, and offers its Save as", DraftStrip);
         RunStep("the player's drawers, tag editor, waveform and transport", PlayerControls);
@@ -68,36 +72,58 @@ public class AudioJourneyTests : UiJourneyTestBase
 
     private void PlayerControls()
     {
+        // A copy, in a folder of the journey's own, since the tag editor writes into the file.
+        var folder = TestTemp.CreateSubdirectory("ux-audio-").FullName;
         var file = Path.GetFileName(Sample);
-        var view = OpenFileVia(TestSampleData.Path("audio"), file, "ShowAudioAction", "AudioView");
+        var track = Path.Combine(folder, file);
+        File.Copy(Sample, track);
+
+        var view = OpenFileVia(folder, file, "ShowAudioAction", "AudioView");
         Assert.IsNotNull(view, "AudioView did not open via the 'As Audio' action.");
+        Check("A track with no tags is titled for its file", () =>
+            WaitForName(Path.GetFileNameWithoutExtension(file), 5) is not null || WaitForName(file, 1) is not null);
 
         // Side drawer toggles (Lyrics then back to Tags so the tag-editor buttons are visible).
         CheckInvoke("Lyrics toggle", "Audio_LyricsToggle");
         Check("Lyrics panel shows", () => WaitForId("Audio_Lyrics", 4) is not null || WaitForId("Audio_LyricsEmpty", 4) is not null);
         CheckInvoke("Tags toggle", "Audio_TagsToggle");
-
-        // Tag editor (Tags panel).
         CheckPresent("Tag: change art", "Audio_TagChangeArt");
         CheckInvoke("Tag: remove art", "Audio_TagRemoveArt");
-        CheckPresent("Tag: save", "Audio_TagSave");
 
-        // The waveform is the seek bar, and UI Automation sees it as one: a slider whose value is the playhead. Setting it seeks —
-        // loading the track to do so — and leaves the player standing.
+        // ── Tags written into the file ────────────────────────────────────────
+        const string title = "Journey tone";
+        Check("Save waits for an edit", () => WaitForId("Audio_TagSave", 3) is { IsEnabled: false });
+        Check("A title typed in the tag editor offers Save", () =>
+            TypeInto("Audio_TagTitle", title) && WaitForFs(() => WaitForId("Audio_TagSave", 1) is { IsEnabled: true }, 3));
+        CheckDoes("Save writes it into the file", "Audio_TagSave", () =>
+            WaitForFs(() => FileHolds(track, title), 10));
+        Check("Read back from the file, the track is titled by it and nothing is left to save", () =>
+            WaitForName(title, 5) is not null && WaitForId("Audio_TagSave", 3) is { IsEnabled: false });
+
+        // ── The waveform seeks, and Stop goes back to the start ───────────────
         CheckPresent("Position readout", "Audio_Position");
-        Check("The waveform is a seek bar UI Automation can set", () =>
+        Check("Setting the waveform seeks halfway", () =>
         {
             if (WaitForId("Audio_Waveform", 5)?.Patterns.RangeValue.PatternOrDefault is not { } seekBar) return false;
             seekBar.SetValue(0.5);
-            return seekBar.Maximum.Value == 1 && WaitForId("AudioView", 3) is not null;
+            return WaitForFs(() => Math.Abs(seekBar.Value.Value - 0.5) < 0.05, 5);
         });
-
-        // Transport — always present for a single track.
         CheckPresent("Volume slider", "Audio_Volume");
         CheckInvoke("Play / Pause", "Audio_PlayPause");
-        CheckInvoke("Stop", "Audio_Stop");
+        CheckDoes("Stop takes the playhead back to the start", "Audio_Stop", () =>
+            WaitForFs(() => WaitForId("Audio_Waveform", 1)?.Patterns.RangeValue.PatternOrDefault is { } seekBar && seekBar.Value.Value == 0, 5));
     }
 
+    /// <summary>Whether the file's bytes hold <paramref name="text"/>, as a tag writes it: in single bytes or as UTF-16.</summary>
+    private static bool FileHolds(string path, string text)
+    {
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(path); }
+        catch (IOException) { return false; }
+        return Contains(bytes, System.Text.Encoding.ASCII.GetBytes(text)) || Contains(bytes, System.Text.Encoding.Unicode.GetBytes(text));
+
+        static bool Contains(byte[] haystack, byte[] needle) => haystack.AsSpan().IndexOf(needle) >= 0;
+    }
     /// <summary>
     /// The samples' folder queued whole by Play Folder: the counter says where in it the player stands, the playlist lists it, and the
     /// queue's skip buttons show. It starts playing, and a track this short may already have rolled on, so where it stands is read
@@ -154,3 +180,4 @@ public class AudioJourneyTests : UiJourneyTestBase
         return true;
     }
 }
+

@@ -376,11 +376,212 @@
           }
         ]
       }
+    },
+    "audio": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Audio/AudioJourneyTests.cs",
+            "class": "AudioJourneyTests",
+            "method": "A_track_is_opened_sought_retagged_and_a_folder_queued_and_played_in_the_background"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioTabRegistrationTests.cs",
+            "class": "AudioTabRegistrationTests"
+          }
+        ]
+      }
+    },
+    "audio-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Audio/AudioJourneyTests.cs",
+            "class": "AudioJourneyTests",
+            "method": "A_track_is_opened_sought_retagged_and_a_folder_queued_and_played_in_the_background"
+          }
+        ]
+      }
+    },
+    "video": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+            "class": "VideoJourneyTests",
+            "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+            "class": "VideoJourneyTests",
+            "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/MediaInfoTests.cs",
+            "class": "MediaInfoTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/KeyframeViewModelTests.cs",
+            "class": "KeyframeViewModelTests"
+          }
+        ]
+      }
+    },
+    "video-transport": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml",
+          "ast": "K:TransportBarTemplate"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+          "class": "VideoJourneyTests",
+          "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
+          "class": "VideoViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml.cs",
+          "class": "VideoTransportBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/VideoViewTests.cs",
+          "class": "VideoViewTests",
+          "method": "ThePage_CarriesTheIdsItsJourneyNames"
+        }
+      ]
+    },
+    "video-infopanel": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Models/MediaInfoReader.cs",
+          "class": "MediaInfoReader",
+          "method": "Read"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Models/MediaInfo.cs",
+          "class": "MediaInfo"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+          "class": "VideoJourneyTests",
+          "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
+          "class": "VideoViewModelTests"
+        }
+      ]
+    },
+    "video-scenestrip": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Models/VideoPlayer.cs",
+          "class": "VideoPlayer",
+          "method": "SampleKeyframesAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.cs",
+          "class": "VideoViewModel",
+          "method": "SeekToKeyframe"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+          "class": "VideoJourneyTests",
+          "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
+          "class": "VideoViewModelTests"
+        }
+      ]
+    },
+    "video-fullscreen": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/FullScreenVideoWindow.axaml.cs",
+          "class": "FullScreenVideoWindow"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.axaml.cs",
+          "class": "VideoView",
+          "method": "OpenFullScreen"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+          "class": "VideoJourneyTests",
+          "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
+          "class": "VideoViewModelTests"
+        }
+      ]
+    },
+    "video-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+            "class": "VideoJourneyTests",
+            "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 22,
+  "changed_sets": 30,
   "touched_nodes": [
+    "audio",
+    "audio-ui",
     "code",
     "code-map-toggle",
     "code-ui",
@@ -402,6 +603,12 @@
     "tabular",
     "tabular-ui",
     "vdisk-ui",
+    "video",
+    "video-fullscreen",
+    "video-infopanel",
+    "video-scenestrip",
+    "video-transport",
+    "video-ui",
     "virtual-disk-viewer"
   ]
 }

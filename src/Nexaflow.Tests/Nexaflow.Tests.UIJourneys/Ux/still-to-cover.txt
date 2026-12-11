@@ -82,9 +82,6 @@ node:aibar-status-dot
 node:aichat-analysis
 node:aichat-config
 node:audio-autoadvance
-node:audio-engine
-node:audio-open
-node:audio-tag-io
 node:av-scan-action
 node:chrome-activity-ticker
 node:chrome-aibar
@@ -205,11 +202,8 @@ node:text-viewer-func-monitoring
 node:theme-system
 node:universal-drop-target
 node:vdisk-mount-service
-node:video-engine
 node:video-gen-video
 node:video-hwdecode-config
-node:video-keyframes
-node:video-open
 node:video-sink
 node:voice-input
 node:voice-session
