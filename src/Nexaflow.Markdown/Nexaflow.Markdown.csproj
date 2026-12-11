@@ -22,6 +22,8 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Hyphenation\HyphenationPatterns.cs: a language's patterns are read in place, through spans over the mapped assembly. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
 
@@ -70,19 +72,39 @@
 
   <!--
     Hyphenation patterns (Liang's, as tex-hyphen publishes them for each language) and the words hyphenated by hand, from the
-    external/tex-hyphen submodule — read the first time a word in that language is hyphenated (Hyphenation/HyphenationLanguages.cs).
-    Another language is two lines here and a row in that table.
+    external/tex-hyphen submodule: compiled at build by Nexaflow.HyphenationCompiler into one image a language
+    (Hyphenation/HyphenationImage.cs), embedded as Nexaflow.Markdown.Hyphenation.<language>.hyph, and read in place from the mapped
+    assembly the first time a word in that language is hyphenated (Hyphenation/HyphenationLanguages.cs). Compiled again only when a
+    language's files or the compiler change. Another language is a line here and a row in that table.
   -->
   <PropertyGroup>
-    <HyphenationPatterns>..\..\external\tex-hyphen\hyph-utf8\tex\generic\hyph-utf8\patterns\txt\</HyphenationPatterns>
+    <HyphenationSources>$(MSBuildThisFileDirectory)..\..\external\tex-hyphen\hyph-utf8\tex\generic\hyph-utf8\patterns\txt\</HyphenationSources>
+    <HyphenationImages>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)hyphenation\</HyphenationImages>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-us.pat.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-us.pat" />
-    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-us.hyp.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-us.hyp" />
-    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-gb.pat.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-gb.pat" />
-    <EmbeddedResource Include="$(HyphenationPatterns)hyph-en-gb.hyp.txt" LogicalName="Nexaflow.Markdown.Hyphenation.en-gb.hyp" />
-    <EmbeddedResource Include="$(HyphenationPatterns)hyph-fr.pat.txt" LogicalName="Nexaflow.Markdown.Hyphenation.fr.pat" />
+    <HyphenationLanguage Include="en-us" Patterns="$(HyphenationSources)hyph-en-us.pat.txt" Exceptions="$(HyphenationSources)hyph-en-us.hyp.txt" />
+    <HyphenationLanguage Include="en-gb" Patterns="$(HyphenationSources)hyph-en-gb.pat.txt" Exceptions="$(HyphenationSources)hyph-en-gb.hyp.txt" />
+    <HyphenationLanguage Include="fr" Patterns="$(HyphenationSources)hyph-fr.pat.txt" />
+    <HyphenationLanguage Include="de-1996" Patterns="$(HyphenationSources)hyph-de-1996.pat.txt" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Build ordering, and the compiler's path as @(HyphenationCompiler): it is run, never referenced as an assembly. -->
+    <ProjectReference Include="..\Nexaflow.HyphenationCompiler\Nexaflow.HyphenationCompiler.csproj" ReferenceOutputAssembly="false" Private="false"
+                      OutputItemType="HyphenationCompiler" />
+  </ItemGroup>
+
+  <Target Name="CompileHyphenationPatterns" DependsOnTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="@(HyphenationLanguage->'%(Patterns)');@(HyphenationLanguage->'%(Exceptions)');@(HyphenationCompiler)"
+          Outputs="@(HyphenationLanguage->'$(HyphenationImages)%(Identity).hyph')">
+    <Exec Command="&quot;$([MSBuild]::ValueOrDefault('$(DOTNET_HOST_PATH)', 'dotnet'))&quot; &quot;@(HyphenationCompiler->'%(FullPath)')&quot; &quot;%(HyphenationLanguage.Patterns)&quot; &quot;%(HyphenationLanguage.Exceptions)&quot; &quot;$(HyphenationImages)%(HyphenationLanguage.Identity).hyph&quot;" />
+  </Target>
+
+  <Target Name="EmbedHyphenationImages" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileHyphenationPatterns">
+    <ItemGroup>
+      <EmbeddedResource Include="$(HyphenationImages)%(HyphenationLanguage.Identity).hyph"
+                        LogicalName="Nexaflow.Markdown.Hyphenation.%(HyphenationLanguage.Identity).hyph" />
+    </ItemGroup>
+  </Target>
 
   <!--
     How TeX sets maths, from XAML-Math (MIT; see the app's ThirdPartyNotices): the metrics of every glyph of the maths faces and the

@@ -34,8 +34,7 @@ public sealed class Hyphenator
     public static Hyphenator? For(string? language, string? country = null) =>
         HyphenationLanguages.Of(language, country) is { } found ? Read.GetOrAdd(found.Patterns, _ => new Lazy<Hyphenator>(() => Loaded(found))).Value : null;
 
-    private static Hyphenator Loaded(HyphenationLanguage language) =>
-        new(language, HyphenationPatterns.Read(HyphenationLanguages.Text(language.Patterns + ".pat")!, HyphenationLanguages.Text(language.Patterns + ".hyp")));
+    private static Hyphenator Loaded(HyphenationLanguage language) => new(language, HyphenationLanguages.Patterns(language));
 
     /// <summary>
     /// The places <paramref name="word"/> — its letters alone, no space or mark round them — may break, each the count of its letters before
@@ -53,7 +52,7 @@ public sealed class Hyphenator
 
         var places = new List<int>();
 
-        if (_patterns.Exception(lower) is { } written)
+        if (_patterns.HandHyphenated(lower, out var written))
         {
             foreach (var place in written)
                 if (place >= before && place <= word.Length - after) places.Add(place);

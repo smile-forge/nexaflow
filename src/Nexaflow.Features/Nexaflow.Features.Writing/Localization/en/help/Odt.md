@@ -28,7 +28,7 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
 - A form's controls — fields, check boxes, radio buttons, lists and buttons — drawn filled in as the form was saved.
 - Shapes filled with gradients and casting shadows, words turned on their side, and words struck through with a character.
 - Overlines, and underlines in a colour of their own, doubled, dashed or waved.
-- Words hyphenated at the end of a line where the document turns hyphenation on, in English and French — and at any soft hyphen or hyphen a word is written with.
+- Words hyphenated at the end of a line where the document turns hyphenation on, in English, French and German — and at any soft hyphen or hyphen a word is written with.
 - Table cells and form fields that hold a number, a date or a time, written as the document's number format writes it.
 - Footnotes at the foot of the page that cites them, and endnotes after the end of the text.
 - Comments beside the page, level with the words they are about, with who wrote them and when.

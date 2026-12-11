@@ -4,9 +4,10 @@ namespace Nexaflow.Markdown.Hyphenation;
 public sealed record HyphenationLanguage(string Patterns, int Left, int Right);
 
 /// <summary>
-/// The languages whose hyphenation patterns are carried — tex-hyphen's files, embedded as resources — and which a language and country is
-/// hyphenated by: American English for <c>en</c> and <c>en-US</c>, British English for the Commonwealth's, French for every French.
-/// Another language is a row here and its files in the project.
+/// The languages whose hyphenation patterns are carried — tex-hyphen's files, compiled at build into images embedded as resources — and
+/// which a language and country is hyphenated by: American English for <c>en</c> and <c>en-US</c>, British English for the Commonwealth's,
+/// French for every French, and German for every German by its reformed spelling. Another language is a row here and a
+/// <c>HyphenationLanguage</c> in the project.
 /// </summary>
 internal static class HyphenationLanguages
 {
@@ -16,6 +17,7 @@ internal static class HyphenationLanguages
         ["en-us"] = new("en-us", 2, 3),
         ["en-gb"] = new("en-gb", 2, 3),
         ["fr"] = new("fr", 2, 2),
+        ["de-1996"] = new("de-1996", 2, 2),
     };
 
     /// <summary>The countries whose English is written as Britain's.</summary>
@@ -38,19 +40,15 @@ internal static class HyphenationLanguages
         {
             "en" => where is not null && British.Contains(where) ? "en-gb" : "en-us",
             "fr" => "fr",
+            "de" => "de-1996",
             _ => null,
         };
 
         return name is not null && Carried.TryGetValue(name, out var found) ? found : null;
     }
 
-    /// <summary>The text of the embedded file named <paramref name="name"/> — <c>en-us.pat</c>, <c>en-us.hyp</c> — or null where none is carried.</summary>
-    public static string? Text(string name)
-    {
-        using var stream = typeof(HyphenationLanguages).Assembly.GetManifestResourceStream($"Nexaflow.Markdown.Hyphenation.{name}");
-        if (stream is null) return null;
-
-        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
+    /// <summary>The patterns <paramref name="language"/> is hyphenated by, read in place from the image the build embedded for it.</summary>
+    public static HyphenationPatterns Patterns(HyphenationLanguage language) =>
+        HyphenationPatterns.Embedded(typeof(HyphenationLanguages).Assembly, $"Nexaflow.Markdown.Hyphenation.{language.Patterns}.hyph")
+        ?? throw new InvalidOperationException($"No hyphenation image is embedded for '{language.Patterns}', which is carried: the build compiles one for each HyphenationLanguage in Nexaflow.Markdown.csproj.");
 }

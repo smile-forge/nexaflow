@@ -358,6 +358,10 @@
   <Project Path="src/Nexaflow.Markdown/Nexaflow.Markdown.csproj">
     <Platform Project="x64" />
   </Project>
+  <!-- Run by Nexaflow.Markdown's build: compiles tex-hyphen's patterns into the images it embeds. -->
+  <Project Path="src/Nexaflow.HyphenationCompiler/Nexaflow.HyphenationCompiler.csproj">
+    <Platform Project="x64" />
+  </Project>
 
   <!-- toolkit-free Portable Executable reader: headers, imports/exports, resources, entropy,
        Authenticode. Reaches the app transitively through Nexaflow.Features.Executable. -->

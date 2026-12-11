@@ -131,9 +131,9 @@ with a `Root` in `tools/tree-sitter-grammars.props`, compiled by the same target
 | Tracked integration branch | `nexaflow` |
 | In-flight feature branches | *(none — `nexaflow` is `upstream/master`)* |
 | Nexaflow consumer project | `src/Nexaflow.Markdown/Nexaflow.Markdown.csproj` |
-| Wired project(s) | **None.** Each language's `hyph-utf8/tex/generic/hyph-utf8/patterns/txt/hyph-<lang>.pat.txt` (and `.hyp.txt`, its words hyphenated by hand) is an `EmbeddedResource` named `Nexaflow.Markdown.Hyphenation.<lang>.pat` / `.hyp`, read the first time a word in that language is hyphenated (`Hyphenation/HyphenationLanguages.cs`). |
+| Wired project(s) | **None.** Each language's `hyph-utf8/tex/generic/hyph-utf8/patterns/txt/hyph-<lang>.pat.txt` (and `.hyp.txt`, its words hyphenated by hand) is a `HyphenationLanguage` item of the consumer project, compiled at build by `src/Nexaflow.HyphenationCompiler` into `obj/hyphenation/<lang>.hyph` and embedded as `Nexaflow.Markdown.Hyphenation.<lang>.hyph`, read in place the first time a word in that language is hyphenated (`Hyphenation/HyphenationLanguages.cs`). |
 | Do **NOT** reference | Everything else — the TeX sources, the converters, the other languages' files until they are wanted. |
-| Notes | Liang's patterns, one file per language, each with its own licence in its `.tex` header: American English as its notice states, British English, French, German, Spanish MIT, Italian LPPL or MIT. Carried now: `en-us`, `en-gb`, `fr`; another language is two `EmbeddedResource` lines and a row in `HyphenationLanguages`. A bump is recipe 6 and needs no code change. |
+| Notes | Liang's patterns, one file per language, each with its own licence in its `.tex` header: American English as its notice states, British English, French, German, Spanish MIT, Italian LPPL or MIT. Carried now: `en-us`, `en-gb`, `fr`, `de-1996`; another language is a `HyphenationLanguage` line in the consumer project and a row in `HyphenationLanguages`. A bump is recipe 6 and needs no code change: the images are compiled again when a file changes. |
 
 …and **PdfPig**, the PDF reader:
 

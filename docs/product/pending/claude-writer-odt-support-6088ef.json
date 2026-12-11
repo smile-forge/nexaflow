@@ -220,6 +220,15 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Hyphenation/HyphenationLanguages.cs",
           "class": "HyphenationLanguages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Hyphenation/HyphenationImage.cs",
+          "class": "HyphenationImage"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.HyphenationCompiler/Program.cs"
         }
       ],
       "concerns": {

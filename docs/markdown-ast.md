@@ -1177,9 +1177,12 @@ colour along the middle — and its shadow is its outline moved and drawn first.
 ninety or two hundred and seventy degrees) are set as a box of their own as long as they are, the line grown to hold it.
 
 **Hyphenation is the document engine's, for any language that sets lines.** `Nexaflow.Markdown/Hyphenation` holds Liang's patterns
-for each language carried (tex-hyphen's, embedded; `HyphenationLanguages` maps a language and country to them) and the words its writers
-hyphenate by hand, read into a flat tree of letters the first time a word in that language asks: `Hyphenator.For(language, country)`
-answers where a word may break. The ODT builder asks it when a word will not fit its line and the run says `fo:hyphenate` — after a hard
+for each language carried (tex-hyphen's American and British English, French and reformed German; `HyphenationLanguages` maps a
+language and country to them) and the words its writers hyphenate by hand. The build compiles each language's text into an image
+(`HyphenationImage`: a tree of letters numbered breadth first, the points pooled, the hand-hyphenated words sorted — flat arrays, written
+by `Nexaflow.HyphenationCompiler`, which compiles the same source) and embeds it; the first time a word in that language asks, the image
+is read in place where the assembly is mapped, as spans over its bytes, so a language costs nothing to load and holds no memory of its
+own. `Hyphenator.For(language, country)` answers where a word may break. The ODT builder asks it when a word will not fit its line and the run says `fo:hyphenate` — after a hard
 hyphen or a soft one first, whatever it says — keeping the fewest letters either side, the paragraph's ladder, and LibreOffice's
 no-capitals and shortest-word rules; the break furthest along that fits with its hyphen is found by halving, and the hyphen is drawn at
 the line's end, counted in its last word's width, written nowhere.
