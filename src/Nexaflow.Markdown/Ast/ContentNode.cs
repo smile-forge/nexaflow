@@ -589,20 +589,9 @@ public class ContentNode
     /// <paramref name="shift"/> — and where the part's own offset counted from, which is what its parts are placed by in turn. A part saying
     /// where it begins starts there, counted from this piece where it is an origin and from what this piece counted from where it is not;
     /// one saying nothing follows the part before it. The step <see cref="Placed"/> takes at every piece, for a walk that goes only where it
-    /// means to.
+    /// means to — walked without anything made for the walk, since a walk takes it at every piece it passes.
     /// </summary>
-    public IEnumerable<(ContentNode Part, int Start, int Shift)> PartsPlaced(int stands, int shift)
-    {
-        var inside = this.IsOrigin ? stands : shift;
-        var at = stands;
-
-        foreach (var child in this.Children)
-        {
-            var begins = child.Offset is { } offset ? offset + inside : at;
-            yield return (child, begins, inside);
-            at = begins + child.Width;
-        }
-    }
+    public PartsInPlace PartsPlaced(int stands, int shift) => new(this, this.IsOrigin ? stands : shift, stands);
 
     /// <summary>
     /// This tree with no origin inside it: every offset restated as counting from where its top counts from, as a tree read with no origin
@@ -694,4 +683,33 @@ public readonly record struct ContentPlace(ContentNode Node, int Start)
 
     /// <summary>Whether this piece covers <paramref name="offset"/>, ends included.</summary>
     public bool Covers(int offset) => offset >= this.Start && offset <= this.End;
+}
+
+/// <summary>
+/// A piece's parts, each with where it starts and what its own offset counted from (<see cref="ContentNode.PartsPlaced"/>) — <paramref
+/// name="inside"/> being what the parts' offsets count from, and <paramref name="first"/> where the first of them follows from.
+/// </summary>
+public readonly struct PartsInPlace(ContentNode node, int inside, int first)
+{
+    public Enumerator GetEnumerator() => new(node, inside, first);
+
+    /// <summary>Walks the parts one by one, each placed after the one before.</summary>
+    public struct Enumerator(ContentNode node, int inside, int first)
+    {
+        private int _index = -1;
+        private int _at = first;
+
+        public (ContentNode Part, int Start, int Shift) Current { get; private set; }
+
+        public bool MoveNext()
+        {
+            if (++_index >= node.Children.Count) return false;
+
+            var child = node.Children[_index];
+            var begins = child.Offset is { } offset ? offset + inside : _at;
+            this.Current = (child, begins, inside);
+            _at = begins + child.Width;
+            return true;
+        }
+    }
 }
