@@ -74,13 +74,18 @@ public static class DocxParser
         var changedFrom = head;
         var changedTo = before.Length - tail;     // in the reading before
 
+        // A change inside one element is read again in that element alone: everything before it kept as it was read, everything after moved along.
+        if (Inside(read, changedFrom, changedTo, by, now) is { } within) return new BlockNode(Language, within, DocxKinds.Package, offset: 0);
+
         var parts = read.Children;
         var kept = new List<ContentNode>(parts.Count);
         var at = 0;
         var index = 0;
 
-        // Parts ending before the change — and before the line opening the next, whose leading line end a change to it would touch.
-        while (index < parts.Count && at + parts[index].Width < changedFrom && parts[index].Kind == DocxKinds.Part)
+        // Parts ending before the change, and before the end of the line opening the next: a change to that line can make it open nothing, and
+        // what follows it then belongs to the part before.
+        while (index + 1 < parts.Count && parts[index].Kind == DocxKinds.Part && parts[index + 1].Kind == DocxKinds.Part
+               && at + parts[index].Width + parts[index + 1].Children[0].Width <= changedFrom)
         {
             kept.Add(parts[index]);
             at += parts[index].Width;
@@ -107,6 +112,38 @@ public static class DocxParser
         for (var later = after; later < parts.Count; later++) kept.Add(parts[later].FurtherOn(by));
 
         return new BlockNode(Language, kept, DocxKinds.Package, offset: 0);
+    }
+
+    /// <summary>
+    /// The children of <paramref name="node"/> once the characters it read from <paramref name="changedFrom"/> up to
+    /// <paramref name="changedTo"/> were written over, leaving the reading <paramref name="by"/> characters longer — the innermost element
+    /// standing wholly round the change read again on its own from <paramref name="now"/>, and what follows it moved along — or null where no
+    /// element of it stands wholly round the change, or the one that does does not read cleanly alone (<see cref="DocxReading.Element"/>).
+    /// </summary>
+    private static List<ContentNode>? Inside(ContentNode node, int changedFrom, int changedTo, int by, string now)
+    {
+        var children = node.Children;
+        for (var at = 0; at < children.Count; at++)
+        {
+            var child = children[at];
+            if (child.Offset is not { } start || child.Kind is not (DocxKinds.Part or DocxKinds.Element)) continue;
+
+            var end = start + child.Width;
+            if (start >= changedFrom || changedTo >= end) continue;
+
+            var again = Inside(child, changedFrom, changedTo, by, now) is { } within
+                ? child.With(within, start)
+                : child.Kind == DocxKinds.Element ? new DocxReading(now, start, end + by).Element() : null;
+            if (again is null) return null;
+
+            var kept = new List<ContentNode>(children.Count);
+            for (var before = 0; before < at; before++) kept.Add(children[before]);
+            kept.Add(again);
+            for (var after = at + 1; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
+            return kept;
+        }
+
+        return null;
     }
 
     /// <summary>

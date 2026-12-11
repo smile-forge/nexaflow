@@ -56,6 +56,18 @@ internal sealed class DocxReading
         return parts;
     }
 
+    /// <summary>
+    /// The one element this reading's stretch holds, read on its own — or null where the stretch is not one whole element that reads with
+    /// nothing wrong in it. An element whose tags all balance and say nothing wrong reads the same alone as among what stands round it, since
+    /// the reading of a part closes what it opened in the order it opened it; one that does not could read otherwise there.
+    /// </summary>
+    public ContentNode? Element()
+    {
+        var read = new List<ContentNode>(1);
+        Markup(_end, read);
+        return read is [{ Kind: DocxKinds.Element } element] && !element.SelfAndDescendants().Any(node => node.Trouble is not null) ? element : null;
+    }
+
     /// <summary>Where the line naming the next part starts at or after <paramref name="from"/> — its line end before it — or -1.</summary>
     private int NextHeader(int from, bool first)
     {

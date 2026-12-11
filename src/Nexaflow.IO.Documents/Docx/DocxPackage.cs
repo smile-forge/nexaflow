@@ -126,7 +126,8 @@ public static class DocxPackage
         if (name.EndsWith(".rels", StringComparison.OrdinalIgnoreCase)) return name.StartsWith("/_rels/", StringComparison.OrdinalIgnoreCase) ? 1 : 3;
 
         var type = kinds.TypeOf(name) ?? string.Empty;
-        if (type.Contains("document.main", StringComparison.Ordinal) || type.Contains("template.main", StringComparison.Ordinal)) return 2;
+        // The main document last: what is typed in its body moves nothing written after it, so every other part reads as it did.
+        if (type.Contains("document.main", StringComparison.Ordinal) || type.Contains("template.main", StringComparison.Ordinal)) return 7;
         if (type.Contains(".styles", StringComparison.Ordinal) || type.Contains(".numbering", StringComparison.Ordinal)
             || type.Contains(".settings", StringComparison.Ordinal) || type.Contains(".theme", StringComparison.Ordinal)
             || type.Contains(".fontTable", StringComparison.Ordinal)) return 4;

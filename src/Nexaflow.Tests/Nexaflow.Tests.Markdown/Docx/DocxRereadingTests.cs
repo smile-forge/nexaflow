@@ -1,0 +1,84 @@
+using System.Text;
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Docx;
+using Nexaflow.Tests.Fixtures;
+
+namespace Nexaflow.Tests.Markdown.Docx;
+
+/// <summary>
+/// A Word document read again after a change is the document read from nothing: whether the change fell inside one element, which is read
+/// again alone, or anywhere else — a tag's own characters, a part's line, a '&lt;' typed that opens nothing — which reads the parts it reaches.
+/// </summary>
+[TestClass]
+[CoversNode("docx-reading")]
+public class DocxRereadingTests
+{
+    private const string Namespaces = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+
+    private static readonly string Sample =
+        DocxPackageText.Header("/word/styles.xml", DocxPartBytes.Utf8, first: true)
+        + $"<w:styles {Namespaces}><w:style w:type=\"paragraph\" w:styleId=\"Big\"><w:rPr><w:sz w:val=\"36\"/></w:rPr></w:style></w:styles>"
+        + DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: false)
+        + $"<w:document {Namespaces}><w:body>"
+        + "<w:p><w:pPr><w:pStyle w:val=\"Big\"/></w:pPr><w:r><w:t>One &amp; two</w:t></w:r></w:p>"
+        + "<w:tbl><w:tr><w:tc><w:p><w:r><w:t xml:space=\"preserve\">In a cell </w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        + "<w:p><w:r><w:t>Three</w:t></w:r><w:r><w:br/></w:r></w:p>"
+        + "</w:body></w:document>";
+
+    [TestMethod]
+    public void EveryLetterTypedAnywhereReadsAsTheDocumentReadFromNothing()
+    {
+        for (var at = 0; at <= Sample.Length; at++)
+            foreach (var typed in new[] { "x", "<", ">", "&", "</w:p>" })
+                Same(Sample, Sample.Insert(at, typed), $"'{typed}' typed at {at}");
+    }
+
+    [TestMethod]
+    public void EveryLetterTakenAwayAnywhereReadsAsTheDocumentReadFromNothing()
+    {
+        for (var at = 0; at < Sample.Length; at++)
+            Same(Sample, Sample.Remove(at, 1), $"the letter at {at} taken away");
+    }
+
+    [TestMethod]
+    public void ChangesOneAfterAnotherKeepReadingAsTheDocumentDoes()
+    {
+        var parse = DocxParser.Parsing();
+        var text = Sample;
+        parse(text);
+
+        var middle = text.IndexOf("Three", StringComparison.Ordinal);
+        for (var letter = 0; letter < 8; letter++)
+        {
+            text = text.Insert(middle + letter, "y");
+            Assert.AreEqual(Shape(DocxParser.Parse(text)), Shape(parse(text).Tree), $"after {letter + 1} letter(s)");
+        }
+    }
+
+    private static void Same(string before, string after, string what)
+    {
+        var parse = DocxParser.Parsing();
+        parse(before);
+        var reread = parse(after).Tree;
+
+        Assert.AreEqual(after, reread.Print(), what);
+        Assert.AreEqual(Shape(DocxParser.Parse(after)), Shape(reread), what);
+    }
+
+    /// <summary>What a reading says about every piece of it: its kind, role, where it stands, how wide it is, what is wrong with it, a leaf's text.</summary>
+    private static string Shape(ContentNode tree)
+    {
+        var said = new StringBuilder();
+        void Walk(ContentNode node, int depth)
+        {
+            said.Append(' ', depth).Append(node.Kind).Append('|').Append(node.Role).Append('|').Append(node.Offset).Append('|').Append(node.Width)
+                .Append('|').Append(node.Trouble);
+            if (node.IsLeaf) said.Append('|').Append(node.Text);
+            said.Append('\n');
+            foreach (var child in node.Children) Walk(child, depth + 1);
+        }
+
+        Walk(tree, 0);
+        return said.ToString();
+    }
+}
