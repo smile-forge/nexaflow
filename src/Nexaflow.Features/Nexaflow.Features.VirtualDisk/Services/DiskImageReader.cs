@@ -111,6 +111,15 @@ public sealed class DiskImageReader : IDisposable
             int i = 1;
             foreach (var info in infos)
                 _volumes.Add(new Volume { Index = i++, Info = info, Length = info.Length });
+
+            // A disk whose first sector ends in the boot signature reads as partitioned even when that sector is a file system's own boot
+            // sector — a floppy, a stick formatted whole — and its empty table names no volume. The whole disk is then the one volume, where a
+            // file system is found on it, and the disk is not partitioned.
+            if (_volumes.Count == 0 && FileSystemManager.DetectFileSystems(_disk.Content) is [var whole, ..])
+            {
+                _volumes.Add(new Volume { Index = 1, Fs = whole.Open(_disk.Content), FsName = whole.Name, Length = _disk.Capacity });
+                _partitionScheme = DiskInfo.NoPartitionScheme;
+            }
         }
         _opened = true;
     }
