@@ -1,3 +1,5 @@
+using Nexaflow.IO.Native;
+
 namespace Nexaflow.Tests.Features;
 
 /// <summary>
@@ -14,6 +16,7 @@ public static class ViewersConfigIsolation
     public static void Init(TestContext _)
     {
         TestConfigRoot.Redirect();
+        NativeSystem.ForThisMachine().Bind();
         Localization.EnglishStrings.Use();
         AvaloniaPlatform.Start();
     }

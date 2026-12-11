@@ -1,4 +1,5 @@
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Shell.Services;
 
@@ -14,7 +15,7 @@ internal static class SavePicking
         if (Folder(near) is { } asked && SaveRoom.TakesASave(asked)) return asked;
 
         var home = Home(extensions);
-        return SaveRoom.TakesASave(home) ? home : KnownFolderService.DocumentsPath;
+        return SaveRoom.TakesASave(home) ? home : NativeBinding.KnownFolders.PathOf(KnownFolderKind.Documents);
     }
 
     /// <summary>The file a typed name makes in <paramref name="folder"/>: as typed where it ends in one of
@@ -51,6 +52,6 @@ internal static class SavePicking
 
     private static string Home(IReadOnlyList<string>? extensions) =>
         extensions is { Count: > 0 } && Pictures.Contains(extensions[0], StringComparer.OrdinalIgnoreCase)
-            ? KnownFolderService.PicturesPath
-            : KnownFolderService.DocumentsPath;
+            ? NativeBinding.KnownFolders.PathOf(KnownFolderKind.Pictures)
+            : NativeBinding.KnownFolders.PathOf(KnownFolderKind.Documents);
 }

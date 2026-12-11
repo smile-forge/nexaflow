@@ -1,5 +1,6 @@
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.Features.Writing.Markdown;
+using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Tests.Fixtures;
@@ -24,7 +25,7 @@ public class MarkdownPrintTests
         printing.PrintAsync(Arg.Any<IPrintable>(), Arg.Any<CancellationToken>()).Returns(PrintOutcome.Failed("out of paper"));
         var printable = Substitute.For<IPrintable>();
 
-        var vm = new MarkdownViewModel(path, shell, VirtualFileSystem.Instance, printing: printing) { Printable = () => printable };
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance, printing: printing) { Printable = () => printable };
         await vm.Loaded;
         await vm.PrintCommand.ExecuteAsync(null);
 
@@ -38,7 +39,7 @@ public class MarkdownPrintTests
         var path = TestTemp.CreateFile(".md");
         File.WriteAllText(path, "# Notes\n");
 
-        var vm = new MarkdownViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
         await vm.Loaded;
 
         Assert.IsFalse(vm.PrintCommand.CanExecute(null));

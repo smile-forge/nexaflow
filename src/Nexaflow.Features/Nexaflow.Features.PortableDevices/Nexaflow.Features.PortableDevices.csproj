@@ -21,8 +21,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <!-- The runtime's file system, the location directory and the name portable devices' locations are known by. -->
+    <!-- The runtime's file system and the location directory. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The name portable devices' locations are known by, and the devices Windows lists (PortableDevices): WPD is Windows by nature. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
   </ItemGroup>
 
 </Project>

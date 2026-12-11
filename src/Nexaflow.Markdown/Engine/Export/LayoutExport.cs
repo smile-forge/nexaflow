@@ -58,6 +58,14 @@ public static class LayoutExport
     }
 
     /// <summary>
+    /// The stretch of <paramref name="document"/> from <paramref name="stretch"/>'s start over its length, as content already
+    /// <paramref name="laid"/> shows it — what a copy out of content that is not markdown holds: its blocks that stretch reaches, and
+    /// of its words only those inside it.
+    /// </summary>
+    public static ExportDocument Exported(ContentPart document, (int Start, int Length) stretch, Laid laid, ExportOccasion occasion, ILayoutMedium medium) =>
+        new Walk(laid, static _ => null, occasion, medium, (stretch.Start, stretch.Start + stretch.Length)).Document(document);
+
+    /// <summary>
     /// Whether <paramref name="drawn"/>, laid from <paramref name="part"/>, is a picture another language drew of what was written
     /// there rather than the characters written — what an export puts in as a picture where its format cannot draw the
     /// language, and what a sheet of paper holds all of or none of.
@@ -83,8 +91,26 @@ public static class LayoutExport
         private readonly ILayoutMedium _medium;
         private readonly Dictionary<ContentPart, List<LayoutPiece>> _pieces = new(ReferenceEqualityComparer.Instance);
 
-        public Walk(Laid laid, Func<ContentPart, string?> named, ExportOccasion occasion, ILayoutMedium medium)
+        /// <summary>The stretch of the source written out, where only a stretch is — null for all of it.</summary>
+        private readonly (int Start, int End)? _within;
+
+        /// <summary>Whether <paramref name="part"/> is written wholly outside the stretch written out.</summary>
+        private bool Outside(ContentPart part) => _within is { } within && (part.End <= within.Start || part.Start >= within.End);
+
+        /// <summary>What of a run of characters lies inside the stretch written out — all of it, where all of the source is.</summary>
+        private string Clipped(ContentPart part)
         {
+            if (_within is not { } within || part.Text.Length != part.Length) return part.Text;
+
+            var from = Math.Max(within.Start, part.Start) - part.Start;
+            var to = Math.Min(within.End, part.End) - part.Start;
+
+            return to > from ? part.Text[from..to] : string.Empty;
+        }
+
+        public Walk(Laid laid, Func<ContentPart, string?> named, ExportOccasion occasion, ILayoutMedium medium, (int Start, int End)? within = null)
+        {
+            _within = within;
             _laid = laid;
             _named = named;
             _occasion = occasion;
@@ -110,7 +136,7 @@ public static class LayoutExport
 
             foreach (var part in holder.Children)
             {
-                if (part.Derived || part.Role == Roles.Trivia) continue;
+                if (part.Derived || part.Role == Roles.Trivia || this.Outside(part)) continue;
                 if (part.Kind is MarkdownKinds.Task or MarkdownKinds.Marker or MarkdownKinds.FrontMatter or MarkdownKinds.Reference) continue;
 
                 if (this.Block(part) is { } block) blocks.Add(block);
@@ -242,7 +268,7 @@ public static class LayoutExport
 
             foreach (var row in Body(table).Children)
             {
-                if (row.Kind != MarkdownKinds.Row) continue;
+                if (row.Kind != MarkdownKinds.Row || this.Outside(row)) continue;
 
                 var cells = new List<ExportCell>();
                 var at = rows.Count;
@@ -281,7 +307,7 @@ public static class LayoutExport
 
         private void Gather(ContentPart part, List<ExportInline> runs)
         {
-            if (part.Derived) return;
+            if (part.Derived || this.Outside(part)) return;
 
             if (MarkdownStandIns.Decoded(part.Node) is { } reads)
             {
@@ -301,7 +327,7 @@ public static class LayoutExport
                 case MarkdownKinds.Citation: this.Styled(ExportStyle.Citation, part, runs); return;
 
                 case MarkdownKinds.Styled when part.Node.HeldAs(MarkdownRoles.Typeset) is TextLook look:
-                    runs.Add(new ExportLooked(look, this.Inside(part)));
+                    if (this.Inside(part) is { Count: > 0 } inside) runs.Add(new ExportLooked(look, inside));
                     return;
 
                 case MarkdownKinds.Encoded:
@@ -365,7 +391,7 @@ public static class LayoutExport
 
             if (part.Kind == Kinds.Space && part.Text.Contains('\n') && MarkdownLineEnds.Closes(part)) return;
 
-            if (part.Text.Length > 0) Text(part.Text.Replace('\n', ' ').Replace('\r', ' '), runs);
+            if (this.Clipped(part) is { Length: > 0 } written) Text(written.Replace('\n', ' ').Replace('\r', ' '), runs);
         }
 
         /// <summary>The runs inside a construct, its marks left out.</summary>

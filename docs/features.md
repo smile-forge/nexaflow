@@ -47,6 +47,38 @@ feature (e.g. `Nexaflow.Features.Text`; for Avalonia views, `Nexaflow.Features.W
 
 ---
 
+## Which OS a feature is for
+
+A feature says which operating systems it runs on with .NET's own assembly-level attributes, and the catalog
+(`FeatureCatalog`) reads them off the file before anything of it loads (`AssemblyPlatforms`): one for another OS is
+passed over, named in the log and in `FeatureCatalog.NotForThisMachine`, and never loaded. Providers are passed over the
+same way by `ProviderManager`.
+
+- **Nothing declared** — every OS.
+- **A `-windows` target framework** — the SDK writes `[assembly: SupportedOSPlatform("Windows7.0")]` itself, so a
+  feature built for Windows declares it by being built so.
+- **Any other set** — written in the csproj, one `SupportedOSPlatformAttribute` per OS it runs on (any one will do) and
+  one `UnsupportedOSPlatformAttribute` per OS it never runs on:
+
+```xml
+<ItemGroup>
+  <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>windows</_Parameter1></AssemblyAttribute>
+  <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>linux</_Parameter1></AssemblyAttribute>
+  <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>macos</_Parameter1></AssemblyAttribute>
+</ItemGroup>
+```
+
+A platform may carry a version (`windows10.0.19041`): the OS must be at least that one. The cached index records what
+each assembly declared and the runtime it was built on, so an index from another OS, or from before an update that
+brings a passed-over feature's version within reach, is built again.
+
+A feature that needs what only the OS answers takes the IO.Common interface by its constructor — the host provides
+`ISerialPorts` and `IPictureDecoder` — and so runs wherever `Nexaflow.IO.Native` implements it. A feature that exists for
+one OS (the Windows file system, a portable device) may reference `Nexaflow.IO.Native` and use that OS's folder directly;
+it is named in `NativeCallsRatchetTests.OneOsProjects`, which both architecture rules read.
+
+---
+
 ## The entry point — `IPageRegistration`
 
 The one required contract. The session's `FeatureManager` discovers it by reflection (reading
@@ -296,7 +328,7 @@ Implement any of them on the `UserControl` or the ViewModel. None names a UI too
       examples: `FileSystemViewModel` (a page), `ScratchpadView` (a view sharing its drop's notes).
     - **Text:** a page's `NexaTextSurface`s copy and paste only if the page answers them — `NexaTextSurface.AddCopyingHandler`
       (and, where the text is written in, `AddPastingHandler`) on the view, placing and reading with IO.Documents'
-      `ContentClipboard`. Canonical examples: `MarkdownView` (both), `HelpView` (copy only), `PostItControl` (a paste that keeps
+      `ContentClipboard`. Canonical examples: `WritingView` (both), `HelpView` (copy only), `PostItControl` (a paste that keeps
       pictures).
 
 ---
@@ -326,9 +358,9 @@ reflect the tab's current state (set it after in-tab navigation so `FindTab` and
 | Feature | Params |
 |---------|--------|
 | Search | `query`, `root` |
-| Markdown | `path` |
+| Writing | `path`, `format` (optional — a format's id, `markdown` \| `rtf` \| `plain`; else the first format whose extensions take the file's, else plain text), `heading` (optional — titles to land at), `place` (optional — a saved place in the document), `draft` (optional — the folder a draft's Save as starts in) |
 | Code | `path`, `ast` (optional — member to jump to) |
-| Notebook / Model3D / Svg / Rtf / Compressed | `path` |
+| Notebook / Model3D / Svg / Compressed | `path` |
 | Email | `path` (a `.eml` or `.msg` file) |
 | Dicom | `path` (a `DICOMDIR`, a folder of instances, or one `.dcm`) or `paths` (pipe-separated selection) |
 | Hdf5 | `path` (an `.h5`, `.hdf5` or `.he5` file, on disk or inside an archive; a path continuing into the file also selects that object), `node` (optional — the object to select, e.g. `/group/dataset`; location, not identity: an open re-points the tab) |
@@ -373,6 +405,31 @@ the feature DI builds that one per `WorkspaceRuntime` and hands it to any featur
 contract — null where no feature ships one, so the asker takes it as optional, and refused where two do. `IPageTexts`
 is one: the Conversion feature serves the text of pictured pages, and the PDF and image viewers hand it to their
 assistants without referencing that feature.
+
+## A feature's plug-ins — `[Subfeature]`
+
+Where a feature has several backends of one kind — Network's discovery layers, USB Probe's tools, the Writing page's formats —
+each is a **sub-feature**: a class in an assembly of its own (`Nexaflow.Features.<Host>.<Name>`) that implements a contract the
+host defines and is marked `[Subfeature("<host>", "<id>")]` (`Nexaflow.Plugins.Contracts`), with a `DisplayName`, an `Order`
+and a `Description` written for the reader and the assistant alike. The host never names one. `FeatureCatalog` reads the
+attribute in its scan without building the type, and the host asks for its plug-ins as `IReadOnlyList<ISubfeatureHandle<T>>` in
+its constructor: listed and ordered while their assemblies are still unloaded, each built through the feature DI the first time
+its `Value` is read.
+
+- **Where the contract lives.** No feature references another — a plug-in its host included — so the contract sits in a leaf
+  both reference: `Nexaflow.IO.Network` for Network's probes, `Nexaflow.IO.Documents` for Writing's `IWritingFormat`.
+- **Shipping one.** The app references the plug-in's project beside its host's (`Nexaflow.Shell.csproj`), and so does the test
+  suite of its subject. Its `Localization/` folder is packed into the language packs as any project's is.
+- **Its id is stable.** It keys the reader's choice to turn a plug-in off, anything kept for it, and whatever the host names it
+  by — a Writing tab's `format` parameter is a format's id.
+- **Guarded** by the host's plug-in rules (`NetworkPluginRulesTests`, `WritingPluginRulesTests`): every plug-in assembly
+  declares one, its ids are its own, and each describes itself.
+
+The Writing page is the worked example. One page kind, `Writing`, opens, holds, watches and saves a document, and asks its
+format only what differs between formats: the language it is written in and read by, its views, whether it has an outline, its
+footer (`IWritingTally`), the units the assistant reads and edits it in (`UnitsOf`), and what Save as offers. Markdown
+(`Nexaflow.Features.Writing.Markdown`) and rich text (`Nexaflow.Features.Writing.Rtf`) are its sub-features; plain text is
+built in, for a text file opened **As Writing**. Each format is toolkit-free — it says what a document is, and the page draws it.
 
 ## Converting content — `IContentConversion`
 
@@ -543,8 +600,9 @@ its `Fallback` glyph until the shell's icon is in hand. Behind it, `ShellFileIco
 each file that draws its own icon (a program, a shortcut, a customised folder) by its path, on one background thread
 that waits for a scroll to settle and draws the rows on screen first — so a virtualised list asks only for what is in
 view, and a recycled row is never handed its old path's icon. A Type column takes its text from
-`ShellFileTypes.NameFor`, the shell's own name for the kind ("Text Document"), safe to call from a background enumerator.
-`ShellFileIcons`, `ShellResourceIcons` and `ShellFileTypes` name no UI toolkit (`IO.Common`'s Shell namespace): an icon
+`NativeBinding.FileTypes.NameFor`, the OS's own name for the kind ("Text Document"), safe to call from a background
+enumerator. `ShellFileIcons`, `ShellResourceIcons` and the type names name no UI toolkit and no OS (`IO.Common`'s Shell
+namespace; what draws and names them is `Nexaflow.IO.Native`'s): an icon
 arrives as a `ShellIconPixels`, posted to the asking thread through its `IAnswerThread` — both `Nexaflow.Icons`', with
 the `FileIconQuery` a row asks with — and `FileIcon` and `ResourceIcon` turn each buffer into a bitmap once with
 `ShellIconBitmaps`.
@@ -552,7 +610,8 @@ the `FileIconQuery` a row asks with — and `FileIcon` and `ResourceIcon` turn e
 
 **A file list in a cloud-synced folder shows sync status with `CloudStatusIcon`** (`Nexaflow.Visuals.Avalonia.Icons`), beside
 `FileIcon`. Read the folder
-with `DirectoryListing` (`IO.Common.Listing`), not `DirectoryInfo`: it keeps each entry's reparse tag, so every
+through the file system (`VirtualFileSystem`), whose `IDirectoryLister` (`IO.Common.Listing`) is the OS's, not with
+`DirectoryInfo`: on Windows it keeps each entry's reparse tag, so every
 `ListedEntry` already carries its `CloudState` — online only, available, always kept, sync pending — with no call per
 file. Bind that as `Listed`, the path as `Path`, and a revision the list moves on when the shell says the file changed
 as `Revision`. The provider's own word (errors, transfers, excluded, sharing) costs a property read per file, so the

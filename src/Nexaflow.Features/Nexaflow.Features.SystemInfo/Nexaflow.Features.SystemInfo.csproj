@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <!-- WMI / CIM access for OS, hardware, Device Guard, TPM and disk info. -->
-    <PackageReference Include="System.Management" Version="10.0.13" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
   </ItemGroup>
@@ -30,6 +30,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The adapters a model could run on (ComputeHardware): what this Windows machine is, read from Windows itself. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
     <!-- [ViewFor], the search chip, {loc:Str} and the grid (NexaGrid) with its theme. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>

@@ -16,8 +16,9 @@ namespace Nexaflow.Shell.Themes;
 ///   Avalonia finds before anything merged beneath them (none for plain themes).</item>
 /// </list>
 /// Fluent, the base the shell's own looks sit on, has palettes for its own Light and Dark only, fixed once it has loaded but for
-/// their accent: a theme draws Fluent's controls in the palette of the variant it inherits, with its own accent, so the controls
-/// Nexaflow does not restyle still answer to the theme.
+/// what a theme hands it: a theme draws Fluent's controls in the palette of the variant it inherits, with its own accent and its
+/// own text colour as Fluent's base, so the controls Nexaflow does not restyle still answer to the theme and their words match
+/// the text around them.
 /// It is put in the application's theme dictionaries under the theme's variant, which outranks the application's merged
 /// dictionaries — where feature contributions go, so a theme can override any contributed key by name, as on WPF. Switching
 /// theme is choosing the variant: every reference to a theme key is dynamic, so open windows follow at once.
@@ -38,9 +39,13 @@ public sealed class ThemeManager(Application app)
         var variant = NexaThemes.VariantOf(theme);
         if (!app.Resources.ThemeDictionaries.ContainsKey(variant))
             app.Resources.ThemeDictionaries[variant] = Build(theme);
-        if (app.Styles.OfType<FluentTheme>().FirstOrDefault() is { } fluent
-            && fluent.Palettes.TryGetValue(variant.InheritVariant ?? variant, out var palette))
-            palette.Accent = AccentOf(theme);
+
+        var fluent = app.Styles.OfType<FluentTheme>().FirstOrDefault();
+        if (fluent is not null && fluent.Palettes.TryGetValue(variant.InheritVariant ?? variant, out var palette))
+        {
+            palette.Accent = ColourNamed(theme, "AccentColor");
+            palette.BaseHigh = ColourNamed(theme, "TextColor");
+        }
 
         Current = theme;
         app.RequestedThemeVariant = variant;
@@ -86,9 +91,10 @@ public sealed class ThemeManager(Application app)
     private static IResourceProvider ColoursOf(ThemeOption theme)
         => new ResourceInclude(Base) { Source = new Uri(Base, $"Colors.{theme}.axaml") };
 
-    /// <summary>The accent <paramref name="theme"/>'s palette names, which Fluent draws its accented controls in.</summary>
-    private static Color AccentOf(ThemeOption theme)
-        => ColoursOf(theme).TryGetResource("AccentColor", NexaThemes.VariantOf(theme), out var found) && found is Color accent
-            ? accent
-            : throw new InvalidOperationException($"The {theme} palette names no AccentColor.");
+    /// <summary>The colour <paramref name="theme"/>'s palette names <paramref name="key"/> — what Fluent is handed to draw its
+    /// controls in: the accent, and the text colour as its base.</summary>
+    private static Color ColourNamed(ThemeOption theme, string key)
+        => ColoursOf(theme).TryGetResource(key, NexaThemes.VariantOf(theme), out var found) && found is Color colour
+            ? colour
+            : throw new InvalidOperationException($"The {theme} palette names no {key}.");
 }

@@ -7,8 +7,9 @@ public enum ConnectorCurve
     Straight,
 
     /// <summary>
-    /// Straight runs, each corner turned by a short arc: the default. It keeps to the route the layout chose, never bows past a
-    /// corner, and runs straight into what it meets — what a flowchart, a class or a state diagram reads best as.
+    /// Straight runs, each corner turned by a short arc: what a diagram draws where it asks for no curve of its own. It keeps to the
+    /// route the layout chose, never bows past a corner, and runs straight into what it meets — what a flowchart, a class or a state
+    /// diagram reads best as.
     /// </summary>
     Rounded,
 
@@ -27,12 +28,13 @@ public static class ConnectorCurves
 {
     /// <summary>
     /// The curve <paramref name="config"/> asks for under <c>config: <paramref name="diagram"/>:</c>'s <c>curve</c>, or — where it names
-    /// none — what <c>look</c> asks for: <c>handDrawn</c> draws by hand, and anything else rounds the corners.
+    /// none — what <c>look</c> asks for: <c>handDrawn</c> draws by hand, and anything else draws <paramref name="usual"/>, the curve the
+    /// diagram reads best in.
     /// </summary>
-    public static ConnectorCurve Read(MermaidConfig config, string diagram)
+    public static ConnectorCurve Read(MermaidConfig config, string diagram, ConnectorCurve usual = ConnectorCurve.Rounded)
     {
         var look = config.Value("look") ?? config.Shared.Value("look");
-        var drawn = string.Equals(look, "handDrawn", StringComparison.OrdinalIgnoreCase) ? ConnectorCurve.Hand : ConnectorCurve.Rounded;
+        var drawn = string.Equals(look, "handDrawn", StringComparison.OrdinalIgnoreCase) ? ConnectorCurve.Hand : usual;
         return Named(config.Diagram(diagram).Value("curve"), drawn);
     }
 

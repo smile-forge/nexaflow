@@ -14,7 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MSTest" Version="4.5.1" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,6 +37,7 @@
     <ProjectReference Include="..\..\Nexaflow.Syntax.Compiler\Nexaflow.Syntax.Compiler.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Elevation\Nexaflow.Elevation.Contracts\Nexaflow.Elevation.Contracts.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Terminal\Nexaflow.Terminal.csproj" />
 

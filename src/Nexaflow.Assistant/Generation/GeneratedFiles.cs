@@ -2,6 +2,7 @@ using System.IO;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Shell;
 using Nexaflow.Providers.Common;
 
 namespace Nexaflow.Assistant.Generation;
@@ -44,9 +45,9 @@ internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKi
         DraftLocation.Root,
         kind => kind switch
         {
-            MadeKind.Picture   => KnownFolderService.PicturesPath,
-            MadeKind.Recording => KnownFolderService.MusicPath,
-            _                  => KnownFolderService.VideosPath,
+            MadeKind.Picture   => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Pictures),
+            MadeKind.Recording => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Music),
+            _                  => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Videos),
         },
         made => shell.RunOnUiAsync(() => shell.HandleObject(made)),
         opens);

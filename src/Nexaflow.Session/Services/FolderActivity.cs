@@ -1,5 +1,6 @@
 using Nexaflow.Features.Common;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Listing;
 using Nexaflow.IO.Common.Locations;
 using System.IO;
 
@@ -27,7 +28,14 @@ public sealed class FolderActivity : IDisposable
     private IFolderWatcher? _folderWatcher;
 
     /// <param name="ui">Where a change is told, and where the folder watcher's window is made.</param>
-    internal FolderActivity(IUiThread ui) => _ui = ui;
+    /// <param name="notices">How the OS tells of a folder's changes, which the watches this hands out settle.</param>
+    internal FolderActivity(IUiThread ui, IFolderChangeNotices notices)
+    {
+        _ui      = ui;
+        _notices = notices;
+    }
+
+    private readonly IFolderChangeNotices _notices;
 
     /// <summary>The folders a long change is under way in, and what each says meanwhile.</summary>
     public FolderBusyTracker Busy { get; } = new();
@@ -68,7 +76,7 @@ public sealed class FolderActivity : IDisposable
     /// <summary>Follows the folder <paramref name="path"/> for <paramref name="owner"/>, telling each change on the UI thread.</summary>
     internal IDisposable WatchFolder(object owner, string path, Action<FolderChange> onChanged)
     {
-        var watch = new FolderWatch(this, owner, (_folderWatcher ??= new ShellFolderWatcher(_ui)).Watch(path, onChanged));
+        var watch = new FolderWatch(this, owner, (_folderWatcher ??= new SettledFolderWatcher(_ui, _notices)).Watch(path, onChanged));
         Hold(owner, watch);
         return watch;
     }

@@ -28,9 +28,6 @@ internal static class LocalAiRequirements
     public static ExternalDependencyStatus Judged(HostRuntimeAnswer answer, Func<HostRuntimeReading, ExternalDependencyStatus> judge)
         => answer.Reading is { } reading ? judge(reading) : ExternalDependencyStatus.Unknown(answer.Why);
 
-    /// <summary>Every adapter Windows lists for AI work: what was found, said where no NVIDIA card will do.</summary>
-    public static ComputeHardwareReport Adapters => ComputeHardware.Probe();
-
     /// <summary>Each NVIDIA card the driver manages, named with its memory, beside every adapter Windows lists; where there is
     /// none, what was found instead.</summary>
     public static ExternalDependencyStatus Gpu(MachineCards cards, ComputeHardwareReport adapters)

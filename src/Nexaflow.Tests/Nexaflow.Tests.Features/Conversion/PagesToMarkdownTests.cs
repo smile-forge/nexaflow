@@ -11,6 +11,8 @@ using Nexaflow.Localization;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 using NSubstitute;
+using Nexaflow.IO.Common.Imaging;
+using Nexaflow.IO.Native;
 
 namespace Nexaflow.Tests.Features.Conversion;
 
@@ -46,9 +48,12 @@ public partial class PagesToMarkdownTests
 
     private PageReadings Readings() => new(Path.Combine(_dir, "readings"));
 
+    /// <summary>The figures' pages read as the app reads them, by the OS's own codecs.</summary>
+    private static readonly IPictureDecoder Pictures = NativeSystem.ForThisMachine().Pictures;
+
     /// <summary>Pages to Markdown keeping its readings and making its drafts in the test folder, never the app's own.</summary>
     private PagesToMarkdown Conversion(IPageReading reading, IAIService? ai, IShellServices shell, PageReadings? readings = null) =>
-        new(shell, ai ?? Substitute.For<IAIService>(), readings ?? Readings(), new AvaloniaDiagramPictures(), reading, Path.Combine(_dir, "drafts"));
+        new(shell, ai ?? Substitute.For<IAIService>(), readings ?? Readings(), Pictures, new AvaloniaDiagramPictures(), reading, Path.Combine(_dir, "drafts"));
 
     private static IPageReading Reading(ToolModelsState state, params PageBlock[] blocks)
     {
@@ -95,7 +100,7 @@ public partial class PagesToMarkdownTests
     public async Task Pages_AreReadOnce_TheirTextKept_AndTheirPicturesLetGo()
     {
         var reading = Reading(ToolModelsState.Ready);
-        var texts = new PageTexts(Readings(), Substitute.For<IAIService>(), null, reading);
+        var texts = new PageTexts(Readings(), Substitute.For<IAIService>(), Pictures, null, reading);
         var made = new List<string>();
         string key = Guid.NewGuid().ToString();
 
@@ -137,7 +142,7 @@ public partial class PagesToMarkdownTests
         var scan = Scan(made) with { Pages = pages };
         var reports = new List<string>();
 
-        var (read, _) = await new PageReader(reader, null, null).ReadAsync(scan, Path.Combine(_dir, "figures"), "figures",
+        var (read, _) = await new PageReader(reader, Pictures, null, null).ReadAsync(scan, Path.Combine(_dir, "figures"), "figures",
                                                                            new Collected(so => { lock (reports) reports.Add(so.Markdown); }), null, CancellationToken.None);
 
         Assert.AreEqual(3, most, "three pages read at once");
@@ -176,7 +181,7 @@ public partial class PagesToMarkdownTests
         var caller = new Page();
         var shell = Shell(caller);
         Dictionary<string, string>? opened = null;
-        shell.When(s => s.OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>(), caller, true))
+        shell.When(s => s.OpenTab("Writing", Arg.Any<Dictionary<string, string>?>(), caller, true))
              .Do(call => opened = call.Arg<Dictionary<string, string>?>());
         var held = Substitute.For<IDisposable>();
 
@@ -209,21 +214,21 @@ public partial class PagesToMarkdownTests
 
         await job.RunAsync(new Row(), CancellationToken.None);
 
-        shell.Received(1).OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>());
+        shell.Received(1).OpenTab("Writing", Arg.Any<Dictionary<string, string>?>());
     }
 
     [TestMethod]
     public async Task WherePageReadingCannotRun_OrIsNotHereYet_TheTextSaysSo()
     {
-        var cannot = new PageTexts(Readings(), Substitute.For<IAIService>(), null, Reading(ToolModelsState.Unavailable));
-        var notYet = new PageTexts(Readings(), Substitute.For<IAIService>(), null, Reading(ToolModelsState.NotDownloaded));
+        var cannot = new PageTexts(Readings(), Substitute.For<IAIService>(), Pictures, null, Reading(ToolModelsState.Unavailable));
+        var notYet = new PageTexts(Readings(), Substitute.For<IAIService>(), Pictures, null, Reading(ToolModelsState.NotDownloaded));
 
         var unavailable = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => cannot.ReadAsync(Scan([]), CancellationToken.None));
         var downloading = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => notYet.ReadAsync(Scan([]), CancellationToken.None));
 
         Assert.AreEqual(Str.Get("Conversion.Unavailable"), unavailable.Message);
         Assert.AreEqual(Str.Get("Conversion.NotReady"), downloading.Message);
-        Assert.IsFalse(new PagesToMarkdown(Shell(), Substitute.For<IAIService>(), Readings(), null, Reading(ToolModelsState.Unavailable)).Available);
+        Assert.IsFalse(new PagesToMarkdown(Shell(), Substitute.For<IAIService>(), Readings(), Pictures, null, Reading(ToolModelsState.Unavailable)).Available);
     }
 
     /// <summary>
@@ -261,7 +266,7 @@ public partial class PagesToMarkdownTests
         var caller = new Page();
         var shell = Shell(caller);
         var drafts = new List<string>();
-        shell.When(s => s.OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>(), caller, true))
+        shell.When(s => s.OpenTab("Writing", Arg.Any<Dictionary<string, string>?>(), caller, true))
              .Do(call => { lock (drafts) drafts.Add(File.ReadAllText(call.Arg<Dictionary<string, string>?>()!["path"])); });
         bool holding = true;
         var begun = new List<int>();

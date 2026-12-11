@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using Nexaflow.IO.Common.Locations;
 
 namespace Nexaflow.Session;
 
@@ -50,7 +51,7 @@ public sealed class ConfigManager : IConfigRulings
            && pi.GetCustomAttributes(inherit: true).Any(a => a.GetType().Name == nameof(Nexaflow.Features.Common.SecretAttribute));
 
     /// <summary>Serializes a config, encrypting its [Secret] string properties for disk.</summary>
-    private static string SerializeProtected(object config)
+    private string SerializeProtected(object config)
     {
         var node = JsonSerializer.SerializeToNode(config, config.GetType(), _opts)!.AsObject();
         foreach (var pi in config.GetType().GetProperties().Where(IsSecret))
@@ -58,9 +59,7 @@ public sealed class ConfigManager : IConfigRulings
             if (node[pi.Name] is not JsonValue v || v.GetValueKind() != JsonValueKind.String) continue;
             var plain = v.GetValue<string>();
             if (string.IsNullOrEmpty(plain) || plain.StartsWith(EncPrefix, StringComparison.Ordinal)) continue;
-            var protectedBytes = System.Security.Cryptography.ProtectedData.Protect(
-                System.Text.Encoding.UTF8.GetBytes(plain), null,
-                System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            var protectedBytes = _protector.Protect(System.Text.Encoding.UTF8.GetBytes(plain));
             node[pi.Name] = EncPrefix + Convert.ToBase64String(protectedBytes);
         }
         return node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
@@ -69,14 +68,12 @@ public sealed class ConfigManager : IConfigRulings
     /// <summary>Reverses <see cref="SerializeProtected"/> for one loaded value. A value that fails to
     /// decrypt (file copied from another user/machine) loads as empty so the required-field check
     /// re-prompts instead of feeding garbage to a provider.</summary>
-    private static string UnprotectValue(string stored)
+    private string UnprotectValue(string stored)
     {
         if (!stored.StartsWith(EncPrefix, StringComparison.Ordinal)) return stored;   // legacy plaintext
         try
         {
-            var bytes = System.Security.Cryptography.ProtectedData.Unprotect(
-                Convert.FromBase64String(stored[EncPrefix.Length..]), null,
-                System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            var bytes = _protector.Unprotect(Convert.FromBase64String(stored[EncPrefix.Length..]));
             return System.Text.Encoding.UTF8.GetString(bytes);
         }
         catch { return string.Empty; }
@@ -89,12 +86,21 @@ public sealed class ConfigManager : IConfigRulings
     /// <param name="log">Where a stored value that could not be read is put on record, as a fault — so the crash log keeps it, and a
     /// setting that fell back to its default is traceable rather than silently gone. Logging needs no dispatcher, so it is safe under
     /// the config lock on any thread.</param>
-    public ConfigManager(string baseDir, string localDir, ILogger<ConfigManager> log)
+    /// <param name="protector">Seals each <c>[Secret]</c> value written to disk to this user, and opens it again on reading.</param>
+    /// <param name="credentials">Where secrets kept apart from the settings are stored — a connection's password.</param>
+    public ConfigManager(string baseDir, string localDir, ISecretProtector protector, ISecretStore credentials, ILogger<ConfigManager> log)
     {
-        BaseDir  = baseDir;
-        LocalDir = localDir;
-        _log     = log;
+        BaseDir     = baseDir;
+        LocalDir    = localDir;
+        _protector  = protector;
+        Credentials = credentials;
+        _log        = log;
     }
+
+    private readonly ISecretProtector _protector;
+
+    /// <summary>Where secrets kept apart from the settings are stored, for the user alone — a connection's password.</summary>
+    public ISecretStore Credentials { get; }
 
     /// <summary>
     /// True if no persisted config files existed for any registered config (first run).
@@ -422,7 +428,7 @@ public sealed class ConfigManager : IConfigRulings
     /// thrown: one stale setting must not keep a whole config, and with it the app, from loading. A file that cannot be
     /// read as JSON at all throws, for <see cref="TryLoad"/> to turn into a reported fallback to defaults.
     /// </summary>
-    private static List<InvalidDataException> Load(object config, string path)
+    private List<InvalidDataException> Load(object config, string path)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         var props = config.GetType().GetProperties()

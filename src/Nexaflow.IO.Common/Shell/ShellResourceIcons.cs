@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using Nexaflow.Icons;
 
 namespace Nexaflow.IO.Common.Shell;
@@ -9,12 +8,14 @@ namespace Nexaflow.IO.Common.Shell;
 /// <see cref="ShellRequestQueue{TKey,TResult}"/>, so drawing never holds up a window's thread, and kept for good: what names
 /// these icons is the registry and the user's configured programs, a small and settled set.
 /// </summary>
-[SupportedOSPlatform("windows")]
 public sealed class ShellResourceIcons
 {
     /// <summary>The app's one set: a file's icons are the same for every window and workspace.</summary>
-    public static ShellResourceIcons Shared { get; } =
-        new(ShellInterop.ResourceIcon, quiet: TimeSpan.FromMilliseconds(16), patience: TimeSpan.FromMilliseconds(100));
+    public static ShellResourceIcons Shared => _shared.Value;
+
+    private static readonly Lazy<ShellResourceIcons> _shared = new(
+        () => new(NativeBinding.ResourceIcons.ResourceIcon, quiet: TimeSpan.FromMilliseconds(16), patience: TimeSpan.FromMilliseconds(100)),
+        LazyThreadSafetyMode.PublicationOnly);
 
     private readonly Func<ShellIconRef, int, ShellIconPixels?> _draw;
     private readonly ShellRequestQueue<IconKey, ShellIconPixels> _queue;

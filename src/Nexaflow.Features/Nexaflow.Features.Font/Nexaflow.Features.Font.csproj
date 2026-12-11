@@ -22,9 +22,9 @@
          and the specimen picture the assistant is shown, drawn from a face's own bytes and shaped by HarfBuzz. At the version the
          shell's other Skia users carry, so one native Skia ships; x64 natives resolve because the solution is x64-pinned
          (Directory.Build.props). -->
-    <PackageReference Include="SkiaSharp" Version="4.155.0" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.155.0" />
-    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.155.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>

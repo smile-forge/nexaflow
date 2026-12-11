@@ -6,7 +6,7 @@ Nexaflow brings your tools, information and work together in one adaptable works
 
 The goal is to make technology work more naturally around people, not the other way around. To remove the barriers between ideas and execution, keep knowledge connected to the work it informs, and make room for AI to amplify what we can do without taking away what we know.
 
-![Version 1.9.1](https://img.shields.io/badge/version-1.9.1-brightgreen)
+![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-brightgreen)
 ![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-purple)
@@ -38,8 +38,8 @@ A live Markdown editor with LaTeX, native Mermaid diagrams, QR codes, barcodes, 
 Photos are edited without touching the file until you save, and **Artist** turns that into a proper paint program: layers, masks, brushes, and Photoshop files that open and save with their layers intact. With a capable graphics card AI Model enhanced editing lets you work with images like a pro.
 
 <p align="center">
-  <img src="src/Nexaflow.Features/Nexaflow.Features.Markdown/Localization/en/help/images/markdown/music-abc.png" width="56%" alt="A reel engraved from ABC notation, with beaming, repeats and a lyric line">
-  <img src="src/Nexaflow.Features/Nexaflow.Features.Markdown/Localization/en/help/images/markdown/qr-codes.png" width="38%" alt="QR codes generated from a fenced block">
+  <img src="src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/images/markdown/music-abc.png" width="56%" alt="A reel engraved from ABC notation, with beaming, repeats and a lyric line">
+  <img src="src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/images/markdown/qr-codes.png" width="38%" alt="QR codes generated from a fenced block">
 </p>
 
 **[Everything the Markdown editor draws →](https://smile-forge.github.io/nexaflow/author/)**

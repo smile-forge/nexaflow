@@ -293,7 +293,7 @@ public sealed class ProviderManager
         catch { /* dispose is best-effort */ }
     }
 
-    private void LoadAssembly(string assemblyPath)
+    internal void LoadAssembly(string assemblyPath)
     {
         // _loadedAssemblies/_descriptors are read under _poolLock by AcquireProviderSet and the
         // snapshot readers; mutate them under the same lock. Load/reflection under the lock is fine —
@@ -302,6 +302,14 @@ public sealed class ProviderManager
         {
             var fileName = Path.GetFileName(assemblyPath);
             if (!_loadedAssemblies.Add(fileName)) return;
+
+            // A provider built for another OS is passed over before anything of it is loaded, as the feature catalog does.
+            var platforms = AssemblyPlatforms.Read(assemblyPath);
+            if (!platforms.FitsThisMachine())
+            {
+                _log.LogInformation("providers: {File} is for {Platforms}, not this machine; not loaded", fileName, platforms);
+                return;
+            }
 
             var asm = Assembly.LoadFrom(assemblyPath);
 

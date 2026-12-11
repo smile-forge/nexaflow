@@ -14,6 +14,7 @@ using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Features.Conversion;
 using NSubstitute;
 using SkiaSharp;
+using Nexaflow.IO.Native;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -104,12 +105,13 @@ public class PdfViewModelAiTests
         var folder = TestTemp.CreateSubdirectory("nexaflow-pdf-conversion-").FullName;
         var readings = new PageReadings(System.IO.Path.Combine(folder, "readings"));
         var ai = Substitute.For<IAIService>();
-        var markdown = new PagesToMarkdown(shell, ai, readings, null, reading, System.IO.Path.Combine(folder, "drafts"));
+        var pictures = NativeSystem.ForThisMachine().Pictures;
+        var markdown = new PagesToMarkdown(shell, ai, readings, pictures, null, reading, System.IO.Path.Combine(folder, "drafts"));
         // Asked before it is handed to the substitute: reading the page reading's state inside Returns would answer that call instead.
         IReadOnlyList<IContentConversion> offered = markdown.Available ? [markdown] : [];
         var conversions = Substitute.For<IContentConversions>();
         conversions.For(typeof(PagePictures)).Returns(offered);
-        return new PdfViewModel(Sample(sample), shell, VirtualFileSystem.Instance, new PdfConfig(), conversions, new PageTexts(readings, ai, null, reading));
+        return new PdfViewModel(Sample(sample), shell, VirtualFileSystem.Instance, new PdfConfig(), conversions, new PageTexts(readings, ai, pictures, null, reading));
     }
 
     /// <summary>An offer of models that are not here yet, to be fetched.</summary>
@@ -414,7 +416,7 @@ public class PdfViewModelAiTests
 
             Assert.AreEqual(vm.PageCount, pictures.Count, "every page read, though none is a scan — the tab closed first");
             Assert.AreEqual(Math.Round(size.Width * 200 / 72), pictures[0].Width, 1, "drawn at 200 dots an inch");
-            shell.Received(1).OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>());
+            shell.Received(1).OpenTab("Writing", Arg.Any<Dictionary<string, string>?>());
         }
         finally { vm.Dispose(); }
     }

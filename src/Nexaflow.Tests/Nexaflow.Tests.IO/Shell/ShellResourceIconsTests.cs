@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Nexaflow.Icons;
 using Nexaflow.IO.Common.Shell;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Shell;

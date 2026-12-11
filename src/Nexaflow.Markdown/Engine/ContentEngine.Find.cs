@@ -208,6 +208,12 @@ public sealed partial class ContentEngine
     internal int ShownFrom => _laid.Root.StopBelow(View.Origin.Y);
 
     /// <summary>
+    /// Where what the page shows ends, <paramref name="height"/> tall: the character of the source the first thing below it was drawn from, or
+    /// the end of the document where nothing is.
+    /// </summary>
+    internal int ShownUntil(double height) => _laid.Root.StopBelow(View.Origin.Y + height) is >= 0 and var until ? until : this.State.Document.Length;
+
+    /// <summary>
     /// Puts the character at <paramref name="offset"/> at the top of the page, which is what <see cref="ShownFrom"/> then reads back — and
     /// hands back where it stands, for content shown whole to have whatever holds it bring it onto its screen; null where it stands nowhere.
     ///

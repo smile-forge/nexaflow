@@ -162,6 +162,25 @@ public class EngravingRulesTests
         Assert.IsTrue(max > min * 1.1, "…but a long syllable does still ask for room");
     });
 
+    /// <summary>
+    /// Each word is centred under its note, so quavers with words wider than themselves must stand far enough apart for the facing
+    /// halves of two words and a gap — within a bar and across the barline. The line is given room to spare, so nothing but the words'
+    /// own spacing keeps them apart.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("UI")]
+    [CoversNode("sr-layout")]
+    public void WordsUnderShortNotes_NeverRunIntoEachOther() => UiThread.Run(() =>
+    {
+        var system = Systems("X:1\nM:4/4\nL:1/8\nK:G\nGABc dedB|dedB dedB|\nw:one two three four five six sev-en eight nine ten e-le-ven twelve thir-teen four-teen\n", 1400)[0];
+        var words = All(system, "syllable").Select(word => word.Bounds).OrderBy(box => box.Left).ToList();
+
+        Assert.AreEqual(16, words.Count);
+        for (var i = 1; i < words.Count; i++)
+            Assert.IsTrue(words[i].Left - words[i - 1].Right >= 2,
+                          $"word {i} starts {words[i].Left - words[i - 1].Right:F1} after the one before it ends");
+    });
+
     // ── Layout: room above the staff ────────────────────────────────────────
 
     /// <summary>A chord symbol belongs above the <em>music</em>, and how high that is depends on how high the

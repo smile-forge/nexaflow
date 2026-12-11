@@ -56,7 +56,7 @@ public sealed class ShellAiContext(WorkspaceRuntime workspace, FeatureManager fe
         };
 
         if (security.AllowWindowAccess != WindowAccessOption.No)
-            tools.Add(new GetOpenWindowsTool(shell, security));
+            tools.Add(new GetOpenWindowsTool(shell, security, workspace.DesktopWindows));
 
         return tools;
     }

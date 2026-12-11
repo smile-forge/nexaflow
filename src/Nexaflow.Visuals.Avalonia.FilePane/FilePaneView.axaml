@@ -14,7 +14,7 @@
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
              xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
-                          xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              xmlns:local="using:Nexaflow.Visuals.Avalonia.FilePane"
              x:Class="Nexaflow.Visuals.Avalonia.FilePane.FilePaneView"
              x:DataType="fp:FilePaneModel"
@@ -162,7 +162,7 @@
             </Border>
 
             <!-- Home's places. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="30" FontSize="13"
+            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
                              Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
                              AutomationProperties.AutomationId="DriveListView">
                 <tables:NexaGridTemplateColumn x:DataType="fp:FilePaneItem" Width="300" SortKey="Name" Text="{Binding ShownName}"
@@ -209,7 +209,7 @@
             </tables:NexaGrid>
 
             <!-- What is in the place. A name is typed over in place — F2, or a slow second click on it — as Explorer's is. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="28" FontSize="13"
+            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
                              Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
                              CanReorderColumns="True"
                              IsHitTestVisible="{Binding !Listing.HoldsPreviousFolder}"

@@ -110,7 +110,7 @@ public class ContentDeepLinkTests
     });
 
     [TestMethod]
-    [CoversNode("markdown-outline")]
+    [CoversNode("writing-outline")]
     public void TheOutlineSaysItChanged_OnlyWhenAHeadingDid() => UiThread.Run(() =>
     {
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);

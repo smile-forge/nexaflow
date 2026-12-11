@@ -1,0 +1,44 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Writing page: one document of flowing text — Markdown, rich text, or a text file opened as writing — shown rendered and written in
+    place, as raw source, or both side by side, as its format allows; read-only until the reader starts editing, the file held against other
+    writers while they do and watched while they don't; its outline where the format has one, its search, Save, Save as, Print, and the
+    whole document summarised or translated by the workspace's model; and the assistant's tools over it. What makes a document one format or
+    another is a sub-feature's (Nexaflow.Features.Writing.*, [Subfeature("writing", …)]), reached through IO.Documents' IWritingFormat —
+    a view-model over the session (Model/), drawn by Avalonia views (Views/, [ViewFor]) on the Avalonia text surface, so the feature ships
+    with the Avalonia shell, which finds it in its catalog.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The pictures a document shows, read through the file system (DocumentPictures), and what a copy and a paste are as clipboard data. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <!-- [ViewFor], {loc:Str}, the zoom and search chips, the clipboard a window offers. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface both halves of the page are, its line numbers and the search's match strip. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+    <!-- IconGlyph: Save's and Print's icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+    <!-- The formats the sub-features supply, handed to the page's registration as handles that load each when first asked. -->
+    <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+  </ItemGroup>
+
+</Project>

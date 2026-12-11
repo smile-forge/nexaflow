@@ -119,7 +119,7 @@ public class MermaidFigureWriter
     }
 
     /// <summary>
-    /// The Markdown feature's help folder, found from the repo root rather than by looking for the folder itself:
+    /// The Writing feature's help folder, where the Markdown pages are, found from the repo root rather than by looking for the folder itself:
     /// the build copies the help's images beside the test, so a folder of that name exists under bin/ too, holding
     /// none of the pages.
     /// </summary>
@@ -127,7 +127,7 @@ public class MermaidFigureWriter
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
             if (File.Exists(Path.Combine(folder.FullName, "Nexaflow.slnx")))
-                return Path.Combine(folder.FullName, "src", "Nexaflow.Features", "Nexaflow.Features.Markdown",
+                return Path.Combine(folder.FullName, "src", "Nexaflow.Features", "Nexaflow.Features.Writing",
                                     "Localization", "en", "help");
 
         Assert.Fail("the repo root (the folder holding Nexaflow.slnx) is not above the test's folder");

@@ -11,15 +11,13 @@ public readonly record struct CloudStatusQuery(string Path, CloudFileState Liste
 /// <summary>What a request gives back at once: the provider's word if it was already read, and the ticket while it is being read.</summary>
 public readonly record struct CloudStatusLookup(CloudFileStatus? Status, IDisposable? Pending);
 
-/// <summary>Where <see cref="ShellCloudStatuses"/> reads a file's sync status from — its provider, or a test's stand-in.</summary>
-internal interface ICloudStatusSource
+/// <summary>
+/// Where <see cref="ShellCloudStatuses"/> reads a file's sync status from — its provider, as the OS reaches it
+/// (<c>Nexaflow.IO.Native</c>, bound through <see cref="NativeBinding"/>), or a test's stand-in.
+/// </summary>
+public interface ICloudStatusSource
 {
     CloudFileStatus? Read(string path);
-}
-
-internal sealed class ProviderCloudStatusSource : ICloudStatusSource
-{
-    public CloudFileStatus? Read(string path) => CloudProviderStatus.Read(path);
 }
 
 /// <summary>
@@ -31,8 +29,11 @@ internal sealed class ProviderCloudStatusSource : ICloudStatusSource
 public sealed class ShellCloudStatuses
 {
     /// <summary>The app's one set: a provider's word on a file is the same for every window.</summary>
-    public static ShellCloudStatuses Shared { get; } =
-        new(new ProviderCloudStatusSource(), quiet: TimeSpan.FromMilliseconds(60), patience: TimeSpan.FromMilliseconds(250), capacity: 4096);
+    public static ShellCloudStatuses Shared => _shared.Value;
+
+    private static readonly Lazy<ShellCloudStatuses> _shared = new(
+        () => new(NativeBinding.CloudStatuses, quiet: TimeSpan.FromMilliseconds(60), patience: TimeSpan.FromMilliseconds(250), capacity: 4096),
+        LazyThreadSafetyMode.PublicationOnly);
 
     private readonly ICloudStatusSource _source;
     private readonly int _capacity;

@@ -523,7 +523,6 @@
         <Setter Property="Margin" Value="0,3,0,0"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-        <Setter Property="Foreground" Value="{Binding $parent[RadioButton].Foreground}"/>
     </Style>
 
     <!-- ══ Sliders: a thin rail in the border tone and an accent knob ══ -->

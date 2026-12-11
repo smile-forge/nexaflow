@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- KillOnCloseJob: the helper ends with the app. WSL is Windows by nature. -->
+    <ProjectReference Include="..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Terminal\Nexaflow.IO.Terminal.csproj" />
     <!-- Build ordering and restore only: the helper is published below, never referenced as an assembly. -->
     <ProjectReference Include="..\Nexaflow.WslHelper\Nexaflow.WslHelper.csproj" ReferenceOutputAssembly="false" Private="false"

@@ -107,7 +107,7 @@ public sealed class FileIcon : Control
             return;
         }
 
-        var size  = ShellFileIcons.SizeFor(IconSize * _request.Scaling);
+        var size  = ShellFileIcons.Shared.SizeFor(IconSize * _request.Scaling);
         var query = new FileIconQuery(Path, IsFolder, NameOnly, Stamp.Ticks, size);
         _request.Ask(arrived => ShellFileIcons.Shared.Request(query, DispatcherAnswerThread.For(Dispatcher), arrived));
     }

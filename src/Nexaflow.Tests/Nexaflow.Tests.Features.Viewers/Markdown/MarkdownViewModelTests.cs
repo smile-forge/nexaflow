@@ -1,16 +1,19 @@
 using Nexaflow.IO.Common;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using System.IO;
 using System.Linq;
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Features.Writing.Markdown;
+using Nexaflow.IO.Documents.Writing;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Features.Markdown;
 
 /// <summary>
-/// Headless command / view-state tests for <see cref="MarkdownViewModel"/> — the pure-state
+/// Headless command / view-state tests for <see cref="WritingViewModel"/> — the pure-state
 /// behaviour behind the toolbar's source/preview toggle and Save button, plus the AI-context
 /// surface. Load, dirty-tracking and save round-tripping are covered in
 /// <see cref="MarkdownViewModelEditingTests"/>; this file adds the toggle round-trip, the
@@ -34,17 +37,17 @@ public class MarkdownViewModelTests
             try { File.Delete(path); } catch { }
     }
 
-    private async Task<MarkdownViewModel> MakeAsync(string content = "# Title\n\nBody.\n") => (await MakeWithShellAsync(content)).Vm;
+    private async Task<WritingViewModel> MakeAsync(string content = "# Title\n\nBody.\n") => (await MakeWithShellAsync(content)).Vm;
 
     /// <summary>The same document, with the shell it talks to in hand — for what the view-model asks of the host.</summary>
-    private async Task<(MarkdownViewModel Vm, IShellServices Shell)> MakeWithShellAsync(string content = "# Title\n\nBody.\n")
+    private async Task<(WritingViewModel Vm, IShellServices Shell)> MakeWithShellAsync(string content = "# Title\n\nBody.\n", IWritingFormat? format = null)
     {
         var path = TestTemp.CreateFile();
         File.WriteAllText(path, content);
         _tempFiles.Add(path);
 
         var shell = Substitute.For<IShellServices>();
-        var vm = new MarkdownViewModel(path, shell, VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(format ?? new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance);
         await vm.Loaded;
         return (vm, shell);
     }
@@ -65,7 +68,7 @@ public class MarkdownViewModelTests
     // ── Outline ───────────────────────────────────────────────────────────────
 
     [TestMethod]
-    [CoversNode("markdown-outline")]
+    [CoversNode("writing-outline")]
     public async Task TheOutline_IsCollapsedUntilAskedFor_AndShownOnlyBesideTheRenderedDocument()
     {
         var vm = await MakeAsync();
@@ -76,16 +79,16 @@ public class MarkdownViewModelTests
         vm.ToggleOutlineCommand.Execute(null);
         Assert.IsTrue(vm.ShowOutline);
 
-        vm.ViewMode = MarkdownViewMode.Source;
+        vm.ViewMode = WritingViewMode.Source;
         Assert.IsFalse(vm.ShowOutline, "the raw source alone is not laid out, so it has no outline to list");
         Assert.IsFalse(vm.ToggleOutlineCommand.CanExecute(null));
 
-        vm.ViewMode = MarkdownViewMode.Split;
+        vm.ViewMode = WritingViewMode.Split;
         Assert.IsTrue(vm.ShowOutline, "still open, beside the rendered half");
     }
 
     [TestMethod]
-    [CoversNode("markdown-outline")]
+    [CoversNode("writing-outline")]
     public async Task TheOutline_IndentsEachHeadingByHowFarBelowTheHighestItRanks()
     {
         var vm = await MakeAsync();
@@ -132,7 +135,7 @@ public class MarkdownViewModelTests
         shell.PickSaveFileAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<string?>(), Arg.Any<long>())
              .Returns(chosen);
 
-        var vm = new MarkdownViewModel(path, shell, VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance);
         await vm.Loaded;
         byte[] png = [0x89, 0x50, 0x4E, 0x47];
 
@@ -157,7 +160,7 @@ public class MarkdownViewModelTests
         var path = TestTemp.CreateFile();
         _tempFiles.Add(path);
 
-        Assert.IsFalse(await new MarkdownViewModel(path, shell, VirtualFileSystem.Instance).SavePictureAsync([1, 2, 3], null));
+        Assert.IsFalse(await new WritingViewModel(new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance).SavePictureAsync([1, 2, 3], null));
     }
 
     // ── Source / preview toggle (pure state) ──────────────────────────────────
@@ -168,16 +171,16 @@ public class MarkdownViewModelTests
     {
         var vm = await MakeAsync();
 
-        Assert.AreEqual(MarkdownViewMode.Rendered, vm.ViewMode);   // default: rendered + inline editing
+        Assert.AreEqual(WritingViewMode.Rendered, vm.ViewMode);   // default: rendered + inline editing
         Assert.IsTrue(vm.ShowRendered);
         Assert.IsFalse(vm.ShowSource);
 
-        vm.ViewMode = MarkdownViewMode.Split;
+        vm.ViewMode = WritingViewMode.Split;
         Assert.IsTrue(vm.IsSplit);
         Assert.IsTrue(vm.ShowRendered, "the split keeps the rendered half");
         Assert.IsTrue(vm.ShowSource,   "and puts the source beside it");
 
-        vm.ViewMode = MarkdownViewMode.Source;
+        vm.ViewMode = WritingViewMode.Source;
         Assert.IsTrue(vm.ShowSource);
         Assert.IsFalse(vm.ShowRendered);
         Assert.IsFalse(vm.IsSplit);
@@ -193,19 +196,19 @@ public class MarkdownViewModelTests
         Assert.AreEqual(0d, vm.ViewModeIndex);
 
         vm.ViewModeIndex = 1;
-        Assert.AreEqual(MarkdownViewMode.Split, vm.ViewMode);
+        Assert.AreEqual(WritingViewMode.Split, vm.ViewMode);
 
         // Mid-drag the slider hands over a value between two stops; it reads as the one it is nearest,
         // and the number reads back as that stop rather than where the thumb happened to be.
         vm.ViewModeIndex = 1.6;
-        Assert.AreEqual(MarkdownViewMode.Source, vm.ViewMode);
+        Assert.AreEqual(WritingViewMode.Source, vm.ViewMode);
         Assert.AreEqual(2d, vm.ViewModeIndex);
 
         // Off either end it is clamped, rather than cast to a mode that does not exist.
         vm.ViewModeIndex = -3;
-        Assert.AreEqual(MarkdownViewMode.Rendered, vm.ViewMode);
+        Assert.AreEqual(WritingViewMode.Rendered, vm.ViewMode);
         vm.ViewModeIndex = 9;
-        Assert.AreEqual(MarkdownViewMode.Source, vm.ViewMode);
+        Assert.AreEqual(WritingViewMode.Source, vm.ViewMode);
     }
 
     [TestMethod]
@@ -214,14 +217,14 @@ public class MarkdownViewModelTests
     public async Task ChangingTheViewMode_PreservesMarkdownText()
     {
         var vm = await MakeAsync("# Heading\n\nA paragraph.\n");
-        var before = vm.Markdown;
+        var before = vm.Source;
 
-        vm.ViewMode = MarkdownViewMode.Source;
-        Assert.AreEqual(before, vm.Markdown);     // same backing text across both surfaces
-        vm.ViewMode = MarkdownViewMode.Split;
-        Assert.AreEqual(before, vm.Markdown);
-        vm.ViewMode = MarkdownViewMode.Rendered;
-        Assert.AreEqual(before, vm.Markdown);
+        vm.ViewMode = WritingViewMode.Source;
+        Assert.AreEqual(before, vm.Source);     // same backing text across both surfaces
+        vm.ViewMode = WritingViewMode.Split;
+        Assert.AreEqual(before, vm.Source);
+        vm.ViewMode = WritingViewMode.Rendered;
+        Assert.AreEqual(before, vm.Source);
     }
 
     // ── Save command (pure state) ─────────────────────────────────────────────
@@ -264,7 +267,7 @@ public class MarkdownViewModelTests
     // ── AI-context surface ────────────────────────────────────────────────────
 
     [TestMethod]
-    [CoversNode("markdown-ai-context")]
+    [CoversNode("writing-ai-context")]
     public async Task GetContext_Clean_OmitsUnsavedMarker_AndNamesFile()
     {
         var vm = await MakeAsync();
@@ -276,7 +279,7 @@ public class MarkdownViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("markdown-ai-context")]
+    [CoversNode("writing-ai-context")]
     public async Task GetContext_Dirty_AdvertisesUnsavedChanges()
     {
         var vm = await MakeAsync();
@@ -288,7 +291,7 @@ public class MarkdownViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("markdown-ai-context")]
+    [CoversNode("writing-ai-context")]
     public async Task GetContextObject_SelectsTheFile_UnderItsFolder()
     {
         var vm = await MakeAsync();
@@ -322,35 +325,52 @@ public class MarkdownViewModelTests
     }
 
     /// <summary>
-    /// The footer's counts. A word is a run of non-whitespace, so punctuation and markdown syntax
-    /// (<c>**bold**</c>, a list bullet) count as part of the word they are attached to — which is what a
-    /// count in a markdown editor should say, and is the behaviour a naive Split would quietly change.
+    /// The footer is the format's: what its tally says once the document is read, and again as it is written — the page itself counts nothing.
     /// </summary>
     [TestMethod]
     [CoversNode("markdown-doc-stats")]
-    public async Task DocumentStats_CountWordsAndLines()
+    public async Task TheFooter_SaysWhatTheFormatCounts_AsTheDocumentChanges()
     {
-        var vm = await MakeAsync("# Title\n\nBody text here.\n");
+        var (vm, _) = await MakeWithShellAsync("# Title\n\nBody text here.\n", new CountedMarkdown());
 
-        Assert.AreEqual(3, vm.LineCount, "the trailing newline ends the third line rather than starting a fourth");
-        Assert.AreEqual(5, vm.WordCount, "'#', 'Title', 'Body', 'text', 'here.'");
+        Assert.AreEqual("5 words · 3 lines", string.Join(" · ", vm.StatusItems.Select(item => item.Text)),
+            "the trailing newline ends the third line rather than starting a fourth");
 
         vm.Document.WriteWhole("one  two\tthree\nfour");
-        Assert.AreEqual(4, vm.WordCount, "runs of mixed whitespace separate one word, not several");
-        Assert.AreEqual(2, vm.LineCount);
+        Assert.AreEqual("4 words · 2 lines", string.Join(" · ", vm.StatusItems.Select(item => item.Text)),
+            "runs of mixed whitespace separate one word, not several");
     }
 
-    [TestMethod]
-    [CoversNode("markdown-doc-stats")]
-    public async Task DocumentStats_AnEmptyDocumentHasNoLines()
+    /// <summary>Markdown, its footer said plainly — words and lines as numbers, in no language's words — so a test can read it.</summary>
+    private sealed class CountedMarkdown : IWritingFormat
     {
-        var vm = await MakeAsync(string.Empty);
-        Assert.AreEqual(0, vm.WordCount);
-        Assert.AreEqual(0, vm.LineCount, "an empty file is no lines, not one blank one");
+        private readonly MarkdownWritingFormat _markdown = new();
+        public string Id => _markdown.Id;
+        public string DisplayName => _markdown.DisplayName;
+        public IReadOnlyList<string> Extensions => _markdown.Extensions;
+        public IReadOnlyList<WritingFileType> SaveTypesFor(string path) => _markdown.SaveTypesFor(path);
+        public string? WrittenIn(string path) => _markdown.WrittenIn(path);
+        public System.Text.Encoding? Encoding => _markdown.Encoding;
+        public IWritingPackage? Package => _markdown.Package;
+        public IWritingAttachments? Attachments => _markdown.Attachments;
+        public WritingViews Views => _markdown.Views;
+        public bool HasOutline => _markdown.HasOutline;
+        public WritingUnit Unit => _markdown.Unit;
+        public bool WritesAsTyped => _markdown.WritesAsTyped;
+        public WritingLineEnds LineEnds => _markdown.LineEnds;
+        public IWritingTally Tally() => new Plainly();
+
+        private sealed class Plainly : IWritingTally
+        {
+            private readonly DocumentCounts _counts = new();
+            public void Count(ContentDocument document) => _counts.Count(document.ToString());
+            public void Carry(ContentSourceChange change) => _counts.Carry(change);
+            public IReadOnlyList<WritingStatusItem> Status(long bytes) => [new($"{_counts.Words} words"), new($"{_counts.Lines} lines")];
+        }
     }
 
     [TestMethod]
-    [CoversNode("markdown-outline")]
+    [CoversNode("writing-outline")]
     public async Task TheOutline_MarksTheSectionTheReaderIsIn_PassingAHeadingThatNoLongerAnswers()
     {
         var vm = await MakeAsync();

@@ -4,6 +4,9 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Engine.Export;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Export;
 
 namespace Nexaflow.Markdown.Engine;
 
@@ -48,13 +51,19 @@ public sealed partial class ContentEngine
             return new ContentCopy(lines) { Column = true };
         }
 
-        // Where the source is formatting nobody reads, a copy is the words the reader picked out, not the formatting round them.
+        // Where the source is formatting nobody reads, a copy is the words the reader picked out, not the formatting round them — and,
+        // where the content is laid as a document, the document they are: set as the reader sees them, for a destination that sets words.
         if (ReadsAsDrawn)
         {
             var read = DrawnWords;
             var words = Stretch() is { } picked ? read.Within(picked.Start, picked.Length) : read.Text;
+            if (Language(_named).Builder != ContentLayouts.Markdown) return new ContentCopy(words);
 
-            return new ContentCopy(words);
+            var stretch = Stretch() ?? (0, this.State.Document.Length);
+            return new ContentCopy(words, LayoutExport.Exported(ContentPart.Of(this.Reading), stretch, _laid, new ExportOccasion { Style = this.PaperStyle }, _medium))
+            {
+                Words = words,
+            };
         }
         if (Stretch() is not { } chosen) return CopyOf(this.State.Document, null);
 
@@ -136,11 +145,13 @@ public sealed partial class ContentEngine
 
     /// <summary>
     /// Takes away what was cut once its copy is on the clipboard — and only where nothing was written meanwhile, so what goes is
-    /// what was copied.
+    /// what was copied. What is picked out goes as Backspace takes it: the language says what of it is the words, where its source
+    /// is more than they are.
     /// </summary>
     private async Task TakeAwayOnceCopiedAsync(Task<bool> copied, EditState cutFrom)
     {
-        if (await copied && ReferenceEquals(this.State, cutFrom)) Replace(cutFrom.Write(string.Empty));
+        if (await copied && ReferenceEquals(this.State, cutFrom))
+            Replace(Edited(EditKind.Erasing, string.Empty, new Landing(cutFrom, _laid, this.At)) ?? cutFrom.Write(string.Empty));
     }
 
     /// <summary>Asks for what is on the clipboard to be written at the caret, and says whether anybody took it on.</summary>
@@ -161,7 +172,12 @@ public sealed partial class ContentEngine
             return;
         }
 
-        if (words.Length > 0 && Pasted(words.ReplaceLineEndings("\n"))) return;
+        // What was pasted as it is shown, for a language that writes formatting: the Markdown it came as, laid out on the page a copy is.
+        var shown = markdown.Length > 0
+            ? new Lazy<ExportDocument>(() => LayoutExport.Exported(markdown.ReplaceLineEndings("\n"), new ExportOccasion { Style = this.PaperStyle }, _medium))
+            : null;
+
+        if (words.Length > 0 && Pasted(words.ReplaceLineEndings("\n"), shown)) return;
         if (markdown.Length > 0) Replace(this.State.Insert(markdown.ReplaceLineEndings("\n")));
     }
 

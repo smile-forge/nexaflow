@@ -1,6 +1,7 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Conversion.Pages;
+using Nexaflow.IO.Common.Imaging;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Mermaid;
 
@@ -13,7 +14,7 @@ namespace Nexaflow.Features.Conversion;
 /// <param name="ai">The workspace's AI, whose image model draws the pages' figures again as diagrams.</param>
 /// <param name="diagrams">The platform's diagrams, which a drawing is checked against; none leaves every figure a picture.</param>
 /// <param name="reading">Page reading, where the app has it.</param>
-public sealed class PageTexts(PageReadings readings, IAIService ai, IDiagramPictures? diagrams = null, IPageReading? reading = null) : IPageTexts
+public sealed class PageTexts(PageReadings readings, IAIService ai, IPictureDecoder pictures, IDiagramPictures? diagrams = null, IPageReading? reading = null) : IPageTexts
 {
     public async Task<PagesRead> ReadAsync(PagePictures pages, CancellationToken ct)
     {
@@ -24,7 +25,7 @@ public sealed class PageTexts(PageReadings readings, IAIService ai, IDiagramPict
         using var underWay = readings.Begin(folder);
         try
         {
-            var (read, drawings) = await new PageReader(reader, ai, diagrams)
+            var (read, drawings) = await new PageReader(reader, pictures, ai, diagrams)
                 .ReadAsync(pages, PageReadings.FiguresOf(folder), PageReadings.FiguresLink, written: null, run: null, ct);
             await readings.KeepAsync(folder, read, drawings, ct);
             return read;

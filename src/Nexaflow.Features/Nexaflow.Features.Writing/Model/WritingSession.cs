@@ -1,0 +1,308 @@
+using System.IO;
+using System.Text;
+using Nexaflow.IO.Common;
+using Nexaflow.IO.Documents.Writing;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.IO.Common.Locations;
+
+namespace Nexaflow.Features.Writing.Model;
+
+/// <summary>
+/// The file a Writing page is open on, as it is read, held, and written — the same for every format, which says only what its bytes are read
+/// in, how it ends its lines and what it is packed in (<see cref="IWritingFormat"/>).
+/// <para>
+/// <strong>Read whole.</strong> A document a page lays out is read whole: through the runtime's file system, so one in an archive or on a
+/// location opens too, decoded in the format's encoding or the one found from the file, its mark kept as it was found. A package is unpacked
+/// into a folder of its own while it is open. A file longer than <see cref="MostCharacters"/> is refused, with the reason.
+/// </para>
+/// <para>
+/// <strong>Held while edited.</strong> A file on this disk is held against other writers while it is edited (<see cref="FileHold"/>) — after
+/// making sure it is still what was read — and written beside itself and put in its place, so a save that fails leaves it as it was. A file
+/// that is not on this disk cannot be held, so it is written back through the file system, and a change made to it meanwhile is the page's
+/// to say.
+/// </para>
+/// <para>
+/// Nothing here is the page's: no view, no shell, no thread. The page reads and writes through it, off the UI thread.
+/// </para>
+/// </summary>
+public sealed class WritingSession : IDisposable
+{
+    /// <summary>The most characters a document a page lays out is read as; a longer file is one to read as text.</summary>
+    public const int MostCharacters = 32 * 1024 * 1024;
+
+    private readonly IVirtualFileSystem _vfs;
+
+    /// <summary>What the file was read in, and whether it opened with that encoding's mark.</summary>
+    private (Encoding Encoding, bool Marked) _written = (new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), false);
+
+    /// <summary>How the file ended its lines, where the format reads them as line feeds: what a save writes them back as.</summary>
+    private string _lineEnd = "\n";
+
+    /// <summary>The file on this disk as it was last read or written, which a hold makes sure it still is.</summary>
+    private FileAsRead? _read;
+
+    private FileHold? _hold;
+
+    /// <summary>The folder a package was unpacked into to be worked on, let go of with the document.</summary>
+    private string? _unpacked;
+
+    public WritingSession(IVirtualFileSystem vfs, IWritingFormat format, string path)
+    {
+        _vfs = vfs;
+        Format = format;
+        Path = path;
+        Folder = FolderOf(path);
+    }
+
+    /// <summary>What kind of document it is.</summary>
+    public IWritingFormat Format { get; }
+
+    /// <summary>The file it is: the one it was opened from, then the one it was last saved as.</summary>
+    public string Path { get; private set; }
+
+    /// <summary>
+    /// Where the files the document shows or links to are read from: the file's own folder, or the folder a package is unpacked in while it is
+    /// open. Null for a file named without one.
+    /// </summary>
+    public string? Folder { get; private set; }
+
+    /// <summary>How long the file is, in bytes, as it was last read or written.</summary>
+    public long Bytes { get; private set; }
+
+    /// <summary>Whether it is held against other writers.</summary>
+    public bool IsHeld => _hold is not null;
+
+    /// <summary>Whether it is on this disk, where it can be held against other writers; one that is not is written back through the file system.</summary>
+    public bool CanHold => OnDisk is not null;
+
+    /// <summary>
+    /// Whether the file may not be what was last read or written here: one on this disk whose length or time of writing has moved since — what
+    /// a save of the page's own leaves as it was — and any file somewhere else, which cannot be told.
+    /// </summary>
+    public bool MayHaveChanged => OnDisk is not { } onDisk || _read is not { } read || FileAsRead.Of(onDisk) != read;
+
+    /// <summary>Whether it is a package, worked on unpacked.</summary>
+    private bool IsPackage => Format.Package?.Names(Path) == true;
+
+    /// <summary>The file as this disk names it, where it is on this disk.</summary>
+    private string? OnDisk => _vfs.ResolveOnDisk(Path);
+
+    /// <summary>
+    /// Reads the document: unpacked, for a package; decoded, for anything else — its line ends made line feeds where the format reads them so.
+    /// Null where there is no file there, which is a new document.
+    /// </summary>
+    /// <exception cref="WritingTooLongException">The file is longer than a page lays out.</exception>
+    /// <exception cref="WritingRefusedException">The file is not a document of its format.</exception>
+    public async Task<string?> ReadAsync(CancellationToken ct = default)
+    {
+        if (!await _vfs.ExistsAsync(Path, ct)) return null;
+
+        string text;
+        if (Format.Package is { } package && IsPackage)
+        {
+            // A working copy, as a draft is kept: Windows' clean-up of the temp folder would take its attachments while it is open, and the
+            // next save would pack it without them.
+            Release();
+            var unpacked = _unpacked = DraftLocation.NewFolder();
+            text = await package.UnpackAsync(_vfs, Path, unpacked, ct);
+            Folder = unpacked;
+        }
+        else
+        {
+            var bytes = await _vfs.ReadAllBytesAsync(Path, ct);
+            text = Decoded(bytes);
+            Bytes = bytes.LongLength;
+        }
+
+        if (text.Length > MostCharacters) throw new WritingTooLongException(Path, text.Length);
+        if (Format.ReasonNotOpened(text) is { } refused) throw new WritingRefusedException(refused);
+
+        await StampAsync(ct);
+        return Ended(text);
+    }
+
+    /// <summary>
+    /// Holds the file against other writers for an edit, after making sure it is still what was read. <see cref="ContentFileHold.Held"/>
+    /// where it cannot be held, being somewhere other than this disk: nothing is there to hold it with.
+    /// </summary>
+    public ContentFileHold Hold()
+    {
+        if (_hold is not null || OnDisk is not { } onDisk) return ContentFileHold.Held;
+        if (_read is not { } read) return ContentFileHold.Changed;
+
+        var taken = FileHold.Take(onDisk, read, out var hold);
+        _hold = hold;
+        return taken;
+    }
+
+    /// <summary>Lets go of the hold, so other programs may write the file again.</summary>
+    public void LetGo()
+    {
+        _hold?.Dispose();
+        _hold = null;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="text"/> to the file — packed, for a package — held again afterwards where it was held; and the names of files the
+    /// document names that could not be found, so were not packed with it.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> WriteAsync(string text, CancellationToken ct = default)
+    {
+        var held = IsHeld;
+        IReadOnlyList<string> missing;
+
+        if (Format.Package is { } package && IsPackage)
+        {
+            missing = await package.PackAsync(_vfs, text, Folder!, Path, ct);
+        }
+        else
+        {
+            await WriteFileAsync(Path, Spelled(text), ct);
+            missing = [];
+        }
+
+        await RestampAsync(held, ct);
+        return missing;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="text"/> to <paramref name="target"/> and makes the document that file: packed, as a package, the files it names
+    /// in it; or written beside them, carried there by the format. What it held is let go of, and the new file held where the old one was.
+    /// The names of files the document names that could not be found. Nothing changes where the write throws.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> WriteAsAsync(string text, string target, CancellationToken ct = default)
+    {
+        var held = IsHeld;
+        IReadOnlyList<string> missing;
+
+        if (Format.Package is { } package && package.Names(target))
+        {
+            missing = await package.PackAsync(_vfs, text, Folder ?? FolderOf(target) ?? string.Empty, target, ct);
+        }
+        else
+        {
+            var to = FolderOf(target);
+            missing = Folder is { } from && to is not null && Format.Attachments is { } attachments
+                ? await attachments.CarryAsync(_vfs, text, from, to, ct)
+                : [];
+
+            await WriteFileAsync(target, Spelled(text), ct);
+            Folder = to;
+        }
+
+        LetGo();
+        Path = target;
+        await RestampAsync(held, ct);
+        return missing;
+    }
+
+    /// <summary>Lets go of the hold, and of the folder a package was unpacked in.</summary>
+    public void Dispose()
+    {
+        LetGo();
+        Release();
+    }
+
+    /// <summary>The file's bytes as text: in the format's encoding, or the one found from them, past the mark that names it.</summary>
+    private string Decoded(byte[] bytes)
+    {
+        Encoding encoding;
+        if (Format.Encoding is { } fixedEncoding) encoding = fixedEncoding;
+        else
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            encoding = EncodingDetector.Detect(stream).Encoding;
+        }
+
+        var mark = encoding.GetPreamble();
+        var marked = mark.Length > 0 && bytes.AsSpan().StartsWith(mark);
+        _written = (encoding, marked);
+
+        return encoding.GetString(bytes, marked ? mark.Length : 0, bytes.Length - (marked ? mark.Length : 0));
+    }
+
+    /// <summary><paramref name="text"/> as the document holds it: its line ends made line feeds, where the format reads them so, and how the file ended them kept.</summary>
+    private string Ended(string text)
+    {
+        if (Format.LineEnds != WritingLineEnds.LineFeeds) return text;
+
+        _lineEnd = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        return text.ReplaceLineEndings("\n");
+    }
+
+    /// <summary><paramref name="text"/> as the file writes it: its line ends as the file ended them, where the document holds them as line feeds.</summary>
+    private string Spelled(string text) =>
+        Format.LineEnds == WritingLineEnds.LineFeeds && _lineEnd != "\n" ? text.Replace("\n", _lineEnd, StringComparison.Ordinal) : text;
+
+    /// <summary>
+    /// Writes <paramref name="text"/> to <paramref name="path"/> in what the file was read in: on this disk, beside it and put in its place — which
+    /// a hold on it allows — and anywhere else, back through the file system.
+    /// </summary>
+    private async Task WriteFileAsync(string path, string text, CancellationToken ct)
+    {
+        var (encoding, marked) = _written;
+
+        // A new file on this disk is put there as one already there is: whole, beside where it goes.
+        var onDisk = _vfs.ResolveOnDisk(path) ?? (IsLocal(path) && !await _vfs.ExistsAsync(path, ct) ? path : null);
+        if (onDisk is not null)
+        {
+            await Task.Run(() => ContentFile.Replace(onDisk, encoding, marked, writer => writer.Write(text)), ct);
+            return;
+        }
+
+        Bytes = encoding.GetByteCount(text) + (marked ? encoding.GetPreamble().Length : 0);
+        await using var write = await _vfs.BeginWriteAsync(path, WriteMode.Replace);
+        if (marked) write.Content.Write(encoding.GetPreamble());
+        await using (var writer = new StreamWriter(write.Content, ContentFile.Unmarked(encoding), 1 << 16, leaveOpen: true))
+            await writer.WriteAsync(text.AsMemory(), ct);
+
+        await write.CommitAsync(CancellationToken.None);
+    }
+
+    /// <summary>Whether <paramref name="path"/> names a place on this disk — not inside an archive, nor on a location — where a new file can be put.</summary>
+    private static bool IsLocal(string path) => !path.StartsWith("::", StringComparison.Ordinal) && System.IO.Path.IsPathFullyQualified(path);
+
+    /// <summary>
+    /// The file as it now is, kept: what a hold makes sure it still is, and its size — where the file system finds it, and finds it on this disk,
+    /// which is the one place a file can be held.
+    /// </summary>
+    private async Task StampAsync(CancellationToken ct)
+    {
+        _read = OnDisk is { } onDisk && await _vfs.ExistsAsync(Path, ct) ? FileAsRead.Of(onDisk) : null;
+        if (_read is { } read) Bytes = read.Length;
+    }
+
+    /// <summary>The file as written kept, and held again where it was held before the write.</summary>
+    private async Task RestampAsync(bool hold, CancellationToken ct)
+    {
+        LetGo();
+        await StampAsync(ct);
+        if (hold) Hold();
+    }
+
+    /// <summary>Lets go of the folder a package was unpacked in.</summary>
+    [LocalDiskOnly("the folder a package was unpacked into, a draft folder of the app's own")]
+    private void Release()
+    {
+        if (_unpacked is not { } unpacked) return;
+
+        _unpacked = null;
+        try { Directory.Delete(unpacked, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    /// <summary>The folder <paramref name="path"/> is in, or null for a path named without one.</summary>
+    private static string? FolderOf(string path) =>
+        System.IO.Path.GetDirectoryName(path.StartsWith("::", StringComparison.Ordinal) || !System.IO.Path.IsPathFullyQualified(path) ? path : System.IO.Path.GetFullPath(path))
+            is { Length: > 0 } folder ? folder : null;
+}
+
+/// <summary>A file too long for a page to lay out, which is read as text instead.</summary>
+public sealed class WritingTooLongException(string path, long characters)
+    : IOException($"{System.IO.Path.GetFileName(path)} is {characters:N0} characters long, more than a page lays out ({WritingSession.MostCharacters:N0}).")
+{
+    /// <summary>How many characters it holds.</summary>
+    public long Characters { get; } = characters;
+}
+
+/// <summary>A file its format says is not a document of it (<see cref="IWritingFormat.ReasonNotOpened"/>), and why.</summary>
+public sealed class WritingRefusedException(string reason) : IOException(reason);

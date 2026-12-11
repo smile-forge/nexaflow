@@ -63,7 +63,7 @@ public sealed class VfsPlaces(IVirtualFileSystem vfs, IShellServices shell) : IF
             Size        = isFolder ? 0 : listed.Size,
             Modified    = listed.Modified,
             InContainer = inArchive,
-            TypeName    = ShellFileTypes.NameFor(listed.IsDirectory ? string.Empty : Path.GetExtension(listed.Name), listed.IsDirectory),
+            TypeName    = NativeBinding.FileTypes.NameFor(listed.IsDirectory ? string.Empty : Path.GetExtension(listed.Name), listed.IsDirectory),
             PosixMode   = listed.Mode,
             Owner       = listed.Owner,
             Group       = listed.Group,

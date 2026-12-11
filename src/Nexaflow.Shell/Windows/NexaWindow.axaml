@@ -8,7 +8,7 @@
         xmlns:m="using:Nexaflow.Session.Models"
         xmlns:fc="using:Nexaflow.Features.Common"
         xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
-                xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+        xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
         xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
         xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
@@ -127,11 +127,12 @@
             </Button>
         </StackPanel>
 
-        <!-- ROW 1 — TOP BAR: logo and activity | the ribbon | Help, Options and Messages. -->
+        <!-- ROW 1 — TOP BAR: logo and activity | the ribbon | Help, Options and Messages. Its rules are a device pixel at every scale, so
+             the band above the ribbon is not pushed down by a rule layout rounding thickens. -->
         <Grid Grid.Row="1" x:Name="TopBar" ColumnDefinitions="200,*,180" Background="{DynamicResource Chrome.Panel}">
 
             <Border Grid.Column="0" Background="{DynamicResource Chrome.Deep}" BorderBrush="{DynamicResource Chrome.Border}"
-                    BorderThickness="0,0,1,0" ClipToBounds="True">
+                    beh:DevicePixels.Border="0,0,1,0" ClipToBounds="True">
                 <Grid Margin="20,0" RowDefinitions="*,Auto">
                     <!-- The logo's gradient follows the theme's accent. -->
                     <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="⬡ NexaFlow" FontSize="20" FontWeight="Bold"
@@ -154,7 +155,7 @@
             </Border>
 
             <Border Grid.Column="1" Background="{DynamicResource Chrome.Bg}" BorderBrush="{DynamicResource Chrome.Border}"
-                    BorderThickness="0,1,0,0">
+            beh:DevicePixels.Border="0,1,0,0">
                 <ribbon:RibbonControl x:Name="RibbonControl" beh:KeyboardRegion.IsRegion="True" beh:ArrowKeyBar.IsEnabled="True"
                                       AutomationProperties.AutomationId="RibbonControl"
                                       Runtime="{Binding CurrentRuntime}"
@@ -170,7 +171,7 @@
                                       Shell="{Binding ShellServices}"/>
             </Border>
 
-            <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" BorderThickness="1,0,0,0"
+            <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" beh:DevicePixels.Border="1,0,0,0"
                     Background="{DynamicResource Chrome.RightPanel}">
                 <!-- The window's own actions are a keyboard region of their own: F6 reaches them after the ribbon, and the arrows go
                      between them. -->
@@ -358,14 +359,19 @@
                                                          IsEnabled="{Binding !AiIsBusy}"
                                                          FontSize="13" Padding="8,3,28,3" TextWrapping="Wrap" AcceptsReturn="True"
                                                          SendCommand="{Binding SendAiMessageCommand}"
-                                                         CompletionText="{Binding AiCompletionSuggestion}">
-                                    <!-- The box is the field's: it keeps the field's colour as it takes focus or the pointer. -->
-                                    <ctrl:PlaceholderTextBox.Resources>
-                                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
-                                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
-                                        <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent"/>
-                                    </ctrl:PlaceholderTextBox.Resources>
-                                </ctrl:PlaceholderTextBox>
+                                                                                  CompletionText="{Binding AiCompletionSuggestion}">
+                                                             <!-- The box is the field's: it keeps the field's colour and draws no border of its own as it takes
+                                                                  the focus or the pointer, so the field is the one frame, as on WPF. -->
+                                                             <ctrl:PlaceholderTextBox.Resources>
+                                                                 <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent"/>
+                                                                 <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                                                             </ctrl:PlaceholderTextBox.Resources>
+                                                         </ctrl:PlaceholderTextBox>
                             </DockPanel>
                             <!-- Clear: a red ✕ at the box's right, shown while the pointer is over the box. -->
                             <Button Classes="icon clear" AutomationProperties.AutomationId="AiBar_Clear" ToolTip.Tip="{loc:Str Shell.AiBar.Clear}"

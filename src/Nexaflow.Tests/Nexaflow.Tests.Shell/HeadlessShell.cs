@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
 
+using Nexaflow.IO.Native;
 using Nexaflow.Localization;
 using Nexaflow.Shell;
 using Nexaflow.Tests.Fixtures;
@@ -23,6 +24,9 @@ public static class HeadlessShell
     {
         // English from the source tree behind Str, so what a page or a dialog says is the sentence, not the bare key.
         Str.Source = new EnglishStrings(EnglishStringTable.Load());
+
+        // What this OS answers, bound as the app binds it: a folder listed or an icon drawn reads it.
+        NativeSystem.ForThisMachine().Bind();
 
         // One Avalonia for the assembly, as the app has one.
         _session = HeadlessUnitTestSession.StartNew(typeof(ShellTestApp), AvaloniaTestIsolationLevel.PerAssembly);

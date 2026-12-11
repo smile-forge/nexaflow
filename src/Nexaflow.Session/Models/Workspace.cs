@@ -168,7 +168,7 @@ public sealed partial class Workspace : ObservableObject
         Configuration.LoadFrom(Dir, Persona, Persona.ConfigName);
         Ribbon           = new WorkspaceRibbon(Dir);
         ProviderConfigs  = providers.LoadProviderConfigs(Dir);
-        Connections      = new WorkspaceConnections(Dir, Configuration, CredentialManagerStore.Default);
+        Connections      = new WorkspaceConnections(Dir, Configuration, Configuration.Credentials);
         // Scoped feature configs are materialized lazily (see FindWorkspaceConfig) so a feature whose only
         // footprint here is a scoped config isn't force-loaded at startup.
     }

@@ -7,6 +7,7 @@ using Nexaflow.Media.Video;
 using Nexaflow.Providers.Common;
 using Nexaflow.Providers.Local;
 using Nexaflow.AiHost.Catalog;
+using Nexaflow.IO.Native.Windows;
 
 namespace Nexaflow.Providers.AiHost;
 
@@ -103,7 +104,7 @@ public sealed class OwnedVideoGenerationProvider : IVideoGenerationProvider, ILo
             if (!filming.StartsFromPictures)
                 throw new ArgumentException($"{_model.Catalog.DisplayName} makes clips from a description alone.", nameof(request));
             RgbPicture rgb;
-            try { rgb = PictureDecoder.DecodeRgb(picture.Bytes); }
+            try { rgb = new PictureDecoder().DecodeRgb(picture.Bytes); }
             catch (InvalidDataException ex) { throw new ArgumentException($"The picture to start from cannot be read: {ex.Message}", nameof(request), ex); }
             if ((rgb.Width, rgb.Height) != (width, height))
                 throw new ArgumentException($"The picture to start from is {rgb.Width}x{rgb.Height}, not the clip's {width}x{height}.", nameof(request));

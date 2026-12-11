@@ -190,7 +190,7 @@
                                      ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:IRibbonEditorChoice">
-                                        <TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                        <TextBlock Text="{Binding Name}"/>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
@@ -207,7 +207,7 @@
                                              ItemsSource="{Binding Slots}" SelectedItem="{Binding SelectedSlot}">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:IRibbonEditorChoice">
-                                                <TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                                <TextBlock Text="{Binding Name}"/>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
@@ -222,7 +222,7 @@
                                                  ItemsSource="{Binding BorderWeights}" SelectedItem="{Binding SelectedBorderWeight}">
                                             <ListBox.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:IRibbonEditorChoice">
-                                                    <TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                                    <TextBlock Text="{Binding Name}"/>
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
                                         </ListBox>

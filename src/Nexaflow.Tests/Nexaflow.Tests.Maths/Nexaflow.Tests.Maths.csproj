@@ -18,7 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MSTest" Version="4.5.1" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,7 +37,7 @@
     <!-- An oracle, not a dependency of the subject. AngouriMath writes LaTeX and knows exactly what
          structure it wrote, which makes it a better check on the parse tree than the typesetter — whose
          own tree is lossy and whose spans are the thing being replaced. WPF-free, like this suite. -->
-    <ProjectReference Include="..\..\..\external\AngouriMath\Sources\AngouriMath\AngouriMath.csproj" />
+    <PackageReference Include="AngouriMath" Version="2.10.0" />
   </ItemGroup>
 
   <ItemGroup>

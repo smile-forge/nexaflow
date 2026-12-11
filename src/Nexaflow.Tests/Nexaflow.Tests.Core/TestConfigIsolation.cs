@@ -27,6 +27,8 @@ public static class TestConfigIsolation
         Str.Source = new EnglishTable(EnglishStringTable.Load());
         UiTurns.Start();
         TestRuntimes.MakeAppearance();
+        // What this OS answers, bound as the app binds it: a folder listed or an icon drawn reads it.
+        TestRuntimes.Native.Bind();
     }
 
     private sealed class EnglishTable(IReadOnlyDictionary<string, string> strings) : ILocalizedStringSource

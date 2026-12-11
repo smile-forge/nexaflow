@@ -10,6 +10,7 @@ using System.IO;
 using System.IO.Enumeration;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -75,6 +76,23 @@ public sealed class FeatureCatalog
         public string File { get; set; } = "";                 // "Nexaflow.Features.X.dll"
         public string Version { get; set; } = "";
         public List<TypeEntry> Types { get; set; } = [];
+
+        /// <summary>The platforms the assembly says it runs on (<see cref="PlatformDeclaration.Supported"/>); null for every OS.</summary>
+        public List<string>? SupportedPlatforms { get; set; }
+
+        /// <summary>The platforms the assembly says it never runs on (<see cref="PlatformDeclaration.Unsupported"/>); null for none.</summary>
+        public List<string>? UnsupportedPlatforms { get; set; }
+
+        /// <summary>The OSes the assembly is for, as its attributes declare them.</summary>
+        [JsonIgnore]
+        public PlatformDeclaration Platforms => new(SupportedPlatforms ?? [], UnsupportedPlatforms ?? []);
+
+        internal static AssemblyEntry For(string file, PlatformDeclaration platforms) => new()
+        {
+            File                 = file,
+            SupportedPlatforms   = platforms.Supported.Count > 0 ? [.. platforms.Supported] : null,
+            UnsupportedPlatforms = platforms.Unsupported.Count > 0 ? [.. platforms.Unsupported] : null,
+        };
     }
 
     public sealed class CatalogIndex
@@ -82,6 +100,12 @@ public sealed class FeatureCatalog
         public string Version { get; set; } = "";              // app-version stamp
         public List<FeatureFileStamp> Files { get; set; } = [];// the DLL set this index was built from
         public List<AssemblyEntry> Assemblies { get; set; } = [];
+
+        /// <summary>The runtime the index was built on (<see cref="RuntimeInformation.RuntimeIdentifier"/>): what is for this machine depends on it.</summary>
+        public string Runtime { get; set; } = "";
+
+        /// <summary>The assemblies passed over because they are for another OS — named with what they declare, never loaded.</summary>
+        public List<AssemblyEntry> NotForThisMachine { get; set; } = [];
     }
 
     // ── Runtime state ─────────────────────────────────────────────────────────
@@ -128,13 +152,15 @@ public sealed class FeatureCatalog
     /// <summary>A catalogue whose index is cached under <paramref name="baseDir"/>, as <c>discovery\catalog.json</c>.</summary>
     /// <param name="baseDir">The configuration's base directory (<see cref="ConfigManager.BaseDir"/>).</param>
     /// <param name="log">Where the catalogue says how its index was built, and what it could not load, activate or cache.</param>
-    public FeatureCatalog(string baseDir, string appVersion, Type viewMarker, IReadOnlyList<Assembly> shellAssemblies, ILogger<FeatureCatalog> log)
+    /// <param name="featureDir">Where the features are found: beside the app's assembly unless named.</param>
+    public FeatureCatalog(string baseDir, string appVersion, Type viewMarker, IReadOnlyList<Assembly> shellAssemblies, ILogger<FeatureCatalog> log,
+                          string? featureDir = null)
     {
         _cachePath = Path.Combine(baseDir, "discovery", "catalog.json");
         _log        = log;
         _viewMarker = viewMarker;
         _appVersion = appVersion;
-        _exeDir     = Path.GetDirectoryName(shellAssemblies[0].Location)!;
+        _exeDir     = featureDir ?? Path.GetDirectoryName(shellAssemblies[0].Location)!;
         _shellFiles = [.. shellAssemblies.Select(assembly => Path.GetFileName(assembly.Location))];
     }
 
@@ -162,12 +188,7 @@ public sealed class FeatureCatalog
 #endif
         bool rebuilt;
 
-        // Both halves of the stamp must hold: the version catches an update that somehow left the DLLs
-        // byte-identical, the file set catches every same-version rebuild — the case that used to render newly
-        // added page kinds as empty tabs.
-        if (cached is not null
-            && string.Equals(cached.Version, version, StringComparison.Ordinal)
-            && FeatureCatalogStamp.Matches(cached.Files, stamp))
+        if (cached is not null && IsCurrent(cached, version, stamp, platforms => platforms.FitsThisMachine()))
         {
             _index = cached;
             rebuilt = false;
@@ -181,7 +202,8 @@ public sealed class FeatureCatalog
             SaveCache(_index);
 #endif
             rebuilt = true;
-            _log.LogInformation("feature catalog: full scan of {Assemblies} assemblies in {Milliseconds} ms", _index.Assemblies.Count, sw.ElapsedMilliseconds);
+            _log.LogInformation("feature catalog: full scan of {Assemblies} assemblies in {Milliseconds} ms; {Elsewhere} for another OS",
+                                _index.Assemblies.Count, sw.ElapsedMilliseconds, _index.NotForThisMachine.Count);
         }
 
         lock (_lock)
@@ -207,6 +229,26 @@ public sealed class FeatureCatalog
         if (rebuilt) EnsureAllActivated();
     }
 
+    /// <summary>
+    /// True when <paramref name="cached"/> can be trusted for this launch. Every part must hold: the version catches an update
+    /// that somehow left the DLLs byte-identical; the file set catches every same-version rebuild — the case that used to
+    /// render newly added page kinds as empty tabs; the runtime and what each assembly declares catch an index built on
+    /// another OS, or before this one was updated to a version a passed-over assembly asks for.
+    /// </summary>
+    /// <param name="fits">Whether a declaration fits this machine — <see cref="PlatformDeclaration.FitsThisMachine"/> in the app.</param>
+    internal static bool IsCurrent(CatalogIndex cached, string version, IReadOnlyList<FeatureFileStamp> stamp, Func<PlatformDeclaration, bool> fits)
+        => string.Equals(cached.Version, version, StringComparison.Ordinal)
+           && string.Equals(cached.Runtime, RuntimeInformation.RuntimeIdentifier, StringComparison.Ordinal)
+           && FeatureCatalogStamp.Matches(cached.Files, stamp)
+           && cached.Assemblies.All(a => fits(a.Platforms))
+           && !cached.NotForThisMachine.Any(a => fits(a.Platforms));
+
+    /// <summary>The assemblies passed over because they are for another OS, with what each declares — none of them loaded.</summary>
+    public IReadOnlyList<AssemblyEntry> NotForThisMachine
+    {
+        get { lock (_lock) return [.. _index.NotForThisMachine]; }
+    }
+
     /// <summary>Loads + activates every indexed assembly synchronously (idempotent). Used where the
     /// complete set must be present now — the first-run/update scan, and the Options panel (which lists
     /// every feature's global config).</summary>
@@ -222,7 +264,7 @@ public sealed class FeatureCatalog
 
     private CatalogIndex BuildIndex(string version, List<FeatureFileStamp> stamp)
     {
-        var idx = new CatalogIndex { Version = version, Files = stamp };
+        var idx = new CatalogIndex { Version = version, Files = stamp, Runtime = RuntimeInformation.RuntimeIdentifier };
 
         var files = FeatureCatalogStamp.CataloguedPatterns
             .SelectMany(pattern => Directory.GetFiles(_exeDir, pattern))
@@ -234,11 +276,25 @@ public sealed class FeatureCatalog
 
         foreach (var file in files.Distinct(StringComparer.OrdinalIgnoreCase))
         {
+            // What an assembly is for is read from its file, so one built for another OS is passed over before anything of it
+            // is loaded. The shell's own assemblies are this app, running here.
+            var platforms = _shellFiles.Contains(file, StringComparer.OrdinalIgnoreCase)
+                ? PlatformDeclaration.EveryOs
+                : AssemblyPlatforms.Read(Path.Combine(_exeDir, file));
+            if (!platforms.FitsThisMachine())
+            {
+                _log.LogInformation("feature catalog: {File} is for {Platforms}, not this machine; not loaded", file, platforms);
+                idx.NotForThisMachine.Add(AssemblyEntry.For(file, platforms));
+                continue;
+            }
+
             var asm = LoadOrFind(file);
             if (asm is null) continue;
             // The shared visual assemblies are read for their views alone: what they implement is not a feature's to contribute.
             var viewsOnly = FileSystemName.MatchesSimpleExpression(FeatureCatalogStamp.VisualsDllPattern, file);
             var entry = ScanAssembly(asm, file, viewsOnly);
+            entry.SupportedPlatforms   = platforms.Supported.Count > 0 ? [.. platforms.Supported] : null;
+            entry.UnsupportedPlatforms = platforms.Unsupported.Count > 0 ? [.. platforms.Unsupported] : null;
             if (entry.Types.Count > 0) idx.Assemblies.Add(entry);
         }
         return idx;

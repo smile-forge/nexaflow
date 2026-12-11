@@ -19,9 +19,9 @@
     <Company>Smile-Forge</Company>
     <Product>Nexaflow</Product>
     <Description>Nexaflow is an open-source Windows shell replacement</Description>
-    <AssemblyVersion>1.9.1.0</AssemblyVersion>
-    <FileVersion>1.9.1.0</FileVersion>
-    <Version>1.9.1</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.0.0</Version>
     <NeutralLanguage>en</NeutralLanguage>
     <!-- Nexaflow.exe: the app the installer ships. -->
     <AssemblyName>Nexaflow</AssemblyName>
@@ -39,9 +39,9 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
     <!-- The machine's power changes (Platform\Windows\WindowsPowerSource), which WPF carries itself and Avalonia does not. -->
-    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -65,14 +65,14 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsApps\Nexaflow.Features.WindowsApps.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Web\Nexaflow.Features.Web.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Markdown\Nexaflow.Features.Markdown.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing\Nexaflow.Features.Writing.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Pdf\Nexaflow.Features.Pdf.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Text\Nexaflow.Features.Text.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Email\Nexaflow.Features.Email.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Help\Nexaflow.Features.Help.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Scratchpad\Nexaflow.Features.Scratchpad.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Images\Nexaflow.Features.Images.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Rtf\Nexaflow.Features.Rtf.csproj" />
+
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Json\Nexaflow.Features.Json.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Tabular\Nexaflow.Features.Tabular.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Hdf5\Nexaflow.Features.Hdf5.csproj" />
@@ -118,6 +118,9 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Ssdp\Nexaflow.Features.Network.Ssdp.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Actions\Nexaflow.Features.Network.Actions.csproj" />
+    <!-- The Writing page's formats: what makes a document Markdown or rich text, shipped beside the page that shows it. -->
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing.Markdown\Nexaflow.Features.Writing.Markdown.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing.Rtf\Nexaflow.Features.Writing.Rtf.csproj" />
   </ItemGroup>
 
   <ItemGroup>

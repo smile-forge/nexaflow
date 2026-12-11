@@ -10,10 +10,10 @@ public static class ViewerMap
 {
     public static readonly (string SubDir, string ViewerId)[] BySet =
     [
-        ("markdown", "MarkdownView"),
+        ("markdown", "WritingView"),
         // A tune is not a markdown document, but it opens in the markdown tab — as the one fenced
         // block it is, saved back with no fence. Same viewer, different experience id.
-        ("music",    "MarkdownView"),
+        ("music",    "WritingView"),
         ("tabular",  "TabularView"),
         ("text",     "TextView"),
         ("json",     "JsonView"),
@@ -25,7 +25,7 @@ public static class ViewerMap
         ("video",    "VideoView"),
         ("font",     "FontView"),
         ("svg",      "SvgView"),
-        ("rtf",      "RtfView"),
+        ("rtf",      "WritingView"),
         ("email",    "EmailView"),
         ("dicom",    "DicomView"),
         ("hdf5",     "Hdf5View"),

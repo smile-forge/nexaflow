@@ -13,7 +13,10 @@
     <Style Selector="Window, UserControl">
         <Setter Property="FontFamily" Value="Segoe UI, Inter, $Default"/>
     </Style>
-    <Style Selector="TextBlock, SelectableTextBlock">
+    <!-- Text takes its colour from what holds it, as on WPF: the window sets the theme's text colour and everything inside
+         inherits it, so a muted header, a selected chip or a button's state colours its words without restating them. :is,
+         because each window is a subclass of Window, with its own style key. -->
+    <Style Selector=":is(Window)">
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
     </Style>
     <Style Selector="TextBlock.heading">
@@ -55,17 +58,16 @@
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
     </Style>
 
-    <!-- The AI bar's box: transparent in its field, the AI's colour while the assistant is typing into it. -->
-    <Style Selector="ctrl|PlaceholderTextBox.aiInput">
+    <!-- The AI bar's box: the field it sits in is its frame, so it draws no fill or border of its own; the AI's colour while the
+         assistant is typing into it. Its states' fills and borders are Fluent's resources, overridden on the box itself
+         (NexaWindow). :is, because the box's style key is TextBox: a plain type selector would never match it. -->
+    <Style Selector=":is(ctrl|PlaceholderTextBox).aiInput">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-        <Style Selector="^ /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
         </Style>
-    </Style>
-    <Style Selector="ctrl|PlaceholderTextBox.aiInput.aiTyping">
+
+    <Style Selector=":is(ctrl|PlaceholderTextBox).aiInput.aiTyping">
         <Setter Property="Foreground" Value="{DynamicResource AiBar.AiTyping}"/>
     </Style>
 
@@ -251,6 +253,12 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
+        <!-- Disabled, it keeps its own tile rather than Fluent's grey one: the mic waiting on a speech model is still the mic. -->
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}"/>
+            <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}"/>
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+        </Style>
         <!-- The AI bar's mic, filled red while it is on. -->
         <Style Selector="^.mic">
             <Setter Property="Width" Value="NaN"/>
@@ -399,8 +407,10 @@
     </Style>
 
     <!-- ══ Tabs ══ -->
-    <!-- A shell tab: an underline in the accent when active; its close mark shows while the pointer is over it. -->
+    <!-- A shell tab: an underline in the accent when active; its close mark shows while the pointer is over it. It stands a pixel
+         below the ribbon, so the strip's own colour parts the two. -->
     <Style Selector="TabStripItem.nexaTab">
+    <Setter Property="Margin" Value="0,1,0,0"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
         <Setter Property="BorderThickness" Value="0,0,0,2"/>
@@ -423,9 +433,6 @@
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^ TextBlock">
-            <Setter Property="Foreground" Value="{Binding $parent[TabStripItem].Foreground}"/>
-        </Style>
         <Style Selector="^:pointerover">
             <Setter Property="Background" Value="{DynamicResource Tab.HoverBg}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>

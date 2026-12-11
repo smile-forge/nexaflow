@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Writing's rich text: what makes an RTF document one — the language it is read and written in, each byte one character as the reader
+    takes it, what its footer counts, the file action that opens it and the words folder search finds in it. A sub-feature of Writing
+    ([Subfeature("writing", "rtf")]), loaded the first time an RTF document is opened. It cannot reference Nexaflow.Features.Writing — no
+    feature references another — so the contract it implements is IO.Documents' IWritingFormat; the page, the file's handling, editing and
+    the assistant's tools are Writing's and the engine's, the same for every format.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The file action that opens a document in a Writing page, and the extractor folder search reads its words with. -->
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The contract it implements (IWritingFormat). -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+  </ItemGroup>
+
+</Project>

@@ -69,7 +69,10 @@
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Logs/Nexaflow.Features.Logs.csproj" Id="01595234-c9f7-4d65-acb0-f419a242509b">
       <Platform Project="x64" />
     </Project>
-    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Markdown/Nexaflow.Features.Markdown.csproj" Id="5a06ef32-279d-48a9-8d7f-0eba9c1b43f2">
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing/Nexaflow.Features.Writing.csproj" Id="5a06ef32-279d-48a9-8d7f-0eba9c1b43f2">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Markdown/Nexaflow.Features.Writing.Markdown.csproj">
       <Platform Project="x64" />
     </Project>
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Model3D/Nexaflow.Features.Model3D.csproj">
@@ -114,7 +117,7 @@
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Projects/Nexaflow.Features.Projects.csproj" Id="57e7f577-d6bf-47a8-ae6f-872fd2f52a14">
       <Platform Project="x64" />
     </Project>
-    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Rtf/Nexaflow.Features.Rtf.csproj">
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/Nexaflow.Features.Writing.Rtf.csproj">
       <Platform Project="x64" />
     </Project>
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Scratchpad/Nexaflow.Features.Scratchpad.csproj" Id="6bb477f1-beea-4167-88fc-68bc0ff640be">
@@ -343,6 +346,9 @@
   <Project Path="src/Nexaflow.IO.Common/Nexaflow.IO.Common.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.IO.Native/Nexaflow.IO.Native.csproj">
+    <Platform Project="x64" />
+  </Project>
   <!-- The rendering domain, toolkit-free: one formal syntax tree every rendered language is read into, the
        pipeline of stages that re-read it, and the per-language parsers. Music and maths live here; the
        rest follow. See docs/markdown-ast.md. -->
@@ -531,6 +537,9 @@
     <Project Path="external/DiscUtils/Library/DiscUtils.Core/DiscUtils.Core.csproj">
       <Platform Project="AnyCPU" />
     </Project>
+    <Project Path="external/DiscUtils/Library/DiscUtils.DeduplicationRole/DiscUtils.DeduplicationRole.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
     <Project Path="external/DiscUtils/Library/DiscUtils.Dmg/DiscUtils.Dmg.csproj">
       <Platform Project="AnyCPU" />
     </Project>
@@ -565,6 +574,9 @@
       <Platform Project="AnyCPU" />
     </Project>
     <Project Path="external/DiscUtils/Library/DiscUtils.OpticalDisk/DiscUtils.OpticalDisk.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="external/DiscUtils/Library/DiscUtils.ReFs/DiscUtils.ReFs.csproj">
       <Platform Project="AnyCPU" />
     </Project>
     <Project Path="external/DiscUtils/Library/DiscUtils.SquashFs/DiscUtils.SquashFs.csproj">
@@ -607,15 +619,6 @@
       <Platform Project="AnyCPU" />
     </Project>
     <Project Path="external/tree-sitter-dotnet-bindings/src/TreeSitter.csproj">
-      <Platform Project="AnyCPU" />
-    </Project>
-    <Project Path="external/AngouriMath/Sources/AngouriMath/AngouriMath.csproj">
-      <Platform Project="AnyCPU" />
-    </Project>
-    <Project Path="external/AngouriMath/Sources/Analyzers/Analyzers/Analyzers.csproj">
-      <Platform Project="AnyCPU" />
-    </Project>
-    <Project Path="external/AngouriMath/Sources/Analyzers/RuleRegistryGenerator/RuleRegistryGenerator.csproj">
       <Platform Project="AnyCPU" />
     </Project>
   </Folder>

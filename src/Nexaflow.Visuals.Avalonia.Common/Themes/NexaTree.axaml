@@ -54,28 +54,32 @@
         </Setter>
     </ControlTheme>
 
-    <!-- ══ A row ══ Its indented part holds a 16 px expander column and the node's content; the wash and the accent mark sit on
-         that part, so they begin where the row's level does. -->
+    <!-- ══ A row ══ Its indented part holds a 16 px expander column and the node's content, set straight against it; a pixel
+         above and below parts it from its neighbours. The wash and the accent outline sit on that part, so they begin where the
+         row's level does, and the outline is drawn over the row rather than around it, so marking a row never changes its
+         height. -->
     <ControlTheme x:Key="{x:Type t:NexaTreeItem}" TargetType="t:NexaTreeItem">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontSize" Value="13"/>
-        <Setter Property="Padding" Value="4,3"/>
+        <Setter Property="Padding" Value="0"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel Margin="0,1">
-                    <Border Name="PART_Header" Background="{TemplateBinding Background}" Margin="{TemplateBinding Indentation}"
-                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
-                        <Grid ColumnDefinitions="16,*">
-                            <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource NexaTree.Chevron}"
-                                          Focusable="False" VerticalAlignment="Center"
-                                          IsVisible="{TemplateBinding HasChildren}"
-                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
-                            <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Focusable="False"
-                                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
-                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
-                        </Grid>
-                    </Border>
+                    <Panel Margin="{TemplateBinding Indentation}">
+                        <Border Name="PART_Header" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <Grid ColumnDefinitions="16,*">
+                                <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource NexaTree.Chevron}"
+                                              Focusable="False" VerticalAlignment="Center"
+                                              IsVisible="{TemplateBinding HasChildren}"
+                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
+                                <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Focusable="False"
+                                                  Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                            </Grid>
+                        </Border>
+                        <Border Name="Outline" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4" IsHitTestVisible="False"/>
+                    </Panel>
                 </Panel>
             </ControlTemplate>
         </Setter>
@@ -84,6 +88,8 @@
         </Style>
         <Style Selector="^:selected /template/ Border#PART_Header">
             <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="^:selected /template/ Border#Outline">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
     </ControlTheme>
