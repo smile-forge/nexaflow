@@ -708,8 +708,15 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
     // ── IPasteTarget ──────────────────────────────────────────────────────────
 
-    /// <summary>Files pasted here land in the open folder, as the strip's Paste puts them there — while the strip offers it.</summary>
-    public IReadOnlyList<string> PasteKinds => ActionOf<PasteFiles>() is not null ? PasteFiles.PastedKinds : [];
+    /// <summary>
+    /// What a paste here takes — the files and file contents <see cref="PasteFiles"/> pastes — wherever the folder shown is one its menu
+    /// offers Paste in. Worked out from the folder, as the menu works it out, not from the strip: the strip is still being worked out for a
+    /// selection just made, and a paste pressed straight after Ctrl+C must not find the folder refusing it meanwhile.
+    /// </summary>
+    public IReadOnlyList<string> PasteKinds =>
+        Model.Actions.ForMenu([]).Any(a => a is PasteFiles || (a is FolderActionAdapter adapter && adapter.Inner is PasteFiles))
+            ? PasteFiles.PastedKinds
+            : [];
 
     public Task PasteAsync(IDragPayload pasted)
     {
