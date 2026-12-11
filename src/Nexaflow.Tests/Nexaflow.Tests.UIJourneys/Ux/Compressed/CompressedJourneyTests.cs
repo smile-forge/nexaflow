@@ -43,7 +43,7 @@ public class CompressedJourneyTests : UiJourneyTestBase
         CheckPresent("Entry list", "Compressed_EntryList");
         Check("Its entries are listed: readme.txt and the docs folder", () =>
             WaitForName("readme.txt", 5) is not null && WaitForName("docs", 5) is not null);
-        CheckDoes("The docs folder's chevron opens it onto data.json", "FileList_OutlineToggle", () => WaitForName("data.json", 3) is not null);
+        CheckDoes("The docs folder's chevron opens it onto data.json", "FileList_OutlineToggle", () => WaitForFs(() => InEntryList("data.json"), 10));
 
         // ── "?" from the AI bar ───────────────────────────────────────────────
         Check("'?data' narrows the tree to data.json and the folder above it", () =>
@@ -69,11 +69,10 @@ public class CompressedJourneyTests : UiJourneyTestBase
         CheckDoes("and closes again", "Compressed_PasswordCancel", () => WaitForId("Compressed_PasswordCancel", 3) is null);
 
         // ── The zip as a folder ───────────────────────────────────────────────
-        Check("The file pane walks into the zip's docs folder", () =>
-        {
-            NavigateFileBrowserTo(Path.Combine(folder, "sample.zip", "docs"));
-            return FindInFileList("data.json", 10) is not null;
-        });
+        Check("'>' and a folder inside the zip, typed in the AI bar, take the file pane into it", () =>
+        ToTheFilePane() && AskTheAiBar(">" + Path.Combine(folder, "sample.zip", "docs"))
+        && WaitFor(() => WaitForId("Chrome_BreadcrumbBar", 1)?.FindFirstDescendant(cf => cf.ByName("docs")), 10) is not null
+        && FindInFileList("data.json", 10) is not null);
 
         // ── Unzip here, and Zip It ────────────────────────────────────────────
         Check("Unzip here extracts the zip into a folder beside it", () =>
@@ -116,5 +115,14 @@ public class CompressedJourneyTests : UiJourneyTestBase
         CheckDoes($"{label} opens its overlay", openId, () => WaitForId(cancelId, 4) is not null);
         if (optionId is not null) CheckPresent($"{label} option button", optionId);
         CheckDoes($"{label} overlay closes", cancelId, () => WaitForId(cancelId, 3) is null);
+    }
+
+    /// <summary>Brings the file pane's tab to the front.</summary>
+    private bool ToTheFilePane()
+    {
+        if (MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("TabItem_FileSystem")) is not { } tab) return false;
+        tab.Click();
+        Wait.UntilInputIsProcessed();
+        return true;
     }
 }

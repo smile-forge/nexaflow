@@ -112,14 +112,13 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
         });
 
         // "?" walks the image, not the rows on screen: with docs closed again, its guide is found and shown.
-        Check("With docs closed, '?guide' finds docs/guide.txt and shows it", () =>
+        // docs is still the selected row, so Left closes it without a second click, which would start renaming it.
+        Check("Left closes docs again", () =>
         {
-            if (FolderRow() is not { } docs) return false;
-            docs.Click();
-            Wait.UntilInputIsProcessed();
             Keyboard.Type(VirtualKeyShort.LEFT);
-            return WaitForFs(() => !HasGuide(), 6) && AskTheAiBar("?guide") && WaitForFs(HasGuide, 10);
+            return WaitForFs(() => !HasGuide(), 6);
         });
+        Check("With docs closed, '?guide' finds docs/guide.txt and shows it", () => AskTheAiBar("?guide") && WaitForFs(HasGuide, 10));
 
         // Every column orders each folder's entries within it.
         CheckSortsBy("The Name header orders the rows", "FileListView", "FileList_Column_Name");
