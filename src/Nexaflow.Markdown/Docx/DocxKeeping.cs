@@ -17,14 +17,20 @@ internal static class DocxKeeping
     /// </summary>
     public static ContentNode Part(StageMemory? memory, Type stage, ContentNode part, object? basis, Func<ContentNode> make, Func<bool>? keeps = null)
     {
-        if (memory is null) return make();
-
-        if (memory.Recalled<PartAs>(stage, part) is { } kept && Equals(kept.Basis, basis)) return kept.Made;
+        if (Recalled(memory, stage, part, basis) is { } kept) return kept;
 
         var made = make();
-        if (keeps?.Invoke() ?? true) memory.Keep(stage, part, new PartAs(basis, made));
+        if (keeps?.Invoke() ?? true) Keep(memory, stage, part, basis, made);
         return made;
     }
+
+    /// <summary>What <paramref name="stage"/> made of <paramref name="piece"/> with <paramref name="basis"/> as it is now, or null.</summary>
+    public static ContentNode? Recalled(StageMemory? memory, Type stage, ContentNode piece, object? basis) =>
+        memory?.Recalled<PartAs>(stage, piece) is { } kept && Equals(kept.Basis, basis) ? kept.Made : null;
+
+    /// <summary>Keeps <paramref name="made"/> as what <paramref name="stage"/> made of <paramref name="piece"/> with <paramref name="basis"/>.</summary>
+    public static void Keep(StageMemory? memory, Type stage, ContentNode piece, object? basis, ContentNode made) =>
+        memory?.Keep(stage, piece, new PartAs(basis, made));
 
     /// <summary>A part as a stage made it, and what else it was made with.</summary>
     private sealed record PartAs(object? Basis, ContentNode Made);

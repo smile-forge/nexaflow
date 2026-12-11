@@ -158,7 +158,7 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
         var whole = new Dictionary<ContentNode, (int Before, int After)>(ReferenceEqualityComparer.Instance);
         this.Read(part, uses, recalled, whole);
 
-        if (uses.Count == 0 && recalled.All(pair => ReferenceEquals(pair.Key, pair.Value)))
+        if (uses.Count == 0 && AsTheyWere(recalled))
         {
             // Nothing in the story is a field's: every block read whole is kept as itself.
             foreach (var (block, (before, after)) in whole) memory?.Keep(typeof(DocxFields), block, new FieldsAs(before, after, block));
@@ -167,14 +167,20 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
 
         return AstRewrite.Each(part,
             node => node is DocxRun run && uses.TryGetValue(run, out var use) ? run.InField(use) : node,
-            (block, afresh) =>
+            block => recalled.TryGetValue(block, out var kept) ? kept : null,
+            (block, fields) =>
             {
-                if (recalled.TryGetValue(block, out var kept)) return kept;
-
-                var fields = afresh();
                 if (whole.TryGetValue(block, out var counted)) memory?.Keep(typeof(DocxFields), block, new FieldsAs(counted.Before, counted.After, fields));
-                return fields;
             });
+    }
+
+    /// <summary>Whether every block found again is the block it was found again for: one no field of its own made anything of.</summary>
+    private static bool AsTheyWere(Dictionary<ContentNode, ContentNode> recalled)
+    {
+        foreach (var (block, kept) in recalled)
+            if (!ReferenceEquals(block, kept)) return false;
+
+        return true;
     }
 
     /// <summary>A block no field runs into or out of, with its runs' fields worked out, and how many fields stood before it and after it.</summary>

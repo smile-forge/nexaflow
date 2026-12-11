@@ -95,7 +95,8 @@ internal sealed class DocxCharts(StageMemory? memory = null) : IAstStage
             var part = made[at];
             made[at] = DocxKeeping.Part(memory, typeof(DocxCharts), part, drawnFrom,
                 () => AstRewrite.Each(part, node => Carried(node, charts),
-                    (block, afresh) => DocxKeeping.Part(memory, typeof(DocxCharts), block, drawnFrom, afresh)));
+                    block => DocxKeeping.Recalled(memory, typeof(DocxCharts), block, drawnFrom),
+                    (block, carried) => DocxKeeping.Keep(memory, typeof(DocxCharts), block, drawnFrom, carried)));
         }
 
         return document.With(made);

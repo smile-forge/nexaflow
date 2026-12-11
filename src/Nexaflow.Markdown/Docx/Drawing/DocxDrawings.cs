@@ -164,7 +164,8 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
                 () => AstRewrite.Each(part, node => node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing and not DocxDrawing
                     ? Drawn(drawing, relationships)
                     : node,
-                    (block, afresh) => this.Kept(block, afresh, relationships)),
+                    block => this.Recalled(block, relationships),
+                    (block, made) => this.Kept(block, made, relationships)),
                 keeps: () => _unfound == unfound);
 
             if (ReferenceEquals(read, parts[at])) continue;
@@ -177,22 +178,27 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
     }
 
     /// <summary>
-    /// What every drawing in <paramref name="block"/> comes to — kept, and found again for the same block with the same relationships and the
-    /// same place pictures are found in, where every picture its drawings name was found: one still to arrive is looked for again.
+    /// What every drawing in <paramref name="block"/> came to, kept for the same block with the same relationships and the same place pictures
+    /// are found in — or null, the block to be worked over now, counting from here the pictures not found in it.
     /// </summary>
-    private ContentNode Kept(ContentNode block, Func<ContentNode> afresh, DocxRelationships relationships)
+    private ContentNode? Recalled(ContentNode block, DocxRelationships relationships)
     {
-        if (memory is null) return afresh();
-
-        if (memory.Recalled<DrawnAs>(typeof(DocxDrawings), block) is { } kept && ReferenceEquals(kept.Relationships, relationships)
+        if (memory?.Recalled<DrawnAs>(typeof(DocxDrawings), block) is { } kept && ReferenceEquals(kept.Relationships, relationships)
             && ReferenceEquals(kept.Pictures, pictures))
             return kept.Made;
 
-        var unfound = _unfound;
-        var made = afresh();
-        if (_unfound == unfound) memory.Keep(typeof(DocxDrawings), block, new DrawnAs(relationships, pictures, made));
-        return made;
+        _unfoundBefore = _unfound;
+        return null;
     }
+
+    /// <summary>Keeps what every drawing in <paramref name="block"/> came to — where every picture its drawings name was found: one still to arrive is looked for again.</summary>
+    private void Kept(ContentNode block, ContentNode made, DocxRelationships relationships)
+    {
+        if (memory is not null && _unfound == _unfoundBefore) memory.Keep(typeof(DocxDrawings), block, new DrawnAs(relationships, pictures, made));
+    }
+
+    /// <summary>How many pictures had been looked for and not found when the block being worked over was begun.</summary>
+    private int _unfoundBefore;
 
     /// <summary>A block's drawings as worked out, and the relationships and the place pictures were found in that they were worked out with.</summary>
     private sealed record DrawnAs(DocxRelationships Relationships, Func<string, LayoutPicture?>? Pictures, ContentNode Made);

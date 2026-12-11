@@ -87,25 +87,21 @@ internal static class DocxFloating
 
     /// <summary>
     /// Every drawing anchored in a line <paramref name="tree"/> holds, through every tree it puts down, with where the line it is in stands —
-    /// <paramref name="at"/> being where <paramref name="tree"/> itself is put down.
+    /// <paramref name="at"/> being where <paramref name="tree"/> itself is put down — onto <paramref name="into"/>. Where a piece stands is
+    /// worked out only for a piece put down or anchored, so a line holding none costs a look at each of its pieces.
     /// </summary>
-    public static IEnumerable<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> Anchored(LayoutTree tree, LayoutPoint at)
+    public static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into)
     {
         for (var piece = 0; piece < tree.Count; piece++)
         {
-            var offset = Origin(tree, piece, at);
-
             if (tree.MountOf(piece) is { } mount)
             {
-                foreach (var inner in Anchored(mount.Tree, offset)) yield return inner;
+                Anchored(mount.Tree, Origin(tree, piece, at), into);
                 continue;
             }
 
             if (tree.KindOf(piece) == DocxPieceKinds.Anchor && tree.PartOf(piece)?.TreePart() is { Node: DocxDrawing drawing } part)
-            {
-                var line = Origin(tree, 0, at);
-                yield return (part, drawing, line, offset.X);
-            }
+                into.Add((part, drawing, Origin(tree, 0, at), Origin(tree, piece, at).X));
         }
     }
 

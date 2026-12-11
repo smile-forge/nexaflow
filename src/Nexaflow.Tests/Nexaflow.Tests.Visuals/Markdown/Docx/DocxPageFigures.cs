@@ -68,6 +68,7 @@ public class DocxPageFigures
                     var held = GC.GetTotalMemory(forceFullCollection: true) - floor;
                     var laidPrivate = Process.GetCurrentProcess().PrivateMemorySize64 - floorPrivate;
                     var (paused, full) = (GC.GetTotalPauseDuration(), GC.CollectionCount(2));
+                    var allocated = GC.GetAllocatedBytesForCurrentThread();
                     for (var letter = 0; letter < Typed && middle > 0; letter++)
                     {
                         state = state.MoveCaretTo(middle + 5 + letter).Write("x");
@@ -77,6 +78,7 @@ public class DocxPageFigures
                     }
 
                     (paused, full) = (GC.GetTotalPauseDuration() - paused, GC.CollectionCount(2) - full);
+                    allocated = (GC.GetAllocatedBytesForCurrentThread() - allocated) / Math.Max(1, keystrokes.Count);
                     var again = keystrokes.Count > 0 ? keystrokes[0] : 0;
                     var warm = keystrokes.Count > 1 ? keystrokes.Skip(Typed / 2).Order().ElementAt((keystrokes.Count - (Typed / 2)) / 2) : again;
 
@@ -95,7 +97,7 @@ public class DocxPageFigures
 
                     Console.WriteLine($"{name}: {page} page(s), laid in {first} ms, laid again after a keystroke in {again} ms ({warm} ms warm), {laid.Trouble.Count} trouble");
                     Console.WriteLine($"{name}: held {Mb(held)} MB laid ({Mb(laidPrivate)} MB more private memory), {Mb(heldPainted)} MB typed in and every page painted ({Mb(addedPrivate)} MB more private memory);"
-                                      + $" typing {Typed} letters paused {paused.TotalMilliseconds:F0} ms collecting, {full} full collection(s)");
+                                      + $" typing {Typed} letters paused {paused.TotalMilliseconds:F0} ms collecting, {full} full collection(s), {Mb(allocated)} MB made a letter");
                 });
             }
             finally
@@ -136,6 +138,16 @@ public class DocxPageFigures
 
                     var kept = Worked(read, new StageMemory());
                     var keeping = GC.GetTotalMemory(forceFullCollection: true) - floor - parsed;
+                    var nodes = read.SelfAndDescendants().ToList();
+                    var elements = kept.SelfAndDescendants().OfType<DocxElement>().ToList();
+                    var attributes = elements.Sum(element => element.Attributes.Count);
+                    var said = elements.Sum(element => element.Attributes.Sum(attribute => (long)attribute.Value.Length));
+                    Console.WriteLine($"{Path.GetFileNameWithoutExtension(path)}: read as {nodes.Count:N0} pieces, {nodes.Count(node => node.IsLeaf):N0} of them leaves"
+                                      + $" holding {Mb(nodes.Where(node => node.IsLeaf).Sum(node => (long)node.Width * 2))} MB of characters;"
+                                      + $" worked over, {elements.Count:N0} elements with {attributes:N0} attributes saying {Mb(said * 2)} MB");
+                    nodes = null;
+                    elements = null;
+
                     GC.KeepAlive(kept);
                     GC.KeepAlive(read);
                     (read, kept) = (null!, null!);

@@ -55,8 +55,10 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
         var counted = (Footnote: settings.FootnoteStart, Endnote: settings.EndnoteStart);
 
         // Numbered in the order the body refers to them.
-        if (DocxParts.Find(document, document.Facts.Main) is { } main)
-            foreach (var (endnote, id, custom) in this.ReferencesIn(main))
+        var referred = new List<(bool Endnote, string Id, bool Custom)>();
+        if (DocxParts.Find(document, document.Facts.Main) is { } main) this.ReferencesIn(main, referred);
+
+        foreach (var (endnote, id, custom) in referred)
             {
                 if (drawn.ContainsKey((endnote, id))) continue;
 
@@ -81,7 +83,8 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
         {
             var part = parts[at];
             var marked = DocxKeeping.Part(memory, typeof(DocxNotes), part, numbers,
-                                          () => AstRewrite.Each(part, node => Marked(node, drawn), (block, afresh) => this.KeptMarked(block, afresh, drawn)));
+                                          () => AstRewrite.Each(part, node => Marked(node, drawn), block => this.RecalledMarks(block, drawn),
+                                                                (block, made) => this.KeepMarks(block, made, drawn)));
             if (ReferenceEquals(marked, parts[at])) continue;
 
             made ??= [.. parts];
@@ -92,22 +95,33 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
     }
 
     /// <summary>
-    /// Every note <paramref name="node"/> refers to, in order — whether an endnote, its id, and whether its writer chose its mark — read once
-    /// for each block of a body while it is the same block.
+    /// Every note <paramref name="node"/> refers to, in order — whether an endnote, its id, and whether its writer chose its mark — onto
+    /// <paramref name="into"/>, read once for each block of a body while it is the same block.
     /// </summary>
-    private IEnumerable<(bool Endnote, string Id, bool Custom)> ReferencesIn(ContentNode node)
+    private void ReferencesIn(ContentNode node, List<(bool Endnote, string Id, bool Custom)> into)
     {
         if (node.IsOrigin && memory is not null)
         {
-            if (memory.Recalled<NotesReferred>(typeof(NotesReferred), node) is not { } referred)
-                memory.Keep(typeof(NotesReferred), node, referred = new NotesReferred([.. Referred(node)]));
-
-            return referred.References;
+            into.AddRange(this.ReferencesOf(node));
+            return;
         }
 
-        if (node is DocxRun) return Referred(node);
+        if (node is DocxRun)
+        {
+            into.AddRange(Referred(node));
+            return;
+        }
 
-        return node.Children.SelectMany(this.ReferencesIn);
+        foreach (var child in node.Children) this.ReferencesIn(child, into);
+    }
+
+    /// <summary>Every note a block of a body refers to, in order — read once while it is the same block.</summary>
+    private IReadOnlyList<(bool Endnote, string Id, bool Custom)> ReferencesOf(ContentNode block)
+    {
+        if (memory!.Recalled<NotesReferred>(typeof(NotesReferred), block) is not { } referred)
+            memory.Keep(typeof(NotesReferred), block, referred = new NotesReferred([.. Referred(block)]));
+
+        return referred.References;
     }
 
     /// <summary>Every note the runs of <paramref name="node"/> refer to, in order, read now.</summary>
@@ -131,19 +145,33 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
     private sealed record NotesReferred(IReadOnlyList<(bool Endnote, string Id, bool Custom)> References);
 
     /// <summary>
-    /// <paramref name="block"/> with every note mark in it drawn — kept, and found again for the same block while every note it refers to is
-    /// drawn as it was.
+    /// <paramref name="block"/> with every note mark in it drawn, kept for the same block while every note it refers to is drawn as it was —
+    /// asked of what is drawn where it stands — or null, the block to be marked now.
     /// </summary>
-    private ContentNode KeptMarked(ContentNode block, Func<ContentNode> afresh, Dictionary<(bool, string), string> drawn)
+    private ContentNode? RecalledMarks(ContentNode block, Dictionary<(bool, string), string> drawn) =>
+        memory?.Recalled<MarkedAs>(typeof(DocxNotes), block) is { } kept && Alike(kept.Said, this.ReferencesOf(block), drawn) ? kept.Made : null;
+
+    /// <summary>Keeps <paramref name="block"/> with its note marks drawn, and what each note it refers to was drawn as.</summary>
+    private void KeepMarks(ContentNode block, ContentNode made, Dictionary<(bool, string), string> drawn)
     {
-        if (memory is null) return afresh();
+        if (memory is null) return;
 
-        var said = this.ReferencesIn(block).Select(reference => drawn.GetValueOrDefault((reference.Endnote, reference.Id))).ToArray();
-        if (memory.Recalled<MarkedAs>(typeof(DocxNotes), block) is { } kept && kept.Said.AsSpan().SequenceEqual(said)) return kept.Made;
+        var references = this.ReferencesOf(block);
+        var said = new string?[references.Count];
+        for (var at = 0; at < said.Length; at++) said[at] = drawn.GetValueOrDefault((references[at].Endnote, references[at].Id));
 
-        var made = afresh();
         memory.Keep(typeof(DocxNotes), block, new MarkedAs(said, made));
-        return made;
+    }
+
+    /// <summary>Whether each note <paramref name="references"/> names is drawn as <paramref name="said"/> says it was.</summary>
+    private static bool Alike(string?[] said, IReadOnlyList<(bool Endnote, string Id, bool Custom)> references, Dictionary<(bool, string), string> drawn)
+    {
+        if (said.Length != references.Count) return false;
+
+        for (var at = 0; at < said.Length; at++)
+            if (!string.Equals(said[at], drawn.GetValueOrDefault((references[at].Endnote, references[at].Id)), StringComparison.Ordinal)) return false;
+
+        return true;
     }
 
     /// <summary>A block with its note marks drawn, and what each note it refers to was drawn as.</summary>

@@ -349,9 +349,15 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// </summary>
     private void Anchors(LayoutTree tree, double paragraphTop)
     {
-        foreach (var (part, drawing, line, x) in DocxFloating.Anchored(tree, new LayoutPoint(ColumnX, _y)))
+        _anchored.Clear();
+        DocxFloating.Anchored(tree, new LayoutPoint(ColumnX, _y), _anchored);
+
+        foreach (var (part, drawing, line, x) in _anchored)
             _page!.Anchors.Add(new DocxAnchorAt(part, drawing, line.Y, paragraphTop, x, ColumnX, ColumnWidth, story));
     }
+
+    /// <summary>The drawings anchored in the line being put down, gathered into one list for every line.</summary>
+    private readonly List<(ContentPart Part, Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, LayoutPoint Line, double X)> _anchored = [];
 
     /// <summary>
     /// How much room the footnotes <paramref name="tree"/> refers to take that the page does not hold yet — the separator above them with the
@@ -391,20 +397,32 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         }
     }
 
-    /// <summary>The ids of the footnotes <paramref name="tree"/> refers to, through every tree it puts down, in order.</summary>
-    private static IEnumerable<string> Footnotes(LayoutTree tree)
+    /// <summary>
+    /// The ids of the footnotes <paramref name="tree"/> refers to, through every tree it puts down, in order — gathered into one list for every
+    /// line, read before the next is asked for.
+    /// </summary>
+    private List<string> Footnotes(LayoutTree tree)
     {
-        for (var piece = 0; piece < tree.Count; piece++)
-        {
-            if (tree.MountOf(piece) is { } mount)
-            {
-                foreach (var inner in Footnotes(mount.Tree)) yield return inner;
-                continue;
-            }
+        _footnotes.Clear();
+        Footnoted(tree, _footnotes);
+        return _footnotes;
 
-            if (tree.PartOf(piece)?.TreePart()?.Node is DocxNoteMark { Endnote: false, InNote: false } mark) yield return mark.Id;
+        static void Footnoted(LayoutTree tree, List<string> into)
+        {
+            for (var piece = 0; piece < tree.Count; piece++)
+            {
+                if (tree.MountOf(piece) is { } mount)
+                {
+                    Footnoted(mount.Tree, into);
+                    continue;
+                }
+
+                if (tree.PartOf(piece)?.TreePart()?.Node is DocxNoteMark { Endnote: false, InNote: false } mark) into.Add(mark.Id);
+            }
         }
     }
+
+    private readonly List<string> _footnotes = [];
 
     /// <summary>Takes back the last <paramref name="count"/> lines put down on the page.</summary>
     private void Unplace(int count)

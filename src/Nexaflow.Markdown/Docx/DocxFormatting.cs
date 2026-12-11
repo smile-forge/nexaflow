@@ -224,15 +224,16 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
     /// </summary>
     private static ContentNode Kept(ContentNode block, Place place, StageMemory memory)
     {
-        var before = place.Counters.Snapshot();
+        // The counts are held against what the block was formatted after where they stand — copied only to keep a block formatted now.
         if (memory.Recalled<FormattedAs>(typeof(DocxFormatting), block) is { } kept && ReferenceEquals(kept.Facts, place.Facts)
             && Equals(kept.Table, place.Table) && kept.ParagraphStyle == place.ParagraphStyle && kept.InParagraph == place.InParagraph
-            && kept.Before.Equals(before))
+            && place.Counters.Stands(kept.Before))
         {
             place.Counters.Restore(kept.After);
             return kept.Made;
         }
 
+        var before = place.Counters.Snapshot();
         var made = Walked(block, place);
         memory.Keep(typeof(DocxFormatting), block, new FormattedAs(place.Facts, place.Table, place.ParagraphStyle, place.InParagraph, before, place.Counters.Snapshot(), made));
         return made;
@@ -457,11 +458,29 @@ internal sealed class DocxCounters(DocxNumbering numbering)
     public DocxCounts Snapshot() =>
         new([.. _counts.OrderBy(pair => pair.Key).Select(pair => (pair.Key, (int?[])pair.Value.Clone()))]);
 
-    /// <summary>Every list's count set back to where <paramref name="counts"/> says it stood.</summary>
+    /// <summary>Every list's count set back to where <paramref name="counts"/> says it stood — counting into the counts already kept where they are.</summary>
     public void Restore(DocxCounts counts)
     {
-        _counts.Clear();
-        foreach (var (key, values) in counts.Lists) _counts[key] = (int?[])values.Clone();
+        if (this.Stands(counts)) return;
+
+        if (_counts.Count > counts.Lists.Count) _counts.Clear();
+
+        foreach (var (key, values) in counts.Lists)
+        {
+            if (_counts.TryGetValue(key, out var mine)) values.AsSpan().CopyTo(mine);
+            else _counts[key] = (int?[])values.Clone();
+        }
+    }
+
+    /// <summary>Whether every list's count stands where <paramref name="counts"/> says — asked of where they stand, nothing copied.</summary>
+    public bool Stands(DocxCounts counts)
+    {
+        if (_counts.Count != counts.Lists.Count) return false;
+
+        foreach (var (key, values) in counts.Lists)
+            if (!_counts.TryGetValue(key, out var mine) || !mine.AsSpan().SequenceEqual(values)) return false;
+
+        return true;
     }
 }
 
