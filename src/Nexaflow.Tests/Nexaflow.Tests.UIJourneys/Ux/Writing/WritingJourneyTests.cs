@@ -10,7 +10,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// The Writing page's file, end to end. A draft — a document made for the reader, open being edited and holding nothing, as a
 /// summary is — is written in, then changed on disk by another program: what the reader wrote stays, the banner offers the file as
 /// it now is, and Reload asks before losing what they wrote. Then a text file opened As Writing opens read-only, and Edit starts and
-/// stops editing it.
+/// stops editing it; and a rich-text document opened As rich text is written in once editing, and stopped with a word not saved,
+/// asks before the file is put back as it is on disk. One launch for the whole page, every format on it.
 /// </summary>
 [TestClass]
 [CoversNode("writing")]
@@ -46,7 +47,9 @@ public class WritingJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:writing-file-watch")]
     [JourneyCovers("node:writing-as-writing")]
     [JourneyCovers("node:writing-editing")]
-    public void A_draft_changed_on_disk_is_offered_to_reload_and_a_text_file_opened_as_writing_is_edited_on_request()
+    [CoversNode("writing-rtf")]
+    [JourneyCovers("node:writing-formats")]
+    public void A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing()
     {
         Assert.IsNotNull(WaitForId("WritingView", 15), "The Writing tab did not open on the draft it was launched with.");
 
@@ -71,6 +74,22 @@ public class WritingJourneyTests : UiJourneyTestBase
         Check("A text file opened As Writing opens on a Writing page", () => page is not null);
         CheckInvoke("Edit starts editing it", "Writing_Edit");
         CheckInvoke("Edit again stops, nothing written to ask about", "Writing_Edit");
+
+        var rich = OpenFileVia(TestSampleData.Path("rtf"), "sample.rtf", "ShowRtfAction", "WritingView");
+        Check("A rich-text document opens on a Writing page through As rich text", () => rich is not null);
+        CheckPresent("The drawn document", "Writing_Editor");
+        CheckInvoke("Edit starts editing it", "Writing_Edit");
+        Check("A word is written into the document", () =>
+        {
+            var editor = WaitForId("Writing_Editor", 5);
+            if (editor is null) return false;
+            editor.Click();
+            Keyboard.Type("Written ");
+            Wait.UntilInputIsProcessed();
+            return true;
+        });
+        CheckInvoke("Edit again stops editing", "Writing_Edit");
+        Check("Stopping with a word not saved asks before it is lost", () => PressInDialog("Chrome_ConfirmOk"));
 
         AssertJourney();
     }

@@ -265,15 +265,90 @@
           "method": "PasteOnceWrittenAsync"
         }
       ]
+    },
+    "writing-edit-toggle": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingEditingTests.cs",
+            "class": "WritingEditingTests",
+            "method": "AFile_OpensReadOnly_AndEditingHoldsItAgainstOtherWriters_UntilEditingStops"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
+    },
+    "writing-changed-banner": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingEditingTests.cs",
+            "class": "WritingEditingTests",
+            "method": "AChangeOnDisk_IsReadAgain_AndTheBannerSaysSoForAMoment"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
+    },
+    "writing-file-watch": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingEditingTests.cs",
+            "class": "WritingEditingTests",
+            "method": "ASave_IsWrittenOverTheHeldFile_StillHeld_AndIsNoChangeToHearOf"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
+    },
+    "writing-rtf": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Rtf/RtfWritingFormatTests.cs",
+            "class": "RtfWritingFormatTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 10,
+  "changed_sets": 14,
   "touched_nodes": [
     "chrome-tooltips",
     "keyboard-bars",
     "keyboard-regions",
     "nexa-grid",
-    "shell-clipboard"
+    "shell-clipboard",
+    "writing-changed-banner",
+    "writing-edit-toggle",
+    "writing-file-watch",
+    "writing-rtf"
   ]
 }
