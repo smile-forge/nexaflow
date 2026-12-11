@@ -151,7 +151,7 @@ public sealed partial class ContentEngine
     private async Task TakeAwayOnceCopiedAsync(Task<bool> copied, EditState cutFrom)
     {
         if (await copied && ReferenceEquals(this.State, cutFrom))
-            Replace(Edited(EditKind.Erasing, string.Empty, new Landing(cutFrom, _laid, this.At)) ?? cutFrom.Write(string.Empty));
+            Replace(Edited(EditKind.Erasing, string.Empty, new Landing(cutFrom, _laid, this.At) { Memories = this.MemoryOf }) ?? cutFrom.Write(string.Empty));
     }
 
     /// <summary>Asks for what is on the clipboard to be written at the caret, and says whether anybody took it on.</summary>

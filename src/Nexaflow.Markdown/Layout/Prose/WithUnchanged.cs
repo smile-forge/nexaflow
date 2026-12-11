@@ -38,6 +38,12 @@ public sealed class WithUnchanged : IAstStage
     /// <summary>Every block of the readings leaving, by the shape of what it says, with what its layout was kept in.</summary>
     private readonly Dictionary<int, List<(ContentNode Block, LaidBlock Laid)>> _leaving = [];
 
+    /// <summary>
+    /// Every block of the readings leaving, by the block itself, with what its layout was kept in: a block handed back as the very block it was
+    /// — a line pooled, a block the parser read as it was — is taken without being walked.
+    /// </summary>
+    private readonly Dictionary<ContentNode, LaidBlock> _handed = new(ReferenceEqualityComparer.Instance);
+
     /// <inheritdoc/>
     public string Name => "markdown:unchanged";
 
@@ -51,10 +57,29 @@ public sealed class WithUnchanged : IAstStage
             var block = tree.Children[at];
             if (block.IsDerived || block.Role == Roles.Trivia) continue;
 
-            laid.Add(at, Taken(Shape(block), block) ?? new LaidBlock());
+            if (_handed.Remove(block, out var kept)) this.Unlisted(kept);
+            else
+            {
+                var shape = Shaped(block);
+                kept = this.Taken(shape, block) ?? new LaidBlock(shape);
+            }
+
+            laid.Add(at, kept);
         }
 
         return tree.Holding(Kind, Roles.Derived, laid);
+    }
+
+    /// <summary>Takes <paramref name="kept"/>, taken by its block, out of the blocks handed over by shape, so it is given out once.</summary>
+    private void Unlisted(LaidBlock kept)
+    {
+        var alike = _leaving[kept.Shape];
+        for (var at = 0; at < alike.Count; at++)
+            if (ReferenceEquals(alike[at].Laid, kept))
+            {
+                alike.RemoveAt(at);
+                return;
+            }
     }
 
     /// <summary>
@@ -70,17 +95,21 @@ public sealed class WithUnchanged : IAstStage
             var block = tree.Children[at];
             if (block.IsDerived || block.Role == Roles.Trivia || laid.For(at) is not { } kept) continue;
 
-            var written = Shape(block);
-            if (!_leaving.TryGetValue(written, out var alike)) _leaving[written] = alike = [];
+            if (!_leaving.TryGetValue(kept.Shape, out var alike)) _leaving[kept.Shape] = alike = [];
             alike.Add((block, kept));
+            _handed.TryAdd(block, kept);
         }
     }
 
     /// <summary>Lets go of every block handed over that nothing took: the laying out it was handed over for is done.</summary>
-    public void Settle() => _leaving.Clear();
+    public void Settle() => this.Forget();
 
     /// <summary>Says that something the characters do not say has changed, so no block handed over is the one it was.</summary>
-    public void Forget() => _leaving.Clear();
+    public void Forget()
+    {
+        _leaving.Clear();
+        _handed.Clear();
+    }
 
     /// <summary>
     /// Says that something the characters do not say has changed about the blocks of <paramref name="tree"/>, a reading this worked over,
@@ -122,8 +151,10 @@ public sealed class WithUnchanged : IAstStage
         {
             if (!Same(alike[at].Block, block)) continue;
 
-            var kept = alike[at].Laid;
+            var (was, kept) = alike[at];
             alike.RemoveAt(at);
+            if (_handed.TryGetValue(was, out var handed) && ReferenceEquals(handed, kept)) _handed.Remove(was);
+
             return kept;
         }
 
@@ -131,16 +162,10 @@ public sealed class WithUnchanged : IAstStage
     }
 
     /// <summary>
-    /// A number for what a node says: its kinds, roles and characters, all the way down. Two nodes that say the same have the
-    /// same one, so a block is only ever compared whole against the few it could be — worked out without printing it, since
-    /// a document is every block of it on every keystroke.
+    /// A number for what a node says: its kinds, roles and characters, all the way down. Two nodes that say the same have the same one, so a
+    /// block is only ever compared whole against the few it could be — worked out without printing it, and once for each block made afresh,
+    /// since the number goes with what was laid for the block (<see cref="LaidBlock.Shape"/>).
     /// </summary>
-    private static int Shape(ContentNode node) => Shapes.GetValue(node, static block => new StrongBox<int>(Shaped(block))).Value;
-
-    /// <summary>What <see cref="Shape"/> came to for each block asked about — a node never changes, so a block kept from one reading to the next is never walked again.</summary>
-    private static readonly ConditionalWeakTable<ContentNode, StrongBox<int>> Shapes = new();
-
-    /// <summary><see cref="Shape"/>, worked out.</summary>
     private static int Shaped(ContentNode node)
     {
         var shape = HashCode.Combine(node.Kind, node.Role, node.Text);

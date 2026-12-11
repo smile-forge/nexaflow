@@ -1,0 +1,45 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using Nexaflow.Markdown.Ast;
+
+namespace Nexaflow.Markdown.Pipeline;
+
+/// <summary>
+/// What the stages of one document's reading keep of their own work from one reading to the next, for a stage that asks — kept by the
+/// piece each was made from, so a piece read again as the same object finds what was made of it last time, and one nothing holds any
+/// more lets go of what was made of it.
+///
+/// <para>
+/// The engine holds one for each document it reads, hands it to the language's stages with the showing (<see cref="Engine.ContentShowing.Memory"/>)
+/// and to its edit handling with the edit (<see cref="Engine.Editing.ContentEdit.Memory"/>), and decides nothing with it: which edit
+/// changes what a stage made is the stage's to know, and the edit handling's, which forgets what an edit reaches beyond the piece it
+/// writes in. What a stage keeps turns on its piece and on whatever else the stage says it turns on, which the stage keeps beside it
+/// and holds against what it is handed — a count carried in from the pieces before, the facts a document's other parts say.
+/// </para>
+/// <para>
+/// Only what a stage asks to keep is kept, and only while the piece it was made from is held by the reading — so a stage that keeps
+/// nothing costs nothing, and a piece written over takes what was made of it with it.
+/// </para>
+/// </summary>
+public sealed class StageMemory
+{
+    /// <summary>What each stage kept, by the piece it was made from.</summary>
+    private readonly ConcurrentDictionary<object, ConditionalWeakTable<ContentNode, object>> _kept = new();
+
+    /// <summary>What <paramref name="stage"/> kept of what it made from <paramref name="piece"/>, or null where it kept nothing for it.</summary>
+    public T? Recalled<T>(object stage, ContentNode piece) where T : class =>
+        _kept.TryGetValue(stage, out var kept) && kept.TryGetValue(piece, out var made) ? made as T : null;
+
+    /// <summary>Keeps <paramref name="made"/> as what <paramref name="stage"/> made of <paramref name="piece"/>, for as long as the piece is held.</summary>
+    public void Keep(object stage, ContentNode piece, object made) =>
+        _kept.GetOrAdd(stage, static _ => new ConditionalWeakTable<ContentNode, object>()).AddOrUpdate(piece, made);
+
+    /// <summary>Forgets what <paramref name="stage"/> made of <paramref name="piece"/>.</summary>
+    public void Forget(object stage, ContentNode piece)
+    {
+        if (_kept.TryGetValue(stage, out var kept)) kept.Remove(piece);
+    }
+
+    /// <summary>Forgets everything <paramref name="stage"/> kept — what an edit found that everything the stage made turns on changed.</summary>
+    public void Forget(object stage) => _kept.TryRemove(stage, out _);
+}

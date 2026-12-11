@@ -81,8 +81,9 @@ content is set is a fact about the content. A builder that reads the display, th
 ## 2. The AST
 
 **The AST owns its text, and every piece of it says where that text was read from** (`ContentNode.Offset`): where in
-the unit of its reading it was read. A long reading is read a unit at a time and each unit's tree counts from the unit's
-own start (§11); content read whole is one unit, so there an offset is where in the content. A parser says it for every
+the origin holding it it was read (below). A long reading is read a unit at a time and each unit's tree counts from the
+unit's own start (§11); content read whole is one unit, so there, with no origin inside it, an offset is where in the
+content. A parser says it for every
 piece it reads; a stage that cuts, joins or rewrites pieces says it for the pieces it makes, from the ones it was handed;
 and what a stage hangs is derived and stands for no characters at all. Where a part sits in the document is worked out
 when somebody asks (`ContentReading`, `ContentPart`), from where its unit starts (`ContentUnits`) and where its reading's
@@ -100,6 +101,17 @@ An offset means **where it was read from**, and nothing else. It is not a print 
 something an edit updates: an edit names the characters it changes, the engine writes them, and the content is read
 again (§8). What it buys is that a stage may regroup, reorder and share the pieces it was handed and the source still
 comes out as it was written — and that whether a character was copied or made up is a question with an answer.
+
+**An origin is where offsets count from** (`ContentNode.IsOrigin`). A piece may say it is one: the offsets of every piece
+inside it, down to the next origin, count from where it starts, and its own offset counts from the origin holding it — or,
+where it says none, it follows the piece before it by width, as any piece saying nothing does. A unit's tree is the first
+origin, and a tree marking no other counts from its unit's start throughout, as above. So a language says piece by piece
+how far a move reaches. Inside an origin a stage regroups and reorders against offsets as it would anywhere, and a table's
+or a diagram's cells keep places only the space they stand in explains. A reading moved along — every paragraph below a
+keystroke — moves only the origins it is made of: an origin saying no offset is the same object wherever it stands, and one
+saying an offset is that one number made again, nothing inside it rebuilt (`ContentNode.FurtherOn`). Whatever is keyed on
+it — a stage's output kept, a block's laying — is found again. Where a part stands in the document is worked out from the
+origins above it (`ContentPart`); nothing reads a piece's offset alone as where in the document it is.
 
 **R5 — `Print(Parse(s)) == s` for every input, malformed included.** Nothing a reader can type is outside the AST.
 
@@ -217,7 +229,8 @@ screen as it moves is brought only as far as it needs. A builder that cannot lay
 of what it reads lays all of it, as every builder but those laying line by line does. A line of code is coloured
 and cut in one pass (`CodeParser.InLines`), and one said and coloured as a line the reading was cut into before is that
 line again (`CodeLinePool`), moved along where it now stands — so colours landing for a unit make only the lines they
-changed, and a block kept is hashed once (`WithUnchanged` keeps what each node it asked about came to).
+changed, and a block is hashed once: a block handed back as the very block it was is taken as itself, and the hash of every other
+goes with what was laid for it (`LaidBlock.Shape`), so nothing beside the reading is kept for a block.
 
 **Text shown as typed** — a page's source beside the page, under `ContentLanguages.AsTyped` — is plain text (`Shipped.Text`). Its
 reading holds the characters as written, cut for the stretches laid into lines, each its words and the spaces between them
@@ -858,6 +871,12 @@ what an edit touched:
   along by the amount the edit moved everything after it. A block shown as written is never kept. What a block means on the day it is read — a Gantt
   chart's today — is part of its reading, so it is laid again when it is read again. `LaidBlocksTests` holds every
   sample, typed into and taken back, to the same source laid from nothing.
+- **A stage's work on a piece read as it was is kept where the stage asks** (`StageMemory`). The engine holds one for each document
+  and hands it to the stages with the showing (`ContentShowing.Memory`) and to the edit handling with the edit (`ContentEdit.Memory`),
+  and decides nothing with it. A stage keeps what it made of a piece by that piece, the same object, and what else that turns on — a
+  count carried in from the pieces before it, the facts the document's other parts say — and finds it again when the parser hands back
+  the same piece (§2, origins); the edit handling forgets what an edit reaches beyond the piece it writes in. What a stage keeps goes
+  with the piece it was made from, and a stage that asks to keep nothing costs nothing.
 - **Slow work is never waited on** — see [§8](#8-the-engine).
 
 ## 12. Adding a language
