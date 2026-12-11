@@ -1,5 +1,6 @@
 {
   "Text.Content.CouldNotSet": "This could not be set: {0}",
+  "Text.Docx.NoBody": "This Word document has no body to show.",
   "Text.Markdown.TaskDone": "Done",
   "Text.Markdown.TaskUndone": "Not done after all",
   "Text.EventModeling.Automation": "UI/Automation",

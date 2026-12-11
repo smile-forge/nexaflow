@@ -47,7 +47,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
             else if (root.Children[at].Node is DocxBodyTail) tail = at;
         }
 
-        if (head < 0 || tail < head) return AsSource(Style.Says("Docx.Content.NoBody"));
+        if (head < 0 || tail < head) return AsSource(Style.Says("Text.Docx.NoBody"));
 
         var main = ((DocxBodyHead)root.Children[head].Node).Story;
         var sections = Sections(root, head, tail, ((DocxBodyTail)root.Children[tail].Node).Section, main, laying);
