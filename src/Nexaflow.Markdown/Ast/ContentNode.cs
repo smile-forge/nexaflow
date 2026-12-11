@@ -246,6 +246,14 @@ public class ContentNode
         new(kind, role, string.Empty, children, offset, null);
 
     /// <summary>
+    /// A piece made of parts that is an origin (<see cref="IsOrigin"/>): <paramref name="children"/> saying where they stand counting from
+    /// where it starts, and it standing where <paramref name="offset"/> says, counting from the origin holding it — or, saying nothing,
+    /// following the piece before it. For a parser that reads what is inside a piece counting from where the piece starts.
+    /// </summary>
+    public static ContentNode OriginBranch(string kind, IReadOnlyList<ContentNode> children, string role = Roles.Element, int? offset = null) =>
+        new(kind, role, string.Empty, null, children, offset, null, null, origin: true);
+
+    /// <summary>
     /// A stretch shown as the characters it is written with rather than read, and what is wrong with it
     /// if anything is.
     /// <para>
