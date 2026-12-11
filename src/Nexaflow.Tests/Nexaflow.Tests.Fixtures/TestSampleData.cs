@@ -66,6 +66,7 @@ public static class TestSampleData
         new DiskImageSamples(),
         new Model3DSamples(),
         new Model3DFormatSamples(),
+        new Model3DBinarySamples(),
         new AudioSamples(),
         new AudioFormatSamples(),
         new VideoSamples(),

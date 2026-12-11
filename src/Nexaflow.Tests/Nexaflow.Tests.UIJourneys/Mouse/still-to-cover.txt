@@ -20,27 +20,14 @@ shell:shell-ui-timers    internal: nothing on screen to click
 
 # viewer — extensions the sample corpus has no file of: each is covered by the sweep once test-samples holds one
 viewer:.3d
-viewer:.3ds
-viewer:.b3d
 viewer:.blend
 viewer:.bsp
 viewer:.hmp
-viewer:.ifc
-viewer:.ifczip
-viewer:.iqm
-viewer:.lwo
-viewer:.lws
 viewer:.lxo
-viewer:.md2
-viewer:.md3
 viewer:.mdc
-viewer:.mdl
 viewer:.mesh
-viewer:.ms3d
 viewer:.ndo
-viewer:.pmx
 viewer:.q3o
 viewer:.q3s
 viewer:.sib
-viewer:.ter
 viewer:.x3db
