@@ -37,7 +37,17 @@ internal sealed record DocxLabelInline(DocxListLabel Label) : DocxInline(null, L
 
 /// <summary>Something set on a line that is no words: a picture, a shape, a chart — laid by whatever draws it, as big as it says it is.</summary>
 internal sealed record DocxObjectInline(ContentPart Part, DocxRunLook Look, double Width, double Height, Func<LayoutBuilder, LayoutPoint, int> Lay)
-    : DocxInline(Part, Look);
+    : DocxInline(Part, Look)
+{
+    /// <summary>How far it reaches below the baseline it stands on — nought for what stands wholly above it.</summary>
+    public double Depth { get; init; }
+
+    /// <summary>
+    /// How a line holding it alone is set — <c>left</c>, <c>center</c> or <c>right</c> — over what the paragraph says, for something that
+    /// stands on its line as it says itself, as a display formula does; null for as the paragraph says.
+    /// </summary>
+    public string? Justification { get; init; }
+}
 
 /// <summary>
 /// The things a paragraph sets on its lines, gathered from its runs and from whatever holds them — a link, a tracked change, a field's
@@ -148,7 +158,7 @@ internal static class DocxInlines
     }
 
     /// <summary>A <c>w:t</c>'s words as drawn, each character mapped to what it was written as.</summary>
-    private static DocxWordsInline? Words(ContentPart part, DocxElement element, DocxRunLook look)
+    internal static DocxWordsInline? Words(ContentPart part, DocxElement element, DocxRunLook look)
     {
         var text = new StringBuilder();
         var from = new List<int>();

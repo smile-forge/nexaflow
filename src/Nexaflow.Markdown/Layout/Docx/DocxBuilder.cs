@@ -55,9 +55,11 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         // Pages are poured with each header's page number standing for the count of pages it cannot know yet, and their headers and
         // footers set again once the counts are known.
         var headers = new DocxMargins(root, facts, laying, main);
+        var notes = new DocxNotesLaying(root, facts, laying);
         var paging = new DocxPaging(types, laying, main, (page, header) =>
-            headers.Laid(page, header, sections, new DocxPlace(page.Number, page.Section.PageNumberFormat, page.Number, page.SectionIndex + 1, page.Number)));
-        var pages = paging.Pages(sections);
+            headers.Laid(page, header, sections, new DocxPlace(page.Number, page.Section.PageNumberFormat, page.Number, page.SectionIndex + 1, page.Number)), notes);
+        var last = sections.Count > 0 ? sections[^1].Section : DocxSection.Usual;
+        var pages = paging.Pages(sections, notes.Endnotes(root, DocxUnits.Dip(last.ColumnPlaces()[0].Width)));
 
         var inSection = pages.GroupBy(page => page.SectionIndex).ToDictionary(group => group.Key, group => group.Count());
         foreach (var page in pages)
@@ -180,6 +182,14 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
             if (page.Header is { } header) build.Mount(new LayoutMount(header.Tree), header.At);
             foreach (var (mount, at) in page.Body) build.Mount(mount, at);
             if (page.Footer is { } footer) build.Mount(new LayoutMount(footer.Tree), footer.At);
+
+            // The footnotes, from where the body ends, one under another.
+            var noteAt = page.Bottom;
+            foreach (var (tree, height, x) in page.Notes)
+            {
+                build.Mount(new LayoutMount(tree), new LayoutPoint(x, noteAt));
+                noteAt += height;
+            }
 
             foreach (var (anchor, box) in floating.Where(placed => !placed.Anchor.Drawing.Placement.Behind))
                 objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);

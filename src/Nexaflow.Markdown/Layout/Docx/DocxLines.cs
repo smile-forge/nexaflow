@@ -311,6 +311,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             if (atom.Item is DocxObjectInline drawnObject)
             {
                 ascent = Math.Max(ascent, drawnObject.Height);
+                descent = Math.Max(descent, drawnObject.Depth);
                 continue;
             }
 
@@ -331,7 +332,8 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         // Alignment: the room left on the line, shared out as the paragraph says.
         var used = drawn.Count == 0 ? lineStart : TrimmedEnd(drawn);
         var room = Math.Max(0, end - used);
-        var justification = look.Justification ?? "left";
+        // A line holding only something that stands on its line as it says itself — a display formula — is set as it says.
+        var justification = drawn is [{ Item: DocxObjectInline { Justification: { } own } }] ? own : look.Justification ?? "left";
         var shift = justification switch
         {
             "center" => room / 2,

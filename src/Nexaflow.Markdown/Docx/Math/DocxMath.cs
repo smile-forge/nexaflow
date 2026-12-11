@@ -1,0 +1,286 @@
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Pipeline;
+
+namespace Nexaflow.Markdown.Docx;
+
+/// <summary>
+/// Every formula of a document's stories — its body, headers and footers, notes, comments, the text boxes in any of them — worked out
+/// (Office Math, ISO/IEC 29500-1 22.1): each paragraph of formulas and each formula made a node of the document's own
+/// (<see cref="DocxMathNode"/>) saying whether it stands apart and is set as a display and how it stands on its line; each part of its
+/// structure and each of their arguments one carrying what its properties say (<see cref="DocxMathElement"/>); each run one carrying the look
+/// its <c>w:rPr</c> comes to through the styles and how its maths properties set it (<see cref="DocxMathRun"/>) — all set as the document's
+/// settings for formulas (<c>m:mathPr</c>) say.
+/// </summary>
+internal sealed class DocxMath : IAstStage
+{
+    public static DocxMath Instance { get; } = new();
+
+    public string Name => "docx:math";
+
+    /// <summary>Where a formula stands: in which document, set by which settings, in a paragraph of which style.</summary>
+    private sealed record Place(DocxFacts Facts, DocxMathSettings Settings, string? ParagraphStyle);
+
+    /// <summary>The roots of the parts that hold text.</summary>
+    private static readonly HashSet<string> Stories = new(StringComparer.Ordinal)
+    {
+        "document", "hdr", "ftr", "footnotes", "endnotes", "comments", "glossaryDocument",
+    };
+
+    /// <summary>The parts of a formula's structure, each by what its properties are called.</summary>
+    private static readonly Dictionary<string, string> Properties = new(StringComparer.Ordinal)
+    {
+        ["f"] = "fPr", ["rad"] = "radPr", ["nary"] = "naryPr", ["sSub"] = "sSubPr", ["sSup"] = "sSupPr", ["sSubSup"] = "sSubSupPr",
+        ["sPre"] = "sPrePr", ["d"] = "dPr", ["m"] = "mPr", ["acc"] = "accPr", ["bar"] = "barPr", ["box"] = "boxPr",
+        ["borderBox"] = "borderBoxPr", ["groupChr"] = "groupChrPr", ["limLow"] = "limLowPr", ["limUpp"] = "limUppPr",
+        ["func"] = "funcPr", ["eqArr"] = "eqArrPr", ["phant"] = "phantPr",
+    };
+
+    public ContentNode Run(ContentNode tree)
+    {
+        if (tree is not DocxDocument document) return tree;
+
+        var facts = document.Facts;
+        var settings = DocxMathSettings.Of(DocxParts.Root(DocxParts.Find(document, facts.Related("settings")))?.Child(DocxSpaces.M, "mathPr"));
+        var parts = document.Children;
+        ContentNode[]? made = null;
+
+        for (var at = 0; at < parts.Count; at++)
+        {
+            var part = parts[at];
+            if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) continue;
+
+            var walked = Walked(part, new Place(facts, settings, null));
+            if (ReferenceEquals(walked, part)) continue;
+
+            made ??= [.. parts];
+            made[at] = walked;
+        }
+
+        return made is null ? tree : document.With(made);
+    }
+
+    private static ContentNode Walked(ContentNode node, Place place) => node switch
+    {
+        DocxElement { Ignored: true } or DocxMathNode => node,
+        DocxParagraph paragraph => Children(paragraph, place with { ParagraphStyle = paragraph.Look.Style }),
+        DocxElement { Space: DocxSpaces.M, Local: "oMathPara" } math => Paragraph(math, place),
+        DocxElement { Space: DocxSpaces.M, Local: "oMath" } math => Formula(math, place, apart: false, place.Settings.Justification),
+        _ => Children(node, place),
+    };
+
+    private static ContentNode Children(ContentNode node, Place place)
+    {
+        if (node.IsLeaf) return node;
+
+        var children = node.Children;
+        ContentNode[]? made = null;
+
+        for (var at = 0; at < children.Count; at++)
+        {
+            var walked = Walked(children[at], place);
+            if (ReferenceEquals(walked, children[at])) continue;
+
+            made ??= [.. children];
+            made[at] = walked;
+        }
+
+        return made is null ? node : node.With(made);
+    }
+
+    /// <summary>A paragraph of formulas: each of its formulas standing apart, set as its properties justify it — else as the settings do.</summary>
+    private static DocxMathNode Paragraph(DocxElement paragraph, Place place)
+    {
+        var justification = DocxMathValues.Value(paragraph.Child(DocxSpaces.M, "oMathParaPr"), "jc") is ("left" or "right" or "center" or "centerGroup") and var jc
+            ? jc
+            : place.Settings.Justification;
+
+        var children = paragraph.Children;
+        ContentNode[]? made = null;
+        for (var at = 0; at < children.Count; at++)
+        {
+            var child = children[at];
+            var typed = child is DocxElement { Ignored: false, Space: DocxSpaces.M, Local: "oMath" } formula and not DocxMathNode
+                ? Formula(formula, place, apart: true, justification)
+                : Walked(child, place);
+            if (ReferenceEquals(typed, child)) continue;
+
+            made ??= [.. children];
+            made[at] = typed;
+        }
+
+        var inside = made is null ? paragraph : (DocxElement)paragraph.With(made);
+        return new DocxMathNode(inside, apart: true, place.Settings.DisplayDefaults, justification, place.Settings, Look(place));
+    }
+
+    /// <summary>One formula, standing apart or in a line of text.</summary>
+    private static DocxMathNode Formula(DocxElement formula, Place place, bool apart, string justification)
+    {
+        var look = Look(place);
+        var inside = (DocxElement)TypedChildren(formula, place, look);
+        return new DocxMathNode(inside, apart, apart && place.Settings.DisplayDefaults, justification, place.Settings, look);
+    }
+
+    /// <summary>The look of the text a formula stands in: what its paragraph's style and the document's defaults say.</summary>
+    private static DocxRunLook Look(Place place) => place.Facts.Styles.Run(null, place.ParagraphStyle, null);
+
+    /// <summary><paramref name="node"/> with every run and part of a formula's structure in it made the document's own.</summary>
+    private static ContentNode Typed(ContentNode node, Place place, DocxRunLook control)
+    {
+        if (node is not DocxElement { Ignored: false } element || element is DocxMathRun or DocxMathElement or DocxMathNode) return node;
+
+        if (element.Space == DocxSpaces.M)
+        {
+            if (element.Local == "r") return MathRun(element, place);
+            if (element.Local == "oMath") return Formula(element, place, apart: false, place.Settings.Justification);
+            if (Structure(element, place, control) is { } structure) return structure;
+        }
+
+        return TypedChildren(element, place, control);
+    }
+
+    private static ContentNode TypedChildren(ContentNode node, Place place, DocxRunLook control)
+    {
+        if (node.IsLeaf) return node;
+
+        var children = node.Children;
+        ContentNode[]? made = null;
+
+        for (var at = 0; at < children.Count; at++)
+        {
+            var typed = Typed(children[at], place, control);
+            if (ReferenceEquals(typed, children[at])) continue;
+
+            made ??= [.. children];
+            made[at] = typed;
+        }
+
+        return made is null ? node : node.With(made);
+    }
+
+    private static DocxMathRun MathRun(DocxElement run, Place place)
+    {
+        var look = place.Facts.Styles.Run(DocxRunLook.Of(run.Child(DocxSpaces.W, "rPr")), place.ParagraphStyle, null);
+        return new DocxMathRun(run, look, DocxMathRunStyle.Of(run.Child(DocxSpaces.M, "rPr")));
+    }
+
+    /// <summary>A part of a formula's structure or one of its arguments, with what its properties say — or null for anything else.</summary>
+    private static DocxMathElement? Structure(DocxElement element, Place place, DocxRunLook control)
+    {
+        var local = element.Local;
+        DocxMathConstruct? construct;
+        var own = control;
+
+        if (local is "e" or "num" or "den" or "sub" or "sup" or "deg" or "lim" or "fName")
+        {
+            var size = DocxMathValues.Integer(element.Child(DocxSpaces.M, "argPr"), "argSz", 0);
+            construct = new DocxMathArgument(local, Math.Clamp(size, -2, 2));
+        }
+        else if (local == "mr") construct = DocxMathMatrixRow.Instance;
+        else if (Properties.TryGetValue(local, out var name))
+        {
+            var properties = element.Child(DocxSpaces.M, name);
+            own = Control(properties, place) ?? control;
+            construct = Construct(local, properties);
+        }
+        else return null;
+
+        if (construct is null) return null;
+
+        return new DocxMathElement((DocxElement)TypedChildren(element, place, own), construct, own);
+    }
+
+    /// <summary>What the control properties (<c>m:ctrlPr</c>) of <paramref name="properties"/> set marks in, through the styles — or null where it says nothing.</summary>
+    private static DocxRunLook? Control(DocxElement? properties, Place place)
+    {
+        if (properties?.Child(DocxSpaces.M, "ctrlPr") is not { } control) return null;
+
+        var written = control.Child(DocxSpaces.W, "rPr")
+                      ?? control.Elements().Where(change => change.Space == DocxSpaces.W && change.Local is "ins" or "del")
+                                .Select(change => change.Child(DocxSpaces.W, "rPr")).FirstOrDefault(found => found is not null);
+
+        return written is null ? null : place.Facts.Styles.Run(DocxRunLook.Of(written), place.ParagraphStyle, null);
+    }
+
+    /// <summary>What the properties <paramref name="p"/> of the part of a formula's structure <paramref name="local"/> say.</summary>
+    private static DocxMathConstruct? Construct(string local, DocxElement? p) => local switch
+    {
+        "f" => new DocxMathFraction(DocxMathValues.Value(p, "type") is ("skw" or "lin" or "noBar") and var kind ? kind : "bar"),
+        "rad" => new DocxMathRadical(DocxMathValues.Switch(p, "degHide", false)),
+        "nary" => new DocxMathNary(
+            DocxMathValues.Character(p, "chr", "\u222B"),
+            DocxMathValues.Value(p, "limLoc") is ("undOvr" or "subSup") and var limits ? limits : null,
+            DocxMathValues.Switch(p, "grow", false),
+            DocxMathValues.Switch(p, "subHide", false),
+            DocxMathValues.Switch(p, "supHide", false)),
+        "sSub" or "sSup" or "sPre" => new DocxMathScripts(local, false),
+        "sSubSup" => new DocxMathScripts(local, DocxMathValues.Switch(p, "alnScr", false)),
+        "d" => new DocxMathDelimiter(
+            DocxMathValues.Character(p, "begChr", "("),
+            DocxMathValues.Character(p, "endChr", ")"),
+            DocxMathValues.Character(p, "sepChr", "|"),
+            DocxMathValues.Switch(p, "grow", true),
+            DocxMathValues.Value(p, "shp") == "match"),
+        "m" => Matrix(p),
+        "acc" => new DocxMathAccent(DocxMathValues.Character(p, "chr", "\u0302")),
+        "bar" => new DocxMathBar(DocxMathValues.Value(p, "pos") == "top"),
+        "box" => new DocxMathBox(
+            DocxMathValues.Switch(p, "opEmu", false),
+            DocxMathValues.Switch(p, "noBreak", false),
+            DocxMathValues.Switch(p, "diff", false),
+            DocxMathValues.Switch(p, "aln", false),
+            p?.Child(DocxSpaces.M, "brk") is not null),
+        "borderBox" => new DocxMathBorderBox(
+            DocxMathValues.Switch(p, "hideTop", false),
+            DocxMathValues.Switch(p, "hideBot", false),
+            DocxMathValues.Switch(p, "hideLeft", false),
+            DocxMathValues.Switch(p, "hideRight", false),
+            DocxMathValues.Switch(p, "strikeH", false),
+            DocxMathValues.Switch(p, "strikeV", false),
+            DocxMathValues.Switch(p, "strikeBLTR", false),
+            DocxMathValues.Switch(p, "strikeTLBR", false)),
+        "groupChr" => new DocxMathGroupCharacter(
+            DocxMathValues.Character(p, "chr", "\u23DF"),
+            DocxMathValues.Value(p, "pos") is "top" ? "top" : "bot",
+            DocxMathValues.Value(p, "vertJc") is "top" ? "top" : "bot"),
+        "limLow" => new DocxMathLimit(Lower: true),
+        "limUpp" => new DocxMathLimit(Lower: false),
+        "func" => DocxMathFunction.Instance,
+        "eqArr" => new DocxMathEquationArray(
+            DocxMathValues.Value(p, "baseJc") is ("top" or "bot") and var jc ? jc : "center",
+            DocxMathValues.Switch(p, "maxDist", false),
+            DocxMathValues.Switch(p, "objDist", false),
+            Math.Clamp(DocxMathValues.Integer(p, "rSpRule", 0), 0, 4),
+            Math.Max(0, DocxMathValues.Integer(p, "rSp", 0))),
+        "phant" => new DocxMathPhantom(
+            DocxMathValues.Switch(p, "show", true),
+            DocxMathValues.Switch(p, "zeroWid", false),
+            DocxMathValues.Switch(p, "zeroAsc", false),
+            DocxMathValues.Switch(p, "zeroDesc", false),
+            DocxMathValues.Switch(p, "transp", false)),
+        _ => null,
+    };
+
+    /// <summary>What a matrix's properties (<c>m:mPr</c>) say, its columns' justifications read column by column from <c>m:mcs</c>.</summary>
+    private static DocxMathMatrix Matrix(DocxElement? p)
+    {
+        var columns = new List<string>();
+        if (p?.Child(DocxSpaces.M, "mcs") is { } spans)
+            foreach (var span in spans.Elements(DocxSpaces.M, "mc"))
+            {
+                var properties = span.Child(DocxSpaces.M, "mcPr");
+                var count = Math.Clamp(DocxMathValues.Integer(properties, "count", 1), 1, 64);
+                var justification = DocxMathValues.Value(properties, "mcJc") is ("left" or "right" or "center") and var jc ? jc : "center";
+                for (var at = 0; at < count; at++) columns.Add(justification);
+            }
+
+        return new DocxMathMatrix(
+            DocxMathValues.Value(p, "baseJc") is ("top" or "bot") and var baseline ? baseline : "center",
+            DocxMathValues.Switch(p, "plcHide", false),
+            Math.Clamp(DocxMathValues.Integer(p, "rSpRule", 0), 0, 4),
+            Math.Max(0, DocxMathValues.Integer(p, "rSp", 0)),
+            Math.Clamp(DocxMathValues.Integer(p, "cGpRule", 0), 0, 4),
+            Math.Max(0, DocxMathValues.Integer(p, "cGp", 0)),
+            DocxValues.Twips(DocxMathValues.Value(p, "cSp")) ?? 0,
+            columns.Count == 0 ? DocxMathColumns.None : new DocxMathColumns(columns));
+    }
+}

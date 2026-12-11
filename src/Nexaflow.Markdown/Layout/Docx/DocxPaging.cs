@@ -31,6 +31,12 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     /// <summary>What its body holds: each tree, and where it is put down on the page.</summary>
     public List<(LayoutMount Mount, LayoutPoint At)> Body { get; } = [];
 
+    /// <summary>The footnotes its body's text refers to, under their separator, each laid at its column's width, one under another from <see cref="Bottom"/>.</summary>
+    public List<(LayoutTree Tree, double Height, double X)> Notes { get; } = [];
+
+    /// <summary>The ids of the footnotes on it, so a note referred to twice on a page is set once.</summary>
+    public HashSet<string> Noted { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The drawings floating among its body's text, each where its anchor landed on it.</summary>
     public List<DocxAnchorAt> Anchors { get; } = [];
 
@@ -55,7 +61,7 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
 /// of a page where it asks for that, a table's heading rows set again at the top of every page it runs onto, and the breaks written in the
 /// text obeyed.
 /// </summary>
-internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, string story, Func<DocxPage, bool, (LayoutTree Tree, double Height)?> margins)
+internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, string story, Func<DocxPage, bool, (LayoutTree Tree, double Height)?> margins, DocxNotesLaying notes)
 {
     private readonly List<DocxPage> _pages = [];
 
@@ -82,7 +88,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     }
 
     /// <summary>Every section poured onto pages, in order.</summary>
-    public IReadOnlyList<DocxPage> Pages(IReadOnlyList<DocxFlowSection> sections)
+    public IReadOnlyList<DocxPage> Pages(IReadOnlyList<DocxFlowSection> sections, IReadOnlyList<DocxFlowBlock> endnotes)
     {
         var number = 1;
         for (var s = 0; s < sections.Count; s++)
@@ -122,6 +128,9 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
             Flow(sections[s], s);
         }
+
+        // The endnotes follow the document's text, on from where it ends.
+        if (endnotes.Count > 0 && sections.Count > 0) Flow(new DocxFlowSection(sections[^1].Section, endnotes), sections.Count - 1);
 
         Close();
         if (_page is null) NewPage(sections.Count > 0 ? sections[0].Section : DocxSection.Usual, 0, 1, first: true);
@@ -291,7 +300,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         {
             var (line, _, height, breaks) = lines[at];
 
-            if (height > Room && !AtTop)
+            if (height + Noting(line.Tree) > Room && !AtTop)
             {
                 // Nor its last line alone at the top of the next: the line before it goes too.
                 var left = lines.Count - at;
@@ -311,6 +320,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
             _page!.Body.Add((line, new LayoutPoint(ColumnX, _y)));
             Anchors(line.Tree, top);
+            Noted(line.Tree);
             _y += height;
             _natural = false;
 
@@ -341,6 +351,59 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     {
         foreach (var (part, drawing, line, x) in DocxFloating.Anchored(tree, new LayoutPoint(ColumnX, _y)))
             _page!.Anchors.Add(new DocxAnchorAt(part, drawing, line.Y, paragraphTop, x, ColumnX, ColumnWidth, story));
+    }
+
+    /// <summary>
+    /// How much room the footnotes <paramref name="tree"/> refers to take that the page does not hold yet — the separator above them with the
+    /// first — so a line goes to the next page with its notes where they do not fit beside it.
+    /// </summary>
+    private double Noting(LayoutTree tree)
+    {
+        var room = 0.0;
+        var first = _page!.Notes.Count == 0;
+        foreach (var id in Footnotes(tree))
+        {
+            if (_page.Noted.Contains(id) || notes.Footnote(id, ColumnWidth) is not { } laid) continue;
+
+            if (first && notes.Separator(ColumnWidth) is { } separator) room += separator.Height;
+            first = false;
+            room += laid.Height;
+        }
+
+        return room;
+    }
+
+    /// <summary>Sets the footnotes <paramref name="tree"/> refers to at the foot of the page, the room they take taken from its body.</summary>
+    private void Noted(LayoutTree tree)
+    {
+        foreach (var id in Footnotes(tree))
+        {
+            if (!_page!.Noted.Add(id) || notes.Footnote(id, ColumnWidth) is not { } laid) continue;
+
+            if (_page.Notes.Count == 0 && notes.Separator(ColumnWidth) is { } separator)
+            {
+                _page.Notes.Add((separator.Tree, separator.Height, ColumnX));
+                _page.Bottom -= separator.Height;
+            }
+
+            _page.Notes.Add((laid.Tree, laid.Height, ColumnX));
+            _page.Bottom -= laid.Height;
+        }
+    }
+
+    /// <summary>The ids of the footnotes <paramref name="tree"/> refers to, through every tree it puts down, in order.</summary>
+    private static IEnumerable<string> Footnotes(LayoutTree tree)
+    {
+        for (var piece = 0; piece < tree.Count; piece++)
+        {
+            if (tree.MountOf(piece) is { } mount)
+            {
+                foreach (var inner in Footnotes(mount.Tree)) yield return inner;
+                continue;
+            }
+
+            if (tree.PartOf(piece)?.TreePart()?.Node is DocxNoteMark { Endnote: false, InNote: false } mark) yield return mark.Id;
+        }
     }
 
     /// <summary>Takes back the last <paramref name="count"/> lines put down on the page.</summary>
@@ -387,7 +450,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         for (var at = 0; at < rows.Count; at++)
         {
             var (row, height, _, _) = rows[at];
-            if (height > Room && !AtTop)
+            if (height + Noting(row.Tree) > Room && !AtTop)
             {
                 Next();
 
@@ -403,6 +466,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
             _page!.Body.Add((row, new LayoutPoint(ColumnX, _y)));
             Anchors(row.Tree, _y);
+            Noted(row.Tree);
             _y += height;
             _natural = false;
         }

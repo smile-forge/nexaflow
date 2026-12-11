@@ -126,6 +126,7 @@ using Nexaflow.Markdown.Engine.Rtf;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Layout.Docx;
 using Nexaflow.Markdown.Docx.Drawing;
+using Nexaflow.Markdown.Engine.Docx;
 
 namespace Nexaflow.Markdown.Engine.Languages;
 
@@ -212,16 +213,26 @@ internal static class Shipped
             DocxNaming.Instance,
             DocxReadPackage.Instance,
             DocxFormatting.Instance,
-            new DocxDrawings(show.Inputs.Pictures), 
+            new DocxDrawings(show.Inputs.Pictures),
             DocxFields.Instance,
+            DocxNotes.Instance,
+            DocxMath.Instance,
 
             // Last of the document's own: the body's blocks made the document's, each carrying everything worked out about it.
             DocxBlocks.Instance,
 
+            // Every heading of the body promoted into the outline, which the page's outline and deep links are read from.
+            DocxOutline.Instance,
+
             // Last of what is read, because a block is only the same as it was when everything worked out about it is too.
             show.Unchanged,
         ],
-        Builder: ContentLayouts.Docx);
+        Builder: ContentLayouts.Docx)
+        {
+            Writable = true,
+            Editing = DocxEdits.Instance,
+            Transpile = Transpiles.By<DocxSpelling>(),
+        };
 
     /// <summary>
     /// A PDF, as its reader writes it out as text (<see cref="PdfParser"/>): what its pages share, then each page — read a page at a time,
