@@ -49,7 +49,7 @@ internal sealed class DocxReading
         if (header != _at)
         {
             var stray = (header < 0 ? _end : header) - _at;
-            parts.Add(ContentNode.Leaf(Kinds.Verbatim, _source.Substring(_at, stray), Roles.Trivia, DocxSays.BeforeFirstPart, _at));
+            parts.Add(ContentNode.Leaf(Kinds.Verbatim, _source.Substring(_at, stray), Roles.Trivia, DocxSays.BeforeFirstPart, At(_at)));
             _at += stray;
         }
 
@@ -62,7 +62,7 @@ internal sealed class DocxReading
 
             var children = new List<ContentNode>(4) { opening };
             Markup(contentEnd, children);
-            parts.Add(ContentNode.Branch(DocxKinds.Part, children, Roles.Element, start));
+            parts.Add(ContentNode.Branch(DocxKinds.Part, children, Roles.Element, At(start)));
         }
 
         return parts;
@@ -101,7 +101,7 @@ internal sealed class DocxReading
         var parts = new List<ContentNode>(6);
 
         var opening = (first ? 0 : 1) + DocxPackageText.Opening.Length;
-        parts.Add(ContentNode.Leaf(Kinds.Token, _source.Substring(_at, opening), Roles.Open, offset: _at));
+        parts.Add(ContentNode.Leaf(Kinds.Token, _source.Substring(_at, opening), Roles.Open, offset: At(_at)));
         _at += opening;
 
         var lineEnd = _source.IndexOf('\n', _at);
@@ -111,33 +111,33 @@ internal sealed class DocxReading
         if (close < 0)
         {
             // A line that never closes names nothing: held as written, and the part read on from the next line.
-            parts.Add(ContentNode.Leaf(Kinds.Verbatim, _source.Substring(_at, lineEnd - _at), Roles.Name, DocxSays.HeaderNotClosed, _at));
+            parts.Add(ContentNode.Leaf(Kinds.Verbatim, _source.Substring(_at, lineEnd - _at), Roles.Name, DocxSays.HeaderNotClosed, At(_at)));
             _at = lineEnd;
         }
         else
         {
             var name = _at;
             while (name < close && _source[name] != ' ') name++;
-            parts.Add(ContentNode.Leaf(DocxKinds.PartName, _source.Substring(_at, name - _at), Roles.Name, offset: _at));
+            parts.Add(ContentNode.Leaf(DocxKinds.PartName, _source.Substring(_at, name - _at), Roles.Name, offset: At(_at)));
             _at = name;
 
             if (_at < close)
             {
-                parts.Add(ContentNode.Leaf(DocxKinds.PartFlags, _source.Substring(_at, close - _at), Roles.Trivia, offset: _at));
+                parts.Add(ContentNode.Leaf(DocxKinds.PartFlags, _source.Substring(_at, close - _at), Roles.Trivia, offset: At(_at)));
                 _at = close;
             }
 
-            parts.Add(ContentNode.Leaf(Kinds.Token, DocxPackageText.Closing, Roles.Close, offset: _at));
+            parts.Add(ContentNode.Leaf(Kinds.Token, DocxPackageText.Closing, Roles.Close, offset: At(_at)));
             _at += DocxPackageText.Closing.Length;
         }
 
         if (_at < _end && _source[_at] == '\n')
         {
-            parts.Add(ContentNode.Leaf(Kinds.Space, "\n", Roles.Trivia, offset: _at));
+            parts.Add(ContentNode.Leaf(Kinds.Space, "\n", Roles.Trivia, offset: At(_at)));
             _at++;
         }
 
-        return ContentNode.Branch(DocxKinds.PartHeader, parts, Roles.Name, start);
+        return ContentNode.Branch(DocxKinds.PartHeader, parts, Roles.Name, At(start));
     }
 
     // ── Markup ──────────────────────────────────────────────────────────────

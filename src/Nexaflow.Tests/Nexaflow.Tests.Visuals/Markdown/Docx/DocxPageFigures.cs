@@ -53,21 +53,22 @@ public class DocxPageFigures
                     var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, unpacked));
                     var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(Pictures: pictures));
                     var watch = Stopwatch.StartNew();
-                    var laid = engine.Lay("docx", EditState.For(text), AvaloniaStyles.Light, 1000, true);
+                    var state = EditState.For(text);
+                    var laid = engine.Lay("docx", state, AvaloniaStyles.Light, 1000, true);
                     var first = watch.ElapsedMilliseconds;
 
-                    // A word typed a third of the way in, a letter at a time: the first keystroke, and the slowest once the code it runs is warm.
+                    // A word typed a third of the way in, a letter at a time as a reader types it — each an edit of the document as it
+                    // then stands: the first keystroke, and the middle of the later ones once the code it runs is warm.
                     var middle = text.IndexOf("<w:t>", text.Length / 3, StringComparison.Ordinal);
-                    var typed = text;
                     var keystrokes = new List<long>();
                     var held = GC.GetTotalMemory(forceFullCollection: true) - floor;
                     var laidPrivate = Process.GetCurrentProcess().PrivateMemorySize64 - floorPrivate;
                     var (paused, full) = (GC.GetTotalPauseDuration(), GC.CollectionCount(2));
                     for (var letter = 0; letter < Typed && middle > 0; letter++)
                     {
-                        typed = typed.Insert(middle + 5 + letter, "x");
+                        state = state.MoveCaretTo(middle + 5 + letter).Write("x");
                         watch.Restart();
-                        engine.Lay("docx", EditState.For(typed), AvaloniaStyles.Light, 1000, true);
+                        engine.Lay("docx", state, AvaloniaStyles.Light, 1000, true);
                         keystrokes.Add(watch.ElapsedMilliseconds);
                     }
 

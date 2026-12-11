@@ -1,6 +1,7 @@
 using System.Text;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
+using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Markdown.Docx;
@@ -39,6 +40,36 @@ public class DocxRereadingTests
         for (var at = 0; at < Sample.Length; at++)
             Same(Sample, Sample.Remove(at, 1), $"the letter at {at} taken away");
     }
+
+    [TestMethod]
+    public void ReadInPlace_EveryChangeAnywhereReadsAsTheDocumentReadFromNothing()
+    {
+        var read = DocxParser.InPlace();
+        var before = read(Whole(Sample)).Tree;
+
+        for (var at = 0; at <= Sample.Length; at++)
+        {
+            foreach (var typed in new[] { "x", "<", "</w:p>" })
+            {
+                var after = Sample.Insert(at, typed);
+                var again = read(Again(after, before, at, at, typed.Length)).Tree;
+                Assert.AreEqual(Shape(DocxParser.Parse(after)), Shape(again), $"'{typed}' typed at {at}, read in place");
+            }
+
+            if (at == Sample.Length) continue;
+
+            var taken = Sample.Remove(at, 1);
+            var without = read(Again(taken, before, at, at + 1, -1)).Tree;
+            Assert.AreEqual(Shape(DocxParser.Parse(taken)), Shape(without), $"the letter at {at} taken away, read in place");
+        }
+    }
+
+    /// <summary>All of <paramref name="text"/> as the engine hands a reading read whole to its parser the first time: where its characters are held.</summary>
+    private static ContentStretch Whole(string text) => new(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: int.MaxValue);
+
+    /// <summary>All of <paramref name="text"/> read again after a change: what it was read as, and where the change wrote.</summary>
+    private static ContentStretch Again(string text, ContentNode before, int from, int to, int by) =>
+        new(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: int.MaxValue) { ReadBefore = before, WrittenSince = (from, to, by) };
 
     [TestMethod]
     public void ChangesOneAfterAnotherKeepReadingAsTheDocumentDoes()

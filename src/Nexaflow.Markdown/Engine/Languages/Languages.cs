@@ -231,6 +231,7 @@ internal static class Shipped
         Builder: ContentLayouts.Docx)
         {
             Writable = true,
+            ReadsInPlace = DocxParser.InPlace,
             Editing = DocxEdits.Instance,
             Transpile = Transpiles.By<DocxSpelling>(),
         };
