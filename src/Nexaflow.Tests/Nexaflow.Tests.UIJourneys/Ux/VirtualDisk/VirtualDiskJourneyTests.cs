@@ -5,12 +5,14 @@ using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
-namespace Nexaflow.Tests.Features.VirtualDisk.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the "OpenAsDiskAction" inspector: opens the corpus VHD through the explicit <b>As Disk</b>
 /// action (a double-click browses <i>into</i> the image instead — the journey's other step)
-/// and walks the contents tree's expand chevron and the action bar.
+/// and walks the contents tree's expand chevron and the action bar; a "?" search from the AI bar finds a file inside a folder left closed,
+/// because it walks the image rather than the rows on screen. A double-click browses into the image, and a file there opens in its own
+/// viewer; the file pane offers Mount for the image.
 /// <para>
 /// <b>Both action-bar buttons are present-checked and never pressed.</b> Extract raises a folder picker and
 /// writes every entry out; Mount attaches the image to the OS and, for a VHD, asks for elevation. Mount is
@@ -28,7 +30,10 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
     [TestMethod]
     [CoversNode("virtual-disk-viewer")]
     [CoversNode("vdisk-ui")]
-    public void VirtualDisk_Journey()
+    [JourneyCovers("node:vdisk-open-actions")]
+    [JourneyCovers("node:vdisk-search")]
+    [JourneyCovers("node:vdisk-vfs")]
+    public void An_image_is_inspected_searched_and_browsed_into_and_its_files_open()
     {
         RunStep("the inspector's contents tree and action bar", ActionBar);
         RunStep("a double-click browses into the image's contents", DoubleClickBrowsesIntoImage);
@@ -61,6 +66,13 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
             HasName("readme.txt") || HasName("README.TXT") || HasName("docs") || HasName("DOCS"), 12);
 
         Assert.IsTrue(browsedIn, "Double-clicking the VHD did not browse into its contents.");
+
+        // A file inside opens in its own viewer, read out of the image on demand.
+        var readme = WaitForName("readme.txt", 3) ?? WaitForName("README.TXT", 3);
+        Assert.IsNotNull(readme, "readme.txt is not listed inside the image.");
+        readme!.DoubleClick();
+        Wait.UntilInputIsProcessed();
+        Assert.IsNotNull(WaitForId("TextView", 10), "readme.txt inside the image did not open in the text viewer.");
         Assert.IsFalse(App.HasExited, "App crashed opening the VHD.");
     }
 
@@ -99,6 +111,16 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
             return WaitForFs(HasGuide, 6);
         });
 
+        // "?" walks the image, not the rows on screen: with docs closed again, its guide is found and shown.
+        Check("With docs closed, '?guide' finds docs/guide.txt and shows it", () =>
+        {
+            if (FolderRow() is not { } docs) return false;
+            docs.Click();
+            Wait.UntilInputIsProcessed();
+            Keyboard.Type(VirtualKeyShort.LEFT);
+            return WaitForFs(() => !HasGuide(), 6) && AskTheAiBar("?guide") && WaitForFs(HasGuide, 10);
+        });
+
         // Every column orders each folder's entries within it.
         CheckSortsBy("The Name header orders the rows", "FileListView", "FileList_Column_Name");
         CheckSortsBy("The Size header orders the rows", "FileListView", "FileList_Column_Size");
@@ -106,6 +128,13 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
 
         CheckPresent("Extract", "VirtualDisk_Extract");
         CheckPresent("Mount",   "VirtualDisk_Mount");
+
+        // The file pane offers Mount for the image as an action of its own — present, never pressed: it attaches the image to the OS.
+        Check("The file pane offers Mount for the image", () =>
+        {
+            NavigateFileBrowserTo(DiskFolder());
+            return SelectInFileList("sample.vhd", 10) && WaitForId("MountDiskAction", 6) is not null;
+        });
     }
 
     /// <summary>Whether docs/guide.txt is on screen — FAT may report 8.3 upper-case names, so either casing.</summary>
@@ -116,3 +145,4 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
         MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("VirtualDisk_Contents"))
                   ?.FindFirstDescendant(cf => cf.ByName("docs").Or(cf.ByName("DOCS")));
 }
+

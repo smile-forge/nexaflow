@@ -297,10 +297,39 @@
           }
         ]
       }
+    },
+    "virtual-disk-viewer": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/VirtualDisk/VirtualDiskJourneyTests.cs",
+            "class": "VirtualDiskJourneyTests",
+            "method": "An_image_is_inspected_searched_and_browsed_into_and_its_files_open"
+          }
+        ]
+      }
+    },
+    "vdisk-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/VirtualDisk/VirtualDiskJourneyTests.cs",
+            "class": "VirtualDiskJourneyTests",
+            "method": "An_image_is_inspected_searched_and_browsed_into_and_its_files_open"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/VirtualDiskViewTests.cs",
+            "class": "VirtualDiskViewTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 17,
+  "changed_sets": 19,
   "touched_nodes": [
     "email",
     "email-open",
@@ -318,6 +347,8 @@
     "log-viewer-toolbar",
     "log-viewer-ui",
     "tabular",
-    "tabular-ui"
+    "tabular-ui",
+    "vdisk-ui",
+    "virtual-disk-viewer"
   ]
 }

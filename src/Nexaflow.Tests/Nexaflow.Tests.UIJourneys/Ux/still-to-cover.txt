@@ -208,9 +208,6 @@ node:text-viewer-func-monitoring
 node:theme-system
 node:universal-drop-target
 node:vdisk-mount-service
-node:vdisk-open-actions
-node:vdisk-search
-node:vdisk-vfs
 node:video-engine
 node:video-gen-video
 node:video-hwdecode-config
