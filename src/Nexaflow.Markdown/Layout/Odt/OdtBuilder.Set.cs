@@ -1,0 +1,405 @@
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Odt.Stages;
+
+namespace Nexaflow.Markdown.Layout.Odt;
+
+public sealed partial class OdtBuilder
+{
+    /// <summary>The colours tracked changes are drawn in: what was put in, and what was taken out.</summary>
+    private const uint InsertedInk = 0xFF1E6FD9;
+
+    private const uint DeletedInk = 0xFFC62828;
+
+    /// <summary>A stretch of a line set as one: its run, the part it is drawn from, its letters set, and where along the line it stands.</summary>
+    private sealed record Group(Run Run, ISourcePart Part, IShapedText? Glyphs, double Width, double Advance)
+    {
+        public double X { get; set; }
+
+        /// <summary>How far down from the line's baseline it is set: up for a superscript.</summary>
+        public double Drop { get; init; }
+    }
+
+    /// <summary>
+    /// The lines of a paragraph set: each line's runs set in their faces, the line as tall as its tallest letters by the paragraph's line height,
+    /// its tabs reaching their stops, its words set to its alignment — and each line a slice of its own, its share of the paragraph's box drawn
+    /// with it.
+    /// </summary>
+    private List<OdtSlice> Set(ContentPart paragraph, OdtParagraphLook look, List<Run> runs, List<Line> lines, double width, double indent,
+                               double inset, double outset, double right, List<Anchored> anchored)
+    {
+        var k = K;
+        var box = look.Box;
+        var origin = indent + inset;
+        var slices = new List<OdtSlice>(lines.Count);
+        var bottom = 0.0;
+
+        for (var index = 0; index < lines.Count; index++)
+        {
+            var line = lines[index];
+            var last = index == lines.Count - 1;
+            var groups = Groups(line, runs, look, last);
+
+            var (ascent, descent) = Metrics(groups, look);
+            var natural = ascent + descent;
+
+            var (height, baseline) = look.LineHeight.Kind switch
+            {
+                OdtLineHeightKind.Exact => (look.LineHeight.Value * k, (look.LineHeight.Value * k) - descent),
+                OdtLineHeightKind.AtLeast => (Math.Max(natural, look.LineHeight.Value * k), ascent),
+                OdtLineHeightKind.Leading => (natural + (look.LineHeight.Value * k), ascent),
+                _ => (natural * look.LineHeight.Value, ascent),
+            };
+
+            // Lines a frame lets no text beside start below it.
+            var gap = Math.Max(0, line.Top - bottom);
+            var top = gap + (index == 0 ? ((box.BorderTop?.Width ?? 0) + box.PaddingTop) * k : 0);
+            var below = last ? ((box.BorderBottom?.Width ?? 0) + box.PaddingBottom) * k : 0;
+
+            Placed(groups, line, look, last, origin);
+
+            var into = new LayoutBuilder(Medium);
+            into.Open(OdtPieceKinds.Line, paragraph, stops: LayoutStops.None);
+
+            var whole = top + height + below;
+            Boxed(into, box, indent, width - right, gap, whole - gap, index == 0, last);
+
+            var notes = (List<OdtSlice>?)null;
+            var floats = (List<OdtFloat>?)null;
+
+            foreach (var group in groups)
+            {
+                Drawn(into, group, top + baseline, behind: box.Background);
+
+                if (group.Run.Notes is { } cited && group.Run.Text.Length >= 0 && !(notes?.Contains(cited[0]) ?? false))
+                    (notes ??= []).AddRange(cited);
+
+                if (group.Run.Floats is { } own)
+                    foreach (var drift in own)
+                        (floats ??= []).Add(drift.OnPage ? drift : drift with { X = drift.X + group.X, Y = drift.Y + top });
+            }
+
+            if (groups.Count == 0) Caret(into, paragraph, origin + line.Start, top, look);
+
+            if (index == 0)
+                foreach (var (drift, _) in anchored)
+                {
+                    if (drift.OnPage) (floats ??= []).Add(drift);
+                    else into.Graft(drift.Tree, new LayoutPoint(drift.X, drift.Y));
+                }
+
+            // The last line stands tall enough that no frame anchored in the paragraph reaches into what follows it.
+            if (last)
+            {
+                var reaches = anchored.Where(each => !each.Drift.OnPage && each.Wrap != "run-through").Select(each => each.Drift.Y + each.Drift.Height).DefaultIfEmpty(0).Max();
+                whole = Math.Max(whole, reaches - bottom);
+            }
+
+            into.Close();
+
+            slices.Add(new OdtSlice(into.Seal(), whole) { Notes = notes, Floats = floats });
+            bottom += whole;
+        }
+
+        return slices;
+    }
+
+    // ── Setting a line's runs ───────────────────────────────────────────────
+
+    /// <summary>The line's pieces set as groups: each run's stretch on the line one group — or, on a justified line, each word one.</summary>
+    private List<Group> Groups(Line line, List<Run> runs, OdtParagraphLook look, bool last)
+    {
+        var groups = new List<Group>();
+        var justified = (last || line.Broken ? look.LastAlign : look.Align) == OdtAlign.Justified;
+
+        for (var at = 0; at < line.Pieces.Count;)
+        {
+            var (index, start, end) = line.Pieces[at++];
+            var run = runs[index];
+
+            if (run.Kind == RunKind.Break) continue;
+
+            if (run.Kind == RunKind.Tab)
+            {
+                groups.Add(new Group(run, run.Part, null, 0, 0));
+                continue;
+            }
+
+            if (run.Kind == RunKind.Inset)
+            {
+                groups.Add(new Group(run, run.Part, null, run.InsetWidth, run.InsetWidth));
+                continue;
+            }
+
+            // A justified line's words each stand apart, so the room between them can widen; any other line sets a run's stretch whole.
+            if (!justified && run.Look.LetterSpacing == 0)
+                while (at < line.Pieces.Count && line.Pieces[at].Run == index && line.Pieces[at].Start == end) end = line.Pieces[at++].End;
+
+            if (run.Look.LetterSpacing != 0)
+            {
+                for (var letter = start; letter < end; letter++) groups.Add(SetGroup(run, letter, letter + 1));
+                continue;
+            }
+
+            groups.Add(SetGroup(run, start, end));
+        }
+
+        return groups;
+    }
+
+    /// <summary>A run's characters from <paramref name="start"/> to <paramref name="end"/>, set in its face.</summary>
+    private Group SetGroup(Run run, int start, int end)
+    {
+        var text = start == 0 && end == run.Text.Length ? run.Text : run.Text[start..end];
+        var look = run.Look;
+        var ink = run.Marking switch
+        {
+            Marking.Inserted => Ink(InsertedInk),
+            Marking.Deleted => Ink(DeletedInk),
+            _ => Inked(look, look.Wash),
+        };
+
+        var lines = (look.Underline is OdtLine.None ? TextLines.None : look.Underline == OdtLine.Dotted ? TextLines.Dotted : TextLines.Under)
+                    | (look.Strike is OdtLine.None ? TextLines.None : TextLines.Through)
+                    | (run.Marking == Marking.Inserted ? TextLines.Under : TextLines.None)
+                    | (run.Marking == Marking.Deleted ? TextLines.Through : TextLines.None);
+
+        var glyphs = Medium.Shape(text, Face(look), Size(look), ink, lines, look.Underline == OdtLine.Dotted ? ink : null);
+        var spacing = look.LetterSpacing * K;
+        var part = !run.Maps || (start == 0 && end == run.Text.Length) ? run.Part : new PartSlice(run.Part, start, end - start);
+
+        return new Group(run, part, glyphs, glyphs.Width + spacing, glyphs.WidthWithSpace + spacing)
+        {
+            Drop = -look.Raise * look.Size * K,
+        };
+    }
+
+    /// <summary>How far above and below its baseline a line's groups reach — an empty line its paragraph's own letters.</summary>
+    private (double Ascent, double Descent) Metrics(List<Group> groups, OdtParagraphLook look)
+    {
+        var (ascent, descent) = (0.0, 0.0);
+        var any = false;
+
+        foreach (var group in groups)
+        {
+            if (group.Glyphs is { } glyphs)
+            {
+                ascent = Math.Max(ascent, glyphs.Baseline - group.Drop);
+                descent = Math.Max(descent, glyphs.Height - glyphs.Baseline + group.Drop);
+                any = true;
+            }
+            else if (group.Run.Kind == RunKind.Inset)
+            {
+                ascent = Math.Max(ascent, group.Run.InsetBaseline);
+                descent = Math.Max(descent, group.Run.InsetHeight - group.Run.InsetBaseline);
+                any = true;
+            }
+        }
+
+        if (!any || ascent + descent <= 0)
+        {
+            var space = Medium.Shape(" ", Face(look.Run), Size(look.Run), Ink(Black));
+            ascent = Math.Max(ascent, space.Baseline);
+            descent = Math.Max(descent, space.Height - space.Baseline);
+        }
+
+        return (ascent, descent);
+    }
+
+    /// <summary>
+    /// Where each group stands along its line: one after another from the line's start, each tab reaching its stop as its kind says — the words
+    /// after a right stop ending at it, a centred one's centred on it, a decimal one's decimal point on it — and the line set to its alignment.
+    /// </summary>
+    private void Placed(List<Group> groups, Line line, OdtParagraphLook look, bool last, double origin)
+    {
+        var x = line.Start;
+        var tab = 0;
+
+        for (var at = 0; at < groups.Count; at++)
+        {
+            var group = groups[at];
+
+            if (group.Run.Kind == RunKind.Tab)
+            {
+                var set = tab < line.Tabs.Count ? line.Tabs[tab++] : null;
+                var stop = set?.Stop ?? x;
+
+                var following = 0.0;
+                var toDecimal = 0.0;
+                var foundDecimal = false;
+
+                for (var after = at + 1; after < groups.Count && groups[after].Run.Kind != RunKind.Tab; after++)
+                {
+                    var next = groups[after];
+                    following += next.Advance;
+
+                    if (set?.Kind == OdtTabKind.Decimal && !foundDecimal && next.Glyphs is { } glyphs)
+                    {
+                        var point = glyphs.Text.IndexOf(set.Decimal);
+                        if (point >= 0)
+                        {
+                            toDecimal += point == 0 ? 0 : Medium.Shape(glyphs.Text[..point], Face(next.Run.Look), Size(next.Run.Look), Ink(Black)).WidthWithSpace;
+                            foundDecimal = true;
+                        }
+                        else toDecimal += next.Advance;
+                    }
+                }
+
+                var reach = set?.Kind switch
+                {
+                    OdtTabKind.Right => stop - following,
+                    OdtTabKind.Centre => stop - (following / 2),
+                    OdtTabKind.Decimal => stop - (foundDecimal ? toDecimal : following),
+                    _ => stop,
+                };
+
+                var advance = Math.Max(0, reach - x);
+                groups[at] = group with { Width = advance, Advance = advance, Run = group.Run with { Text = set?.Leader ?? string.Empty } };
+                groups[at].X = origin + x;
+                x += advance;
+                continue;
+            }
+
+            group.X = origin + x;
+            x += group.Advance;
+        }
+
+        if (groups.Count == 0) return;
+
+        var align = last || line.Broken ? look.LastAlign == OdtAlign.Justified && !last ? OdtAlign.Justified : Lasting(look) : look.Align;
+        var used = groups[^1].X - origin + groups[^1].Width - line.Start;
+        var left = Math.Max(line.Room - used, 0);
+
+        switch (align)
+        {
+            case OdtAlign.Centre: Shift(left / 2); break;
+            case OdtAlign.End: Shift(left); break;
+
+            case OdtAlign.Justified when !last && !line.Broken && line.Tabs.Count == 0:
+            {
+                var spaces = 0;
+                for (var at = 0; at < groups.Count - 1; at++)
+                    if (groups[at].Glyphs is { Text.Length: > 0 } words && char.IsWhiteSpace(words.Text[^1])) spaces++;
+
+                if (spaces == 0) break;
+
+                var widen = left / spaces;
+                var by = 0.0;
+
+                for (var at = 0; at < groups.Count; at++)
+                {
+                    groups[at].X += by;
+                    if (at < groups.Count - 1 && groups[at].Glyphs is { Text.Length: > 0 } words && char.IsWhiteSpace(words.Text[^1])) by += widen;
+                }
+
+                break;
+            }
+        }
+
+        void Shift(double by)
+        {
+            foreach (var group in groups) group.X += by;
+        }
+    }
+
+    /// <summary>How a paragraph's last line is set: as its last line is set where it says, and otherwise as its other lines — but never justified.</summary>
+    private static OdtAlign Lasting(OdtParagraphLook look) =>
+        look.LastAlign != OdtAlign.Start ? look.LastAlign : look.Align == OdtAlign.Justified ? OdtAlign.Start : look.Align;
+
+    // ── Drawing a line ──────────────────────────────────────────────────────
+
+    /// <summary>One group drawn on its line, standing on <paramref name="baseline"/>: its wash, its letters, its leader, its box.</summary>
+    private void Drawn(LayoutBuilder into, Group group, double baseline, uint? behind)
+    {
+        var run = group.Run;
+
+        if (run.Kind == RunKind.Tab)
+        {
+            into.Open(OdtPieceKinds.Tab, run.Part, new LayoutPoint(group.X, baseline - (Size(run.Look) * 0.8)), LayoutStops.None);
+            into.Covers(new LayoutRect(0, 0, Math.Max(group.Width, 0), Size(run.Look)));
+
+            if (run.Text.Length > 0 && group.Width > 0)
+            {
+                var leader = Medium.Shape(run.Text, Face(run.Look), Size(run.Look), Inked(run.Look, behind));
+                var count = (int)Math.Floor(group.Width / Math.Max(leader.WidthWithSpace, 0.5));
+
+                if (count > 1)
+                {
+                    var filled = Medium.Shape(string.Concat(Enumerable.Repeat(run.Text, count - 1)), Face(run.Look), Size(run.Look), Inked(run.Look, behind));
+                    into.Draw(new TextMark(filled, new LayoutPoint(group.Width - filled.Width, (Size(run.Look) * 0.8) - filled.Baseline), Inked(run.Look, behind)));
+                }
+            }
+
+            into.Close();
+            return;
+        }
+
+        if (run.Kind == RunKind.Inset)
+        {
+            into.Open(OdtPieceKinds.Box, run.Part, new LayoutPoint(group.X, baseline - run.InsetBaseline));
+            into.Graft(run.Inset!, default);
+            into.Close();
+            return;
+        }
+
+        if (group.Glyphs is not { } glyphs) return;
+
+        var top = baseline + group.Drop - glyphs.Baseline;
+
+        if (run.Look.Wash is { } wash)
+        {
+            into.Open(OdtPieceKinds.Box, stops: LayoutStops.None);
+            into.Draw(new WashMark(new LayoutRect(group.X, top, glyphs.WidthWithSpace, glyphs.Height), Ink(wash)));
+            into.Close();
+        }
+
+        var ink = run.Marking switch
+        {
+            Marking.Inserted => Ink(InsertedInk),
+            Marking.Deleted => Ink(DeletedInk),
+            _ => Inked(run.Look, run.Look.Wash ?? behind),
+        };
+
+        if (run.Link is null && run.Tip is null)
+        {
+            LayoutText.Words(into, glyphs, new LayoutPoint(group.X, top), double.PositiveInfinity, LayoutAlign.Left, group.Part, OdtPieceKinds.Words,
+                             maps: run.Maps, writes: !run.Maps, ink: ink);
+            return;
+        }
+
+        into.Open(OdtPieceKinds.Box, group.Part, new LayoutPoint(group.X, top));
+        if (run.Link is { } href) into.Links(href, href);
+        if (run.Tip is { } tip) into.Tip(tip);
+
+        LayoutText.Words(into, glyphs, default, double.PositiveInfinity, LayoutAlign.Left, group.Part, OdtPieceKinds.Words,
+                         maps: run.Maps, writes: !run.Maps, ink: ink);
+        into.Close();
+    }
+
+    /// <summary>Where the caret stands in a paragraph with nothing in it: just inside it, a letter tall.</summary>
+    private void Caret(LayoutBuilder into, ContentPart paragraph, double x, double top, OdtParagraphLook look)
+    {
+        var glyphs = Medium.Shape(" ", Face(look.Run), Size(look.Run), Ink(Black));
+        LayoutText.Words(into, glyphs, new LayoutPoint(x, top), double.PositiveInfinity, LayoutAlign.Left, Inside(paragraph), OdtPieceKinds.Words,
+                         maps: false, writes: true, ink: Ink(Black));
+    }
+
+    /// <summary>A line's share of its paragraph's box: the wash behind it, its sides' borders, and the top or the bottom where it is first or last.</summary>
+    private void Boxed(LayoutBuilder into, OdtBoxLook box, double left, double right, double top, double height, bool first, bool last)
+    {
+        if (box.Background is null && !box.Bordered) return;
+
+        var rect = new LayoutRect(left, top, Math.Max(right - left, 0), Math.Max(height, 0));
+
+        into.Open(OdtPieceKinds.Box, stops: LayoutStops.None);
+        if (box.Background is { } wash) into.Draw(new WashMark(rect, Ink(wash)));
+
+        Bordered(into, box with
+        {
+            BorderTop = first ? box.BorderTop : null,
+            BorderBottom = last ? box.BorderBottom : null,
+        }, rect);
+
+        into.Close();
+    }
+}

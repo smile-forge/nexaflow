@@ -1138,6 +1138,26 @@ document's own (§8). What a page draws, which image stands where, is the page a
 through that thread for a page asked for by number, and the screen's own page for one pressed. What the pages are, drawing nothing —
 how many, where each is written, how large each is shown, what each is drawn from — is its object index's (`PdfPageFacts`).
 
+### OpenDocument text
+
+**An OpenDocument is read as the XML it is written as**: a package's styles part followed by its content part, as the Writing
+page hands it over (`OdtPackage`), or a flat document whole. `OdtParser` reads XML and nothing else — every element, attribute,
+run of text, reference, comment and instruction a piece standing where it was read from, the character a reference spells hung
+beneath it — and reads the whole document as one unit. Its stages say what the XML means, each in the language's own nodes
+(`OdtElementNode`, `OdtDocumentNode`): what each name is by the namespace its prefix is bound to (`ResolveNames`); how every
+paragraph, span, table, row, cell, section, note and frame is set, down its styles' parents to its family's default, each part's
+automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a paragraph's spaces it draws (`ReadSpaces`); the label
+each list and the outline give a paragraph and where it stands (`NumberLists`); which headings the outline holds
+(`PromoteHeadings`); which pictures the host finds (`FindPictures`); and which changes are tracked (`ReadChanges`).
+
+**Pages are the builder's.** `OdtBuilder` lays every line of every paragraph and every row of every table once as a tree of its
+own, then fills pages with them in order — each page its layout's size and margins, its header and footer laid for that page, its
+body in its columns, the footnotes its lines cite at its foot — and marks each page a sheet of its own for paper. Its paragraphs are
+set by its own line setter, since ODF's paragraph model is its own: mixed runs, alignment and justification, tab stops of every
+kind with their leaders, line heights, borders, drop capitals and frames the lines run round. What it draws is read as its words
+(`IDrawnWords`), never its XML, so it is searched and copied as a reader reads it. An edit (`OdtEdits`) writes words where they are
+drawn, spelled as ODF spells them (`OdtSpelling`), and leaves every tag and style as it was written.
+
 ## The oracles
 
 A construct list says what is supported (`AbcConstructs` and its peers in `Nexaflow.Tests.Fixtures`), and a corpus says

@@ -1,6 +1,6 @@
 # Writing
 
-A Writing page is one document of flowing text: a [Markdown](help:Markdown) document, a [rich-text](help:Rtf) document,
+A Writing page is one document of flowing text: a [Markdown](help:Markdown) document, a [rich-text](help:Rtf) document, an [OpenDocument text](help:Odt),
 or a text file opened as writing. It
 is drawn as a page you read and write in place, and the parts that depend on the kind of document — the views it has, the
 outline, what the footer counts — come from that kind.

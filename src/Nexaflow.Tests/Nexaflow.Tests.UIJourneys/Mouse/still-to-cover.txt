@@ -92,6 +92,7 @@ viewer:.exe
 viewer:.fbx
 viewer:.flac
 viewer:.flv
+viewer:.fodt
 viewer:.gemspec
 viewer:.gif
 viewer:.glb
@@ -165,6 +166,7 @@ viewer:.ndo
 viewer:.nff
 viewer:.nupkg
 viewer:.obj
+viewer:.odt
 viewer:.off
 viewer:.ogex
 viewer:.ogg
@@ -172,6 +174,7 @@ viewer:.ogv
 viewer:.opus
 viewer:.ora
 viewer:.otf
+viewer:.ott
 viewer:.pdf
 viewer:.php
 viewer:.phtml

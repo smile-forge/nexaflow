@@ -105,6 +105,15 @@
     ]
   },
   {
+    "ExperienceId": "/document/odt",
+    "Source": "User",
+    "Criteria": [
+      { "Type": "Extension", "Value": "*.odt" },
+      { "Type": "Extension", "Value": "*.ott" },
+      { "Type": "Extension", "Value": "*.fodt" }
+    ]
+  },
+  {
     "ExperienceId": "/text/log",
     "Source": "User",
     "Criteria": [

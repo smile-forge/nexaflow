@@ -181,4 +181,7 @@ public static class ContentLayouts
 
     /// <summary>A PDF: its pages, each as its stage worked out what it draws, one under another.</summary>
     public static Type Pdf => typeof(Nexaflow.Markdown.Layout.Pdf.PdfPagesBuilder);
+
+    /// <summary>An OpenDocument text: the pages it is printed on, each at its own size, one under another.</summary>
+    public static Type Odt => typeof(Nexaflow.Markdown.Layout.Odt.OdtBuilder);
 }

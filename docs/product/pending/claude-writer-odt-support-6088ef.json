@@ -1,0 +1,163 @@
+{
+  "branch": "claude/writer-odt-support-6088ef",
+  "nodes": {
+    "odt-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/OdtParser.cs",
+          "class": "OdtParser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtStyleSheet.cs",
+          "class": "OdtStyleSheet"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/NumberLists.cs",
+          "class": "NumberLists"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/ReadSpaces.cs",
+          "class": "ReadSpaces"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Odt/OdtParserTests.cs",
+            "class": "OdtParserTests"
+          }
+        ]
+      }
+    },
+    "odt-drawing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtBuilder.cs",
+          "class": "OdtBuilder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtGeometry.cs",
+          "class": "OdtGeometry"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtDrawingTests.cs",
+            "class": "OdtDrawingTests"
+          }
+        ]
+      }
+    },
+    "odt-editing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtEdits.cs",
+          "class": "OdtEdits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtSpelling.cs",
+          "class": "OdtSpelling"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtDrawn.cs",
+          "class": "OdtDrawn"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtEditsTests.cs",
+            "class": "OdtEditsTests"
+          }
+        ]
+      }
+    },
+    "writing-odt": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/OdtWritingFormat.cs",
+          "class": "OdtWritingFormat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/OdtPackage.cs",
+          "class": "OdtPackage"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtParagraphUnits.cs",
+          "class": "OdtParagraphUnits"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtWritingFormatTests.cs",
+            "class": "OdtWritingFormatTests"
+          }
+        ],
+        "docs": [
+          {
+            "type": "markdown",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/Odt.md",
+            "title_path": [
+              "OpenDocument text"
+            ]
+          }
+        ]
+      }
+    },
+    "odt-open-actions": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/FileActions/ShowOdtAction.cs",
+          "class": "ShowOdtAction"
+        }
+      ]
+    },
+    "odt-text-extractor": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/Search/OdtTextExtractor.cs",
+          "class": "OdtTextExtractor"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtWritingFormatTests.cs",
+            "class": "OdtWritingFormatTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 12,
+  "touched_nodes": [
+    "odt-drawing",
+    "odt-editing",
+    "odt-open-actions",
+    "odt-reading",
+    "odt-text-extractor",
+    "writing-odt"
+  ]
+}
