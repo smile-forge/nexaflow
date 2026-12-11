@@ -8,6 +8,7 @@
         xmlns:m="using:Nexaflow.Session.Models"
         xmlns:fc="using:Nexaflow.Features.Common"
         xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+        xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
         xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
         xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
@@ -126,11 +127,12 @@
             </Button>
         </StackPanel>
 
-        <!-- ROW 1 — TOP BAR: logo and activity | the ribbon | Help, Options and Messages. -->
+        <!-- ROW 1 — TOP BAR: logo and activity | the ribbon | Help, Options and Messages. Its rules are a device pixel at every scale, so
+             the band above the ribbon is not pushed down by a rule layout rounding thickens. -->
         <Grid Grid.Row="1" x:Name="TopBar" ColumnDefinitions="200,*,180" Background="{DynamicResource Chrome.Panel}">
 
             <Border Grid.Column="0" Background="{DynamicResource Chrome.Deep}" BorderBrush="{DynamicResource Chrome.Border}"
-                    BorderThickness="0,0,1,0" ClipToBounds="True">
+                    beh:DevicePixels.Border="0,0,1,0" ClipToBounds="True">
                 <Grid Margin="20,0" RowDefinitions="*,Auto">
                     <!-- The logo's gradient follows the theme's accent. -->
                     <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="⬡ NexaFlow" FontSize="20" FontWeight="Bold"
@@ -153,7 +155,7 @@
             </Border>
 
             <Border Grid.Column="1" Background="{DynamicResource Chrome.Bg}" BorderBrush="{DynamicResource Chrome.Border}"
-                    BorderThickness="0,1,0,0">
+            beh:DevicePixels.Border="0,1,0,0">
                 <ribbon:RibbonControl x:Name="RibbonControl"
                                       AutomationProperties.AutomationId="RibbonControl"
                                       Runtime="{Binding CurrentRuntime}"
@@ -169,7 +171,7 @@
                                       Shell="{Binding ShellServices}"/>
             </Border>
 
-            <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" BorderThickness="1,0,0,0"
+            <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" beh:DevicePixels.Border="1,0,0,0"
                     Background="{DynamicResource Chrome.RightPanel}">
                 <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,20,10">
                     <!-- Help: this page's help, beside it (also F1); pressed again while it shows that page, it closes. -->

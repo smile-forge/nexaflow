@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -14,12 +15,14 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using Nexaflow.Icons;
 using Nexaflow.Interaction;
 using Nexaflow.Localization;
 using Nexaflow.Shell.Converters;
 using Nexaflow.Shell.Lifetime;
 using Nexaflow.Shell.ViewModels;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
+using Nexaflow.Visuals.Avalonia.Icons;
 
 namespace Nexaflow.Shell.Controls;
 
@@ -144,9 +147,14 @@ public partial class TabStrip : UserControl, IDropTarget
 
     // ── A tab ─────────────────────────────────────────────────────────────
 
+    /// <summary>A page's icon, kept as text, as the icon it names.</summary>
+    private static readonly FuncValueConverter<string?, IconRef> IconOfText = new(IconRef.Parse);
+
     private TabStripItem BuildTab(Page tab)
     {
-        var icon  = new TextBlock { FontSize = 13, Margin = new Thickness(0, 0, 6, 0), [!TextBlock.TextProperty] = new Binding(nameof(Page.Icon)) };
+        // Drawn in the tab's own colour, as the ribbon draws its icons, never in an emoji's colours.
+        var icon  = new IconGlyph { FontSize = 13, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+                                    [!IconGlyph.IconProperty] = new Binding(nameof(Page.Icon)) { Converter = IconOfText } };
         // Shortened for the strip; the whole title is the tab's tooltip when it was shortened. Both read the page's real title, so
         // nothing downstream (quick-open, pinning, the session, the AI's context) ever sees the shortened form.
         var label = new TextBlock { FontSize = 12, [!TextBlock.TextProperty] = new Binding(nameof(Page.Title)) { Converter = TabTitleConverter.Instance } };
@@ -286,7 +294,7 @@ public partial class TabStrip : UserControl, IDropTarget
                 Orientation = Orientation.Horizontal,
                 Children =
                 {
-                    new TextBlock { Text = tab.Icon,  FontSize = 13, Margin = new Thickness(0, 0, 8, 0) },
+                    new IconGlyph { Icon = IconRef.Parse(tab.Icon), FontSize = 13, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center },
                     new TextBlock { Text = tab.Title, FontSize = 12 },
                 },
             },
