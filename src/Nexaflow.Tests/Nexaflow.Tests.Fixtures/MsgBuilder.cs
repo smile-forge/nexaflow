@@ -5,14 +5,15 @@ using System.IO;
 using System.Text;
 using Nexaflow.IO.CompoundFile;
 
-namespace Nexaflow.Tests.Features.Email;
+namespace Nexaflow.Tests.Fixtures;
 
 /// <summary>
 /// Writes <c>.msg</c> files as MS-OXMSG lays them out — a property stream with fixed-size values, a <c>__substg1.0_</c>
 /// stream for each variable-size one, a storage for each recipient and each attachment, an embedded message as an object
-/// storage — so the reader is tested against the format rather than against what any one client happens to write.
+/// storage — so the reader is tested against the format rather than against what any one client happens to write. Shared by the
+/// email tests and the sample corpus's <c>.msg</c> (<see cref="EmailSamples"/>).
 /// </summary>
-internal sealed class MsgBuilder
+public sealed class MsgBuilder
 {
     // MAPI property types.
     private const ushort Integer32 = 0x0003;

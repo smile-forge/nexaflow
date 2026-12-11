@@ -26,4 +26,10 @@
     <PackageReference Include="K4os.Compression.LZ4.Streams" Version="1.3.10" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The compound file an Outlook .msg is: MsgBuilder lays a message's properties out in one (EmailSamples' .msg). Toolkit- and
+         OS-free, like everything this library takes. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.CompoundFile\Nexaflow.IO.CompoundFile.csproj" />
+  </ItemGroup>
+
 </Project>
