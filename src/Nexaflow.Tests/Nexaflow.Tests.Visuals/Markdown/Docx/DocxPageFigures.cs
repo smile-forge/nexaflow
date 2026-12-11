@@ -24,6 +24,9 @@ namespace Nexaflow.Tests.Visuals.Markdown.Docx;
 [NoCoverage("writes pictures of a document's pages")]
 public class DocxPageFigures
 {
+    /// <summary>How many letters are typed to time a keystroke, the middle of the later half taken as the time once warm.</summary>
+    private const int Typed = 12;
+
     [TestMethod]
     public void WritePagesOfEachDocument()
     {
@@ -49,11 +52,20 @@ public class DocxPageFigures
                     var laid = engine.Lay("docx", EditState.For(text), AvaloniaStyles.Light, 1000, true);
                     var first = watch.ElapsedMilliseconds;
 
-                    watch.Restart();
+                    // A word typed a third of the way in, a letter at a time: the first keystroke, and the slowest once the code it runs is warm.
                     var middle = text.IndexOf("<w:t>", text.Length / 3, StringComparison.Ordinal);
-                    var typed = middle > 0 ? text.Insert(middle + 5, "x") : text;
-                    engine.Lay("docx", EditState.For(typed), AvaloniaStyles.Light, 1000, true);
-                    var again = watch.ElapsedMilliseconds;
+                    var typed = text;
+                    var keystrokes = new List<long>();
+                    for (var letter = 0; letter < Typed && middle > 0; letter++)
+                    {
+                        typed = typed.Insert(middle + 5 + letter, "x");
+                        watch.Restart();
+                        engine.Lay("docx", EditState.For(typed), AvaloniaStyles.Light, 1000, true);
+                        keystrokes.Add(watch.ElapsedMilliseconds);
+                    }
+
+                    var again = keystrokes.Count > 0 ? keystrokes[0] : 0;
+                    var warm = keystrokes.Count > 1 ? keystrokes.Skip(Typed / 2).Order().ElementAt((keystrokes.Count - (Typed / 2)) / 2) : again;
 
                     var name = Path.GetFileNameWithoutExtension(path);
                     var page = 0;
@@ -64,7 +76,7 @@ public class DocxPageFigures
                         picture?.Save(Path.Combine(folder, $"{name}-{++page:000}.png"));
                     }
 
-                    Console.WriteLine($"{name}: {page} page(s), laid in {first} ms, laid again after a keystroke in {again} ms, {laid.Trouble.Count} trouble");
+                    Console.WriteLine($"{name}: {page} page(s), laid in {first} ms, laid again after a keystroke in {again} ms ({warm} ms warm), {laid.Trouble.Count} trouble");
                 });
             }
             finally

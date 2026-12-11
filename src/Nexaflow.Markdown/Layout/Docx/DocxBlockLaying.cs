@@ -19,7 +19,31 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     private const double UsualCellMargin = 5.4;
 
     /// <summary><paramref name="block"/>, in the part named <paramref name="inPart"/>, laid <paramref name="width"/> wide — or null for nothing that lays.</summary>
+    /// <summary>
+    /// <paramref name="block"/> laid <paramref name="width"/> wide, where <paramref name="place"/> says it stands on a page — a header's, a
+    /// footer's, a note's — or nowhere in particular. Laid where it stands, it is laid once for every place only where it shows something
+    /// worked out there, a page number; else once, whatever page asks — so a header's table lays the line with the number in it on every
+    /// page, and its other cells once.
+    /// </summary>
     public (LayoutTree Tree, double Height)? Lay(ContentPart block, string inPart, double width, DocxPlace? place = null)
+    {
+        if (place is null) return Laid(block, inPart, width, null);
+
+        if (!_dynamic.TryGetValue(block, out var dynamic))
+            _dynamic[block] = dynamic = block.Node.SelfAndDescendants().Any(node => node is DocxRun { Field.Field.Dynamic: true });
+
+        var placed = dynamic ? place : null;
+        var key = (block, width, placed);
+        if (_placed.TryGetValue(key, out var known)) return known;
+
+        return _placed[key] = Laid(block, inPart, width, placed);
+    }
+
+    /// <summary>What was laid standing somewhere on a page, by where — for a block showing something worked out there — and which blocks do.</summary>
+    private readonly Dictionary<(ContentPart Block, double Width, DocxPlace? Place), (LayoutTree Tree, double Height)?> _placed = [];
+    private readonly Dictionary<ContentPart, bool> _dynamic = [];
+
+    private (LayoutTree Tree, double Height)? Laid(ContentPart block, string inPart, double width, DocxPlace? place)
     {
         switch (block.Node)
         {

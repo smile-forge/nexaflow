@@ -215,7 +215,6 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
 {
     private readonly Dictionary<(string Part, double Width, DocxPlace? Place), (LayoutTree, double)?> _laid = [];
     private readonly Dictionary<string, (ContentPart? Story, bool Dynamic)> _stories = new(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>The header — or, where not <paramref name="header"/>, the footer — <paramref name="page"/> takes, laid as it is at <paramref name="place"/>.</summary>
     public (LayoutTree Tree, double Height)? Laid(DocxPage page, bool header, IReadOnlyList<DocxFlowSection> sections, DocxPlace place)
     {
