@@ -50,7 +50,6 @@ viewer:.flac
 viewer:.flv
 viewer:.glb
 viewer:.hmp
-viewer:.ico
 viewer:.ifc
 viewer:.ifczip
 viewer:.img
@@ -91,11 +90,8 @@ viewer:.ogex
 viewer:.ogg
 viewer:.ogv
 viewer:.opus
-viewer:.ora
 viewer:.ply
 viewer:.pmx
-viewer:.psb
-viewer:.psd
 viewer:.q3o
 viewer:.q3s
 viewer:.rar
@@ -113,8 +109,6 @@ viewer:.taz
 viewer:.tbz2
 viewer:.ter
 viewer:.tgz
-viewer:.tif
-viewer:.tiff
 viewer:.txz
 viewer:.tzst
 viewer:.vdi
@@ -125,7 +119,6 @@ viewer:.vrm
 viewer:.vsix
 viewer:.war
 viewer:.webm
-viewer:.webp
 viewer:.whl
 viewer:.wma
 viewer:.wmv

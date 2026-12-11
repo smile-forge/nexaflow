@@ -60,6 +60,7 @@ public static class TestSampleData
         new LogSamples(),
         new BinarySamples(),
         new ImageSamples(),
+        new ImageFormatSamples(),
         new ArchiveSamples(),
         new Model3DSamples(),
         new AudioSamples(),

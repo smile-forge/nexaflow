@@ -1,0 +1,61 @@
+using System.IO;
+using System.IO.Compression;
+using Nexaflow.IO.Common.OpenRaster;
+using Nexaflow.Media.Photoshop;
+using Nexaflow.Media.Pictures;
+using Nexaflow.Tests.Fixtures;
+
+namespace Nexaflow.Tests.Features.Images;
+
+/// <summary>
+/// The corpus's picture formats beyond the album's are what they say they are: each one read whole by the reader the app reads it
+/// with — Windows' codecs for the icon, the TIFFs and the WebP; the app's own readers for Photoshop's two forms and OpenRaster.
+/// A file the sweep opens without the viewer crashing proves little if the viewer could not read it.
+/// </summary>
+[TestClass]
+public class ImageFormatSamplesTests
+{
+    private static string Sample(string name) => TestSampleData.Path("image-formats", name);
+
+    [TestMethod]
+    [CoversNode("images")]
+    [DataRow("icon.ico", 48, 32)]
+    [DataRow("gradient.tif", 48, 32)]
+    [DataRow("gradient.tiff", 48, 32)]
+    [DataRow("pixel.webp", 1, 1)]
+    public void APictureWindowsReads_DecodesToItsSize(string name, int width, int height)
+    {
+        var picture = WindowsPictures.Pixels(File.ReadAllBytes(Sample(name)));
+
+        Assert.IsNotNull(picture, $"{name} did not decode");
+        Assert.AreEqual((width, height), (picture.Width, picture.Height), name);
+    }
+
+    [TestMethod]
+    [CoversNode("images-psd")]
+    [DataRow("layered.psd", false)]
+    [DataRow("layered.psb", true)]
+    public void APhotoshopDocument_ReadsAsAnRgbPictureOfItsSize(string name, bool large)
+    {
+        using var stream = File.OpenRead(Sample(name));
+        var header = PhotoshopReader.Read(stream).Header;
+
+        Assert.AreEqual(large, header.IsLarge, name);
+        Assert.AreEqual((48, 32, 3, 8), (header.Width, header.Height, header.Channels, header.Depth), name);
+    }
+
+    [TestMethod]
+    [CoversNode("images-ora")]
+    public void AnOpenRasterPackage_OpensOnItsMediaType_AndStacksItsOneLayer()
+    {
+        using var zip = ZipFile.OpenRead(Sample("layered.ora"));
+        Assert.AreEqual("mimetype", zip.Entries[0].FullName, "the media type comes first");
+
+        using var stack = new MemoryStream();
+        using (var entry = zip.GetEntry("stack.xml")!.Open()) entry.CopyTo(stack);
+        var image = OpenRasterPackage.Parse(stack.ToArray());
+
+        Assert.AreEqual((48, 32), (image.Width, image.Height));
+        Assert.IsNotNull(zip.GetEntry("data/background.png"), "the layer it names is in the package");
+    }
+}
