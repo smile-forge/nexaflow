@@ -134,7 +134,7 @@ internal sealed class DocxDiagrams(StageMemory? memory = null) : IAstStage
 
             var part = made[at];
             made[at] = DocxKeeping.Part(memory, typeof(DocxDiagrams), part, drawnFrom,
-                () => AstRewrite.Each(part, node => Used(node, roots, diagrams),
+                () => AstRewrite.Each(part, node => this.Used(node, roots, diagrams),
                     block => DocxKeeping.Recalled(memory, typeof(DocxDiagrams), block, drawnFrom),
                     (block, carried) => DocxKeeping.Keep(memory, typeof(DocxDiagrams), block, drawnFrom, carried)));
         }
@@ -172,8 +172,8 @@ internal sealed class DocxDiagrams(StageMemory? memory = null) : IAstStage
     }
 
     /// <summary><paramref name="node"/> carrying the diagram it draws, where it is a drawing of a diagram carrying none yet.</summary>
-    private static ContentNode Used(ContentNode node, Dictionary<string, DocxElement> roots, Dictionary<DrawingDiagram, DocxDiagramUse> diagrams) =>
-        node is DocxDrawing { Graphic: DrawingDiagram graphic } drawing && !Carries(drawing) ? drawing.With([.. drawing.Children, Use(graphic, roots, diagrams)]) : node;
+    private ContentNode Used(ContentNode node, Dictionary<string, DocxElement> roots, Dictionary<DrawingDiagram, DocxDiagramUse> diagrams) =>
+        node is DocxDrawing { Graphic: DrawingDiagram graphic } drawing && !Carries(drawing) ? drawing.With([.. drawing.Children, this.Use(graphic, roots, diagrams)]) : node;
 
     private static bool Carries(DocxDrawing drawing)
     {
@@ -183,24 +183,41 @@ internal sealed class DocxDiagrams(StageMemory? memory = null) : IAstStage
         return false;
     }
 
-    /// <summary>What hangs under a drawing of <paramref name="graphic"/>: the diagram its parts come to, worked out once for every drawing of it.</summary>
-    private static DocxDiagramUse Use(DrawingDiagram graphic, Dictionary<string, DocxElement> roots, Dictionary<DrawingDiagram, DocxDiagramUse> diagrams)
+    /// <summary>
+    /// What hangs under a drawing of <paramref name="graphic"/>: the diagram its parts come to, worked out once for every drawing of it — and found again
+    /// where its data part's root was worked out with the same layout, quick style and colours before, so a block written in beside a diagram
+    /// presents nothing of it again.
+    /// </summary>
+    private DocxDiagramUse Use(DrawingDiagram graphic, Dictionary<string, DocxElement> roots, Dictionary<DrawingDiagram, DocxDiagramUse> diagrams)
     {
         if (diagrams.TryGetValue(graphic, out var used)) return used;
 
         DocxElement? Root(string? name) => name is not null && roots.TryGetValue(name, out var root) ? root : null;
 
-        var (dataRoot, layoutRoot, styleRoot, colorsRoot) = (Root(graphic.Data), Root(graphic.Layout), Root(graphic.Style), Root(graphic.Colors));
-        var data = (dataRoot as DocxDiagramData)?.Data;
-        var definition = (layoutRoot as DocxDiagramLayout)?.Definition;
-        var presentation = data is not null && definition is not null ? SmartArtPresenting.Present(data, definition) : null;
+        var parts = new DocxDiagramUse.DiagramParts(Root(graphic.Data), Root(graphic.Layout), Root(graphic.Style), Root(graphic.Colors));
+        var diagram = parts.Data is { } keyed && memory?.Recalled<DiagramAs>(typeof(DocxDiagrams), keyed) is { } kept && kept.Parts == parts && kept.Part == graphic.Data
+            ? kept.Diagram
+            : this.Diagrammed(graphic, parts);
 
-        var diagram = new SmartArtDiagram(presentation, data, (styleRoot as DocxDiagramStyle)?.Style ?? SmartArtQuickStyle.Usual,
-                                          (colorsRoot as DocxDiagramColors)?.Colors ?? SmartArtColors.Usual, graphic.Data);
         var holding = ContentNode.Branch(DocxKinds.Element, [ContentNode.Holding(DocxKinds.Element, Diagram, diagram)], Roles.Derived);
-
-        used = new DocxDiagramUse(holding, diagram, new DocxDiagramUse.DiagramParts(dataRoot, layoutRoot, styleRoot, colorsRoot));
+        used = new DocxDiagramUse(holding, diagram, parts);
         diagrams[graphic] = used;
         return used;
     }
+
+    /// <summary>The diagram <paramref name="parts"/> come to, worked out — and kept by its data part's root, with what else it was worked out from.</summary>
+    private SmartArtDiagram Diagrammed(DrawingDiagram graphic, DocxDiagramUse.DiagramParts parts)
+    {
+        var data = (parts.Data as DocxDiagramData)?.Data;
+        var definition = (parts.Layout as DocxDiagramLayout)?.Definition;
+        var presentation = data is not null && definition is not null ? SmartArtPresenting.Present(data, definition) : null;
+
+        var diagram = new SmartArtDiagram(presentation, data, (parts.Style as DocxDiagramStyle)?.Style ?? SmartArtQuickStyle.Usual,
+                                          (parts.Colors as DocxDiagramColors)?.Colors ?? SmartArtColors.Usual, graphic.Data);
+        if (parts.Data is { } keyed) memory?.Keep(typeof(DocxDiagrams), keyed, new DiagramAs(parts, graphic.Data, diagram));
+        return diagram;
+    }
+
+    /// <summary>A diagram worked out, with the roots of the parts and the data part's name it was worked out from.</summary>
+    private sealed record DiagramAs(DocxDiagramUse.DiagramParts Parts, string? Part, SmartArtDiagram Diagram);
 }
