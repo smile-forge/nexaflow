@@ -25,7 +25,8 @@ public sealed partial class OdtBuilder
             {
                 "middle" or "center" => (tall / 2) + (Size(look) * 0.3),
                 "bottom" => Size(look) * 0.8,
-                "from-top" => tall - (frame.Y * k),
+                // How far its top stands below the line's baseline — above it, as a formula's usually does, where that is less than nought.
+                "from-top" => -frame.Y * k,
                 _ => tall,
             };
 

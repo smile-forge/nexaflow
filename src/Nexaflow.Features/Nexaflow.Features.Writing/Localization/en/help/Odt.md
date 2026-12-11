@@ -22,7 +22,8 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
 - Tables with their column widths, borders and backgrounds, cells merged across or down, and heading rows repeated on every page the table runs onto.
 - Sections set in columns, and pages set in columns.
 - Pictures in frames, text boxes and drawn shapes, in the line or anchored beside the text with the text running round them —
-  shapes turned and placed as the document turns them, and Windows metafile pictures (`.wmf`, `.emf`) drawn too.
+    shapes turned and placed as the document turns them, and Windows metafile pictures (`.wmf`, `.emf`) drawn too.
+  - Charts, formulas and other embedded objects, drawn from the picture LibreOffice saves standing for each.
 - A picture behind a page, a paragraph, a cell or a frame, tiled, stretched or set once as its style says.
 - A form's controls — fields, check boxes, radio buttons, lists and buttons — drawn filled in as the form was saved.
 - Footnotes at the foot of the page that cites them, and endnotes after the end of the text.

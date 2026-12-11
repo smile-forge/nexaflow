@@ -461,8 +461,9 @@ internal sealed class OdtStyleSheet
             Wrap = said[Style.Wrap] ?? "none",
             HorizontalPosition = said[Style.HorizontalPos] ?? "from-left",
             HorizontalRelation = said[Style.HorizontalRel] ?? "paragraph",
-            VerticalPosition = said[Style.VerticalPos] ?? "from-top",
-            VerticalRelation = said[Style.VerticalRel] ?? "paragraph",
+            // Said nothing of, a frame in the line stands on its baseline, and any other at the offset it is given.
+            VerticalPosition = said[Style.VerticalPos] ?? (anchor == OdtAnchor.AsCharacter ? "top" : "from-top"),
+            VerticalRelation = said[Style.VerticalRel] ?? (anchor == OdtAnchor.AsCharacter ? "baseline" : "paragraph"),
             Box = OdtBoxLook.From(said, BackgroundPicture("graphic", style, part)),
             Fill = fill,
             Stroke = stroke,

@@ -539,6 +539,15 @@ public sealed partial class OdtBuilder
 
             // Text runs on the side with the more room, or the side the wrap names.
             var onLeft = wrap == "left" || (wrap is "dynamic" or "biggest" or "parallel" && fromX > room - toX);
+            var gap = onLeft && wrap != "right" ? fromX - start : end - toX;
+
+            // A side too narrow to set words in takes none, as a word processor leaves it: the line goes on below the frame. A dynamic wrap
+            // wants room for a few words; any other, room for one.
+            if (gap < (wrap == "dynamic" ? NarrowestDynamicSide : NarrowestSide) * K)
+            {
+                top = toY;
+                continue;
+            }
 
             if (wrap == "left" || (onLeft && wrap != "right")) end = Math.Min(end, fromX);
             else start = Math.Max(start, toX);
@@ -546,6 +555,12 @@ public sealed partial class OdtBuilder
 
         return (start, Math.Max(end - start, K * 12), top);
     }
+
+    /// <summary>The narrowest side of a dynamically wrapped frame words are set beside, in points: two centimetres, as Writer's.</summary>
+    private const double NarrowestDynamicSide = 2 / 2.54 * 72;
+
+    /// <summary>The narrowest side of a frame any other wrap sets words beside, in points: three hundred twips, as Writer's.</summary>
+    private const double NarrowestSide = 300 / 20.0;
 
     /// <summary>About how tall a line comes to, before it is set: its tallest run's letters, by its paragraph's line height.</summary>
     private double Estimate(Line line, List<Run> runs)

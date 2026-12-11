@@ -1166,7 +1166,13 @@ shape neither filled nor outlined draws no mark, since a geometry mark with neit
 box (`style:background-image`) is tiled at its own size, stretched, or set once where its position says, clipped to the box — a
 page's to what stands inside its margins unless its layout says `draw:background-size="full"`. A form's control is a shape too
 (`draw:control`): `ResolveStyles` finds the control it names among the document's `office:forms` and hangs what it shows on the
-shape's look (`OdtControl` — a field's words, a box ticked, a radio chosen, a list's choices), and the builder draws it filled in. Its paragraphs are
+shape's look (`OdtControl` — a field's words, a box ticked, a radio chosen, a list's choices), and the builder draws it filled in.
+
+**A StarView metafile is laid like anything else.** LibreOffice keeps an `.svm` picture standing for each chart, formula or other
+object it embeds. `StarViewReader` (`Layout/StarView/`) reads one into its actions — every action says how long it is, so one not drawn
+is passed over whole — and `StarViewLaying` plays them into marks through the medium, keeping VCL's drawing state: line, fill and text
+colours, font, text alignment, map mode, clip, and what each push keeps until its pop. `StarViewPictures.Laid` gives the tree and its
+size; the surface paints it when a document names such a picture (`PictureDecoding`), twice as fine as the page and said to be that dense. Its paragraphs are
 set by its own line setter, since ODF's paragraph model is its own: mixed runs, alignment and justification, tab stops of every
 kind with their leaders, line heights, borders, drop capitals and frames the lines run round. What it draws is read as its words
 (`IDrawnWords`), never its XML, so it is searched and copied as a reader reads it. An edit (`OdtEdits`) writes words where they are
