@@ -32,15 +32,19 @@ public class DocxKeptStagesTests
     private static readonly string Sample = Package(
         $"<w:p>{Item}<w:r><w:t>One</w:t></w:r></w:p>"
         + $"<w:p>{Item}<w:r><w:t>Two</w:t></w:r></w:p>"
-        + "<w:p><w:r><w:t>Between</w:t></w:r></w:p>"
+        + "<w:p><w:r><w:t>Between</w:t></w:r><w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p>"
         + $"<w:p>{Item}<w:r><w:t>Three</w:t></w:r></w:p>"
-        + "<w:p><w:r><w:t>Last</w:t></w:r></w:p>");
+        + "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>TOC</w:instrText></w:r>"
+        + "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>Entry</w:t></w:r></w:p>"
+        + "<w:p><w:r><w:t>More</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>"
+        + "<w:p><w:fldSimple w:instr=\"PAGE\"><w:r><w:t>Page</w:t></w:r></w:fldSimple></w:p>"
+        + "<w:p><w:r><w:t>Last</w:t></w:r><w:r><w:footnoteReference w:id=\"2\"/></w:r></w:p>");
 
     /// <summary>The docx language's own stages, in its order — keeping their work in <paramref name="memory"/>, where there is one.</summary>
     private static IAstStage[] Stages(StageMemory? memory) =>
     [
-        new DocxNaming(memory), new DocxReadPackage(memory), new DocxFormatting(memory), new DocxDrawings(null),
-        DocxFields.Instance, DocxNotes.Instance, new DocxBlocks(memory),
+        new DocxNaming(memory), new DocxReadPackage(memory), new DocxFormatting(memory), new DocxDrawings(null, memory),
+        new DocxFields(memory), new DocxNotes(memory), new DocxMath(memory), new DocxBlocks(memory),
     ];
 
     [TestMethod]
@@ -57,6 +61,11 @@ public class DocxKeptStagesTests
             ("a letter typed between", now => now.Replace("Between", "Betweens")),
             ("the second item put back", now => now.Replace("<w:p><w:r><w:t>Two", $"<w:p>{Item}<w:r><w:t>Two")),
             ("a letter typed in the last", now => now.Replace("Last", "Lasts")),
+            ("a letter typed in a field's result running on to the next paragraph", now => now.Replace("Entry", "Entrys")),
+            ("a letter typed after the field ends", now => now.Replace("More", "Mores")),
+            ("a letter typed in a simple field", now => now.Replace(">Page<", ">Pages<")),
+            ("a note referred to earlier, so every note after it counts again", now => now.Replace("<w:t>Ones</w:t></w:r>", "<w:t>Ones</w:t></w:r><w:r><w:footnoteReference w:id=\"3\"/></w:r>")),
+            ("the field taken out", now => now.Replace("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>", string.Empty)),
         };
 
         Worked(parse(text).Tree, memory);
@@ -101,6 +110,22 @@ public class DocxKeptStagesTests
         Assert.AreEqual("3.", Label(before, "Three"));
         Assert.AreEqual("2.", Label(after, "Three"), "the counts before it changed, so it is counted again");
     }
+
+    [TestMethod]
+    public void ANoteReferredToAfterAChangeToTheNotesBeforeIt_IsNumberedAgain()
+    {
+        var memory = new StageMemory();
+        var parse = DocxParser.Parsing();
+
+        var before = Worked(parse(Sample).Tree, memory);
+        var after = Worked(parse(Sample.Replace("<w:t>One</w:t></w:r>", "<w:t>One</w:t></w:r><w:r><w:footnoteReference w:id=\"3\"/></w:r>")).Tree, memory);
+
+        Assert.AreEqual("2", Mark(before, "Last"));
+        Assert.AreEqual("3", Mark(after, "Last"), "a note referred to before it, so it is numbered again");
+    }
+
+    private static string? Mark(ContentNode tree, string words) =>
+        Paragraph(tree, words).SelfAndDescendants().OfType<DocxNoteMark>().Single().Drawn;
 
     private static ContentNode Worked(ContentNode tree, StageMemory? memory)
     {

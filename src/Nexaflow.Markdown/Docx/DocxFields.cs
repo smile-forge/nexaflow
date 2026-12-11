@@ -124,7 +124,7 @@ internal sealed record DocxFieldUse(DocxField Field, DocxFieldRole Role, int Ind
 /// begun in one paragraph ended in another (a table of contents) and fields inside fields as well; and the runs of a field written whole
 /// (<c>w:fldSimple</c>) its result. Each such run carries what it is to its field (<see cref="DocxRun.Field"/>).
 /// </summary>
-internal sealed class DocxFields : IAstStage
+internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
 {
     public static DocxFields Instance { get; } = new();
 
@@ -140,15 +140,38 @@ internal sealed class DocxFields : IAstStage
         for (var at = 0; at < parts.Count; at++)
         {
             var uses = new Dictionary<DocxRun, DocxFieldUse>(ReferenceEqualityComparer.Instance);
-            Read(parts[at], uses);
-            if (uses.Count == 0) continue;
+            var recalled = new Dictionary<ContentNode, ContentNode>(ReferenceEqualityComparer.Instance);
+            var whole = new Dictionary<ContentNode, (int Before, int After)>(ReferenceEqualityComparer.Instance);
+            this.Read(parts[at], uses, recalled, whole);
+
+            if (uses.Count == 0 && recalled.All(pair => ReferenceEquals(pair.Key, pair.Value)))
+            {
+                // Nothing in the story is a field's: every block read whole is kept as itself.
+                foreach (var (block, (before, after)) in whole) memory?.Keep(typeof(DocxFields), block, new FieldsAs(before, after, block));
+                continue;
+            }
+
+            var read = AstRewrite.Each(parts[at],
+                node => node is DocxRun run && uses.TryGetValue(run, out var use) ? run.InField(use) : node,
+                (block, afresh) =>
+                {
+                    if (recalled.TryGetValue(block, out var kept)) return kept;
+
+                    var fields = afresh();
+                    if (whole.TryGetValue(block, out var counted)) memory?.Keep(typeof(DocxFields), block, new FieldsAs(counted.Before, counted.After, fields));
+                    return fields;
+                });
+            if (ReferenceEquals(read, parts[at])) continue;
 
             made ??= [.. parts];
-            made[at] = AstRewrite.Each(parts[at], node => node is DocxRun run && uses.TryGetValue(run, out var use) ? run.InField(use) : node);
+            made[at] = read;
         }
 
         return made is null ? tree : document.With(made);
     }
+
+    /// <summary>A block no field runs into or out of, with its runs' fields worked out, and how many fields stood before it and after it.</summary>
+    private sealed record FieldsAs(int Before, int After, ContentNode Made);
 
     /// <summary>A field being read: its instruction so far, the runs it holds and what each is to it.</summary>
     private sealed class Open(int index)
@@ -162,12 +185,34 @@ internal sealed class DocxFields : IAstStage
         public bool Separated { get; set; }
     }
 
-    private static void Read(ContentNode part, Dictionary<DocxRun, DocxFieldUse> uses)
+    private void Read(ContentNode part, Dictionary<DocxRun, DocxFieldUse> uses, Dictionary<ContentNode, ContentNode> recalled, Dictionary<ContentNode, (int Before, int After)> whole)
     {
         var open = new Stack<Open>();
         var count = 0;
 
+        // A block of a body no field runs into or out of is read whole: what its fields come to turns on it alone and on how many fields
+        // stood before it, so one kept for the same count is taken as it was, and one read now is kept.
         void Walk(ContentNode node)
+        {
+            if (!node.IsOrigin || memory is null || open.Count > 0)
+            {
+                Visit(node);
+                return;
+            }
+
+            if (memory.Recalled<FieldsAs>(typeof(DocxFields), node) is { } kept && kept.Before == count)
+            {
+                recalled[node] = kept.Made;
+                count = kept.After;
+                return;
+            }
+
+            var before = count;
+            Visit(node);
+            if (open.Count == 0) whole[node] = (before, count);
+        }
+
+        void Visit(ContentNode node)
         {
             switch (node)
             {

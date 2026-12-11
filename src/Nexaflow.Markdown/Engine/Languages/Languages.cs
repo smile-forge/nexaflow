@@ -210,17 +210,17 @@ internal static class Shipped
         Parser: DocxParser.Parsing,
         Stages: static (_, show) =>
         [
-            DocxNaming.Instance,
-            DocxReadPackage.Instance,
-            DocxFormatting.Instance,
-            new DocxDrawings(show.Inputs.Pictures),
+            new DocxNaming(show.Memory),
+            new DocxReadPackage(show.Memory),
+            new DocxFormatting(show.Memory),
+            new DocxDrawings(show.Inputs.Pictures, show.Memory),
             Nexaflow.Markdown.Docx.Charts.DocxCharts.Instance,
-            DocxFields.Instance,
-            DocxNotes.Instance,
-            DocxMath.Instance,
+            new DocxFields(show.Memory),
+            new DocxNotes(show.Memory),
+            new DocxMath(show.Memory),
 
             // Last of the document's own: the body's blocks made the document's, each carrying everything worked out about it.
-            DocxBlocks.Instance,
+            new DocxBlocks(show.Memory),
 
             // Every heading of the body promoted into the outline, which the page's outline and deep links are read from.
             DocxOutline.Instance,

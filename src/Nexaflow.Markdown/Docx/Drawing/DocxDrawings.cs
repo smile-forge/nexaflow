@@ -142,7 +142,7 @@ internal sealed class DocxDrawing : DocxElement, IDocxWorkedOut
 /// pictures found where the document keeps them — <paramref name="pictures"/> answers a picture's name relative to the folder the package
 /// was unpacked in, <c>word/media/image1.png</c>.
 /// </summary>
-internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures) : IAstStage
+internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, StageMemory? memory = null) : IAstStage
 {
     public string Name => "docx:drawings";
 
@@ -160,7 +160,8 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures) : IAs
             var relationships = document.Facts.RelationshipsOf(name);
             var read = AstRewrite.Each(parts[at], node => node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing and not DocxDrawing
                 ? Drawn(drawing, relationships)
-                : node);
+                : node,
+                (block, afresh) => this.Kept(block, afresh, relationships));
 
             if (ReferenceEquals(read, parts[at])) continue;
 
@@ -170,6 +171,30 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures) : IAs
 
         return made is null ? tree : document.With(made);
     }
+
+    /// <summary>
+    /// What every drawing in <paramref name="block"/> comes to — kept, and found again for the same block with the same relationships and the
+    /// same place pictures are found in, where every picture its drawings name was found: one still to arrive is looked for again.
+    /// </summary>
+    private ContentNode Kept(ContentNode block, Func<ContentNode> afresh, DocxRelationships relationships)
+    {
+        if (memory is null) return afresh();
+
+        if (memory.Recalled<DrawnAs>(typeof(DocxDrawings), block) is { } kept && ReferenceEquals(kept.Relationships, relationships)
+            && ReferenceEquals(kept.Pictures, pictures))
+            return kept.Made;
+
+        var unfound = _unfound;
+        var made = afresh();
+        if (_unfound == unfound) memory.Keep(typeof(DocxDrawings), block, new DrawnAs(relationships, pictures, made));
+        return made;
+    }
+
+    /// <summary>A block's drawings as worked out, and the relationships and the place pictures were found in that they were worked out with.</summary>
+    private sealed record DrawnAs(DocxRelationships Relationships, Func<string, LayoutPicture?>? Pictures, ContentNode Made);
+
+    /// <summary>How many pictures a drawing named were looked for and not found — so a block holding one is not kept as if it were whole.</summary>
+    private int _unfound;
 
     private DocxDrawing Drawn(DocxElement drawing, DocxRelationships relationships)
     {
@@ -352,5 +377,6 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures) : IAs
 
         var named = relationship.External ? relationship.Target : relationship.Target.TrimStart('/');
         if (pictures(named) is { } picture) found[id] = picture;
+        else _unfound++;
     }
 }

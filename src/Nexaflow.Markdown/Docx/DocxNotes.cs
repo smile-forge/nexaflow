@@ -40,7 +40,7 @@ internal sealed class DocxNoteMark : DocxElement, IDocxWorkedOut
 /// order its reference is written, from where the settings start them, in the format they give — a reference whose writer chose its own mark
 /// (<c>w:customMarkFollows</c>) drawn as the characters after it and not counted — and each note's own opening mark the same as its reference.
 /// </summary>
-internal sealed class DocxNotes : IAstStage
+internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
 {
     public static DocxNotes Instance { get; } = new();
 
@@ -55,20 +55,12 @@ internal sealed class DocxNotes : IAstStage
         var counted = (Footnote: settings.FootnoteStart, Endnote: settings.EndnoteStart);
 
         // Numbered in the order the body refers to them.
-        var main = DocxParts.Find(document, document.Facts.Main);
-        foreach (var node in main?.SelfAndDescendants() ?? [])
-        {
-            if (node is not DocxRun run) continue;
-
-            foreach (var reference in run.Elements())
+        if (DocxParts.Find(document, document.Facts.Main) is { } main)
+            foreach (var (endnote, id, custom) in this.ReferencesIn(main))
             {
-                if (reference.Space != DocxSpaces.W || reference.Local is not ("footnoteReference" or "endnoteReference")) continue;
-
-                var endnote = reference.Local == "endnoteReference";
-                var id = reference.Attribute(DocxSpaces.W, "id") ?? string.Empty;
                 if (drawn.ContainsKey((endnote, id))) continue;
 
-                if (reference.Attribute(DocxSpaces.W, "customMarkFollows") is "1" or "true" or "on")
+                if (custom)
                 {
                     drawn[(endnote, id)] = string.Empty;
                     continue;
@@ -77,7 +69,6 @@ internal sealed class DocxNotes : IAstStage
                 var number = endnote ? counted.Endnote++ : counted.Footnote++;
                 drawn[(endnote, id)] = DocxNumbering.Written(number, endnote ? settings.EndnoteFormat : settings.FootnoteFormat);
             }
-        }
 
         if (drawn.Count == 0) return tree;
 
@@ -85,7 +76,7 @@ internal sealed class DocxNotes : IAstStage
         ContentNode[]? made = null;
         for (var at = 0; at < parts.Count; at++)
         {
-            var marked = AstRewrite.Each(parts[at], node => Marked(node, drawn));
+            var marked = AstRewrite.Each(parts[at], node => Marked(node, drawn), (block, afresh) => this.KeptMarked(block, afresh, drawn));
             if (ReferenceEquals(marked, parts[at])) continue;
 
             made ??= [.. parts];
@@ -94,6 +85,64 @@ internal sealed class DocxNotes : IAstStage
 
         return made is null ? tree : document.With(made);
     }
+
+    /// <summary>
+    /// Every note <paramref name="node"/> refers to, in order — whether an endnote, its id, and whether its writer chose its mark — read once
+    /// for each block of a body while it is the same block.
+    /// </summary>
+    private IEnumerable<(bool Endnote, string Id, bool Custom)> ReferencesIn(ContentNode node)
+    {
+        if (node.IsOrigin && memory is not null)
+        {
+            if (memory.Recalled<NotesReferred>(typeof(NotesReferred), node) is not { } referred)
+                memory.Keep(typeof(NotesReferred), node, referred = new NotesReferred([.. Referred(node)]));
+
+            return referred.References;
+        }
+
+        if (node is DocxRun) return Referred(node);
+
+        return node.Children.SelectMany(this.ReferencesIn);
+    }
+
+    /// <summary>Every note the runs of <paramref name="node"/> refer to, in order, read now.</summary>
+    private static IEnumerable<(bool Endnote, string Id, bool Custom)> Referred(ContentNode node)
+    {
+        foreach (var piece in node.SelfAndDescendants())
+        {
+            if (piece is not DocxRun run) continue;
+
+            foreach (var reference in run.Elements())
+            {
+                if (reference.Space != DocxSpaces.W || reference.Local is not ("footnoteReference" or "endnoteReference")) continue;
+
+                yield return (reference.Local == "endnoteReference", reference.Attribute(DocxSpaces.W, "id") ?? string.Empty,
+                              reference.Attribute(DocxSpaces.W, "customMarkFollows") is "1" or "true" or "on");
+            }
+        }
+    }
+
+    /// <summary>The notes a block refers to, in order, as read once for it.</summary>
+    private sealed record NotesReferred(IReadOnlyList<(bool Endnote, string Id, bool Custom)> References);
+
+    /// <summary>
+    /// <paramref name="block"/> with every note mark in it drawn — kept, and found again for the same block while every note it refers to is
+    /// drawn as it was.
+    /// </summary>
+    private ContentNode KeptMarked(ContentNode block, Func<ContentNode> afresh, Dictionary<(bool, string), string> drawn)
+    {
+        if (memory is null) return afresh();
+
+        var said = this.ReferencesIn(block).Select(reference => drawn.GetValueOrDefault((reference.Endnote, reference.Id))).ToArray();
+        if (memory.Recalled<MarkedAs>(typeof(DocxNotes), block) is { } kept && kept.Said.AsSpan().SequenceEqual(said)) return kept.Made;
+
+        var made = afresh();
+        memory.Keep(typeof(DocxNotes), block, new MarkedAs(said, made));
+        return made;
+    }
+
+    /// <summary>A block with its note marks drawn, and what each note it refers to was drawn as.</summary>
+    private sealed record MarkedAs(string?[] Said, ContentNode Made);
 
     private static ContentNode Marked(ContentNode node, Dictionary<(bool, string), string> drawn)
     {

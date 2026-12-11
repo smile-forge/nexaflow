@@ -11,14 +11,15 @@ namespace Nexaflow.Markdown.Docx;
 /// its <c>w:rPr</c> comes to through the styles and how its maths properties set it (<see cref="DocxMathRun"/>) — all set as the document's
 /// settings for formulas (<c>m:mathPr</c>) say.
 /// </summary>
-internal sealed class DocxMath : IAstStage
+internal sealed class DocxMath(StageMemory? memory = null) : IAstStage
 {
     public static DocxMath Instance { get; } = new();
 
     public string Name => "docx:math";
 
     /// <summary>Where a formula stands: in which document, set by which settings, in a paragraph of which style.</summary>
-    private sealed record Place(DocxFacts Facts, DocxMathSettings Settings, string? ParagraphStyle);
+    /// <remarks>It carries where the document keeps its stages' work (<see cref="StageMemory"/>), so a block worked over before is found again.</remarks>
+    private sealed record Place(DocxFacts Facts, DocxMathSettings Settings, string? ParagraphStyle, StageMemory? Memory);
 
     /// <summary>The roots of the parts that hold text.</summary>
     private static readonly HashSet<string> Stories = new(StringComparer.Ordinal)
@@ -49,7 +50,7 @@ internal sealed class DocxMath : IAstStage
             var part = parts[at];
             if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) continue;
 
-            var walked = Walked(part, new Place(facts, settings, null));
+            var walked = Walked(part, new Place(facts, settings, null, memory));
             if (ReferenceEquals(walked, part)) continue;
 
             made ??= [.. parts];
@@ -77,7 +78,7 @@ internal sealed class DocxMath : IAstStage
 
         for (var at = 0; at < children.Count; at++)
         {
-            var walked = Walked(children[at], place);
+            var walked = children[at].IsOrigin && place.Memory is { } kept ? Kept(children[at], place, kept) : Walked(children[at], place);
             if (ReferenceEquals(walked, children[at])) continue;
 
             made ??= [.. children];
@@ -86,6 +87,19 @@ internal sealed class DocxMath : IAstStage
 
         return made is null ? node : node.With(made);
     }
+
+    /// <summary>A block of a body with every formula in it worked over — kept, and found again for the same block in the same place.</summary>
+    private static ContentNode Kept(ContentNode block, Place place, StageMemory memory)
+    {
+        if (memory.Recalled<WorkedAs>(typeof(DocxMath), block) is { } kept && kept.Place.Equals(place)) return kept.Made;
+
+        var made = Walked(block, place);
+        memory.Keep(typeof(DocxMath), block, new WorkedAs(place, made));
+        return made;
+    }
+
+    /// <summary>A block as worked over, and the place it was worked over in.</summary>
+    private sealed record WorkedAs(Place Place, ContentNode Made);
 
     /// <summary>A paragraph of formulas: each of its formulas standing apart, set as its properties justify it — else as the settings do.</summary>
     private static DocxMathNode Paragraph(DocxElement paragraph, Place place)

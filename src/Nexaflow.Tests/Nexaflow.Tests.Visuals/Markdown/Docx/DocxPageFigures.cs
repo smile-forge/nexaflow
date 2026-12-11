@@ -46,6 +46,10 @@ public class DocxPageFigures
                 UiThread.Run(() =>
                 {
                     // The pictures it names are read from where it was unpacked, as a Writing page reads them.
+                    // What the process holds before the document is read, so what reading, laying and typing in it holds is what it adds.
+                    var floor = GC.GetTotalMemory(forceFullCollection: true);
+                    var floorPrivate = Process.GetCurrentProcess().PrivateMemorySize64;
+
                     var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, unpacked));
                     var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(Pictures: pictures));
                     var watch = Stopwatch.StartNew();
@@ -56,6 +60,8 @@ public class DocxPageFigures
                     var middle = text.IndexOf("<w:t>", text.Length / 3, StringComparison.Ordinal);
                     var typed = text;
                     var keystrokes = new List<long>();
+                    var held = GC.GetTotalMemory(forceFullCollection: true) - floor;
+                    var (paused, full) = (GC.GetTotalPauseDuration(), GC.CollectionCount(2));
                     for (var letter = 0; letter < Typed && middle > 0; letter++)
                     {
                         typed = typed.Insert(middle + 5 + letter, "x");
@@ -64,6 +70,7 @@ public class DocxPageFigures
                         keystrokes.Add(watch.ElapsedMilliseconds);
                     }
 
+                    (paused, full) = (GC.GetTotalPauseDuration() - paused, GC.CollectionCount(2) - full);
                     var again = keystrokes.Count > 0 ? keystrokes[0] : 0;
                     var warm = keystrokes.Count > 1 ? keystrokes.Skip(Typed / 2).Order().ElementAt((keystrokes.Count - (Typed / 2)) / 2) : again;
 
@@ -76,7 +83,13 @@ public class DocxPageFigures
                         picture?.Save(Path.Combine(folder, $"{name}-{++page:000}.png"));
                     }
 
+                    var heldPainted = GC.GetTotalMemory(forceFullCollection: true) - floor;
+                    var addedPrivate = Process.GetCurrentProcess().PrivateMemorySize64 - floorPrivate;
+                    GC.KeepAlive(engine);
+
                     Console.WriteLine($"{name}: {page} page(s), laid in {first} ms, laid again after a keystroke in {again} ms ({warm} ms warm), {laid.Trouble.Count} trouble");
+                    Console.WriteLine($"{name}: held {Mb(held)} MB laid, {Mb(heldPainted)} MB typed in and every page painted, {Mb(addedPrivate)} MB more private memory;"
+                                      + $" typing {Typed} letters paused {paused.TotalMilliseconds:F0} ms collecting, {full} full collection(s)");
                 });
             }
             finally
@@ -85,4 +98,6 @@ public class DocxPageFigures
             }
         }
     }
+
+    private static string Mb(long bytes) => (bytes / 1048576.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
 }
