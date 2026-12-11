@@ -121,6 +121,7 @@ public sealed class AssimpModelLoader : IModelLoader
     /// An IFCZIP's model, read from the IFC file inside it: the Assimp the viewer ships finds no member in any IFCZIP — one 7-Zip wrote
     /// as much as any other — so the archive is opened here and its IFC handed over as the text it is.
     /// </summary>
+    [LocalDiskOnly("the model was copied to this disk before the loader was handed its path, and the zip is that copy")]
     private static Scene ImportIfcZip(AssimpContext context, string path, PostProcessSteps steps)
     {
         using var zip = System.IO.Compression.ZipFile.OpenRead(path);
