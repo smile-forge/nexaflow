@@ -70,6 +70,15 @@ public class OriginTests
         Assert.AreEqual(6, tree.Placed().Single(place => ReferenceEquals(place.Node, inner.Children[1])).Start);
     }
 
+    [TestMethod]
+    public void AnOriginReadCountingFromItself_IsTheOriginMadeOfOneReadCountingFromTheTop()
+    {
+        var made = ContentNode.Branch("held", [ContentNode.Leaf("mark", "[", offset: 12), ContentNode.Leaf("word", "inside", offset: 13)], offset: 12).AsOrigin();
+        var read = ContentNode.OriginBranch("held", [ContentNode.Leaf("mark", "[", offset: 0), ContentNode.Leaf("word", "inside", offset: 1)], offset: 12);
+
+        Assert.IsTrue(made.Same(read));
+    }
+
     /// <summary>
     /// <paramref name="node"/> with every other piece saying where it stands made an origin — and every third of those, where it follows the
     /// piece before it exactly, saying nothing of where it stands.
