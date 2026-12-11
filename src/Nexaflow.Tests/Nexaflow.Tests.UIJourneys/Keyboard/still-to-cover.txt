@@ -32,7 +32,6 @@ viewer:.mdc
 viewer:.mdl
 viewer:.mesh
 viewer:.ms3d
-viewer:.msg
 viewer:.ndo
 viewer:.pmx
 viewer:.q3o
