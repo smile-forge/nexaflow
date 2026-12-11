@@ -1,30 +1,72 @@
 namespace Nexaflow.Markdown.Ast;
 
 /// <summary>
-/// A stretch of a long reading a windowed parse is asked for: read <paramref name="Window"/> from its first character, and once
-/// <paramref name="SoftMaxLength"/> characters are behind, stop at the next place where nothing is left open — the end of whatever
-/// the reading is inside — saying where that was (<see cref="ContentParse.Stopped"/>) and what it needs to carry on from there
-/// (<see cref="ContentParse.Resume"/>).
+/// A stretch of a reading a parse is asked for: read its characters from its first, and once <see cref="SoftMaxLength"/> characters
+/// are behind, stop at the next place where nothing is left open — the end of whatever the reading is inside — saying where that was
+/// (<see cref="ContentParse.Stopped"/>) and what it needs to carry on from there (<see cref="ContentParse.Resume"/>).
 ///
 /// <para>
 /// <strong>A window, not the document.</strong> The parser is handed the characters from where the stretch starts, a little past
-/// its length, and every offset it hands back is from the window's first character — so what it reads is a unit with offsets of
-/// its own, and nothing it read is rewritten when what is written before it moves. Where the window ends before anywhere to stop
-/// and before the end of the reading (<paramref name="Ends"/>), the parser says it needs more (<see cref="ContentParse.NeedsMore"/>)
-/// and is handed a window twice as long: a parser never learns how long the reading is, or whether it is a document or a body
+/// its length, and every offset it hands back is from the stretch's first character — so what it reads is a unit with offsets of
+/// its own, and nothing it read is rewritten when what is written before it moves. Where the stretch ends before anywhere to stop
+/// and before the end of the reading (<see cref="Ends"/>), the parser says it needs more (<see cref="ContentParse.NeedsMore"/>)
+/// and is handed one twice as long: a parser never learns how long the reading is, or whether it is a document or a body
 /// written five deep inside one.
 /// </para>
 /// <para>
 /// Where to stop is the parser's to say, because only it knows what is open: a markdown list, a fence, an RTF group. A container
-/// longer than <paramref name="SoftMaxLength"/> is read whole, so a stretch never ends part-way through one.
+/// longer than <see cref="SoftMaxLength"/> is read whole, so a stretch never ends part-way through one.
+/// </para>
+/// <para>
+/// <strong>Held where they are.</strong> The characters are handed as the reading holds them (<see cref="Characters"/>), and copied
+/// into one string only for a parser that asks for one (<see cref="Window"/>). Read again after a change, a stretch says what it was
+/// read as before (<see cref="ReadBefore"/>) and where the change wrote (<see cref="WrittenSince"/>), so a parser of a long reading
+/// read whole reads again only what the change reached, from the characters where they are, rather than every character copied.
 /// </para>
 /// </summary>
-/// <param name="Window">The reading's characters from where the stretch starts. Every offset the parse hands back is its own.</param>
-/// <param name="From">Where the window starts in the reading — nought for the first stretch, which is all a parser may ask of it.</param>
-/// <param name="Ends">Whether the window runs to the end of the reading, so its end is the end of what is written.</param>
-/// <param name="SoftMaxLength">How far to read before looking for somewhere to stop.</param>
-/// <param name="Resume">What the stretch before this one stopped in (<see cref="ContentParse.Resume"/>), or null for the first.</param>
-public sealed record ContentStretch(string Window, int From, bool Ends, int SoftMaxLength, object? Resume = null);
+/// <param name="characters">The reading's characters, where they are held.</param>
+/// <param name="from">Where the stretch starts in the reading — nought for the first stretch, which is all a parser may ask of it.</param>
+/// <param name="length">How many characters it holds.</param>
+/// <param name="ends">Whether the stretch runs to the end of the reading, so its end is the end of what is written.</param>
+/// <param name="softMaxLength">How far to read before looking for somewhere to stop.</param>
+/// <param name="resume">What the stretch before this one stopped in (<see cref="ContentParse.Resume"/>), or null for the first.</param>
+public sealed class ContentStretch(IContentCharacters characters, int from, int length, bool ends, int softMaxLength, object? resume = null)
+{
+    /// <summary>The reading's characters, where they are held: the stretch is <see cref="Length"/> of them from <see cref="From"/>.</summary>
+    public IContentCharacters Characters { get; } = characters;
+
+    /// <summary>Where the stretch starts in the reading.</summary>
+    public int From { get; } = from;
+
+    /// <summary>How many characters it holds.</summary>
+    public int Length { get; } = length;
+
+    /// <summary>Whether the stretch runs to the end of the reading.</summary>
+    public bool Ends { get; } = ends;
+
+    /// <summary>How far to read before looking for somewhere to stop.</summary>
+    public int SoftMaxLength { get; } = softMaxLength;
+
+    /// <summary>What the stretch before this one stopped in, or null for the first.</summary>
+    public object? Resume { get; } = resume;
+
+    /// <summary>
+    /// The stretch's characters as one string, its first at nought — copied out the first time it is asked for, for a parser that reads
+    /// a copy. A parser reading a long reading again after a keystroke reads <see cref="Characters"/> where they are held instead.
+    /// </summary>
+    public string Window => _window ??= this.Characters.Slice(this.From, this.Length);
+
+    private string? _window;
+
+    /// <summary>What the unit read from where this stretch starts was read as before the change it is read again for — null where it is read for the first time.</summary>
+    public ContentNode? ReadBefore { get; init; }
+
+    /// <summary>
+    /// Where that change wrote, counted from where the stretch starts in the characters as they stood before it: from, up to, and how
+    /// many characters longer it left them — null where the stretch is read for the first time.
+    /// </summary>
+    public (int From, int To, int By)? WrittenSince { get; init; }
+}
 
 /// <summary>
 /// One unit of a reading, as it was read: how many characters it stands for, the state it was read from and the one it stopped
@@ -123,10 +165,11 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
     /// <summary>
     /// The unit of <paramref name="characters"/> starting at <paramref name="from"/>, read by <paramref name="parse"/> from
     /// <paramref name="begun"/>: handed a window a little past <paramref name="softMaxLength"/>, and one twice as long each time it
-    /// says it needs more.
+    /// says it needs more — and, read again after a change, told what the unit read from <paramref name="from"/> was read as before and
+    /// where the change wrote (<paramref name="rereading"/>, counted from <paramref name="from"/>).
     /// </summary>
     public static ContentUnit Read(Func<ContentStretch, ContentParse> parse, IContentCharacters characters, int from, int softMaxLength,
-                                   object? begun)
+                                   object? begun, (ContentNode ReadBefore, int From, int To, int By)? rereading = null)
     {
         var left = characters.Length - from;
         var length = (int)Math.Min(left, (long)Math.Max(softMaxLength, 1) + Slack);
@@ -134,7 +177,11 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
         while (true)
         {
             var ends = length == left;
-            var read = parse(new ContentStretch(characters.Slice(from, length), from, ends, softMaxLength, begun));
+            var read = parse(new ContentStretch(characters, from, length, ends, softMaxLength, begun)
+            {
+                ReadBefore = rereading?.ReadBefore,
+                WrittenSince = rereading is { } change ? (change.From, change.To, change.By) : null,
+            });
 
             if (read.NeedsMore && !ends)
             {

@@ -1,4 +1,5 @@
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Markdown.Ast;
@@ -155,7 +156,7 @@ public class PdfParserTests : ContentParserContract
 
         for (var from = 0; from < TwoPages.Length;)
         {
-            var stretch = read(new ContentStretch(TwoPages[from..], from, Ends: true, SoftMaxLength: 1));
+            var stretch = read(new ContentStretch(ContentDocument.Of(TwoPages), from, TwoPages.Length - from, ends: true, softMaxLength: 1));
             Assert.AreEqual(1, stretch.Tree.Children.Count, "one section a stretch");
 
             from += stretch.Stopped ?? TwoPages.Length - from;
@@ -173,7 +174,7 @@ public class PdfParserTests : ContentParserContract
         var cut = TwoPages.IndexOf("%%Page 2", StringComparison.Ordinal) - 3;
         var start = TwoPages.IndexOf("%%Page 1", StringComparison.Ordinal);
 
-        Assert.IsTrue(PdfParser.Windowed()(new ContentStretch(TwoPages[start..cut], start, Ends: false, SoftMaxLength: 1)).NeedsMore);
+        Assert.IsTrue(PdfParser.Windowed()(new ContentStretch(ContentDocument.Of(TwoPages), start, cut - start, ends: false, softMaxLength: 1)).NeedsMore);
     }
 
     [TestMethod, TestCategory("Unit")]
