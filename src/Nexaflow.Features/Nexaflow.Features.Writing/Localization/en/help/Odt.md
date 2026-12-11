@@ -27,6 +27,8 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
 - A picture behind a page, a paragraph, a cell or a frame, tiled, stretched or set once as its style says.
 - A form's controls — fields, check boxes, radio buttons, lists and buttons — drawn filled in as the form was saved.
 - Shapes filled with gradients and casting shadows, words turned on their side, and words struck through with a character.
+- Overlines, and underlines in a colour of their own, doubled, dashed or waved.
+- Table cells and form fields that hold a number, a date or a time, written as the document's number format writes it.
 - Footnotes at the foot of the page that cites them, and endnotes after the end of the text.
 - Comments beside the page, level with the words they are about, with who wrote them and when.
 - Tracked changes: what was put in underlined in blue, what was taken out struck through in red.

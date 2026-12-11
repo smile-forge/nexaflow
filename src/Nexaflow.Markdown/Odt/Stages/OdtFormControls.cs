@@ -47,7 +47,7 @@ internal static class OdtFormControls
     }
 
     /// <summary>What <paramref name="control"/> shows, its words set as <paramref name="words"/>.</summary>
-    public static OdtControl Read(OdtElementNode control, OdtRunLook words)
+    public static OdtControl Read(OdtElementNode control, OdtRunLook words, OdtElementNode? dataStyle = null)
     {
         var label = control[Form.Label] ?? string.Empty;
         var value = control[Form.CurrentValue] ?? control[Form.Value];
@@ -62,8 +62,8 @@ internal static class OdtFormControls
             "image" or "image-frame" => new OdtControl(OdtControlKind.Picture, string.Empty, false, [], words),
             "textarea" => new OdtControl(OdtControlKind.Area, value ?? Property(control, "Text") ?? string.Empty, false, [], words),
             "listbox" or "combobox" => Listed(control, value, words),
-            "date" => new OdtControl(OdtControlKind.Field, Property(control, "Text") ?? Dated(value), false, [], words),
-            "time" => new OdtControl(OdtControlKind.Field, Property(control, "Text") ?? Timed(value), false, [], words),
+            "date" => new OdtControl(OdtControlKind.Field, Written(Dated(value), dataStyle) ?? Property(control, "Text") ?? value ?? string.Empty, false, [], words),
+            "time" => new OdtControl(OdtControlKind.Field, Written(Timed(value), dataStyle) ?? Property(control, "Text") ?? value ?? string.Empty, false, [], words),
             _ => new OdtControl(OdtControlKind.Field, value ?? Property(control, "Text") ?? string.Empty, false, [], words),
         };
     }
@@ -86,15 +86,17 @@ internal static class OdtFormControls
     private static string? Property(OdtElementNode control, string name) =>
         control.Element(Form.Properties)?.Elements.FirstOrDefault(property => property.Is(Form.Property) && property[Form.PropertyName] == name)?[Office.StringValue];
 
-    /// <summary>A date as a form writes it, <c>yyyymmdd</c>, as a date is written.</summary>
-    private static string Dated(string? value) =>
-        value is { Length: 8 } && DateTime.TryParseExact(value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-            ? date.ToString("d", CultureInfo.InvariantCulture)
-            : value ?? string.Empty;
+    /// <summary>A date as a form writes it, <c>yyyymmdd</c>.</summary>
+    private static OdtValue? Dated(string? value) =>
+        value is { Length: 8 } && DateTime.TryParseExact(value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? new OdtValue(Date: date) : null;
 
-    /// <summary>A time as a form writes it, <c>hhmmsscc</c>, as a time is written.</summary>
-    private static string Timed(string? value) =>
+    /// <summary>A time as a form writes it, <c>hhmmsscc</c>.</summary>
+    private static OdtValue? Timed(string? value) =>
         value is { Length: >= 4 } && int.TryParse(value.PadLeft(8, '0'), NumberStyles.None, CultureInfo.InvariantCulture, out var said)
-            ? $"{said / 1000000 % 100:00}:{said / 10000 % 100:00}:{said / 100 % 100:00}"
-            : value ?? string.Empty;
+            ? new OdtValue(Time: new TimeSpan(0, said / 1000000 % 100, said / 10000 % 100, said / 100 % 100, said % 100 * 10))
+            : null;
+
+    /// <summary>A control's value as its data style writes it — or, with no style, as it says it shows; null where it holds none.</summary>
+    private static string? Written(OdtValue? value, OdtElementNode? style) =>
+        value is { } held && style is not null ? OdtDataStyles.Written(held, style) : null;
 }

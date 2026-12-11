@@ -181,7 +181,7 @@ public sealed partial class OdtBuilder
             _ => Inked(look, look.Wash),
         };
 
-        var lines = (look.Underline is OdtLine.None ? TextLines.None : look.Underline == OdtLine.Dotted ? TextLines.Dotted : TextLines.Under)
+        var lines = (look.Underline is OdtLine.None || look.RulesUnderline ? TextLines.None : look.Underline == OdtLine.Dotted ? TextLines.Dotted : TextLines.Under)
                     | (look.Strike is OdtLine.None || look.StrikeWith is not null ? TextLines.None : TextLines.Through)
                     | (run.Marking == Marking.Inserted ? TextLines.Under : TextLines.None)
                     | (run.Marking == Marking.Deleted ? TextLines.Through : TextLines.None);
@@ -406,6 +406,7 @@ public sealed partial class OdtBuilder
         };
 
         if (run.Look.StrikeWith is { } struck) Overstruck(into, run.Look, struck, glyphs, new LayoutPoint(group.X, top), ink);
+        Ruled(into, run.Look, glyphs, group.X, top, ink);
 
         if (run.Link is null && run.Tip is null)
         {
@@ -439,6 +440,56 @@ public sealed partial class OdtBuilder
         into.Open(OdtPieceKinds.Box, stops: LayoutStops.None, paints: paint);
         into.Draw(new TextMark(marks, new LayoutPoint(at.X, at.Y + glyphs.Baseline - marks.Baseline), ink));
         into.Close();
+    }
+
+    /// <summary>
+    /// The lines over and under words the letters are not set with: an overline, and an underline coloured apart from them, doubled, dashed or
+    /// waved — each in its own colour, or the words'.
+    /// </summary>
+    private void Ruled(LayoutBuilder into, OdtRunLook look, IShapedText glyphs, double x, double top, LayoutInk ink)
+    {
+        if (!look.RulesUnderline && look.Overline == OdtLine.None) return;
+
+        var size = Size(look);
+    // Through the spaces between words as well as the words, as a line under or over text runs on.
+        var width = glyphs.WidthWithSpace * look.Widen;
+        var thick = Math.Max(size / 16, 0.75);
+        var baseline = top + glyphs.Baseline;
+
+        if (look.RulesUnderline) Rule(into, look.Underline, look.UnderlineColour is { } under ? Ink(under) : ink, x, width, baseline + (size * 0.12), thick);
+        if (look.Overline != OdtLine.None) Rule(into, look.Overline, look.OverlineColour is { } over ? Ink(over) : ink, x, width, baseline - (size * 0.8), thick);
+    }
+
+    /// <summary>One line across <paramref name="width"/> at <paramref name="y"/>, drawn as <paramref name="kind"/> says: solid, doubled, dotted, dashed or waved.</summary>
+    private void Rule(LayoutBuilder into, OdtLine kind, LayoutInk ink, double x, double width, double y, double thick)
+    {
+        if (width <= 0) return;
+
+        LayoutShape shape;
+        if (kind == OdtLine.Wave)
+        {
+            // Up and down, a period every four strokes wide.
+            var wave = Medium.Outline();
+            wave.Begin(new LayoutPoint(x, y), filled: false, closed: false);
+            var step = thick * 2;
+            for (var (along, up) = (x + step, true); along < x + width + step; along += step, up = !up)
+                wave.LineTo(new LayoutPoint(Math.Min(along, x + width), y + (up ? -thick : thick)));
+            shape = wave.Close();
+        }
+        else
+        {
+            shape = Medium.Line(new LayoutPoint(x, y), new LayoutPoint(x + width, y));
+        }
+
+        var stroke = kind switch
+        {
+            OdtLine.Dotted => Medium.Stroke(ink, thick, [1, 1]),
+            OdtLine.Dashed => Medium.Stroke(ink, thick, [4, 2]),
+            _ => Medium.Stroke(ink, thick),
+        };
+
+        into.Draw(new GeometryMark(shape, null, stroke));
+        if (kind == OdtLine.Double) into.Draw(new GeometryMark(Medium.Line(new LayoutPoint(x, y + (thick * 2)), new LayoutPoint(x + width, y + (thick * 2))), null, stroke));
     }
 
     /// <summary>

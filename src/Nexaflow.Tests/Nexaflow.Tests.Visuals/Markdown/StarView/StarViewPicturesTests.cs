@@ -86,6 +86,9 @@ public class StarViewPicturesTests
             U16(to, said.Length); to.Write(Encoding.Unicode.GetBytes(said));
         });
 
+        /// <summary>A bitmap of <paramref name="bmp"/>, a BMP file's bytes, scaled into a rectangle.</summary>
+        public Svm BitmapScaled(byte[] bmp, int x, int y, int width, int height) => Action(117, 1, to => { to.Write(bmp); I32(to, x); I32(to, y); I32(to, width); I32(to, height); });
+
         public byte[] Bytes(int width, int height)
         {
             using var file = new MemoryStream();
@@ -153,5 +156,29 @@ public class StarViewPicturesTests
         var fills = Marks(tree).OfType<GeometryMark>().Select(mark => mark.Fill).ToList();
         Assert.AreEqual(2, fills.Count);
         Assert.AreNotEqual(fills[0], fills[1], "the second drawn in the colour set before the push, not the one set after it");
+    }
+
+    [TestMethod]
+    public void ABitmap_IsDrawnIntoTheRectangleItIsScaledTo()
+    {
+        // Two pixels by two, twenty-four bits each, red.
+        var bmp = new byte[54 + 16];
+        "BM"u8.CopyTo(bmp);
+        BitConverter.GetBytes(bmp.Length).CopyTo(bmp, 2);
+        BitConverter.GetBytes(54).CopyTo(bmp, 10);
+        BitConverter.GetBytes(40).CopyTo(bmp, 14);
+        BitConverter.GetBytes(2).CopyTo(bmp, 18);
+        BitConverter.GetBytes(2).CopyTo(bmp, 22);
+        BitConverter.GetBytes((short)1).CopyTo(bmp, 26);
+        BitConverter.GetBytes((short)24).CopyTo(bmp, 28);
+        for (var row = 0; row < 2; row++)
+            for (var column = 0; column < 2; column++)
+                bmp[54 + (row * 8) + (column * 3) + 2] = 0xFF;
+
+        var (tree, _, _) = Laid(new Svm().BitmapScaled(bmp, 1000, 500, 2000, 1000).Bytes(4000, 2000));
+
+        var picture = Marks(tree).OfType<PictureMark>().Single();
+        Assert.AreEqual(1000 * DipsPerHundredthMillimetre, picture.Bounds.X, 0.01);
+        Assert.AreEqual(2000 * DipsPerHundredthMillimetre, picture.Bounds.Width, 0.01, "as wide as it is scaled to, not as its two pixels");
     }
 }

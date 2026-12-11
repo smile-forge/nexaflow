@@ -68,11 +68,13 @@ internal sealed class OdtProperties
         OdtNames.Fo.MarginLeft, OdtNames.Fo.MarginRight, OdtNames.Fo.MarginTop, OdtNames.Fo.MarginBottom, OdtNames.Fo.TextIndent,
     }.ToFrozenSet();
 
-    /// <summary>Names that set the same thing as each other, each by the other: a colour of its own, or the window's.</summary>
+    /// <summary>Names that set the same thing as each other, each by the other: a colour of its own or the window's; a face by its declaration or by its family.</summary>
     private static readonly FrozenDictionary<OdtName, OdtName> Alike = new Dictionary<OdtName, OdtName>
     {
         [OdtNames.Fo.Color] = OdtNames.Style.UseWindowFontColor,
-        [OdtNames.Style.UseWindowFontColor] = OdtNames.Fo.Color,
+    [OdtNames.Style.UseWindowFontColor] = OdtNames.Fo.Color,
+        [OdtNames.Fo.FontFamily] = OdtNames.Style.FontName,
+        [OdtNames.Style.FontName] = OdtNames.Fo.FontFamily,
     }.ToFrozenDictionary();
 
     /// <summary>A measure, in points — or null where it says none, or one that is not a measure.</summary>

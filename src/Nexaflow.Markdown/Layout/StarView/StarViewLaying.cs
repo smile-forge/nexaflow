@@ -1,3 +1,5 @@
+using Nexaflow.Markdown.Prose;
+
 namespace Nexaflow.Markdown.Layout.StarView;
 
 /// <summary>
@@ -65,6 +67,7 @@ internal sealed class StarViewLaying(ILayoutMedium medium, StarViewPicture pictu
             case StarViewLined lined: Lined(lined); break;
             case StarViewFilled filled: Filled(filled); break;
             case StarViewWords words: Worded(words); break;
+            case StarViewBitmap bitmap: Bitmapped(bitmap); break;
         }
     }
 
@@ -174,6 +177,16 @@ internal sealed class StarViewLaying(ILayoutMedium medium, StarViewPicture pictu
         _into.Draw(new TextMark(glyphs, new LayoutPoint(at.X, at.Y + top), ink));
         if (turns.Count > 0) _into.Close();
         Unclipping();
+    }
+
+    /// <summary>A bitmap drawn into its rectangle, as the medium reads a BMP file's bytes; nothing where it reads none.</summary>
+    private void Bitmapped(StarViewBitmap bitmap)
+    {
+        var (from, size) = (Point(bitmap.At), Point(new StarViewPoint(bitmap.At.X + bitmap.Size.X, bitmap.At.Y + bitmap.Size.Y)));
+        var box = new LayoutRect(Math.Min(from.X, size.X), Math.Min(from.Y, size.Y), Math.Abs(size.X - from.X), Math.Abs(size.Y - from.Y));
+        if (box.Width <= 0 || box.Height <= 0 || medium.Decoded(new EmbeddedPicture("image/bmp", bitmap.Bmp, null, null), 12) is not { } decoded) return;
+
+        Draw(new PictureMark(decoded, box));
     }
 
     private void Draw(LayoutMark mark)

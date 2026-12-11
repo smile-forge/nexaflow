@@ -59,7 +59,10 @@ public sealed partial class OdtBuilder
             var across = lefts[Math.Min(cell.Column + cell.Columns, widths.Count)] - lefts[cell.Column];
             var inner = Math.Max(across - (cell.Look.Box.Across * k), k * 4);
 
-            cell.Slices = Blocks(cell.Part, inner);
+            // A cell showing its value shows it in its first paragraph's look, in place of what its paragraphs say.
+            cell.Slices = cell.Look.Shown is { } shown && Elements(cell.Part).FirstOrDefault(block => Is(block, Text.P) || Is(block, Text.H)) is { } first
+                ? Paragraph(first, inner, said: shown)
+                : Blocks(cell.Part, inner);
             cell.Height = cell.Slices.Sum(slice => slice.Before + slice.Height + slice.After) + (cell.Look.Box.Down * k);
         }
 

@@ -108,6 +108,9 @@ internal sealed record StarViewPop : StarViewAction;
 /// <summary>What is drawn from now on clipped to a rectangle as well as to whatever already clips it — or, with none, clipped to nothing again.</summary>
 internal sealed record StarViewClip(StarViewPoint? From, StarViewPoint? To, bool Intersect) : StarViewAction;
 
+/// <summary>A bitmap drawn into the rectangle <paramref name="At"/> to <paramref name="At"/> + <paramref name="Size"/>, as a plain BMP file's bytes.</summary>
+internal sealed record StarViewBitmap(byte[] Bmp, StarViewPoint At, StarViewPoint Size) : StarViewAction;
+
 /// <summary>A StarView metafile read: its map mode, how large it is in that map mode's units, and what it does.</summary>
 internal sealed record StarViewPicture(StarViewMapMode MapMode, int Width, int Height, IReadOnlyList<StarViewAction> Actions);
 
@@ -140,6 +143,14 @@ internal sealed class StarViewReader
     private const int Pop = 140;
     private const int Transparent = 142;
 
+    private const int BmpScale = 117;
+    private const int BmpScalePart = 118;
+    private const int BmpExScale = 120;
+    private const int BmpExScalePart = 121;
+
+    /// <summary>What a DIB whose pixels VCL compressed with zlib says its compression is.</summary>
+    private const uint Zipped = 0x01004453;
+
     /// <summary>The bytes a StarView metafile opens with.</summary>
     public static ReadOnlySpan<byte> Signature => "VCLMTF"u8;
 
@@ -165,7 +176,7 @@ internal sealed class StarViewReader
         {
             return new StarViewReader(bytes, Signature.Length).Picture();
         }
-        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException or DecoderFallbackException)
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException or DecoderFallbackException or InvalidDataException or EndOfStreamException)
         {
             return null;
         }
@@ -187,14 +198,14 @@ internal sealed class StarViewReader
             if (type == 0) continue;
 
             var (version, end) = Compat();
-            if (Action(type, version) is { } action) actions.Add(action);
+            if (Action(type, version, end) is { } action) actions.Add(action);
             _at = end;
         }
 
         return new StarViewPicture(mapMode, width, height, actions);
     }
 
-    private StarViewAction? Action(int type, int version)
+    private StarViewAction? Action(int type, int version, int end)
     {
         switch (type)
         {
@@ -325,6 +336,16 @@ internal sealed class StarViewReader
                 return new StarViewClip(from, to, Intersect: true);
             }
 
+            // A bitmap scaled into a rectangle, with or without a mask, or a part of one: the rectangle it fills is written after it — last, or
+            // before the part of it that is drawn.
+            case BmpScale:
+            case BmpExScale:
+                return Dib(_at) is { } scaled ? new StarViewBitmap(scaled, PointAt(end - 16), PointAt(end - 8)) : null;
+
+            case BmpScalePart:
+            case BmpExScalePart:
+                return Dib(_at) is { } part ? new StarViewBitmap(part, PointAt(end - 32), PointAt(end - 24)) : null;
+
             // A region set as the clip, which its writer sets only to clip nothing again once it is done clipping.
             case ClipRegion:
                 return new StarViewClip(null, null, Intersect: false);
@@ -342,6 +363,65 @@ internal sealed class StarViewReader
         index == 0 && length >= said.Length ? said
         : index < said.Length ? said.Substring(index, Math.Min(length, said.Length - index))
         : string.Empty;
+
+    private StarViewPoint PointAt(int at) =>
+        new(BinaryPrimitives.ReadInt32LittleEndian(_bytes.AsSpan(at, 4)), BinaryPrimitives.ReadInt32LittleEndian(_bytes.AsSpan(at + 4, 4)));
+
+    /// <summary>
+    /// The bitmap written at <paramref name="at"/> — a BMP file's header, its own, its colours and its pixels — as a plain BMP file: its pixels
+    /// inflated where VCL deflated them. Null where it is not one.
+    /// </summary>
+    private byte[]? Dib(int at)
+    {
+        var bytes = _bytes.AsSpan();
+        if (at + 54 > bytes.Length || bytes[at] != 'B' || bytes[at + 1] != 'M') return null;
+
+        var info = at + 14;
+        var infoSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes[info..]);
+        var width = BinaryPrimitives.ReadInt32LittleEndian(bytes[(info + 4)..]);
+        var height = BinaryPrimitives.ReadInt32LittleEndian(bytes[(info + 8)..]);
+        var bits = BinaryPrimitives.ReadUInt16LittleEndian(bytes[(info + 14)..]);
+        var compression = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(info + 16)..]);
+        var sized = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(info + 20)..]);
+        var colours = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes[(info + 32)..]);
+
+        if (width <= 0 || height == 0 || bits is 0 or > 32 || infoSize < 40) return null;
+
+        var palette = (colours != 0 ? colours : bits <= 8 ? 1 << bits : 0) * 4;
+        var masks = compression is 3 && infoSize == 40 ? 12 : 0;
+        var pixelsAt = info + infoSize + palette + masks;
+
+        byte[] pixels;
+        var stored = compression;
+
+        if (compression == Zipped)
+        {
+            var coded = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes[pixelsAt..]);
+            var plain = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes[(pixelsAt + 4)..]);
+            stored = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(pixelsAt + 8)..]);
+
+            using var inflating = new System.IO.Compression.ZLibStream(new MemoryStream(_bytes, pixelsAt + 12, coded), System.IO.Compression.CompressionMode.Decompress);
+            pixels = new byte[plain];
+            inflating.ReadExactly(pixels);
+        }
+        else
+        {
+            var length = sized != 0 ? (int)sized : ((width * bits + 31) / 32 * 4) * Math.Abs(height);
+            pixels = bytes.Slice(pixelsAt, Math.Min(length, bytes.Length - pixelsAt)).ToArray();
+        }
+
+        // A plain BMP: its file header, its own header saying how its pixels are stored, its colours, then its pixels.
+        var header = info + infoSize + palette + masks - at;
+        var file = new byte[header + pixels.Length];
+        bytes.Slice(at, header).CopyTo(file);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(2), (uint)file.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(10), (uint)header);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(14 + 16), stored);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(14 + 20), (uint)pixels.Length);
+        pixels.CopyTo(file.AsSpan(header));
+
+        return file;
+    }
 
     private List<(IReadOnlyList<StarViewPoint>, IReadOnlyList<byte>?)> Figures(int version)
     {

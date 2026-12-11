@@ -78,6 +78,12 @@ internal static class OdtNames
         public static readonly OdtName Forms = new(OfficeSpace, "forms");
 
         public static readonly OdtName StringValue = new(OfficeSpace, "string-value");
+
+        public static readonly OdtName ValueType = new(OfficeSpace, "value-type");
+        public static readonly OdtName Value = new(OfficeSpace, "value");
+        public static readonly OdtName DateValue = new(OfficeSpace, "date-value");
+        public static readonly OdtName TimeValue = new(OfficeSpace, "time-value");
+        public static readonly OdtName BooleanValue = new(OfficeSpace, "boolean-value");
     }
 
     public static class Style
@@ -191,6 +197,13 @@ internal static class OdtNames
 
         /// <summary>How far words are turned in their line, counter-clockwise, in degrees.</summary>
         public static readonly OdtName TextRotationAngle = new(StyleSpace, "text-rotation-angle");
+
+        public static readonly OdtName TextOverlineStyle = new(StyleSpace, "text-overline-style");
+        public static readonly OdtName TextOverlineType = new(StyleSpace, "text-overline-type");
+        public static readonly OdtName TextOverlineColor = new(StyleSpace, "text-overline-color");
+
+        /// <summary>The data style a cell's or a control's value is written by.</summary>
+        public static readonly OdtName DataStyleName = new(StyleSpace, "data-style-name");
     }
 
     public static class Fo
@@ -461,6 +474,16 @@ internal static class OdtNames
         public static readonly OdtName Creator = new(DcSpace, "creator");
         public static readonly OdtName Date = new(DcSpace, "date");
         public static readonly OdtName Title = new(DcSpace, "title");
+    }
+
+    /// <summary>The names of the data styles a value is written by.</summary>
+    public static class Number
+    {
+        public static readonly OdtName Style = new(NumberSpace, "style");
+        public static readonly OdtName Textual = new(NumberSpace, "textual");
+        public static readonly OdtName DecimalPlaces = new(NumberSpace, "decimal-places");
+        public static readonly OdtName MinIntegerDigits = new(NumberSpace, "min-integer-digits");
+        public static readonly OdtName Grouping = new(NumberSpace, "grouping");
     }
 
     public static class Form

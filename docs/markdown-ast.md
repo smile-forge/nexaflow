@@ -1176,6 +1176,11 @@ shape's gradient (`draw:gradient`, named from `office:styles`) is laid as the me
 colour along the middle — and its shadow is its outline moved and drawn first. Words turned in their line (`style:text-rotation-angle`,
 ninety or two hundred and seventy degrees) are set as a box of their own as long as they are, the line grown to hold it.
 
+**Values are written by their data styles.** A cell or a form's control holding a value apart from its words — `office:value-type`
+and its value, or a control's `form:current-value` — shows it as its data style writes it (`OdtDataStyles`: the `number:` number,
+currency, percentage, date, time and boolean styles, part by part). A cell shows its `office:string-value` in place of its
+paragraphs, and a typed value only where its paragraphs say nothing.
+
 **A StarView metafile is laid like anything else.** LibreOffice keeps an `.svm` picture standing for each chart, formula or other
 object it embeds. `StarViewReader` (`Layout/StarView/`) reads one into its actions — every action says how long it is, so one not drawn
 is passed over whole — and `StarViewLaying` plays them into marks through the medium, keeping VCL's drawing state: line, fill and text

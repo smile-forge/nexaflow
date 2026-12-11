@@ -35,6 +35,15 @@ internal sealed record OdtRunLook
     /// <summary>The underline's own colour, or null for the letters'.</summary>
     public uint? UnderlineColour { get; init; }
 
+    /// <summary>The line over the words, as the underline is under them.</summary>
+    public OdtLine Overline { get; init; }
+
+    /// <summary>The overline's own colour, where it has one rather than the words'.</summary>
+    public uint? OverlineColour { get; init; }
+
+    /// <summary>Whether its underline is one the builder rules itself — coloured apart from the words, doubled, dashed or waved — rather than one set with the letters.</summary>
+    public bool RulesUnderline => Underline is not OdtLine.None && (UnderlineColour is not null || Underline is not (OdtLine.Solid or OdtLine.Dotted));
+
     /// <summary>The letters' colour, or null for the reader's — or black where the writer said to use the window's colour, on paper.</summary>
     public uint? Ink { get; init; }
 
@@ -74,6 +83,8 @@ internal sealed record OdtRunLook
             Italic = said[Fo.FontStyle] is "italic" or "oblique",
             Underline = Line(said[Style.TextUnderlineStyle], said[Style.TextUnderlineType]),
             UnderlineColour = said[Style.TextUnderlineColor] is "font-color" ? null : said.Colour(Style.TextUnderlineColor),
+            Overline = Line(said[Style.TextOverlineStyle], said[Style.TextOverlineType]),
+            OverlineColour = said[Style.TextOverlineColor] is "font-color" ? null : said.Colour(Style.TextOverlineColor),
             Strike = Line(said[Style.TextLineThroughStyle], said[Style.TextLineThroughType]),
             Turned = said[Style.TextRotationAngle] is { } angle && double.TryParse(angle.TrimEnd('d', 'e', 'g'), System.Globalization.NumberStyles.Float,
                                                                                     System.Globalization.CultureInfo.InvariantCulture, out var degrees)
@@ -476,6 +487,12 @@ internal sealed record OdtRowLook(double? Height, double? MinHeight, uint? Backg
 internal sealed record OdtCellLook(OdtBoxLook Box, string VerticalAlign)
 {
     public static OdtCellLook Unsaid { get; } = new(OdtBoxLook.None, "top");
+
+    /// <summary>
+    /// What the cell shows in place of its paragraphs, where its value says so: the string it holds, or — its paragraphs saying nothing — its
+    /// number, date or time as its data style writes it. Null where its paragraphs are what it shows.
+    /// </summary>
+    public string? Shown { get; init; }
 }
 
 /// <summary>

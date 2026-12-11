@@ -133,6 +133,39 @@ public class OdtShapesTests
     }
 
     [TestMethod]
+    public void AnUnderlineColouredApart_AndAnOverline_AreRuledInTheirOwnColours()
+    {
+        var laid = Lay(Document(
+            "<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" "
+            + "style:text-underline-color=\"#00A000\" style:text-overline-style=\"dash\" style:text-overline-color=\"#0000FF\"/></style:style>",
+            "<text:p><text:span text:style-name=\"T1\">Lined.</text:span></text:p>"));
+
+        var colours = Pieces(laid).SelectMany(Marks).OfType<GeometryMark>().Select(mark => mark.Stroke?.Ink?.Color).ToList();
+
+        CollectionAssert.Contains(colours, new LayoutColor(255, 0x00, 0xA0, 0x00), "the underline, green");
+        CollectionAssert.Contains(colours, new LayoutColor(255, 0x00, 0x00, 0xFF), "the overline, blue");
+    }
+
+    [TestMethod]
+    public void ACellsValue_IsShownAsItsDataStyleWritesIt_WhereItsParagraphsSayNothing()
+    {
+        var laid = Lay(Document(
+            "<number:date-style xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" style:name=\"N1\"><number:day number:style=\"long\"/><number:text>/</number:text>"
+            + "<number:month number:style=\"long\"/><number:text>/</number:text><number:year number:style=\"long\"/></number:date-style>"
+            + "<style:style style:name=\"ce1\" style:family=\"table-cell\" style:data-style-name=\"N1\"/>",
+            "<table:table xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"><table:table-column/><table:table-column/><table:table-row>"
+            + "<table:table-cell table:style-name=\"ce1\" office:value-type=\"date\" office:date-value=\"2012-02-18T00:00:00\"><text:p/></table:table-cell>"
+            + "<table:table-cell office:value-type=\"string\" office:string-value=\"USD\"><text:p>Not shown</text:p></table:table-cell>"
+            + "</table:table-row></table:table>"));
+
+        var said = string.Concat(Pieces(laid).Where(piece => piece.Words is not null).Select(piece => piece.Words!.Glyphs.Text));
+
+        StringAssert.Contains(said, "18/02/2012", "the date, as its data style writes it");
+        StringAssert.Contains(said, "USD", "the string the cell holds");
+        Assert.IsFalse(said.Contains("Not shown", StringComparison.Ordinal), "in place of what its paragraph says");
+    }
+
+    [TestMethod]
     public void APictureBehindABox_IsTiledAtItsOwnSize_OrStretchedOverIt_AsItsStyleSays()
     {
         var tile = Picture(16, 16);
@@ -164,6 +197,23 @@ public class OdtShapesTests
         StringAssert.Contains(said, "Pickles", "the check box's label beside it");
         StringAssert.Contains(said, "Order now", "the button's label on it");
         Assert.IsTrue(frames[0].SelfAndDescendants().SelectMany(Marks).OfType<GeometryMark>().Count() >= 3, "its box, and the two strokes of its tick");
+    }
+
+    [TestMethod]
+    public void ATimeField_ShowsItsTimeAsItsDataStyleWritesIt()
+    {
+        var laid = Lay(Document(
+            "<number:time-style xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" style:name=\"C41\"><number:hours number:style=\"long\"/>"
+            + "<number:text>:</number:text><number:minutes number:style=\"long\"/><number:text>:</number:text><number:seconds number:style=\"long\"/></number:time-style>"
+            + "<style:style style:name=\"gr1\" style:family=\"graphic\" style:data-style-name=\"C41\"/>",
+            "<office:forms xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\"><form:form form:name=\"Form\">"
+            + "<form:time form:id=\"control1\" form:current-value=\"12120000\"/></form:form></office:forms>"
+            + "<text:p><draw:control draw:style-name=\"gr1\" text:anchor-type=\"as-char\" svg:width=\"4cm\" svg:height=\"1cm\" draw:control=\"control1\"/></text:p>"));
+
+        var said = string.Concat(Pieces(laid).Where(piece => piece.Kind == OdtPieceKinds.Frame).SelectMany(frame => frame.SelfAndDescendants())
+                                             .Where(piece => piece.Words is not null).Select(piece => piece.Words!.Glyphs.Text));
+
+        Assert.AreEqual("12:12:00", said);
     }
 
     [TestMethod]

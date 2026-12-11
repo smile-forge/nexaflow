@@ -105,7 +105,12 @@ internal sealed class ResolveStyles : IAstStage
                 return Row(element, part).Working(sheet.Row(element[Table.StyleName], part));
 
             if (name == Table.TableCell || name == Table.CoveredTableCell)
-                return Held(element, part, OdtProperties.None, inline: false).Working(sheet.Cell(element[Table.StyleName], part));
+            {
+                var look = sheet.Cell(element[Table.StyleName], part);
+                if (Shown(element, element[Table.StyleName], part) is { } shown) look = look with { Shown = shown };
+
+                return Held(element, part, OdtProperties.None, inline: false).Working(look);
+            }
 
             if (name == Text.Section)
             {
@@ -123,7 +128,11 @@ internal sealed class ResolveStyles : IAstStage
 
                 // A form's control shown on the page: what it shows, read from the forms that declare it.
                 if (name == Draw.Control && element[Draw.Control] is { } id && controls.TryGetValue(id, out var control))
-                    frame = frame with { Control = OdtFormControls.Read(control, sheet.Run(words)) };
+                    frame = frame with
+                    {
+                        Control = OdtFormControls.Read(control, sheet.Run(sheet.ControlText(element[Draw.TextStyleName], part)),
+                                                       sheet.DataStyle(sheet.Said("graphic", element[Draw.StyleName], part, Style.DataStyleName), part)),
+                    };
 
                 return Held(element, part, words, inline: false).Working(frame);
             }
@@ -135,6 +144,31 @@ internal sealed class ResolveStyles : IAstStage
                 return Held(element, part, OdtProperties.None, inline: false);
 
             return Held(element, part, text, inline);
+        }
+
+        /// <summary>
+        /// What a cell shows in place of its paragraphs, as a word processor reading its value shows it: the string it holds where it holds one, or
+        /// its number, date or time written by its style's data style where its paragraphs say nothing.
+        /// </summary>
+        private string? Shown(OdtElementNode cell, string? style, OdtPart part)
+        {
+            if (cell[Office.StringValue] is { } said) return said;
+            if (OdtValue.Of(cell) is not { } value || Says(cell)) return null;
+
+            return OdtDataStyles.Written(value, sheet.DataStyle(sheet.Said("table-cell", style, part, Style.DataStyleName), part));
+        }
+
+        /// <summary>Whether anything within <paramref name="node"/> is written as text — read before its words are worked out, as this stage is.</summary>
+        private static bool Says(ContentNode node)
+        {
+            foreach (var child in node.Children)
+            {
+                // Its elements and the text between them — not its attributes' values, which are nodes of their own too.
+                if (child.IsDerived) continue;
+                if (child is OdtElementNode element ? Says(element) : child.IsLeaf && child.Kind is OdtKinds.Text or OdtKinds.Reference && child.Text.Trim().Length > 0) return true;
+            }
+
+            return false;
         }
 
         /// <summary><paramref name="element"/> with what it holds worked out, in the same text and the same flow.</summary>
@@ -194,7 +228,10 @@ internal sealed class ResolveStyles : IAstStage
                 if (child is OdtElementNode cell && (cell.Is(Table.TableCell) || cell.Is(Table.CoveredTableCell)))
                 {
                     var style = cell[Table.StyleName] ?? (column < defaults.Count ? defaults[column] : null);
-                    made[at] = Held(cell, part, OdtProperties.None, inline: false).Working(sheet.Cell(style, part));
+                    var look = sheet.Cell(style, part);
+                    if (Shown(cell, style, part) is { } shown) look = look with { Shown = shown };
+
+                    made[at] = Held(cell, part, OdtProperties.None, inline: false).Working(look);
 
                     var times = Math.Clamp(int.TryParse(cell[Table.NumberColumnsRepeated], out var n) ? n : 1, 1, MostRepeated);
                     column += times;

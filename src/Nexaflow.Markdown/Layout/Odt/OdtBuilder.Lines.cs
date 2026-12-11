@@ -111,7 +111,7 @@ public sealed partial class OdtBuilder
     /// they fit, its box drawn round them, and the room above the first and below the last — the first carrying what breaks before it and the
     /// rules for keeping its lines together.
     /// </summary>
-    private List<OdtSlice> Paragraph(ContentPart paragraph, double width, Run? lead = null)
+    private List<OdtSlice> Paragraph(ContentPart paragraph, double width, Run? lead = null, string? said = null)
     {
         var element = Element(paragraph);
         var look = element.Worked as OdtParagraphLook ?? new OdtParagraphLook();
@@ -137,7 +137,9 @@ public sealed partial class OdtBuilder
             else if (label.Place.Gap == OdtLabelGap.Space)
                 runs.Add(new Run(RunKind.Words, " ", Inside(paragraph), label.Run, Maps: false));
         }
-        Gather(paragraph, look.Run, Marking.None, null, runs, anchored, width, look.Box.Background);
+        // What it says, or the words it is to show in their place — a cell's value — set in its look.
+        if (said is null) Gather(paragraph, look.Run, Marking.None, null, runs, anchored, width, look.Box.Background);
+        else runs.Add(new Run(RunKind.Words, said, Inside(paragraph), look.Run, Maps: false));
         Upright(runs);
 
         // Where its lines stand: the list's place where a list labels it, else its own margins and first line.

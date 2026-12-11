@@ -60,6 +60,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Layout/StarView/StarViewLaying.cs",
           "class": "StarViewLaying"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtDataStyles.cs",
+          "class": "OdtDataStyles"
         }
       ],
       "concerns": {

@@ -33,6 +33,10 @@ internal sealed class OdtStyleSheet
 
     /// <summary>The gradients the document's styles fill shapes with, by name.</summary>
     private readonly Dictionary<string, OdtElementNode> _gradients = [];
+
+    /// <summary>The data styles values are written by, the document's own by name, and each part's automatic ones.</summary>
+    private readonly Dictionary<string, OdtElementNode> _commonData = [];
+    private readonly Dictionary<string, OdtElementNode>[] _automaticData = [[], []];
     private readonly Dictionary<string, OdtMasterPage> _masters = [];
     private readonly Dictionary<string, string> _fonts = [];
     private readonly ConcurrentDictionary<(string Family, string? Name, OdtPart Part, OdtName Properties), OdtProperties> _resolved = new();
@@ -95,6 +99,7 @@ internal sealed class OdtStyleSheet
             else if (style.Is(Text.NotesConfiguration)) Noted(style);
             else if (style.Is(Style.PageLayout) && style[Style.Name] is { } layout) _pageLayouts.TryAdd(layout, style);
             else if (style.Is(Draw.Gradient) && style[Draw.Name] is { } gradient) _gradients.TryAdd(gradient, style);
+            else if (style.Name.Space == NumberSpace && style[Style.Name] is { } data) _commonData.TryAdd(data, style);
         }
     }
 
@@ -115,6 +120,11 @@ internal sealed class OdtStyleSheet
             else if (style.Is(Style.PageLayout) && style[Style.Name] is { } layout)
             {
                 _pageLayouts.TryAdd(layout, style);
+            }
+            else if (style.Name.Space == NumberSpace && style[Style.Name] is { } data)
+            {
+                _automaticData[(int)part].TryAdd(data, style);
+                if (alsoContent) _automaticData[(int)OdtPart.Content].TryAdd(data, style);
             }
         }
     }
@@ -154,6 +164,10 @@ internal sealed class OdtStyleSheet
 
     /// <summary>The page layout named <paramref name="name"/>.</summary>
     public OdtElementNode? PageLayout(string? name) => name is null ? null : _pageLayouts.GetValueOrDefault(name);
+
+    /// <summary>The data style named <paramref name="name"/>, as an element in <paramref name="part"/> names it.</summary>
+    public OdtElementNode? DataStyle(string? name, OdtPart part) =>
+        name is null ? null : _automaticData[(int)part].GetValueOrDefault(name) ?? _commonData.GetValueOrDefault(name);
 
     /// <summary>
     /// What <paramref name="properties"/> of the style <paramref name="name"/> of <paramref name="family"/> come to, down its parents to its
@@ -203,6 +217,20 @@ internal sealed class OdtStyleSheet
     /// <summary>The text properties a span of <paramref name="style"/> sets what it holds in, over <paramref name="around"/>.</summary>
     public OdtProperties SpanText(string? style, OdtPart part, OdtProperties around) =>
         style is null ? around : Chain("text", style, part, Style.TextProperties).Over(around);
+
+    /// <summary>
+    /// The text properties a form's control sets its words in: what its text style says, over the small sans face an office suite sets a control
+    /// in where it says nothing, over the document's default.
+    /// </summary>
+    public OdtProperties ControlText(string? style, OdtPart part) =>
+        (style is null ? OdtProperties.None : Chain("paragraph", style, part, Style.TextProperties)).Over(ControlLook.Over(ParagraphText(null, part)));
+
+    /// <summary>How an office suite sets a control's words where its document says nothing of them.</summary>
+    private static readonly OdtProperties ControlLook = OdtProperties.Of(new Dictionary<OdtName, string>
+    {
+        [Fo.FontFamily] = "Liberation Sans",
+        [Fo.FontSize] = "8pt",
+    });
 
     /// <summary>
     /// The character style a link sets what it holds in: the one it names, else the document's Internet link style, else an office suite's own —
