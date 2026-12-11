@@ -159,20 +159,27 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
     /// are its own. A language's own node, and a leaf with something to say, carry more than their characters and are kept as they were
     /// made. The characters are the version the unit was read from, which a unit kept through later changes still reads exactly as.
     /// </summary>
-    private static ContentNode Standing(ContentNode node, IContentCharacters characters, int from)
+    private static ContentNode Standing(ContentNode node, IContentCharacters characters, int from) =>
+        Standing(node, characters, from, node.Offset ?? 0, 0);
+
+    /// <summary>
+    /// <paramref name="node"/>, standing at <paramref name="stands"/> in the unit and its offset counted from <paramref name="shift"/>, with
+    /// every body in it standing for its characters (<see cref="Standing(ContentNode, IContentCharacters, int)"/>).
+    /// </summary>
+    private static ContentNode Standing(ContentNode node, IContentCharacters characters, int from, int stands, int shift)
     {
         if (node.IsLeaf)
             return node.Role == Roles.Body && !node.IsDerived && !node.Stands && node.Offset is { } at
                    && node.Trouble is null && node.Held is null && node.GetType() == typeof(ContentNode)
-                ? ContentNode.Leaf(node.Kind, characters, from + at, node.Width, node.Role, at)
+                ? ContentNode.Leaf(node.Kind, characters, from + stands, node.Width, node.Role, at)
                 : node;
 
         ContentNode[]? made = null;
+        var index = 0;
 
-        for (var index = 0; index < node.Children.Count; index++)
+        foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
         {
-            var child = node.Children[index];
-            var now = Standing(child, characters, from);
+            var now = Standing(child, characters, from, begins, counted);
 
             if (made is null && !ReferenceEquals(now, child))
             {
@@ -181,6 +188,7 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
             }
 
             if (made is not null) made[index] = now;
+            index++;
         }
 
         return made is null ? node : node.With(made);
