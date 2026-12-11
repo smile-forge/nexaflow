@@ -1,0 +1,72 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using Avalonia.Media;
+using Nexaflow.IO.Common;
+using Nexaflow.IO.Documents.Docx;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+
+namespace Nexaflow.Tests.Visuals.Markdown.Docx;
+
+/// <summary>
+/// Pictures of a Word document's pages as the docx language lays them, through the real engine and painter — for comparing with what Word
+/// draws while the language is worked on. Opt-in: <c>NEXAFLOW_DOCX_PAGES</c> names the documents (several apart by <c>;</c>), and
+/// <c>NEXAFLOW_WRITE_FIGURES</c> the folder the pictures are written to, a picture of each page.
+/// </summary>
+[TestClass]
+[TestCategory("UI")]
+[NoCoverage("writes pictures of a document's pages")]
+public class DocxPageFigures
+{
+    [TestMethod]
+    public void WritePagesOfEachDocument()
+    {
+        var documents = Environment.GetEnvironmentVariable("NEXAFLOW_DOCX_PAGES");
+        var folder = Environment.GetEnvironmentVariable("NEXAFLOW_WRITE_FIGURES");
+        if (string.IsNullOrEmpty(documents) || string.IsNullOrEmpty(folder)) Assert.Inconclusive("set NEXAFLOW_DOCX_PAGES and NEXAFLOW_WRITE_FIGURES to write the pictures");
+
+        Directory.CreateDirectory(folder);
+
+        foreach (var path in documents.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var unpacked = Path.Combine(Path.GetTempPath(), "docx-figures", Guid.NewGuid().ToString("N")[..8]);
+            try
+            {
+                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+
+                UiThread.Run(() =>
+                {
+                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+                    var watch = Stopwatch.StartNew();
+                    var laid = engine.Lay("docx", EditState.For(text), AvaloniaStyles.Light, 1000, true);
+                    var first = watch.ElapsedMilliseconds;
+
+                    watch.Restart();
+                    var middle = text.IndexOf("<w:t>", text.Length / 3, StringComparison.Ordinal);
+                    var typed = middle > 0 ? text.Insert(middle + 5, "x") : text;
+                    engine.Lay("docx", EditState.For(typed), AvaloniaStyles.Light, 1000, true);
+                    var again = watch.ElapsedMilliseconds;
+
+                    var name = Path.GetFileNameWithoutExtension(path);
+                    var page = 0;
+                    foreach (var sheet in laid.Root.Children)
+                    {
+                        var box = sheet.Bounds;
+                        using var picture = AvaloniaPainter.Painted(laid.Root, box, 1, Brushes.Black, Brushes.White);
+                        picture?.Save(Path.Combine(folder, $"{name}-{++page:000}.png"));
+                    }
+
+                    Console.WriteLine($"{name}: {page} page(s), laid in {first} ms, laid again after a keystroke in {again} ms, {laid.Trouble.Count} trouble");
+                });
+            }
+            finally
+            {
+                try { Directory.Delete(unpacked, recursive: true); } catch (IOException) { }
+            }
+        }
+    }
+}

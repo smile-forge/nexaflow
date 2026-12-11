@@ -194,6 +194,24 @@ internal sealed record DocxSection
         var each = (width - (ColumnSpace * (ColumnCount - 1))) / ColumnCount;
         return [.. Enumerable.Range(0, ColumnCount).Select(column => (column * (each + ColumnSpace), Math.Max(each, 18)))];
     }
+
+    /// <summary>The same section: the same paper, margins and columns, naming the same headers and footers, compared by what they are.</summary>
+    public bool Equals(DocxSection? other) =>
+        other is not null
+        && Width == other.Width && Height == other.Height && Landscape == other.Landscape
+        && Top == other.Top && Bottom == other.Bottom && Start == other.Start && End == other.End && Header == other.Header && Footer == other.Footer
+        && Gutter == other.Gutter && TopExact == other.TopExact && BottomExact == other.BottomExact
+        && Columns.SequenceEqual(other.Columns) && ColumnCount == other.ColumnCount && ColumnSpace == other.ColumnSpace
+        && ColumnsEqual == other.ColumnsEqual && ColumnSeparator == other.ColumnSeparator && Begins == other.Begins
+        && Same(Headers, other.Headers) && Same(Footers, other.Footers) && TitlePage == other.TitlePage
+        && PageNumberFormat == other.PageNumberFormat && PageNumberStart == other.PageNumberStart && VerticalAlign == other.VerticalAlign
+        && Equals(Borders, other.Borders) && Equals(LineNumbers, other.LineNumbers) && RightToLeft == other.RightToLeft
+        && GridKind == other.GridKind && GridPitch == other.GridPitch;
+
+    private static bool Same(IReadOnlyDictionary<string, string> one, IReadOnlyDictionary<string, string> other) =>
+        one.Count == other.Count && one.All(pair => other.TryGetValue(pair.Key, out var value) && value == pair.Value);
+
+    public override int GetHashCode() => HashCode.Combine(Width, Height, Top, Start, ColumnCount, Begins);
 }
 
 /// <summary>Borders round a section's pages: each side, measured from the text or the page's edge, on which pages, and in front of or behind what.</summary>

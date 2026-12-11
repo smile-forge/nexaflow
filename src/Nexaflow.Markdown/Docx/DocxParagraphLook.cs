@@ -204,6 +204,26 @@ internal sealed record DocxParagraphLook
         "true" or "1" or "on" => true,
         _ => false,
     };
+
+    /// <summary>The same look: every setting alike, and the same tab stops — compared by what the stops are rather than by which list holds them.</summary>
+    public bool Equals(DocxParagraphLook? other) =>
+        other is not null
+        && EqualityContract == other.EqualityContract
+        && Style == other.Style && KeepNext == other.KeepNext && KeepLines == other.KeepLines && PageBreakBefore == other.PageBreakBefore
+        && WidowControl == other.WidowControl && ContextualSpacing == other.ContextualSpacing && RightToLeft == other.RightToLeft
+        && SuppressLineNumbers == other.SuppressLineNumbers && SuppressAutoHyphens == other.SuppressAutoHyphens && MirrorIndents == other.MirrorIndents
+        && NumberingId == other.NumberingId && NumberingLevel == other.NumberingLevel
+        && Equals(BorderTop, other.BorderTop) && Equals(BorderBottom, other.BorderBottom) && Equals(BorderStart, other.BorderStart)
+        && Equals(BorderEnd, other.BorderEnd) && Equals(BorderBetween, other.BorderBetween) && Equals(BorderBar, other.BorderBar)
+        && Equals(Shade, other.Shade)
+        && (Tabs is null ? other.Tabs is null : other.Tabs is not null && Tabs.SequenceEqual(other.Tabs))
+        && Before == other.Before && After == other.After && BeforeAuto == other.BeforeAuto && AfterAuto == other.AfterAuto
+        && BeforeLines == other.BeforeLines && AfterLines == other.AfterLines && Line == other.Line && LineRule == other.LineRule
+        && Start == other.Start && End == other.End && FirstLine == other.FirstLine && Hanging == other.Hanging
+        && Justification == other.Justification && TextAlignment == other.TextAlignment && OutlineLevel == other.OutlineLevel
+        && Equals(Frame, other.Frame);
+
+    public override int GetHashCode() => HashCode.Combine(Style, Justification, Start, End, Before, After, Line, Tabs?.Count ?? -1);
 }
 
 /// <summary>A tab stop: where it stands from the start of the line, in points; how what reaches it is set against it; and what leads up to it.</summary>

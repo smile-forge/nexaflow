@@ -1,0 +1,202 @@
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Pipeline;
+
+namespace Nexaflow.Markdown.Docx;
+
+/// <summary>
+/// What stands in the main part before its body's first block: the part's opening line, the declaration, the document's start tag and
+/// what it holds before its body — its background — and the body's start tag.
+/// </summary>
+internal sealed class DocxBodyHead : ContentNode
+{
+    public DocxBodyHead(ContentNode written, string part, DocxElement? background) : base(written)
+    {
+        Story = part;
+        Background = background;
+    }
+
+    /// <summary>The name of the part the body is in.</summary>
+    public string Story { get; }
+
+    /// <summary>The document's background (<c>w:background</c>), or null.</summary>
+    public DocxElement? Background { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) => new DocxBodyHead(shape, Story, Background);
+}
+
+/// <summary>What stands in the main part after its body's last block: the last section's properties, the body's and the document's end tags.</summary>
+internal sealed class DocxBodyTail : ContentNode
+{
+    public DocxBodyTail(ContentNode written, DocxSection section) : base(written) => Section = section;
+
+    /// <summary>How the document's last section is set — what its body's own section properties say.</summary>
+    public DocxSection Section { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) => new DocxBodyTail(shape, Section);
+}
+
+/// <summary>
+/// Everything worked out about one block of the body, gathered in the order it stands in the block — every paragraph's, run's, table's
+/// and cell's look, every list's label, every section ended — so two blocks written alike are the same block only where everything worked
+/// out about them is the same as well (what the engine asks before laying a block again as it was laid).
+/// </summary>
+internal sealed class DocxWorkedOut(IReadOnlyList<object?> facts) : IEquatable<DocxWorkedOut>
+{
+    public IReadOnlyList<object?> Facts { get; } = facts;
+
+    public bool Equals(DocxWorkedOut? other) =>
+        other is not null && Facts.Count == other.Facts.Count && Facts.Zip(other.Facts).All(pair => Equals(pair.First, pair.Second));
+
+    public override bool Equals(object? obj) => Equals(obj as DocxWorkedOut);
+
+    public override int GetHashCode() => Facts.Count;
+}
+
+/// <summary>
+/// The last of a document's own stages: the blocks of its body made blocks of the document — the parts of the reading the engine keeps or
+/// lays again one by one — with what stands before and after them gathered round them (<see cref="DocxBodyHead"/>,
+/// <see cref="DocxBodyTail"/>), and on each block everything worked out about it (<see cref="DocxWorkedOut"/>).
+/// </summary>
+internal sealed class DocxBlocks : IAstStage
+{
+    public static DocxBlocks Instance { get; } = new();
+
+    /// <summary>The role what was worked out about a block is hung under.</summary>
+    public const string WorkedOut = "docx-worked-out";
+
+    public string Name => "docx:blocks";
+
+    public ContentNode Run(ContentNode tree)
+    {
+        if (tree is not DocxDocument document) return tree;
+
+        var parts = document.Children;
+        for (var at = 0; at < parts.Count; at++)
+        {
+            if (DocxParts.NameOf(parts[at]) is not { } name || !string.Equals(name, document.Facts.Main, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Spread(parts[at], name) is not { } spread) return tree;
+
+            return document.With([.. parts.Take(at), .. spread, .. parts.Skip(at + 1)]);
+        }
+
+        return tree;
+    }
+
+    /// <summary>The main part as its head, its body's blocks and its tail — or null where it holds no body to spread.</summary>
+    private static List<ContentNode>? Spread(ContentNode part, string name)
+    {
+        var children = part.Children;
+        var documentAt = -1;
+        for (var at = 0; at < children.Count; at++)
+            if (children[at] is DocxElement { Ignored: false } element && element.Is(DocxSpaces.W, "document"))
+            {
+                documentAt = at;
+                break;
+            }
+
+        if (documentAt < 0) return null;
+
+        var document = (DocxElement)children[documentAt];
+        var inside = document.Children;
+        var bodyAt = -1;
+        for (var at = 0; at < inside.Count; at++)
+            if (inside[at] is DocxElement { Ignored: false } element && element.Is(DocxSpaces.W, "body"))
+            {
+                bodyAt = at;
+                break;
+            }
+
+        if (bodyAt < 0) return null;
+
+        var body = (DocxElement)inside[bodyAt];
+        var blocks = body.Children;
+
+        // The body's own section, its end tag and whatever follows the last block are its tail; its start tag is its head's.
+        var firstBlock = blocks.Count > 0 && blocks[0].Role == Roles.Open ? 1 : 0;
+        var lastBlock = blocks.Count;
+        if (lastBlock > firstBlock && blocks[lastBlock - 1].Role == Roles.Close) lastBlock--;
+
+        var sectionAt = -1;
+        for (var at = lastBlock - 1; at >= firstBlock; at--)
+        {
+            if (blocks[at] is DocxSectionElement) { sectionAt = at; break; }
+            if (blocks[at] is DocxElement) break;
+        }
+
+        var tailFrom = sectionAt >= 0 ? sectionAt : lastBlock;
+
+        var head = new List<ContentNode>();
+        head.AddRange(children.Take(documentAt));
+        head.AddRange(inside.Take(bodyAt));
+        head.AddRange(blocks.Take(firstBlock));
+
+        var tail = new List<ContentNode>();
+        tail.AddRange(blocks.Skip(tailFrom));
+        tail.AddRange(inside.Skip(bodyAt + 1));
+        tail.AddRange(children.Skip(documentAt + 1));
+
+        var spread = new List<ContentNode>(tailFrom - firstBlock + 2)
+        {
+            new DocxBodyHead(Gathered(head, part.Offset), name, document.Child(DocxSpaces.W, "background")),
+        };
+
+        for (var at = firstBlock; at < tailFrom; at++)
+        {
+            var block = blocks[at];
+            spread.Add(block is DocxElement && !block.IsDerived ? Worked(block) : block);
+        }
+
+        var section = sectionAt >= 0 ? ((DocxSectionElement)blocks[sectionAt]).Section : DocxSection.Usual;
+        spread.Add(new DocxBodyTail(Gathered(tail, OffsetOf(tail)), section));
+
+        return spread;
+    }
+
+    /// <summary>Pieces standing one after another, gathered into one piece standing where the first of them does.</summary>
+    private static ContentNode Gathered(List<ContentNode> pieces, int? offset) =>
+        ContentNode.Branch(DocxKinds.Element, pieces, Roles.Trivia, offset);
+
+    private static int? OffsetOf(List<ContentNode> pieces) => pieces.FirstOrDefault(piece => piece.Offset is not null)?.Offset;
+
+    /// <summary><paramref name="block"/> with everything worked out about it hung on it.</summary>
+    private static ContentNode Worked(ContentNode block)
+    {
+        var facts = new List<object?>();
+        foreach (var node in block.SelfAndDescendants())
+            switch (node)
+            {
+                case DocxParagraph paragraph:
+                    facts.Add(paragraph.Look);
+                    facts.Add(paragraph.Mark);
+                    facts.Add(paragraph.Label);
+                    facts.Add(paragraph.Section);
+                    break;
+                case DocxRun run:
+                    facts.Add(run.Look);
+                    break;
+                case DocxTable table:
+                    facts.Add(table.Look);
+                    facts.Add(new DocxWorkedOut([.. table.Grid.Cast<object?>()]));
+                    break;
+                case DocxRow row:
+                    facts.Add(row.Look);
+                    break;
+                case DocxCell cell:
+                    facts.Add(cell.Look);
+                    facts.Add(cell.Table);
+                    facts.Add((cell.Column, cell.Span, cell.Down));
+                    break;
+                case IDocxWorkedOut worked:
+                    facts.Add(worked.WorkedOut);
+                    break;
+            }
+
+        return block.Holding(DocxKinds.Element, WorkedOut, new DocxWorkedOut(facts));
+    }
+}
+
+/// <summary>A node of the document's own that carries something worked out beyond its looks — a picture found, a field's result — compared by value.</summary>
+internal interface IDocxWorkedOut
+{
+    object? WorkedOut { get; }
+}

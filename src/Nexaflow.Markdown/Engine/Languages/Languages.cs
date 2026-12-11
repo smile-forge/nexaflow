@@ -123,6 +123,8 @@ using Nexaflow.Markdown.Engine.EventModeling;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Engine.Rtf;
+using Nexaflow.Markdown.Docx;
+using Nexaflow.Markdown.Layout.Docx;
 
 namespace Nexaflow.Markdown.Engine.Languages;
 
@@ -196,6 +198,27 @@ internal static class Shipped
             Editing = RtfEdits.Instance,
             Transpile = Transpiles.By<RtfSpelling>(),
         };
+
+    /// <summary>
+    /// A Word document, held as the text of its package's parts (<see cref="DocxParser"/>): read whole, since where its pages break is only
+    /// known by laying all of it, and laid as its pages (<see cref="DocxBuilder"/>), each block kept and laid again only where it changed.
+    /// </summary>
+    public static readonly ContentLanguage Docx = new(
+        Reads: static word => DocxParser.Language.Equals(word?.Trim(), StringComparison.OrdinalIgnoreCase),
+        Parser: DocxParser.Parsing,
+        Stages: static (_, show) =>
+        [
+            DocxNaming.Instance,
+            DocxReadPackage.Instance,
+            DocxFormatting.Instance,
+
+            // Last of the document's own: the body's blocks made the document's, each carrying everything worked out about it.
+            DocxBlocks.Instance,
+
+            // Last of what is read, because a block is only the same as it was when everything worked out about it is too.
+            show.Unchanged,
+        ],
+        Builder: ContentLayouts.Docx);
 
     /// <summary>
     /// A PDF, as its reader writes it out as text (<see cref="PdfParser"/>): what its pages share, then each page — read a page at a time,
