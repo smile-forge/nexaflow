@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Nexaflow.Markdown.Ast;
 
 /// <summary>
@@ -85,7 +87,9 @@ public sealed class OutlineUnit : IContentWidth
             at = stands + part.Width;
             if (part.IsDerived) continue;
 
-            if (promoted) Marked(part, part, block, shown, start, entries, stands, 0);
+            if (promoted)
+                foreach (var (into, mark, heads) in MarksOf(part, stands))
+                    entries.Add(new OutlineEntry(stands + into - start, block, shown, mark.Rank, mark.Called, mark.Title, heads));
             if (part.Role != Roles.Trivia) shown++;
         }
 
@@ -117,16 +121,35 @@ public sealed class OutlineUnit : IContentWidth
     internal string[]?[] Tried { get; }
 
     /// <summary>
-    /// Every outline mark in <paramref name="node"/> and under it, at where each piece stands — <paramref name="node"/> standing at
-    /// <paramref name="stands"/>, its offset counted from <paramref name="shift"/> — less <paramref name="start"/>.
+    /// The outline marks in <paramref name="part"/> and under it, standing at <paramref name="stands"/>, each with how far into it it stands —
+    /// read once for a part that places what is inside it itself, an origin or one saying where it stands, and kept with it: a block read as
+    /// it was is the same object, with the same marks.
     /// </summary>
-    private static void Marked(ContentNode node, ContentNode part, int block, int before, int start, List<OutlineEntry> entries, int stands, int shift)
-    {
-        if (OutlineMark.Of(node) is { } mark)
-            entries.Add(new OutlineEntry(stands - start, block, before, mark.Rank, mark.Called, mark.Title, ReferenceEquals(node, part)));
+    private static IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)> MarksOf(ContentNode part, int stands) =>
+        part.IsOrigin || part.Offset is not null
+            ? KeptMarks.GetValue(part, static block => Found(block, 0, block.IsOrigin ? 0 : -(block.Offset ?? 0)))
+            : Found(part, stands, 0);
 
-        foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
-            if (!child.IsDerived && !child.IsLeaf) Marked(child, part, block, before, start, entries, begins, counted);
+    /// <summary>Each part's outline marks, by the part, as <see cref="MarksOf"/> reads them.</summary>
+    private static readonly ConditionalWeakTable<ContentNode, IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)>> KeptMarks = new();
+
+    /// <summary>
+    /// Every outline mark in <paramref name="part"/> and under it, standing at <paramref name="stands"/>, its offset counted from
+    /// <paramref name="shift"/> — each with how far past <paramref name="stands"/> it stands, and whether it is the part's own.
+    /// </summary>
+    private static IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)> Found(ContentNode part, int stands, int shift)
+    {
+        List<(int Into, OutlineMark Mark, bool Heads)>? found = null;
+        Walk(part, stands, shift);
+        return found ?? (IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)>)[];
+
+        void Walk(ContentNode node, int at, int counted)
+        {
+            if (OutlineMark.Of(node) is { } mark) (found ??= []).Add((at - stands, mark, ReferenceEquals(node, part)));
+
+            foreach (var (child, begins, inner) in node.PartsPlaced(at, counted))
+                if (!child.IsDerived && !child.IsLeaf) Walk(child, begins, inner);
+        }
     }
 }
 

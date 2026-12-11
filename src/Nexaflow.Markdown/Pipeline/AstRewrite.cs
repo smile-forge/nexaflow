@@ -46,6 +46,35 @@ public static class AstRewrite
     }
 
     /// <summary>
+    /// The same tree as <see cref="Each(ContentNode, Func{ContentNode, ContentNode})"/> makes it, but each origin inside it
+    /// (<see cref="ContentNode.IsOrigin"/>) handed to <paramref name="origin"/> with how to make it afresh — for a stage that keeps what it
+    /// made of an origin (<see cref="StageMemory"/>) and hands it back again for the same origin, rather than making it again.
+    /// </summary>
+    public static ContentNode Each(ContentNode node, Func<ContentNode, ContentNode> of, Func<ContentNode, Func<ContentNode>, ContentNode> origin)
+    {
+        if (node.IsLeaf) return of(node);
+
+        var children = node.Children;
+        ContentNode[]? rebuilt = null;
+
+        for (var at = 0; at < children.Count; at++)
+        {
+            var child = children[at];
+            var seen = child.IsOrigin && !child.IsLeaf ? origin(child, () => Each(child, of, origin)) : Each(child, of, origin);
+
+            if (rebuilt is null && !ReferenceEquals(seen, child))
+            {
+                rebuilt = new ContentNode[children.Count];
+                for (var before = 0; before < at; before++) rebuilt[before] = children[before];
+            }
+
+            if (rebuilt is not null) rebuilt[at] = seen;
+        }
+
+        return of(rebuilt is null ? node : node.With(rebuilt));
+    }
+
+    /// <summary>
     /// The same tree with every piece's children handed to <paramref name="regroup"/>, which returns the
     /// children it wants in their place, or null to leave them alone. Depth first, so a regrouping sees
     /// the groups made beneath it.
