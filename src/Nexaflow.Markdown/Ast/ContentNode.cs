@@ -47,11 +47,9 @@ public class ContentNode
         this.Kind = kind;
         this.Role = role;
         _text = text;
-        _stretch = stretch;
+        _uncommon = stretch is null && trouble is null && held is null ? null : new Uncommon(stretch, trouble, held);
         this.Children = children;
         this.Offset = offset;
-        this.Trouble = trouble;
-        this.Held = held;
 
         // A derived node stands for nothing anybody wrote, so it takes up none of the source. Saying so
         // once, here, is what keeps every piece above it honest: a width is the sum of the widths under
@@ -66,7 +64,7 @@ public class ContentNode
 
     /// <summary>A language's own node, standing for exactly what <paramref name="shape"/> stands for.</summary>
     protected ContentNode(ContentNode shape)
-        : this(shape.Kind, shape.Role, shape._text, shape._stretch, shape.Children, shape.Offset, shape.Trouble, shape.Held, shape.IsOrigin) { }
+        : this(shape.Kind, shape.Role, shape._text, shape.StretchElsewhere, shape.Children, shape.Offset, shape.Trouble, shape.Held, shape.IsOrigin) { }
 
     /// <summary>Characters a leaf stands for without holding them: where they are held, and which of them.</summary>
     private readonly record struct Stretch(IContentCharacters Over, int Start, int Length);
@@ -75,11 +73,19 @@ public class ContentNode
     private string? _text;
 
     /// <summary>The stretch held elsewhere a leaf stands for, or null for one holding its characters.</summary>
-    private readonly Stretch? _stretch;
+    private Stretch? StretchElsewhere => _uncommon?.Stretch;
+
+    /// <summary>
+    /// What few pieces carry beyond their kind, role, characters and parts — a stretch held elsewhere, something wrong, something worked out
+    /// — held apart, made only for a piece carrying any, so the many that carry none take up none of the room for it.
+    /// </summary>
+    private readonly Uncommon? _uncommon;
+
+    private sealed record Uncommon(Stretch? Stretch, string? Trouble, object? Held);
 
     /// <summary>This piece rebuilt with what it says changed, standing for the same characters the same way.</summary>
     private ContentNode Rebuilt(string role, IReadOnlyList<ContentNode> children, int? offset, string? trouble) =>
-        this.Reshaped(new ContentNode(this.Kind, role, _text, _stretch, children, offset, trouble, this.Held, this.IsOrigin));
+        this.Reshaped(new ContentNode(this.Kind, role, _text, StretchElsewhere, children, offset, trouble, this.Held, this.IsOrigin));
 
     /// <summary>
     /// What a rewrite of this node makes of <paramref name="shape"/> — this node rebuilt with another role, other parts or
@@ -95,14 +101,14 @@ public class ContentNode
     public string Role { get; }
 
     /// <summary>The characters, for a leaf. Empty for anything made of parts.</summary>
-    public string Text => _text ??= _stretch!.Value.Over.Slice(_stretch.Value.Start, _stretch.Value.Length);
+    public string Text => _text ??= StretchElsewhere!.Value.Over.Slice(StretchElsewhere.Value.Start, StretchElsewhere.Value.Length);
 
     /// <summary>
     /// The characters of a leaf, as <see cref="Text"/> gives them, without the leaf keeping them: for one standing for a stretch held
     /// elsewhere, read where they are held each time they are asked for. For what reads a long body once to make something else of it, so
     /// the copy goes once that is made.
     /// </summary>
-    public string TextAsRead() => _text ?? _stretch!.Value.Over.Slice(_stretch.Value.Start, _stretch.Value.Length);
+    public string TextAsRead() => _text ?? StretchElsewhere!.Value.Over.Slice(StretchElsewhere.Value.Start, StretchElsewhere.Value.Length);
 
     /// <summary>
     /// How many times a leaf's characters hold <paramref name="character"/> — counted where they are held, for a leaf standing for a
@@ -121,7 +127,7 @@ public class ContentNode
     /// stretch held elsewhere, the runs that stretch is held in — none of them copied.
     /// </summary>
     public IEnumerable<ReadOnlyMemory<char>> CharacterRuns() =>
-        _stretch is { } stretch ? stretch.Over.Chunks(stretch.Start, stretch.Start + stretch.Length) : [this.Text.AsMemory()];
+        StretchElsewhere is { } stretch ? stretch.Over.Chunks(stretch.Start, stretch.Start + stretch.Length) : [this.Text.AsMemory()];
 
     /// <summary>The parts, in the order they were written.</summary>
     public IReadOnlyList<ContentNode> Children { get; }
@@ -167,7 +173,7 @@ public class ContentNode
         if (this.IsOrigin) return this;
 
         var start = this.Offset ?? throw new InvalidOperationException("An origin is made of a piece that says where it starts, so what is inside it can count from there.");
-        return this.Reshaped(new ContentNode(this.Kind, this.Role, _text, _stretch, Rebased(this.Children, start), this.Offset, this.Trouble, this.Held, origin: true));
+        return this.Reshaped(new ContentNode(this.Kind, this.Role, _text, StretchElsewhere, Rebased(this.Children, start), this.Offset, this.Trouble, this.Held, origin: true));
 
         static IReadOnlyList<ContentNode> Rebased(IReadOnlyList<ContentNode> children, int by)
         {
@@ -197,7 +203,7 @@ public class ContentNode
     /// it while somebody is still typing would be the wrong thing to draw.
     /// </para>
     /// </summary>
-    public string? Trouble { get; }
+    public string? Trouble => _uncommon?.Trouble;
 
     /// <summary>
     /// Whether this piece stands for nothing anybody wrote.
@@ -229,7 +235,7 @@ public class ContentNode
     /// what it came from.
     /// </para>
     /// </summary>
-    public object? Held { get; }
+    public object? Held => _uncommon?.Held;
 
     /// <summary>A piece holding something worked out that is not text — see <see cref="Held"/>.</summary>
     public static ContentNode Holding(string kind, string role, object held) =>
@@ -275,13 +281,13 @@ public class ContentNode
             new(kind, role, null, new Stretch(characters, start, length), Childless, offset, null, null);
 
         /// <summary>Whether this is a leaf standing for characters held elsewhere rather than holding them (<see cref="Leaf(string, IContentCharacters, int, int, string, int?)"/>).</summary>
-        public bool Stands => _stretch is not null;
+        public bool Stands => StretchElsewhere is not null;
 
         /// <summary>
         /// The character of a leaf at <paramref name="index"/> — read where it is held, for a leaf standing for characters held elsewhere,
         /// rather than by making the string of all of them.
         /// </summary>
-        public char CharacterAt(int index) => _text is { } text ? text[index] : _stretch is { } stretch ? stretch.Over[stretch.Start + index] : this.Text[index];
+        public char CharacterAt(int index) => _text is { } text ? text[index] : StretchElsewhere is { } stretch ? stretch.Over[stretch.Start + index] : this.Text[index];
 
     /// <summary>The same piece, meaning something else to whatever holds it.</summary>
     public ContentNode As(string role) =>
@@ -519,7 +525,7 @@ public class ContentNode
     /// <summary>A leaf's characters, appended to <paramref name="text"/> where they are held — none of them copied first for a leaf standing for a stretch held elsewhere.</summary>
     private void AppendTextTo(StringBuilder text)
     {
-        if (_stretch is not { } stretch)
+        if (StretchElsewhere is not { } stretch)
         {
             text.Append(_text);
             return;
@@ -531,7 +537,7 @@ public class ContentNode
     /// <summary>Whether a leaf's characters are <paramref name="text"/>, read where they are held.</summary>
     private bool TextIs(ReadOnlySpan<char> text)
     {
-        if (_stretch is not { } stretch) return text.SequenceEqual(_text);
+        if (StretchElsewhere is not { } stretch) return text.SequenceEqual(_text);
         if (text.Length != stretch.Length) return false;
 
         var at = 0;
@@ -551,13 +557,13 @@ public class ContentNode
     /// </summary>
     private bool SameText(ContentNode other)
     {
-        if (_stretch is { } mine && other._stretch is { } theirs && ReferenceEquals(mine.Over, theirs.Over)
+        if (StretchElsewhere is { } mine && other.StretchElsewhere is { } theirs && ReferenceEquals(mine.Over, theirs.Over)
             && mine.Start == theirs.Start && mine.Length == theirs.Length)
             return true;
 
-        if (_stretch is null && other._stretch is null) return string.Equals(_text, other._text, StringComparison.Ordinal);
-        if (_stretch is null) return other.TextIs(_text);
-        if (other._stretch is null) return this.TextIs(other._text);
+        if (StretchElsewhere is null && other.StretchElsewhere is null) return string.Equals(_text, other._text, StringComparison.Ordinal);
+        if (StretchElsewhere is null) return other.TextIs(_text);
+        if (other.StretchElsewhere is null) return this.TextIs(other._text);
 
         return string.Equals(this.Text, other.Text, StringComparison.Ordinal);
     }
@@ -627,7 +633,7 @@ public class ContentNode
         var offset = node.Offset is null ? (int?)null : stands;
         if (made is null && !node.IsOrigin && offset == node.Offset) return node;
 
-        return node.Reshaped(new ContentNode(node.Kind, node.Role, node._text, node._stretch, made ?? children, offset, node.Trouble, node.Held));
+        return node.Reshaped(new ContentNode(node.Kind, node.Role, node._text, node.StretchElsewhere, made ?? children, offset, node.Trouble, node.Held));
     }
 
     public override string ToString() => $"{this.Kind}[{this.Role}] {this.Print()}";
