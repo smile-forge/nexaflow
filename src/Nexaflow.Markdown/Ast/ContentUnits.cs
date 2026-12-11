@@ -509,18 +509,24 @@ public sealed class ContentUnits
     }
 
     /// <summary>The piece of <paramref name="node"/> starting at <paramref name="at"/> that holds a body written in <paramref name="language"/>, or null.</summary>
-    private static ContentNode? HolderAt(ContentNode node, int at, string language)
+    private static ContentNode? HolderAt(ContentNode node, int at, string language) => HolderAt(node, at, language, node.Offset ?? 0, 0);
+
+    /// <summary>
+    /// What holds a body written in <paramref name="language"/> starting at <paramref name="at"/> in <paramref name="node"/> or under it —
+    /// <paramref name="node"/> standing at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>.
+    /// </summary>
+    private static ContentNode? HolderAt(ContentNode node, int at, string language, int stands, int shift)
     {
         if (node.IsDerived) return null;
 
-        if (node.Offset is { } offset)
+        if (node.Offset is not null)
         {
-            if (at < offset || at >= offset + node.Width) return null;
-            if (offset == at && ContentNested.Language(node) == language) return node;
+            if (at < stands || at >= stands + node.Width) return null;
+            if (stands == at && ContentNested.Language(node) == language) return node;
         }
 
-        foreach (var child in node.Children)
-            if (HolderAt(child, at, language) is { } found) return found;
+        foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
+            if (HolderAt(child, at, language, begins, counted) is { } found) return found;
 
         return null;
     }
@@ -537,40 +543,46 @@ public sealed class ContentUnits
         var (low, high) = (from - start, to - start);
         if (high > unit.Width) return null;
 
-        var path = new List<ContentNode>();
-        if (!Holding(unit.Tree, low, high, path) || path.Count < 2) return null;
+        var path = new List<(ContentNode Node, int Start, int Shift)>();
+        if (!Holding(unit.Tree, low, high, path, unit.Tree.Offset ?? 0, 0) || path.Count < 2) return null;
 
-        var (holder, body) = (path[^2], path[^1]);
+        var ((holder, holderAt, _), (body, begins, counted)) = (path[^2], path[^1]);
         // The line ending closing the body's last line is the closing delimiter's line's, and no part of what the body holds — as
         // the body was read: written in where it starts, the delimiter's line is written in, whatever is written there.
-        var (begins, ends) = (body.Offset!.Value, body.Offset.Value + ContentNested.OwnEnd(body));
+        var ends = begins + ContentNested.OwnEnd(body);
         if (low < begins || high > ends) return null;
 
         // The piece written in: the body itself, or the one line of it the change falls in where a container's marks stand between.
         if (!body.IsLeaf)
         {
             // Never across the line ending closing a line: past it is the next line, the container's marks first.
-            var line = body.Children.FirstOrDefault(part => part.Role != Roles.Trivia && part.Offset is { } at && at <= low
-                                                            && high <= at + part.Width - Closing(part));
-            if (line is null || !line.IsLeaf) return null;
+            (ContentNode Node, int Start, int Shift)? line = null;
+            foreach (var (part, at, inside) in body.PartsPlaced(begins, counted))
+                if (part.Role != Roles.Trivia && part.Offset is not null && at <= low && high <= at + part.Width - Closing(part))
+                {
+                    line = (part, at, inside);
+                    break;
+                }
 
-            path.Add(line);
+            if (line is not { Node.IsLeaf: true } found) return null;
+
+            path.Add(found);
         }
 
         var written = edited.Slice(from, to - from + by);
         var lines = Lines(edited, start + begins, start + ends + by, from, from + written.Length);
         if (!bounds.Holds(holder, body, written, lines)) return null;
 
-        var leaf = path[^1];
+        var (leaf, stands, _) = path[^1];
         var stood = leaf.Offset!.Value;
         var grown = leaf.Stands
-            ? ContentNode.Leaf(leaf.Kind, edited, start + stood, leaf.Width + by, leaf.Role, stood)
-            : ContentNode.Leaf(leaf.Kind, edited.Slice(start + stood, leaf.Width + by), leaf.Role, leaf.Trouble, stood);
+            ? ContentNode.Leaf(leaf.Kind, edited, start + stands, leaf.Width + by, leaf.Role, stood)
+            : ContentNode.Leaf(leaf.Kind, edited.Slice(start + stands, leaf.Width + by), leaf.Role, leaf.Trouble, stood);
 
         // Up the path again, each piece holding the one grown and everything after it moved along.
         for (var at = path.Count - 2; at >= 0; at--)
         {
-            var parent = path[at];
+            var parent = path[at].Node;
             var children = new ContentNode[parent.Children.Count];
             var after = false;
 
@@ -578,7 +590,7 @@ public sealed class ContentUnits
             {
                 var part = parent.Children[child];
 
-                if (ReferenceEquals(part, path[at + 1])) { children[child] = grown; after = true; }
+                if (ReferenceEquals(part, path[at + 1].Node)) { children[child] = grown; after = true; }
                 else children[child] = after ? part.FurtherOn(by) : part;
             }
 
@@ -586,7 +598,7 @@ public sealed class ContentUnits
         }
 
         // The body written into is written into its reading, if it has one; every holder after it is moved along.
-        var (lead, bodies) = (holder.Offset!.Value, new List<(int At, ContentBody Body)>(unit.Bodies.Count));
+        var (lead, bodies) = (holderAt, new List<(int At, ContentBody Body)>(unit.Bodies.Count));
 
         foreach (var (held, reading) in unit.Bodies)
         {
@@ -617,18 +629,18 @@ public sealed class ContentUnits
     }
 
     /// <summary>
-    /// The way down <paramref name="node"/> to the body another reading reads (<see cref="Kinds.Nested"/>) holding the whole of
-    /// <paramref name="low"/> to <paramref name="high"/>, collected into <paramref name="path"/> — false where none holds it.
+    /// The way down from <paramref name="node"/> to the body holding from <paramref name="low"/> to <paramref name="high"/>, each piece on it
+    /// with where it stands and what its offset counted from — <paramref name="node"/> standing at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>.
     /// </summary>
-    private static bool Holding(ContentNode node, int low, int high, List<ContentNode> path)
+    private static bool Holding(ContentNode node, int low, int high, List<(ContentNode Node, int Start, int Shift)> path, int stands, int shift)
     {
-        if (node.IsDerived || node.Offset is not { } at || low < at || high > at + node.Width) return false;
+        if (node.IsDerived || node.Offset is null || low < stands || high > stands + node.Width) return false;
 
-        path.Add(node);
+        path.Add((node, stands, shift));
         if (node.Kind == Kinds.Nested) return true;
 
-        foreach (var child in node.Children)
-            if (Holding(child, low, high, path)) return true;
+        foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
+            if (Holding(child, low, high, path, begins, counted)) return true;
 
         path.RemoveAt(path.Count - 1);
         return false;

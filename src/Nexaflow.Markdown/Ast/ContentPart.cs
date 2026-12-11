@@ -19,7 +19,7 @@ public sealed class ContentPart : ISourcePart
     /// </summary>
     private ContentPart[]? _children;
 
-    /// <summary>How far along the source its node's own offsets stand, which its parts are placed by.</summary>
+    /// <summary>How far along the source the offsets of the origin holding it count from, which its own offset is placed by.</summary>
     private readonly int _shift;
 
     /// <summary>The span this part reports instead of its own, or nothing where it was written.</summary>
@@ -59,12 +59,15 @@ public sealed class ContentPart : ISourcePart
         var parts = node.Children.Count == 0 ? [] : new ContentPart[node.Children.Count];
         var at = this.Start;
 
+        // What is inside an origin counts from where it stands; what is inside anything else, from where the origin holding it does.
+        var shift = node.IsOrigin && this._derived is null ? this.Start : this._shift;
+
         for (var index = 0; index < parts.Length; index++)
         {
             var child = node.Children[index];
 
-            parts[index] = new ContentPart(child, at, this, this._derived, this._shift, index);
-            if (this._derived is null) at = (child.Offset is { } begins ? begins + this._shift : at) + child.Width;
+            parts[index] = new ContentPart(child, at, this, this._derived, shift, index);
+            if (this._derived is null) at = (child.Offset is { } begins ? begins + shift : at) + child.Width;
         }
 
         return Interlocked.CompareExchange(ref this._children, parts, null) ?? parts;

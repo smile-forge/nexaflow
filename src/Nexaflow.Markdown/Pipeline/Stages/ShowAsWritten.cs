@@ -118,6 +118,9 @@ public sealed class ShowAsWritten(int start, int length) : IAstStage
         foreach (var child in node.Children)
         {
             if (child.IsDerived) continue;
+
+            // What is inside an origin counts from where it stands, which is the origin's own offset or, where it says none, following.
+            if (child.IsOrigin) return child.Offset;
             if (Stood(child) is { } found) return found;
         }
 

@@ -41,8 +41,9 @@ public class ContentNode
         : this(kind, role, text, null, children, offset, trouble, held) { }
 
     private ContentNode(string kind, string role, string? text, Stretch? stretch, IReadOnlyList<ContentNode> children, int? offset,
-                        string? trouble, object? held)
+                        string? trouble, object? held, bool origin = false)
     {
+        this.IsOrigin = origin;
         this.Kind = kind;
         this.Role = role;
         _text = text;
@@ -65,7 +66,7 @@ public class ContentNode
 
     /// <summary>A language's own node, standing for exactly what <paramref name="shape"/> stands for.</summary>
     protected ContentNode(ContentNode shape)
-        : this(shape.Kind, shape.Role, shape._text, shape._stretch, shape.Children, shape.Offset, shape.Trouble, shape.Held) { }
+        : this(shape.Kind, shape.Role, shape._text, shape._stretch, shape.Children, shape.Offset, shape.Trouble, shape.Held, shape.IsOrigin) { }
 
     /// <summary>Characters a leaf stands for without holding them: where they are held, and which of them.</summary>
     private readonly record struct Stretch(IContentCharacters Over, int Start, int Length);
@@ -78,7 +79,7 @@ public class ContentNode
 
     /// <summary>This piece rebuilt with what it says changed, standing for the same characters the same way.</summary>
     private ContentNode Rebuilt(string role, IReadOnlyList<ContentNode> children, int? offset, string? trouble) =>
-        this.Reshaped(new ContentNode(this.Kind, role, _text, _stretch, children, offset, trouble, this.Held));
+        this.Reshaped(new ContentNode(this.Kind, role, _text, _stretch, children, offset, trouble, this.Held, this.IsOrigin));
 
     /// <summary>
     /// What a rewrite of this node makes of <paramref name="shape"/> — this node rebuilt with another role, other parts or
@@ -141,6 +142,50 @@ public class ContentNode
     /// </para>
     /// </summary>
     public int? Offset { get; }
+
+    /// <summary>
+    /// Whether the offsets of the pieces inside this one — down to the next origin inside it — count from where it starts, rather than
+    /// from where the origin holding it does. Its own offset counts from the origin holding it.
+    ///
+    /// <para>
+    /// What it buys is how little a move costs. A reading moved along moves only its origins: one saying no offset follows the piece
+    /// before it wherever that is and is the same object, and one saying an offset is that number made again — nothing inside either is
+    /// rebuilt (<see cref="FurtherOn"/>). Inside one, offsets are what they are anywhere, so a stage regroups and reorders against them,
+    /// and a table's cells keep places only the space they stand in explains. A tree with no origin but its top counts from where its
+    /// unit starts throughout.
+    /// </para>
+    /// </summary>
+    public bool IsOrigin { get; }
+
+    /// <summary>
+    /// This piece as an origin (<see cref="IsOrigin"/>): every offset inside it, down to the next origin, restated as counting from where
+    /// it starts rather than from the origin holding it — which its own offset still counts from, and so must say. For a parser, which
+    /// reads every piece where the origin holding it counts from and makes it an origin once it is whole.
+    /// </summary>
+    public ContentNode AsOrigin()
+    {
+        if (this.IsOrigin) return this;
+
+        var start = this.Offset ?? throw new InvalidOperationException("An origin is made of a piece that says where it starts, so what is inside it can count from there.");
+        return this.Reshaped(new ContentNode(this.Kind, this.Role, _text, _stretch, Rebased(this.Children, start), this.Offset, this.Trouble, this.Held, origin: true));
+
+        static IReadOnlyList<ContentNode> Rebased(IReadOnlyList<ContentNode> children, int by)
+        {
+            if (children.Count == 0) return children;
+
+            var made = new ContentNode[children.Count];
+            for (var at = 0; at < made.Length; at++)
+            {
+                var child = children[at];
+                var offset = child.Offset is { } stood ? stood - by : (int?)null;
+                made[at] = child.IsOrigin
+                    ? child.Rebuilt(child.Role, child.Children, offset, child.Trouble)
+                    : child.Rebuilt(child.Role, Rebased(child.Children, by), offset, child.Trouble);
+            }
+
+            return made;
+        }
+    }
 
     /// <summary>
     /// What is wrong with this piece, where anything is — the reason a reader would want a line drawn
@@ -244,7 +289,7 @@ public class ContentNode
 
     /// <summary>The same piece, standing for other characters, where <paramref name="offset"/> says.</summary>
     public ContentNode With(string text, int? offset) =>
-        this.Reshaped(new ContentNode(this.Kind, this.Role, text, this.Children, offset, this.Trouble, this.Held));
+        this.Reshaped(new ContentNode(this.Kind, this.Role, text, null, this.Children, offset, this.Trouble, this.Held, this.IsOrigin));
 
     /// <summary>The same piece, with something to say about it.</summary>
     public ContentNode Saying(string? trouble) =>
@@ -260,12 +305,14 @@ public class ContentNode
     /// cost one reading after a keystroke in the first of them, which moved every block below it along.
     /// </para>
     /// <para>
-    /// A piece that says nothing is left saying nothing: it follows whatever is printed in front of it, wherever that is.
+    /// A piece that says nothing is left saying nothing: it follows whatever is printed in front of it, wherever that is. An origin is
+    /// moved by its own offset alone, what is inside it counting from it wherever it stands — and one saying nothing is not moved at all.
     /// </para>
     /// </summary>
     public ContentNode FurtherOn(int by)
     {
         if (by == 0) return this;
+        if (this.IsOrigin) return this.Offset is { } stood ? this.Rebuilt(this.Role, this.Children, stood + by, this.Trouble) : this;
 
         var children = this.Children;
 
@@ -349,7 +396,7 @@ public class ContentNode
     /// The pieces go in the order they were read — by what each says of itself, and a piece that says nothing straight after
     /// the piece it follows in the tree. So a stage may hand back what it was given in any order it likes and the source still
     /// comes out as it was written, and a piece written into a tree still goes in where it was put rather than being stood on
-    /// by whatever used to be there.
+    /// by whatever used to be there. An origin inside it goes in whole, where it says it stands, printed as itself.
     /// </para>
     /// </summary>
     public void PrintTo(StringBuilder text)
@@ -360,34 +407,39 @@ public class ContentNode
             return;
         }
 
-        foreach (var leaf in this.Printed()) leaf.AppendTextTo(text);
+        foreach (var piece in this.Printed())
+        {
+            if (piece.IsLeaf) piece.AppendTextTo(text);
+            else piece.PrintTo(text);
+        }
     }
 
     /// <summary>
-    /// The pieces this tree prints as, in the order they print. A piece saying where it was read from is ordered by that; one
-    /// saying nothing keeps its place behind whatever came before it, which is what makes an insertion land where it was put.
+    /// The pieces this tree prints as, in the order they print: its leaves, and each origin inside it whole. A piece saying where it was
+    /// read from is ordered by that; one saying nothing keeps its place behind whatever came before it, which is what makes an insertion
+    /// land where it was put. An origin inside it is ordered by what it says of itself, and what is inside it by what that says of itself.
     /// </summary>
     private List<ContentNode> Printed()
     {
-        var pieces = new List<(int At, int Order, ContentNode Leaf)>();
+        var pieces = new List<(int At, int Order, ContentNode Piece)>();
         var order = 0;
         var last = int.MinValue;
 
-        Walked(this);
+        Walked(this, top: true);
 
         pieces.Sort((left, right) => left.At != right.At ? left.At.CompareTo(right.At) : left.Order.CompareTo(right.Order));
 
-        return [.. pieces.Select(piece => piece.Leaf)];
+        return [.. pieces.Select(piece => piece.Piece)];
 
-        void Walked(ContentNode node)
+        void Walked(ContentNode node, bool top)
         {
             if (node.IsDerived) return;
 
             if (node.Offset is { } offset) last = offset;
 
-            if (!node.IsLeaf)
+            if (!node.IsLeaf && (top || !node.IsOrigin))
             {
-                for (var child = 0; child < node.Children.Count; child++) Walked(node.Children[child]);
+                for (var child = 0; child < node.Children.Count; child++) Walked(node.Children[child], top: false);
                 return;
             }
 
@@ -414,7 +466,10 @@ public class ContentNode
         return this.Matches(text, ref at) && at == text.Length;
     }
 
-    /// <summary>Whether every piece says it stands no earlier than the piece before it — so the tree prints in the order it holds them.</summary>
+    /// <summary>
+    /// Whether every piece says it stands no earlier than the piece before it — so the tree prints in the order it holds them — each origin
+    /// inside it in order among what holds it and what is inside it in order from its own start.
+    /// </summary>
     private bool InOrder(ref int last)
     {
         if (this.IsDerived) return true;
@@ -425,9 +480,11 @@ public class ContentNode
             last = offset;
         }
 
+        var inside = this.IsOrigin ? int.MinValue : last;
         for (var child = 0; child < this.Children.Count; child++)
-            if (!this.Children[child].InOrder(ref last)) return false;
+            if (!this.Children[child].InOrder(ref inside)) return false;
 
+        if (!this.IsOrigin) last = inside;
         return true;
     }
 
@@ -501,31 +558,79 @@ public class ContentNode
 
     /// <summary>
     /// This piece and everything under it, each with where it starts — outermost first, then left to right. A piece that says
-    /// where it begins starts there; one that says nothing follows the piece before it. A derived node is skipped: it prints
-    /// nothing, so there is nowhere for it to start.
+    /// where it begins starts there, counted from the origin holding it; one that says nothing follows the piece before it. A derived
+    /// node is skipped: it prints nothing, so there is nowhere for it to start.
     /// </summary>
     public IEnumerable<ContentPlace> Placed(int start = 0)
     {
-        var shift = start - (this.Offset ?? 0);
+        return Walked(this, start, start - (this.Offset ?? 0));
 
-        return Walked(this, start);
-
-        IEnumerable<ContentPlace> Walked(ContentNode node, int after)
+        static IEnumerable<ContentPlace> Walked(ContentNode node, int stands, int shift)
         {
             if (node.IsDerived) yield break;
 
-            var stands = node.Offset is { } offset ? offset + shift : after;
-
             yield return new ContentPlace(node, stands);
 
-            var at = stands;
-            foreach (var child in node.Children)
-            {
-                foreach (var place in Walked(child, at)) yield return place;
-
-                at = (child.Offset is { } begins ? begins + shift : at) + child.Width;
-            }
+            foreach (var (part, begins, counted) in node.PartsPlaced(stands, shift))
+                foreach (var place in Walked(part, begins, counted)) yield return place;
         }
+    }
+
+    /// <summary>
+    /// Each part of this piece with where it starts — this piece starting at <paramref name="stands"/>, its own offset counted from
+    /// <paramref name="shift"/> — and where the part's own offset counted from, which is what its parts are placed by in turn. A part saying
+    /// where it begins starts there, counted from this piece where it is an origin and from what this piece counted from where it is not;
+    /// one saying nothing follows the part before it. The step <see cref="Placed"/> takes at every piece, for a walk that goes only where it
+    /// means to.
+    /// </summary>
+    public IEnumerable<(ContentNode Part, int Start, int Shift)> PartsPlaced(int stands, int shift)
+    {
+        var inside = this.IsOrigin ? stands : shift;
+        var at = stands;
+
+        foreach (var child in this.Children)
+        {
+            var begins = child.Offset is { } offset ? offset + inside : at;
+            yield return (child, begins, inside);
+            at = begins + child.Width;
+        }
+    }
+
+    /// <summary>
+    /// This tree with no origin inside it: every offset restated as counting from where its top counts from, as a tree read with no origin
+    /// says them. For what rebuilds a reading against offsets throughout — putting a container's marks back into a body read inside it.
+    /// </summary>
+    public ContentNode WithoutOrigins() => Restated(this, this.Offset ?? 0, 0);
+
+    /// <summary>
+    /// <paramref name="node"/>, standing at <paramref name="stands"/> and its offset counted from <paramref name="shift"/>, with its offset
+    /// and every one inside it saying where it stands counted from the top — the same node where that is what it already says.
+    /// </summary>
+    private static ContentNode Restated(ContentNode node, int stands, int shift)
+    {
+        if (node.IsDerived) return node;
+
+        var children = node.Children;
+        ContentNode[]? made = null;
+        var index = 0;
+
+        foreach (var (part, begins, counted) in node.PartsPlaced(stands, shift))
+        {
+            var again = Restated(part, begins, counted);
+            if (made is null && !ReferenceEquals(again, part))
+            {
+                made = new ContentNode[children.Count];
+                for (var before = 0; before < index; before++) made[before] = children[before];
+            }
+
+            if (made is not null) made[index] = again;
+            index++;
+        }
+
+        var offset = node.Offset is null ? (int?)null : stands;
+        if (made is null && !node.IsOrigin && offset == node.Offset) return node;
+
+        return node.Reshaped(new ContentNode(node.Kind, node.Role, node._text, node._stretch, made ?? children, offset, node.Trouble, node.Held));
     }
 
     public override string ToString() => $"{this.Kind}[{this.Role}] {this.Print()}";
@@ -562,6 +667,7 @@ public class ContentNode
             || this.Role != other.Role
             || !this.SameText(other)
             || this.Offset != other.Offset
+            || this.IsOrigin != other.IsOrigin
             || this.Trouble != other.Trouble
             || this.Children.Count != other.Children.Count) return false;
 

@@ -81,8 +81,9 @@ content is set is a fact about the content. A builder that reads the display, th
 ## 2. The AST
 
 **The AST owns its text, and every piece of it says where that text was read from** (`ContentNode.Offset`): where in
-the unit of its reading it was read. A long reading is read a unit at a time and each unit's tree counts from the unit's
-own start (§11); content read whole is one unit, so there an offset is where in the content. A parser says it for every
+the origin holding it it was read (below). A long reading is read a unit at a time and each unit's tree counts from the
+unit's own start (§11); content read whole is one unit, so there, with no origin inside it, an offset is where in the
+content. A parser says it for every
 piece it reads; a stage that cuts, joins or rewrites pieces says it for the pieces it makes, from the ones it was handed;
 and what a stage hangs is derived and stands for no characters at all. Where a part sits in the document is worked out
 when somebody asks (`ContentReading`, `ContentPart`), from where its unit starts (`ContentUnits`) and where its reading's
@@ -100,6 +101,17 @@ An offset means **where it was read from**, and nothing else. It is not a print 
 something an edit updates: an edit names the characters it changes, the engine writes them, and the content is read
 again (§8). What it buys is that a stage may regroup, reorder and share the pieces it was handed and the source still
 comes out as it was written — and that whether a character was copied or made up is a question with an answer.
+
+**An origin is where offsets count from** (`ContentNode.IsOrigin`). A piece may say it is one: the offsets of every piece
+inside it, down to the next origin, count from where it starts, and its own offset counts from the origin holding it — or,
+where it says none, it follows the piece before it by width, as any piece saying nothing does. A unit's tree is the first
+origin, and a tree marking no other counts from its unit's start throughout, as above. So a language says piece by piece
+how far a move reaches. Inside an origin a stage regroups and reorders against offsets as it would anywhere, and a table's
+or a diagram's cells keep places only the space they stand in explains. A reading moved along — every paragraph below a
+keystroke — moves only the origins it is made of: an origin saying no offset is the same object wherever it stands, and one
+saying an offset is that one number made again, nothing inside it rebuilt (`ContentNode.FurtherOn`). Whatever is keyed on
+it — a stage's output kept, a block's laying — is found again. Where a part stands in the document is worked out from the
+origins above it (`ContentPart`); nothing reads a piece's offset alone as where in the document it is.
 
 **R5 — `Print(Parse(s)) == s` for every input, malformed included.** Nothing a reader can type is outside the AST.
 

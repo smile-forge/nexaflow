@@ -76,13 +76,16 @@ public sealed class OutlineUnit : IContentWidth
     {
         var entries = new List<OutlineEntry>();
         var shown = 0;
+        var at = start;
 
         for (var block = 0; block < parts.Count; block++)
         {
             var part = parts[block];
+            var stands = part.Offset ?? at;
+            at = stands + part.Width;
             if (part.IsDerived) continue;
 
-            if (promoted) Marked(part, part, block, shown, start, entries);
+            if (promoted) Marked(part, part, block, shown, start, entries, stands, 0);
             if (part.Role != Roles.Trivia) shown++;
         }
 
@@ -113,14 +116,17 @@ public sealed class OutlineUnit : IContentWidth
     /// <summary>Every name each entry tried, the one it settled on last: a change to who holds any of them can change its name.</summary>
     internal string[]?[] Tried { get; }
 
-    /// <summary>Gathers the pieces under <paramref name="node"/> that a stage promoted, each held by the unit's part <paramref name="block"/>.</summary>
-    private static void Marked(ContentNode node, ContentNode part, int block, int before, int start, List<OutlineEntry> entries)
+    /// <summary>
+    /// Every outline mark in <paramref name="node"/> and under it, at where each piece stands — <paramref name="node"/> standing at
+    /// <paramref name="stands"/>, its offset counted from <paramref name="shift"/> — less <paramref name="start"/>.
+    /// </summary>
+    private static void Marked(ContentNode node, ContentNode part, int block, int before, int start, List<OutlineEntry> entries, int stands, int shift)
     {
-        if (OutlineMark.Of(node) is { } mark && node.Offset is { } at)
-            entries.Add(new OutlineEntry(at - start, block, before, mark.Rank, mark.Called, mark.Title, ReferenceEquals(node, part)));
+        if (OutlineMark.Of(node) is { } mark)
+            entries.Add(new OutlineEntry(stands - start, block, before, mark.Rank, mark.Called, mark.Title, ReferenceEquals(node, part)));
 
-        foreach (var child in node.Children)
-            if (!child.IsDerived && !child.IsLeaf) Marked(child, part, block, before, start, entries);
+        foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
+            if (!child.IsDerived && !child.IsLeaf) Marked(child, part, block, before, start, entries, begins, counted);
     }
 }
 
@@ -172,7 +178,7 @@ public sealed class ContentOutline
     public static ContentOutline Of(ContentNode tree)
     {
         var outline = new ContentOutline();
-        outline.Replaced(0, 0, [OutlineUnit.Of(tree.Children, tree.Width, tree.Offset ?? 0)]);
+        outline.Replaced(0, 0, [OutlineUnit.Of(tree.Children, tree.Width, tree.IsOrigin ? 0 : tree.Offset ?? 0)]);
 
         return outline;
     }
