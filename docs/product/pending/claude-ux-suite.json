@@ -179,11 +179,136 @@
           }
         ]
       }
+    },
+    "email": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Email/EmailJourneyTests.cs",
+            "class": "EmailJourneyTests",
+            "method": "A_message_opens_by_double_click_or_action_its_views_answer_and_a_search_finds_its_attachment"
+          }
+        ]
+      }
+    },
+    "email-open": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Email/EmailJourneyTests.cs",
+            "class": "EmailJourneyTests",
+            "method": "A_message_opens_by_double_click_or_action_its_views_answer_and_a_search_finds_its_attachment"
+          }
+        ]
+      }
+    },
+    "email-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Email/EmailJourneyTests.cs",
+            "class": "EmailJourneyTests",
+            "method": "A_message_opens_by_double_click_or_action_its_views_answer_and_a_search_finds_its_attachment"
+          }
+        ]
+      }
+    },
+    "font": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "should",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Fixtures/SampleFileViewerTests.cs",
+            "class": "SampleFileViewerTests",
+            "method": "OtherSamples_OpenInExpectedViewer_AndCloseWithoutCrashing"
+          },
+          {
+            "type": "code",
+            "status": "should",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Fixtures/FontSamplesTests.cs",
+            "class": "FontSamplesTests"
+          },
+          {
+            "type": "code",
+            "status": "should",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/WoffDecoderTests.cs",
+            "class": "WoffDecoderTests"
+          },
+          {
+            "type": "code",
+            "status": "should",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Font/FontViewerJourneyTests.cs",
+            "class": "FontViewerJourneyTests",
+            "method": "Fonts_are_compared_searched_and_opened_from_their_files"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontClientToolsTests.cs",
+            "class": "FontClientToolsTests"
+          }
+        ]
+      }
+    },
+    "font-picker": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Font/FontViewerJourneyTests.cs",
+            "class": "FontViewerJourneyTests",
+            "method": "Fonts_are_compared_searched_and_opened_from_their_files"
+          }
+        ]
+      }
+    },
+    "font-open": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "should",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Font/FontViewerJourneyTests.cs",
+            "class": "FontViewerJourneyTests",
+            "method": "Fonts_are_compared_searched_and_opened_from_their_files"
+          }
+        ]
+      }
+    },
+    "font-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Font/FontViewerJourneyTests.cs",
+            "class": "FontViewerJourneyTests",
+            "method": "Fonts_are_compared_searched_and_opened_from_their_files"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/FontViewTests.cs",
+            "class": "FontViewTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 10,
+  "changed_sets": 17,
   "touched_nodes": [
+    "email",
+    "email-open",
+    "email-ui",
+    "font",
+    "font-open",
+    "font-picker",
+    "font-ui",
     "hdf5-ui",
     "json",
     "json-text-mode",

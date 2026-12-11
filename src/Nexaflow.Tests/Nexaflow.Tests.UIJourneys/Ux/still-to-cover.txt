@@ -118,9 +118,6 @@ node:code-folding
 node:code-highlighting
 node:code-open-action
 node:code-reload
-node:compressed-fileactions
-node:compressed-search
-node:compressed-vfs
 node:configure-workspace
 node:console-cmd-here
 node:console-environments-group
@@ -131,11 +128,7 @@ node:dotnet-nuget-check
 node:dotnet-startup-cache
 node:dotnet-viewlet-match
 node:dual-pane
-node:email-find
-node:email-open
 node:executable-report
-node:font-open
-node:font-search
 node:graph-build
 node:help-locate
 node:hex-open-actions

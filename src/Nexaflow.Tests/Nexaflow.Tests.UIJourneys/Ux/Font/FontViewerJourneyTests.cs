@@ -4,7 +4,7 @@ using FlaUI.Core.Input;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.Font.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the Font viewer. Opens the standalone compare tab via <c>--openTab Font</c>
@@ -12,7 +12,8 @@ namespace Nexaflow.Tests.Features.Font.UI;
 /// in a single pass — the "+ Add font" picker overlay, the installed-font search + pick, the preview
 /// textbox, the size slider, a face chip, the glyph-map expander, its pager and a cell, and the copy
 /// actions — soft-asserting each so one gap doesn't hide the rest, and confirming content actually renders
-/// (the added font's name, the details panel). A crash anywhere is caught by <c>crash.log</c> at teardown.
+/// (the added font's name, the details panel), and a "?" search from the AI bar marking the font it names. A crash anywhere is caught by
+/// <c>crash.log</c> at teardown.
 /// <para>Interactive desktop only — run with <c>--filter "TestCategory=UI"</c>.</para>
 /// </summary>
 [TestClass]
@@ -26,7 +27,9 @@ public class FontViewerJourneyTests : UiJourneyTestBase
     [CoversNode("font-compare")]
     [CoversNode("font-picker")]
     [CoversNode("font-open")]
-    public void Font_Journey()
+    [JourneyCovers("node:font-open")]
+    [JourneyCovers("node:font-search")]
+    public void Fonts_are_compared_searched_and_opened_from_their_files()
     {
         RunStep("the compare tab: picker, preview, size, glyph map", CompareControls);
         RunStep("a .ttf opens in the font viewer with its details", () => FileOpensInFontView("nexaflow-test.ttf"));
@@ -56,6 +59,11 @@ public class FontViewerJourneyTests : UiJourneyTestBase
         // Content actually rendered: the font appears and its details panel is up.
         Check("Added font is shown", () => WaitForName("Arial", 8) is not null);
         CheckPresent("Details panel", "FontDetailsPanel");
+
+        // "?" from the AI bar marks the font it names in the comparison, without filtering the list.
+        Check("'?Arial' finds the font in the comparison, with a match to step to", () =>
+            AskTheAiBar("?Arial") && WaitForId("Font_SearchNext", 5) is not null && WaitForName("Arial", 3) is not null);
+        CheckDoes("Clearing the search puts the chip away", "Font_SearchClear", () => WaitForGone("Font_SearchStatus"));
         Check("Empty-state hint gone", () =>
             MainWindow.FindFirstDescendant(cf => cf.ByName("No fonts yet")) is null);
 
@@ -168,3 +176,4 @@ public class FontViewerJourneyTests : UiJourneyTestBase
         catch { try { slider.Click(); return true; } catch { return false; } }
     }
 }
+
