@@ -62,6 +62,7 @@ public static class TestSampleData
         new ImageSamples(),
         new ImageFormatSamples(),
         new ArchiveSamples(),
+        new ArchiveFormatSamples(),
         new Model3DSamples(),
         new AudioSamples(),
         new VideoSamples(),
