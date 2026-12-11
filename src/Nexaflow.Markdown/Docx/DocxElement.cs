@@ -109,6 +109,33 @@ internal class DocxElement : ContentNode
 internal readonly record struct DocxAttribute(string Space, string Local, string Value);
 
 /// <summary>
+/// The names elements and attributes are written with — <c>p</c>, <c>r</c>, <c>val</c> — held once each, whatever document or element
+/// names one: a vocabulary has a few hundred, and a document writes them a hundred thousand times. Only so many are held, so a document
+/// writing a name of its own at every turn holds its own.
+/// </summary>
+internal static class DocxNames
+{
+    private const int Most = 8192;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Held = new(StringComparer.Ordinal);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> Looked =
+        Held.GetAlternateLookup<ReadOnlySpan<char>>();
+
+    /// <summary>The one string held for <paramref name="name"/>.</summary>
+    public static string Of(ReadOnlySpan<char> name)
+    {
+        if (Looked.TryGetValue(name, out var held)) return held;
+
+        var made = name.ToString();
+        return Held.Count < Most ? Held.GetOrAdd(made, made) : made;
+    }
+
+    /// <summary>The one string held for <paramref name="name"/>.</summary>
+    public static string Of(string name) => Looked.TryGetValue(name, out var held) ? held : Held.Count < Most ? Held.GetOrAdd(name, name) : name;
+}
+
+/// <summary>
 /// The vocabularies a Word document is written in, each by the short name this reader knows it by — the prefix Word writes it with —
 /// whichever of its spellings, strict or transitional, a document uses.
 /// </summary>
@@ -294,13 +321,19 @@ internal sealed class DocxNaming(StageMemory? memory = null) : IAstStage
 
         var (space, local) = Split(DocxMarkup.NameOf(tag), inner, element: true);
 
-        var read = new List<DocxAttribute>(attributes.Count);
+        // Held as exactly as many as it has — none, for the many elements with no attributes, held as nothing at all.
+        var declared = 0;
+        foreach (var (name, _) in attributes)
+            if (name == "xmlns" || name.StartsWith("xmlns:", StringComparison.Ordinal)) declared++;
+
+        var read = attributes.Count == declared ? [] : new DocxAttribute[attributes.Count - declared];
+        var written = 0;
         foreach (var (name, value) in attributes)
         {
             if (name == "xmlns" || name.StartsWith("xmlns:", StringComparison.Ordinal)) continue;
 
             var (attributeSpace, attributeLocal) = Split(name, inner, element: false);
-            read.Add(new DocxAttribute(attributeSpace, attributeLocal, value));
+            read[written++] = new DocxAttribute(attributeSpace, attributeLocal, value);
         }
 
         var children = node.Children;
@@ -376,9 +409,9 @@ internal sealed class DocxNaming(StageMemory? memory = null) : IAstStage
     private static (string Space, string Local) Split(string name, Scope scope, bool element)
     {
         var colon = name.IndexOf(':');
-        if (colon < 0) return (element ? scope.Find(string.Empty) ?? string.Empty : string.Empty, name);
+        if (colon < 0) return (element ? scope.Find(string.Empty) ?? string.Empty : string.Empty, DocxNames.Of(name));
 
-        var prefix = name[..colon];
-        return (scope.Find(prefix) ?? prefix, name[(colon + 1)..]);
+        var prefix = name.AsSpan(0, colon);
+        return (scope.Find(prefix.ToString()) ?? DocxNames.Of(prefix), DocxNames.Of(name.AsSpan(colon + 1)));
     }
 }
