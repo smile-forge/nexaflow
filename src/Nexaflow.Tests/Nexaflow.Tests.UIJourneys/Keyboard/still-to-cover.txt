@@ -19,13 +19,10 @@ viewer:.3ds
 viewer:.b3d
 viewer:.blend
 viewer:.bsp
-viewer:.dmg
 viewer:.hmp
 viewer:.ifc
 viewer:.ifczip
-viewer:.img
 viewer:.iqm
-viewer:.iso
 viewer:.lwo
 viewer:.lws
 viewer:.lxo
@@ -42,8 +39,4 @@ viewer:.q3o
 viewer:.q3s
 viewer:.sib
 viewer:.ter
-viewer:.vdi
-viewer:.vhd
-viewer:.vhdx
-viewer:.vmdk
 viewer:.x3db
