@@ -75,7 +75,7 @@ public static class DocxParser
         var changedTo = before.Length - tail;     // in the reading before
 
         // A change inside one element is read again in that element alone: everything before it kept as it was read, everything after moved along.
-        if (Inside(read, changedFrom, changedTo, by, now) is { } within) return new BlockNode(Language, within, DocxKinds.Package, offset: 0);
+        if (Inside(read, 0, 0, 0, 0, changedFrom, changedTo, by, now) is { } within) return new BlockNode(Language, within, DocxKinds.Package, offset: 0);
 
         var parts = read.Children;
         var kept = new List<ContentNode>(parts.Count);
@@ -119,27 +119,34 @@ public static class DocxParser
     /// <paramref name="changedTo"/> were written over, leaving the reading <paramref name="by"/> characters longer — the innermost element
     /// standing wholly round the change read again on its own from <paramref name="now"/>, and what follows it moved along — or null where no
     /// element of it stands wholly round the change, or the one that does does not read cleanly alone (<see cref="DocxReading.Element"/>).
+    /// <paramref name="node"/> stands at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>; the elements it holds
+    /// stand <paramref name="depth"/> inside their part's root, in the origin starting at <paramref name="frame"/>. A block moved along is the
+    /// same block: it is an origin following the piece before it.
     /// </summary>
-    private static List<ContentNode>? Inside(ContentNode node, int changedFrom, int changedTo, int by, string now)
+    private static List<ContentNode>? Inside(ContentNode node, int stands, int shift, int depth, int frame, int changedFrom, int changedTo, int by, string now)
     {
         var children = node.Children;
-        for (var at = 0; at < children.Count; at++)
+        var within = node.IsOrigin ? stands : frame;
+        var index = -1;
+
+        foreach (var (child, start, counted) in node.PartsPlaced(stands, shift))
         {
-            var child = children[at];
-            if (child.Offset is not { } start || child.Kind is not (DocxKinds.Part or DocxKinds.Element)) continue;
+            index++;
+            if (child.Kind is not (DocxKinds.Part or DocxKinds.Element)) continue;
 
             var end = start + child.Width;
             if (start >= changedFrom || changedTo >= end) continue;
 
-            var again = Inside(child, changedFrom, changedTo, by, now) is { } within
-                ? child.With(within, start)
-                : child.Kind == DocxKinds.Element ? new DocxReading(now, start, end + by).Element() : null;
+            var deeper = child.Kind == DocxKinds.Part ? 0 : depth + 1;
+            var again = Inside(child, start, counted, deeper, within, changedFrom, changedTo, by, now) is { } inner
+                ? child.With(inner)
+                : child.Kind == DocxKinds.Element ? new DocxReading(now, start, end + by, depth, within).Element() : null;
             if (again is null) return null;
 
             var kept = new List<ContentNode>(children.Count);
-            for (var before = 0; before < at; before++) kept.Add(children[before]);
+            for (var before = 0; before < index; before++) kept.Add(children[before]);
             kept.Add(again);
-            for (var after = at + 1; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
+            for (var after = index + 1; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
             return kept;
         }
 

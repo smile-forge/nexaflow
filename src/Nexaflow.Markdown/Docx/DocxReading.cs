@@ -14,13 +14,25 @@ internal sealed class DocxReading
 
     public DocxReading(string source) : this(source, 0, source.Length) { }
 
-    /// <summary>A reading of <paramref name="source"/> from <paramref name="from"/> up to <paramref name="to"/>, which stand where parts do.</summary>
-    public DocxReading(string source, int from, int to)
+    /// <summary>
+    /// A reading of <paramref name="source"/> from <paramref name="from"/> up to <paramref name="to"/>, which stand where parts do — or, for an
+    /// element read again on its own, where it does: inside <paramref name="depth"/> elements of its part, in the origin starting at
+    /// <paramref name="frame"/>.
+    /// </summary>
+    public DocxReading(string source, int from, int to, int depth = 0, int frame = 0)
     {
         _source = source;
         _at = from;
         _end = to;
+        _depth = depth;
+        _base = frame;
     }
+
+    /// <summary>How many elements of its part stand open round what this reading reads — none, reading whole parts.</summary>
+    private readonly int _depth;
+
+    /// <summary>Where the origin what is being read counts from starts: the block it is in, or where the package starts.</summary>
+    private int _base;
 
     /// <summary>The whole source, as a package.</summary>
     public BlockNode Package() => new(DocxParser.Language, Parts(first: true), DocxKinds.Package, offset: 0);
@@ -130,15 +142,42 @@ internal sealed class DocxReading
 
     // ── Markup ──────────────────────────────────────────────────────────────
 
-    /// <summary>An element still open: where it started, its start tag's name and what it holds so far.</summary>
-    private sealed class Open(int start, string name, ContentNode tag)
+    /// <summary>
+    /// An element still open: where it started, its start tag's name, what it holds so far — and, for a block, the start of the origin
+    /// holding it, which what follows the block counts from again.
+    /// </summary>
+    private sealed class Open(int start, string name, ContentNode tag, int? frame)
     {
         public int Start { get; } = start;
 
         public string Name { get; } = name;
 
         public List<ContentNode> Children { get; } = [tag];
+
+        /// <summary>Where the origin holding it starts, for a block — which is an origin itself — or null for any other element.</summary>
+        public int? Frame { get; } = frame;
     }
+
+    /// <summary>
+    /// <paramref name="element"/>, open until now, as one piece: a block an origin following the piece before it, what follows it counting
+    /// from where the origin holding it does again; any other element standing where it started.
+    /// </summary>
+    private ContentNode Closed(Open element)
+    {
+        if (element.Frame is not { } frame) return ContentNode.Branch(DocxKinds.Element, element.Children, Roles.Element, At(element.Start));
+
+        _base = frame;
+        return ContentNode.OriginBranch(DocxKinds.Element, element.Children);
+    }
+
+    /// <summary>How deep inside a part's root element a body's blocks stand: the root holds the body, which holds them.</summary>
+    private const int BlockDepth = 2;
+
+    /// <summary>
+    /// Where <paramref name="position"/> in the source stands counting from the origin it is read in — the block it is in, or where the
+    /// package starts.
+    /// </summary>
+    private int At(int position) => position - _base;
 
     /// <summary>The markup of a part, up to <paramref name="end"/>, into <paramref name="into"/>.</summary>
     private void Markup(int end, List<ContentNode> into)
@@ -161,7 +200,7 @@ internal sealed class DocxReading
         {
             var element = open[^1];
             open.RemoveAt(open.Count - 1);
-            var node = ContentNode.Branch(DocxKinds.Element, element.Children, Roles.Element, element.Start).Saying(DocxSays.NeverClosed);
+            var node = this.Closed(element).Saying(DocxSays.NeverClosed);
             Into().Add(node);
         }
     }
@@ -178,7 +217,7 @@ internal sealed class DocxReading
             var kind = text.StartsWith("<?xml", StringComparison.Ordinal) && (text.Length == 5 || !DocxMarkup.IsNameCharacter(text[5]))
                 ? DocxKinds.Declaration
                 : DocxKinds.Instruction;
-            into().Add(ContentNode.Leaf(kind, text, Roles.Trivia, close < 0 ? DocxSays.NeverClosed : null, start));
+            into().Add(ContentNode.Leaf(kind, text, Roles.Trivia, close < 0 ? DocxSays.NeverClosed : null, At(start)));
             _at = stop;
             return;
         }
@@ -187,7 +226,7 @@ internal sealed class DocxReading
         {
             var close = Find("-->", end);
             var stop = close < 0 ? end : close + 3;
-            into().Add(ContentNode.Leaf(Kinds.Comment, _source.Substring(start, stop - start), Roles.Trivia, close < 0 ? DocxSays.NeverClosed : null, start));
+            into().Add(ContentNode.Leaf(Kinds.Comment, _source.Substring(start, stop - start), Roles.Trivia, close < 0 ? DocxSays.NeverClosed : null, At(start)));
             _at = stop;
             return;
         }
@@ -196,7 +235,7 @@ internal sealed class DocxReading
         {
             var close = Find("]]>", end);
             var stop = close < 0 ? end : close + 3;
-            into().Add(ContentNode.Leaf(DocxKinds.CData, _source.Substring(start, stop - start), Roles.Element, close < 0 ? DocxSays.NeverClosed : null, start));
+            into().Add(ContentNode.Leaf(DocxKinds.CData, _source.Substring(start, stop - start), Roles.Element, close < 0 ? DocxSays.NeverClosed : null, At(start)));
             _at = stop;
             return;
         }
@@ -205,7 +244,7 @@ internal sealed class DocxReading
         {
             var close = Find(">", end);
             var stop = close < 0 ? end : close + 1;
-            into().Add(ContentNode.Leaf(DocxKinds.Instruction, _source.Substring(start, stop - start), Roles.Trivia, close < 0 ? DocxSays.NeverClosed : null, start));
+            into().Add(ContentNode.Leaf(DocxKinds.Instruction, _source.Substring(start, stop - start), Roles.Trivia, close < 0 ? DocxSays.NeverClosed : null, At(start)));
             _at = stop;
             return;
         }
@@ -219,7 +258,7 @@ internal sealed class DocxReading
         if (stopAt < 0)
         {
             // A '<' starting nothing, or a tag running off the end of the part: the '<' held as written, and the reading goes on after it.
-            into().Add(ContentNode.Leaf(Kinds.Verbatim, "<", Roles.Element, DocxSays.NotATag, start));
+            into().Add(ContentNode.Leaf(Kinds.Verbatim, "<", Roles.Element, DocxSays.NotATag, At(start)));
             _at = start + 1;
             return;
         }
@@ -233,7 +272,7 @@ internal sealed class DocxReading
             var match = open.FindLastIndex(element => element.Name == name);
             if (match < 0)
             {
-                into().Add(ContentNode.Leaf(Kinds.Verbatim, tagText, Roles.Element, DocxSays.ClosesNothing, start));
+                into().Add(ContentNode.Leaf(Kinds.Verbatim, tagText, Roles.Element, DocxSays.ClosesNothing, At(start)));
                 return;
             }
 
@@ -242,19 +281,28 @@ internal sealed class DocxReading
             {
                 var inner = open[^1];
                 open.RemoveAt(open.Count - 1);
-                open[^1].Children.Add(ContentNode.Branch(DocxKinds.Element, inner.Children, Roles.Element, inner.Start).Saying(DocxSays.NeverClosed));
+                open[^1].Children.Add(this.Closed(inner).Saying(DocxSays.NeverClosed));
             }
 
             var element = open[^1];
             open.RemoveAt(open.Count - 1);
-            element.Children.Add(ContentNode.Leaf(DocxKinds.Tag, tagText, Roles.Close, offset: start));
-            into().Add(ContentNode.Branch(DocxKinds.Element, element.Children, Roles.Element, element.Start));
+            element.Children.Add(ContentNode.Leaf(DocxKinds.Tag, tagText, Roles.Close, offset: At(start)));
+            into().Add(this.Closed(element));
             return;
-        }
+            }
 
-        var tag = ContentNode.Leaf(DocxKinds.Tag, tagText, Roles.Open, offset: start);
-        if (tagText.EndsWith("/>", StringComparison.Ordinal)) into().Add(ContentNode.Branch(DocxKinds.Element, [tag], Roles.Element, start));
-        else open.Add(new Open(start, name, tag));
+            // A block of a body — an element two inside its part's root — is an origin: what is inside it counts from where it starts.
+            var origin = _depth + open.Count == BlockDepth;
+            var frame = _base;
+            if (origin) _base = start;
+
+            var tag = ContentNode.Leaf(DocxKinds.Tag, tagText, Roles.Open, offset: At(start));
+            if (tagText.EndsWith("/>", StringComparison.Ordinal))
+            {
+                into().Add(origin ? ContentNode.OriginBranch(DocxKinds.Element, [tag]) : ContentNode.Branch(DocxKinds.Element, [tag], Roles.Element, At(start)));
+                _base = frame;
+            }
+            else open.Add(new Open(start, name, tag, origin ? frame : null));
     }
 
     /// <summary>Where a tag whose name ends at <paramref name="from"/> ends — past its <c>&gt;</c>, quoted values read past — or -1.</summary>
@@ -284,12 +332,12 @@ internal sealed class DocxReading
 
         if (stop < end && _source[stop] == ';' && stop > start + 1 && DocxMarkup.Decoded(_source.AsSpan(start, stop + 1 - start)) is not null)
         {
-            into.Add(ContentNode.Leaf(DocxKinds.Reference, _source.Substring(start, stop + 1 - start), inside ? Roles.Element : Roles.Trivia, offset: start));
+            into.Add(ContentNode.Leaf(DocxKinds.Reference, _source.Substring(start, stop + 1 - start), inside ? Roles.Element : Roles.Trivia, offset: At(start)));
             _at = stop + 1;
             return;
         }
 
-        into.Add(ContentNode.Leaf(Kinds.Verbatim, "&", inside ? Roles.Element : Roles.Trivia, DocxSays.NotAReference, start));
+        into.Add(ContentNode.Leaf(Kinds.Verbatim, "&", inside ? Roles.Element : Roles.Trivia, DocxSays.NotAReference, At(start)));
         _at = start + 1;
     }
 
@@ -302,9 +350,9 @@ internal sealed class DocxReading
         var text = _source.Substring(start, stop - start);
         _at = stop;
 
-        if (inside) into.Add(ContentNode.Leaf(DocxKinds.Text, text, Roles.Element, offset: start));
-        else if (string.IsNullOrWhiteSpace(text) || text == "\uFEFF") into.Add(ContentNode.Leaf(Kinds.Space, text, Roles.Trivia, offset: start));
-        else into.Add(ContentNode.Leaf(Kinds.Verbatim, text, Roles.Trivia, DocxSays.OutsideAnyElement, start));
+        if (inside) into.Add(ContentNode.Leaf(DocxKinds.Text, text, Roles.Element, offset: At(start)));
+        else if (string.IsNullOrWhiteSpace(text) || text == "\uFEFF") into.Add(ContentNode.Leaf(Kinds.Space, text, Roles.Trivia, offset: At(start)));
+        else into.Add(ContentNode.Leaf(Kinds.Verbatim, text, Roles.Trivia, DocxSays.OutsideAnyElement, At(start)));
     }
 
     private bool Ahead(string what, int end) =>

@@ -55,6 +55,25 @@ public class DocxRereadingTests
         }
     }
 
+    [TestMethod]
+    public void ABlockAfterAChangeIsTheBlockItWas()
+    {
+        var parse = DocxParser.Parsing();
+        var before = parse(Sample).Tree;
+        var after = parse(Sample.Insert(Sample.IndexOf("One", StringComparison.Ordinal), "Zero ")).Tree;
+
+        var blocksBefore = Blocks(before);
+        var blocksAfter = Blocks(after);
+
+        Assert.AreEqual(blocksBefore.Count, blocksAfter.Count);
+        Assert.AreNotSame(blocksBefore[0], blocksAfter[0], "the block written in is read again");
+        for (var at = 1; at < blocksBefore.Count; at++)
+            Assert.AreSame(blocksBefore[at], blocksAfter[at], "a block after it is an origin following the piece before it, so it is the block it was");
+    }
+
+    /// <summary>The body's blocks: the origins in the main part, which the sample holds last.</summary>
+    private static List<ContentNode> Blocks(ContentNode tree) => [.. tree.Children[^1].SelfAndDescendants().Where(node => node.IsOrigin && node.Kind == DocxKinds.Element)];
+
     private static void Same(string before, string after, string what)
     {
         var parse = DocxParser.Parsing();

@@ -147,7 +147,8 @@ internal sealed class DocxBlocks : IAstStage
         }
 
         var section = sectionAt >= 0 ? ((DocxSectionElement)blocks[sectionAt]).Section : DocxSection.Usual;
-        spread.Add(new DocxBodyTail(Gathered(tail, OffsetOf(tail)), section));
+        // The tail follows the body's last block, which follows the piece before it: its own section properties a block of the body too.
+        spread.Add(new DocxBodyTail(Gathered(tail, null), section));
 
         return spread;
     }
@@ -155,8 +156,6 @@ internal sealed class DocxBlocks : IAstStage
     /// <summary>Pieces standing one after another, gathered into one piece standing where the first of them does.</summary>
     private static ContentNode Gathered(List<ContentNode> pieces, int? offset) =>
         ContentNode.Branch(DocxKinds.Element, pieces, Roles.Trivia, offset);
-
-    private static int? OffsetOf(List<ContentNode> pieces) => pieces.FirstOrDefault(piece => piece.Offset is not null)?.Offset;
 
     /// <summary><paramref name="block"/> with everything worked out about it hung on it.</summary>
     private static ContentNode Worked(ContentNode block)
