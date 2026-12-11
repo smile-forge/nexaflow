@@ -47,10 +47,11 @@ public static class AstRewrite
 
     /// <summary>
     /// The same tree as <see cref="Each(ContentNode, Func{ContentNode, ContentNode})"/> makes it, but each origin inside it
-    /// (<see cref="ContentNode.IsOrigin"/>) handed to <paramref name="origin"/> with how to make it afresh — for a stage that keeps what it
-    /// made of an origin (<see cref="StageMemory"/>) and hands it back again for the same origin, rather than making it again.
+    /// (<see cref="ContentNode.IsOrigin"/>) first offered to <paramref name="recalled"/> — what was made of it before, or null — and, made
+    /// afresh where nothing was, handed with what it came to to <paramref name="made"/>: for a stage that keeps what it made of an origin
+    /// (<see cref="StageMemory"/>) and hands it back again for the same origin, rather than making it again. Nothing is made for the walk.
     /// </summary>
-    public static ContentNode Each(ContentNode node, Func<ContentNode, ContentNode> of, Func<ContentNode, Func<ContentNode>, ContentNode> origin)
+    public static ContentNode Each(ContentNode node, Func<ContentNode, ContentNode> of, Func<ContentNode, ContentNode?> recalled, Action<ContentNode, ContentNode> made)
     {
         if (node.IsLeaf) return of(node);
 
@@ -60,7 +61,19 @@ public static class AstRewrite
         for (var at = 0; at < children.Count; at++)
         {
             var child = children[at];
-            var seen = child.IsOrigin && !child.IsLeaf ? origin(child, () => Each(child, of, origin)) : Each(child, of, origin);
+            ContentNode seen;
+
+            if (child.IsOrigin && !child.IsLeaf)
+            {
+                if (recalled(child) is not { } kept)
+                {
+                    kept = Each(child, of, recalled, made);
+                    made(child, kept);
+                }
+
+                seen = kept;
+            }
+            else seen = Each(child, of, recalled, made);
 
             if (rebuilt is null && !ReferenceEquals(seen, child))
             {
