@@ -27,7 +27,11 @@ public sealed class VideoPlayer : IDisposable
     private readonly List<Task> _work = [];
     private Task? _opening;
 
+    /// <summary>The libVLC the open videos share (<see cref="VlcInit.Engine"/>), held while this player's media is open; null before and after.</summary>
     private LibVLC? _libVlc;
+
+    /// <summary>This player's hold on the shared libVLC, let go once everything made on it is released.</summary>
+    private IdleShared<LibVLC>.Lease? _engine;
     private VlcMediaPlayer? _mp;
     private VlcMedia? _media;
     private VlcVideoSink? _sink;
@@ -94,10 +98,16 @@ public sealed class VideoPlayer : IDisposable
         return described;
     }
 
+    /// <summary>
+    /// How long a parse of the file waits for libVLC's preparser: a file on this disk that has not been read by then will not be, and
+    /// waiting without end left a video's page opening forever behind a preparser that never answered.
+    /// </summary>
+    private const int ParseTimeoutMs = 10_000;
+
     private async Task BuildAndParseAsync(CancellationToken ct)
     {
-        VlcInit.EnsureInitialized();
-        var libVlc = _libVlc = new LibVLC("--no-video-title-show");
+        _engine = VlcInit.Engine.Acquire();
+        var libVlc = _libVlc = _engine.Value;
         var mp     = _mp     = new VlcMediaPlayer(libVlc) { EnableHardwareDecoding = _hardwareDecoding };
         mp.SetVolume(_volume);
         _sink = new VlcVideoSink(mp);
@@ -111,7 +121,7 @@ public sealed class VideoPlayer : IDisposable
         mp.EncounteredError += OnEncounteredError;
         mp.Media = media;
 
-        await media.ParseAsync(libVlc, MediaParseOptions.ParseLocal, -1, ct).ConfigureAwait(false);
+        await media.ParseAsync(libVlc, MediaParseOptions.ParseLocal, ParseTimeoutMs, ct).ConfigureAwait(false);
     }
 
     // ── Transport ───────────────────────────────────────────────────────────
@@ -206,14 +216,16 @@ public sealed class VideoPlayer : IDisposable
     public Task SampleKeyframesAsync(int count, uint width, uint height, Func<VideoStill, Task> found) =>
         Track(async () =>
         {
+            // The engine taken once, as the work starts: teardown lets go of the player's hold on it, and waits for this work before
+            // the engine may be released.
             var ct = _cts.Token;
-            if (_libVlc is null || _mediaUri is null) return;
+            if (_libVlc is not { } libVlc || _mediaUri is null) return;
 
             using var thumbMedia = new VlcMedia(_mediaUri);
             long durMs;
             try
             {
-                await thumbMedia.ParseAsync(_libVlc, MediaParseOptions.ParseLocal, -1, ct).ConfigureAwait(false);
+                await thumbMedia.ParseAsync(libVlc, MediaParseOptions.ParseLocal, ParseTimeoutMs, ct).ConfigureAwait(false);
                 durMs = thumbMedia.Duration;
             }
             catch (OperationCanceledException) { return; }
@@ -224,16 +236,18 @@ public sealed class VideoPlayer : IDisposable
 
             for (int i = 0; i < count; i++)
             {
+                // Called off between thumbnails, never during one: a thumbnail request cancelled while libVLC is completing it
+                // corrupts the heap. Each runs to its end — bounded by its own timeout — and the page closing waits that out.
                 if (ct.IsCancellationRequested) return;
                 long t = (long)((i + 0.5) / count * durMs);
                 try
                 {
                     using var pic = await thumbMedia
-                        .GenerateThumbnailAsync(_libVlc, t, ThumbnailerSeekSpeed.Fast, width, height, crop: false, PictureType.Png, 3000, ct)
+                        .GenerateThumbnailAsync(libVlc, t, ThumbnailerSeekSpeed.Fast, width, height, crop: false, PictureType.Png, 3000, CancellationToken.None)
                         .ConfigureAwait(false);
+                    if (ct.IsCancellationRequested) return;
                     if (PictureBytes(pic) is { } png) await found(new VideoStill(png, TimeSpan.FromMilliseconds(t))).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) { return; }
                 catch { /* skip a frame that won't decode */ }
             }
         });
@@ -245,7 +259,11 @@ public sealed class VideoPlayer : IDisposable
     public Task<VideoStill?> CaptureAsync(uint widest, CancellationToken ct) =>
         Track(async () =>
         {
-            if (_libVlc is null || _mediaUri is null) return null;
+            // The engine taken once, as in SampleKeyframesAsync; and the request, once made, left to finish — cancelled while libVLC
+            // completes it, it corrupts the heap — with what it brings dropped if the capture was called off meanwhile.
+            if (_libVlc is not { } libVlc || _mediaUri is null) return null;
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
+            if (linked.IsCancellationRequested) return null;
             long t = TimeMs;
 
             uint w = VideoWidth > 0 ? Math.Min(VideoWidth, widest) : Math.Min(1280u, widest);
@@ -254,10 +272,10 @@ public sealed class VideoPlayer : IDisposable
                 : 720u;
 
             using var capMedia = new VlcMedia(_mediaUri);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
             using var pic = await capMedia
-                .GenerateThumbnailAsync(_libVlc, t, ThumbnailerSeekSpeed.Precise, w, h, crop: false, PictureType.Png, 5000, linked.Token)
+                .GenerateThumbnailAsync(libVlc, t, ThumbnailerSeekSpeed.Precise, w, h, crop: false, PictureType.Png, 5000, CancellationToken.None)
                 .ConfigureAwait(false);
+            if (linked.IsCancellationRequested) return null;
             return PictureBytes(pic) is { } png ? new VideoStill(png, TimeSpan.FromMilliseconds(t)) : null;
         });
 
@@ -357,8 +375,8 @@ public sealed class VideoPlayer : IDisposable
             var mp = _mp;
             var sink = _sink;
             var media = _media;
-            var libVlc = _libVlc;
-            _mp = null; _sink = null; _media = null; _libVlc = null;
+            var engine = _engine;
+            _mp = null; _sink = null; _media = null; _libVlc = null; _engine = null;
 
             if (mp is not null)
             {
@@ -390,7 +408,8 @@ public sealed class VideoPlayer : IDisposable
             try { await Task.WhenAll(work).ConfigureAwait(false); } catch { }
 
             try { media?.Dispose(); }  catch { }
-            try { libVlc?.Dispose(); } catch { }
+            engine?.Dispose();   // the engine is shared: let go, released once no video has held it for a while
+
             try { _cts.Dispose(); }    catch { }
         });
     }

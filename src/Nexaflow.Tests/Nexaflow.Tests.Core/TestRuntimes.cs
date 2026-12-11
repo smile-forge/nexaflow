@@ -68,13 +68,18 @@ internal static class TestRuntimes
         [typeof(App).Assembly, typeof(FeatureCatalog).Assembly, typeof(AIService).Assembly], LoggerFor<FeatureCatalog>());
 
     /// <summary>
-    /// The suite's appearance — the shell's themes over the suite's application, on a power source that never runs on battery —
-    /// made the first time a test asks, on the UI thread, which owns the resources it merges into.
+    /// The suite's appearance — the shell's themes over the suite's application, on a power source that never runs on battery — made as
+    /// the suite starts (<see cref="TestConfigIsolation"/>), on the UI thread, which owns the resources it merges into. Not when a test
+    /// first asks: a test on a pool thread making it then would hold the feature system's making while it waited on the UI thread, where
+    /// a test running there can be waiting on the feature system in turn.
     /// </summary>
-    public static ShellAppearance Appearance => _appearance.Value;
+    public static ShellAppearance Appearance => _appearance ?? throw new InvalidOperationException("The suite's appearance is made as the suite starts.");
 
-    private static readonly Lazy<ShellAppearance> _appearance = new(() =>
-        UiTurns.Ui.Run(() => new ShellAppearance(new ThemeManager(Application.Current!), new BatteryAnimationGuard(Substitute.For<IPowerSource>()))));
+    private static ShellAppearance? _appearance;
+
+    /// <summary>Makes the suite's appearance (<see cref="Appearance"/>) on its UI thread: once, as the suite starts.</summary>
+    public static void MakeAppearance()
+        => _appearance = UiTurns.Ui.Run(() => new ShellAppearance(new ThemeManager(Application.Current!), new BatteryAnimationGuard(Substitute.For<IPowerSource>())));
 
     /// <summary>Pages for no config: every section a test builds shows its settings as rows.</summary>
     public static ConfigPageModels RowsOnly => _rowsOnly.Value;

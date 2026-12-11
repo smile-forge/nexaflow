@@ -224,7 +224,7 @@ public class WritingToolsTests
     public void WhatIsOnScreen_IsToldInTheContext_AndCopied() => AsyncPump.Run(async () =>
     {
         var clipboard = Substitute.For<IShellClipboard>();
-        clipboard.WriteAsync(default!, default).ReturnsForAnyArgs(true);
+        clipboard.WriteAsync(default(IDragPayload)!, default).ReturnsForAnyArgs(true);
 
         var vm = new WritingViewModel(new RtfWritingFormat(), Written("letter.rtf", Letter, Encoding.Latin1), Shell(clipboard), VirtualFileSystem.Instance);
         try

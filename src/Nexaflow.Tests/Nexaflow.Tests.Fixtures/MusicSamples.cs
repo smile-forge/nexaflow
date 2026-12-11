@@ -23,6 +23,7 @@ internal sealed class MusicSamples : ISampleSet
     [
         SampleFile.Text("tune.abc", Tune),
         SampleFile.Text("bare.abc", Bare),
+        SampleFile.Text("tune.ly", "\\version \"2.24.0\"\n\\header { title = \"Scale\" }\n\\relative c' {\n  \\time 4/4\n  c4 d e f | g a b c | c1 \\bar \"|.\"\n}\n\\addlyrics { do re mi fa sol la ti do do }\n"),
     ];
 
     private const string Tune =

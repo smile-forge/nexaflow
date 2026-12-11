@@ -219,7 +219,7 @@ public class FontViewModelTests
 
         vm.CopyNameCommand.Execute(null);
         vm.CopyPathCommand.Execute(null);
-        shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default!, default);
+        shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default(IDragPayload)!, default);
     }
 
     [TestMethod]
@@ -237,7 +237,7 @@ public class FontViewModelTests
         Assert.IsNull(installed.SourcePath, "an installed family has no source file of its own");
 
         vm.CopyPathCommand.Execute(null);   // guarded — nothing to copy, and no throw
-        _ = shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default!, default);
+        _ = shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default(IDragPayload)!, default);
 
         vm.CopyNameCommand.Execute(null);
         await shell.Clipboard.Received(1).WriteAsync(Arg.Is<IDragPayload>(p => p.Text() == Family), Arg.Any<CancellationToken>());
@@ -353,7 +353,7 @@ public class FontViewModelTests
 
         vm.CopyGlyphCommand.Execute(null);
         vm.CopyGlyphCommand.Execute(string.Empty);
-        _ = shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default!, default);
+        _ = shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default(IDragPayload)!, default);
 
         vm.CopyGlyphCommand.Execute("\u00C4");
         await shell.Clipboard.Received(1).WriteAsync(Arg.Is<IDragPayload>(p => p.Text() == "\u00C4"), Arg.Any<CancellationToken>());

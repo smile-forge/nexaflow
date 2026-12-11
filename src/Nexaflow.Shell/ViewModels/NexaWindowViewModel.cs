@@ -116,14 +116,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
 
     void IWindowHost.BringToFront(Page tab) => (OwningPane(tab) ?? FocusedPane).BringToFront(tab);
 
-    void IWindowHost.SetActiveTab(Page tab)
-    {
-        var pane = OwningPane(tab) ?? FocusedPane;
-        pane.BringToFront(tab);
-        pane.ActivePage = tab;
-        FocusedPane = pane;          // activating a tab focuses its pane
-        ChatInputFocusRequested?.Invoke();
-    }
+    void IWindowHost.SetActiveTab(Page tab) => ShowInPane(tab, toTheFront: true);
 
     void IWindowHost.ShowError(string message) => ShowError(Str.Get("Shell.Errors.Error"), message);
     void IWindowHost.ShowNotification(string message)
@@ -706,7 +699,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     private bool _pageCoveredByOverlay;
 
     /// <summary>True when any window-modal overlay currently covers the page content area.</summary>
-    private bool AnyOverlayCoversPage =>
+    internal bool AnyOverlayCoversPage =>
         OptionsOpen || WorkspaceConfigOpen || ConfirmationVisible || PromptVisible || NotificationsOpen
         || Ai.Card.IsOpen || _ribbon?.IsEditOpen == true || WorkspaceTasks.IsOpen;
 
@@ -890,7 +883,13 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     // ── Tab commands ──────────────────────────────────────────────────────
 
     [RelayCommand]
-    private void ActivateTab(Page tab)
+    private void ActivateTab(Page tab) => ShowTab(tab, toTheFront: true);
+
+    /// <summary>
+    /// Brings <paramref name="tab"/> forward in its pane and focuses that pane. <paramref name="toTheFront"/> moves it to the start
+    /// of its strip, as a click does; stepping along the tabs leaves each where it stands, or the next step would go back.
+    /// </summary>
+    private void ShowTab(Page tab, bool toTheFront)
     {
         if (tab.IsActive && tab == ActiveTab)
         {
@@ -899,10 +898,18 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
             return;
         }
 
-        ((IWindowHost)this).BringToFront(tab);
-        ((IWindowHost)this).SetActiveTab(tab);
+        ShowInPane(tab, toTheFront);
         tab.GetOrCreateViewModel();
         tab.Reinitialize(tab.PageParams ?? []);
+    }
+
+    private void ShowInPane(Page tab, bool toTheFront)
+    {
+        var pane = OwningPane(tab) ?? FocusedPane;
+        if (toTheFront) pane.BringToFront(tab);
+        pane.ActivePage = tab;
+        FocusedPane = pane;          // activating a tab focuses its pane
+        ChatInputFocusRequested?.Invoke();
     }
 
     [RelayCommand]
@@ -918,6 +925,24 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     {
         if (AnyOverlayCoversPage) return;
         if (ActiveTab is { } tab) CloseTab(tab);
+    }
+
+    /// <summary>Ctrl+PageDown: the focused pane's next tab comes forward, round from the last to the first.</summary>
+    [RelayCommand]
+    private void ShowNextTab() => ShowTabAlong(+1);
+
+    /// <summary>Ctrl+PageUp: the focused pane's tab before comes forward, round from the first to the last.</summary>
+    [RelayCommand]
+    private void ShowPreviousTab() => ShowTabAlong(-1);
+
+    /// <summary>The tab <paramref name="step"/> along from the focused pane's active one brought forward — not while an overlay holds the page.</summary>
+    private void ShowTabAlong(int step)
+    {
+        if (AnyOverlayCoversPage || ActiveTab is not { } tab) return;
+        var pages = FocusedPane.Pages;
+        var at = pages.IndexOf(tab);
+        if (at < 0 || pages.Count < 2) return;
+        ShowTab(pages[(at + step + pages.Count) % pages.Count], toTheFront: false);
     }
 
     [RelayCommand]

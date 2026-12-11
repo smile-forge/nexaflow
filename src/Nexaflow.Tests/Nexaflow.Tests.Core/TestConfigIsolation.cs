@@ -26,6 +26,7 @@ public static class TestConfigIsolation
         Environment.SetEnvironmentVariable(AppDataFolders.IsolatedRootVariable, TestTemp.CreateSubdirectory("config-").FullName);
         Str.Source = new EnglishTable(EnglishStringTable.Load());
         UiTurns.Start();
+        TestRuntimes.MakeAppearance();
         // What this OS answers, bound as the app binds it: a folder listed or an icon drawn reads it.
         TestRuntimes.Native.Bind();
     }
