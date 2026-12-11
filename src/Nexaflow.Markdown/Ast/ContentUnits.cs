@@ -385,7 +385,9 @@ public sealed class ContentUnits
 
             // A reading read as one unit reads to its end, wherever the change was.
             var length = next < this.Count && softMaxLength != int.MaxValue ? _units[next].Start + by - from : softMaxLength;
-            var read = ContentUnit.Read(parse, edited, from, length, begun);
+            // The first unit read again is told what it was read as and where the change wrote, so a parser can read again only that.
+            var read = ContentUnit.Read(parse, edited, from, length, begun,
+                                        reread.Count == 0 && !first.Skipped ? (first.Tree, changedFrom - from, changedTo - from, by) : null);
             reread.Add(read);
 
             if (read.Last) return this.Reread(kept, this.Count, reread, changedFrom, changedTo, by, edited, syntax);

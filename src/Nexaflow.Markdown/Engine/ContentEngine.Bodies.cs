@@ -45,9 +45,7 @@ public sealed partial class ContentEngine
     {
         if (_whole is not { } whole || !ReferenceEquals(whole.Language, language))
         {
-            if (!_parses.TryGetValue(language, out var parse)) _parses[language] = parse = language.Parser();
-
-            var reads = ReadingWhole(parse);
+            var reads = this.WholeReading(language, _parses);
             whole = new ContentWindow(language, document, new ContentUnits(named ?? string.Empty).WithSyntax(SyntaxFor(language, document)).ReadOn(reads, document, int.MaxValue), reads)
             {
                 Length = int.MaxValue,
@@ -77,6 +75,18 @@ public sealed partial class ContentEngine
     private static Func<ContentStretch, ContentParse> ReadingWhole(Func<string, ContentParse> parse) => stretch => parse(stretch.Window);
 
     /// <summary>
+    /// How <paramref name="language"/>'s content is read whole: in place where the language reads so, else from a copy of its characters by
+    /// the parser kept in <paramref name="parses"/>.
+    /// </summary>
+    private Func<ContentStretch, ContentParse> WholeReading(ContentLanguage language, Dictionary<ContentLanguage, Func<string, ContentParse>> parses)
+    {
+        if (language.ReadsInPlace is { } inPlace) return inPlace();
+
+        if (!parses.TryGetValue(language, out var parse)) parses[language] = parse = language.Parser();
+        return ReadingWhole(parse);
+    }
+
+    /// <summary>
     /// How a body <paramref name="length"/> characters long written in <paramref name="language"/> is read: a stretch at a time, where it
     /// is long enough and its language reads that way, and otherwise whole.
     /// </summary>
@@ -84,9 +94,7 @@ public sealed partial class ContentEngine
     {
         if (language.Windowed is { } windowed && length >= WindowedFrom) return new(windowed(), StretchLength, language.Bounds, language.Syntax);
 
-        if (!_nestedParses.TryGetValue(language, out var parse)) _nestedParses[language] = parse = language.Parser();
-
-        return new(ReadingWhole(parse), int.MaxValue, language.Bounds, language.Syntax);
+        return new(this.WholeReading(language, _nestedParses), int.MaxValue, language.Bounds, language.Syntax);
     }
 
     /// <summary>
