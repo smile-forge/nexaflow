@@ -49,7 +49,7 @@ internal sealed partial class DocxObjects
                 break;
 
             case DrawingDiagram diagram:
-                Diagrammed(build, part, diagram, inside, canvas, inPart);
+                Diagrammed(build, part, inside, canvas);
                 break;
 
             case { } graphic:
@@ -64,9 +64,6 @@ internal sealed partial class DocxObjects
 
     /// <summary>A chart (<c>c:chartSpace</c>), drawn from the data its part holds, filling <paramref name="box"/>.</summary>
     partial void Charted(LayoutBuilder build, ContentPart part, DrawingChart chart, LayoutRect box, DrawingCanvas canvas, string inPart);
-
-    /// <summary>A diagram — SmartArt — laid out from its data by its layout definition, filling <paramref name="box"/>.</summary>
-    partial void Diagrammed(LayoutBuilder build, ContentPart part, DrawingDiagram diagram, LayoutRect box, DrawingCanvas canvas, string inPart);
 
     /// <summary>A text box's story — the part of <paramref name="drawing"/> its model names — laid at <paramref name="width"/>.</summary>
     private (LayoutTree Tree, double Height)? StoryOf(ContentPart drawing, ContentNode story, string inPart, double width)

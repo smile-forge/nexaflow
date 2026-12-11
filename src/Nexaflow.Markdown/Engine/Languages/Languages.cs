@@ -215,6 +215,7 @@ internal static class Shipped
             new DocxFormatting(show.Memory),
             new DocxDrawings(show.Inputs.Pictures, show.Memory),
             new Nexaflow.Markdown.Docx.Charts.DocxCharts(show.Memory),
+            new Nexaflow.Markdown.Docx.Diagrams.DocxDiagrams(show.Memory),
             new DocxFields(show.Memory),
             new DocxNotes(show.Memory),
             new DocxMath(show.Memory),
