@@ -121,7 +121,8 @@ public partial class MarkdownLayoutBench
             ["languageStages"] = Listed(stages),
             ["blockKinds"] = Listed(kinds),
             ["memory"] = Memory(File.ReadAllText(Profiled(docs)), style, inputs),
-            ["reading"] = Readings(docs[^1]),
+            // Read on a surface in a window, which only the UI thread may make.
+            ["reading"] = VisualsSession.OnUi(() => Readings(docs[^1])),
         };
 
         Directory.CreateDirectory(folder!);

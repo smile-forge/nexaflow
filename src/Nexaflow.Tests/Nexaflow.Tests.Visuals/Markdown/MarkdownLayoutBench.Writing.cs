@@ -83,7 +83,7 @@ public partial class MarkdownLayoutBench
     private const string WritingOnly = "NEXAFLOW_WRITING_BENCH_ONLY";
 
     [TestMethod]
-    public void WhatWritingInADocumentCosts() => UiThread.Run(() =>
+    public void WhatWritingInADocumentCosts() => VisualsSession.OnUi(() =>
     {
         var folder = Environment.GetEnvironmentVariable(Folder);
         if (string.IsNullOrWhiteSpace(folder)) { Assert.Inconclusive($"set {Folder} to a folder to write the run to"); return; }
