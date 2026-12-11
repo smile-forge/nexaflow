@@ -1,0 +1,84 @@
+{
+  "branch": "claude/ux-suite",
+  "nodes": {
+    "json": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Json/JsonJourneyTests.cs",
+            "class": "JsonJourneyTests",
+            "method": "A_document_is_tabled_walked_queried_and_formatted_and_a_large_one_streams_and_is_searched"
+          }
+        ]
+      }
+    },
+    "json-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Json/JsonJourneyTests.cs",
+            "class": "JsonJourneyTests",
+            "method": "A_document_is_tabled_walked_queried_and_formatted_and_a_large_one_streams_and_is_searched"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonViewModelTests.cs",
+            "class": "JsonViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/JsonViewTests.cs",
+            "class": "JsonViewTests"
+          }
+        ]
+      }
+    },
+    "json-text-mode": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Json/ViewModels/JsonViewModel.cs",
+          "class": "JsonViewModel",
+          "method": "SetTextMode"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Json/ViewModels/JsonViewModel.cs",
+          "class": "JsonViewModel",
+          "method": "CommitRawJson"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Json/JsonJourneyTests.cs",
+          "class": "JsonJourneyTests",
+          "method": "A_document_is_tabled_walked_queried_and_formatted_and_a_large_one_streams_and_is_searched"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonViewModelTests.cs",
+          "class": "JsonViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Json/ViewModels/JsonDisplayItem.cs",
+          "class": "JsonInlineTextDisplayItem"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 3,
+  "touched_nodes": [
+    "json",
+    "json-text-mode",
+    "json-ui"
+  ]
+}

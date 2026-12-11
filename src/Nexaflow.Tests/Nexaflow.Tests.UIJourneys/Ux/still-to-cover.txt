@@ -212,12 +212,8 @@ node:images-slideshow
 node:images-thumbnails
 node:integrity-scan
 node:integrity-validate
-node:json-open-actions
-node:json-path-query
-node:json-search
-node:json-splice-save
-node:json-streaming-format
-node:json-windowing
+node:json-splice-save        not built yet (the tree's status is should): a journey proves it once it is
+node:json-streaming-format   not built yet (the tree's status is should): a journey proves it once it is
 node:lang-en
 node:languages-packs
 node:languages-strings
