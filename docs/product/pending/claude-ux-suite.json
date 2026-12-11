@@ -72,13 +72,127 @@
           "class": "JsonInlineTextDisplayItem"
         }
       ]
+    },
+    "hdf5-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Hdf5/Hdf5JourneyTests.cs",
+            "class": "Hdf5JourneyTests",
+            "method": "A_file_is_filtered_sliced_windowed_and_browsed_as_a_folder"
+          }
+        ]
+      }
+    },
+    "log-viewer": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Logs/LogsJourneyTests.cs",
+            "class": "LogsJourneyTests",
+            "method": "A_log_is_read_searched_filtered_and_followed_as_it_grows"
+          }
+        ]
+      }
+    },
+    "log-viewer-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Logs/Views/LogView.axaml",
+          "class": "LogView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Logs/LogsJourneyTests.cs",
+          "class": "LogsJourneyTests",
+          "method": "A_log_is_read_searched_filtered_and_followed_as_it_grows"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogViewModelCommandTests.cs",
+          "class": "LogViewModelCommandTests"
+        }
+      ]
+    },
+    "log-viewer-copy-selected": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Logs/ViewModels/LogViewModel.Lines.cs",
+          "class": "LogViewModel",
+          "method": "CopySelectedLines"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Logs/LogsJourneyTests.cs",
+          "class": "LogsJourneyTests",
+          "method": "A_log_is_read_searched_filtered_and_followed_as_it_grows"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogViewModelCommandTests.cs",
+          "class": "LogViewModelCommandTests"
+        }
+      ]
+    },
+    "log-viewer-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Logs/LogsJourneyTests.cs",
+            "class": "LogsJourneyTests",
+            "method": "A_log_is_read_searched_filtered_and_followed_as_it_grows"
+          }
+        ]
+      }
+    },
+    "tabular": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Tabular/TabularJourneyTests.cs",
+            "class": "TabularJourneyTests",
+            "method": "A_table_is_sorted_filtered_templated_and_a_large_one_counted_and_searched_to_its_end"
+          }
+        ]
+      }
+    },
+    "tabular-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Tabular/TabularJourneyTests.cs",
+            "class": "TabularJourneyTests",
+            "method": "A_table_is_sorted_filtered_templated_and_a_large_one_counted_and_searched_to_its_end"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 3,
+  "changed_sets": 10,
   "touched_nodes": [
+    "hdf5-ui",
     "json",
     "json-text-mode",
-    "json-ui"
+    "json-ui",
+    "log-viewer",
+    "log-viewer-copy-selected",
+    "log-viewer-toolbar",
+    "log-viewer-ui",
+    "tabular",
+    "tabular-ui"
   ]
 }
