@@ -170,7 +170,7 @@ public sealed partial class ContentEngine
         {
             var tree = Bound(language, unit.Tree);
             var targets = new LinkTargets(window.Targets);
-            var own = showing with { At = start, Targets = targets, Syntax = showing.Syntax is { } read ? (read.Syntax, start) : null };
+            var own = showing with { At = start, Targets = targets, Syntax = showing.Syntax is { } read ? (read.Syntax, start) : null, Memory = window.Memory };
 
             var stages = language.Stages(tree, own).OfType<IAstStage>()
                                  .Select(stage => stage is ISlowStage slow ? Staging(language, window.ListedIn.Stretch(start, unit.Width), slow) : stage)
@@ -379,6 +379,7 @@ public sealed partial class ContentEngine
             var staged = window.Staged[unit.Tree];
             var reading = PlacedIn(window, staged, start);
             _readings.AddOrUpdate(reading.Root.Node, holding.Address);
+            _memories.AddOrUpdate(reading.Root.Node, window.Memory);
 
             var asking = (_asking, _askingLays, _askingIn);
             (_asking, _askingLays, _askingIn) = (unit.Tree, true, window);

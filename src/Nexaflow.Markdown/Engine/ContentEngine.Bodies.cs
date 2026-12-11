@@ -28,6 +28,9 @@ public sealed partial class ContentEngine
     /// <summary>Which reading each tree laid is the root of (<see cref="Keeping.Address"/>), so a carry knows the content it was picked up in.</summary>
     private readonly ConditionalWeakTable<ContentNode, object> _readings = new();
 
+    /// <summary>Each reading laid, by its root, with what its stages keep of their own work — what an edit landing in it is handed.</summary>
+    private readonly ConditionalWeakTable<ContentNode, StageMemory> _memories = new();
+
     /// <summary>The window over each body read a stretch at a time, kept against the body through every version of it (<see cref="ContentBody.Continuity"/>).</summary>
     private readonly ConditionalWeakTable<object, ContentWindow> _bodies = new();
 
@@ -304,6 +307,9 @@ public sealed partial class ContentEngine
 
     /// <summary>The reading <paramref name="root"/> was laid as the root of (<see cref="Keeping.Address"/>) — or the tree itself, where it was laid as none.</summary>
     private object ReadingOf(ContentNode root) => _readings.TryGetValue(root, out var address) ? address : root;
+
+    /// <summary>What the stages of the reading <paramref name="root"/> is the root of keep of their own work, or null for one nothing laid.</summary>
+    private StageMemory? MemoryOf(ContentNode root) => _memories.TryGetValue(root, out var memory) ? memory : null;
 
     /// <summary>
     /// A reading the bodies written inside it are kept in: the content's own, or a body's. Each is found from where its holder starts,

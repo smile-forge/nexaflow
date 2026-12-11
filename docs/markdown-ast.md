@@ -870,6 +870,12 @@ what an edit touched:
   along by the amount the edit moved everything after it. A block shown as written is never kept. What a block means on the day it is read — a Gantt
   chart's today — is part of its reading, so it is laid again when it is read again. `LaidBlocksTests` holds every
   sample, typed into and taken back, to the same source laid from nothing.
+- **A stage's work on a piece read as it was is kept where the stage asks** (`StageMemory`). The engine holds one for each document
+  and hands it to the stages with the showing (`ContentShowing.Memory`) and to the edit handling with the edit (`ContentEdit.Memory`),
+  and decides nothing with it. A stage keeps what it made of a piece by that piece, the same object, and what else that turns on — a
+  count carried in from the pieces before it, the facts the document's other parts say — and finds it again when the parser hands back
+  the same piece (§2, origins); the edit handling forgets what an edit reaches beyond the piece it writes in. What a stage keeps goes
+  with the piece it was made from, and a stage that asks to keep nothing costs nothing.
 - **Slow work is never waited on** — see [§8](#8-the-engine).
 
 ## 12. Adding a language
