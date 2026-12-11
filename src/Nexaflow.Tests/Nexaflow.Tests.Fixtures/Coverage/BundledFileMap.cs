@@ -44,7 +44,7 @@ public static class BundledFileMap
         ["/disk/mountable"]     = new DoubleClickOutcome.BrowsedInPlace(),
 
         ["/document/pdf/read"]  = new DoubleClickOutcome.OpensIn("PdfView"),
-        ["/document/rtf"]       = new DoubleClickOutcome.OpensIn("RtfView"),
+        ["/document/rtf"]       = new DoubleClickOutcome.OpensIn("WritingView"),
         ["/email"]              = new DoubleClickOutcome.OpensIn("EmailView"),
         ["/font"]               = new DoubleClickOutcome.OpensIn("FontView"),
         ["/hdf5"]               = new DoubleClickOutcome.OpensIn("Hdf5View"),
@@ -59,9 +59,9 @@ public static class BundledFileMap
         ["/text/html"]          = new DoubleClickOutcome.OpensIn("Web_View"),
         ["/text/json"]          = new DoubleClickOutcome.OpensIn("JsonView"),
         ["/text/log"]           = new DoubleClickOutcome.OpensIn("LogView"),
-        ["/text/markdown"]      = new DoubleClickOutcome.OpensIn("MarkdownView"),
-        // A tune opens in the markdown tab, as the one fenced block it is.
-        ["/text/music"]         = new DoubleClickOutcome.OpensIn("MarkdownView"),
+        ["/text/markdown"]      = new DoubleClickOutcome.OpensIn("WritingView"),
+        // A tune opens on a Writing page, as the one fenced block it is.
+        ["/text/music"]         = new DoubleClickOutcome.OpensIn("WritingView"),
         ["/video"]              = new DoubleClickOutcome.OpensIn("VideoView"),
     };
 
