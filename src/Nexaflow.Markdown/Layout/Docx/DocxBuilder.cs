@@ -71,6 +71,9 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         return Composed(pages, paper, objects);
     }
 
+    /// <summary>The document being laid, read and worked over — its parts its children — for what draws a part of it from another part.</summary>
+    internal ContentPart Document => Reading.Root;
+
     /// <summary>Unreadable source shown in a monospaced face, so it reads as the markup it is.</summary>
     protected override LayoutCharacters Characters => new(Style.Face("Cascadia Code, Consolas, monospace"), 13, Style.Text);
 
