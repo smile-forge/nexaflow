@@ -115,8 +115,6 @@ node:code-highlighting
 node:configure-workspace
 node:console-cmd-here
 node:console-environments-group
-node:dicom-open-actions
-node:dicom-reports
 node:dotnet-cli
 node:dotnet-nuget-check
 node:dotnet-startup-cache
@@ -127,10 +125,7 @@ node:graph-build
 node:help-locate
 node:hex-open-actions
 node:images-gen-image
-node:images-open-actions
 node:images-rating
-node:images-slideshow
-node:images-thumbnails
 node:integrity-scan
 node:integrity-validate
 node:json-splice-save        not built yet (the tree's status is should): a journey proves it once it is
@@ -150,7 +145,6 @@ node:markdown-paste
 node:markdown-save-as
 node:markdown-scroll-anchor
 node:messages-workspace-tag
-node:model3d-inspection
 node:model3d-rendering
 node:network-discovery
 node:network-graph

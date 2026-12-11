@@ -197,6 +197,16 @@ public class Model3DTests
         StringAssert.Contains(loaded.UnsupportedElements[0], "1 texture image");
     }
 
+    [TestMethod]
+    [CoversNode("model3d-inspection")]
+    public void AGltfWithALightAndAnAnimation_DrawsItsMesh_AndNamesBothAsNotRendered()
+    {
+        var loaded = new GltfModelLoader().Load(Sample("lit.gltf"), CategoricalPalette.Fallback);
+
+        Assert.AreEqual(1, loaded.Scene.Meshes.Count, "the triangle is drawn");
+        CollectionAssert.AreEqual(new[] { "1 animation(s)", "1 punctual light(s)" }, loaded.UnsupportedElements.ToArray());
+    }
+
     private static Vector3 Normal(SceneMesh mesh, uint vertex)
     {
         var at = ((int)vertex * SceneMesh.Stride) + SceneMesh.NormalOffset;

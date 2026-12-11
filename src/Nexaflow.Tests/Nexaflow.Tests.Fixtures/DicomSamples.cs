@@ -6,7 +6,8 @@ namespace Nexaflow.Tests.Fixtures;
 /// A minimal but fully valid DICOM Part-10 fixture for the DICOM viewer: a 4×4, 8-bit MONOCHROME2 image
 /// (Secondary Capture) in Explicit VR Little Endian, with PixelSpacing and a default window so the loader,
 /// renderer and measurement math have real values to work against; and the same image as a three-frame cine,
-/// so a viewer journey has a transport bar to drive. Hand-encoded so this fixtures library
+/// so a viewer journey has a transport bar to drive; and a PDF report of the same study, encapsulated, as a modality stores one beside
+/// its images. Hand-encoded so this fixtures library
 /// stays dependency-free (per CLAUDE.md) — richer fixtures (DICOMDIR, multi-frame, compressed) are built in
 /// the feature test project with fo-dicom.
 /// </summary>
@@ -19,9 +20,12 @@ internal sealed class DicomSamples : ISampleSet
         SampleFile.Raw("ct.dcm", BuildImage(frames: 1, instanceUid: "1.2.3.4.5.6.1", seriesUid: "1.2.3.4.5.2")),
         SampleFile.Raw("cine.dcm", BuildImage(frames: 3, instanceUid: "1.2.3.4.5.6.2", seriesUid: "1.2.3.4.5.3")),
         SampleFile.Raw("study.dicom", BuildImage(frames: 1, instanceUid: "1.2.3.4.5.6.3", seriesUid: "1.2.3.4.5.4")),
+        SampleFile.Raw("report.dcm", BuildPdfReport(PdfSamples.BuildTextDocument(), instanceUid: "1.2.3.4.5.6.4", seriesUid: "1.2.3.4.5.5")),
     ];
 
     private const string SopClassSecondaryCapture = "1.2.840.10008.5.1.4.1.1.7";
+
+    private const string SopClassEncapsulatedPdf = "1.2.840.10008.5.1.4.1.1.104.1";
     private const string ExplicitVrLittleEndian = "1.2.840.10008.1.2.1";
 
     /// <summary>
@@ -72,6 +76,39 @@ internal sealed class DicomSamples : ISampleSet
         file.AddRange(new byte[128]);                           // preamble
         file.AddRange(Encoding.ASCII.GetBytes("DICM"));
         Elem(file, 0x0002, 0x0000, "UL", U32((uint)meta.Count));// group length = bytes of the rest of group 0002
+        file.AddRange(meta);
+        file.AddRange(ds);
+        return file.ToArray();
+    }
+
+    /// <summary>
+    /// An Encapsulated PDF instance of the same study: the report a study carries beside its images, its PDF in EncapsulatedDocument with
+    /// its media type named, as a modality writes one — what the viewer lists as a report and opens in its own viewer.
+    /// </summary>
+    private static byte[] BuildPdfReport(byte[] pdf, string instanceUid, string seriesUid)
+    {
+        var meta = new List<byte>();
+        Elem(meta, 0x0002, 0x0002, "UI", Uid(SopClassEncapsulatedPdf));
+        Elem(meta, 0x0002, 0x0003, "UI", Uid(instanceUid));
+        Elem(meta, 0x0002, 0x0010, "UI", Uid(ExplicitVrLittleEndian));
+
+        var ds = new List<byte>();
+        Elem(ds, 0x0008, 0x0016, "UI", Uid(SopClassEncapsulatedPdf));
+        Elem(ds, 0x0008, 0x0018, "UI", Uid(instanceUid));
+        Elem(ds, 0x0008, 0x0060, "CS", Text("DOC"));
+        Elem(ds, 0x0010, 0x0010, "PN", Text("Doe^John"));
+        Elem(ds, 0x0010, 0x0020, "LO", Text("TEST001"));
+        Elem(ds, 0x0020, 0x000D, "UI", Uid("1.2.3.4.5.1"));
+        Elem(ds, 0x0020, 0x000E, "UI", Uid(seriesUid));
+        Elem(ds, 0x0020, 0x0011, "IS", Text("3"));                  // SeriesNumber: the report's own series
+        Elem(ds, 0x0020, 0x0013, "IS", Text("1"));
+        Elem(ds, 0x0042, 0x0011, "OB", Pad(pdf, 0x00));            // EncapsulatedDocument
+        Elem(ds, 0x0042, 0x0012, "LO", Text("application/pdf"));   // MIMETypeOfEncapsulatedDocument
+
+        var file = new List<byte>();
+        file.AddRange(new byte[128]);
+        file.AddRange(Encoding.ASCII.GetBytes("DICM"));
+        Elem(file, 0x0002, 0x0000, "UL", U32((uint)meta.Count));
         file.AddRange(meta);
         file.AddRange(ds);
         return file.ToArray();

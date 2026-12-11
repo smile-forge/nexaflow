@@ -575,16 +575,333 @@
           }
         ]
       }
+    },
+    "dicom": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Dicom/DicomJourneyTests.cs",
+            "class": "DicomJourneyTests",
+            "method": "An_image_is_read_measured_and_played_and_a_study_folder_opens_with_its_report"
+          }
+        ]
+      }
+    },
+    "dicom-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Dicom/DicomJourneyTests.cs",
+            "class": "DicomJourneyTests",
+            "method": "An_image_is_read_measured_and_played_and_a_study_folder_opens_with_its_report"
+          }
+        ]
+      }
+    },
+    "model3d": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Model3D/Model3DJourneyTests.cs",
+            "class": "Model3DJourneyTests",
+            "method": "A_model_is_turned_framed_and_inspected_and_what_it_leaves_out_is_named"
+          }
+        ]
+      }
+    },
+    "model3d-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/Views/Model3DView.axaml"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Model3D/Model3DJourneyTests.cs",
+          "class": "Model3DJourneyTests",
+          "method": "A_model_is_turned_framed_and_inspected_and_what_it_leaves_out_is_named"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+          "class": "Model3DViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/Model3DViewTests.cs",
+          "class": "Model3DViewTests",
+          "method": "Opening_DrawsEveryIdTheJourneyNames"
+        }
+      ]
+    },
+    "model3d-reset": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Model3D/Model3DJourneyTests.cs",
+            "class": "Model3DJourneyTests",
+            "method": "A_model_is_turned_framed_and_inspected_and_what_it_leaves_out_is_named"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/StageCameraTests.cs",
+            "class": "StageCameraTests",
+            "method": "AGlideHome_EasesThereOverItsTime_AndLandsExactly"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/Model3DViewTests.cs",
+            "class": "Model3DViewTests",
+            "method": "ResetView_AndCtrlZero_GlideHome_AndCtrlPlusZooms"
+          }
+        ]
+      }
+    },
+    "model3d-inspector": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/MaterialRowViewModel.cs",
+          "class": "MaterialRowViewModel"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/Model3DViewModel.cs",
+          "class": "Model3DViewModel",
+          "ast": "T:Model3DViewModel/P:UnsupportedElements"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Model3D/Model3DJourneyTests.cs",
+          "class": "Model3DJourneyTests",
+          "method": "A_model_is_turned_framed_and_inspected_and_what_it_leaves_out_is_named"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+          "class": "Model3DViewModelTests"
+        }
+      ]
+    },
+    "model3d-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Model3D/Model3DJourneyTests.cs",
+            "class": "Model3DJourneyTests",
+            "method": "A_model_is_turned_framed_and_inspected_and_what_it_leaves_out_is_named"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/Model3DViewTests.cs",
+            "class": "Model3DViewTests"
+          }
+        ]
+      }
+    },
+    "images": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+          }
+        ]
+      }
+    },
+    "images-tools": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/FeaturedPicture.axaml",
+          "class": "FeaturedPicture"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+          "class": "ImagesViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+          "class": "ImagesViewerJourneyTests",
+          "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+        }
+      ]
+    },
+    "images-fullscreen": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "EnterFullScreen"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/FullScreenImageWindow.axaml.cs",
+          "class": "FullScreenImageWindow"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+          "class": "ImagesViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+          "class": "ImagesViewerJourneyTests",
+          "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+        }
+      ]
+    },
+    "images-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          }
+        ]
+      }
+    },
+    "images-read-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageReadPageTests.cs",
+            "class": "ImageReadPageTests",
+            "method": "APictureOfAPage_IsOfferedToBeRead_OnceItHasArrived"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+          }
+        ]
+      }
+    },
+    "images-fixes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureFixesTests.cs",
+            "class": "PictureFixesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+          }
+        ]
+      }
+    },
+    "images-timeline": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureTimelineTests.cs",
+            "class": "PictureTimelineTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+          }
+        ]
+      }
+    },
+    "images-map": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureMapTests.cs",
+            "class": "PictureMapTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+          }
+        ]
+      }
+    },
+    "images-film": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureSlideshowTests.cs",
+            "class": "PictureSlideshowTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Video/Mp4EncoderTests.cs",
+            "class": "Mp4EncoderTests",
+            "method": "AClipWithSound_CarriesItAsAac_WhichReadsBackAsTheToneWritten"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 30,
+  "changed_sets": 46,
   "touched_nodes": [
     "audio",
     "audio-ui",
     "code",
     "code-map-toggle",
     "code-ui",
+    "dicom",
+    "dicom-ui",
     "email",
     "email-open",
     "email-ui",
@@ -593,6 +910,15 @@
     "font-picker",
     "font-ui",
     "hdf5-ui",
+    "images",
+    "images-film",
+    "images-fixes",
+    "images-fullscreen",
+    "images-map",
+    "images-read-page",
+    "images-timeline",
+    "images-tools",
+    "images-ui",
     "json",
     "json-text-mode",
     "json-ui",
@@ -600,6 +926,11 @@
     "log-viewer-copy-selected",
     "log-viewer-toolbar",
     "log-viewer-ui",
+    "model3d",
+    "model3d-inspector",
+    "model3d-reset",
+    "model3d-toolbar",
+    "model3d-ui",
     "tabular",
     "tabular-ui",
     "vdisk-ui",

@@ -88,13 +88,13 @@ public class AudioJourneyTests : UiJourneyTestBase
         Check("Lyrics panel shows", () => WaitForId("Audio_Lyrics", 4) is not null || WaitForId("Audio_LyricsEmpty", 4) is not null);
         CheckInvoke("Tags toggle", "Audio_TagsToggle");
         CheckPresent("Tag: change art", "Audio_TagChangeArt");
-        CheckInvoke("Tag: remove art", "Audio_TagRemoveArt");
+        Check("Save waits for an edit", () => WaitForId("Audio_TagSave", 3) is { IsEnabled: false });
+        CheckDoes("Removing the art is an edit: Save is offered", "Audio_TagRemoveArt", () =>
+            WaitForFs(() => WaitForId("Audio_TagSave", 1) is { IsEnabled: true }, 3));
 
         // ── Tags written into the file ────────────────────────────────────────
         const string title = "Journey tone";
-        Check("Save waits for an edit", () => WaitForId("Audio_TagSave", 3) is { IsEnabled: false });
-        Check("A title typed in the tag editor offers Save", () =>
-            TypeInto("Audio_TagTitle", title) && WaitForFs(() => WaitForId("Audio_TagSave", 1) is { IsEnabled: true }, 3));
+        Check("A title is typed in the tag editor", () => TypeInto("Audio_TagTitle", title));
         CheckDoes("Save writes it into the file", "Audio_TagSave", () =>
             WaitForFs(() => FileHolds(track, title), 10));
         Check("Read back from the file, the track is titled by it and nothing is left to save", () =>
