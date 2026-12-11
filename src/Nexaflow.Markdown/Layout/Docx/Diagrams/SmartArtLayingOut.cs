@@ -43,7 +43,7 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
         {
             var misfits = laid.SelfAndDescendants().Where(shape => shape.Shows && !text.Fits(shape)).ToList();
             if (misfits.Count == 0) break;
-            if (!Grow(misfits, fit, scale) && !Shrink(laid, misfits, fit)) break;
+            if (!this.Ruled(laid, misfits, fit, scale)) break;
 
             (laid, scale) = Once(width, height, fit);
         }
@@ -112,98 +112,87 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
     }
 
     /// <summary>
-    /// Grows each shape whose text does not fit where a rule lets its height grow (<c>dgm:rule type="h"</c>): to what its text needs, as far as
-    /// the rule allows, measured back through the scaling the diagram was fitted with; whether any grew.
+    /// Moves each shape whose text does not fit on by its rules, in the order they are written (21.4.2 <c>dgm:ruleLst</c>): the rule it has reached acts
+    /// once — its text set a size smaller toward the rule's bound, for every shape its size is shared with, or its height grown toward what its text
+    /// needs as far as the rule lets it — and a rule that can do no more hands on to the next. What an earlier rule did stays as a later one acts, so
+    /// a box grown before its text shrinks again keeps its height. Whether any rule acted.
     /// </summary>
-    private bool Grow(List<SmartArtLaid> misfits, SmartArtFit fit, double scale)
+    private bool Ruled(SmartArtLaid root, List<SmartArtLaid> misfits, SmartArtFit fit, double scale)
     {
-        var grew = false;
+        var acted = false;
+        var shrunk = new HashSet<SmartArtPresentationNode>();
+
         foreach (var misfit in misfits)
         {
-            if (misfit.Parent is not { } holder || Limit(misfit, "h") is not { } limit) continue;
+            var group = fit.Group(misfit.Node);
+            var rules = Rules(misfit).ToList();
+            fit.Stages.TryGetValue(misfit.Node, out var stage);
 
-            fit.Grown.TryGetValue(misfit.Node, out var times);
-            if (times >= MostGrowths) continue;
+            for (; stage < rules.Count; stage++)
+            {
+                var rule = rules[stage];
+                if (rule.Type == "primFontSz" && (shrunk.Contains(group) || Shrunk(root, group, misfit, rule, fit)))
+                {
+                    shrunk.Add(group);
+                    acted = true;
+                    break;
+                }
 
-            var (_, asked) = SmartArtConstraining.Wanted(misfit, holder, fit);
-            var shrunk = asked > 0 && misfit.Height > 0 ? misfit.Height / asked : scale;
-            var needed = Math.Min(text.Needed(misfit) / Math.Max(shrunk, 1e-6), limit);
-            if (needed <= asked + 0.5) continue;
+                if (rule.Type == "h" && this.Grown(misfit, rule, fit, scale))
+                {
+                    acted = true;
+                    break;
+                }
+            }
 
-            fit.Heights[misfit.Node] = needed;
-            fit.Grown[misfit.Node] = times + 1;
-            grew = true;
+            fit.Stages[misfit.Node] = stage;
         }
 
-        return grew;
+        return acted;
     }
 
     /// <summary>
-    /// Sets the text of each shape that does not fit a size smaller — and of every shape its size is shared with — down Office's list of sizes,
-    /// as far as a rule on its text size allows (<c>dgm:rule type="primFontSz"</c>); whether any was. Shapes grown at the larger size are let
-    /// go, to grow again only as far as the smaller text needs.
+    /// Sets the text of <paramref name="misfit"/>'s group a size smaller, down Office's list of sizes, as far as <paramref name="rule"/>'s bound — its
+    /// value, or its factor of the size the constraint set; whether it could.
     /// </summary>
-    private static bool Shrink(SmartArtLaid root, List<SmartArtLaid> misfits, SmartArtFit fit)
+    private static bool Shrunk(SmartArtLaid root, SmartArtPresentationNode group, SmartArtLaid misfit, SmartArtRule rule, SmartArtFit fit)
     {
-        var shrunk = false;
-        foreach (var group in misfits.Select(misfit => fit.Group(misfit.Node)).Distinct())
-        {
-            var members = root.SelfAndDescendants().Where(laid => ReferenceEquals(fit.Group(laid.Node), group)).ToList();
-            var least = members.Select(member => Least(member, fit)).Where(value => value is not null).Select(value => value!.Value).DefaultIfEmpty(double.NaN).Min();
-            if (double.IsNaN(least)) continue;
+        var constrained = fit.Constrained.TryGetValue(misfit.Node, out var size) ? size : misfit.FontSize;
+        var bound = double.IsFinite(rule.Value) ? rule.Value : double.IsFinite(rule.Factor) ? constrained * rule.Factor : double.NaN;
+        if (!double.IsFinite(bound) || bound <= 0) return false;
 
-            var current = members.Max(member => member.FontSize);
-            var next = Steps.FirstOrDefault(step => step < current - 0.01, 0);
-            next = Math.Max(next, least);
-            if (next >= current - 0.01) continue;
+        var current = root.SelfAndDescendants().Where(laid => ReferenceEquals(fit.Group(laid.Node), group)).Max(member => member.FontSize);
+        var next = Math.Max(Steps.FirstOrDefault(step => step < current - 0.01, 0), bound);
+        if (next >= current - 0.01) return false;
 
-            fit.Fonts[group] = next;
-            shrunk = true;
-        }
-
-        if (shrunk)
-        {
-            fit.Heights.Clear();
-            fit.Widths.Clear();
-            fit.Grown.Clear();
-        }
-
-        return shrunk;
+        fit.Fonts[group] = next;
+        return true;
     }
 
-    /// <summary>The smallest a rule lets <paramref name="laid"/>'s text be set, or null where none lets it shrink.</summary>
-    private static double? Least(SmartArtLaid laid, SmartArtFit fit)
+    /// <summary>
+    /// Grows <paramref name="misfit"/>'s height toward what its text needs, measured back through the scaling the diagram was fitted with, as far as
+    /// <paramref name="rule"/> lets it — its value, or its factor of the height its constraints gave it, no further than its most; whether it grew.
+    /// </summary>
+    private bool Grown(SmartArtLaid misfit, SmartArtRule rule, SmartArtFit fit, double scale)
     {
-        double? least = null;
-        foreach (var rule in Rules(laid))
-        {
-            if (rule.Type != "primFontSz") continue;
+        if (misfit.Parent is not { } holder) return false;
 
-            var constrained = fit.Constrained.TryGetValue(laid.Node, out var size) ? size : laid.FontSize;
-            var bound = double.IsFinite(rule.Value) ? rule.Value : double.IsFinite(rule.Factor) ? constrained * rule.Factor : double.NaN;
-            if (double.IsFinite(bound) && bound > 0) least = least is null ? bound : Math.Min(least.Value, bound);
-        }
+        fit.Grown.TryGetValue(misfit.Node, out var times);
+        if (times >= MostGrowths) return false;
 
-        return least;
-    }
+        var original = misfit.Value("h") ?? misfit.Height;
+        var target = double.IsNaN(rule.Value) ? (double.IsFinite(rule.Factor) ? original * rule.Factor : double.NaN) : rule.Value;
+        if (double.IsNaN(target) || target <= original) return false;
 
-    /// <summary>How far a rule lets <paramref name="laid"/>'s value <paramref name="type"/> grow, or null where none lets it.</summary>
-    private static double? Limit(SmartArtLaid laid, string type)
-    {
-        double? limit = null;
-        foreach (var rule in Rules(laid))
-        {
-            if (rule.Type != type) continue;
+        var limit = double.IsFinite(rule.Max) ? Math.Min(target, rule.Max) : target;
+        var (_, asked) = SmartArtConstraining.Wanted(misfit, holder, fit);
+        var shrunk = asked > 0 && misfit.Height > 0 ? misfit.Height / asked : scale;
+        var needed = Math.Min(text.Needed(misfit) / Math.Max(shrunk, 1e-6), limit);
+        if (needed <= asked + 0.5) return false;
 
-            var original = laid.Value(type) ?? (type == "h" ? laid.Height : laid.Width);
-            var target = double.IsNaN(rule.Value) ? (double.IsFinite(rule.Factor) ? original * rule.Factor : double.NaN) : rule.Value;
-            if (double.IsNaN(target) || target <= original) continue;
-
-            var reach = double.IsFinite(rule.Max) ? Math.Min(target, rule.Max) : target;
-            limit = limit is null ? reach : Math.Max(limit.Value, reach);
-        }
-
-        return limit;
+        fit.Heights[misfit.Node] = needed;
+        fit.Grown[misfit.Node] = times + 1;
+        return true;
     }
 
     /// <summary>The rules that are for <paramref name="laid"/>: its own, and those of the shapes holding it that name it as a child or descendant.</summary>

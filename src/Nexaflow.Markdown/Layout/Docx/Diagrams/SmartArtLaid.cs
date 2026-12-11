@@ -186,6 +186,9 @@ internal sealed class SmartArtFit
     /// <summary>How many times each shape has grown since its text size last changed.</summary>
     public Dictionary<SmartArtPresentationNode, int> Grown { get; } = [];
 
+    /// <summary>How far down its rules each shape has come: the one acting on it now, those before it having done all they can.</summary>
+    public Dictionary<SmartArtPresentationNode, int> Stages { get; } = [];
+
     /// <summary>The first member of the group <paramref name="node"/>'s text size is shared in.</summary>
     public SmartArtPresentationNode Group(SmartArtPresentationNode node)
     {
