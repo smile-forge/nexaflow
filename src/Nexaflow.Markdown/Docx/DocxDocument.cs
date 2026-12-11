@@ -1,0 +1,191 @@
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Pipeline;
+
+namespace Nexaflow.Markdown.Docx;
+
+/// <summary>
+/// A document read and worked over: the package it was read as, with what its parts say of the whole of it (<see cref="DocxFacts"/>) —
+/// the stages' to hang, the builder's and the editing's to read (R7).
+/// </summary>
+internal sealed class DocxDocument : BlockNode
+{
+    public DocxDocument(BlockNode written, DocxFacts facts) : base(written) => Facts = facts;
+
+    /// <summary>What the package's parts say of the whole document.</summary>
+    public DocxFacts Facts { get; }
+
+    protected override BlockNode Retyped(BlockNode shape) => new DocxDocument(shape, Facts);
+}
+
+/// <summary>
+/// What a document's parts say of the whole of it, read once for the reading: which part is the document, its styles, its lists, its
+/// theme, its settings, and the relationships of every part.
+/// </summary>
+internal sealed class DocxFacts
+{
+    private readonly Dictionary<string, DocxRelationships> _relationships;
+
+    private DocxFacts(string main, Dictionary<string, DocxRelationships> relationships)
+    {
+        Main = main;
+        _relationships = relationships;
+    }
+
+    /// <summary>The name of the document's main part.</summary>
+    public string Main { get; }
+
+    public DocxStyles Styles { get; private init; } = DocxStyles.None;
+
+    public DocxNumbering Numbering { get; private init; } = DocxNumbering.None;
+
+    public DocxTheme Theme { get; private init; } = DocxTheme.Office;
+
+    public DocxSettings Settings { get; private init; } = DocxSettings.Usual;
+
+    /// <summary>The relationships of the part named <paramref name="part"/> — none where it has none.</summary>
+    public DocxRelationships RelationshipsOf(string part) =>
+        _relationships.TryGetValue(part, out var relationships) ? relationships : Empty;
+
+    private static readonly DocxRelationships Empty = new();
+
+    /// <summary>The part the main document's relationship of <paramref name="kind"/> leads to — its styles, its numbering — or null.</summary>
+    public string? Related(string kind) =>
+        RelationshipsOf(Main).All.FirstOrDefault(relationship => !relationship.External && relationship.Kind == kind)?.Target;
+
+    /// <summary>What <paramref name="package"/>, its elements named (<see cref="DocxNaming"/>), says of the whole document.</summary>
+    public static DocxFacts Of(ContentNode package)
+    {
+        var main = DocxParts.MainDocument(package);
+
+        var relationships = new Dictionary<string, DocxRelationships>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in package.Children)
+        {
+            if (DocxParts.NameOf(part) is not { } name || !name.EndsWith(".rels", StringComparison.OrdinalIgnoreCase)) continue;
+
+            var folder = name[..name.LastIndexOf("/_rels/", StringComparison.OrdinalIgnoreCase)];
+            var source = folder + "/" + name[(name.LastIndexOf('/') + 1)..^".rels".Length];
+            relationships[source] = DocxRelationships.Of(package, source);
+        }
+
+        var facts = new DocxFacts(main, relationships);
+        var styles = DocxStyles.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("styles"))));
+
+        return new DocxFacts(main, relationships)
+        {
+            Styles = styles,
+            Numbering = DocxNumbering.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("numbering"))), styles),
+            Theme = DocxTheme.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("theme")))),
+            Settings = DocxSettings.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("settings")))),
+        };
+    }
+}
+
+/// <summary>What a document's settings part (<c>w:settings</c>) says that changes how it is drawn.</summary>
+internal sealed record DocxSettings
+{
+    public static DocxSettings Usual { get; } = new();
+
+    /// <summary>How far apart the tab stops a paragraph does not set are, in points.</summary>
+    public double DefaultTab { get; init; } = 36;
+
+    /// <summary>Whether even pages have headers and footers of their own.</summary>
+    public bool EvenAndOddHeaders { get; init; }
+
+    /// <summary>Whether facing pages mirror their inside and outside margins.</summary>
+    public bool MirrorMargins { get; init; }
+
+    public bool GutterAtTop { get; init; }
+
+    /// <summary>Whether the document's background is drawn — what Word draws only where its settings say so.</summary>
+    public bool DisplayBackground { get; init; }
+
+    /// <summary>How footnotes and endnotes are numbered: in what, from what, and where endnotes are placed.</summary>
+    public string FootnoteFormat { get; init; } = "decimal";
+    public int FootnoteStart { get; init; } = 1;
+    public string FootnoteRestart { get; init; } = "continuous";
+    public string EndnoteFormat { get; init; } = "lowerRoman";
+    public int EndnoteStart { get; init; } = 1;
+    public string EndnotePlace { get; init; } = "docEnd";
+
+    /// <summary>Whether changes are being tracked — what an edit is written as, where they are.</summary>
+    public bool TrackRevisions { get; init; }
+
+    /// <summary>Which version of Word the document asks to be laid out as.</summary>
+    public int CompatibilityMode { get; init; } = 15;
+
+    /// <summary>The scheme's colour each of WordprocessingML's names stands for, where the document maps them other than the usual way.</summary>
+    public IReadOnlyDictionary<string, string> ColorMapping { get; init; } = new Dictionary<string, string>();
+
+    public static DocxSettings Of(DocxElement? settings)
+    {
+        if (settings is null) return Usual;
+
+        var read = Usual;
+        foreach (var setting in settings.Elements())
+        {
+            if (setting.Space != DocxSpaces.W) continue;
+
+            switch (setting.Local)
+            {
+                case "defaultTabStop": read = read with { DefaultTab = DocxValues.Twips(DocxValues.Val(setting)) is > 0 and var tab ? tab : 36 }; break;
+                case "evenAndOddHeaders": read = read with { EvenAndOddHeaders = DocxValues.Switch(setting) == true }; break;
+                case "mirrorMargins": read = read with { MirrorMargins = DocxValues.Switch(setting) == true }; break;
+                case "gutterAtTop": read = read with { GutterAtTop = DocxValues.Switch(setting) == true }; break;
+                case "displayBackgroundShape": read = read with { DisplayBackground = DocxValues.Switch(setting) == true }; break;
+                case "trackRevisions": read = read with { TrackRevisions = DocxValues.Switch(setting) == true }; break;
+
+                case "footnotePr":
+                    read = read with
+                    {
+                        FootnoteFormat = DocxValues.Val(setting.Child(DocxSpaces.W, "numFmt")) ?? read.FootnoteFormat,
+                        FootnoteStart = DocxValues.Integer(DocxValues.Val(setting.Child(DocxSpaces.W, "numStart"))) ?? read.FootnoteStart,
+                        FootnoteRestart = DocxValues.Val(setting.Child(DocxSpaces.W, "numRestart")) ?? read.FootnoteRestart,
+                    };
+                    break;
+
+                case "endnotePr":
+                    read = read with
+                    {
+                        EndnoteFormat = DocxValues.Val(setting.Child(DocxSpaces.W, "numFmt")) ?? read.EndnoteFormat,
+                        EndnoteStart = DocxValues.Integer(DocxValues.Val(setting.Child(DocxSpaces.W, "numStart"))) ?? read.EndnoteStart,
+                        EndnotePlace = DocxValues.Val(setting.Child(DocxSpaces.W, "pos")) ?? read.EndnotePlace,
+                    };
+                    break;
+
+                case "compat":
+                    foreach (var compat in setting.Elements(DocxSpaces.W, "compatSetting"))
+                        if (compat.Attribute(DocxSpaces.W, "name") == "compatibilityMode" && DocxValues.Integer(compat.Attribute(DocxSpaces.W, "val")) is { } mode)
+                            read = read with { CompatibilityMode = mode };
+                    break;
+
+                case "clrSchemeMapping":
+                    read = read with
+                    {
+                        ColorMapping = setting.Attributes.Where(attribute => attribute.Space == DocxSpaces.W)
+                                              .ToDictionary(attribute => attribute.Local, attribute => attribute.Value, StringComparer.Ordinal),
+                    };
+                    break;
+            }
+        }
+
+        return read;
+    }
+}
+
+/// <summary>
+/// The second of a document's stages: what its parts say of the whole of it (<see cref="DocxFacts"/>) read once and held by the root, which
+/// becomes the document's own (<see cref="DocxDocument"/>).
+/// </summary>
+internal sealed class DocxReadPackage : IAstStage
+{
+    public static DocxReadPackage Instance { get; } = new();
+
+    public string Name => "docx:package";
+
+    public ContentNode Run(ContentNode tree) => tree switch
+    {
+        DocxDocument => tree,
+        BlockNode package => new DocxDocument(package, DocxFacts.Of(package)),
+        _ => tree,
+    };
+}

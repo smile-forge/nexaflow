@@ -1,0 +1,419 @@
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Pipeline;
+
+namespace Nexaflow.Markdown.Docx;
+
+/// <summary>A paragraph (<c>w:p</c>) and how it comes out: what it is set in, its mark's look, its list's label, and the section it ends.</summary>
+internal sealed class DocxParagraph : DocxElement
+{
+    public DocxParagraph(DocxElement element, DocxParagraphLook look, DocxRunLook mark, DocxListLabel? label, DocxSection? section)
+        : base(element)
+    {
+        Look = look;
+        Mark = mark;
+        Label = label;
+        Section = section;
+    }
+
+    public DocxParagraphLook Look { get; }
+
+    /// <summary>How its mark — what ends it, and what its height comes to where it holds nothing — is set.</summary>
+    public DocxRunLook Mark { get; }
+
+    /// <summary>The label it is set with as an item of a list, or null.</summary>
+    public DocxListLabel? Label { get; }
+
+    /// <summary>The section it is the last paragraph of, where it ends one — the rest of the document's sections end at the body's end.</summary>
+    public DocxSection? Section { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) =>
+        new DocxParagraph(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Mark, Label, Section);
+}
+
+/// <summary>The label of a list's item: what it says, how it is set, and what stands between it and the item's text.</summary>
+/// <param name="Suffix"><c>tab</c>, <c>space</c> or <c>nothing</c>.</param>
+/// <param name="Justification">How it stands against where the item's first line starts: <c>left</c>, <c>center</c>, <c>right</c>.</param>
+/// <param name="Picture">The picture a picture bullet is drawn as, by the part it is in — or null.</param>
+internal sealed record DocxListLabel(string Text, DocxRunLook Look, string Suffix, string Justification, int Level, int List, string? Picture);
+
+/// <summary>A run (<c>w:r</c>): characters set one way, and what that way comes to.</summary>
+internal sealed class DocxRun : DocxElement
+{
+    public DocxRun(DocxElement element, DocxRunLook look) : base(element) => Look = look;
+
+    public DocxRunLook Look { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) => new DocxRun(new DocxElement(shape, Space, Local, Attributes, Ignored), Look);
+}
+
+/// <summary>A table (<c>w:tbl</c>): what it is set in, its grid's columns in points, and how many of its rows head every page it runs onto.</summary>
+internal sealed class DocxTable : DocxElement
+{
+    public DocxTable(DocxElement element, DocxTableLook look, IReadOnlyList<double> grid, int headerRows) : base(element)
+    {
+        Look = look;
+        Grid = grid;
+        HeaderRows = headerRows;
+    }
+
+    public DocxTableLook Look { get; }
+
+    public IReadOnlyList<double> Grid { get; }
+
+    public int HeaderRows { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) =>
+        new DocxTable(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Grid, HeaderRows);
+}
+
+/// <summary>A table's row (<c>w:tr</c>): what it is set in, and which row of its table it is.</summary>
+internal sealed class DocxRow : DocxElement
+{
+    public DocxRow(DocxElement element, DocxRowLook look, int index) : base(element)
+    {
+        Look = look;
+        Index = index;
+    }
+
+    public DocxRowLook Look { get; }
+
+    public int Index { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) => new DocxRow(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Index);
+}
+
+/// <summary>
+/// A table's cell (<c>w:tc</c>): what it is set in — its table's style for where it stands, under its own — the grid column it starts in
+/// and how many it spans, and how many rows it reaches down where it starts a merge; none where a cell above is merged over it.
+/// </summary>
+internal sealed class DocxCell : DocxElement
+{
+    public DocxCell(DocxElement element, DocxCellLook look, DocxTableLook table, int row, int column, int span, int down) : base(element)
+    {
+        Look = look;
+        Table = table;
+        Row = row;
+        Column = column;
+        Span = span;
+        Down = down;
+    }
+
+    public DocxCellLook Look { get; }
+
+    /// <summary>What its table is set in where it stands — its borders and margins, its style's condition for this cell over it.</summary>
+    public DocxTableLook Table { get; }
+
+    public int Row { get; }
+
+    public int Column { get; }
+
+    public int Span { get; }
+
+    /// <summary>How many rows it reaches down: one for a cell merged with none, more where it starts a merge, none where it is merged into the one above.</summary>
+    public int Down { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) =>
+        new DocxCell(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Table, Row, Column, Span, Down);
+}
+
+/// <summary>A section's properties (<c>w:sectPr</c>), read.</summary>
+internal sealed class DocxSectionElement : DocxElement
+{
+    public DocxSectionElement(DocxElement element, DocxSection section) : base(element) => Section = section;
+
+    public DocxSection Section { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) =>
+        new DocxSectionElement(new DocxElement(shape, Space, Local, Attributes, Ignored), Section);
+}
+
+/// <summary>
+/// What every paragraph, run, table and section of a document comes to (<see cref="DocxStyles"/>): each made the document's own node
+/// carrying it — and each item of a list its label, counted through its story as Word counts it.
+/// </summary>
+internal sealed class DocxFormatting : IAstStage
+{
+    public static DocxFormatting Instance { get; } = new();
+
+    public string Name => "docx:formatting";
+
+    /// <summary>Where something stands while the walk goes down: in which table's style's condition, in which paragraph, counting which lists.</summary>
+    private sealed record Place(DocxFacts Facts, DocxCounters Counters, DocxStyleCondition? Table, string? ParagraphStyle, bool InParagraph);
+
+    public ContentNode Run(ContentNode tree)
+    {
+        if (tree is not DocxDocument document) return tree;
+
+        var facts = document.Facts;
+        var parts = document.Children;
+        ContentNode[]? made = null;
+
+        for (var at = 0; at < parts.Count; at++)
+        {
+            var part = parts[at];
+            if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) continue;
+
+            var walked = Walked(part, new Place(facts, new DocxCounters(facts.Numbering), null, null, false));
+            if (ReferenceEquals(walked, part)) continue;
+
+            made ??= [.. parts];
+            made[at] = walked;
+        }
+
+        return made is null ? tree : document.With(made);
+    }
+
+    /// <summary>The roots of the parts that hold text: the document, its headers and footers, its notes, its comments, its glossary.</summary>
+    private static readonly HashSet<string> Stories = new(StringComparer.Ordinal)
+    {
+        "document", "hdr", "ftr", "footnotes", "endnotes", "comments", "glossaryDocument",
+    };
+
+    private static ContentNode Walked(ContentNode node, Place place)
+    {
+        if (node is DocxElement { Ignored: false, Space: DocxSpaces.W } element)
+            switch (element.Local)
+            {
+                case "p" when element is not DocxParagraph: return Paragraph(element, place);
+                case "r" when place.InParagraph && element is not DocxRun: return Run(element, place);
+                case "tbl" when element is not DocxTable: return Table(element, place);
+                case "sectPr" when element is not DocxSectionElement: return new DocxSectionElement(element, DocxSection.Of(element));
+
+                // A text box's story is a story of its own: it stands in no table and no paragraph of the text round it.
+                case "txbxContent": return Children(element, place with { Table = null, ParagraphStyle = null, InParagraph = false });
+            }
+
+        return Children(node, place);
+    }
+
+    private static ContentNode Children(ContentNode node, Place place)
+    {
+        if (node.IsLeaf) return node;
+
+        var children = node.Children;
+        ContentNode[]? made = null;
+
+        for (var at = 0; at < children.Count; at++)
+        {
+            var walked = Walked(children[at], place);
+            if (ReferenceEquals(walked, children[at])) continue;
+
+            made ??= [.. children];
+            made[at] = walked;
+        }
+
+        return made is null ? node : node.With(made);
+    }
+
+    private static ContentNode Paragraph(DocxElement paragraph, Place place)
+    {
+        var styles = place.Facts.Styles;
+        var properties = paragraph.Child(DocxSpaces.W, "pPr");
+        var direct = DocxParagraphLook.Of(properties);
+
+        // Which list it is an item of is said by what it is set in before the list's level is laid over it.
+        var before = styles.Paragraph(direct, place.Table?.Paragraph, null);
+        DocxListLevel? level = null;
+        DocxListLabel? label = null;
+
+        if (before.NumberingId is { } list and not 0)
+        {
+            var at = Math.Clamp(before.NumberingLevel ?? 0, 0, 8);
+            level = place.Facts.Numbering.Level(list, at);
+            if (level is not null) label = place.Counters.Counted(list, level, place.Facts, place.Table?.Run);
+        }
+
+        var look = level?.Paragraph is null ? before : styles.Paragraph(direct, place.Table?.Paragraph, level.Paragraph);
+        var mark = styles.Run(DocxRunLook.Of(properties?.Child(DocxSpaces.W, "rPr")), look.Style, place.Table?.Run);
+        var section = properties?.Child(DocxSpaces.W, "sectPr") is { } ends ? DocxSection.Of(ends) : null;
+
+        var inside = (DocxElement)Children(paragraph, place with { ParagraphStyle = look.Style, InParagraph = true });
+        return new DocxParagraph(inside, look, mark, label, section);
+    }
+
+    private static ContentNode Run(DocxElement run, Place place)
+    {
+        var look = place.Facts.Styles.Run(DocxRunLook.Of(run.Child(DocxSpaces.W, "rPr")), place.ParagraphStyle, place.Table?.Run);
+        var inside = (DocxElement)Children(run, place);
+
+        return new DocxRun(inside, look);
+    }
+
+    private static ContentNode Table(DocxElement table, Place place)
+    {
+        var styles = place.Facts.Styles;
+        var direct = DocxTableLook.Of(table.Child(DocxSpaces.W, "tblPr"));
+        var style = direct?.Style ?? styles.DefaultTableStyle;
+        var whole = styles.TableCell(style, DocxTableConditions.Usual with { FirstRow = false, FirstColumn = false, RowBands = false }, 0, 0, 1, 1, 1, 1, 0);
+        var look = direct?.Over(whole.Table) ?? whole.Table ?? new DocxTableLook();
+        var conditions = look.Conditions ?? DocxTableConditions.Usual;
+
+        var grid = table.Child(DocxSpaces.W, "tblGrid")?.Elements(DocxSpaces.W, "gridCol")
+                        .Select(column => DocxValues.Twips(column.Attribute(DocxSpaces.W, "w")) ?? 0).ToArray() ?? [];
+
+        // The rows and their cells as written, through whatever holds them without being one.
+        var rows = Rows(table).ToList();
+        var headerRows = 0;
+        while (headerRows < rows.Count && DocxValues.Switch(rows[headerRows].Child(DocxSpaces.W, "trPr")?.Child(DocxSpaces.W, "tblHeader")) == true) headerRows++;
+
+        var cells = rows.Select(row => Cells(row).ToList()).ToList();
+
+        // Where each cell stands in the grid: after the columns its row leaves out first, and after the cells before it.
+        var columns = new List<List<(int Column, int Span, string? Merge)>>(rows.Count);
+        for (var r = 0; r < rows.Count; r++)
+        {
+            var rowLook = DocxRowLook.Of(rows[r].Child(DocxSpaces.W, "trPr"));
+            var column = rowLook?.GridBefore ?? 0;
+            var placed = new List<(int, int, string?)>(cells[r].Count);
+            foreach (var cell in cells[r])
+            {
+                var cellLook = DocxCellLook.Of(cell.Child(DocxSpaces.W, "tcPr"));
+                var span = Math.Max(1, cellLook?.Span ?? 1);
+                placed.Add((column, span, cellLook?.VerticalMerge));
+                column += span;
+            }
+
+            columns.Add(placed);
+        }
+
+        var made = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
+        for (var r = 0; r < rows.Count; r++)
+        {
+            DocxRowLook? rowLook = null;
+            var rowCells = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
+
+            for (var c = 0; c < cells[r].Count; c++)
+            {
+                var cell = cells[r][c];
+                var condition = styles.TableCell(style, conditions, r, c, rows.Count, cells[r].Count, look.RowBand ?? 1, look.ColumnBand ?? 1, headerRows);
+                rowLook ??= condition.Row;
+
+                var cellLook = DocxCellLook.Of(cell.Child(DocxSpaces.W, "tcPr"))?.Over(condition.Cell) ?? condition.Cell ?? new DocxCellLook();
+                var cellTable = (direct?.Over(condition.Table?.Over(whole.Table)) ?? condition.Table?.Over(whole.Table) ?? look) with
+                {
+                    Conditions = conditions,
+                };
+
+                var (column, span, merge) = columns[r][c];
+                var down = merge switch
+                {
+                    "continue" => 0,
+                    "restart" => 1 + Below(columns, r, column),
+                    _ => 1,
+                };
+
+                var inside = (DocxElement)Children(cell, place with { Table = condition, ParagraphStyle = null, InParagraph = false });
+                rowCells[cell] = new DocxCell(inside, cellLook, cellTable, r, column, span, down);
+            }
+
+            var row = rows[r];
+            var rowWalked = (DocxElement)Replaced(row, rowCells);
+            made[row] = new DocxRow(rowWalked, DocxRowLook.Of(row.Child(DocxSpaces.W, "trPr"))?.Over(rowLook) ?? rowLook ?? new DocxRowLook(), r);
+        }
+
+        return new DocxTable((DocxElement)Replaced(table, made), look, grid, headerRows);
+    }
+
+    /// <summary>How many rows below <paramref name="row"/> carry on a merge down in grid column <paramref name="column"/>.</summary>
+    private static int Below(List<List<(int Column, int Span, string? Merge)>> columns, int row, int column)
+    {
+        var count = 0;
+        for (var r = row + 1; r < columns.Count; r++)
+        {
+            var carried = columns[r].Any(cell => cell.Column == column && cell.Merge == "continue");
+            if (!carried) break;
+            count++;
+        }
+
+        return count;
+    }
+
+    private static IEnumerable<DocxElement> Rows(DocxElement table) => Through(table, "tr");
+
+    private static IEnumerable<DocxElement> Cells(DocxElement row) => Through(row, "tc");
+
+    /// <summary>The elements of <paramref name="local"/> under <paramref name="holder"/>, through content controls and custom markup holding them.</summary>
+    private static IEnumerable<DocxElement> Through(DocxElement holder, string local)
+    {
+        foreach (var element in holder.Elements())
+        {
+            if (element.Space != DocxSpaces.W) continue;
+
+            if (element.Local == local) yield return element;
+            else if (element.Local is "sdt" && element.Child(DocxSpaces.W, "sdtContent") is { } content)
+                foreach (var inner in Through(content, local)) yield return inner;
+            else if (element.Local is "customXml" or "ins" or "del" or "moveTo" or "moveFrom")
+                foreach (var inner in Through(element, local)) yield return inner;
+        }
+    }
+
+    /// <summary><paramref name="node"/> with each element <paramref name="made"/> names, wherever under it, put in its place.</summary>
+    private static ContentNode Replaced(ContentNode node, Dictionary<DocxElement, ContentNode> made)
+    {
+        if (node.IsLeaf) return node;
+
+        var children = node.Children;
+        ContentNode[]? rebuilt = null;
+
+        for (var at = 0; at < children.Count; at++)
+        {
+            var child = children[at];
+            var now = child is DocxElement element && made.TryGetValue(element, out var replaced) ? replaced
+                    : child.Kind == DocxKinds.Element && child is DocxElement { Local: "sdt" or "sdtContent" or "customXml" or "ins" or "del" or "moveTo" or "moveFrom" } ? Replaced(child, made)
+                    : child;
+            if (ReferenceEquals(now, child)) continue;
+
+            rebuilt ??= [.. children];
+            rebuilt[at] = now;
+        }
+
+        return rebuilt is null ? node : node.With(rebuilt);
+    }
+}
+
+/// <summary>
+/// The counts of a story's lists as its paragraphs are passed, Word's way: each level counts on from its start, a level counting starts
+/// every level below it again unless that level says otherwise, and lists that are instances of one definition count together — but a list
+/// that sets a level's start counts on its own.
+/// </summary>
+internal sealed class DocxCounters(DocxNumbering numbering)
+{
+    private readonly Dictionary<(int Definition, int List), int?[]> _counts = [];
+
+    public DocxListLabel? Counted(int list, DocxListLevel level, DocxFacts facts, DocxRunLook? table)
+    {
+        if (numbering.DefinitionOf(list) is not { } definition) return null;
+
+        var key = (definition, numbering.Restarts(list, level.Level) || Overridden(list) ? list : 0);
+        if (!_counts.TryGetValue(key, out var counts)) _counts[key] = counts = new int?[9];
+
+        counts[level.Level] = counts[level.Level] is { } was ? was + 1 : level.Start;
+
+        for (var deeper = level.Level + 1; deeper < 9; deeper++)
+        {
+            var restart = numbering.Level(list, deeper)?.Restart;
+            if (restart is null || (restart != 0 && level.Level < restart)) counts[deeper] = null;
+        }
+
+        var said = new int[level.Level + 1];
+        for (var at = 0; at <= level.Level; at++) said[at] = counts[at] ?? numbering.Level(list, at)?.Start ?? 1;
+
+        var text = level.Format == "bullet" ? level.Text : numbering.Label(list, level, said);
+        var look = facts.Styles.Run(level.Run, null, table);
+
+        var picture = level.PictureBullet is { } id && numbering.PictureBullets.ContainsKey(id) ? id : null;
+        return new DocxListLabel(text, look, level.Suffix, level.Justification, level.Level, list, picture);
+    }
+
+    private readonly Dictionary<int, bool> _overridden = [];
+
+    private bool Overridden(int list)
+    {
+        if (_overridden.TryGetValue(list, out var known)) return known;
+
+        var any = false;
+        for (var level = 0; level < 9 && !any; level++) any = numbering.Restarts(list, level);
+
+        return _overridden[list] = any;
+    }
+}
