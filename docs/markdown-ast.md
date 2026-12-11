@@ -229,7 +229,8 @@ screen as it moves is brought only as far as it needs. A builder that cannot lay
 of what it reads lays all of it, as every builder but those laying line by line does. A line of code is coloured
 and cut in one pass (`CodeParser.InLines`), and one said and coloured as a line the reading was cut into before is that
 line again (`CodeLinePool`), moved along where it now stands — so colours landing for a unit make only the lines they
-changed, and a block kept is hashed once (`WithUnchanged` keeps what each node it asked about came to).
+changed, and a block is hashed once: a block handed back as the very block it was is taken as itself, and the hash of every other
+goes with what was laid for it (`LaidBlock.Shape`), so nothing beside the reading is kept for a block.
 
 **Text shown as typed** — a page's source beside the page, under `ContentLanguages.AsTyped` — is plain text (`Shipped.Text`). Its
 reading holds the characters as written, cut for the stretches laid into lines, each its words and the spaces between them
