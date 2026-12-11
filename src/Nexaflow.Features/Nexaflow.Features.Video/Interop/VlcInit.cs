@@ -32,4 +32,19 @@ internal static class VlcInit
             _initialized = true;
         }
     }
+
+    /// <summary>How long libVLC stays loaded after the last video closes: long enough that going on to the next video finds it loaded.</summary>
+    private static readonly TimeSpan EngineIdle = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// The libVLC instance the videos open at once share, made when the first opens and let go <see cref="EngineIdle"/> after the last
+    /// closes. libVLC's instances are meant to be few and long-lived — each loads the engine's modules and starts its threads — and one
+    /// made and released for every video brought the app down after a few in a row, a release tearing modules out from under threads still
+    /// winding down; kept for the rest of the process, it would hold the engine loaded long after the last video.
+    /// </summary>
+    public static readonly IdleShared<LibVLC> Engine = new(() =>
+    {
+        EnsureInitialized();
+        return new LibVLC("--no-video-title-show");
+    }, EngineIdle);
 }
