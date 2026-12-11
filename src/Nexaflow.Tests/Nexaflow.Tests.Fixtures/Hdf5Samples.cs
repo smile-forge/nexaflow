@@ -21,6 +21,9 @@ internal sealed class Hdf5Samples : ISampleSet
     [
         SampleFile.Raw("experiment.h5", Convert.FromBase64String(Experiment)),
         SampleFile.Raw("latest-format.h5", Convert.FromBase64String(LatestFormat)),
+        // The longer extension, and HDF-EOS5 — an HDF5 file by another name.
+        SampleFile.Raw("experiment.hdf5", Convert.FromBase64String(Experiment)),
+        SampleFile.Raw("swath.he5", Convert.FromBase64String(Experiment)),
     ];
 
     private const string Experiment = """

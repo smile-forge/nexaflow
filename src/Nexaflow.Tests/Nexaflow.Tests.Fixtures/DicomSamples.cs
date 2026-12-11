@@ -18,6 +18,7 @@ internal sealed class DicomSamples : ISampleSet
     [
         SampleFile.Raw("ct.dcm", BuildImage(frames: 1, instanceUid: "1.2.3.4.5.6.1", seriesUid: "1.2.3.4.5.2")),
         SampleFile.Raw("cine.dcm", BuildImage(frames: 3, instanceUid: "1.2.3.4.5.6.2", seriesUid: "1.2.3.4.5.3")),
+        SampleFile.Raw("study.dicom", BuildImage(frames: 1, instanceUid: "1.2.3.4.5.6.3", seriesUid: "1.2.3.4.5.4")),
     ];
 
     private const string SopClassSecondaryCapture = "1.2.840.10008.5.1.4.1.1.7";

@@ -36,8 +36,6 @@ viewer:.bz2
 viewer:.cob
 viewer:.crx
 viewer:.dae
-viewer:.dat
-viewer:.dicom
 viewer:.dmg
 viewer:.dxf
 viewer:.ear
@@ -46,8 +44,6 @@ viewer:.fbx
 viewer:.flac
 viewer:.flv
 viewer:.glb
-viewer:.hdf5
-viewer:.he5
 viewer:.hmp
 viewer:.ico
 viewer:.ifc
@@ -63,20 +59,17 @@ viewer:.kmz
 viewer:.lwo
 viewer:.lws
 viewer:.lxo
-viewer:.ly
 viewer:.lz
 viewer:.lz4
 viewer:.lzma
 viewer:.m2ts
 viewer:.m4a
 viewer:.m4v
-viewer:.markdown
 viewer:.md2
 viewer:.md3
 viewer:.md5mesh
 viewer:.mdc
 viewer:.mdl
-viewer:.mdz
 viewer:.mesh
 viewer:.mkv
 viewer:.mov
@@ -94,7 +87,6 @@ viewer:.ogg
 viewer:.ogv
 viewer:.opus
 viewer:.ora
-viewer:.otf
 viewer:.ply
 viewer:.pmx
 viewer:.psb
@@ -118,7 +110,6 @@ viewer:.ter
 viewer:.tgz
 viewer:.tif
 viewer:.tiff
-viewer:.ttc
 viewer:.txz
 viewer:.tzst
 viewer:.vdi
