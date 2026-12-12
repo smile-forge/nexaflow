@@ -1,0 +1,134 @@
+{
+  "branch": "claude/ai-integration-a5593a",
+  "nodes": {
+    "json-ai-act-read-json": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "ReadJson_ReturnsTheWholeLoadedDocument"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/AgentPages/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "ReadJson_GivesTheModelTheWholeDocument"
+          }
+        ]
+      }
+    },
+    "json-ai-act-query-json-path": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "QueryJsonPath_ReadsAValueAtAnyDepth"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "QueryJsonPath_APathThatMatchesNothingIsAnAnswer_NotAnError"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/AgentPages/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "QueryJsonPath_GivesTheModelTheValueAtAPath_AndSaysWhenThereIsNone"
+          }
+        ]
+      }
+    },
+    "json-ai-act-format-json": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "FormatJson_ReindentsAndLeavesTheDocumentDirty"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/AgentPages/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "FormatJson_ReindentsTheDocument_AndLeavesItUnsaved"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/AgentPages/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "FormatJson_LeavesThePageAsTheFormatButtonDoes"
+          }
+        ]
+      }
+    },
+    "json-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "TheContextDescribesTheRootShape_NotJustTheFileName"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "TheContextSaysWhichViewIsUp_AndWhatIsSelected"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "UnsavedChangesAreDeclared_SoTheModelKnowsDiskAndScreenDisagree"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/AgentPages/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "TheModelIsToldWhatTheFileIs_AndWhereTheUserIs"
+          }
+        ]
+      }
+    },
+    "json-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "TheToolSurfaceIsExactlyWhatTheTreeSaysItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/AgentPages/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "SearchPage_GivesTheModelTheMatchesInTheFile_AndLeavesWhatTheUserSeesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/AgentPages/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "ShowSearchResults_NarrowsWhatTheUserSeesToTheMatchesTheModelKept"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 5,
+  "touched_nodes": [
+    "json-ai-act",
+    "json-ai-act-format-json",
+    "json-ai-act-query-json-path",
+    "json-ai-act-read-json",
+    "json-ai-context"
+  ]
+}

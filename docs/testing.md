@@ -217,6 +217,32 @@ names nothing. The UX suite's `left-to-unit-tests.txt` holds what a unit test al
 (`LiveProductTree`, which follows a worktree to its main checkout; `.product/` is gitignored, so CI says nothing of them).
 `JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name.
 
+### The agent suite
+
+The AI journeys cannot make a model's answers consistent, and most of what a page offers a model is the page's own code, so what a
+page tells a model and what its tools do is proved without one: `Nexaflow.Tests.Core`'s `AgentPages/` opens a page as the app does —
+through the feature manager from its registration, drawn by the view the catalog marks for it and shown in a headless window, which is
+when a page reads what it shows (`OpenedPage`, over the `PageSample` of `PageSamples`: a file of the shared sample corpus) — and asks
+the agent loop the app runs (`AIService`) to work on it, answered by a scripted model (`ScriptedLlmProvider`; `ModelPlays` writes the
+parts: call these tools, or decide each step from what the last call answered). A scripted model picks the tool it is about to call
+when asked which the step needs, so a call it makes is one it was offered. A test asserts, on the page, three things:
+
+- **context** — the request the loop builds holds what the page tells the model of itself, true to the sample and to what the user has
+  done to the page since;
+- **tools** — each tool a page offers (`AIService.PageToolsOf`: its own, and the search a searchable page gets) is called by the model
+  and does what it says, read from the page's state and from what the model is told the call answered;
+- **parity** — where a user can do the same by pressing a button, the tool leaves the page as the button — found by its
+  AutomationId in the page's own view — does.
+
+What each page must have proved is a set of keys made from the code (`AgentCoverageKeys`): `context:<PageKind>` and `open:<PageKind>`
+for each page the feature manager offers, `tool:<PageKind>/<tool>` for each tool an opened page offers, `open:viewlet:<Type>` for each
+viewlet surface, `tool:standing/<tool>` for each tool offered on every page, and `action:<Feature>/<AutomationId>` for each button a
+feature's views carry. A test names what it proves with `[AgentCovers("<key>")]`; what none proves yet is in `AgentPages/still-to-cover.txt`,
+and the buttons that no tool does for the model are in `AgentPages/actions-without-a-tool.txt` — `gap` (it should have one),
+`no-tool:` and why not, or `unreviewed`. Both are ratchets that only shrink (`AgentLedger`, held by `AgentCoverageTests`): a key no test
+covers and no list names fails, and so does a listed key a test now covers or that names nothing. A page the suites cannot open yet
+(`open:` still listed) shows no tools, so its tool keys appear the day it is added to `PageSamples`.
+
 ---
 
 ## Projects
