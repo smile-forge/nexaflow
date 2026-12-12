@@ -8,7 +8,7 @@ namespace Nexaflow.Tests.Features;
 
 /// <summary>
 /// Avalonia, for the features of this suite whose pages are drawn with it — the PDF reader paints its pages with Skia, through Avalonia's
-/// text surface — started once for the assembly (<see cref="ViewersConfigIsolation"/>) as an app starts it once: headless, but drawing
+/// text surface — started once for the assembly (<see cref="ViewersSuiteSetup"/>) as an app starts it once: headless, but drawing
 /// with Skia, so faces are read and pages painted as the app paints them.
 /// </summary>
 public static class AvaloniaPlatform

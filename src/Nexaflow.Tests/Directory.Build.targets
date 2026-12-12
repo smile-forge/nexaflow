@@ -1,0 +1,12 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Every test host sets itself apart from the user's own app as it loads: nothing a test does reaches their drafts or
+       configuration, and no suite has to remember to see to it. A test host is what references the MSTest runner; a class
+       library of shared support references MSTest.TestFramework and runs inside one. -->
+  <ItemGroup Condition="'@(PackageReference->AnyHaveMetadataValue('Identity', 'MSTest'))' == 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)TestHost\TestHostIsolation.cs" Link="TestHostIsolation.cs" />
+  </ItemGroup>
+
+</Project>
