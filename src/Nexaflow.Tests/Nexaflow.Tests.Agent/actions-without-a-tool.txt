@@ -550,20 +550,14 @@ action:Solver/Solver_SourceToggle  unreviewed
 action:Solver/Solver_TogglePalette  unreviewed
 action:Svg/Svg_Checkerboard  unreviewed
 action:Svg/Svg_ResetView  unreviewed
-action:SystemInfo/EnvVars_Add  unreviewed
 action:SystemInfo/EnvVars_AddEntry  unreviewed
-action:SystemInfo/EnvVars_Delete  unreviewed
 action:SystemInfo/EnvVars_EntryDown  unreviewed
 action:SystemInfo/EnvVars_EntryRemove  unreviewed
 action:SystemInfo/EnvVars_EntryUp  unreviewed
 action:SystemInfo/EnvVars_Refresh  unreviewed
-action:SystemInfo/EnvVars_Save  unreviewed
 action:SystemInfo/Services_Pause  unreviewed
 action:SystemInfo/Services_Refresh  unreviewed
-action:SystemInfo/Services_Restart  unreviewed
 action:SystemInfo/Services_Resume  unreviewed
-action:SystemInfo/Services_Start  unreviewed
-action:SystemInfo/Services_Stop  unreviewed
 action:SystemInfo/SysInfo_Refresh  unreviewed
 action:SystemInfo/SysInfo_SectionAction  unreviewed
 action:Tabular/Tabular_ApplyTemplate  unreviewed
@@ -630,8 +624,6 @@ action:UsbProbe.StorageTools/UsbStorage_OpenVolume  unreviewed
 action:UsbProbe.StorageTools/UsbStorage_Refresh  unreviewed
 action:UsbProbe/Usb_OpenDevice  unreviewed
 action:UsbProbe/Usb_Refresh  unreviewed
-action:UsbProbe/Usb_ReRead  unreviewed
-action:UsbProbe/Usb_Up  unreviewed
 action:UsbProbe/UsbDevice_CopyDebug  unreviewed
 action:UsbProbe/UsbDevice_ReRead  unreviewed
 action:UsbProbe/UsbDevice_SaveDebug  unreviewed
@@ -719,7 +711,6 @@ action:WindowsFileSystem/Viewlet_ViewletView  unreviewed
 action:WindowsRegistry/Registry_Export  unreviewed
 action:WindowsRegistry/Registry_Import  unreviewed
 action:WindowsRegistry/Registry_PromptCancel  unreviewed
-action:WindowsRegistry/Registry_PromptConfirm  unreviewed
 action:WindowsSearch/DeclineNewSearch  unreviewed
 action:WindowsSearch/DeclineScan  unreviewed
 action:WindowsSearch/OpenResult  unreviewed

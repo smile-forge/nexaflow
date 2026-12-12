@@ -3208,10 +3208,1084 @@
           }
         ]
       }
+    },
+    "processes-ai-context-list": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "GetContext_GatedUntilData_ThenSummarisesProcesses"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessContextReadinessTests.cs",
+            "class": "ProcessContextReadinessTests",
+            "method": "IsContextReady_BeforeBootstrapCompletes_False"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "TheModelIsToldHowManyRunAndWhatIsBusiest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "TheModelIsToldTheProcessesCouldNotBeRead"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "WhatThePageShowsLeavesTheMachine_OnlyIfThePersonSaysSo"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-list-processes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "ListProcesses_ListsNames"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "ListProcesses_SortsCutsAndFilters"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-get-top-consumers": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "TopConsumers_ByMemory_ReturnsBiggest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "GetTopConsumers_NamesTheHeaviestOfTheKindAsked"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-get-process-details": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "GetDetails_KnownProcess_IncludesFields"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "GetProcessDetails_GivesWhatTheContextDoesNot"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-get-process-modules": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "GetModules_KnownProcess_NamesModules"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "GetProcessModules_ListsThem_AndSaysWhenTheProcessHasGone"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-get-process-tree": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "GetTree_IndentsChildren"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "GetProcessTree_IndentsWhatAProcessStartedUnderIt"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-kill-process": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "ReadToolsAreReadOnly_MutationsRequireApproval"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "KillProcess_AsksFirst_AndEndsTheProcessNamed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "KillProcess_GivenAnIdThatHasGone_ActsOnNothingElse"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-set-process-priority": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Processes/ProcessToolsTests.cs",
+            "class": "ProcessToolsTests",
+            "method": "ReadToolsAreReadOnly_MutationsRequireApproval"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "SetProcessPriority_AsksFirst_SetsIt_AndRefusesWhatNamesNoClass"
+          }
+        ]
+      }
+    },
+    "processes-ai-context-detail": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "TheModelIsToldWhatTheProcessIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "TheModelIsToldWhenTheProcessHasGone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "TheModelIsToldWhenTheProcessCouldNotBeRead"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "SearchPage_LooksInTheListOnScreen_AndSaysWhenTheTabHasNone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "ShowSearchResults_NarrowsTheModulesToTheOnesChosen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "WhatThePageShowsLeavesTheMachine_OnlyIfThePersonSaysSo"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-context-dashboard": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoViewModelTests.cs",
+            "class": "SystemInfoViewModelTests",
+            "method": "IsContextReady_WhileGathering_False"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoViewModelTests.cs",
+            "class": "SystemInfoViewModelTests",
+            "method": "IsContextReady_AfterGatherFails_True"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemInfoAgentTests.cs",
+            "class": "SystemInfoAgentTests",
+            "method": "TheModelIsToldEveryCard"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemInfoAgentTests.cs",
+            "class": "SystemInfoAgentTests",
+            "method": "TheModelIsToldTheSummaryCouldNotBeRead"
+          }
+        ]
+      }
+    },
+    "sysinfo-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Search/SystemInfoSearchableTests.cs",
+            "class": "SystemInfoSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemInfoAgentTests.cs",
+            "class": "SystemInfoAgentTests",
+            "method": "SearchPage_FindsFactsByLabelOrValue_AndMarksNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemInfoAgentTests.cs",
+            "class": "SystemInfoAgentTests",
+            "method": "ShowSearchResults_MarksTheFactsChosen"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-context-services": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/ServicesViewModelTests.cs",
+            "class": "ServicesViewModelTests",
+            "method": "WhileGathering_IsNotReady"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/ServicesViewModelTests.cs",
+            "class": "ServicesViewModelTests",
+            "method": "AfterGather_IsReady"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "TheModelIsToldHowManyServicesThereAreAndHowTheyStand"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "TheModelIsToldTheServicesCouldNotBeRead"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "WhatThePageShowsLeavesTheMachine_OnlyIfThePersonSaysSo"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-get-services": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoAiToolsTests.cs",
+            "class": "SystemInfoAiToolsTests",
+            "method": "ReadTools_ThroughToolSurface_QueryLiveServicesAndEnv"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "GetServices_ListsThoseInTheStateAsked"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-find-service": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoAiToolsTests.cs",
+            "class": "SystemInfoAiToolsTests",
+            "method": "ReadTools_ThroughToolSurface_QueryLiveServicesAndEnv"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "FindService_MatchesPartOfEitherName"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-get-service": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoAiToolsTests.cs",
+            "class": "SystemInfoAiToolsTests",
+            "method": "ReadTools_ThroughToolSurface_QueryLiveServicesAndEnv"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "GetService_GivesWhatItIsFor"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-start-service": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "StartService_IsOneElevatedRun_AndThePageShowsItRunning"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "AServiceChange_DeclinedByThePerson_ElevatesNothing_AndADeclinedPromptIsSaid"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-stop-service": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "StopService_IsOneElevatedRun_AndAServiceThatIsNotThereElevatesNothing"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-restart-service": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "RestartService_IsOneElevatedRun"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-set-service-start-mode": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "SetServiceStartMode_SpellsTheModeAsTheBridgeTakesIt_AndRefusesAnyOther"
+          }
+        ]
+      }
+    },
+    "sysinfo-services-control": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/ServicesSurfaceTests.cs",
+            "class": "ServicesSurfaceTests",
+            "method": "EachControlButton_AsksTheBridgeForItsOwnOperation_OnThatService"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "TheStartButton_AsksForTheRunTheStartToolDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "TheStopButton_AsksForTheRunTheStopToolDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "TheRestartButton_AsksForTheRunTheRestartToolDoes"
+          }
+        ]
+      }
+    },
+    "sysinfo-services-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Search/ServicesSearchableTests.cs",
+            "class": "ServicesSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "SearchPage_FindsByEitherName_AndNarrowsNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "ShowSearchResults_NarrowsTheListToTheOnesChosen"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-context-envvars": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoAiToolsTests.cs",
+            "class": "SystemInfoAiToolsTests",
+            "method": "ReadTools_ThroughToolSurface_QueryLiveServicesAndEnv"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "TheModelIsToldHowManyVariablesThereAreAndWhereThePathIsSet"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "TheModelIsToldTheVariablesCouldNotBeRead"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "WhatThePageShowsLeavesTheMachine_OnlyIfThePersonSaysSo"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-get-environment-variables": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoAiToolsTests.cs",
+            "class": "SystemInfoAiToolsTests",
+            "method": "ReadTools_ThroughToolSurface_QueryLiveServicesAndEnv"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "GetEnvironmentVariables_ListsTheScopeAsked_OrBoth"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-get-environment-variable": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/SystemInfoAiToolsTests.cs",
+            "class": "SystemInfoAiToolsTests",
+            "method": "ReadTools_ThroughToolSurface_QueryLiveServicesAndEnv"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "GetEnvironmentVariable_GivesAListValueEntryByEntry"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-set-environment-variable": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "SetEnvironmentVariable_AsksFirst_AndWritesTheUsersOwnWithNoElevation"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "SetEnvironmentVariable_ForTheMachine_IsAnElevatedRun_AndAnUnknownScopeWritesNowhere"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-delete-environment-variable": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "DeleteEnvironmentVariable_AsksFirst_AndDeletesFromTheScopeNamed"
+          }
+        ]
+      }
+    },
+    "sysinfo-envvars-save": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/EnvVarsSurfaceTests.cs",
+            "class": "EnvVarsSurfaceTests",
+            "method": "Save_AMachineVariable_GoesThroughTheElevationBridge"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "TheSaveButton_WritesWhatTheSetToolWrites"
+          }
+        ]
+      }
+    },
+    "sysinfo-envvars-delete": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/EnvVarsSurfaceTests.cs",
+            "class": "EnvVarsSurfaceTests",
+            "method": "Delete_AsksFirst_AndDeclineRemovesNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "TheDeleteButton_DeletesWhatTheDeleteToolDeletes"
+          }
+        ]
+      }
+    },
+    "sysinfo-envvars-add": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/EnvVarsSurfaceTests.cs",
+            "class": "EnvVarsSurfaceTests",
+            "method": "Add_CreatesTheVariableInTheScopeOnScreen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "TheAddButton_MakesAnEmptyVariable_AsTheSetToolDoes"
+          }
+        ]
+      }
+    },
+    "sysinfo-envvars-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Search/EnvVarsSearchableTests.cs",
+            "class": "EnvVarsSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "SearchPage_FindsByNameOrValue_AndNarrowsNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "ShowSearchResults_NarrowsTheListToTheOnesChosen"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsApps/WindowsAppsViewModelTests.cs",
+            "class": "WindowsAppsViewModelTests",
+            "method": "AiTools_ListAndDetails_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "TheModelIsToldWhatIsInstalled_AndWhatIsSelected"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "TheModelIsToldTheScanFailed_NotThatNothingIsInstalled"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-get-application-details": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsApps/WindowsAppsViewModelTests.cs",
+            "class": "WindowsAppsViewModelTests",
+            "method": "AiTools_ListAndDetails_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "GetApplicationDetails_FindsByPartOfAName"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-list-installed-applications": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsApps/WindowsAppsViewModelTests.cs",
+            "class": "WindowsAppsViewModelTests",
+            "method": "AiTools_ListAndDetails_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "ListInstalledApplications_NamesEveryOne_WhateverIsSelected"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsApps/WindowsAppsViewModelTests.cs",
+            "class": "WindowsAppsViewModelTests",
+            "method": "AiTools_ListAndDetails_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "SearchPage_FindsByName_AndNarrowsNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "ShowSearchResults_NarrowsTheListToTheOnesChosen"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistryViewModelTests.cs",
+            "class": "RegistryViewModelTests",
+            "method": "AiTools_ReadSubkeysAndValues_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "TheModelIsToldWhereThePageIsAndWhatTheKeyHolds"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-list-subkeys": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistryViewModelTests.cs",
+            "class": "RegistryViewModelTests",
+            "method": "AiTools_ReadSubkeysAndValues_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ListSubkeys_NamesThoseBelow_AndSaysWhenThereIsNoSuchKey"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-get-values": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistryViewModelTests.cs",
+            "class": "RegistryViewModelTests",
+            "method": "AiTools_ReadSubkeysAndValues_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "GetValues_ReadsTheKey_AndMovesThePageToTheOneAsked"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-set-value": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "SetValue_AsksFirst_AndChangesOnlyAValueThatIsThere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ThePromptsOk_WritesWhatTheSetToolWrites"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-insert-value": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "InsertValue_AsksFirst_AndWritesOverNothing"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistryViewModelTests.cs",
+            "class": "RegistryViewModelTests",
+            "method": "AiTools_ReadSubkeysAndValues_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "SearchPage_FindsKeysByWhatTheirValuesHold_AndStaysWhereItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ShowSearchResults_GoesToTheKeyChosen"
+          }
+        ]
+      }
+    },
+    "network-ai": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Network/NetworkPageContextTests.cs",
+            "class": "NetworkPageContextTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "TheModelIsToldNothingHasBeenFoundYet"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "TheModelIsToldEachDeviceListed_AndTheOneOpenInThePanel"
+          }
+        ]
+      }
+    },
+    "usbprobe-ai": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/UsbProbe/UsbProbeViewModelTests.cs",
+            "class": "UsbProbeViewModelTests",
+            "method": "TheAgent_SeesAndWalksTheSameTree"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheModelIsToldThePlaceThePageIsAt_AndWhatItHolds"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheModelIsToldTheTreeCouldNotBeRead"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "UsbList_NamesWhatIsInside_AndRefusesAPlaceThereIsNone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "UsbDescribe_GivesEveryFieldOfADescriptorAndItsBytes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "UsbFind_FindsADeviceByItsIds"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "UsbOpen_MovesThePage"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "UsbReread_AsksTheOneDeviceAgain"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheReReadButton_AsksTheDeviceTheToolDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheUpButton_GoesWhereOpeningTheHolderDoes"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-ai": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/UsbProbe/UsbDeviceViewModelTests.cs",
+            "class": "UsbDeviceViewModelTests",
+            "method": "TheAgent_RunsReadsFreely_AndWritesOnlyWithApproval"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheModelIsToldTheDevice_AndWhatItsLiveToolsCanDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheModelIsToldThereIsNoDeviceThere_OrThatTheTreeCouldNotBeRead"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-tools": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/UsbProbe/UsbDeviceViewModelTests.cs",
+            "class": "UsbDeviceViewModelTests",
+            "method": "ATool_RunsOnlyWhileItCanBeSeen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/UsbProbe/UsbJourneyTests.cs",
+            "class": "UsbJourneyTests",
+            "method": "Usb_WalksThePage_AndEveryKindOfDevicePluggedIn"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/UsbProbe/UsbProbeViewTests.cs",
+            "class": "UsbProbeViewTests",
+            "method": "TheDevicePage_DrawsEachToolWithItsOwnView_AndSaysWhatNoToolCovers"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "UsbDeviceTools_ListsEachToolAndItsOperations"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "UsbToolRun_ReadsAtOnce_AndWritesOnlyWithApproval"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "UsbToolRun_RunsNothingOnADeviceThatHasGone"
+          }
+        ]
+      }
+    },
+    "processes-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Search/ProcessesSearchableTests.cs",
+            "class": "ProcessesSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "SearchPage_FindsByNameAndCompany_AndLeavesTheListAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "ShowSearchResults_NarrowsTheListToTheOnesChosen"
+          }
+        ]
+      }
+    },
+    "processes-detail-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Search/ProcessDetailSearchableTests.cs",
+            "class": "ProcessDetailSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "SearchPage_LooksInTheListOnScreen_AndSaysWhenTheTabHasNone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "ShowSearchResults_NarrowsTheModulesToTheOnesChosen"
+          }
+        ]
+      }
+    },
+    "win-registry-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Search/RegistrySearchableTests.cs",
+            "class": "RegistrySearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistrySearchHitsTests.cs",
+            "class": "RegistrySearchHitsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "SearchPage_FindsKeysByWhatTheirValuesHold_AndStaysWhereItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ShowSearchResults_GoesToTheKeyChosen"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 151,
+  "changed_sets": 198,
   "touched_nodes": [
     "audio-ai-act-control-playback",
     "audio-ai-act-listen",
@@ -3286,10 +4360,22 @@
     "model3d-ai-act-set-render-mode",
     "model3d-ai-act-zoom-model",
     "model3d-ai-context",
+    "network-ai",
     "notebook-ai-act",
     "notebook-ai-act-read-cell",
     "notebook-ai-act-read-notebook",
     "notebook-ai-context",
+    "processes-ai-act-get-process-details",
+    "processes-ai-act-get-process-modules",
+    "processes-ai-act-get-process-tree",
+    "processes-ai-act-get-top-consumers",
+    "processes-ai-act-kill-process",
+    "processes-ai-act-list-processes",
+    "processes-ai-act-set-process-priority",
+    "processes-ai-context-detail",
+    "processes-ai-context-list",
+    "processes-detail-search",
+    "processes-search",
     "product-ai-act-focus-node",
     "product-ai-act-graph-code",
     "product-ai-act-graph-context",
@@ -3331,6 +4417,27 @@
     "svg-ai-act-get-svg-info",
     "svg-ai-act-render-svg-image",
     "svg-ai-context",
+    "sysinfo-ai-act-delete-environment-variable",
+    "sysinfo-ai-act-find-service",
+    "sysinfo-ai-act-get-environment-variable",
+    "sysinfo-ai-act-get-environment-variables",
+    "sysinfo-ai-act-get-service",
+    "sysinfo-ai-act-get-services",
+    "sysinfo-ai-act-restart-service",
+    "sysinfo-ai-act-set-environment-variable",
+    "sysinfo-ai-act-set-service-start-mode",
+    "sysinfo-ai-act-start-service",
+    "sysinfo-ai-act-stop-service",
+    "sysinfo-ai-context-dashboard",
+    "sysinfo-ai-context-envvars",
+    "sysinfo-ai-context-services",
+    "sysinfo-envvars-add",
+    "sysinfo-envvars-delete",
+    "sysinfo-envvars-save",
+    "sysinfo-envvars-search",
+    "sysinfo-search",
+    "sysinfo-services-control",
+    "sysinfo-services-search",
     "tabular-ai-act",
     "tabular-ai-act-open-filter",
     "tabular-ai-act-read-rows",
@@ -3346,6 +4453,9 @@
     "text-viewer-ai-act-replace-in-range",
     "text-viewer-ai-act-save-file",
     "text-viewer-ai-context",
+    "usbprobe-ai",
+    "usbprobe-device-ai",
+    "usbprobe-device-tools",
     "video-ai-act-get-media-info",
     "video-ai-act-seek",
     "video-ai-act-video-capture-frame",
@@ -3357,6 +4467,17 @@
     "web-viewer-ai-act-capture-web-page",
     "web-viewer-ai-act-scroll-web-page",
     "web-viewer-ai-context",
+    "win-registry-ai-act",
+    "win-registry-ai-act-registry-get-values",
+    "win-registry-ai-act-registry-insert-value",
+    "win-registry-ai-act-registry-list-subkeys",
+    "win-registry-ai-act-registry-set-value",
+    "win-registry-ai-context",
+    "win-registry-search",
+    "windowsapps-ai-act",
+    "windowsapps-ai-act-get-application-details",
+    "windowsapps-ai-act-list-installed-applications",
+    "windowsapps-ai-context",
     "writing-ai-act",
     "writing-ai-context",
     "writing-ai-copy-visible-text",

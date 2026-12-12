@@ -18,7 +18,8 @@ public sealed partial class UsbProbeViewModel
     public string GetContext()
     {
         var sb = new StringBuilder();
-        if (Current is not { } current) return "USB page: reading the device tree.";
+        if (Current is not { } current)
+            return IsContextReady ? $"USB page: the device tree could not be read. {Status}" : "USB page: reading the device tree.";
 
         sb.AppendLine($"USB page at '{UsbAgentText.PathOf(current)}' — {current.Name}: {current.Summary}");
         sb.AppendLine($"Listing ({Rows.Count}):");

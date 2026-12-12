@@ -55,7 +55,14 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
     [ObservableProperty] private bool _handlesLoaded;
     [ObservableProperty] private bool _handlesLoading;
     [ObservableProperty] private string? _handlesError;
-    [ObservableProperty] private bool _isGone;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))]
+    private bool _isGone;
+
+    /// <summary>The process has not been read once: reading it failed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))]
+    private bool _detailUnreadable;
     [ObservableProperty] private bool _autoRefreshEnabled = true;
     [ObservableProperty] private string? _selectedPriority;
     [ObservableProperty] private IReadOnlyList<double> _cpuHistory = [];
@@ -125,6 +132,7 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
         _pid = pid;
         Title = Str.Format("Processes.Detail.TitleFormat", pid);
         IsGone = false;
+        DetailUnreadable = false;
         _cpu.Clear();
         _threads.Clear();
         _modules.Clear();
@@ -149,7 +157,11 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
             var detail = await Task.Run(() => _source.ReadDetail(pid));
             if (pid == _pid) ApplyDetail(detail);
         }
-        catch { /* keep the tab alive */ }
+        catch
+        {
+            // The tab stays alive, and one never read says so rather than gathering for ever.
+            if (pid == _pid && !HasData) DetailUnreadable = true;
+        }
         finally { _refreshing = false; }
     }
 
@@ -163,6 +175,7 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
         }
 
         Detail = d;
+        DetailUnreadable = false;
         Title  = $"{d.Name} ({d.Pid})";
         ThreadsDenied = d.ThreadsDenied;
         ModulesDenied = d.ModulesDenied;
@@ -273,10 +286,11 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
     public string GetContext()
     {
         if (IsGone) return $"Process {_pid} has exited.";
-        return Detail is { } d ? ProcessWords.DetailContext(d) : $"Process {_pid}: still gathering…";
+        if (Detail is { } d) return ProcessWords.DetailContext(d);
+        return DetailUnreadable ? $"Process {_pid} could not be read." : $"Process {_pid}: still gathering…";
     }
 
-    public bool IsContextReady => HasData || IsGone;
+    public bool IsContextReady => HasData || IsGone || DetailUnreadable;
 
     public ContextSecurityRisk GetContextSecurityRisk() => ContextSecurityRisk.High;
 

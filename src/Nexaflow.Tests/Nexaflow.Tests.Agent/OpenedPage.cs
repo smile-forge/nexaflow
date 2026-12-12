@@ -57,7 +57,8 @@ internal sealed class OpenedPage : IDisposable
         var runtime  = TestRuntimes.Unstarted();
         var features = runtime.FeatureManager;
         var page     = features.CreateTab(sample.PageKind, runtime, new Dictionary<string, string>(sample.Params))
-                       ?? throw new AssertFailedException($"The feature manager has no page '{sample.PageKind}' for a runtime.");
+               ?? throw new AssertFailedException($"The feature manager has no page '{sample.PageKind}' for a runtime.");
+                       if (sample.OnDoubles is { } doubled) page.ViewModelFactory = () => doubled(runtime);
 
         var views = new PageViews(new ViewRegistry(features.Catalog.ViewTypeFor),
                                   (shown, error) => throw new AssertFailedException($"The page '{shown.PageKind}' could not be shown: {error}"),
@@ -114,9 +115,17 @@ internal sealed class OpenedPage : IDisposable
             /// Presses the button of its view that carries <paramref name="automationId"/> as a user does, through its automation peer — which
             /// is how a click reaches the control whether it is bound to a command or handled by the view — and lets the page settle.
             /// </summary>
-            public void Press(string automationId)
+            public void Press(string automationId) => Press(Named<Button>(automationId), automationId);
+
+            /// <summary>Presses the button <paramref name="automationId"/> names on the row showing <paramref name="row"/>: where a list has
+            /// one for each of what it lists, the one a user reaches is the one drawn on that row.</summary>
+            public void PressOnRow(string automationId, Func<object?, bool> row) =>
+                Press(View.GetVisualDescendants().OfType<Button>().Single(button =>
+                          AutomationProperties.GetAutomationId(button) == automationId && button.IsEffectivelyVisible && row(button.DataContext)),
+                      automationId);
+
+            private void Press(Button button, string automationId)
             {
-                var button = Named<Button>(automationId);
                 Assert.IsTrue(button.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot press it");
                 var invoke = ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IInvokeProvider>();
                 Assert.IsNotNull(invoke, $"{automationId} cannot be invoked");
@@ -137,7 +146,9 @@ internal sealed class OpenedPage : IDisposable
     {
         model.SupportsImages = seesPictures;
         model.SupportsAudio  = hearsSound;
-        approver ??= new RecordingApprover();
+        // The person asked says yes unless a test says otherwise — to a tool that asks, and to a high-risk page's contents leaving
+        // the machine, which the loop asks before it sends anything.
+        approver ??= new RecordingApprover { ContextReleaseResult = true };
         var service  = AgentServices.Configured(Runtime.AiService, model);
         var response = await service.RunAgentAsync(ViewModel, instruction, includeContext: true, approver);
         Settle();

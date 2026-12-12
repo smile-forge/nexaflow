@@ -1,6 +1,20 @@
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Processes.Services;
+using Nexaflow.Features.Processes.ViewModels;
+using Nexaflow.Features.SystemInfo.Services;
+using Nexaflow.Features.SystemInfo.ViewModels;
+using Nexaflow.Features.UsbProbe;
+using Nexaflow.Features.UsbProbe.ViewModels;
+using Nexaflow.Features.WindowsApps.Services;
+using Nexaflow.Features.WindowsApps.ViewModels;
+using Nexaflow.IO.Usb.Inventory;
+using Nexaflow.IO.Usb.Naming;
+using Nexaflow.IO.Usb.Tools;
 
+using Nexaflow.Tests.Features.UsbProbe;
 using Nexaflow.Tests.Fixtures;
+
+using NSubstitute;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -9,7 +23,12 @@ namespace Nexaflow.Tests.Agent;
 /// for a viewer. A page reads what it shows on being shown, and says when it has (<see cref="IPageViewModel.IsContextReady"/>): the
 /// agent is asked about what it has read.
 /// </summary>
-internal sealed record PageSample(string PageKind, IReadOnlyDictionary<string, string> Params);
+internal sealed record PageSample(string PageKind, IReadOnlyDictionary<string, string> Params)
+{
+    /// <summary>For a page that reads or changes the machine: its view-model built on doubles, so what the machine holds is what a
+    /// test says and nothing is done to it. Null for a page opened exactly as the app opens it.</summary>
+    public Func<WorkspaceRuntime, IPageViewModel>? OnDoubles { get; init; }
+}
 
 /// <summary>
 /// Every page the agent suites can open. A page kind that is not here has no tools to name yet: its <c>open:</c> key is on the
@@ -118,6 +137,84 @@ internal static class PageSamples
     /// <summary>The Solver, which opens on no file.</summary>
     public static PageSample Solver() => new("Solver", new Dictionary<string, string>());
 
+    /// <summary>The process list over made-up processes.</summary>
+    public static PageSample Processes(IProcessSource? source = null, DoubledShell? shell = null) => new("Processes", None())
+    {
+        OnDoubles = runtime => new ProcessesViewModel(Doubled(shell, runtime), source ?? SampleProcesses.Running()),
+    };
+
+    /// <summary>One process's details, over made-up processes.</summary>
+    public static PageSample ProcessDetail(IProcessSource? source = null, DoubledShell? shell = null) => new(
+        "ProcessDetail",
+        new Dictionary<string, string> { ["pid"] = SampleProcesses.Worker.ToString() })
+    {
+        OnDoubles = runtime => new ProcessDetailViewModel(Doubled(shell, runtime), SampleProcesses.Worker, source ?? SampleProcesses.Running()),
+    };
+
+    /// <summary>The device summary of a made-up device, with no model of its own to describe.</summary>
+    public static PageSample SystemInfo(ISystemInfoCollector? collector = null) => new("SystemInfo", None())
+    {
+        OnDoubles = runtime => new SystemInfoViewModel(Doubled(null, runtime), Substitute.For<IAIService>(), collector ?? new FakeDeviceSummary()),
+    };
+
+    /// <summary>The services page over two made-up services.</summary>
+    public static PageSample SystemServices(IServicesCollector? services = null, DoubledShell? shell = null) => new("SystemServices", None())
+    {
+        OnDoubles = runtime => new ServicesViewModel(Doubled(shell, runtime), services ?? new FakeServices()),
+    };
+
+    /// <summary>The environment variables of a made-up machine.</summary>
+    public static PageSample SystemEnvVars(FakeEnvVars? variables = null, DoubledShell? shell = null)
+    {
+        var held = variables ?? new FakeEnvVars();
+        return new("SystemEnvVars", None()) { OnDoubles = runtime => new EnvironmentVariablesViewModel(Doubled(shell, runtime), held, held) };
+    }
+
+    /// <summary>The installed-apps page over two made-up programs.</summary>
+    public static PageSample WindowsApps(FakeApps? apps = null, DoubledShell? shell = null) => new("WindowsApps", None())
+    {
+        OnDoubles = runtime => new WindowsAppsViewModel(Doubled(shell, runtime), new InstalledAppsService([apps ?? new FakeApps()], new FakeBackgroundPolicy())),
+    };
+
+    /// <summary>The registry page as the app opens it, at the top of the user's hive or rooted at a key under it: only read,
+    /// unless a test writes under a key of its own.</summary>
+    public static PageSample Registry(string? key = null) => new(
+        "WindowsRegistry",
+        key is null ? new Dictionary<string, string> { ["hive"] = "HKCU" } : new Dictionary<string, string> { ["hive"] = "HKCU", ["path"] = key });
+
+    /// <summary>The network page as the app opens it: it sends nothing until Discover is pressed, which no test does.</summary>
+    public static PageSample Network() => new("Network", None());
+
+    /// <summary>The USB page over a made-up bus: nothing of this computer's is read.</summary>
+    public static PageSample UsbProbe(IUsbDeviceInventory? inventory = null, DoubledShell? shell = null, string location = "1-2") => new("UsbProbe", None())
+    {
+        OnDoubles = runtime => new UsbProbeViewModel(inventory ?? SampleUsb(), NoUsbNames(), new UsbProbeConfig { CheckDeviceNamesMonthly = false },
+                                                     [], Doubled(shell, runtime), location),
+    };
+
+    /// <summary>The page of the made-up bus's monitor, with a live tool of the test's.</summary>
+    public static PageSample UsbDevice(IUsbToolProvider? provider = null, IUsbDeviceInventory? inventory = null, DoubledShell? shell = null,
+                                       string target = "1-2.4") => new("UsbDevice", new Dictionary<string, string> { ["device"] = target })
+    {
+        OnDoubles = runtime => new UsbDeviceViewModel(inventory ?? SampleUsb(), NoUsbNames(),
+                                                      [new FakeHandle<IUsbToolProvider>(provider ?? SampleTools(), "sample")],
+                                                      Doubled(shell, runtime), new FakeBroker(), target),
+    };
+
+    /// <summary>The sample monitor's first function, which the sample tool works on.</summary>
+    public static string MonitorFunction { get; } = UsbProbeSamples.LgId.Replace("9A39", "9A39&MI_00");
+
+    public static FakeProvider SampleTools(FakeTool? tool = null) => new("sample", (device, _) =>
+        device.InstanceId == UsbProbeSamples.LgId ? [tool ?? new FakeTool("sample", MonitorFunction)] : []);
+
+    private static FakeUsbInventory SampleUsb() => new(UsbProbeSamples.Machine());
+
+    private static UsbIdsStore NoUsbNames() => new(TestTemp.CreateSubdirectory("agent-usb-").FullName, () => null);
+
+    private static Dictionary<string, string> None() => [];
+
+    private static IShellServices Doubled(DoubledShell? shell, WorkspaceRuntime runtime) => (shell ?? new DoubledShell()).Over(runtime.ShellServices);
+
     /// <summary>A page opened on one file, named by its <c>path</c>.</summary>
     private static PageSample OverFile(string kind, string set, string file) =>
         new(kind, new Dictionary<string, string> { ["path"] = TestSampleData.Path(set, file) });
@@ -138,7 +235,9 @@ internal static class PageSamples
         Json(), Pdf(), Dicom(), Images(), Scratchpad(), FileSystem(),
         Text(), Code(), Hex(), Html(), Svg(), Tabular(), Notebook(), Email(), Font(), Hdf5(),
         Audio(), Video(), Model3D(), Executable(), Compressed(), VirtualDisk(),
-        Artist(), Writing(), RichText(), GraphViewer(), Solver(),
+    Artist(), Writing(), RichText(), GraphViewer(), Solver(),
+        Processes(), ProcessDetail(), SystemInfo(), SystemServices(), SystemEnvVars(),
+        WindowsApps(), Registry(), Network(), UsbDevice(), UsbProbe(),
     ];
 
     private static IReadOnlyList<PageSample>? _all;

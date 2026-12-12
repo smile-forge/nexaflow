@@ -50,7 +50,7 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
     UsbDescriptorMapCache _maps;
     UsbBrowser _browser;
     int _offerGeneration;
-    bool _started, _pageShown, _disposed;
+    bool _started, _pageShown, _disposed, _readFailed, _offering;
 
     public UsbDeviceViewModel(IUsbDeviceInventory inventory, UsbIdsStore names,
         IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>> providers, IShellServices shell, IUsbDeviceBroker broker, string target)
@@ -87,7 +87,8 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
     public IconRef Icon => Location is { } l ? UsbIcons.Of(l) : IconRef.Fluent("usb_plug");
     public string Subtitle => Location?.Summary ?? "";
 
-    public bool IsContextReady => _started && !IsBusy;
+    /// <summary>Read, and the live tools offered: what the model is told names them.</summary>
+    public bool IsContextReady => _started && !IsBusy && !_offering;
 
     // ── Overview ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -139,6 +140,7 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
+            _readFailed = true;
             Status = Str.Format("UsbProbe.Device.Status.Failed", e.Message);
         }
         finally
@@ -287,13 +289,29 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
     async Task OfferAsync(UsbDeviceNode device)
     {
         int generation = ++_offerGeneration;
-        var offered = await Task.Run(() => Collect(device));
-        if (_disposed || generation != _offerGeneration || !IsPresent)
+        SetOffering(true);
+        try
         {
-            foreach (var (_, tool) in offered) tool.Dispose();
-            return;
+            var offered = await Task.Run(() => Collect(device));
+            if (_disposed || generation != _offerGeneration || !IsPresent)
+            {
+                foreach (var (_, tool) in offered) tool.Dispose();
+                return;
+            }
+            Reconcile(device, offered);
         }
-        Reconcile(device, offered);
+        finally
+        {
+            // A newer offer keeps the page unready until it is in: only the latest says so.
+            if (generation == _offerGeneration) SetOffering(false);
+        }
+    }
+
+    void SetOffering(bool offering)
+    {
+        if (_offering == offering) return;
+        _offering = offering;
+        OnPropertyChanged(nameof(IsContextReady));
     }
 
     /// <summary>Every provider's tools for the device; a provider that throws is logged and skipped.</summary>

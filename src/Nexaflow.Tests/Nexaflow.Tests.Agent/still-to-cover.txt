@@ -7,9 +7,6 @@ context:Console
 context:Conversation
 context:Help
 context:Logs
-context:Network
-context:ProcessDetail
-context:Processes
 context:ProductIntegrity
 context:ProductManager
 context:ProductSearch
@@ -17,13 +14,6 @@ context:ProjectDetail
 context:Projects
 context:Search
 context:Serial
-context:SystemEnvVars
-context:SystemInfo
-context:SystemServices
-context:UsbDevice
-context:UsbProbe
-context:WindowsApps
-context:WindowsRegistry
 context:WslShell
 
 open:AIChat
@@ -31,9 +21,6 @@ open:Console
 open:Conversation
 open:Help
 open:Logs
-open:Network
-open:ProcessDetail
-open:Processes
 open:ProductIntegrity
 open:ProductManager
 open:ProductSearch
@@ -41,16 +28,9 @@ open:ProjectDetail
 open:Projects
 open:Search
 open:Serial
-open:SystemEnvVars
-open:SystemInfo
-open:SystemServices
-open:UsbDevice
-open:UsbProbe
 open:viewlet:DotnetViewletViewModel
 open:viewlet:GitViewletViewModel
 open:viewlet:ProductViewletViewModel
-open:WindowsApps
-open:WindowsRegistry
 open:WslShell
 
 tool:standing/get_markdown_syntax

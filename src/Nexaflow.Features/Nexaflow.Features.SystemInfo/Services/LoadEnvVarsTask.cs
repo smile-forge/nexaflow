@@ -5,7 +5,7 @@ using Nexaflow.Localization;
 namespace Nexaflow.Features.SystemInfo.Services;
 
 /// <summary>Reads all three environment scopes off the UI thread via the shell's activity queue.</summary>
-public sealed class LoadEnvVarsTask(EnvVarsCollector collector) : IBackgroundTask
+public sealed class LoadEnvVarsTask(IEnvVarsCollector collector) : IBackgroundTask
 {
     public string Description => Str.Get("SystemInfo.Task.GatheringEnvVars");
 
