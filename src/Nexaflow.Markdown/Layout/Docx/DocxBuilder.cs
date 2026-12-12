@@ -24,7 +24,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     : ContentBuilder(reading, state, style, isReadOnly, medium, host)
 {
     /// <summary>The room round every page, in device-independent pixels: twice it between two pages.</summary>
-    public const double Margin = 8;
+    private const double Margin = 8;
 
     private static readonly LayoutColor Paper = LayoutColor.Of(255, 255, 255);
 
