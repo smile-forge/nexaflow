@@ -83,6 +83,11 @@ internal static class DocxInlines
                 case DocxElement { Ignored: true }:
                     continue;
 
+                // A choice the markup offers: what the branch taken holds, as if written here.
+                case DocxElement { Space: DocxSpaces.Mc }:
+                    Gather(child, context, items);
+                    continue;
+
                 case DocxElement { Space: DocxSpaces.W } element:
                     switch (element.Local)
                     {
@@ -138,9 +143,24 @@ internal static class DocxInlines
                 context = context with { Link = "#" + bookmark };
         }
 
-        foreach (var child in run.Children)
+        RunContent(run, look, context, items);
+    }
+
+    /// <summary>
+    /// What <paramref name="holder"/> — a run, or a choice the markup offers in it — sets on a line, in the order written: of a choice
+    /// (<c>mc:AlternateContent</c>), what the branch taken holds.
+    /// </summary>
+    private static void RunContent(ContentPart holder, DocxRunLook look, Context context, List<DocxInline> items)
+    {
+        foreach (var child in holder.Children)
         {
             if (child.Node is not DocxElement { Ignored: false } element) continue;
+
+            if (element.Space == DocxSpaces.Mc)
+            {
+                RunContent(child, look, context, items);
+                continue;
+            }
 
             DocxInline? made = element.Space != DocxSpaces.W ? context.Objects.Inline(child, element, look, context.Part) : element.Local switch
             {
