@@ -39,7 +39,8 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 /// <para>
 /// Opt-in: set <c>NEXAFLOW_MARKDOWN_BENCH</c> to a folder and each run writes one <c>markdown-bench-*.json</c> there.
 /// <c>tools/bench/Run-MarkdownBench.ps1</c> builds Release, labels the run with the commit and runs it. A timing is a
-/// comparison, not an absolute: runs are only compared on one machine, in one configuration.
+/// comparison, not an absolute: runs are only compared on one machine, in one configuration. Every sample is timed from a
+/// collected heap, so it pays for the collections its own work makes and none another sample's left due.
 /// </para>
 /// <para>
 /// Per document it times <b>open</b> — a document laid for the first time — and <b>edit</b>, the same document laid again
@@ -359,7 +360,8 @@ public partial class MarkdownLayoutBench
 
     /// <summary>
     /// The medians of <see cref="Runs"/> openings, after one to warm up: how long the page took to show, and how much that
-    /// allocated — the reading of the rest behind it waited for between runs, untimed, so no run is slowed by the last.
+    /// allocated — the reading of the rest behind it waited for between runs, untimed, and each run from a collected heap
+    /// (<see cref="FromACollectedHeap"/>), so no run is slowed by the last.
     /// </summary>
     private static (double Ms, double Kb) Opening(string text, string? language, LayoutStyle style, ContentInputs inputs)
     {
@@ -370,6 +372,7 @@ public partial class MarkdownLayoutBench
 
         for (var at = 0; at < Runs; at++)
         {
+        FromACollectedHeap();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             var clock = Stopwatch.StartNew();
 
@@ -503,7 +506,7 @@ public partial class MarkdownLayoutBench
 
     /// <summary>
     /// The medians of <see cref="Runs"/> runs of <paramref name="timed"/>, each on something <paramref name="make"/> made afresh,
-    /// untimed: how long it said it took, and how much it allocated.
+    /// untimed, and from a collected heap (<see cref="FromACollectedHeap"/>): how long it said it took, and how much it allocated.
     /// </summary>
     private static (double Ms, double Kb) Timed<T>(Func<T> make, Func<T, double> timed)
     {
@@ -514,6 +517,7 @@ public partial class MarkdownLayoutBench
         for (var at = 0; at < Runs; at++)
         {
             var made = make();
+            FromACollectedHeap();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
 
             times[at] = timed(made);
@@ -529,8 +533,9 @@ public partial class MarkdownLayoutBench
     private static double Median(Action run) => Cost(run).Ms;
 
     /// <summary>
-    /// The medians of <see cref="Runs"/> runs, after one to warm up: how long each took, and how much it allocated — which is
-    /// what the collector is left to clear up after every keystroke, whatever it cost at the time.
+    /// The medians of <see cref="Runs"/> runs, after one to warm up, each from a collected heap (<see cref="FromACollectedHeap"/>): how
+    /// long each took, and how much it allocated — which is what the collector is left to clear up after every keystroke, whatever it
+    /// cost at the time.
     /// </summary>
     private static (double Ms, double Kb) Cost(Action run)
     {
@@ -540,6 +545,7 @@ public partial class MarkdownLayoutBench
 
         for (var at = 0; at < Runs; at++)
         {
+        FromACollectedHeap();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             var clock = Stopwatch.StartNew();
 
@@ -552,6 +558,19 @@ public partial class MarkdownLayoutBench
         Array.Sort(times);
         Array.Sort(bytes);
         return (times[Runs / 2], bytes[Runs / 2]);
+    }
+
+    /// <summary>
+    /// Collects everything there is to collect, finalizers waited for, before a sample is timed — so a sample pays for the collections its
+    /// own work makes and none that work before it left due. A collection falls where the heap's budget runs out, so without this a few
+    /// bytes more or less anywhere — in the code measured or in the bench — move one into or out of a timed step, and runs differ by where
+    /// collections fell rather than by what the code does.
+    /// </summary>
+    private static void FromACollectedHeap()
+    {
+    GC.Collect();
+    GC.WaitForPendingFinalizers();
+    GC.Collect();
     }
 
     /// <summary>How much more the heap holds, collected, while what <paramref name="make"/> made is still held — in KB.</summary>
