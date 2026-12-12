@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -87,7 +89,32 @@ internal sealed class OpenedPage : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>The control of its view that carries <paramref name="automationId"/>: what a user reaches by that name.</summary>
+    /// <summary>Lets the page lay out until <paramref name="done"/> holds — what a gesture sets going on the view comes due over turns of the dispatcher.</summary>
+        public async Task SettleUntilAsync(Func<bool> done, string because)
+        {
+            for (var turn = 0; turn < 100 && !done(); turn++)
+            {
+                await Task.Delay(25);
+                Settle();
+            }
+            Assert.IsTrue(done(), because);
+        }
+
+        /// <summary>
+            /// Presses the button of its view that carries <paramref name="automationId"/> as a user does, through its automation peer — which
+            /// is how a click reaches the control whether it is bound to a command or handled by the view — and lets the page settle.
+            /// </summary>
+            public void Press(string automationId)
+            {
+                var button = Named<Button>(automationId);
+                Assert.IsTrue(button.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot press it");
+                var invoke = ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IInvokeProvider>();
+                Assert.IsNotNull(invoke, $"{automationId} cannot be invoked");
+                invoke.Invoke();
+                Settle();
+            }
+
+            /// <summary>The control of its view that carries <paramref name="automationId"/>: what a user reaches by that name.</summary>
     public T Named<T>(string automationId) where T : Control =>
         View.GetVisualDescendants().OfType<T>().First(control => AutomationProperties.GetAutomationId(control) == automationId);
 
@@ -95,8 +122,9 @@ internal sealed class OpenedPage : IDisposable
     /// Asks the agent loop — the app's own, on this page — to do <paramref name="instruction"/>, answered by <paramref name="model"/>,
     /// and says what was sent to it and what came of it.
     /// </summary>
-    public async Task<PageAgentRun> AskAsync(string instruction, ScriptedLlmProvider model, RecordingApprover? approver = null)
+    public async Task<PageAgentRun> AskAsync(string instruction, ScriptedLlmProvider model, bool seesPictures = false, RecordingApprover? approver = null)
     {
+        model.SupportsImages = seesPictures;
         approver ??= new RecordingApprover();
         var service  = AgentServices.Configured(Runtime.AiService, model);
         var response = await service.RunAgentAsync(ViewModel, instruction, includeContext: true, approver);

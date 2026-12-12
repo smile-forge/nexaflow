@@ -70,13 +70,11 @@ action:Dicom/Dicom_ClearMeasurements  unreviewed
 action:Dicom/Dicom_Fit  unreviewed
 action:Dicom/Dicom_HidePatient  unreviewed
 action:Dicom/Dicom_Invert  unreviewed
-action:Dicom/Dicom_NextFrame  unreviewed
 action:Dicom/Dicom_Preset_Bone  unreviewed
 action:Dicom/Dicom_Preset_Brain  unreviewed
 action:Dicom/Dicom_Preset_Default  unreviewed
 action:Dicom/Dicom_Preset_Lung  unreviewed
 action:Dicom/Dicom_Preset_Soft  unreviewed
-action:Dicom/Dicom_PrevFrame  unreviewed
 action:Dicom/Dicom_TagsToggle  unreviewed
 action:Dicom/Dicom_Tool_Angle  unreviewed
 action:Dicom/Dicom_Tool_Ellipse  unreviewed
@@ -300,7 +298,6 @@ action:Images/Image_MakeVideoLandscape  unreviewed
 action:Images/Image_MakeVideoPortrait  unreviewed
 action:Images/Image_MakeVideoStart  unreviewed
 action:Images/Image_MapChosenClose  unreviewed
-action:Images/Image_Next  unreviewed
 action:Images/Image_PaintBrush  unreviewed
 action:Images/Image_PaintContiguous  unreviewed
 action:Images/Image_PaintEraser  unreviewed
@@ -308,7 +305,6 @@ action:Images/Image_PaintEyedropper  unreviewed
 action:Images/Image_PaintFill  unreviewed
 action:Images/Image_PaintSampleMerged  unreviewed
 action:Images/Image_PictureModelsDownload  unreviewed
-action:Images/Image_Previous  unreviewed
 action:Images/Image_Print  unreviewed
 action:Images/Image_PrintActual  unreviewed
 action:Images/Image_PrintAuto  unreviewed
@@ -424,7 +420,6 @@ action:Pdf/Pdf_FindNext  unreviewed
 action:Pdf/Pdf_FindPrevious  unreviewed
 action:Pdf/Pdf_FitPage  unreviewed
 action:Pdf/Pdf_FitWidth  unreviewed
-action:Pdf/Pdf_NextPage  unreviewed
 action:Pdf/Pdf_OpenExternal  unreviewed
 action:Pdf/Pdf_PreviousPage  unreviewed
 action:Pdf/Pdf_Print  unreviewed
@@ -528,7 +523,6 @@ action:Projects/ProjectsConfig_BrowseShelf  unreviewed
 action:Projects/ProjectsConfig_MoveDown  unreviewed
 action:Projects/ProjectsConfig_MoveUp  unreviewed
 action:Projects/ProjectsConfig_RemoveStatus  unreviewed
-action:Scratchpad/Scratchpad_AddNote  unreviewed
 action:Scratchpad/Scratchpad_BinDelete  unreviewed
 action:Scratchpad/Scratchpad_BinOptions  unreviewed
 action:Scratchpad/Scratchpad_BinRestore  unreviewed

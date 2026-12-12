@@ -44,6 +44,7 @@
     <Using Include="Nexaflow.Assistant.ShellAi" />
     <Using Include="Nexaflow.Features.Common" />
     <Using Include="Nexaflow.IO.Common" />
+    <Using Include="Nexaflow.Tests.Fixtures" />
     <Using Include="Nexaflow.Tests.Runtimes" />
   </ItemGroup>
 

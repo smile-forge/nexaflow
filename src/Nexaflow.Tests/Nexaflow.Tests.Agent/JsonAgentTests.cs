@@ -23,32 +23,14 @@ public class JsonAgentTests
 {
     private static readonly string Sample = PageSamples.Json().Params["path"];
 
-    private static void OnUi(Func<OpenedPage, Task> body) => UiTurns.OnUi(async () =>
-    {
-        using var page = await OpenedPage.OpenAsync(PageSamples.Json());
-        await body(page);
-    });
-
     private static JsonViewModel ModelOf(OpenedPage page) => (JsonViewModel)page.ViewModel;
-
-    /// <summary>The page asked to do one thing, the model calling <paramref name="tool"/> with <paramref name="arguments"/>.</summary>
-    private static Task<PageAgentRun> CalledAsync(OpenedPage page, string tool, JsonObject? arguments = null) =>
-        page.AskAsync($"Use {tool}.", ModelPlays.Calling(new ScriptedToolCall(tool, arguments)));
-
-    /// <summary>The run was the two steps a call takes — the call, then the model told what it answered — and the tool was one the model was offered.</summary>
-    private static void AssertCalledOnce(PageAgentRun run, string tool)
-    {
-        Assert.AreEqual(2, run.Steps, "the model calls the tool, then is told what it answered");
-        StringAssert.Contains(run.Instructions(0), tool, $"{tool} was not among the tools the model was offered");
-        Assert.AreEqual("Done.", run.Response?.Text);
-    }
 
     // ── What the model is told of the page ────────────────────────────────────
 
     [TestMethod]
     [AgentCovers("context:Json")]
     [CoversNode("json-ai-context")]
-    public void TheModelIsToldWhatTheFileIs_AndWhereTheUserIs() => OnUi(async page =>
+    public void TheModelIsToldWhatTheFileIs_AndWhereTheUserIs() => AgentTest.OnUi(PageSamples.Json(), async page =>
     {
         using var file = JsonDocument.Parse(File.ReadAllText(Sample));
         var properties = file.RootElement.EnumerateObject().Count();
@@ -80,11 +62,11 @@ public class JsonAgentTests
     [TestMethod]
     [AgentCovers("tool:Json/read_json")]
     [CoversNode("json-ai-act-read-json")]
-    public void ReadJson_GivesTheModelTheWholeDocument() => OnUi(async page =>
+    public void ReadJson_GivesTheModelTheWholeDocument() => AgentTest.OnUi(PageSamples.Json(), async page =>
     {
-        var run = await CalledAsync(page, "read_json");
+        var run = await page.CalledAsync("read_json");
 
-        AssertCalledOnce(run, "read_json");
+        run.AssertCalledOnce("read_json");
         var answer = run.AnswerToStep(0);
         StringAssert.Contains(answer, "\"name\": \"Nexaflow\"", "a value of the top level");
         StringAssert.Contains(answer, "\"minor\": 4", "one a level down");
@@ -95,16 +77,16 @@ public class JsonAgentTests
     [TestMethod]
     [AgentCovers("tool:Json/query_json_path")]
     [CoversNode("json-ai-act-query-json-path")]
-    public void QueryJsonPath_GivesTheModelTheValueAtAPath_AndSaysWhenThereIsNone() => OnUi(async page =>
+    public void QueryJsonPath_GivesTheModelTheValueAtAPath_AndSaysWhenThereIsNone() => AgentTest.OnUi(PageSamples.Json(), async page =>
     {
-        var minor = await CalledAsync(page, "query_json_path", new JsonObject { ["path"] = "$.version.minor" });
-        AssertCalledOnce(minor, "query_json_path");
+        var minor = await page.CalledAsync("query_json_path", new JsonObject { ["path"] = "$.version.minor" });
+        minor.AssertCalledOnce("query_json_path");
         StringAssert.Contains(minor.AnswerToStep(0), "4");
 
-        var tag = await CalledAsync(page, "query_json_path", new JsonObject { ["path"] = "$.tags[1]" });
+        var tag = await page.CalledAsync("query_json_path", new JsonObject { ["path"] = "$.tags[1]" });
         StringAssert.Contains(tag.AnswerToStep(0), "wpf", "through an array, by index");
 
-        var none = await CalledAsync(page, "query_json_path", new JsonObject { ["path"] = "$.nope" });
+        var none = await page.CalledAsync("query_json_path", new JsonObject { ["path"] = "$.nope" });
         StringAssert.Contains(none.AnswerToStep(0), "No node matched", "no such key is an answer the model can use, not a failure");
 
         Assert.IsFalse(ModelOf(page).IsModified, "reading changes nothing");
@@ -115,11 +97,11 @@ public class JsonAgentTests
     [TestMethod]
     [AgentCovers("tool:Json/search_page")]
     [CoversNode("json-ai-act")]
-    public void SearchPage_GivesTheModelTheMatchesInTheFile_AndLeavesWhatTheUserSeesAlone() => OnUi(async page =>
+    public void SearchPage_GivesTheModelTheMatchesInTheFile_AndLeavesWhatTheUserSeesAlone() => AgentTest.OnUi(PageSamples.Json(), async page =>
     {
-        var run = await CalledAsync(page, "search_page", new JsonObject { ["query"] = "wpf" });
+        var run = await page.CalledAsync("search_page", new JsonObject { ["query"] = "wpf" });
 
-        AssertCalledOnce(run, "search_page");
+        run.AssertCalledOnce("search_page");
         var answer = run.AnswerToStep(0);
         StringAssert.Contains(answer, "1 match(es)");
         StringAssert.Contains(answer, "wpf", "the match is shown as it is in the file");
@@ -129,7 +111,7 @@ public class JsonAgentTests
     [TestMethod]
     [AgentCovers("tool:Json/show_search_results")]
     [CoversNode("json-ai-act")]
-    public void ShowSearchResults_NarrowsWhatTheUserSeesToTheMatchesTheModelKept() => OnUi(async page =>
+    public void ShowSearchResults_NarrowsWhatTheUserSeesToTheMatchesTheModelKept() => AgentTest.OnUi(PageSamples.Json(), async page =>
     {
         // A model that searches, then keeps the first match it was given.
         var model = ModelPlays.Deciding((step, lastAnswer) => step switch
@@ -151,13 +133,13 @@ public class JsonAgentTests
     [TestMethod]
     [AgentCovers("tool:Json/format_json")]
     [CoversNode("json-ai-act-format-json")]
-    public void FormatJson_ReindentsTheDocument_AndLeavesItUnsaved() => OnUi(async page =>
+    public void FormatJson_ReindentsTheDocument_AndLeavesItUnsaved() => AgentTest.OnUi(PageSamples.Json(), async page =>
     {
         Assert.IsFalse(ModelOf(page).IsModified);
 
-        var run = await CalledAsync(page, "format_json");
+        var run = await page.CalledAsync("format_json");
 
-        AssertCalledOnce(run, "format_json");
+        run.AssertCalledOnce("format_json");
         StringAssert.Contains(run.AnswerToStep(0), "Re-indented");
         Assert.IsTrue(ModelOf(page).IsModified, "the re-indent is the user's to save");
         Assert.AreEqual(0, run.Approver.BatchRequests, "a reflow is safe, so the user is not asked");
@@ -178,7 +160,7 @@ public class JsonAgentTests
         Assert.IsTrue(button.Command!.CanExecute(button.CommandParameter), "the button is there to be pressed");
         button.Command.Execute(button.CommandParameter);
         byHand.Settle();
-        await CalledAsync(byAgent, "format_json");
+        await byAgent.CalledAsync("format_json");
 
         var user = ModelOf(byHand);
         var tool = ModelOf(byAgent);

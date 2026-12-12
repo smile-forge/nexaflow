@@ -31,6 +31,9 @@ internal sealed class ScriptedLlmProvider(IEnumerable<string> responses, string 
     public DataResidency Residency    { get; init; } = DataResidency.LeavesMachine;
     public bool          IsAvailable  { get; init; } = true;
 
+        /// <summary>Whether this model sees pictures, which a tool whose answer is a picture needs of the model that reads it.</summary>
+        public bool SupportsImages { get; set; }
+
     /// <summary>Which model this one, judging, sends a request to.</summary>
     public string Judgement { get; init; } = "large";
 
