@@ -12,25 +12,42 @@ namespace Nexaflow.Markdown.Odt.Stages;
 /// (<see cref="OdtKinds.Words"/>) and the white space that draws one space or nothing (<see cref="OdtKinds.Gap"/>), each standing for the
 /// characters it was cut from.
 /// </summary>
-internal sealed class ReadSpaces : IAstStage
+internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
 {
     public string Name => "odt-spaces";
 
     public ContentNode Run(ContentNode tree) => Rebuilt(tree);
 
-    /// <summary><paramref name="node"/> with every paragraph in it read, each paragraph reading its own spaces.</summary>
-    private static ContentNode Rebuilt(ContentNode node)
+    /// <summary>
+    /// <paramref name="node"/> with every paragraph in it read, each paragraph reading its own spaces — an origin of the document kept from one
+    /// reading to the next while it is the very piece it was.
+    /// </summary>
+    private ContentNode Rebuilt(ContentNode node)
     {
-        if (node is OdtElementNode paragraph && (paragraph.Is(Text.P) || paragraph.Is(Text.H)))
-        {
-            var reading = new Reading();
-            reading.Read(paragraph);
-            reading.Ended();
+        if (!node.IsOrigin || memory is null) return Spaced(node);
 
-            return reading.Rebuild(paragraph);
-        }
+        if (OdtKept.Recalled<ContentNode>(memory, typeof(ReadSpaces), node, null) is { } kept) return kept;
 
-        return Children(node, Rebuilt);
+        var spaced = Spaced(node);
+        OdtKept.Keep(memory, typeof(ReadSpaces), node, null, spaced);
+        return spaced;
+    }
+
+    private ContentNode Spaced(ContentNode node) => Paragraph(node) ?? Children(node, Rebuilt);
+
+    /// <summary><paramref name="node"/> with every paragraph in it read, nothing kept: what a paragraph holds of its own, which is never an origin.</summary>
+    private static ContentNode Held(ContentNode node) => Paragraph(node) ?? Children(node, Held);
+
+    /// <summary><paramref name="node"/> read for its spaces where it is a paragraph, or null where it is not one.</summary>
+    private static ContentNode? Paragraph(ContentNode node)
+    {
+        if (node is not OdtElementNode paragraph || !(paragraph.Is(Text.P) || paragraph.Is(Text.H))) return null;
+
+        var reading = new Reading();
+        reading.Read(paragraph);
+        reading.Ended();
+
+        return reading.Rebuild(paragraph);
     }
 
     private static ContentNode Children(ContentNode node, Func<ContentNode, ContentNode> each)
@@ -197,7 +214,7 @@ internal sealed class ReadSpaces : IAstStage
                     continue;
                 }
 
-                var rebuilt = child is OdtElementNode element && Apart(element) ? ReadSpaces.Rebuilt(child)
+                var rebuilt = child is OdtElementNode element && Apart(element) ? Held(child)
                     : child.IsDerived || child.IsLeaf ? child
                     : Rebuild(child);
 

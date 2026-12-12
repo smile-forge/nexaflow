@@ -1163,7 +1163,12 @@ how many, where each is written, how large each is shown, what each is drawn fro
 the Writing page hands it over (`OdtPackage`, which parts them again to save), or a flat document whole. The settings come last so
 the parts written in stand where they did, and say how the document is shown (`OdtSettings`): whether its tracked changes are. `OdtParser` reads XML and nothing else — every element, attribute,
 run of text, reference, comment and instruction a piece standing where it was read from, the character a reference spells hung
-beneath it — and reads the whole document as one unit. Its stages say what the XML means, each in the language's own nodes
+beneath it — and reads the whole document as one unit. A document's parts, each part's sections and its text's blocks are origins saying no
+offset, so a block a change moves along is the very block it was; after a change the parser reads again, from the characters where they
+are held (`ContentStretch.ReadBefore`), only the innermost element standing round the change — or the stretch of an element's parts the
+change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was. Each stage keeps what
+it made of an origin by that very piece (`OdtKept`, `StageMemory`), with what else it turns on: the namespaces in force, the sheet, the notes
+counted before it, where the outline's count stood. Its stages say what the XML means, each in the language's own nodes
 (`OdtElementNode`, `OdtDocumentNode`): what each name is by the namespace its prefix is bound to (`ResolveNames`); how every
 paragraph, span, table, row, cell, section, note and frame is set, down its styles' parents to its family's default, each part's
 automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a paragraph's spaces it draws (`ReadSpaces`); the label

@@ -12,13 +12,13 @@ namespace Nexaflow.Markdown.Odt.Stages;
 /// references read as the characters they spell. Each element becomes the language's own node (<see cref="OdtElementNode"/>), so every
 /// stage after it and the builder ask names, never spellings.
 /// </summary>
-internal sealed class ResolveNames : IAstStage
+internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
 {
     public string Name => "odt-names";
 
     public ContentNode Run(ContentNode tree) => tree.With(Within(tree.Children, Scope.Outermost));
 
-    private static IReadOnlyList<ContentNode> Within(IReadOnlyList<ContentNode> parts, Scope scope)
+    private IReadOnlyList<ContentNode> Within(IReadOnlyList<ContentNode> parts, Scope scope)
     {
         ContentNode[]? named = null;
 
@@ -34,7 +34,22 @@ internal sealed class ResolveNames : IAstStage
         return named ?? parts;
     }
 
-    private static OdtElementNode Named(ContentNode element, Scope outer)
+    /// <summary>
+    /// <paramref name="element"/> named by the namespaces in force where it was written — an origin of the document kept from one reading to the
+    /// next while those namespaces are what they were.
+    /// </summary>
+    private OdtElementNode Named(ContentNode element, Scope outer)
+    {
+        if (!element.IsOrigin || memory is null) return Resolved(element, outer);
+
+        if (OdtKept.Recalled<OdtElementNode>(memory, typeof(ResolveNames), element, outer.Said) is { } kept) return kept;
+
+        var named = Resolved(element, outer);
+        OdtKept.Keep(memory, typeof(ResolveNames), element, outer.Said, named);
+        return named;
+    }
+
+    private OdtElementNode Resolved(ContentNode element, Scope outer)
     {
         var tag = element.Children.Count > 0 && element.Children[0].Kind == OdtKinds.Tag ? element.Children[0] : null;
         var written = new List<(string Name, string Value)>();
@@ -137,6 +152,25 @@ internal sealed class ResolveNames : IAstStage
                 if (scope._bound is { } bound && bound.TryGetValue(prefix, out var space)) return space;
 
             return OdtNames.Bound(prefix);
+        }
+
+        /// <summary>
+        /// Every namespace bound in this scope, outermost first, as one string — what an element is named by, and so what a name worked out in it is
+        /// kept with. Worked out the first time it is asked.
+        /// </summary>
+        public string Said => _said ??= string.Concat(Bindings());
+
+        private string? _said;
+
+        private IEnumerable<string> Bindings()
+        {
+            if (_outer is not null)
+                foreach (var bound in _outer.Bindings())
+                    yield return bound;
+
+            if (_bound is not null)
+                foreach (var (prefix, space) in _bound.OrderBy(binding => binding.Key, StringComparer.Ordinal))
+                    yield return $"{prefix}={space}\n";
         }
     }
 }

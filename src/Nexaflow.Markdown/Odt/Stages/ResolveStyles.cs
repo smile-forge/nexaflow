@@ -11,7 +11,7 @@ namespace Nexaflow.Markdown.Odt.Stages;
 /// column, row, cell, section, frame and shape is drawn. The document's root becomes its own node carrying the style sheet, and every
 /// element worked out carries what it came to (<see cref="OdtElementNode.Worked"/>), so the builder reads looks and never styles.
 /// </summary>
-internal sealed class ResolveStyles : IAstStage
+internal sealed class ResolveStyles(StageMemory? memory = null) : IAstStage
 {
     public string Name => "odt-styles";
 
@@ -19,8 +19,9 @@ internal sealed class ResolveStyles : IAstStage
     {
         if (tree is not BlockNode root) return tree;
 
-        var sheet = OdtStyleSheet.Of(root.Children.OfType<OdtElementNode>());
-        var walk = new Walk(sheet, OdtFormControls.Of(root));
+        var documents = root.Children.OfType<OdtElementNode>().ToList();
+        var sheet = Sheet(documents);
+        var walk = new Walk(sheet, Controls(root), memory);
         var parts = new ContentNode[root.Children.Count];
 
         for (var at = 0; at < parts.Length; at++)
@@ -32,8 +33,54 @@ internal sealed class ResolveStyles : IAstStage
         return OdtDocumentNode.Of((BlockNode)root.With(parts), sheet);
     }
 
+    /// <summary>
+    /// The style sheet <paramref name="documents"/> set, kept while the sections it is read from — each part's font faces, styles, automatic
+    /// styles and master pages — are the very sections they were: so every block styled by it is styled by the same sheet.
+    /// </summary>
+    private OdtStyleSheet Sheet(IReadOnlyList<OdtElementNode> documents)
+    {
+        var sections = new List<(object? As, ContentNode Piece)>();
+
+        foreach (var document in documents)
+            foreach (var held in document.Elements)
+                if (held.Is(Office.FontFaceDecls) || held.Is(Office.Styles) || held.Is(Office.AutomaticStyles) || held.Is(Office.MasterStyles))
+                    sections.Add((document.Name, held));
+
+        if (memory is null || sections.Count == 0) return OdtStyleSheet.Of(documents);
+
+        var basis = new OdtKeptPieces(sections);
+        if (OdtKept.Recalled<OdtStyleSheet>(memory, typeof(OdtStyleSheet), sections[0].Piece, basis) is { } kept) return kept;
+
+        var sheet = OdtStyleSheet.Of(documents);
+        OdtKept.Keep(memory, typeof(OdtStyleSheet), sections[0].Piece, basis, sheet);
+        return sheet;
+    }
+
+    /// <summary>
+    /// The controls the document's forms declare, kept while those forms are the very elements they were — the same controls for every block,
+    /// and none at all the same nothing.
+    /// </summary>
+    private IReadOnlyDictionary<string, OdtElementNode> Controls(BlockNode root)
+    {
+        var forms = new List<(object? As, ContentNode Piece)>();
+        OdtFormControls.Forms(root, forms);
+
+        if (forms.Count == 0) return NoControls;
+        if (memory is null) return OdtFormControls.Of(root);
+
+        var basis = new OdtKeptPieces(forms);
+        if (OdtKept.Recalled<IReadOnlyDictionary<string, OdtElementNode>>(memory, typeof(OdtFormControls), forms[0].Piece, basis) is { } kept) return kept;
+
+        var controls = OdtFormControls.Of(root);
+        OdtKept.Keep(memory, typeof(OdtFormControls), forms[0].Piece, basis, controls);
+        return controls;
+    }
+
+    /// <summary>The controls of a document with no forms.</summary>
+    private static readonly IReadOnlyDictionary<string, OdtElementNode> NoControls = new Dictionary<string, OdtElementNode>();
+
     /// <summary>One walk of the document with its style sheet.</summary>
-    private sealed class Walk(OdtStyleSheet sheet, IReadOnlyDictionary<string, OdtElementNode> controls)
+    private sealed class Walk(OdtStyleSheet sheet, IReadOnlyDictionary<string, OdtElementNode> controls, StageMemory? memory)
     {
         /// <summary>A part's root: its master pages' headers and footers, and its text, each read as blocks.</summary>
         public OdtElementNode Part(OdtElementNode document, OdtPart part) => Held(document, part, OdtProperties.None, inline: false);
@@ -48,7 +95,35 @@ internal sealed class ResolveStyles : IAstStage
         /// <summary>The character style of the link the walk is inside, or null outside every link.</summary>
         private OdtProperties? _link;
 
+        /// <summary>
+        /// <paramref name="element"/> worked out — an origin of the document kept from one reading to the next while it is the very piece it was, set
+        /// by the same sheet and controls in the same text, its notes counted on from the same numbers: so the notes it counts are counted again from
+        /// what it left them at.
+        /// </summary>
         private OdtElementNode Element(OdtElementNode element, OdtPart part, OdtProperties text, bool inline)
+        {
+            if (!element.IsOrigin || memory is null || _link is not null || _cellDefaults.Count > 0) return Resolved(element, part, text, inline);
+
+            var basis = new Styling(sheet, controls, part, text, inline, _notes[0], _notes[1]);
+            if (OdtKept.Recalled<Styled>(memory, typeof(ResolveStyles), element, basis) is { } kept)
+            {
+                (_notes[0], _notes[1]) = (kept.Footnotes, kept.Endnotes);
+                return kept.Made;
+            }
+
+            var made = Resolved(element, part, text, inline);
+            OdtKept.Keep(memory, typeof(ResolveStyles), element, basis, new Styled(made, _notes[0], _notes[1]));
+            return made;
+        }
+
+        /// <summary>What an origin was worked out with: the sheet and controls, its part, the text round it, and the notes counted before it.</summary>
+        private sealed record Styling(OdtStyleSheet Sheet, IReadOnlyDictionary<string, OdtElementNode> Controls, OdtPart Part, OdtProperties Text, bool Inline,
+                                      int Footnotes, int Endnotes);
+
+        /// <summary>What an origin was worked out as, and the notes counted once it was.</summary>
+        private sealed record Styled(OdtElementNode Made, int Footnotes, int Endnotes);
+
+        private OdtElementNode Resolved(OdtElementNode element, OdtPart part, OdtProperties text, bool inline)
         {
             var name = element.Name;
 

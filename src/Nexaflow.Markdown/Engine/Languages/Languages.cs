@@ -231,21 +231,20 @@ internal static class Shipped
         Parser: Nexaflow.Markdown.Odt.OdtParser.Parsing,
         Stages: static (_, show) =>
         [
-            new Nexaflow.Markdown.Odt.Stages.ResolveNames(),
-            new Nexaflow.Markdown.Odt.Stages.ResolveStyles(),
-            new Nexaflow.Markdown.Odt.Stages.ReadSpaces(),
-            new Nexaflow.Markdown.Odt.Stages.NumberLists(),
-            new Nexaflow.Markdown.Odt.Stages.PromoteHeadings(),
-            new Nexaflow.Markdown.Odt.Stages.FindPictures(show.Inputs.Pictures),
+            // Each keeps what it made of every part, section and block of the text the parser hands back as the very piece it was.
+            new Nexaflow.Markdown.Odt.Stages.ResolveNames(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.ResolveStyles(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.ReadSpaces(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.NumberLists(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.PromoteHeadings(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.FindPictures(show.Inputs.Pictures, show.Memory),
             new Nexaflow.Markdown.Odt.Stages.ReadChanges(),
-
-            // Last of what is read, because a block is only the same as it was when everything worked out about it is too.
-            show.Unchanged,
         ],
     Builder: ContentLayouts.Odt)
         {
             // Read whole as one unit, so its pages follow one another, and laid where the reader is: only the pages they reach are set.
-            Windowed = Nexaflow.Markdown.Odt.OdtParser.Windowed,
+            Windowed = Nexaflow.Markdown.Odt.OdtParser.InPlace,
+            ReadsInPlace = Nexaflow.Markdown.Odt.OdtParser.InPlace,
             Writable = true,
             Editing = Nexaflow.Markdown.Engine.Odt.OdtEdits.Instance,
             Transpile = Transpiles.By<Nexaflow.Markdown.Engine.Odt.OdtSpelling>(),

@@ -1,4 +1,5 @@
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Odt;
@@ -24,23 +25,123 @@ public static class OdtParser
     /// <summary>The word naming what a document is written in — what its root says it is (<see cref="BlockNode"/>).</summary>
     public const string Language = "odt";
 
-    /// <summary>A parse for one document, handing back what it read last time while the document is the same.</summary>
+    /// <summary>
+    /// A parse for one document, which reads again only what a change reached — every other piece handed back as it was read, moved along where
+    /// the change came before it.
+    /// </summary>
     public static Func<string, ContentParse> Parsing()
     {
         string? last = null;
-        ContentParse? read = null;
+        ContentNode? read = null;
 
         return source =>
         {
-            if (read is not null && string.Equals(source, last, StringComparison.Ordinal)) return read;
+            if (read is not null && last is not null)
+            {
+                if (string.Equals(source, last, StringComparison.Ordinal)) return ContentParse.Of(read);
+
+                read = Reread(read, last, source);
+            }
+            else read = Parse(source);
 
             last = source;
-            return read = ContentParse.Of(Parse(source));
+            return ContentParse.Of(read);
         };
     }
 
     /// <summary><paramref name="source"/> as the XML it is written as.</summary>
     public static ContentNode Parse(string? source) => new OdtReading(source ?? string.Empty).Read();
+
+    /// <summary>The document read from <paramref name="before"/> read again as <paramref name="now"/>, what changed between them found by comparing them.</summary>
+    private static ContentNode Reread(ContentNode read, string before, string now)
+    {
+        var shortest = Math.Min(before.Length, now.Length);
+        var head = 0;
+        while (head < shortest && before[head] == now[head]) head++;
+
+        var tail = 0;
+        while (tail < shortest - head && before[before.Length - 1 - tail] == now[now.Length - 1 - tail]) tail++;
+
+        return Reread(read, head, before.Length - tail, now.Length - before.Length, ContentDocument.Of(now));
+    }
+
+    /// <summary>
+    /// The document <paramref name="read"/> was read as, read again once the characters it read from <paramref name="changedFrom"/> up to
+    /// <paramref name="changedTo"/> were written over, leaving <paramref name="now"/> <paramref name="by"/> characters longer: only the innermost
+    /// stretch of parts the change reached read again, from the characters where they are held, every other piece kept as it was and what follows
+    /// moved along — or all of it read again where no stretch short of the whole reads on its own as it would where it stands.
+    /// </summary>
+    private static ContentNode Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now) =>
+        Within(read, 0, 0, 0, [], changedFrom, changedTo, by, now) is { } parts ? read.With(parts) : Parse(now.Slice(0, now.Length));
+
+    /// <summary>
+    /// The parts of <paramref name="node"/> once the change was written into it: the one part standing wholly round the change, where one does, with
+    /// the change written into it in turn; else the stretch of its parts the change reached, read again on its own — or null where that stretch
+    /// does not read on its own as it would where it stands, so what holds <paramref name="node"/> must read it again. <paramref name="node"/>
+    /// stands at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>, inside the elements named by <paramref name="open"/>,
+    /// in the origin starting at <paramref name="frame"/>. A part moved along that is an origin is the part it was.
+    /// </summary>
+    private static List<ContentNode>? Within(ContentNode node, int stands, int shift, int frame, List<string> open, int changedFrom, int changedTo, int by,
+                                             IContentCharacters now)
+    {
+        var children = node.Children;
+        var within = node.IsOrigin ? stands : frame;
+
+        var (first, last) = (-1, -1);
+        var (from, to) = (0, 0);
+        var index = -1;
+
+        foreach (var (child, start, counted) in node.PartsPlaced(stands, shift))
+        {
+            index++;
+            var end = start + child.Width;
+
+            // One element standing wholly round the change, its first and last characters untouched: the change is written into it.
+            if (child.Kind == OdtKinds.Element && start < changedFrom && changedTo < end)
+            {
+                open.Add(OdtReading.NameOf(child));
+                var inner = Within(child, start, counted, within, open, changedFrom, changedTo, by, now);
+                open.RemoveAt(open.Count - 1);
+
+                if (inner is not null) return Spliced(children, index, index, [child.With(inner)], by);
+
+                (first, last, from, to) = (index, index, start, end);
+                break;
+            }
+
+            // Every part the change touches, or that it is written beside.
+            if (end >= changedFrom && start <= changedTo)
+            {
+                if (first < 0) (first, from) = (index, start);
+                (last, to) = (index, end);
+            }
+        }
+
+    if (first < 0) return null;
+
+        // Characters standing either side of the stretch run on into what is read again, as they would in a reading of the whole.
+        while (first > 0 && children[first - 1].Kind == OdtKinds.Text) from -= children[--first].Width;
+        while (last + 1 < children.Count && children[last + 1].Kind == OdtKinds.Text) to += children[++last].Width;
+
+        // What is read again is what the node holds between its tags: a stretch reaching one of them is read again with the node, whole.
+        for (var at = first; at <= last; at++)
+            if (children[at].Kind == OdtKinds.Tag) return null;
+
+        var again = OdtReading.Again(now.Slice(from, to + by - from), open, within - from);
+        return again is null ? null : Spliced(children, first, last, again, by);
+    }
+
+    /// <summary><paramref name="children"/> with those from <paramref name="first"/> to <paramref name="last"/> put in the place of <paramref name="read"/>, every one after moved along <paramref name="by"/>.</summary>
+    private static List<ContentNode> Spliced(IReadOnlyList<ContentNode> children, int first, int last, IReadOnlyList<ContentNode> read, int by)
+    {
+        var kept = new List<ContentNode>(children.Count - (last - first + 1) + read.Count);
+
+        for (var before = 0; before < first; before++) kept.Add(children[before]);
+        kept.AddRange(read);
+        for (var after = last + 1; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
+
+        return kept;
+    }
 
     /// <summary>
     /// <paramref name="source"/> read and worked over by the stages that say what everything is, how it is set, which spaces it draws and how its
@@ -56,13 +157,16 @@ public static class OdtParser
     public static string Text(string? source) => Nexaflow.Markdown.Engine.DrawnText.Of(Worked(source)).Text;
 
     /// <summary>
-    /// A parse the engine reads the document through as content it lays where the reader is: one unit, the whole of it, since every page stands
-    /// where the pages before it end — asking for more until what it is handed reaches the end, and then reading all of it.
+    /// A parse the engine reads the document through where its characters are held, as one unit, the whole of it, since every page stands where
+    /// the pages before it end — asking for more until what it is handed reaches the end; reading all of it the first time, and after a change
+    /// only what the change reached, from what it was read as and where the change wrote.
     /// </summary>
-    public static Func<ContentStretch, ContentParse> Windowed() => static stretch =>
-        stretch.Ends && stretch.From == 0
-            ? ContentParse.Of(Parse(stretch.Window))
-            : new ContentParse(new BlockNode(Language, [])) { NeedsMore = true };
+    public static Func<ContentStretch, ContentParse> InPlace() => static stretch =>
+        !stretch.Ends || stretch.From != 0
+            ? new ContentParse(new BlockNode(Language, [])) { NeedsMore = true }
+            : stretch is { ReadBefore: { } before, WrittenSince: { } written }
+                ? ContentParse.Of(Reread(before, written.From, written.To, written.By, stretch.Characters))
+                : ContentParse.Of(Parse(stretch.Window));
 }
 
 /// <summary>What a piece of an OpenDocument's source is, as XML spells it.</summary>

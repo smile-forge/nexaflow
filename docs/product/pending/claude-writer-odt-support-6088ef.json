@@ -32,6 +32,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtNumberFormat.cs",
           "class": "OdtNumberFormat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtKept.cs",
+          "class": "OdtKept"
         }
       ],
       "concerns": {
@@ -40,6 +45,16 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Odt/OdtParserTests.cs",
             "class": "OdtParserTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Odt/OdtRereadingTests.cs",
+            "class": "OdtRereadingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Odt/OdtKeptStagesTests.cs",
+            "class": "OdtKeptStagesTests"
           }
         ]
       }

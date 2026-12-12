@@ -14,13 +14,28 @@ namespace Nexaflow.Markdown.Odt.Stages;
 /// Promotes every heading of the document's text into its outline (<see cref="ContentOutline"/>): ranked by its outline level, called by its
 /// words GitHub's way, and titled by them.
 /// </summary>
-internal sealed class PromoteHeadings : IOutlineStage
+internal sealed class PromoteHeadings(StageMemory? memory = null) : IOutlineStage
 {
     public string Name => "odt-outline";
 
     public ContentNode Run(ContentNode tree) => Promoted(tree);
 
-    private static ContentNode Promoted(ContentNode node)
+    /// <summary>
+    /// <paramref name="node"/> with every heading of the document's in it promoted into the outline — an origin of the document kept from one
+    /// reading to the next while it is the very piece it was.
+    /// </summary>
+    private ContentNode Promoted(ContentNode node)
+    {
+        if (!node.IsOrigin || memory is null) return Promoting(node);
+
+        if (OdtKept.Recalled<ContentNode>(memory, typeof(PromoteHeadings), node, null) is { } kept) return kept;
+
+        var promoted = Promoting(node);
+        OdtKept.Keep(memory, typeof(PromoteHeadings), node, null, promoted);
+        return promoted;
+    }
+
+    private ContentNode Promoting(ContentNode node)
     {
         if (node is OdtElementNode heading && heading.Is(Text.H) && heading.Worked is OdtParagraphLook { OutlineLevel: { } rank })
         {
@@ -125,7 +140,7 @@ internal static class OdtWords
 /// host can find it, kept on the document by the name it is named by; and reads a picture written into the document itself, as a flat
 /// document writes one, from its bytes.
 /// </summary>
-internal sealed class FindPictures(Func<string, LayoutPicture?>? find) : IAstStage
+internal sealed class FindPictures(Func<string, LayoutPicture?>? find, StageMemory? memory = null) : IAstStage
 {
     public string Name => "odt-pictures";
 
@@ -134,30 +149,44 @@ internal sealed class FindPictures(Func<string, LayoutPicture?>? find) : IAstSta
         if (tree is not OdtDocumentNode document) return tree;
 
         var named = new HashSet<string>(StringComparer.Ordinal);
-        Named(document, named);
+        var embedded = Gathered(document, named);
 
         var found = ImmutableDictionary.CreateBuilder<string, LayoutPicture>(StringComparer.Ordinal);
         if (find is not null)
             foreach (var name in named)
                 if (find(name) is { } picture) found[name] = picture;
 
-        var embedded = Embedded(document);
         return (embedded as OdtDocumentNode ?? document).Picturing(found.ToImmutable());
     }
 
-    private static void Named(ContentNode node, HashSet<string> named)
+    /// <summary>
+    /// <paramref name="node"/> with every image written into it as its bytes read into the picture it is, and every picture it names by where it
+    /// is found gathered into <paramref name="named"/> — an origin of the document kept from one reading to the next while it is the very piece it was.
+    /// </summary>
+    private ContentNode Gathered(ContentNode node, HashSet<string> named)
+    {
+        if (!node.IsOrigin || memory is null) return Gathering(node, named);
+
+        if (OdtKept.Recalled<Pictured>(memory, typeof(FindPictures), node, null) is not { } kept)
+        {
+            var own = new HashSet<string>(StringComparer.Ordinal);
+            kept = new Pictured(Gathering(node, own), [.. own]);
+            OdtKept.Keep(memory, typeof(FindPictures), node, null, kept);
+        }
+
+        named.UnionWith(kept.Names);
+        return kept.Made;
+    }
+
+    /// <summary>What a piece came to with its images read, and the pictures it names.</summary>
+    private sealed record Pictured(ContentNode Made, string[] Names);
+
+    private ContentNode Gathering(ContentNode node, HashSet<string> named)
     {
         if (node is OdtElementNode element && element[Xlink.Href] is { Length: > 0 } href
             && (element.Is(Draw.Image) || element.Is(Style.BackgroundImage) || element.Is(Text.ListLevelStyleImage) || element.Name.Local == "fill-image"))
             named.Add(href);
 
-        foreach (var child in node.Children)
-            if (!child.IsLeaf && !child.IsDerived) Named(child, named);
-    }
-
-    /// <summary>Every image written into the document as its bytes, read into the picture it is.</summary>
-    private static ContentNode Embedded(ContentNode node)
-    {
         if (node is OdtElementNode image && image.Is(Draw.Image) && image.Worked is null && image.Element(Office.BinaryData) is { } data)
             return Read(data) is { } picture ? image.Working(picture) : image;
 
@@ -168,7 +197,7 @@ internal sealed class FindPictures(Func<string, LayoutPicture?>? find) : IAstSta
             var child = node.Children[at];
             if (child.IsDerived || child.IsLeaf) continue;
 
-            var read = Embedded(child);
+            var read = Gathered(child, named);
             if (ReferenceEquals(read, child)) continue;
 
             made ??= [.. node.Children];

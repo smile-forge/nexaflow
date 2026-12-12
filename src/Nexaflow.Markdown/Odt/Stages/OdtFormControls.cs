@@ -21,6 +21,21 @@ internal static class OdtFormControls
         return controls;
     }
 
+    /// <summary>
+    /// The elements under <paramref name="node"/> that declare a document's controls — its <c>office:forms</c>, looked for as <see cref="Of"/> looks
+    /// for them — into <paramref name="forms"/>, in order: what the controls are read from, and so what they are kept with.
+    /// </summary>
+    public static void Forms(ContentNode node, List<(object? As, ContentNode Piece)> forms)
+    {
+        foreach (var child in node.Children)
+        {
+            if (child is not OdtElementNode element) continue;
+
+            if (element.Is(Office.Forms)) forms.Add((null, element));
+            else if (element.Name.Space == OfficeSpace) Forms(element, forms);
+        }
+    }
+
     /// <summary>The forms under <paramref name="node"/>, looked for only through the office elements that hold a document's text.</summary>
     private static void Sought(ContentNode node, Dictionary<string, OdtElementNode> controls)
     {

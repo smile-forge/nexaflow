@@ -47,19 +47,24 @@ public sealed class DrawnText
         var text = new StringBuilder();
         var from = new List<SourcePlace>();
 
-        Runs(tree, text, from);
+        Runs(tree, tree.Offset ?? 0, 0, text, from);
 
         return new DrawnText(text.ToString(), [.. from]);
     }
 
-    /// <summary>Every run of words <paramref name="node"/> holds, each on a line of its own.</summary>
-    private static void Runs(ContentNode node, StringBuilder text, List<SourcePlace> from)
+    /// <summary>
+    /// Every run of words <paramref name="node"/> holds, each on a line of its own — <paramref name="node"/> standing at <paramref name="stands"/>, its
+    /// offset counted from <paramref name="shift"/>, so every piece is placed through the origins it stands in rather than by its offset alone.
+    /// </summary>
+    private static void Runs(ContentNode node, int stands, int shift, StringBuilder text, List<SourcePlace> from)
     {
         if (node.IsDerived) return;
 
-        // A node that says its own words — what it draws is not what it holds — says them a line at a time.
+        // A node that says its own words — what it draws is not what it holds — says them a line at a time, counted as its own parts count theirs.
         if (node is IDrawnWords drawn)
         {
+            var frame = node.IsOrigin ? stands : shift;
+
             foreach (var line in drawn.Lines)
             {
                 Lined(text, from);
@@ -67,7 +72,7 @@ public sealed class DrawnText
                 foreach (var (says, place) in line)
                 {
                     text.Append(says);
-                    for (var letter = 0; letter < says.Length; letter++) from.Add(place);
+                    for (var letter = 0; letter < says.Length; letter++) from.Add(new SourcePlace(place.Start + frame, place.Length));
                 }
             }
 
@@ -77,20 +82,23 @@ public sealed class DrawnText
         if (node.Kind == Kinds.Words)
         {
             Lined(text, from);
-            Worded(node, text, from);
+            Worded(node, stands, shift, text, from);
 
             return;
         }
 
-        foreach (var child in node.Children) Runs(child, text, from);
+        foreach (var (child, start, counted) in node.PartsPlaced(stands, shift)) Runs(child, start, counted, text, from);
     }
 
-    /// <summary>The words of a run: what its words were written as, and what everything written as other characters stands for.</summary>
-    private static void Worded(ContentNode node, StringBuilder text, List<SourcePlace> from)
+    /// <summary>
+    /// The words of a run standing at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>: what its words were written as,
+    /// and what everything written as other characters stands for.
+    /// </summary>
+    private static void Worded(ContentNode node, int stands, int shift, StringBuilder text, List<SourcePlace> from)
     {
         if (node.IsDerived) return;
 
-        var at = node.Offset ?? 0;
+        var at = stands;
 
         // A piece written as other characters than it reads as — an entity, an escape, punctuation typed plainly, an emoji's
         // name — reads as what it stands for, each character of that standing for the whole of what was written.
@@ -123,7 +131,7 @@ public sealed class DrawnText
                 return;
         }
 
-        foreach (var child in node.Children) Worded(child, text, from);
+        foreach (var (child, start, counted) in node.PartsPlaced(stands, shift)) Worded(child, start, counted, text, from);
     }
 
     /// <summary>A line between what was gathered and what comes next — one, however many things begin there.</summary>

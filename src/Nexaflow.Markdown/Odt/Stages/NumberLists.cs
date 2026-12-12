@@ -15,7 +15,7 @@ namespace Nexaflow.Markdown.Odt.Stages;
 /// outline. The label hangs on the paragraph's look (<see cref="OdtParagraphLook.Label"/>); a paragraph after the first in an item stands
 /// where the item's words do, with no label of its own.
 /// </summary>
-internal sealed class NumberLists : IAstStage
+internal sealed class NumberLists(StageMemory? memory = null) : IAstStage
 {
     public string Name => "odt-lists";
 
@@ -23,7 +23,7 @@ internal sealed class NumberLists : IAstStage
     {
         if (tree is not OdtDocumentNode document) return tree;
 
-        var counting = new Counting(document.Sheet);
+        var counting = new Counting(document.Sheet, memory);
         var parts = new ContentNode[document.Children.Count];
 
         for (var at = 0; at < parts.Length; at++)
@@ -66,12 +66,36 @@ internal sealed class NumberLists : IAstStage
             _at[level] = first;
             _begun[level] = true;
         }
+
+        /// <summary>Where every level stands, as a value: what a heading numbered from it is kept with.</summary>
+        public CountersState State => new([.. _at], [.. _begun]);
+
+        /// <summary>Every level put back where <paramref name="state"/> says.</summary>
+        public void Restore(CountersState state)
+        {
+            state.At.CopyTo(_at, 0);
+            state.Begun.CopyTo(_begun, 0);
+        }
     }
+
+    /// <summary>Where every level of some counters stands, compared by value.</summary>
+    private sealed record CountersState(int[] At, bool[] Begun)
+    {
+        public bool Equals(CountersState? other) => other is not null && At.AsSpan().SequenceEqual(other.At) && Begun.AsSpan().SequenceEqual(other.Begun);
+
+        public override int GetHashCode() => At.Length;
+    }
+
+    /// <summary>What a heading of the document's was numbered with: the sheet, its part, and where the outline stood before it.</summary>
+    private sealed record Outlining(OdtStyleSheet Sheet, OdtPart Part, CountersState Before);
+
+    /// <summary>What a heading was numbered as, and where the outline stood once it was.</summary>
+    private sealed record Outlined(OdtElementNode Made, CountersState After);
 
     /// <summary>Where an element stands among lists: the list's counters, its style and the level of the items in it.</summary>
     private sealed record Within(Counters Counters, string? Style, int Level, OdtPart Part);
 
-    private sealed class Counting(OdtStyleSheet sheet)
+    private sealed class Counting(OdtStyleSheet sheet, StageMemory? memory)
     {
         private readonly Dictionary<string, Counters> _byId = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Counters> _lastByStyle = new(StringComparer.Ordinal);
@@ -80,11 +104,83 @@ internal sealed class NumberLists : IAstStage
 
         public OdtElementNode Walk(OdtElementNode element, OdtPart part, Within? list)
         {
-            if (element.Is(Text.List)) return Listed(element, part, list);
-            if (element.Is(Text.NumberedParagraph)) return Numbered(element, part);
-            if (element.Is(Text.H) && list is null) return Outlined(element, part);
+            // An origin holding nothing this numbers is passed by unwalked, what it holds touching no count — known once for the very piece it is.
+            if (element.IsOrigin && list is null && memory is not null)
+            {
+                if (OdtKept.Recalled<OdtElementNode>(memory, typeof(NumberLists), element, null) is { } unnumbered) return unnumbered;
 
-            return Children(element, child => Walk(child, part, list));
+                if (!Numbers(element))
+                {
+                    OdtKept.Keep(memory, typeof(NumberLists), element, null, element);
+                    return element;
+                }
+            }
+
+            if (element.Is(Text.H) && list is null) return element.IsOrigin && memory is not null ? KeptOutlined(element, part) : Outlined(element, part);
+
+            var made = element.Is(Text.List) ? Listed(element, part, list)
+                : element.Is(Text.NumberedParagraph) ? Numbered(element, part)
+                : Children(element, child => Walk(child, part, list));
+
+            return element.IsOrigin && list is null && memory is not null ? Settled(element, made) : made;
+        }
+
+        /// <summary>
+        /// A heading of the document's numbered by the outline — kept while it is the very heading it was and the outline stands where it stood before
+        /// it, the outline then put where numbering it left it.
+        /// </summary>
+        private OdtElementNode KeptOutlined(OdtElementNode heading, OdtPart part)
+        {
+            var basis = new Outlining(sheet, part, _outline.State);
+            if (OdtKept.Recalled<Outlined>(memory, typeof(NumberLists), heading, basis) is { } kept)
+            {
+                _outline.Restore(kept.After);
+                return kept.Made;
+            }
+
+            var made = Outlined(heading, part);
+            OdtKept.Keep(memory, typeof(NumberLists), heading, basis, new Outlined(made, _outline.State));
+            return made;
+        }
+
+        /// <summary>
+        /// What an origin holding a list came to, numbered afresh from the counts carried into it — or what it came to last time, the very object,
+        /// where it is numbered just as it was: so whatever was kept of it after this stage is found again.
+        /// </summary>
+        private OdtElementNode Settled(OdtElementNode element, OdtElementNode made)
+        {
+            if (OdtKept.Recalled<Numbering>(memory, typeof(NumberLists), element, null) is { } kept && Alike(made, kept.Made)) return kept.Made;
+
+            OdtKept.Keep(memory, typeof(NumberLists), element, null, new Numbering(made));
+            return made;
+        }
+
+        /// <summary>What an origin holding a list was numbered as last.</summary>
+        private sealed record Numbering(OdtElementNode Made);
+
+        /// <summary>Whether <paramref name="made"/> is <paramref name="kept"/> over again: the same pieces, every element set and numbered the same.</summary>
+        private static bool Alike(ContentNode made, ContentNode kept)
+        {
+            if (ReferenceEquals(made, kept)) return true;
+            if (made.GetType() != kept.GetType() || made.Children.Count != kept.Children.Count || !Equals(made.Held, kept.Held)) return false;
+            if (made is OdtElementNode element && !Equals(element.Worked, ((OdtElementNode)kept).Worked)) return false;
+            if (made.IsLeaf) return false;
+
+            for (var at = 0; at < made.Children.Count; at++)
+                if (!Alike(made.Children[at], kept.Children[at])) return false;
+
+            return true;
+        }
+
+        /// <summary>Whether <paramref name="element"/> is, or holds, something this numbers: a list, a numbered paragraph or a heading.</summary>
+        private static bool Numbers(OdtElementNode element)
+        {
+            if (element.Is(Text.List) || element.Is(Text.NumberedParagraph) || element.Is(Text.H)) return true;
+
+            foreach (var child in element.Children)
+                if (child is OdtElementNode held && !held.IsDerived && Numbers(held)) return true;
+
+            return false;
         }
 
         private OdtElementNode Listed(OdtElementNode list, OdtPart part, Within? outer)
