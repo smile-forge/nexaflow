@@ -117,6 +117,20 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         return lines;
     }
 
+    /// <summary>
+    /// How wide the widest piece of <paramref name="items"/> no line breaks comes to — a word, or a character of East Asian text: the narrowest a
+    /// line can be and set them without cutting one.
+    /// </summary>
+    public double Widest(IReadOnlyList<DocxInline> items)
+    {
+        var widest = 0.0;
+        foreach (var atom in Atoms(items, null))
+            if (!atom.IsTab && atom.Break is null)
+                widest = Math.Max(widest, atom.Width);
+
+        return widest;
+    }
+
     // ── Atoms ────────────────────────────────────────────────────────────────
 
     /// <summary>The atoms <paramref name="items"/> come to: words cut after each space and wherever the face they are set in changes.</summary>
@@ -130,6 +144,10 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             {
                 case DocxWordsInline words:
                     Words(words, behind, atoms);
+                    break;
+
+                case DocxStandInline:
+                    atoms.Add(new Atom { Item = item, Type = types.Type(item.Look, DocxScript.Ascii, behind) });
                     break;
 
                 case DocxTabInline:
@@ -622,6 +640,10 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 Words(build, words, segment.Atoms, baseline);
                 break;
 
+            case DocxStandInline stand:
+                Stand(build, stand, first, baseline);
+                break;
+
             case DocxRubyInline ruby:
                 Ruby(build, ruby, first, baseline, behind);
                 break;
@@ -644,6 +666,16 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 build.Close();
                 break;
         }
+    }
+
+    /// <summary>A run's empty text: nothing drawn, and somewhere to stand on the line, inside it, where what is typed is written.</summary>
+    private void Stand(LayoutBuilder build, DocxStandInline stand, Atom atom, double baseline)
+    {
+        var glyphs = Medium.Shape(string.Empty, atom.Type.Face, atom.Type.Size, atom.Type.Ink);
+        build.Open(DocxPieceKinds.Mark, new PartSlice(stand.Text, stand.At, 0), new LayoutPoint(atom.X, baseline - glyphs.Baseline - atom.Type.Lift), LayoutStops.Before);
+        build.Words(new LayoutWords(glyphs, default, Maps: true, Writes: false, new LayoutLetters([], [])));
+        build.Covers(new LayoutRect(0, 0, 1, glyphs.Height));
+        build.Close();
     }
 
     /// <summary>
@@ -784,7 +816,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         build.Close();
     }
 
-    /// <summary>Somewhere to stand on a line holding nothing: at the end of the paragraph, where its first words would be written.</summary>
+    /// <summary>Where a line holding nothing is stood on: at the paragraph's end, where its words would be written.</summary>
     private void Empty(LayoutBuilder build, ContentPart paragraph, DocxParagraph node, double x, double height, uint? behind)
     {
         var closing = paragraph.Children.LastOrDefault(part => !part.Derived) ?? paragraph;

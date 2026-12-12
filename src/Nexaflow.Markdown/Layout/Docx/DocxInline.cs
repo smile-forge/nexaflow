@@ -29,6 +29,12 @@ internal sealed record DocxWordsInline(ContentPart Part, DocxRunLook Look, strin
 /// <summary>A tab, reaching to the next stop.</summary>
 internal sealed record DocxTabInline(ContentPart Part, DocxRunLook Look) : DocxInline(Part, Look);
 
+/// <summary>
+/// Somewhere to stand where nothing is written yet: a run's text written empty — as Enter and Tab leave the caret in, set as the words before
+/// it — <paramref name="At"/> characters into it, between its tags, so what is typed there is written in it.
+/// </summary>
+internal sealed record DocxStandInline(ContentPart Text, DocxRunLook Look, int At) : DocxInline(Text, Look);
+
 /// <summary>A break: the line's (<c>textWrapping</c>), the page's or the column's.</summary>
 internal sealed record DocxBreakInline(ContentPart Part, DocxRunLook Look, string Kind) : DocxInline(Part, Look);
 
@@ -172,7 +178,8 @@ internal static class DocxInlines
 
             DocxInline? made = element.Space != DocxSpaces.W ? context.Objects.Inline(child, element, look, context.Part) : element.Local switch
             {
-                "t" or "delText" => Words(child, element, look),
+                "t" => (DocxInline?)Words(child, element, look) ?? Stand(child, look),
+                "delText" => Words(child, element, look),
                 "tab" => new DocxTabInline(child, look),
                 "br" => new DocxBreakInline(child, look, element.Attribute(DocxSpaces.W, "type") ?? "textWrapping"),
                 "cr" => new DocxBreakInline(child, look, "textWrapping"),
@@ -185,6 +192,12 @@ internal static class DocxInlines
             if (made is not null) items.Add(made with { Link = context.Link, Tracked = context.Tracked });
         }
     }
+
+    /// <summary>Where a <c>w:t</c> written empty — an opening tag and a closing one, nothing between — is stood in; null for any other.</summary>
+    private static DocxStandInline? Stand(ContentPart text, DocxRunLook look) =>
+        text.Children is [{ Kind: DocxKinds.Tag } opening, { Kind: DocxKinds.Tag }]
+            ? new DocxStandInline(text, look, opening.Start - text.Start + opening.Length)
+            : null;
 
     /// <summary>
     /// A ruby's base and its reading, each the words of the runs written in it, with how far the reading is raised and how it is set across the

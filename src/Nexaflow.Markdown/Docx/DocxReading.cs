@@ -17,15 +17,16 @@ internal sealed class DocxReading
     /// <summary>
     /// A reading of <paramref name="source"/> from <paramref name="from"/> up to <paramref name="to"/>, which stand where parts do — or, for an
     /// element read again on its own, where it does: inside <paramref name="depth"/> elements of its part, in the origin starting at
-    /// <paramref name="frame"/>.
+    /// <paramref name="frame"/>, held by the element named <paramref name="holder"/>.
     /// </summary>
-    public DocxReading(string source, int from, int to, int depth = 0, int frame = 0)
+    public DocxReading(string source, int from, int to, int depth = 0, int frame = 0, string? holder = null)
     {
         _source = source;
         _at = from;
         _end = to;
         _depth = depth;
         _base = frame;
+        _holder = holder;
     }
 
     /// <summary>How many elements of its part stand open round what this reading reads — none, reading whole parts.</summary>
@@ -33,6 +34,9 @@ internal sealed class DocxReading
 
     /// <summary>Where the origin what is being read counts from starts: the block it is in, or where the package starts.</summary>
     private int _base;
+
+    /// <summary>The name of the element holding what this reading reads, for an element read again on its own — what says whether it is a block.</summary>
+    private readonly string? _holder;
 
     /// <summary>The whole source, as a package.</summary>
     public BlockNode Package() => new(DocxParser.Language, Parts(first: true), DocxKinds.Package, offset: 0);
@@ -174,6 +178,23 @@ internal sealed class DocxReading
     private const int BlockDepth = 2;
 
     /// <summary>
+    /// Whether an element named <paramref name="name"/>, held by one named <paramref name="holder"/>, is a block counted from where it starts: a
+    /// table's row, or a paragraph or a table standing in a table's cell or in a content control's content.
+    /// </summary>
+    private static bool Originates(string name, string? holder)
+    {
+        if (holder is null) return false;
+
+    var local = Local(name);
+        var held = Local(holder);
+        return (local.SequenceEqual("tr") && held.SequenceEqual("tbl"))
+               || ((local.SequenceEqual("p") || local.SequenceEqual("tbl")) && (held.SequenceEqual("tc") || held.SequenceEqual("sdtContent")));
+    }
+
+    /// <summary>A name as written, without its prefix.</summary>
+    private static ReadOnlySpan<char> Local(string name) => name.AsSpan(name.IndexOf(':') + 1);
+
+    /// <summary>
     /// Where <paramref name="position"/> in the source stands counting from the origin it is read in — the block it is in, or where the
     /// package starts.
     /// </summary>
@@ -291,8 +312,10 @@ internal sealed class DocxReading
             return;
             }
 
-            // A block of a body — an element two inside its part's root — is an origin: what is inside it counts from where it starts.
-            var origin = _depth + open.Count == BlockDepth;
+            // A block of a body — an element two inside its part's root — is an origin: what is inside it counts from where it starts. So is a
+            // table's row, and a block standing in a table's cell or a content control's content, so a table, or a list of contents, is read and
+            // kept row by row and block by block.
+            var origin = _depth + open.Count == BlockDepth || Originates(name, open.Count > 0 ? open[^1].Name : _holder);
             var frame = _base;
             if (origin) _base = start;
 

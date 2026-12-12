@@ -1,7 +1,7 @@
 # Word documents
 
-A Word document — a `.docx` file, or a `.docm`, `.dotx` or `.dotm` — opens on a [Writing](help:Writing) page laid out on its
-pages as Word lays it out, and you can write in it there.
+A Word document — a `.docx` file, or a `.dotx` template — opens on a [Writing](help:Writing) page laid out on its pages as Word
+lays it out, and you can write in it there. A document or template carrying macros (`.docm`, `.dotm`) is not opened.
 
 ---
 

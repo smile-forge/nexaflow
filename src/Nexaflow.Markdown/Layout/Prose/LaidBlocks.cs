@@ -152,4 +152,38 @@ internal sealed record KeptLaying(ContentPart Part, LayoutTree Tree, double Heig
 
         return new LayoutMount(tree.Parted(parts, mounts));
     }
+
+    /// <summary>
+    /// The tree as laid, put down for <paramref name="now"/> — the very block it was laid from, as a later reading reads it — with only its own
+    /// pieces said again, and every tree mounted in it put down again lazily (<see cref="LayoutMount(LayoutMount, ContentPart, ContentPart)"/>):
+    /// each part a mounted tree names is found in <paramref name="now"/> only when it is asked after. So a block kept from one laying to the next
+    /// costs a step for each of its own pieces — a paragraph's lines, a table's rows — not one for everything it holds. Null where one of its own
+    /// pieces cannot be found again, so the block is laid afresh.
+    /// </summary>
+    public (LayoutTree Tree, List<LayoutDiagnostic> Trouble)? Placed(ContentPart now)
+    {
+        var moved = new MovedParts(Part, now);
+        var parts = new ISourcePart?[Tree.Count];
+        Dictionary<int, LayoutMount>? mounts = null;
+
+        for (var piece = 0; piece < Tree.Count; piece++)
+        {
+            if (Tree.MountOf(piece) is { } mount)
+            {
+                (mounts ??= [])[piece] = new LayoutMount(mount, Part, now);
+                continue;
+            }
+
+            if (!moved.Try(Tree.PartOf(piece), out parts[piece])) return null;
+        }
+
+        var trouble = new List<LayoutDiagnostic>(Trouble.Count);
+        foreach (var said in Trouble)
+        {
+            if (!moved.Try(said.Part, out var part)) return null;
+            trouble.Add(said with { Start = said.Start + moved.By, Part = part });
+        }
+
+        return (Tree.Parted(parts, mounts), trouble);
+    }
 }

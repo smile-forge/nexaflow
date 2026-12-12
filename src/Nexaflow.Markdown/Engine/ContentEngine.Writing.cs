@@ -163,7 +163,7 @@ public sealed partial class ContentEngine
     internal Laid Laid => _laid;
 
     /// <summary>The place the caret stands at, or -1 where it stands at none of them — found from its offset the first time it is asked of a tree.</summary>
-    internal int At => _at ??= _laid.Root.StopAt(this.State.Caret);
+    internal int At => _at ??= PlaceSeenAt(this.State.Caret);
 
     /// <summary>
     /// How much room the content has, in its own coordinates: the room it was given — less, where it scrolls itself, the room kept round it at
@@ -205,7 +205,7 @@ public sealed partial class ContentEngine
 
             // A box slid away from it slides to it first, which lays it again.
             SlideOnto(shown);
-            var at = _laid.Root.CaretRect(shown);
+            var at = CaretSeenAt(shown);
             if (!at.IsEmpty) Reveal(at);
         }
     }
@@ -232,6 +232,25 @@ public sealed partial class ContentEngine
             if (readOnly is null && Windows(language, state.Document)) return Windowed(language, state, _style, Room, only);
             if (readOnly is null) Closed();
 
+            // Content whose language lays it where it is seen is laid whole, but put together only where the reader reaches: what the
+            // reader moved to and has not been laid is brought onto the page once it is.
+            if (readOnly is null && language.LaidWhereSeen)
+            {
+                _layingSeen = true;
+                try
+                {
+                    var laid = Lay(_named, state, _style, Room, only);
+                    _seen = _shown;
+                    if (_reveal is { } target && _seen is { } seen && this.LaidAt(seen, target)) (_revealed, _reveal) = (target, null);
+                    return laid;
+                }
+                finally
+                {
+                    _layingSeen = false;
+                }
+            }
+
+            if (readOnly is null) _seen = null;
             return Lay(_named, state, _style, Room, only);
         }
         catch (Exception error)
@@ -290,7 +309,7 @@ public sealed partial class ContentEngine
         // An index is only ever true of the tree it was taken from, so one handed in from before laying out again says nothing
         // about the tree there is now — and the caret goes back to the innermost place at its offset. That is also why nothing
         // has to remember to clear it.
-        _at = relaid || at < 0 || at >= _laid.Places.Count ? _laid.Root.StopAt(this.State.Caret) : at;
+        _at = relaid || at < 0 || at >= _laid.Places.Count ? PlaceSeenAt(this.State.Caret) : at;
 
         var moved = was != (this.State.Caret, this.At);
 
@@ -369,36 +388,89 @@ public sealed partial class ContentEngine
     /// <summary>Moves the caret one stop. False when it ran off an end, where there is nowhere further to go.</summary>
     internal bool MoveCaret(bool forward, bool extend = false)
     {
-        // A stretch being shown as its characters is text, and moves like text: one character at a time. Stepping by layout
-        // stops cannot reach into it — every position inside maps to the one point where it sits in the laid-out content — so
-        // the caret jumped clean over the thing the reader had just asked to see, which is the only place they wanted to edit.
-        if (Typed(this.State.Caret) is { } typed)
-        {
-            var step = this.State.Caret + (forward ? 1 : -1);
-            if (step >= typed.Start && step <= typed.End) { MoveTo(step, -1, extend); return true; }
-        }
+    var moving = MovingEnd(extend);
+        var from = (Offset: moving, At: moving == this.State.Caret ? this.At : -1);
+        if (StepFrom(from, forward) is not { } to) return false;
 
-        // One step along the places, or — for a caret standing where none of them is, which is what a stretch shown as its own
-        // characters leaves behind — the nearest one past the offset it is at.
-        var next = this.At is >= 0 and var at ? _laid.Step(at, forward) : Rejoining(forward);
+        // In a document read as drawn the caret moves where it is seen to move: a place only markup parts from where it stands — the end of
+        // one run's words and the start of the next's, the tag closing the last of them — is passed over, as a word processor passes over it.
+        if (ReadsAsDrawn)
+            for (var passed = 0; passed < 64 && Seen(to.Offset, from.Offset) && StepFrom(to, forward) is { } further; passed++) to = further;
 
-        // Content a binding supplied is stepped over: nobody wrote it here, so there is nowhere in it to write.
-        while (next is { } over && Supplied(_laid.Places[over].Against)) next = _laid.Step(over, forward);
-
-        if (next is not { } landed) return false;
-
-        MoveTo(_laid.Places[landed].Offset, landed, extend);
+        MoveTo(to.Offset, to.At, extend);
         return true;
     }
 
-    /// <summary>The place a caret standing nowhere rejoins the declared ones at, or null at the edge.</summary>
-    private int? Rejoining(bool forward) =>
-        _laid.Root.StopPast(this.State.Caret, forward) is >= 0 and var at ? at : null;
+    /// <summary>
+    /// One step on from a caret at <paramref name="from"/> — its offset, and the place it stands at or -1: between letters where it stands among
+    /// words or in a stretch being typed (<see cref="Lettered"/>); else along the places, or — for a caret standing where none of them is, which is
+    /// what a stretch shown as its own characters leaves behind — to the nearest one past its offset. Content a binding supplied is stepped over:
+    /// nobody wrote it here, so there is nowhere in it to write. Null where there is nowhere further to go.
+    /// </summary>
+    private (int Offset, int At)? StepFrom((int Offset, int At) from, bool forward)
+    {
+        // A stretch being shown as its characters is text, and moves like text: one character at a time. Stepping by layout stops cannot reach
+        // into it — every position inside maps to the one point where it sits in the laid-out content — so the caret would jump clean over the
+        // thing the reader had just asked to see, which is the only place they wanted to edit.
+        if (Lettered(from.Offset, forward) is { } letter) return (letter, -1);
+
+        var next = from.At >= 0 ? _laid.Step(from.At, forward) : _laid.Root.StopPast(from.Offset, forward) is >= 0 and var past ? past : null;
+        while (next is { } over && Supplied(_laid.Places[over].Against)) next = _laid.Step(over, forward);
+
+        return next is { } landed ? (_laid.Places[landed].Offset, landed) : null;
+    }
+
+    /// <summary>Whether a caret at <paramref name="offset"/> is drawn where one at <paramref name="other"/> is: the same line, the same point along it.</summary>
+    private bool Seen(int offset, int other)
+    {
+        var (here, there) = (CaretSeenAt(offset), CaretSeenAt(other));
+        return !here.IsEmpty && Math.Abs(here.X - there.X) < 0.5 && Math.Abs(here.Y - there.Y) < 0.5 && Math.Abs(here.Height - there.Height) < 0.5;
+    }
+
+    /// <summary>
+    /// The caret at <paramref name="offset"/> as drawn: where its source is drawn more than once — a header on every page — at the one nearest where
+    /// the reader last saw the caret (<see cref="_caretSeen"/>), so a caret put in page two's header stays there rather than going to page one's.
+    /// </summary>
+    private LayoutRect CaretSeenAt(int offset) => _caretSeen is { } near ? _laid.Root.CaretRect(offset, near) : _laid.Root.CaretRect(offset);
+
+    /// <summary>
+    /// The place a caret at <paramref name="offset"/> stands at: the innermost there — or, where the same words are drawn more than once (a header
+    /// on every page), the copy of that place nearest where the caret was last seen. Only copies compete: places where two pieces meet — the end
+    /// of one and the start of the next, one unit's end and the next one's start — stand for different things, and the innermost of them is meant.
+    /// </summary>
+    private int PlaceSeenAt(int offset)
+    {
+        var first = _laid.Root.StopAt(offset);
+        if (first < 0 || _caretSeen is not { } near) return first;
+
+        var innermost = _laid.Places[first];
+        if (innermost.Against.Part is not { } part || innermost.CaretRect() is not { IsEmpty: false } at) return first;
+
+        var (best, distance) = (first, Math.Abs(at.Y - near));
+        for (var place = first + 1; place < _laid.Places.Count && _laid.Places[place].Offset == offset; place++)
+            if (_laid.Places[place].Against.Part is { } other && other.Start == part.Start && other.Length == part.Length
+                && _laid.Places[place].CaretRect() is { IsEmpty: false } copy && Math.Abs(copy.Y - near) < distance)
+                (best, distance) = (place, Math.Abs(copy.Y - near));
+
+        return best;
+    }
+
+    /// <summary>
+    /// Where a key moves from: the caret — or, stretching what is picked out, the end of it away from where it was begun, which is its start where
+    /// it was picked out backwards. The caret stands at a stretch's end whichever way it was made, so stepping from it would only ever move that end.
+    /// </summary>
+    private int MovingEnd(bool extend)
+    {
+        if (!extend || !this.State.HasSelection) return this.State.Caret;
+
+        var (start, end) = (this.State.SelectionStart, this.State.SelectionStart + this.State.SelectionLength);
+        return Anchor == end ? start : Anchor == start ? end : this.State.Caret;
+    }
 
     /// <summary>Up and down — across a fraction bar, out of a script, from a note to the word under it.</summary>
     internal bool MoveCaretVertically(bool up, bool extend = false)
     {
-        if (_laid.Root.StepVertical(this.State.Caret, up) is not { } next) return false;
+        if (_laid.Root.StepVertical(MovingEnd(extend), up) is not { } next) return false;
 
         MoveTo(next, _laid.Root.StopAt(next), extend);
         return true;
@@ -426,23 +498,47 @@ public sealed partial class ContentEngine
 
         // Sent somewhere not laid — the end of a long document — it goes there as it is: the content is laid there, and the place brought
         // onto the page, as it is for a caret put anywhere not laid. What is laid is no guide to where in it a caret may rest.
-        if (_window is { } window && !this.LaidAt(window, clamped)) return clamped;
+        if ((_window ?? _seen) is { } window && !this.LaidAt(window, clamped)) return clamped;
 
-        // Inside the stretch being written every character is its own stop, so the caret goes exactly where it was put; the
-        // settled content snaps to the places a caret may rest.
-        return Typed(clamped) is not null ? clamped : _laid.NearestStop(clamped);
+        // Inside the stretch being written every character is its own stop, and among words every place between two letters, so the caret
+        // goes where it was put, or between the letters nearest it; the settled content snaps to the places a caret may rest.
+        return Resting(clamped) ?? _laid.NearestStop(clamped);
     }
 
     /// <summary>
-    /// The stretch of source a caret at this offset steps through a character at a time, or null where it stands among the
-    /// declared places. Covers both a stretch mid-typing and an ordinary run of text — neither has a layout stop per character,
-    /// so in both the caret goes exactly where it was put.
+    /// Where the caret goes one letter on from <paramref name="offset"/>, where there is no layout stop per letter to step by: in a stretch being
+    /// typed, the next character; among words, past the whole of the next letter — every character a reference or a code writes for it, never a
+    /// place inside them or inside the markup round the words. Null at the edge of either, or where neither stands.
     /// </summary>
-    private (int Start, int End)? Typed(int offset)
+    private int? Lettered(int offset, bool forward)
     {
-        if (this.State.Raw is { } zone && zone.Holds(offset)) return (zone.Start, zone.End);
+        if (this.State.Raw is { } zone && zone.Holds(offset))
+        {
+            var next = offset + (forward ? 1 : -1);
+            return next >= zone.Start && next <= zone.End ? next : null;
+        }
 
-        return _laid.Root.WordsAt(offset) is { Part: { } part } ? (part.Start, part.End()) : null;
+        if (_laid.Root.WordsAt(offset) is not { Words: { } words, Part: { } part }) return null;
+
+        if (words.Letters is null)
+        {
+            var next = offset + (forward ? 1 : -1);
+            return next >= part.Start && next <= part.End() ? next : null;
+        }
+
+        return words.Letters.Next(offset - part.Start, forward) is { } between ? part.Start + between : null;
+    }
+
+    /// <summary>
+    /// Where a caret put at <paramref name="offset"/> rests without a layout stop to snap to: in a stretch being typed, exactly there; among words,
+    /// between the two letters nearest it. Null where neither stands.
+    /// </summary>
+    private int? Resting(int offset)
+    {
+        if (this.State.Raw is { } zone && zone.Holds(offset)) return offset;
+        if (_laid.Root.WordsAt(offset) is not { Words: { } words, Part: { } part }) return null;
+
+        return words.Letters is null ? offset : words.Letters.Nearest(offset - part.Start) is { } between ? part.Start + between : null;
     }
 
     // ── Typing ──────────────────────────────────────────────────────────────
@@ -749,6 +845,12 @@ public sealed partial class ContentEngine
 
     /// <summary>Where what is picked out runs from.</summary>
     internal int Anchor { get; set; }
+
+    /// <summary>
+    /// How far down the content the caret was last seen — where a press put it, or where it was last brought into view — or null before either:
+    /// which of several places drawing the same source it stands at.
+    /// </summary>
+    private double? _caretSeen;
 
     /// <summary>Selects a source range, snapped out to whole constructs.</summary>
     internal void Select(int start, int length)

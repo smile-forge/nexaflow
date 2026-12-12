@@ -35,7 +35,7 @@ public sealed class DocxWritingFormat : IWritingFormat
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
         WritingFileType document = new(Str.Get("Docx.Format.Name"), ".docx");
-        return extension is ".docm" or ".dotx" or ".dotm" && extension != document.Extension
+        return extension is ".dotx"
             ? [new WritingFileType(Str.Get("Docx.Format.Name") + $" ({extension})", extension), document]
             : [document];
     }

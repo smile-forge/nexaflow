@@ -90,17 +90,26 @@ internal static class DocxFloating
     /// <paramref name="at"/> being where <paramref name="tree"/> itself is put down — onto <paramref name="into"/>. Where a piece stands is
     /// worked out only for a piece put down or anchored, so a line holding none costs a look at each of its pieces.
     /// </summary>
-    public static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into)
+    public static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into) =>
+        Anchored(tree, at, into, static part => part);
+
+    /// <summary>
+    /// The same, each part a piece names said as it stands now through <paramref name="restated"/> — every mount walked through on the way down,
+    /// innermost first, as a piece's part is (<see cref="LayoutPiece.Part"/>) — so a drawing in a block put down again lazily is anchored where its
+    /// part stands now, not where it stood when the block was laid.
+    /// </summary>
+    private static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into,
+                                 Func<ISourcePart?, ISourcePart?> restated)
     {
         for (var piece = 0; piece < tree.Count; piece++)
         {
             if (tree.MountOf(piece) is { } mount)
             {
-                Anchored(mount.Tree, Origin(tree, piece, at), into);
+                Anchored(mount.Tree, Origin(tree, piece, at), into, part => restated(mount.Restated(part)));
                 continue;
             }
 
-            if (tree.KindOf(piece) == DocxPieceKinds.Anchor && tree.PartOf(piece)?.TreePart() is { Node: DocxDrawing drawing } part)
+            if (tree.KindOf(piece) == DocxPieceKinds.Anchor && restated(tree.PartOf(piece))?.TreePart() is { Node: DocxDrawing drawing } part)
                 into.Add((part, drawing, Origin(tree, 0, at), Origin(tree, piece, at).X));
         }
     }

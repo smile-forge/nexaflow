@@ -244,7 +244,9 @@ public sealed partial class ContentEngine
     /// </returns>
     internal bool OpenAsWritten(LayoutPoint at)
     {
-        if (_readOnly || Blocked(at) is not { } block) return false;
+        // Content whose source is formatting nobody reads — a Word document, rich text — is never shown as it was written: two presses there are
+        // two presses on its words, which pick one out.
+        if (_readOnly || ReadsAsDrawn || Blocked(at) is not { } block) return false;
 
         // As much of it as is drawn when it is shown: the line ending that closes it is not somewhere to write.
         var zone = new RawZone(block.Start, block.Start + block.Print().TrimEnd('\n', '\r').Length);

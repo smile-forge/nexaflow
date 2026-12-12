@@ -13,9 +13,10 @@ namespace Nexaflow.Features.Office.Packaging;
 /// caller doesn't ask for: opening reads only the central directory.
 /// </para>
 /// <para>
-/// Part names are held without the leading slash (<c>word/document.xml</c>) and compared case-insensitively,
-/// as OPC requires — a producer that writes a relationship target in a different case from its zip entry
-/// still resolves.
+/// Part names are held without the leading slash (<c>word/document.xml</c>), decoded, and compared
+/// case-insensitively, as OPC requires — a producer that writes a relationship target in a different case
+/// from its zip entry still resolves, and a part whose name holds a space or a letter outside ASCII, which
+/// the zip names percent-encoded as a relationship does, is found by either spelling.
 /// </para>
 /// </summary>
 internal sealed class OpcPackage : IDisposable
@@ -27,7 +28,7 @@ internal sealed class OpcPackage : IDisposable
     {
         _zip = zip;
         foreach (var entry in zip.Entries)
-            _parts.TryAdd(entry.FullName.Replace('\\', '/').TrimStart('/'), entry);
+            _parts.TryAdd(Uri.UnescapeDataString(entry.FullName.Replace('\\', '/').TrimStart('/')), entry);
     }
 
     /// <summary>

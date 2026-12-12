@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 
@@ -64,11 +65,13 @@ internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlo
         var blocks = new List<DocxFlowBlock>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // The marks are found among the nodes: only which notes, in what order, is asked — nothing of where any stands.
-        foreach (var node in body.Node.SelfAndDescendants())
+        var marks = new List<string>();
+        Endnoted(body.Node, marks, top: true);
+        foreach (var id in marks)
         {
-            if (node is not DocxNoteMark { Endnote: true, InNote: false } mark || !seen.Add(mark.Id)) continue;
+            if (!seen.Add(id)) continue;
 
-            var (note, name) = Note("endnote", mark.Id);
+            var (note, name) = Note("endnote", id);
             if (note is null) continue;
 
             if (blocks.Count == 0 && Separating("endnote") is ({ } separator, var separatorPart))
@@ -77,6 +80,30 @@ internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlo
         }
 
         return blocks;
+    }
+
+    /// <summary>The endnotes each block refers to, kept with the block: a node never changes, so what it refers to is found once.</summary>
+    private static readonly ConditionalWeakTable<ContentNode, string[]> EndnotesHeld = new();
+
+    /// <summary>
+    /// The endnotes <paramref name="node"/> refers to, in order, onto <paramref name="into"/> — each block counted from where it starts found
+    /// once and kept, so a body is read again only where it changed.
+    /// </summary>
+    private static void Endnoted(ContentNode node, List<string> into, bool top)
+    {
+        if (!top && node.IsOrigin)
+        {
+            into.AddRange(EndnotesHeld.GetValue(node, static block =>
+            {
+                var own = new List<string>();
+                Endnoted(block, own, top: true);
+                return [.. own];
+            }));
+            return;
+        }
+
+        if (node is DocxNoteMark { Endnote: true, InNote: false } mark) into.Add(mark.Id);
+        foreach (var child in node.Children) Endnoted(child, into, top: false);
     }
 
     /// <summary>Each paragraph of <paramref name="note"/>, in <paramref name="part"/>, laid <paramref name="width"/> wide onto <paramref name="blocks"/>.</summary>

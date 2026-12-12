@@ -67,6 +67,12 @@ public sealed partial class ContentEngine
     /// <summary>Whether the content is being laid where the reader is — so a body read a stretch at a time lays only what is near the screen too — rather than whole.</summary>
     private bool _windowing;
 
+    /// <summary>Whether content shown whole is being laid where the reader reaches (<see cref="ContentLanguage.LaidWhereSeen"/>) just now.</summary>
+    private bool _layingSeen;
+
+    /// <summary>The content shown whole, laid where the reader reaches — asked again as the reader moves whether it lays what they reach — or null.</summary>
+    private ContentWindow? _seen;
+
     /// <summary>Whether a raised <see cref="Grew"/> is still to be answered, so the reader moving again does not raise it twice.</summary>
     private int _growing;
 
@@ -427,7 +433,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal bool Uncover(int offset)
     {
-        if (_window is not { } window || offset < 0 || offset > window.Document.Length) return false;
+        if ((_window ?? _seen) is not { } window || offset < 0 || offset > window.Document.Length) return false;
         if (this.LaidAt(window, offset)) return false;
 
         Uncovering(offset);
@@ -436,12 +442,12 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>
-    /// Whether <paramref name="state"/>'s caret is somewhere a long document has not laid — remembering it, so the next laying out lays
-    /// it and brings it onto the page.
+    /// Whether <paramref name="state"/>'s caret is somewhere a long document — or content shown whole and laid where it is seen — has not laid,
+    /// remembering it, so the next laying out lays it and brings it onto the page.
     /// </summary>
     private bool Reaches(EditState state)
     {
-        if (_window is not { } window) return false;
+        if ((_window ?? _seen) is not { } window) return false;
         if (this.LaidAt(window, state.Caret)) return false;
 
         _reveal = state.Caret;
@@ -592,14 +598,34 @@ public sealed partial class ContentEngine
         if (Interlocked.Exchange(ref _growing, 1) == 0) AtHome(Grown);
     }
 
-    /// <summary>Says there is more to lay where what is on screen has come to a unit not laid, or past what is read.</summary>
+    /// <summary>
+    /// Says there is more to lay where what is on screen has come to a unit not laid, or past what is read — or, for content shown whole and
+    /// laid where it is seen, past what it laid.
+    /// </summary>
     private void Approached()
     {
-        if (_window is not { } window || View.OnScreen is null) return;
+        if (View.OnScreen is null) return;
+
+        if (_window is not { } window)
+        {
+            if (_seen is { } seen && !this.StillSeen(seen)) Grow();
+            return;
+        }
 
         // A body the screen has come into the part of that is not laid has its holder laid again, so it lays that part.
         var bodiesShort = this.BodiesShort();
         if (bodiesShort || this.Short(window, this.State)) Grow();
+    }
+
+    /// <summary>Whether every unit of <paramref name="window"/>, shown whole and laid where it is seen, lays all the reader reaches of it now.</summary>
+    private bool StillSeen(ContentWindow window)
+    {
+        for (var index = 0; index < window.Listed.Count && index < window.Tops.Length; index++)
+            if (window.Staged.TryGetValue(window.Listed[index].Unit.Tree, out var staged) && staged.Laid is { } laid
+                && !Covered(window, index, laid, this.ReachIn(window, index, window.Tops, this.Reach())))
+                return false;
+
+        return true;
     }
 
     /// <summary>

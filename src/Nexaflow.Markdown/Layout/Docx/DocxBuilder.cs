@@ -62,16 +62,22 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         var last = sections.Count > 0 ? sections[^1].Section : DocxSection.Usual;
         var pages = paging.Pages(sections, notes.Endnotes(root, DocxUnits.Dip(last.ColumnPlaces()[0].Width)));
 
+        // Every page is poured, so the page count and where each page stands are the document's; only those the reader reaches are put together.
+        var seen = this.Seen(pages, out var reached);
+
         var inSection = pages.GroupBy(page => page.SectionIndex).ToDictionary(group => group.Key, group => group.Count());
-        foreach (var page in pages)
+        for (var index = 0; index < pages.Count; index++)
         {
+            if (!seen[index]) continue;
+
+            var page = pages[index];
             var place = new DocxPlace(page.Number, page.Section.PageNumberFormat, pages.Count, page.SectionIndex + 1, inSection[page.SectionIndex]);
             if (page.Header is { } header && headers.Laid(page, true, sections, place) is { } again) page.Header = (again.Tree, header.At);
             if (page.Footer is { } footer && headers.Laid(page, false, sections, place) is { } below) page.Footer = (below.Tree, footer.At);
         }
 
         var paper = Background(root.Children[head].Node as DocxBodyHead, facts, types);
-        return Composed(pages, paper, objects, types);
+        return Composed(root, pages, paper, objects, types, seen) with { Reached = reached };
     }
 
     /// <summary>
@@ -136,7 +142,14 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     /// <summary>A block as it was laid last time, where it reads as it did and is laid at the same width — every piece standing for what it now stands for.</summary>
     private DocxFlowBlock? Kept(LaidBlock? slot, ContentPart part, double width)
     {
-        if (slot?.Last is not { } last || last.Room != width || last.IsReadOnly != IsReadOnly || last.At(part) is not { } moved) return null;
+        if (slot?.Last is not { } last || last.Room != width || last.IsReadOnly != IsReadOnly) return null;
+
+        // The very block laid is put down again from how it was first laid, each part found only when asked after; another block standing
+        // where it stood is it only where every piece it laid is found again in it.
+        if (ReferenceEquals(last.Part.Node, part.Node))
+            return last.Placed(part) is { } placed ? new DocxFlowBlock(part, placed.Tree, last.Height) : null;
+
+        if (last.At(part) is not { } moved) return null;
 
         var tree = last.Tree.Parted(moved.Parts, moved.Mounts);
         slot.Last = last with { Part = part, Tree = tree };
@@ -174,18 +187,30 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     }
 
     /// <summary>Every page one under another, each at its own size on its paper, with room round it.</summary>
-    private Laid Composed(IReadOnlyList<DocxPage> pages, LayoutInk paper, DocxObjects objects, DocxTypesetting types)
+    private Laid Composed(ContentPart root, IReadOnlyList<DocxPage> pages, LayoutInk paper, DocxObjects objects, DocxTypesetting types, bool[] seen)
     {
         var build = new LayoutBuilder(Medium, pages.Count * 8);
-        build.Open(DocxPieceKinds.Pages, stops: LayoutStops.None);
+        // The pages stand for the whole document: what is picked out anywhere in it is a stretch of it, and nothing past it.
+        build.Open(DocxPieceKinds.Pages, root, stops: LayoutStops.None);
 
         var (wide, tall) = (0.0, 0.0);
-        foreach (var page in pages)
+        for (var index = 0; index < pages.Count; index++)
         {
+            var page = pages[index];
             var sheet = new LayoutRect(0, 0, page.Width, page.Height);
             build.Open(DocxPieceKinds.Page, null, new LayoutPoint(Margin, tall + Margin), LayoutStops.None, paints: new LayoutPaint(Clip: Medium.Rectangle(sheet)));
             build.PageOn(sheet);
             build.Draw(new WashMark(sheet, paper));
+
+            // A page the reader does not reach is its sheet alone, where it stands: put together when they come to it.
+            if (!seen[index])
+            {
+                build.Covers(sheet);
+                build.Close();
+                wide = Math.Max(wide, page.Width + (2 * Margin));
+                tall += page.Height + (2 * Margin);
+                continue;
+            }
 
             if (page.Behind.Count > 0)
             {
@@ -234,6 +259,96 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
 
         build.Close();
         return new Laid(build.Seal(), wide, tall, []);
+    }
+
+    /// <summary>
+    /// Which of <paramref name="pages"/> are put together where the reader's reach is asked (<see cref="ContentBuilder.ReaderReach"/>): every
+    /// page the stretch of the page it asks for reaches, and the one holding each place it asks for — the caret, each end of what is picked out,
+    /// where the reader went — and, in <paramref name="reached"/>, what that lays: the stretch of the page, and what the pages put together draw.
+    /// Every page, and nothing said, where nothing is asked — a picture of the whole document, to print or to keep.
+    /// </summary>
+    private bool[] Seen(IReadOnlyList<DocxPage> pages, out LayoutReached? reached)
+    {
+        var seen = new bool[pages.Count];
+        reached = null;
+        if (ReaderReach is not { } reach)
+        {
+            Array.Fill(seen, true);
+            return seen;
+        }
+
+        var held = new List<(int Start, int End)>[pages.Count];
+        var (top, bottom) = (double.PositiveInfinity, double.NegativeInfinity);
+        var tall = 0.0;
+        for (var index = 0; index < pages.Count; index++)
+        {
+            held[index] = Held(pages[index]);
+            var (from, to) = (tall, tall + pages[index].Height + (2 * Margin));
+            if (from < reach.Bottom && to > reach.Top)
+            {
+                seen[index] = true;
+                (top, bottom) = (Math.Min(top, from), Math.Max(bottom, to));
+            }
+
+            tall = to;
+        }
+
+        foreach (var place in reach.Places)
+            for (var index = 0; index < pages.Count; index++)
+                if (held[index].Exists(span => place >= span.Start && place <= span.End))
+                {
+                    seen[index] = true;
+                    break;
+                }
+
+        var stretches = new List<(int Start, int End)>();
+        foreach (var span in Enumerable.Range(0, pages.Count).Where(index => seen[index]).SelectMany(index => held[index]).OrderBy(span => span.Start))
+            if (stretches.Count > 0 && span.Start <= stretches[^1].End) stretches[^1] = (stretches[^1].Start, Math.Max(stretches[^1].End, span.End));
+            else stretches.Add(span);
+
+        reached = top <= bottom ? new LayoutReached(top, bottom, stretches) : new LayoutReached(reach.Top, reach.Top, stretches);
+        return seen;
+    }
+
+    /// <summary>The stretches of the document <paramref name="page"/> draws: its body, from the first line or row poured onto it to the last, its header, its footer and its notes.</summary>
+    private static List<(int Start, int End)> Held(DocxPage page)
+    {
+        var held = new List<(int Start, int End)>();
+
+        void Add(LayoutMount first, LayoutMount last)
+        {
+            if (Drawn(first, first: true) is { } from && Drawn(last, first: false) is { } to)
+                held.Add((Math.Min(from.Start, to.Start), Math.Max(from.End(), to.End())));
+        }
+
+        if (page.Body.Count > 0) Add(page.Body[0].Mount, page.Body[^1].Mount);
+        if (page.Header is { } header) Add(new LayoutMount(header.Tree), new LayoutMount(header.Tree));
+        if (page.Footer is { } footer) Add(new LayoutMount(footer.Tree), new LayoutMount(footer.Tree));
+        foreach (var (tree, _, _) in page.Notes) Add(new LayoutMount(tree), new LayoutMount(tree));
+
+        return held;
+    }
+
+    /// <summary>
+    /// The first — or the last — part what <paramref name="mount"/> puts down draws, as it stands now: through every mount on the way down, then
+    /// <paramref name="mount"/>. Null where it draws nothing written.
+    /// </summary>
+    private static ISourcePart? Drawn(LayoutMount mount, bool first)
+    {
+        var tree = mount.Tree;
+        for (var step = 0; step < tree.Count; step++)
+        {
+            var piece = first ? step : tree.Count - 1 - step;
+            if (tree.MountOf(piece) is { } inner)
+            {
+                if (Drawn(inner, first) is { } found) return mount.Restated(found);
+                continue;
+            }
+
+            if (tree.PartOf(piece) is { } part) return mount.Restated(part);
+        }
+
+        return null;
     }
 }
 

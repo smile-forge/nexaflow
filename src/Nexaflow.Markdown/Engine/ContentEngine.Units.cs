@@ -448,7 +448,8 @@ public sealed partial class ContentEngine
     /// reaches — the screen and a screen either side of it, in the unit's own frame, and the caret, each end of what is picked out and where
     /// the reader went, where they are in it — or null where all of it is to be laid, as where the content is laid whole.
     /// </summary>
-    private LayoutReach? ReachOf(ContentWindow window, int index, double[] tops) => _windowing ? this.ReachIn(window, index, tops, this.Reach()) : null;
+    private LayoutReach? ReachOf(ContentWindow window, int index, double[] tops) =>
+        _windowing || _layingSeen ? this.ReachIn(window, index, tops, this.Reach()) : null;
 
     /// <summary>
     /// What of the unit at <paramref name="index"/> of <paramref name="window"/>, standing where <paramref name="tops"/> puts it, the reader

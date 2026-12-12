@@ -115,11 +115,20 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
         foreach (var child in node.Children) this.ReferencesIn(child, into);
     }
 
-    /// <summary>Every note a block of a body refers to, in order — read once while it is the same block.</summary>
+    /// <summary>
+    /// The notes <paramref name="block"/> refers to, in order — found once and kept with it, and from the blocks inside it counted from where
+    /// they start (a paragraph in a table's cell) as each of those was kept, so a long table is read again only where it changed.
+    /// </summary>
     private IReadOnlyList<(bool Endnote, string Id, bool Custom)> ReferencesOf(ContentNode block)
     {
         if (memory!.Recalled<NotesReferred>(typeof(NotesReferred), block) is not { } referred)
-            memory.Keep(typeof(NotesReferred), block, referred = new NotesReferred([.. Referred(block)]));
+        {
+            var found = new List<(bool Endnote, string Id, bool Custom)>();
+            if (block is DocxRun) found.AddRange(Referred(block));
+            else foreach (var child in block.Children) this.ReferencesIn(child, found);
+
+            memory.Keep(typeof(NotesReferred), block, referred = new NotesReferred(found));
+        }
 
         return referred.References;
     }

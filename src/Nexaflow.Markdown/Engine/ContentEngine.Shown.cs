@@ -44,7 +44,7 @@ public sealed partial class ContentEngine
         var state = this.State;
         var dropping = Dropping;
 
-        _carets.Add(dropping is not null || At < 0 ? _laid.Root.CaretRect(dropping ?? state.Caret) : _laid.Places[At].CaretRect());
+        _carets.Add(dropping is not null || At < 0 ? CaretSeenAt(dropping ?? state.Caret) : _laid.Places[At].CaretRect());
 
         if (state.Selected is ColumnRanges block)
             foreach (var row in block)

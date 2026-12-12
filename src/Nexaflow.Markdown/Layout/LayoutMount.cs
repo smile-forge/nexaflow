@@ -51,6 +51,21 @@ public sealed class LayoutMount
         _moved = ReferenceEquals(drawnFrom, now) ? null : new MovedParts(drawnFrom, now);
     }
 
+    /// <summary>
+    /// <paramref name="mount"/>'s tree put down for <paramref name="now"/> — the block it was laid in, as a later reading reads it, written and
+    /// worked out exactly as it was laid from <paramref name="drawnFrom"/> — each part it names found as <paramref name="mount"/> finds it, then
+    /// again in <paramref name="now"/>, only when it is asked after: so a block laid before is put down again without a walk through all it holds.
+    /// </summary>
+    public LayoutMount(LayoutMount mount, ContentPart drawnFrom, ContentPart now) : this(mount.Tree)
+    {
+        this.Shift = mount.Shift + (now.Start - drawnFrom.Start);
+        _inner = mount;
+        _moved = ReferenceEquals(drawnFrom, now) ? null : new MovedParts(drawnFrom, now);
+    }
+
+    /// <summary>The mount this one puts down again further along, which finds each part first — or null where this is the first.</summary>
+    private readonly LayoutMount? _inner;
+
     /// <summary>The tree put down.</summary>
     public LayoutTree Tree { get; }
 
@@ -63,6 +78,7 @@ public sealed class LayoutMount
     /// </summary>
     internal ISourcePart? Restated(ISourcePart? part)
     {
+        if (_inner is not null) part = _inner.Restated(part);
         if (_moved is null || part is null) return part;
 
         _restated ??= new(ReferenceEqualityComparer.Instance);

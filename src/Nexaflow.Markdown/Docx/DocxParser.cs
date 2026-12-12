@@ -154,7 +154,9 @@ public static class DocxParser
             var deeper = child.Kind == DocxKinds.Part ? 0 : depth + 1;
             var again = Inside(child, start, counted, deeper, within, changedFrom, changedTo, by, now) is { } inner
                 ? child.With(inner)
-                : child.Kind == DocxKinds.Element ? new DocxReading(now.Slice(start, end + by - start), 0, end + by - start, depth, within - start).Element() : null;
+                : child.Kind == DocxKinds.Element
+                    ? new DocxReading(now.Slice(start, end + by - start), 0, end + by - start, depth, within - start, Holder(node)).Element()
+                    : null;
             if (again is null) return null;
 
             var kept = new List<ContentNode>(children.Count);
@@ -166,6 +168,10 @@ public static class DocxParser
 
         return null;
     }
+
+    /// <summary>The name of <paramref name="node"/> as its start tag writes it, where it is an element — what an element read again inside it is held by.</summary>
+    private static string? Holder(ContentNode node) =>
+        node.Kind == DocxKinds.Element && node.Children is [{ Kind: DocxKinds.Tag } tag, ..] ? DocxMarkup.NameOf(tag.Text) : null;
 
     /// <summary>
     /// The words of a document as plain text — what a reader of it reads, for whatever wants its words without drawing them: each paragraph

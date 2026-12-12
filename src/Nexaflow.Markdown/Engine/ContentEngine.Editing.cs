@@ -174,7 +174,7 @@ public sealed partial class ContentEngine
             {
                 done();
                 return null;
-            }) { Shape = RibbonMarks.Marked(_medium, new LayoutIntent(verb)) };
+            }) { Shape = RibbonMarks.Marked(_medium, new LayoutIntent(verb)), Group = "clipboard" };
     }
 
     /// <summary>

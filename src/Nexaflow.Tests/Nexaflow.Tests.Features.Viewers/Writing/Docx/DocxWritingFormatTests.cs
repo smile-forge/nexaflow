@@ -107,6 +107,20 @@ public class DocxWritingFormatTests
     });
 
     [TestMethod]
+    public void APackageWhosePartNamesArePercentEncoded_IsOpened_ItsMainPartFoundByItsRelationship() => AsyncPump.Run(async () =>
+    {
+        var vm = new WritingViewModel(new DocxWritingFormat(), TestSampleData.Path("office", "relocated.docx"), Shell(), VirtualFileSystem.Instance);
+        try
+        {
+            await vm.Loaded;
+
+            Assert.AreEqual(DocxParser.Language, vm.WrittenIn, "a Word document, though nothing of it is at word/");
+            StringAssert.Contains(vm.Document.ToString(), OfficeSamples.RelocatedBodyNeedle);
+        }
+        finally { vm.Release(); }
+    });
+
+    [TestMethod]
     public void TheFooter_CountsTheWordsAndParagraphsItDraws_AndTheFilesSize() => AsyncPump.Run(async () =>
     {
         var vm = new WritingViewModel(new DocxWritingFormat(), Written(), Shell(), VirtualFileSystem.Instance);
@@ -182,13 +196,13 @@ public class DocxWritingFormatTests
     {
         var format = new DocxWritingFormat();
 
-        foreach (var extension in (string[])[".docx", ".docm", ".dotx", ".dotm"]) CollectionAssert.Contains(format.Extensions.ToArray(), extension);
+        CollectionAssert.AreEquivalent((string[])[".docx", ".dotx"], format.Extensions.ToArray(), "documents and templates — none carrying macros");
         Assert.AreEqual(WritingUnit.Paragraphs, format.Unit);
         Assert.AreEqual(WritingViews.Rendered, format.Views);
         Assert.IsFalse(format.WritesAsTyped, "what is typed is words among markup, never the source as a whole");
         Assert.IsNotNull(format.Package, "a package, unpacked while open and packed again on save");
 
-        Assert.AreEqual(".docm", format.SaveTypesFor(@"C:\letters\macro.docm")[0].Extension, "a document with macros stays one");
+        Assert.AreEqual(".dotx", format.SaveTypesFor(@"C:\letters\letterhead.dotx")[0].Extension, "a template stays one");
         Assert.AreEqual(".docx", format.SaveTypesFor(@"C:\letters\plain.docx").Single().Extension);
     }
 }

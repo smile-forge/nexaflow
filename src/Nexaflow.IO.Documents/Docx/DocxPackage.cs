@@ -29,7 +29,7 @@ public static class DocxPackage
     public const string Extension = ".docx";
 
     /// <summary>The extensions of what Word writes as such a package: a document, one with macros, and their templates.</summary>
-    public static IReadOnlyList<string> Extensions { get; } = [".docx", ".docm", ".dotx", ".dotm"];
+    public static IReadOnlyList<string> Extensions { get; } = [".docx", ".dotx"];
 
     private const string ContentTypes = "/[Content_Types].xml";
 

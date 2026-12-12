@@ -56,8 +56,10 @@ public sealed partial class ContentEngine
 
         SlideOnto(caret);
 
-        var at = _laid.Root.CaretRect(caret);
+        var at = CaretSeenAt(caret);
         if (at.IsEmpty) return null;
+
+        _caretSeen = at.Y;
 
         if (!View.Scrolls) return at;
 

@@ -52,12 +52,9 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         if (memory is null) return Laid(block, inPart, width, place);
 
         var layings = memory.Recalled<BlockLayings>(typeof(DocxBlockLaying), block.Node);
-        if (layings is not null && layings.Laid.TryGetValue((width, place), out var last) && last.IsReadOnly == readOnly && last.At(block) is { } moved)
-        {
-            var tree = last.Tree.Parted(moved.Parts, moved.Mounts);
-            layings.Laid[(width, place)] = last with { Part = block, Tree = tree };
-            return (tree, last.Height);
-        }
+        // Kept by the block itself, so it is the very block laid: put down again from how it was first laid, each part found only when asked after.
+        if (layings is not null && layings.Laid.TryGetValue((width, place), out var last) && last.IsReadOnly == readOnly && last.Placed(block) is { } placed)
+            return (placed.Tree, last.Height);
 
         var laid = Laid(block, inPart, width, place);
         if (laid is { } made)
@@ -192,7 +189,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     private (LayoutTree, double) Table(ContentPart part, DocxTable node, string inPart, double room, DocxPlace? place)
     {
         var look = node.Look;
-        var columns = Columns(part, node, room);
+        var columns = Columns(part, node, room, inPart);
         var tableWidth = columns.Sum();
 
         var indent = look.Indent?.Within(room) is { } written ? DocxUnits.Dip(written) : 0;
@@ -280,7 +277,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     };
 
     /// <summary>The widths of the table's grid's columns, in device-independent pixels: as its grid says, brought within the room where it is wider and not fixed.</summary>
-    private static double[] Columns(ContentPart part, DocxTable node, double room)
+    private double[] Columns(ContentPart part, DocxTable node, double room, string inPart)
     {
         var grid = node.Grid.Select(DocxUnits.Dip).ToArray();
         var count = Math.Max(grid.Length, part.Children.SelectMany(Rows).Select(row => row.Children.SelectMany(Cells).Sum(cell => ((DocxCell)cell.Node).Span)).DefaultIfEmpty(1).Max());
@@ -293,15 +290,73 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
             grid = [.. Enumerable.Range(0, count).Select(column => column < grid.Length && grid[column] > 0 ? grid[column] : Math.Max(share, 12))];
         }
 
-        // A table set wider than the room it has, and not fixed in its widths, is brought within it as Word fits a table to its window.
+        // A table not fixed in its widths fits its columns to what they hold, as Word does: none narrower than its longest word, whatever the
+        // grid says, and the whole brought within its room by giving up what each column has beyond that.
+        var fits = node.Look.Layout != "fixed";
+        var least = fits ? Least(part, grid.Length, inPart) : new double[grid.Length];
+        if (fits)
+            for (var column = 0; column < grid.Length; column++)
+                grid[column] = Math.Max(grid[column], least[column]);
+
         var total = grid.Sum();
-        if (node.Look.Layout != "fixed" && total > room + 1 && total > 0)
-            grid = [.. grid.Select(column => column * room / total)];
+        if (fits && total > room + 1 && total > 0)
+        {
+            var spare = 0.0;
+            for (var column = 0; column < grid.Length; column++) spare += grid[column] - least[column];
+
+            var over = total - room;
+            grid = spare > over
+                ? [.. grid.Select((column, at) => column - ((column - least[at]) * over / spare))]
+                : least;
+            total = grid.Sum();
+        }
 
         if (node.Look.Width is { Kind: "pct" } percent && percent.Within(room) is { } wanted && Math.Abs(wanted - total) > 1 && total > 0)
             grid = [.. grid.Select(column => column * wanted / total)];
 
         return grid;
+    }
+
+    /// <summary>
+    /// The narrowest each of <paramref name="count"/> columns can be set without cutting a word: as wide as the widest word any of its own cells'
+    /// paragraphs holds — one character of East Asian text — with the paragraph's indents and the cell's margins either side.
+    /// </summary>
+    private double[] Least(ContentPart table, int count, string inPart)
+    {
+        var least = new double[count];
+        foreach (var row in table.Children.SelectMany(Rows))
+            foreach (var cell in row.Children.SelectMany(Cells))
+            {
+                if (cell.Node is not DocxCell { Span: 1, Down: > 0 } held || held.Column >= count) continue;
+
+                var (start, end) = Margins(held);
+                least[held.Column] = Math.Max(least[held.Column], Narrowest(cell, inPart) + start + end);
+            }
+
+        return least;
+    }
+
+    /// <summary>The widest word the paragraphs of <paramref name="holder"/> hold, with their indents — a table inside fitting itself.</summary>
+    private double Narrowest(ContentPart holder, string inPart)
+    {
+        var widest = 0.0;
+        foreach (var child in holder.Children)
+            switch (child.Node)
+            {
+                case DocxTable:
+                    continue;
+
+                case DocxParagraph paragraph:
+                    var indents = DocxUnits.Dip(paragraph.Look.Start ?? 0) + DocxUnits.Dip(paragraph.Look.End ?? 0);
+                    widest = Math.Max(widest, _lines.Widest(DocxInlines.Of(child, paragraph, types.Facts, inPart, objects, null)) + indents);
+                    continue;
+
+                default:
+                    widest = Math.Max(widest, Narrowest(child, inPart));
+                    continue;
+            }
+
+        return widest;
     }
 
     /// <summary>The room a cell leaves either side of its words.</summary>

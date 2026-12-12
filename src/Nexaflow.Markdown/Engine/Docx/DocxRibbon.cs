@@ -1,4 +1,5 @@
 using System.Globalization;
+using Nexaflow.Icons;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;
@@ -27,18 +28,28 @@ internal static class DocxRibbon
     /// <summary>A highlighter's colours, by the names Word gives them.</summary>
     private static readonly string[] Highlights = ["yellow", "green", "cyan", "magenta", "blue", "red", "darkBlue", "darkCyan", "darkGreen", "darkMagenta", "darkRed", "darkYellow", "darkGray", "lightGray", "black"];
 
+    /// <summary>The sections a page's toolbar sets the controls in: the words' look, the paragraph's, what is put in, the changes tracked.</summary>
+    private const string Font = "font", Paragraph = "paragraph", Inserting = "insert", Reviewing = "review";
+
     /// <summary>What is offered where <paramref name="ask"/> was asked — nothing where the reader may not write.</summary>
     public static IReadOnlyList<MiniRibbonControl> Of(ContentAsk ask)
     {
         if (ask.IsReadOnly || ask.Root is not { } root || root.Node is not DocxDocument document) return [];
 
-        var at = ask.Caret ?? ask.Selection.FirstOrDefault().Start;
+        // What the controls say is what is picked out says — or the word the caret stands in — not the run beside the caret, which past the
+        // end of what is picked out is the next one's.
+        var caret = ask.Caret ?? ask.Selection.FirstOrDefault().Start;
+        var ranges = DocxEdits.Ranges(ask.Selection, caret, root);
+        var at = ranges.Count > 0 ? ranges[0].Start : caret;
         if (DocxDrawn.Holding(root, at) is not { } paragraph || paragraph.Node is not DocxParagraph node) return [];
 
-        var run = RunAt(paragraph, at);
+        var run = DocxEdits.Runs(root, ranges).Select(reached => reached.Run).FirstOrDefault() ?? RunAt(paragraph, at);
         var look = (run?.Node as DocxRun)?.Look ?? node.Mark;
         var facts = document.Facts;
         var theme = facts.Theme;
+
+        // Each control drawn as the icon Word's own readers know it by, in the face the app draws its icons in.
+        LayoutShape? Icon(string name) => RibbonMarks.Drawn(ask.Medium, ask.Style, IconRef.Fluent(name));
 
         var controls = new List<MiniRibbonControl>
         {
@@ -46,7 +57,10 @@ internal static class DocxRibbon
                 Runs(edit, prefix => new Dictionary<string, string?>
                 {
                     ["rFonts"] = DocxSpelling.Property(prefix, "rFonts", null, [("ascii", face), ("hAnsi", face), ("eastAsia", face), ("cs", face)]),
-                })),
+                        }))
+                    {
+                        Group = Font, Shape = Icon("text_font"),
+                    },
 
             new MiniRibbonEntry("docx-size", "Size", Sizes, ((look.Size ?? 10).ToString("0.#", CultureInfo.InvariantCulture)), (edit, size) =>
                 double.TryParse(size, NumberStyles.Float, CultureInfo.InvariantCulture, out var points) && points is >= 1 and <= 1638
@@ -58,30 +72,46 @@ internal static class DocxRibbon
                     : null)
             {
                 Accepts = size => double.TryParse(size, NumberStyles.Float, CultureInfo.InvariantCulture, out var points) && points is >= 1 and <= 1638,
+                Group = Font, Shape = Icon("text_font_size"),
             },
 
-            Toggle("docx-bold", "Bold", "B", "b", look.Bold == true),
-            Toggle("docx-italic", "Italic", "I", "i", look.Italic == true),
-            Toggle("docx-strike", "Strikethrough", "S", "strike", look.Strike == true),
+            Toggle("docx-bold", "Bold", Icon("text_bold"), "b", Switched(root, ranges, look, run => run.Bold == true)),
+            Toggle("docx-italic", "Italic", Icon("text_italic"), "i", Switched(root, ranges, look, run => run.Italic == true)),
 
+            // The ways a thing is underlined drop down from the one button underlining it, as Word's do.
             new MiniRibbonChoice("docx-underline", "Underline",
-                [new("single", "Underline") { Letters = "U" }, new("double", "Double underline") { Letters = "UU" }, new("dotted", "Dotted underline") { Letters = "U." }],
-                (edit, option) => Runs(edit, prefix => new Dictionary<string, string?>
+                [new("single", "Underline") { Shape = Icon("text_underline") }, new("double", "Double underline") { Shape = Icon("text_underline_double") },
+                 new("dotted", "Dotted underline")],
+                (edit, option) =>
                 {
-                    ["u"] = look.Underline == option.Id ? DocxSpelling.Property(prefix, "u", "none") : DocxSpelling.Property(prefix, "u", option.Id),
-                }))
-            {
-                Current = look.Underline is null or "none" ? null : look.Underline,
+                    var off = Pressed(edit, run => run.Underline == option.Id);
+                    return Runs(edit, prefix => new Dictionary<string, string?>
+                    {
+                        ["u"] = DocxSpelling.Property(prefix, "u", off ? "none" : option.Id),
+                    });
+                })
+                {
+                    Current = look.Underline is null or "none" || !Switched(root, ranges, look, run => run.Underline == look.Underline).On ? null : look.Underline,
+                Group = Font, Shape = Icon("text_underline"), Dropped = true,
             },
+
+            Toggle("docx-strike", "Strikethrough", Icon("text_strikethrough"), "strike", Switched(root, ranges, look, run => run.Strike == true)) with { DockedOnly = true },
 
             new MiniRibbonChoice("docx-script", "Raised or lowered",
-                [new("superscript", "Superscript") { Letters = "x\u00B2" }, new("subscript", "Subscript") { Letters = "x\u2082" }],
-                (edit, option) => Runs(edit, prefix => new Dictionary<string, string?>
+                [new("superscript", "Superscript") { Shape = Icon("text_superscript") }, new("subscript", "Subscript") { Shape = Icon("text_subscript") }],
+                (edit, option) =>
                 {
-                    ["vertAlign"] = look.VerticalAlign == option.Id ? null : DocxSpelling.Property(prefix, "vertAlign", option.Id),
-                }))
-            {
-                Current = look.VerticalAlign is "superscript" or "subscript" ? look.VerticalAlign : null,
+                    var off = Pressed(edit, run => run.VerticalAlign == option.Id);
+                    return Runs(edit, prefix => new Dictionary<string, string?>
+                    {
+                        ["vertAlign"] = off ? null : DocxSpelling.Property(prefix, "vertAlign", option.Id),
+                    });
+                })
+                {
+                    Current = look.VerticalAlign is "superscript" or "subscript" && Switched(root, ranges, look, run => run.VerticalAlign == look.VerticalAlign).On
+                        ? look.VerticalAlign
+                        : null,
+                    Group = Font, DockedOnly = true,
             },
 
             new MiniRibbonChoice("docx-color", "Font colour", Colours(theme), (edit, option) =>
@@ -91,6 +121,7 @@ internal static class DocxRibbon
                 }))
             {
                 Current = theme.Resolved(look.Color) is { } rgb ? (rgb & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture) : "auto",
+                Group = Font, Shape = Icon("text_color"),
             },
 
             new MiniRibbonChoice("docx-highlight", "Highlight",
@@ -101,12 +132,14 @@ internal static class DocxRibbon
                 }))
             {
                 Current = look.Highlight is null or "none" ? "none" : look.Highlight,
+                Group = Font, Shape = Icon("highlight"),
             },
 
             new MiniRibbonButton("docx-clear", "Clear formatting", edit =>
                 Runs(edit, _ => RunOrderCleared()))
             {
                 Disabled = run is null || run.Children.All(part => part.Node is not DocxElement { Local: "rPr" }),
+                Group = Font, Shape = Icon("text_clear_formatting"), DockedOnly = true,
             },
 
             new MiniRibbonEntry("docx-style", "Style", [.. facts.Styles.All.Where(style => style.Type == "paragraph").Select(style => style.Name ?? style.Id)],
@@ -116,17 +149,26 @@ internal static class DocxRibbon
                     : null)
             {
                 Accepts = name => facts.Styles.All.Any(style => style.Type == "paragraph" && (style.Name == name || style.Id == name)),
+                Group = Paragraph, Shape = Icon("text_paragraph"),
             },
 
             new MiniRibbonChoice("docx-align", "Alignment",
-                [new("left", "Align left") { Letters = "\u2261\u2190" }, new("center", "Centre") { Letters = "\u2261" }, new("right", "Align right") { Letters = "\u2192\u2261" }, new("both", "Justify") { Letters = "\u2263" }],
+                [new("left", "Align left") { Shape = Icon("text_align_left") }, new("center", "Centre") { Shape = Icon("text_align_center") },
+                 new("right", "Align right") { Shape = Icon("text_align_right") }, new("both", "Justify") { Shape = Icon("text_align_justify") }],
                 (edit, option) => Paragraphs(edit, prefix => new Dictionary<string, string?> { ["jc"] = DocxSpelling.Property(prefix, "jc", option.Id) }))
             {
                 Current = node.Look.Justification switch { "start" => "left", "end" => "right", { } written => written, null => "left" },
+                Group = Paragraph, DockedOnly = true,
             },
 
-            new MiniRibbonButton("docx-indent", "Increase indent", edit => Indented(edit, 36)),
-            new MiniRibbonButton("docx-outdent", "Decrease indent", edit => Indented(edit, -36)) { Disabled = (node.Look.Start ?? 0) <= 0 },
+            new MiniRibbonButton("docx-outdent", "Decrease indent", edit => Indented(edit, -36))
+            {
+                Disabled = (node.Look.Start ?? 0) <= 0, Group = Paragraph, Shape = Icon("text_indent_decrease"), DockedOnly = true,
+            },
+            new MiniRibbonButton("docx-indent", "Increase indent", edit => Indented(edit, 36))
+            {
+                Group = Paragraph, Shape = Icon("text_indent_increase"), DockedOnly = true,
+            },
 
             new MiniRibbonEntry("docx-spacing", "Line spacing", Spacings,
                 node.Look.LineRule is null or "auto" ? (node.Look.Line ?? 1).ToString("0.##", CultureInfo.InvariantCulture) : string.Empty,
@@ -138,16 +180,17 @@ internal static class DocxRibbon
                     : null)
             {
                 Accepts = said => double.TryParse(said, NumberStyles.Float, CultureInfo.InvariantCulture, out var lines) && lines is > 0 and <= 10,
+                Group = Paragraph, Shape = Icon("text_line_spacing"), DockedOnly = true,
             },
 
-            new MiniRibbonButton("docx-page-break", "Page break", PageBreak),
+            new MiniRibbonButton("docx-page-break", "Page break", PageBreak) { Group = Inserting, Shape = Icon("document_page_break"), DockedOnly = true },
         };
 
         // Where the caret stands in a tracked change, the change is offered to be taken or turned down.
         if (Change(paragraph, at) is { } change)
         {
-            controls.Add(new MiniRibbonButton("docx-accept", "Accept change", _ => Decided(change, accept: true)));
-            controls.Add(new MiniRibbonButton("docx-reject", "Reject change", _ => Decided(change, accept: false)) { Warns = true });
+            controls.Add(new MiniRibbonButton("docx-accept", "Accept change", _ => Decided(change, accept: true)) { Group = Reviewing, Shape = Icon("checkmark") });
+            controls.Add(new MiniRibbonButton("docx-reject", "Reject change", _ => Decided(change, accept: false)) { Warns = true, Group = Reviewing, Shape = Icon("dismiss") });
         }
 
         return controls;
@@ -191,13 +234,24 @@ internal static class DocxRibbon
 
     // ── Controls ────────────────────────────────────────────────────────────
 
-    /// <summary>A switch of a run property, drawn as one option picked out while it is on.</summary>
-    private static MiniRibbonChoice Toggle(string id, string name, string letters, string local, bool on) =>
-        new(id, name, [new MiniRibbonOption("on", name) { Letters = letters }], (edit, _) =>
-            Runs(edit, prefix => new Dictionary<string, string?> { [local] = DocxSpelling.Property(prefix, local, on ? "0" : null) }))
+    /// <summary>
+    /// A switch for the run property <paramref name="local"/>: on where every run picked out has it (<paramref name="isSet"/>), and pressed, set on
+    /// all of them or — where all of them have it — off, decided from what is picked out as it is pressed, as Ctrl+B decides.
+    /// </summary>
+    private static MiniRibbonChoice Toggle(string id, string name, LayoutShape? icon, string local, (bool On, Func<DocxRunLook, bool> IsSet) state) =>
+        new(id, name, [new MiniRibbonOption("on", name) { Shape = icon }], (edit, _) => DocxEdits.Toggled(edit.State, edit.Root, local, state.IsSet))
         {
-            Current = on ? "on" : null,
+            Current = state.On ? "on" : null,
+            Group = Font,
         };
+
+    /// <summary>Whether a switch shows as on: every run <paramref name="ranges"/> reach is as <paramref name="isSet"/> says, or, where they reach none, the run the caret stands by.</summary>
+    private static (bool On, Func<DocxRunLook, bool> IsSet) Switched(ContentPart root, IReadOnlyList<EditRange> ranges, DocxRunLook look, Func<DocxRunLook, bool> isSet) =>
+        (DocxEdits.Runs(root, ranges).Any() ? DocxEdits.Every(root, ranges, isSet) : isSet(look), isSet);
+
+    /// <summary>Whether everything a control pressed now applies to is already as <paramref name="isSet"/> says — so pressing it takes that away.</summary>
+    private static bool Pressed(ContentEdit edit, Func<DocxRunLook, bool> isSet) =>
+        DocxEdits.Every(edit.Root, DocxEdits.Ranges(edit.State, edit.Root), isSet);
 
     /// <summary>The theme's colours and the standard ones, as swatches, and the reader's own.</summary>
     private static IReadOnlyList<MiniRibbonOption> Colours(DocxTheme theme)
@@ -263,10 +317,19 @@ internal static class DocxRibbon
         if (DocxDrawn.Holding(edit.Root, at) is not { } paragraph) return null;
 
         var prefix = DocxSpelling.Prefix(paragraph);
+        var broken = $"<{prefix}:r><{prefix}:br {prefix}:type=\"page\"/></{prefix}:r>";
+
+        // A paragraph written as one tag has nowhere in it to put a run: it is written again whole, opened and closed round the break.
+        if (DocxDrawn.OneTag(paragraph))
+        {
+            var whole = new ContentChange([new ContentWrite(paragraph.Start, paragraph.Length, DocxDrawn.Reopening(paragraph) + broken + $"</{prefix}:p>")], 0);
+            return whole with { Caret = whole.Carried(at, leansAfter: true) };
+        }
+
         var close = DocxDrawn.Closing(paragraph);
         var put = at >= DocxDrawn.ContentStart(paragraph) && at <= close ? Between(paragraph, at) : close;
 
-        var change = new ContentChange([new ContentWrite(put, 0, $"<{prefix}:r><{prefix}:br {prefix}:type=\"page\"/></{prefix}:r>")], 0);
+        var change = new ContentChange([new ContentWrite(put, 0, broken)], 0);
         return change with { Caret = change.Carried(at, leansAfter: true) };
     }
 

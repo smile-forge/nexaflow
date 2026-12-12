@@ -316,6 +316,19 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
         var made = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
         for (var r = 0; r < rows.Count; r++)
         {
+            // A row formatted where it stood before — the same row at the same place in a table set the same way, its cells where they were in
+            // the grid, after the same counts — is the row it came to; so a letter typed in one row of a long table formats that row alone.
+            var stands = new RowStands(place.Facts, style, conditions, direct, r, rows.Count, cells[r].Count, headerRows, look.RowBand ?? 1,
+                                       look.ColumnBand ?? 1, string.Join(';', columns[r].Select((cell, c) =>
+                                           $"{cell.Column},{cell.Span},{(cell.Merge == "restart" ? 1 + Below(columns, r, cell.Column) : cell.Merge == "continue" ? 0 : 1)}")));
+            if (place.Memory?.Recalled<RowAs>(typeof(RowAs), rows[r]) is { } kept && kept.Stands.Equals(stands) && place.Counters.Stands(kept.Before))
+            {
+                place.Counters.Restore(kept.After);
+                made[rows[r]] = kept.Made;
+                continue;
+            }
+
+            var countedBefore = place.Counters.Snapshot();
             DocxRowLook? rowLook = null;
             var rowCells = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
 
@@ -346,10 +359,29 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
             var row = rows[r];
             var rowWalked = (DocxElement)Replaced(row, rowCells);
             made[row] = new DocxRow(rowWalked, DocxRowLook.Of(row.Child(DocxSpaces.W, "trPr"))?.Over(rowLook) ?? rowLook ?? new DocxRowLook(), r);
+            place.Memory?.Keep(typeof(RowAs), row, new RowAs(stands, countedBefore, place.Counters.Snapshot(), made[row]));
         }
 
         return new DocxTable((DocxElement)Replaced(table, made), look, grid, headerRows);
     }
+
+    /// <summary>
+    /// Everything a row of a table comes to turns on, besides what it holds: the document's facts, how its table is set, where it stands among the
+    /// rows, and where each of its cells stands in the grid — the column it starts at, how many it spans, and how many rows it reaches down.
+    /// </summary>
+    private sealed record RowStands(DocxFacts Facts, string? Style, DocxTableConditions Conditions, DocxTableLook? Direct, int Row, int Rows, int Cells,
+                                    int HeaderRows, int RowBand, int ColumnBand, string Grid)
+    {
+        public bool Equals(RowStands? other) =>
+            other is not null && ReferenceEquals(Facts, other.Facts) && Style == other.Style && Conditions.Equals(other.Conditions)
+            && Equals(Direct, other.Direct) && Row == other.Row && Rows == other.Rows && Cells == other.Cells && HeaderRows == other.HeaderRows
+            && RowBand == other.RowBand && ColumnBand == other.ColumnBand && Grid == other.Grid;
+
+        public override int GetHashCode() => HashCode.Combine(Style, Row, Rows, Grid);
+    }
+
+    /// <summary>A row as formatted, where it stood, and the counts of every list before it and after it.</summary>
+    private sealed record RowAs(RowStands Stands, DocxCounts Before, DocxCounts After, ContentNode Made);
 
     /// <summary>How many rows below <paramref name="row"/> carry on a merge down in grid column <paramref name="column"/>.</summary>
     private static int Below(List<List<(int Column, int Span, string? Merge)>> columns, int row, int column)

@@ -95,7 +95,50 @@ public class DocxKeptStagesTests
         var last = Paragraph(before, "Last");
         Assert.AreSame(last, Paragraph(after, "Last"), "a block after the change, reached by nothing it changed, is the very block it was");
         Assert.AreSame(Paragraph(before, "Three"), Paragraph(after, "Three"), "an item after it, counted from the same counts, is too");
+        Assert.AreSame(Paragraph(before, "Entry"), Paragraph(after, "Entry"), "a block a field runs out of, its runs standing in the fields they stood in, is too");
+        Assert.AreSame(Paragraph(before, "More"), Paragraph(after, "More"), "and a block the field runs into");
         Assert.AreNotSame(Paragraph(before, "Between"), Paragraph(after, "Betweens"), "the block written in is worked over again");
+    }
+
+    [TestMethod]
+    public void InALongTable_ACellNotWrittenIn_IsWhatItWasWorkedOverAs_AndTheTableAsFromNothing()
+    {
+        var memory = new StageMemory();
+        var parse = DocxParser.Parsing();
+        var rows = string.Concat(Enumerable.Range(0, 6).Select(row =>
+            $"<w:tr><w:tc><w:p>{Item}<w:r><w:t>Row{row}</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Beside{row}</w:t></w:r><w:r><w:footnoteReference w:id=\"{row + 1}\"/></w:r></w:p></w:tc></w:tr>"));
+        var text = Package($"<w:tbl><w:tblPr><w:tblStyle w:val=\"Grid\"/></w:tblPr>{rows}</w:tbl><w:p><w:r><w:t>After</w:t></w:r></w:p>");
+
+        var before = Worked(parse(text).Tree, memory);
+        // A change to the lists' counts works over every block after it again, as it does in a body: only the others leave the last cell as it was.
+        foreach (var (what, change, counts) in new (string What, Func<string, string> Change, bool Counts)[]
+                 {
+                     ("a letter typed in a cell", now => now.Replace("Row2", "Row2s"), false),
+                     ("a paragraph ended in a cell", now => now.Replace("<w:t>Row3</w:t></w:r></w:p>", "<w:t>Row3</w:t></w:r></w:p><w:p><w:r><w:t>Added</w:t></w:r></w:p>"), false),
+                     ("an item taken out of the list in a cell", now => now.Replace($"<w:p>{Item}<w:r><w:t>Row1", "<w:p><w:r><w:t>Row1"), true),
+                 })
+        {
+            text = change(text);
+            var kept = Worked(parse(text).Tree, memory);
+            var fresh = Worked(DocxParser.Parse(text), null);
+
+            Assert.AreEqual(text, kept.Print(), $"{what}: prints as written");
+            Assert.IsTrue(fresh.Same(kept), $"{what}: the same tree as worked over from nothing");
+            CollectionAssert.AreEqual(Labels(fresh), Labels(kept), $"{what}: every item counted as from nothing");
+            CollectionAssert.AreEqual(WorkedOut(fresh), WorkedOut(kept), $"{what}: everything worked out of every block as from nothing");
+    if (!counts)
+            {
+                Assert.AreSame(InCell(before, "Beside5"), InCell(kept, "Beside5"), $"{what}: a cell's paragraph the change did not reach is the very block it was");
+                Assert.AreSame(Row(before, "Beside5"), Row(kept, "Beside5"), $"{what}: and its row, standing where it stood, is the very row it was");
+            }
+            before = kept;
+        }
+
+    static ContentNode Row(ContentNode tree, string words) =>
+            tree.SelfAndDescendants().OfType<DocxRow>().Single(row => row.Print().Contains($">{words}<", StringComparison.Ordinal));
+
+        static ContentNode InCell(ContentNode tree, string words) =>
+            tree.SelfAndDescendants().OfType<DocxParagraph>().Single(paragraph => paragraph.Print().Contains($">{words}<", StringComparison.Ordinal));
     }
 
     [TestMethod]

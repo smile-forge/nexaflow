@@ -95,6 +95,11 @@ internal sealed record DocxField(string Instruction)
             yield return word.ToString();
         }
     }
+
+    /// <summary>Whether <paramref name="other"/> is the same field: everything a field is follows from its instruction, so two with the same one are one.</summary>
+    public bool Equals(DocxField? other) => other is not null && string.Equals(Instruction, other.Instruction, StringComparison.Ordinal);
+
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Instruction);
 }
 
 /// <summary>What a run is to the field it stands in.</summary>
@@ -167,12 +172,25 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
 
         return AstRewrite.Each(part,
             node => node is DocxRun run && uses.TryGetValue(run, out var use) ? run.InField(use) : node,
-            block => recalled.TryGetValue(block, out var kept) ? kept : null,
+            block => recalled.TryGetValue(block, out var kept) ? kept : Spanned(block, uses),
             (block, fields) =>
             {
                 if (whole.TryGetValue(block, out var counted)) memory?.Keep(typeof(DocxFields), block, new FieldsAs(counted.Before, counted.After, fields));
+                else if (memory is not null && block.IsOrigin) memory.Keep(typeof(DocxFields), block, new FieldsIn(RolesIn(block, uses), fields));
             });
     }
+
+    /// <summary>
+    /// A block a field runs into or out of — an entry of a table of contents — as it was made the last time its runs stood in the fields they
+    /// stand in now: what it is made of is the block and what each of its runs is to its field, so where those are as they were it is the same
+    /// block, handed back as the node it was, and whatever was laid for it is laid again from what was kept. Null where they are not.
+    /// </summary>
+    private ContentNode? Spanned(ContentNode block, Dictionary<DocxRun, DocxFieldUse> uses) =>
+        memory?.Recalled<FieldsIn>(typeof(DocxFields), block) is { } kept && kept.Roles.SequenceEqual(RolesIn(block, uses)) ? kept.Made : null;
+
+    /// <summary>What each run of <paramref name="block"/> is to the field it stands in, in the order they are written — null for one in none.</summary>
+    private static DocxFieldUse?[] RolesIn(ContentNode block, Dictionary<DocxRun, DocxFieldUse> uses) =>
+        [.. block.SelfAndDescendants().OfType<DocxRun>().Select(run => uses.TryGetValue(run, out var use) ? use : null)];
 
     /// <summary>Whether every block found again is the block it was found again for: one no field of its own made anything of.</summary>
     private static bool AsTheyWere(Dictionary<ContentNode, ContentNode> recalled)
@@ -185,6 +203,9 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
 
     /// <summary>A block no field runs into or out of, with its runs' fields worked out, and how many fields stood before it and after it.</summary>
     private sealed record FieldsAs(int Before, int After, ContentNode Made);
+
+    /// <summary>A block a field runs into or out of, as made with its runs standing in their fields as <paramref name="Roles"/> says.</summary>
+    private sealed record FieldsIn(DocxFieldUse?[] Roles, ContentNode Made);
 
     /// <summary>A field being read: its instruction so far, the runs it holds and what each is to it.</summary>
     private sealed class Open(int index)

@@ -163,47 +163,73 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
         // A block worked over as it was is the block it came to: what is hung on it is read from it alone.
         if (memory?.Recalled<ContentNode>(typeof(DocxBlocks), block) is { } kept) return kept;
 
-        var made = Hung(block);
+        var made = Hung(block, memory);
         memory?.Keep(typeof(DocxBlocks), block, made);
         return made;
     }
 
-    /// <summary><paramref name="block"/> with everything worked out about it hung on it, worked out now.</summary>
-    private static ContentNode Hung(ContentNode block)
+    /// <summary>
+    /// <paramref name="block"/> holding everything worked out about what is in it — each paragraph's, run's, table's, row's and cell's look — so a
+    /// block worked out as it was is found the same. A block inside it counted from where it starts (a paragraph in a table's cell) is worked
+    /// out once and found again where it is the same block, so an edit in one cell of a long table works out that cell's block alone.
+    /// </summary>
+    private static ContentNode Hung(ContentNode block, StageMemory? memory)
     {
         var facts = new List<object?>();
-        foreach (var node in block.SelfAndDescendants())
-            switch (node)
-            {
-                case DocxParagraph paragraph:
-                    facts.Add(paragraph.Look);
-                    facts.Add(paragraph.Mark);
-                    facts.Add(paragraph.Label);
-                    facts.Add(paragraph.Section);
-                    break;
-                case DocxRun run:
-                    facts.Add(run.Look);
-                    facts.Add(run.Field);
-                    break;
-                case DocxTable table:
-                    facts.Add(table.Look);
-                    facts.Add(new DocxWorkedOut([.. table.Grid.Cast<object?>()]));
-                    break;
-                case DocxRow row:
-                    facts.Add(row.Look);
-                    break;
-                case DocxCell cell:
-                    facts.Add(cell.Look);
-                    facts.Add(cell.Table);
-                    facts.Add((cell.Column, cell.Span, cell.Down));
-                    break;
-                case IDocxWorkedOut worked:
-                    facts.Add(worked.WorkedOut);
-                    break;
-            }
-
+        Collected(block, facts, top: true, memory);
         return block.Holding(DocxKinds.Element, WorkedOut, new DocxWorkedOut(facts));
     }
+
+    /// <summary>What <paramref name="node"/> and everything in it come to, in the order they are written, onto <paramref name="facts"/>.</summary>
+    private static void Collected(ContentNode node, List<object?> facts, bool top, StageMemory? memory)
+    {
+        if (!top && node.IsOrigin && memory is not null)
+        {
+            if (memory.Recalled<BlockFacts>(typeof(BlockFacts), node) is not { } kept)
+            {
+                var own = new List<object?>();
+                Collected(node, own, top: true, memory);
+                memory.Keep(typeof(BlockFacts), node, kept = new BlockFacts(own));
+            }
+
+            facts.AddRange(kept.Facts);
+            return;
+        }
+
+        switch (node)
+        {
+            case DocxParagraph paragraph:
+                facts.Add(paragraph.Look);
+                facts.Add(paragraph.Mark);
+                facts.Add(paragraph.Label);
+                facts.Add(paragraph.Section);
+                break;
+            case DocxRun run:
+                facts.Add(run.Look);
+                facts.Add(run.Field);
+                break;
+            case DocxTable table:
+                facts.Add(table.Look);
+                facts.Add(new DocxWorkedOut([.. table.Grid.Cast<object?>()]));
+                break;
+            case DocxRow row:
+                facts.Add(row.Look);
+                break;
+            case DocxCell cell:
+                facts.Add(cell.Look);
+                facts.Add(cell.Table);
+                facts.Add((cell.Column, cell.Span, cell.Down));
+                break;
+            case IDocxWorkedOut worked:
+                facts.Add(worked.WorkedOut);
+                break;
+        }
+
+        foreach (var child in node.Children) Collected(child, facts, top: false, memory);
+    }
+
+    /// <summary>What a block inside another, counted from where it starts, comes to.</summary>
+    private sealed record BlockFacts(IReadOnlyList<object?> Facts);
 }
 
 /// <summary>A node of the document's own that carries something worked out beyond its looks — a picture found, a field's result — compared by value.</summary>

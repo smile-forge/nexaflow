@@ -171,6 +171,7 @@ public sealed partial class ContentEngine
     private bool Press(LayoutPoint at, HeldKeys modifiers)
     {
         _pressedAt = at;
+        _caretSeen = at.Y;
         _moving = false;
         _carry = null;
 

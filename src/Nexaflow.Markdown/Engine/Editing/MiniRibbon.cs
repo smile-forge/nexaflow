@@ -34,6 +34,15 @@ public sealed record MiniRibbonChoice(string Id, string Name, IReadOnlyList<Mini
 {
     /// <summary>The <see cref="MiniRibbonOption.Id"/> of the option the content says now, or null where it says none of them.</summary>
     public string? Current { get; init; }
+
+    /// <summary>
+    /// Its own picture, where the choice is one thing set in several ways — underlined, coloured — drawn on the button its options drop down
+    /// from, over a bar in the colour now chosen where its options are colours; or null, to show the option now chosen.
+    /// </summary>
+    public LayoutShape? Shape { get; init; }
+
+    /// <summary>Whether its options drop down from one button however few they are, as the ways a thing is underlined do.</summary>
+    public bool Dropped { get; init; }
 }
 
 /// <summary>
@@ -50,7 +59,20 @@ public sealed record MiniRibbonChoice(string Id, string Name, IReadOnlyList<Mini
 /// </summary>
 /// <param name="Id">What tells it from every other control on the ribbon, and the handle a journey finds it by.</param>
 /// <param name="Name">What it is called where a reader reads it — hovering over it, or hearing the screen read.</param>
-public abstract record MiniRibbonControl(string Id, string Name);
+public abstract record MiniRibbonControl(string Id, string Name)
+{
+    /// <summary>
+    /// The section of a toolbar it stands in — the font, the paragraph, what is put in — beside the others of its section and apart from the
+    /// rest; null where it belongs to none. Sections stand in the order their first control is offered.
+    /// </summary>
+    public string? Group { get; init; }
+
+    /// <summary>
+    /// Whether it stands only on a toolbar beside the content (<see cref="ContentEngine.RibbonAtCaret"/>), not on the ribbon a right-click opens:
+    /// a control used less often, which would crowd the few a reader reaches for where they clicked.
+    /// </summary>
+    public bool DockedOnly { get; init; }
+}
 
 /// <summary>
 /// A value typed in or picked from a list of the usual ones — a box holding the value the content has now, which a value the
@@ -67,6 +89,9 @@ public sealed record MiniRibbonEntry(string Id, string Name, IReadOnlyList<strin
     /// <see cref="Entered"/>. Anything, where it says nothing.
     /// </summary>
     public Func<string, bool>? Accepts { get; init; }
+
+    /// <summary>Its picture, drawn before the box in place of its name — which a reader hovering over it is still told — or null, to be named.</summary>
+    public LayoutShape? Shape { get; init; }
 }
 
 /// <summary>An option of a <see cref="MiniRibbonChoice"/>.</summary>

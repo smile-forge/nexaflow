@@ -44,7 +44,7 @@ public class OfficeTextExtractorTests
     {
         var extractor = NewExtractor();
 
-        foreach (var path in new[] { @"C:\x\a.docx", @"C:\x\A.DOCX", @"C:\x\a.docm", @"C:\x\a.dotx", @"C:\x\a.dotm" })
+        foreach (var path in new[] { @"C:\x\a.docx", @"C:\x\A.DOCX", @"C:\x\a.dotx" })
             Assert.IsTrue(extractor.CanExtract(path), path);
 
         Assert.IsFalse(extractor.CanExtract(@"C:\x\a.doc"), "binary Word 97-2003 is a different format entirely");
@@ -167,7 +167,7 @@ public class OfficeTextExtractorTests
     [DataRow("corrupt.docx")]
     [DataRow("encrypted.docx")]
     [DataRow("malformed.docx")]
-    [DataRow("spreadsheet.docx")]
+    [DataRow("not-word.docx")]
     public async Task UnreadableFile_ReturnsNull_NotEmpty(string name)
     {
         // Not a zip, a password-protected (compound) file, XML that breaks off after some text was already

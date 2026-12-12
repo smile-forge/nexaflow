@@ -770,6 +770,32 @@ public static class LayoutQuery
         return LayoutRect.Empty;
     }
 
+    /// <summary>
+    /// The caret at <paramref name="offset"/> where the words it stands in may be drawn more than once — a header or a footer, drawn on every page —
+    /// drawn in the copy standing nearest <paramref name="near"/> down the content: where the reader last saw it, so it stays on the page they are
+    /// writing on. Only copies of the words <see cref="WordsAt"/> finds there compete — where two runs of words meet, at a line's end, the one it
+    /// finds is meant — and anywhere no words draw the offset, the caret is drawn as <see cref="CaretRect(LayoutPiece, int)"/> draws it.
+    /// </summary>
+    public static LayoutRect CaretRect(this LayoutPiece root, int offset, double near)
+    {
+        if (root.WordsAt(offset) is not { Words: { } found, Part: { } meant } chosen) return root.CaretRect(offset);
+
+        var best = Page(chosen, found.Caret(found.LettersBefore(offset - meant.Start)));
+        var distance = Math.Abs(best.Y - near);
+
+        foreach (var piece in SittingIn(root, offset, offset))
+        {
+            if (piece == chosen || piece is not { Words: { Maps: true } words } || piece.Part is not { } part
+                || part.Start != meant.Start || part.Length != meant.Length)
+                continue;
+
+            var at = Page(piece, words.Caret(words.LettersBefore(offset - part.Start)));
+            if (!at.IsEmpty && Math.Abs(at.Y - near) < distance) (best, distance) = (at, Math.Abs(at.Y - near));
+        }
+
+        return best;
+    }
+
     private static LayoutRect Bar(LayoutPiece against, bool trailing)
     {
         var where = against.Bounds;

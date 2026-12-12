@@ -152,6 +152,17 @@ public class LayoutWordsTests
     });
 
     [TestMethod]
+    public void AWordOfLettersWrittenAsTwoHalves_IsOneWord() => UiThread.Run(() =>
+    {
+        // A formula's italic letters lie past the basic plane, each written as two halves.
+        var words = new LayoutWords(Set("\U0001D44E\U0001D44F\U0001D450 \U0001D451"), default, true);
+
+        Assert.AreEqual((0, 6), words.WordAt(1), "pressed on half a letter, the word is every letter of it");
+        Assert.AreEqual((0, 6), words.WordAt(4));
+        Assert.AreEqual((7, 9), words.WordAt(8), "and the next word is the letter after the space");
+    });
+
+    [TestMethod]
     public void APressOnARunBrokenIntoLinesMeansTheLetterOnTheLineItLandedOn() => UiThread.Run(() =>
     {
         const string said = "one two three four five six";

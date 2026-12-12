@@ -102,6 +102,27 @@ public class DocxRereadingTests
             Assert.AreSame(blocksBefore[at], blocksAfter[at], "a block after it is an origin following the piece before it, so it is the block it was");
     }
 
+    [TestMethod]
+    public void AParagraphInACellBesideTheOneWrittenIn_IsTheParagraphItWas()
+    {
+        var sample = DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true)
+                     + $"<w:document {Namespaces}><w:body><w:tbl><w:tr>"
+                     + "<w:tc><w:p><w:r><w:t>Left</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Right</w:t></w:r></w:p></w:tc>"
+                     + "</w:tr><w:tr><w:tc><w:p><w:r><w:t>Below</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>";
+        var parse = DocxParser.Parsing();
+        var before = parse(sample).Tree;
+        var written = sample.Insert(sample.IndexOf("Left", StringComparison.Ordinal), "Top ");
+        var after = parse(written).Tree;
+
+        Assert.AreEqual(Shape(DocxParser.Parse(written)), Shape(after), "read as the document read from nothing");
+        Assert.AreSame(Paragraph(before, "Right"), Paragraph(after, "Right"), "a paragraph in a cell is a block of its own, so the one beside the change is the block it was");
+        Assert.AreSame(Paragraph(before, "Below"), Paragraph(after, "Below"), "and so is one in the row below");
+        Assert.AreNotSame(Paragraph(before, "Left"), Paragraph(after, "Top Left"), "the one written in is read again");
+
+        static ContentNode Paragraph(ContentNode tree, string words) =>
+            tree.SelfAndDescendants().Single(node => node.IsOrigin && node.Print().StartsWith("<w:p>", StringComparison.Ordinal) && node.Print().Contains($">{words}<", StringComparison.Ordinal));
+    }
+
     /// <summary>The body's blocks: the origins in the main part, which the sample holds last.</summary>
     private static List<ContentNode> Blocks(ContentNode tree) => [.. tree.Children[^1].SelfAndDescendants().Where(node => node.IsOrigin && node.Kind == DocxKinds.Element)];
 
