@@ -377,12 +377,12 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
                 _tagsReadFor = path;
                 OnPropertyChanged(nameof(IsContextReady));
             }
-            }
         }
+    }
 
-        /// <summary>What <paramref name="path"/> holds put on the page, for as long as <paramref name="token"/> is the newest load.</summary>
-        private async Task ShowTrackAsync(string path, int token)
-        {
+    /// <summary>What <paramref name="path"/> holds put on the page, for as long as <paramref name="token"/> is the newest load.</summary>
+    private async Task ShowTrackAsync(string path, int token)
+    {
         FileName = _files.DisplayNameOf(path);
         Title = FileName;
         Artist = string.Empty;
