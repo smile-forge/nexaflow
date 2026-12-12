@@ -78,6 +78,9 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         // Arriving somewhere clears the pane's selection — which, already empty, says nothing — and what the place itself offers
         // ("New" among it) is owed at once either way.
         Model.Navigation.Arrived += () => OnSelectionChanged(Model.Pane.Selection);
+        // Read again where it stands, the place keeps what was chosen — the list says if a chosen row has gone — but what it offers, Paste
+        // among it, may have changed, so the strip is owed again.
+        Model.Navigation.ReadInPlace += () => OnSelectionChanged(Model.Pane.Selection);
 
         // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its viewlets
         // too — that first navigation is announced before any view exists.

@@ -104,12 +104,13 @@ public class ShellJourneyTests : OptionsOverlayJourney
 
         // Breadcrumbs.
         NavigateFileBrowserTo(sub);
+        // A crumb is drawn shortened to fit the bar, so the folder's crumb is found by where it stands: the one before 'sub'.
         Check("The folder's crumb steps up to it, in the same tab", () =>
-            Crumb(name) is { } up && Click(up)
-            && WaitForFs(() => LastCrumb() == name && FrontTabId() == "TabItem_FileSystem", 5)
+        WaitForFs(() => LastCrumb() == "sub", 5) && ParentCrumb() is { } up && Click(up)
+        && WaitForFs(() => Names(LastCrumb(), name) && FrontTabId() == "TabItem_FileSystem", 5)
             && FindInFileList("sub", 5) is not null);
         Check("The crumb's menu copies the folder's path: pasted into the AI bar, it reads the path", () =>
-            Crumb(name) is { } crumb && RightClick(crumb) && PickMenuItemById("Breadcrumb_CopyPath")
+        LastCrumbButton() is { } crumb && RightClick(crumb) && PickMenuItemById("Breadcrumb_CopyPath")
             && WaitForId("AiInputBox", 5) is { } box && Click(box)
             && Pasted() && WaitForFs(() => box.AsTextBox().Text == folder, 5));
         CheckDoes("The AI bar's ⊗ empties it", "AiBar_Clear", () =>
@@ -142,8 +143,11 @@ public class ShellJourneyTests : OptionsOverlayJourney
         CheckDoes("Messages opens the inbox, listing what was told", "NotificationsButton", () =>
             WaitForFs(() => (rows = CountOf("Notif_Dismiss")) >= 2, 5));
         Check("Opening it marks them read: the badge goes", () => WaitForFs(() => Badge() == 0, 5));
-        Check("A message's ✕ takes it out of the inbox", () =>
-            PressNth("Notif_Dismiss", 0) && WaitForFs(() => CountOf("Notif_Dismiss") == rows - 1, 5));
+        // A transient message leaves the inbox on its own, so a count is no measure: the message dismissed is looked for by what it says.
+        Check("A message's ✕ takes that message out of the inbox", () =>
+            WaitFor(() => MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Notif_Dismiss")).FirstOrDefault(), 3) is { } dismiss
+            && RowWords(dismiss) is { Length: > 0 } words && Invoke(dismiss)
+            && WaitForFs(() => !MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Notif_Dismiss")).Any(other => RowWords(other) == words), 5));
         Check("Esc closes the inbox", () => { PressKey(VirtualKeyShort.ESCAPE); return WaitForGone("Notif_Dismiss", 3); });
 
         // The shell's confirmation, asked by Delete.
@@ -168,7 +172,9 @@ public class ShellJourneyTests : OptionsOverlayJourney
             WaitForId("Workspaces_Add", 5) is { } add && Invoke(add)
             && WaitFor(() => FindInAppWindows("WizardSkipButton"), 10) is { } skip && Invoke(skip)
             && WaitForFs(() => CountOf("Workspaces_Clone") == before + 1, 10));
-        Check("The new workspace is named for what it is", () => WaitForName("New Workspace", 5) is not null);
+        Check("The new workspace is named for what it is", () => WaitForFs(() =>
+            MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit))
+                      .Any(box => box.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault?.StartsWith("New Workspace", StringComparison.Ordinal) == true), 5));
         Check("Removing it, once confirmed, leaves the list as it was", () =>
             PressNth("Workspaces_Remove", 0) && WaitForId("Chrome_ConfirmOk", 5) is { } ok && Invoke(ok)
             && WaitForFs(() => CountOf("Workspaces_Clone") == before, 10));
@@ -194,23 +200,36 @@ public class ShellJourneyTests : OptionsOverlayJourney
            .Where(window => window.Properties.NativeWindowHandle.ValueOrDefault != MainWindow.Properties.NativeWindowHandle.ValueOrDefault)
            .FirstOrDefault(window => window.FindFirstDescendant(cf => cf.ByAutomationId(id)) is not null);
 
-    private AutomationElement? Crumb(string name) =>
-        WaitFor(() => WaitForId("Chrome_BreadcrumbBar", 1)
-            ?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-            .FirstOrDefault(button => button.Name == name), 5);
+    /// <summary>The crumb before the last: the folder above the one the pane stands in.</summary>
+    private AutomationElement? ParentCrumb() =>
+        WaitFor(() => CrumbButtons() is { Count: >= 2 } crumbs ? crumbs[^2] : null, 5);
 
-    private string? LastCrumb() =>
-        WaitForId("Chrome_BreadcrumbBar", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).LastOrDefault()?.Name;
+    private AutomationElement? LastCrumbButton() => WaitFor(() => CrumbButtons().LastOrDefault(), 5);
+
+    private List<AutomationElement> CrumbButtons() =>
+        WaitForId("Chrome_BreadcrumbBar", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).ToList() ?? [];
+
+    /// <summary>Whether a crumb names <paramref name="full"/>: whole, or shortened to fit with an ellipsis in its place.</summary>
+    private static bool Names(string? crumb, string full)
+    {
+        if (crumb is null) return false;
+        if (crumb == full) return true;
+        var cut = crumb.IndexOf('…');
+        return cut >= 0 && full.StartsWith(crumb[..cut], StringComparison.Ordinal) && full.EndsWith(crumb[(cut + 1)..], StringComparison.Ordinal);
+    }
+
+    private string? LastCrumb() => CrumbButtons().LastOrDefault()?.Name;
 
     /// <summary>The number the Messages button shows, or 0 where it shows none.</summary>
     private int Badge() =>
         WaitForId("NotificationsButton", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
             .Select(text => int.TryParse(text.Name, out var n) ? n : 0).DefaultIfEmpty(0).Max() ?? 0;
 
-    /// <summary>Whether the toast up now says <paramref name="words"/>: read under its ✕, not the inbox's copy of the message.</summary>
+    /// <summary>Whether a toast is up and says <paramref name="words"/> — with the inbox closed, the window's one copy of the message.</summary>
     private bool ToastSays(string words) =>
-        WaitForId("Toast_Dismiss", 1)?.Parent?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
-            .Any(text => text.Name?.Contains(words, StringComparison.OrdinalIgnoreCase) == true) == true;
+        Exists("Toast_Dismiss")
+        && MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+                     .Any(text => text.Name?.Contains(words, StringComparison.OrdinalIgnoreCase) == true);
 
     private bool Section(string label, string contentId)
     {
@@ -220,6 +239,7 @@ public class ShellJourneyTests : OptionsOverlayJourney
         return WaitForId(contentId, 5) is not null;
     }
 
+    /// <summary>Chooses a file's row — clicked, unless it is chosen already, since the one chosen row clicked again is let go.</summary>
     private bool Pick(string name) => SelectInFileList(name, 10);
 
     private static bool Chord(VirtualKeyShort key)
@@ -258,4 +278,9 @@ public class ShellJourneyTests : OptionsOverlayJourney
         Wait.UntilInputIsProcessed();
         return true;
     }
+
+    /// <summary>What an inbox row says: the texts beside its ✕, its title and body.</summary>
+    private static string RowWords(AutomationElement dismiss) =>
+        string.Join(" | ", dismiss.Parent?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+                               .Select(text => text.Name).Where(name => name is { Length: > 1 }) ?? []);
 }
