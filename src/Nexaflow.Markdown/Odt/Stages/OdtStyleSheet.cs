@@ -315,9 +315,14 @@ internal sealed class OdtStyleSheet
             DropCap = DropCap("paragraph", style, part),
             Run = run,
             ListStyle = Said("paragraph", style, part, Style.ListStyleName) is { Length: > 0 } list ? list : null,
+            OwnIndent = style is not null && _automatic[(int)part].GetValueOrDefault(("paragraph", style)) is { } own && Indented(Own(own, Style.ParagraphProperties)),
             OutlineLevel = outline,
         };
     }
+
+    /// <summary>Whether <paramref name="said"/> sets a paragraph's indents: its left or right margin, or its first line.</summary>
+    private static bool Indented(OdtProperties said) =>
+        said[Fo.MarginLeft] is not null || said[Fo.MarginRight] is not null || said[Fo.TextIndent] is not null || said[new OdtName(FoSpace, "margin")] is not null;
 
     private static OdtAlign Aligned(string? written) => written switch
     {

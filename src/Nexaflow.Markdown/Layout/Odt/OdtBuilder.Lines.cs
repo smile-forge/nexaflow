@@ -137,7 +137,10 @@ public sealed partial class OdtBuilder
 
             // What stands between the label and the words: a tab to the list's stop, a space, or nothing.
             if (label.Place.Gap == OdtLabelGap.Tab)
-                runs.Add(new Run(RunKind.Tab, string.Empty, Inside(paragraph), label.Run, Maps: false) { Stop = (label.Place.TabStop - label.Place.Indent) * K });
+                runs.Add(new Run(RunKind.Tab, string.Empty, Inside(paragraph), label.Run, Maps: false)
+                {
+                    Stop = label.Place.TabStop is { } stop ? (stop - (look.OwnIndent ? box.MarginLeft : label.Place.Indent)) * K : null,
+                });
             else if (label.Place.Gap == OdtLabelGap.Space)
                 runs.Add(new Run(RunKind.Words, " ", Inside(paragraph), label.Run, Maps: false));
         }
@@ -146,8 +149,8 @@ public sealed partial class OdtBuilder
         else runs.Add(new Run(RunKind.Words, said, Inside(paragraph), look.Run, Maps: false));
         Upright(runs);
 
-        // Where its lines stand: the list's place where a list labels it, else its own margins and first line.
-        var (indent, first) = look.Label is { } placed
+        // Where its lines stand: the list's place where a list labels it, else — or where it says its own indents — its own margins and first line.
+        var (indent, first) = look.Label is { } placed && !look.OwnIndent
             ? (placed.Place.Indent * k, placed.Place.FirstLine * k)
             : (box.MarginLeft * k, (look.AutoFirstLine ? look.Run.Size : look.FirstLine) * k);
 
@@ -376,6 +379,15 @@ public sealed partial class OdtBuilder
             {
                 Framed(part, element, look, runs, anchored, width);
             }
+            else if (name == Text.Placeholder)
+            {
+                // A prompt for what is to be written there, which prints as nothing: its room kept, nothing drawn in it.
+                runs.Add(Unprinted(part, OdtWords.Characters(element), look));
+            }
+            else if (name == Field.Fieldmark)
+            {
+                if (Fieldmarked(element) is { } shown) runs.Add(new Run(RunKind.Words, shown, part, look, Maps: false) { Marking = marking, Link = link });
+            }
             else if (name == Text.PageNumber || name == Text.PageCount)
             {
                 // Measured as what it says where that is known yet — a header's page — else as what the document last wrote in it; set as
@@ -402,6 +414,53 @@ public sealed partial class OdtBuilder
             }
         }
     }
+
+    /// <summary><paramref name="said"/> set in <paramref name="look"/> and drawn as nothing: a box as wide as it, standing in the line.</summary>
+    private Run Unprinted(ContentPart part, string said, OdtRunLook look)
+    {
+        var (_, advance) = Measured(look).Of(said, 0, said.Length);
+        var size = Size(look);
+
+        var into = new LayoutBuilder(Medium);
+        into.Open(OdtPieceKinds.Box, part, stops: LayoutStops.None);
+        into.Close();
+
+        return new Run(RunKind.Inset, string.Empty, part, look, Maps: false)
+        {
+            Inset = into.Seal(),
+            InsetWidth = (advance * look.Widen) + (look.LetterSpacing * K * said.Length),
+            InsetHeight = size,
+            InsetBaseline = size * 0.8,
+        };
+    }
+
+    /// <summary>
+    /// What a form field written as a mark shows, as LibreOffice shows it: a drop-down its chosen entry, else its first, else the five spaces of
+    /// an empty field; a check box a box, crossed where it is checked. Null for any other — a text or date field shows what it holds.
+    /// </summary>
+    private static string? Fieldmarked(OdtElementNode mark)
+    {
+        var said = mark.Elements.Where(param => param.Is(Field.Param)).Select(param => (Name: param[Field.Name], Value: param[Field.Value] ?? string.Empty)).ToList();
+
+        switch (mark[Field.Type])
+        {
+            case "vnd.oasis.opendocument.field.FORMDROPDOWN":
+            {
+                var entries = said.Where(param => param.Name == "Dropdown_ListEntry").Select(param => param.Value).ToList();
+                var chosen = said.Find(param => param.Name == "Dropdown_Selected").Value is { } at && int.TryParse(at, out var index) && index >= 0 && index < entries.Count ? index : 0;
+                return entries.Count > 0 ? entries[chosen] : EmptyField;
+            }
+
+            case "vnd.oasis.opendocument.field.FORMCHECKBOX":
+                return said.Exists(param => param.Name == "Checkbox_Checked" && param.Value == "true") ? "☒" : "☐";
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>What LibreOffice shows for a form field holding nothing: five en spaces.</summary>
+    private const string EmptyField = "     ";
 
     /// <summary>Words drawn as written: cased as their look says — small capitals cut into the capitals written and the ones made smaller.</summary>
     private static void Worded(ContentPart part, string text, OdtRunLook look, Marking marking, string? link, List<Run> runs)

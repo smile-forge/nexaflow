@@ -27,6 +27,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtSettings.cs",
           "class": "OdtSettings"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtNumberFormat.cs",
+          "class": "OdtNumberFormat"
         }
       ],
       "concerns": {
@@ -103,6 +108,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtChangesTests.cs",
             "class": "OdtChangesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtListsAndFieldsTests.cs",
+            "class": "OdtListsAndFieldsTests"
           }
         ]
       }

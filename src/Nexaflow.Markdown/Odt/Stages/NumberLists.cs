@@ -183,9 +183,14 @@ internal sealed class NumberLists : IAstStage
 
         // ── Levels ──────────────────────────────────────────────────────────
 
-        /// <summary>The level style of <paramref name="style"/> for <paramref name="depth"/> — or, past those it declares, its deepest.</summary>
+        /// <summary>
+        /// The level style of <paramref name="style"/> for <paramref name="depth"/> — or, past those it declares, its deepest. A list naming the outline
+        /// style is numbered by it, as LibreOffice numbers one: a document's outline is a list style no list style element declares.
+        /// </summary>
         private OdtElementNode? Level(string? style, OdtPart part, int depth) =>
-            sheet.ListStyleNamed(style, part) is { } list ? LevelOf(list, depth) : null;
+            (sheet.ListStyleNamed(style, part) ?? (style is not null && sheet.Outline is { } outline && outline[Style.Name] == style ? outline : null)) is { } list
+                ? LevelOf(list, depth)
+                : null;
 
         private static OdtElementNode? LevelOf(OdtElementNode list, int depth)
         {
@@ -220,7 +225,7 @@ internal sealed class NumberLists : IAstStage
             for (var at = depth - shown + 1; at <= depth; at++)
             {
                 var own = at == depth ? level : outline is not null ? LevelOf(outline, at) : Level(style, part, at);
-                var number = Formatted(counters[at], own?[Style.NumFormat] ?? format, own?[Style.NumLetterSync] == "true");
+                var number = OdtNumberFormat.Formatted(counters[at], own?[Style.NumFormat] ?? format, own?[Style.NumLetterSync] == "true");
                 if (number.Length == 0) continue;
 
                 if (at > depth - shown + 1 && said.Length > (level[Style.NumPrefix]?.Length ?? 0)) said.Append('.');
@@ -228,57 +233,6 @@ internal sealed class NumberLists : IAstStage
             }
 
             said.Append(level[Style.NumSuffix]);
-            return said.ToString();
-        }
-
-        /// <summary><paramref name="number"/> as a number format writes it: <c>1</c>, <c>a</c>, <c>A</c>, <c>i</c>, <c>I</c> — or nothing for none.</summary>
-        internal static string Formatted(int number, string format, bool sync)
-        {
-            if (format.Length == 0) return string.Empty;
-
-            return format[0] switch
-            {
-                'a' => Lettered(number, sync),
-                'A' => Lettered(number, sync).ToUpperInvariant(),
-                'i' => Roman(number).ToLowerInvariant(),
-                'I' => Roman(number),
-                _ => number.ToString(CultureInfo.InvariantCulture),
-            };
-        }
-
-        /// <summary>a, b … z, then aa, ab … — or, kept in sync, aa, bb … zz, aaa.</summary>
-        private static string Lettered(int number, bool sync)
-        {
-            if (number < 1) return number.ToString(CultureInfo.InvariantCulture);
-
-            if (sync) return new string((char)('a' + ((number - 1) % 26)), ((number - 1) / 26) + 1);
-
-            var said = string.Empty;
-            for (var left = number; left > 0; left = (left - 1) / 26) said = (char)('a' + ((left - 1) % 26)) + said;
-
-            return said;
-        }
-
-        private static readonly (int Worth, string Sign)[] Numerals =
-        [
-            (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
-            (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
-        ];
-
-        private static string Roman(int number)
-        {
-            if (number is < 1 or > 3999) return number.ToString(CultureInfo.InvariantCulture);
-
-            var said = new StringBuilder();
-            var left = number;
-
-            foreach (var (worth, sign) in Numerals)
-                while (left >= worth)
-                {
-                    said.Append(sign);
-                    left -= worth;
-                }
-
             return said.ToString();
         }
 
@@ -296,7 +250,11 @@ internal sealed class NumberLists : IAstStage
             var run = sheet.Run(text);
             if (level?[Text.BulletRelativeSize] is { } relative && OdtMeasure.Percent(relative) is { } share) run = run with { Size = run.Size * share };
 
+            // A paragraph with no label of its own — an item's later paragraph, a list's header — stands where the item's words do: its first
+            // line hangs no further than the rest.
             var place = Place(level?.Element(Style.ListLevelProperties), list.Level);
+            if (!shown) place = place with { FirstLine = 0 };
+
             var label = new OdtLabel(said, run, place);
 
             // A picture bullet stands for the label only where the paragraph is labelled: a list's header and an item's later paragraphs take its place, not its label.
@@ -326,7 +284,8 @@ internal sealed class NumberLists : IAstStage
                 var indent = alignment[Fo.MarginLeft] is { } m ? OdtMeasure.Points(m) ?? usual : usual;
                 var first = alignment[Fo.TextIndent] is { } t ? OdtMeasure.Points(t) ?? 0 : 0;
                 var gap = alignment[Text.LabelFollowedBy] switch { "space" => OdtLabelGap.Space, "nothing" => OdtLabelGap.Nothing, _ => OdtLabelGap.Tab };
-                var stop = alignment[Text.ListTabStopPosition] is { } s ? OdtMeasure.Points(s) ?? indent : indent;
+    // No stop of the list's own: the tab after the label goes on to the paragraph's next.
+                var stop = alignment[Text.ListTabStopPosition] is { } s ? OdtMeasure.Points(s) : null;
 
                 return new OdtLabelPlace(indent, first, gap, stop, align, 0);
             }

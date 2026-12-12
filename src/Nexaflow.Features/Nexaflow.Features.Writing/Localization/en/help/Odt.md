@@ -30,6 +30,7 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
 - Overlines, and underlines in a colour of their own, doubled, dashed or waved.
 - Words hyphenated at the end of a line where the document turns hyphenation on, in English, French and German — and at any soft hyphen or hyphen a word is written with.
 - Table cells and form fields that hold a number, a date or a time, written as the document's number format writes it.
+- A Word form's drop-downs showing the entry chosen, and its check boxes ticked or not; placeholders kept as blank room, as they print.
 - Footnotes at the foot of the page that cites them, and endnotes after the end of the text.
 - Comments beside the page, level with the words they are about, with who wrote them and when.
 - Tracked changes: what was put in underlined in blue, what was taken out struck through in red — or the text as the changes leave it, where the document is set to show it so.

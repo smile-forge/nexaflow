@@ -1197,6 +1197,13 @@ its cell goes on a letter at a time. A row that does not fit what is left of its
 lines as far as fit, the row drawn down to the page's foot, and the rest a row of its own on the next page under the table's
 repeated rows — unless it is a heading row, kept together, as tall as it says, or held to its neighbours by a cell covering rows.
 
+**Lists and fields are set as LibreOffice sets them.** A list naming the outline style is numbered by it; an item's later paragraph,
+and a list's header, stands where the item's words do; a paragraph whose own automatic style says its indents is set by them over
+its list's; a label's number padded with noughts where its format writes them (`OdtNumberFormat`, shared by lists and notes); and
+a label followed by a tab with no stop of the list's own goes on to the paragraph's next. A placeholder keeps its room and prints
+nothing; a Word form's field written as a mark shows its drop-down's chosen entry or its check box's box; and a note whose citation
+is written empty is cited by its number, counted through the document as its notes' configuration writes it.
+
 **Values are written by their data styles.** A cell or a form's control holding a value apart from its words — `office:value-type`
 and its value, or a control's `form:current-value` — shows it as its data style writes it (`OdtDataStyles`: the `number:` number,
 currency, percentage, date, time and boolean styles, part by part). A cell shows its `office:string-value` in place of its

@@ -244,6 +244,9 @@ internal sealed class ResolveStyles : IAstStage
             return (OdtElementNode)row.With(made);
         }
 
+        /// <summary>How many footnotes, then endnotes, the walk has met.</summary>
+        private readonly int[] _notes = new int[2];
+
         /// <summary>
         /// How a note's citation is set in the text — in the citation style the document's notes are configured with, else raised — and how its
         /// number is set leading its body.
@@ -260,7 +263,11 @@ internal sealed class ResolveStyles : IAstStage
             var bodyText = sheet.ParagraphText(configured?[Text.DefaultStyleName] ?? (endnote ? "Endnote" : "Footnote"), part);
             var inBody = configured?[Text.CitationBodyStyleName] is { } body ? sheet.SpanText(body, part, bodyText) : bodyText;
 
-            return new OdtNoteLook(sheet.Run(citation), sheet.Run(inBody), endnote);
+            // Counted through the document, footnotes and endnotes apart, from where the configuration starts them.
+            var counted = ++_notes[endnote ? 1 : 0] + (int.TryParse(configured?[Text.StartValue], out var start) ? start : 0);
+            var number = configured?[Style.NumPrefix] + OdtNumberFormat.Formatted(counted, configured?[Style.NumFormat] ?? "1", sync: false) + configured?[Style.NumSuffix];
+
+            return new OdtNoteLook(sheet.Run(citation), sheet.Run(inBody), endnote, number);
         }
     }
 }

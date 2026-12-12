@@ -26,6 +26,7 @@ internal static class OdtNames
     public const string LoextSpace = "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
     public const string FormSpace = "urn:oasis:names:tc:opendocument:xmlns:form:1.0";
     public const string ConfigSpace = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
+    public const string FieldSpace = "urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0";
     public const string XmlSpace = "http://www.w3.org/XML/1998/namespace";
     public const string XmlnsSpace = "http://www.w3.org/2000/xmlns/";
 
@@ -46,6 +47,7 @@ internal static class OdtNames
         LoextSpace => "loext",
         FormSpace => "form",
         ConfigSpace => "config",
+        FieldSpace => "field",
         XmlSpace => "xml",
         "" => null,
         _ => null,
@@ -94,6 +96,16 @@ internal static class OdtNames
     {
         public static readonly OdtName ConfigItem = new(ConfigSpace, "config-item");
         public static readonly OdtName Name = new(ConfigSpace, "name");
+    }
+
+    /// <summary>The fields a Word document's form writes as marks in the text — a check box, a drop-down — as LibreOffice keeps them.</summary>
+    public static class Field
+    {
+        public static readonly OdtName Fieldmark = new(FieldSpace, "fieldmark");
+        public static readonly OdtName Param = new(FieldSpace, "param");
+        public static readonly OdtName Type = new(FieldSpace, "type");
+        public static readonly OdtName Name = new(FieldSpace, "name");
+        public static readonly OdtName Value = new(FieldSpace, "value");
     }
 
     public static class Style
@@ -333,6 +345,7 @@ internal static class OdtNames
         public static readonly OdtName IsListHeader = new(TextSpace, "is-list-header");
         public static readonly OdtName RestartNumbering = new(TextSpace, "restart-numbering");
         public static readonly OdtName StartValue = new(TextSpace, "start-value");
+        public static readonly OdtName Placeholder = new(TextSpace, "placeholder");
         public static readonly OdtName C = new(TextSpace, "c");
         public static readonly OdtName ContinueNumbering = new(TextSpace, "continue-numbering");
         public static readonly OdtName ContinueList = new(TextSpace, "continue-list");

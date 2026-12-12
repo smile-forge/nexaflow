@@ -146,7 +146,10 @@ public sealed partial class OdtBuilder
     {
         var look = element.Worked as OdtNoteLook ?? new OdtNoteLook(around with { Raise = 0.33, Scale = 0.58 }, around, Endnote: false);
         var citation = Child(part, Text.NoteCitation);
-        var said = citation is null ? string.Empty : Element(citation)[Text.Name] is { Length: > 0 } label ? label : OdtWords.Characters(Element(citation));
+        var written = citation is null ? string.Empty : Element(citation)[Text.Name] is { Length: > 0 } label ? label : OdtWords.Characters(Element(citation));
+
+        // A citation written empty is cited by the note's number, as LibreOffice numbers its notes.
+        var said = written.Trim().Length > 0 ? written : look.Number;
 
         var body = Child(part, Text.NoteBody);
         var lead = new Run(RunKind.Words, said, citation ?? part, look.InBody, Maps: false);

@@ -435,6 +435,12 @@ internal sealed record OdtParagraphLook
     /// </summary>
     public string? ListStyle { get; init; }
 
+    /// <summary>
+    /// Whether the paragraph says its own indents — its automatic style, the formatting written on it, setting its margins or first line —
+    /// which LibreOffice sets it by in place of its list's.
+    /// </summary>
+    public bool OwnIndent { get; init; }
+
     /// <summary>Where a heading stands in the document's outline, one being the highest — or null for a paragraph.</summary>
     public int? OutlineLevel { get; init; }
 
@@ -464,7 +470,7 @@ internal sealed record OdtLabel(string Text, OdtRunLook Run, OdtLabelPlace Place
 /// Where a label and the words after it stand, from the start of the paragraph's room: the paragraph's own indent and first line as the
 /// list level says them, and what comes between the label and the words — a tab to a stop, a space, nothing.
 /// </summary>
-internal sealed record OdtLabelPlace(double Indent, double FirstLine, OdtLabelGap Gap, double TabStop, OdtAlign Align, double MinWidth);
+internal sealed record OdtLabelPlace(double Indent, double FirstLine, OdtLabelGap Gap, double? TabStop, OdtAlign Align, double MinWidth);
 
 internal enum OdtLabelGap
 {
@@ -695,5 +701,8 @@ internal sealed record OdtFrameLook
     public string VerticalAlign { get; init; } = "top";
 }
 
-/// <summary>How a note's citation is set in the text, how its number is set leading its body, and whether it is an endnote.</summary>
-internal sealed record OdtNoteLook(OdtRunLook Citation, OdtRunLook InBody, bool Endnote);
+/// <summary>
+/// How a note's citation is set in the text, how its number is set leading its body, whether it is an endnote, and the number the document's
+/// notes of its class come to at it, as their configuration writes it — what it is cited as where nothing is written in its citation.
+/// </summary>
+internal sealed record OdtNoteLook(OdtRunLook Citation, OdtRunLook InBody, bool Endnote, string Number = "");
