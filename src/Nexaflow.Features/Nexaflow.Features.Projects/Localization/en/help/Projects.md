@@ -7,6 +7,7 @@ Lists the project folders you keep, and opens one.
 ## What a project is
 - A project is a folder. Every folder directly under the Project folder is listed here, whether or not it has been given any project detail.
 - Its name, description, completion criteria and backlog are stored in a `.project` file inside the folder. A folder without one is listed under its folder name.
+- A project whose `.project` file cannot be read is listed under its folder name and says so. Nothing writes over the file.
 - Projects, Shelf and Archives read three separate folders. [Show me](locate:Projects_BucketProjects,Projects_BucketShelf,Projects_BucketArchive)
 - Those three folders, the backlog statuses, and whether Projects is on at all are set per workspace, under Projects in Options.
 

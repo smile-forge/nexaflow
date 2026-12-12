@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -40,36 +41,47 @@ public static class ProjectMigration
         info.Description = description;
 
         // Objectives → completion criteria (all "should" by default).
-        if (Prop(node, "objectives") is JsonArray objectives)
-            foreach (var o in objectives)
-                if (o?.GetValue<string>() is { Length: > 0 } text)
-                    info.CompletionCriteria.Add(new CompletionCriterion { Text = text, Status = CompletionStatus.Should });
+        foreach (var objective in ListNamed(node, "objectives"))
+        {
+            if (objective is not JsonValue value || !value.TryGetValue(out string? text))
+                throw new InvalidDataException("an entry of its objectives is not text.");
+            if (text.Length > 0)
+                info.CompletionCriteria.Add(new CompletionCriterion { Text = text, Status = CompletionStatus.Should });
+        }
 
         // Backlog: fold notes / impl plan / test plan into a single markdown description.
-        if (Prop(node, "backlog") is JsonArray backlog)
-            foreach (var b in backlog)
-            {
-                if (b is not JsonObject item) continue;
-                var desc = string.Empty;
-                if (Str(item, "notes") is { Length: > 0 } notes)       desc = Append(desc, "## Notes", notes);
-                if (Str(item, "impPlan") is { Length: > 0 } impPlan)   desc = Append(desc, "## Implementation Plan", impPlan);
-                if (Str(item, "testPlan") is { Length: > 0 } testPlan) desc = Append(desc, "## Test Plan", testPlan);
+        foreach (var entry in ListNamed(node, "backlog"))
+        {
+            if (entry is not JsonObject item) throw new InvalidDataException("an entry of its backlog is not an item.");
+            var desc = string.Empty;
+            if (Str(item, "notes") is { Length: > 0 } notes)       desc = Append(desc, "## Notes", notes);
+            if (Str(item, "impPlan") is { Length: > 0 } impPlan)   desc = Append(desc, "## Implementation Plan", impPlan);
+            if (Str(item, "testPlan") is { Length: > 0 } testPlan) desc = Append(desc, "## Test Plan", testPlan);
 
-                info.Backlog.Add(new BacklogItem
-                {
-                    Id          = GuidOrNew(Str(item, "id")),
-                    Title       = Str(item, "title") ?? string.Empty,
-                    Description = desc,
-                    // The legacy enum was serialized by name (e.g. "AwaitingFinalisation"); it matches the
-                    // default seeded status keys 1:1, so copy it verbatim.
-                    StatusKey   = Str(item, "status") is { Length: > 0 } s ? s : "NotStarted",
-                });
-            }
+            info.Backlog.Add(new BacklogItem
+            {
+                Id          = GuidOrNew(Str(item, "id")),
+                Title       = Str(item, "title") ?? string.Empty,
+                Description = desc,
+                // The legacy enum was serialized by name (e.g. "AwaitingFinalisation"); it matches the
+                // default seeded status keys 1:1, so copy it verbatim.
+                StatusKey   = Str(item, "status") is { Length: > 0 } s ? s : "NotStarted",
+            });
+        }
 
         return info;
     }
 
     // ── helpers ──
+
+    /// <summary>The entries of the list named <paramref name="name"/>, none when there is no such list. Anything else under the
+    /// name is refused: the upgrade would write the project without it.</summary>
+    private static IEnumerable<JsonNode> ListNamed(JsonObject node, string name) => Prop(node, name) switch
+    {
+        null            => [],
+        JsonArray array => array.OfType<JsonNode>(),   // a null entry holds nothing
+        _               => throw new InvalidDataException($"its {name} is not a list."),
+    };
 
     private static string Append(string body, string heading, string content)
     {
