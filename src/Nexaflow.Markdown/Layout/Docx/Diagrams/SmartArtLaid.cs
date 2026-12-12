@@ -189,6 +189,18 @@ internal sealed class SmartArtFit
     /// <summary>How far down its rules each shape has come: the one acting on it now, those before it having done all they can.</summary>
     public Dictionary<SmartArtPresentationNode, int> Stages { get; } = [];
 
+    /// <summary>
+    /// The lines laid in this laying that run past their room (the <c>lin</c> algorithm), each with the share of its length the room holds — what the
+    /// rules of the shapes along it have to narrow them by before the line is scaled down instead.
+    /// </summary>
+    public Dictionary<SmartArtPresentationNode, double> Overflowing { get; } = [];
+
+    /// <summary>The width or height each shape a rule narrows has been narrowed to, so the line holding it fits: set in place of what its constraint says.</summary>
+    public Dictionary<(SmartArtPresentationNode Node, string Type), double> Narrowed { get; } = [];
+
+    /// <summary>What each narrowed shape's constraint gave it before it was narrowed — what a rule's factor is a share of.</summary>
+    public Dictionary<(SmartArtPresentationNode Node, string Type), double> Unnarrowed { get; } = [];
+
     /// <summary>The first member of the group <paramref name="node"/>'s text size is shared in.</summary>
     public SmartArtPresentationNode Group(SmartArtPresentationNode node)
     {

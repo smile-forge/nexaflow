@@ -86,6 +86,12 @@ internal static class SmartArtConstraining
             if (target.Node.Presentation?.Settings.Customised.OwnText != true && fit.FontOf(target.Node) is { } settled) value = settled;
         }
 
+        if (type is "w" or "h" && fit.Narrowed.TryGetValue((target.Node, type), out var narrowed))
+        {
+            fit.Unnarrowed[(target.Node, type)] = value;
+            value = Math.Min(value, narrowed);
+        }
+
         target.Values[type] = value;
     }
 

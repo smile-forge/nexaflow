@@ -132,9 +132,10 @@ internal static class SmartArtArranging
     // ── lin ─────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The children in a line (21.4.2 linear): one after another the way <c>linDir</c> runs, each its own size, the whole scaled down where it
-    /// does not fit the holder either way; the line aligned in the holder as <c>horzAlign</c> or <c>vertAlign</c> says, each child across it
-    /// as <c>nodeVertAlign</c> or <c>nodeHorzAlign</c> says.
+    /// The children in a line (21.4.2 linear): one after another the way <c>linDir</c> runs, each its own size — one whose length along the line is
+    /// written below nought stepping back along it by as much and drawing nothing, so what follows it stands over what came before — the whole scaled
+    /// down where it does not fit the holder either way, once the rules of the shapes along it can narrow them no further (<see cref="SmartArtFit.Overflowing"/>);
+    /// the line aligned in the holder as <c>horzAlign</c> or <c>vertAlign</c> says, each child across it as <c>nodeVertAlign</c> or <c>nodeHorzAlign</c> says.
     /// </summary>
     private static void Linear(SmartArtLaid holder, SmartArtAlgorithm algorithm, SmartArtFit fit)
     {
@@ -143,7 +144,7 @@ internal static class SmartArtArranging
         var children = holder.Children;
 
         var sizes = children.Select(child => SmartArtConstraining.Wanted(child, holder, fit)).ToList();
-        double Along(int at) => across ? sizes[at].Width : sizes[at].Height;
+        double Along(int at) => children[at].Value(across ? "w" : "h") is < 0 and var back ? back : across ? sizes[at].Width : sizes[at].Height;
         double Across(int at) => across ? sizes[at].Height : sizes[at].Width;
 
         // Room between neighbours only where no transition stands between them to make it.
@@ -155,7 +156,12 @@ internal static class SmartArtArranging
         var (room, roomAcross) = across ? (holder.Width, holder.Height) : (holder.Height, holder.Width);
 
         var scale = 1.0;
-        if (length > room && length > 0) scale = room / length;
+        if (length > room && length > 0)
+        {
+            scale = room / length;
+            fit.Overflowing[holder.Node] = scale;
+        }
+
         if (breadth * scale > roomAcross && breadth > 0) scale = roomAcross / breadth;
 
         var lineAlign = across ? algorithm.Parameter("horzAlign", "ctr") : algorithm.Parameter("vertAlign", "mid");
@@ -180,9 +186,10 @@ internal static class SmartArtArranging
                 _ => (roomAcross - side) / 2,
             };
 
-            var position = reversed ? room - at - along : at;
-            if (across) Place(children[index], holder.X + position, holder.Y + offset, along, side);
-            else Place(children[index], holder.X + offset, holder.Y + position, side, along);
+            var drawn = Math.Max(0, along);
+            var position = reversed ? room - at - drawn : at;
+            if (across) Place(children[index], holder.X + position, holder.Y + offset, drawn, side);
+            else Place(children[index], holder.X + offset, holder.Y + position, side, drawn);
 
             at += along + (gap * scale);
         }

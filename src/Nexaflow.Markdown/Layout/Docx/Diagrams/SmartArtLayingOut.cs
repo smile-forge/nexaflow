@@ -41,9 +41,13 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
 
         for (var round = 0; round < MostRounds; round++)
         {
-            var misfits = laid.SelfAndDescendants().Where(shape => shape.Shows && !text.Fits(shape)).ToList();
-            if (misfits.Count == 0) break;
-            if (!this.Ruled(laid, misfits, fit, scale)) break;
+            // A line running past its room is narrowed first, by the rules of what stands along it; then any text that does not fit is.
+            if (!Narrow(laid, fit))
+            {
+                var misfits = laid.SelfAndDescendants().Where(shape => shape.Shows && !text.Fits(shape)).ToList();
+                if (misfits.Count == 0) break;
+                if (!this.Ruled(laid, misfits, fit, scale)) break;
+            }
 
             (laid, scale) = Once(width, height, fit);
         }
@@ -54,6 +58,7 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
     /// <summary>The diagram laid once with what its fitting has settled; and how far the whole was scaled down to fit the room.</summary>
     private (SmartArtLaid Root, double Scale) Once(double width, double height, SmartArtFit fit)
     {
+        fit.Overflowing.Clear();
         var root = new SmartArtLaid(presentation, null) { Width = width, Height = height };
         Lay(root, fit);
 
@@ -149,6 +154,44 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
         }
 
         return acted;
+    }
+
+    /// <summary>
+    /// Narrows what stands along each line that ran past its room (<see cref="SmartArtFit.Overflowing"/>) as far as its rules let it (21.4.2
+    /// <c>dgm:rule type="w"</c>, or <c>"h"</c> down a line that runs down): each shape a rule covers by the share the room holds, no further than the
+    /// rule's value — or its factor of what its constraint gave it — so what its neighbours' constraints take from it narrows with it. Whether any was.
+    /// </summary>
+    private static bool Narrow(SmartArtLaid root, SmartArtFit fit)
+    {
+        var narrowed = false;
+        foreach (var holder in root.SelfAndDescendants())
+        {
+            if (!fit.Overflowing.TryGetValue(holder.Node, out var share) || share >= 1) continue;
+
+            var type = holder.Node.Algorithm.Parameter("linDir", "fromL") is "fromL" or "fromR" ? "w" : "h";
+            foreach (var child in holder.Children)
+            {
+                if (child.Value(type) is not { } current || current <= 0) continue;
+
+                foreach (var rule in Rules(child))
+                {
+                    if (rule.Type != type) continue;
+
+                    var original = fit.Unnarrowed.GetValueOrDefault((child.Node, type), current);
+                    var bound = double.IsFinite(rule.Value) ? rule.Value : double.IsFinite(rule.Factor) ? original * rule.Factor : double.NaN;
+                    if (double.IsNaN(bound)) continue;
+
+                    var next = Math.Max(bound, current * share);
+                    if (next >= current - 0.01) continue;
+
+                    fit.Narrowed[(child.Node, type)] = next;
+                    narrowed = true;
+                    break;
+                }
+            }
+        }
+
+        return narrowed;
     }
 
     /// <summary>
