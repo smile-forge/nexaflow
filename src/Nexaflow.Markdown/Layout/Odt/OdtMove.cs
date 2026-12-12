@@ -12,13 +12,13 @@ internal sealed record OdtMove(ContentPart From, ContentPart Now)
     public int By => Now.Start - From.Start;
 
     /// <summary>
-    /// <paramref name="tree"/> held under a top standing for nothing, which keeps the picture it is painted as: what a slice or a frame is put down as by
+    /// <paramref name="tree"/> held under a top standing for nothing: what a slice or a frame is put down as by
     /// a mount, whose top no question of the layout meets — so the tree's own top is met where it would be had it been laid there.
     /// </summary>
     public static LayoutTree Mountable(LayoutTree tree)
     {
         var held = new LayoutBuilder(tree.Medium);
-        held.Open(OdtPieceKinds.Slice, stops: LayoutStops.None, paints: new LayoutPaint(Kept: new LayoutKept()));
+        held.Open(OdtPieceKinds.Slice, stops: LayoutStops.None);
         held.Graft(tree);
         held.Close();
 

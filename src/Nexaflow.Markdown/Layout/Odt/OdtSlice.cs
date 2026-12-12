@@ -48,7 +48,8 @@ internal sealed class OdtSlice
 
     /// <summary>
     /// Its tree, laid the first time something asks for it — whatever laid it let go of then, so a slice kept from one laying to the next holds
-    /// nothing of the laying that made it once its tree is made. A copy's is the tree of the slice it was copied from.
+    /// nothing of the laying that made it once its tree is made. A copy's is the tree of the slice it was copied from. A slice put down on a page
+    /// holds its tree only as it is put down (<see cref="Mountable"/>), and is never asked for it again.
     /// </summary>
     public LayoutTree Tree
     {
@@ -58,7 +59,9 @@ internal sealed class OdtSlice
 
             if (_tree is null)
             {
-                _tree = _lay!();
+                if (_lay is null) throw new InvalidOperationException("A slice put down on a page holds its tree only as it is put down.");
+
+                _tree = _lay();
                 _lay = null;
             }
 
@@ -66,8 +69,22 @@ internal sealed class OdtSlice
         }
     }
 
-    /// <summary>Its tree as a mount puts it down (<see cref="OdtMove.Mountable"/>) — made once for the slice and every copy of it.</summary>
-    private LayoutTree Mountable => _laidAs?.Mountable ?? (_mountable ??= OdtMove.Mountable(Tree));
+    /// <summary>
+    /// Its tree as a mount puts it down (<see cref="OdtMove.Mountable"/>) — made once for the slice and every copy of it, the tree it holds handed
+    /// over to it, so the slice keeps its tree once.
+    /// </summary>
+    private LayoutTree Mountable
+    {
+        get
+        {
+            if (_laidAs is not null) return _laidAs.Mountable;
+            if (_mountable is not null) return _mountable;
+
+            _mountable = OdtMove.Mountable(Tree);
+            _tree = null;
+            return _mountable;
+        }
+    }
 
     public double Height { get; }
 
