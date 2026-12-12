@@ -14,9 +14,10 @@ namespace Nexaflow.Markdown.Engine;
 public sealed class ContentRibbon
 {
     private readonly ContentEngine _engine;
-    private readonly LayoutPoint _at;
+    private readonly LayoutPoint? _at;
 
-    internal ContentRibbon(ContentEngine engine, LayoutPoint at, IReadOnlyList<MiniRibbonControl> controls)
+    /// <param name="at">Where it was opened — or null for one offered where the caret stands (<see cref="ContentEngine.RibbonAtCaret"/>).</param>
+    internal ContentRibbon(ContentEngine engine, LayoutPoint? at, IReadOnlyList<MiniRibbonControl> controls)
     {
         _engine = engine;
         _at = at;
@@ -26,6 +27,13 @@ public sealed class ContentRibbon
     /// <summary>The controls on it, in the order they stand.</summary>
     public IReadOnlyList<MiniRibbonControl> Controls { get; }
 
-    /// <summary>A control of it used: the change <paramref name="made"/> makes, asked of the content as it stands where the ribbon was opened.</summary>
-    public void Use(Func<ContentEdit, ContentChange?> made) => _engine.Used(_at, made);
+    /// <summary>
+    /// A control of it used: the change <paramref name="made"/> makes, asked of the content as it stands where the ribbon was opened — or, for
+    /// one offered at the caret, where the caret stands now.
+    /// </summary>
+    public void Use(Func<ContentEdit, ContentChange?> made)
+    {
+        if (_at is { } at) _engine.Used(at, made);
+        else _engine.UsedAtCaret(made);
+    }
 }

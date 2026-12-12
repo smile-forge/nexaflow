@@ -1157,6 +1157,31 @@ document's own (§8). What a page draws, which image stands where, is the page a
 through that thread for a page asked for by number, and the screen's own page for one pressed. What the pages are, drawing nothing —
 how many, where each is written, how large each is shown, what each is drawn from — is its object index's (`PdfPageFacts`).
 
+### Word documents (DOCX)
+
+**A Word document is held as text too: its package's parts, each behind a line naming it.** `DocxPackage` (IO.Documents)
+unpacks the file into a folder of its own and writes its text parts out as the `docx` language reads them, each behind a
+`<?docx-part ?>` line saying which part it is and how its bytes were written (`DocxPackageText`); a picture stays in the
+folder, found by its name (`IContentPictures`), and saving packs the folder again with the parts as the text now says them.
+`DocxParser` reads the text into a copying tree of elements, so the WordprocessingML is the document and every edit is a
+change to it — what is typed is written into a run's `w:t`, spelled as Word spells it, and nothing nobody typed is touched.
+
+What an element means is the stages': `DocxNaming` names each by its vocabulary, takes the branch of each choice the markup
+offers (`mc:AlternateContent`) that this reader understands and passes the others over; `DocxReadPackage` reads what the
+whole package says (relationships, styles, numbering, the theme, the settings); `DocxFormatting` works out every run's and
+paragraph's look from its own properties and the styles under them; `DocxFields` what each field shows; `DocxMath` each
+formula, into the formula layout every language sets formulas with; `DocxDrawings` what each drawing draws — DrawingML, or
+VML read into the same model (`VmlReader`), a VML shape's geometry worked out from the path and formulas Word writes for its
+shape type (`VmlGeometry`); and `DocxDiagrams` each SmartArt diagram, laid out from its data and its layout definition. A
+value the schema does not allow is read as Word reads it. Each stage keeps what it made of a block (§11), so a block read as
+it was costs it nothing.
+
+`DocxBuilder` lays the document on pages, as Word does: section by section, a block at a time (`DocxBlockLaying`), with a
+line setter of its own (`DocxLineSetter`), because Word's spacing, tab stops and line breaking are not markdown's; floating
+drawings are placed on the page their anchor's line lands on (`DocxFloating`), and WordArt's text is bent to the guides its
+shape draws (`DrawingTextWarp`). A block that cannot be set is shown as written (§7) and costs only itself. Word's own saved
+drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
+
 ## The oracles
 
 A construct list says what is supported (`AbcConstructs` and its peers in `Nexaflow.Tests.Fixtures`), and a corpus says
@@ -1178,6 +1203,12 @@ shrinks. Over the corpus — the specifications' examples, the samples, the help
 stopped part-way, which is what an editor holds all day — every reading prints back as it was written with every piece
 saying where it came from, nothing is shown as written for want of a reading, and a document read a stretch at a time says
 what it says read whole (`MarkdownCorpusTests`).
+
+A Word document is held to the page Word draws of it. `DocxCorpusFidelityTests` (`NEXAFLOW_DOCX_CORPUS`) lays every document
+of a corpus as the Writing page lays it and compares its first page with Word's own rendering of it: which words each sets on
+the page, where, and how much of the ink the two pages share. What a release is held to is written beside it
+(`docx-word-bar.txt`): the targets, the baselines no sweep may fall below, raised as the work reaches higher, and the gates
+every document passes or is let through by a ledger (`docx-word-ledger.txt`), each under why — a ratchet that only shrinks.
 
 Refactoring guards are opt-in and run beside any change to how content is reached: `LayoutSnapshotTests`
 (`NEXAFLOW_LAYOUT_SNAPSHOTS`) holds every piece of every sample to a recorded layout, and `DiagramSnapshotTests`

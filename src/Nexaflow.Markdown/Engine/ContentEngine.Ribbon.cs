@@ -43,6 +43,17 @@ public sealed partial class ContentEngine
         return controls.Count == 0 ? null : new ContentRibbon(this, at, controls);
     }
 
+    /// <summary>
+    /// What the language written where the caret stands offers there — its own controls and the clipboard's ways it allows, found by the same
+    /// walk a key makes — for a toolbar beside the content rather than a ribbon over it; null where it offers nothing. Each control says what the
+    /// content says there now, so a toolbar asked again as the caret moves shows what is set where it stands.
+    /// </summary>
+    public ContentRibbon? RibbonAtCaret()
+    {
+        var controls = Asked(default(LayoutPiece));
+        return controls.Count == 0 ? null : new ContentRibbon(this, null, controls);
+    }
+
     /// <summary>What every one of <paramref name="over"/> offers, by verb, in the order the first of them says it.</summary>
     private static List<LayoutIntent> SharedBy(IReadOnlyList<LayoutPiece> over)
     {

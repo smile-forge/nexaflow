@@ -116,9 +116,15 @@ public sealed partial class ContentEngine
     /// from the piece under the point to its part and that part's root, that language's <see cref="IContentLanguage.Ribbon"/> asked,
     /// and beside it the clipboard's ways it allows.
     /// </summary>
-    internal IReadOnlyList<MiniRibbonControl> Asked(LayoutPoint at)
+    internal IReadOnlyList<MiniRibbonControl> Asked(LayoutPoint at) => Asked(_laid.Root.PieceAt(at));
+
+    /// <summary>
+    /// The same, asked from <paramref name="from"/> — or, where that is no piece, from the piece the caret stands against, as a key is: what a
+    /// toolbar beside the content offers where the reader is writing.
+    /// </summary>
+    private IReadOnlyList<MiniRibbonControl> Asked(LayoutPiece from)
     {
-        var edit = Walked(EditKind.Choosing, string.Empty, Landing, _laid.Root.PieceAt(at));
+        var edit = Walked(EditKind.Choosing, string.Empty, Landing, from);
         if (edit.Part is null || ContentLanguages.WrittenIn(edit.Root) is not { } language) return [];
 
         var state = edit.State;

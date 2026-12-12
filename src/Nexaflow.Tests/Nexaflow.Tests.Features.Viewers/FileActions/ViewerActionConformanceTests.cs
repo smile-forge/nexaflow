@@ -209,6 +209,16 @@ public class ShowRtfActionConformance : ViewerActionConformanceTests
 }
 
 [TestClass]
+[CoversNode("docx-open-actions")]
+public class ShowDocxActionConformance : ViewerActionConformanceTests
+{
+    protected override IFileAction CreateAction(IShellServices shell) =>
+        new Nexaflow.Features.Writing.Docx.FileActions.ShowDocxAction(shell);
+    protected override string ExpectedPageKind => "Writing";
+    protected override string AcceptableFile   => @"C:\docs\letter.docx";
+}
+
+[TestClass]
 [CoversNode("tabular-open-action")]
 public class ShowTabularActionConformance : ViewerActionConformanceTests
 {

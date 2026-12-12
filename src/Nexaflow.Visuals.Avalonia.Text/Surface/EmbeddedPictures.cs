@@ -97,6 +97,40 @@ public static class EmbeddedPictures
 
     // ── Metafiles ───────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// <paramref name="bytes"/> played as the Windows metafile they are — an enhanced one (EMF), or one of the older kind (WMF), with the header a
+    /// placeable one carries its size in or without — onto a bitmap; null where they are no metafile, or one GDI cannot read. What a document
+    /// keeps a picture as in a file of its own, an embedded object's preview most of all.
+    /// </summary>
+    public static Bitmap? Metafile(byte[] bytes)
+    {
+        try
+        {
+            // An enhanced metafile opens with its header record (type 1), " EMF" forty bytes in.
+            if (bytes.Length >= 44 && BitConverter.ToInt32(bytes, 0) == 1 && BitConverter.ToUInt32(bytes, 40) == 0x464D4520)
+                return Played(EnhancedFrom(bytes));
+
+            // A placeable one opens with its key, then where it is drawn and how many of its units make an inch; the metafile itself follows.
+            if (bytes.Length > 22 && BitConverter.ToUInt32(bytes, 0) == 0x9AC6CDD7)
+            {
+                var (left, top, right, bottom) = (BitConverter.ToInt16(bytes, 6), BitConverter.ToInt16(bytes, 8), BitConverter.ToInt16(bytes, 10), BitConverter.ToInt16(bytes, 12));
+                var inch = Math.Max(1, (int)BitConverter.ToUInt16(bytes, 14));
+                var size = new PictureMetafile(Native.Anisotropic, (right - left) * 2540 / inch, (bottom - top) * 2540 / inch);
+                return Played(EnhancedFrom(bytes[22..], size));
+            }
+
+            // One with no such header opens with where it is kept (1, in memory; 2, on disk) and its header's length in words, nine.
+            if (bytes.Length >= 18 && BitConverter.ToUInt16(bytes, 0) is 1 or 2 && BitConverter.ToUInt16(bytes, 2) == 9)
+                return Played(EnhancedFrom(bytes, null));
+
+            return null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or ExternalException or OverflowException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>An enhanced metafile's bytes, as GDI holds one.</summary>
     private static IntPtr EnhancedFrom(byte[] bytes) => Native.SetEnhMetaFileBits((uint)bytes.Length, bytes);
 
