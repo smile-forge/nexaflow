@@ -28,10 +28,11 @@ internal sealed class AvaloniaLine : ShapedLine
 
     /// <summary>
     /// Every letter's box, from one walk along the line's runs: each glyph's advance credited to the letter its cluster starts at — counted from
-    /// where its run stands in the line, since a run's clusters count from its own first letter — a letter set in several glyphs standing over all of
-    /// them, one set in none of its own (a ligature's second letter, a mark set with its base) standing over its cluster's, a run not shaped into
-    /// glyphs (a tab) standing over the letters it holds, and a letter that takes no room left empty, as one drawing nothing is. The line is set
-    /// unbroken from one run of text read left to right, so its runs stand in the order of its letters.
+    /// where its run's text stands in the line, since a run's clusters count from its own first letter — a letter set in several glyphs standing
+    /// over all of them, one set in none of its own (a ligature's second letter, a mark set with its base) standing over its cluster's, a run not
+    /// shaped into glyphs (a tab) standing over the letters it holds, and a letter that takes no room left empty, as one drawing nothing is. The
+    /// runs stand in the order they are seen, which for text read right to left is not the order of its letters, so where each run's letters
+    /// begin is read from its text, a piece of the line's own.
     /// </summary>
     public override IReadOnlyList<LayoutRect> Letters()
     {
@@ -43,6 +44,7 @@ internal sealed class AvaloniaLine : ShapedLine
 
         foreach (var run in _line.TextRuns)
         {
+            var from = FirstLetter(run, at);
             if (run is ShapedTextRun shaped)
             {
                 var first = int.MaxValue;
@@ -50,7 +52,7 @@ internal sealed class AvaloniaLine : ShapedLine
 
                 foreach (var glyph in shaped.ShapedBuffer)
                 {
-                    var letter = at + glyph.GlyphCluster - first;
+                    var letter = from + glyph.GlyphCluster - first;
                     var advance = glyph.GlyphAdvance;
                     if (letter >= 0 && letter < _length)
                     {
@@ -68,7 +70,7 @@ internal sealed class AvaloniaLine : ShapedLine
             else if (run is DrawableTextRun drawn)
             {
                 var width = drawn.Size.Width;
-                for (var inside = at; inside < at + run.Length && inside < _length; inside++)
+                for (var inside = from; inside < from + run.Length && inside < _length; inside++)
                 {
                     starts[inside] = true;
                     if (width > 0) letters[inside] = new LayoutRect(x, 0, width, _height);
@@ -86,6 +88,13 @@ internal sealed class AvaloniaLine : ShapedLine
 
         return letters;
     }
+
+    /// <summary>
+    /// Where in the line <paramref name="run"/>'s letters begin: where its text — a piece of the line's own string — stands in it; or, for a run
+    /// holding no text of the line's, <paramref name="counted"/>, the letters of the runs before it.
+    /// </summary>
+    private static int FirstLetter(TextRun run, int counted) =>
+        System.Runtime.InteropServices.MemoryMarshal.TryGetString(run.Text, out _, out var start, out _) ? start : counted;
 
     public override void Dispose() => _line.Dispose();
 
