@@ -62,7 +62,6 @@ config:WslConfig.SuggestAsYouType
 config:WslConfig.SyncRules
 
 # node
-node:add-workspace
 node:agent-document-tools    not built yet (the tree's status is should): a journey proves it once it is
 node:agent-generation-tools  not built yet (the tree's status is should): a journey proves it once it is
 node:ai-intent-symbol
@@ -71,43 +70,28 @@ node:aibar-background-tasks
 node:aibar-bar-reply
 node:aibar-cancel
 node:aibar-chat-key-hooks
-node:aibar-clear
 node:aibar-input-group       not built yet (the tree's status is should): a journey proves it once it is
 node:aibar-prefill
 node:aibar-queue
 node:aibar-response-overlay  not built yet (the tree's status is should): a journey proves it once it is
-node:aibar-send
-node:aibar-slash-palette
-node:aibar-status-dot
+node:aibar-status-dot             its state is pseudo-classes and a tooltip only; UI Automation reads it once the dot reports its state (ItemStatus)
 node:aichat-analysis
 node:aichat-config
 node:audio-autoadvance
 node:av-scan-action
 node:chrome-activity-ticker
 node:chrome-aibar            not built yet (the tree's status is should): a journey proves it once it is
-node:chrome-breadcrumb-copy-path
 node:chrome-breadcrumb-crosstab
 node:chrome-breadcrumb-display
-node:chrome-breadcrumb-dropdown
-node:chrome-breadcrumb-navigate
+node:chrome-breadcrumb-dropdown   a defect: no page fills a crumb's Children, and the dropdown's list has no selection handler, so picking a sibling does nothing
 node:chrome-content-area
 node:chrome-drop-routing
-node:chrome-message-actions
-node:chrome-messages-button
-node:chrome-notifications-panel
-node:chrome-prompt-confirm
-node:chrome-prompt-input
-node:chrome-show-error
-node:chrome-show-notification
-node:chrome-tab-activate
-node:chrome-tab-close
-node:chrome-tab-context-menu
+node:chrome-message-actions       no message carries an action offline in one launch (update, WSL and session-restore offers all need more)
 node:chrome-tab-overflow
 node:chrome-tab-pin-ribbon
 node:chrome-tab-tearoff-drag
 node:chrome-tabs-drop-open
 node:chrome-titlebar
-node:chrome-toast
 node:chrome-topbar           not built yet (the tree's status is should): a journey proves it once it is
 node:code-config
 node:code-folding
@@ -119,7 +103,6 @@ node:dotnet-cli
 node:dotnet-nuget-check
 node:dotnet-startup-cache
 node:dotnet-viewlet-match
-node:dual-pane
 node:executable-report       not built yet (the tree's status is should): a journey proves it once it is
 node:graph-build             not built yet (the tree's status is should): a journey proves it once it is
 node:help-locate
@@ -157,8 +140,7 @@ node:opt-manage-ai           not built yet (the tree's status is should): a jour
 node:opt-property-grid       not built yet (the tree's status is should): a journey proves it once it is
 node:opt-save-validate
 node:opt-section-filetype-actions
-node:opt-section-shell
-node:opt-section-workspaces
+node:opt-section-shell            the theme a window wears is not readable through UI Automation; a journey proves it once the window reports it
 node:opt-setup-wizard        not built yet (the tree's status is should): a journey proves it once it is
 node:page-contents-injection
 node:page-search             not built yet (the tree's status is should): a journey proves it once it is
@@ -204,7 +186,6 @@ node:web-home-page
 node:win-cux-dpi-placement
 node:win-cux-file-picker
 node:win-cux-folder-picker
-node:win-cux-open-in-new-window
 node:win-cux-tab-drag-transfer
 node:win-registry-search
 node:win-search-folder-scan

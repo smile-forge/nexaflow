@@ -1,0 +1,261 @@
+using System.IO;
+using System.Linq;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.UI;
+using Nexaflow.Tests.UIJourneys.Infrastructure;
+
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
+
+/// <summary>
+/// The shell's own areas do what they are for, end to end, each step checked by what it left on screen or on disk.
+/// <list type="bullet">
+/// <item>Tabs and panes: pages opened from the AI bar's slash, a tab brought to the front by a click and closed by its ✕; from a tab's
+/// menu, a pane split off and closed again with every tab kept, the others closed, and a page opened in a window of its own.</item>
+/// <item>Breadcrumbs, prompts and messages, in a folder of the journey's own: a crumb steps up within the tab, and its menu copies the
+/// path, pasted into the AI bar and cleared from it; a rename asked for in the shell's prompt renames the file, and one Windows refuses
+/// is told as an error toast; a copy pasted beside itself is announced, counted on the Messages badge, listed in the inbox and
+/// dismissed from it; a delete asked about is confirmed and the file is gone; and '>' with a path takes the file pane there.</item>
+/// <item>A workspace added from Options appears in the list, and is removed again so the launch is left as it was found.</item>
+/// </list>
+/// Interactive desktop only — run with --filter "TestCategory=UI".
+/// </summary>
+[TestClass]
+[CoversNode("core-ux")]
+public class ShellJourneyTests : OptionsOverlayJourney
+{
+    [TestMethod]
+    [JourneyCovers("node:aibar-slash-palette")]
+    [JourneyCovers("node:chrome-tab-activate")]
+    [JourneyCovers("node:chrome-tab-close")]
+    [JourneyCovers("node:chrome-tab-context-menu")]
+    [JourneyCovers("node:dual-pane")]
+    [JourneyCovers("node:win-cux-open-in-new-window")]
+    [JourneyCovers("node:chrome-breadcrumb-navigate")]
+    [JourneyCovers("node:chrome-breadcrumb-copy-path")]
+    [JourneyCovers("node:aibar-clear")]
+    [JourneyCovers("node:aibar-send")]
+    [JourneyCovers("node:chrome-prompt-input")]
+    [JourneyCovers("node:chrome-prompt-confirm")]
+    [JourneyCovers("node:chrome-show-error")]
+    [JourneyCovers("node:chrome-toast")]
+    [JourneyCovers("node:chrome-show-notification")]
+    [JourneyCovers("node:chrome-messages-button")]
+    [JourneyCovers("node:chrome-notifications-panel")]
+    [JourneyCovers("node:add-workspace")]
+    [JourneyCovers("node:opt-section-workspaces")]
+    public void The_shell_opens_arranges_and_closes_pages_answers_its_prompts_tells_its_messages_and_adds_a_workspace()
+    {
+        RunStep("tabs and panes", TabsAndPanes);
+        RunStep("breadcrumbs, prompts and messages", BreadcrumbsPromptsAndMessages);
+        RunStep("a workspace added and removed", AWorkspaceAddedAndRemoved);
+        AssertJourney();
+    }
+
+    // ── Tabs and panes ────────────────────────────────────────────────────────
+
+    private void TabsAndPanes()
+    {
+        var before = Tabs().Count;
+        Check("'/Processes' in the AI bar opens the Processes page in front", () =>
+            AskTheAiBar("/Processes") && WaitForFs(() => FrontTabId() == "TabItem_Processes", 10));
+        Check("'/Solver' opens the Solver beside it", () =>
+            AskTheAiBar("/Solver") && WaitForFs(() => FrontTabId() == "TabItem_Solver", 10) && Tabs().Count == before + 2);
+
+        Check("Clicking a tab brings it to the front", () =>
+            Tab("TabItem_FileSystem") is { } files && Click(files) && WaitForFs(() => FrontTabId() == "TabItem_FileSystem", 5));
+        Check("A tab's ✕ closes it, and only it", () =>
+            WaitForId("CloseTab_Solver", 5) is { } close && Invoke(close)
+            && WaitForFs(() => Tab("TabItem_Solver") is null && Tabs().Count == before + 1, 5));
+
+        Check("'Split right' from a tab's menu moves it into a pane of its own, on the right", () =>
+            FromTabMenu("TabItem_Processes", "Split right")
+            && WaitForFs(() => CountOf("TabStrip") == 2, 5)
+            && Tab("TabItem_Processes") is { } moved && Tab("TabItem_FileSystem") is { } stayed
+            && moved.BoundingRectangle.Left > stayed.BoundingRectangle.Left);
+        Check("'Close pane' folds it back, every tab kept", () =>
+            FromTabMenu("TabItem_Processes", "Close pane")
+            && WaitForFs(() => CountOf("TabStrip") == 1 && Tabs().Count == before + 1, 5));
+
+        Check("'Open in New Window' opens the page in a window of its own", () =>
+            FromTabMenu("TabItem_Processes", "Open in New Window")
+            && WaitForFs(() => OtherWindowHolding("TabItem_Processes") is not null, 10));
+        Check("Closing that window leaves this one", () =>
+            OtherWindowHolding("TabItem_Processes") is { } other && other.FindFirstDescendant(cf => cf.ByAutomationId("Chrome_Close")) is { } close
+            && Invoke(close) && WaitForFs(() => OtherWindowHolding("TabItem_Processes") is null && !App.HasExited, 10));
+
+        Check("'/Processes' again, then 'Close except this' on the file pane leaves it alone", () =>
+            AskTheAiBar("/Processes") && WaitForFs(() => Tab("TabItem_Processes") is not null, 10)
+            && FromTabMenu("TabItem_FileSystem", "Close except this")
+            && WaitForFs(() => Tabs().Count == 1 && FrontTabId() == "TabItem_FileSystem", 5));
+    }
+
+    // ── Breadcrumbs, prompts and messages ────────────────────────────────────
+
+    private void BreadcrumbsPromptsAndMessages()
+    {
+        var folder = TestTemp.CreateSubdirectory("ux-shell-").FullName;
+        var name = Path.GetFileName(folder);
+        var sub = Directory.CreateDirectory(Path.Combine(folder, "sub")).FullName;
+        File.WriteAllText(Path.Combine(folder, "note.txt"), "a note");
+
+        // Breadcrumbs.
+        NavigateFileBrowserTo(sub);
+        Check("The folder's crumb steps up to it, in the same tab", () =>
+            Crumb(name) is { } up && Click(up)
+            && WaitForFs(() => LastCrumb() == name && FrontTabId() == "TabItem_FileSystem", 5)
+            && FindInFileList("sub", 5) is not null);
+        Check("The crumb's menu copies the folder's path: pasted into the AI bar, it reads the path", () =>
+            Crumb(name) is { } crumb && RightClick(crumb) && PickMenuItemById("Breadcrumb_CopyPath")
+            && WaitForId("AiInputBox", 5) is { } box && Click(box)
+            && Pasted() && WaitForFs(() => box.AsTextBox().Text == folder, 5));
+        CheckDoes("The AI bar's ⊗ empties it", "AiBar_Clear", () =>
+            WaitForFs(() => WaitForId("AiInputBox", 1)?.AsTextBox().Text.Length == 0, 3));
+
+        // The shell's prompt, asked by Rename.
+        var note = Path.Combine(folder, "note.txt");
+        var renamed = Path.Combine(folder, "renamed.txt");
+        Check("Rename asks for the new name in the shell's prompt, and the file is renamed", () =>
+            Pick("note.txt") && WaitForId("RenameFile", 5) is { } rename && Invoke(rename)
+            && WaitForId("ShellPromptBox", 5) is { } prompt && SetText(prompt, "renamed.txt")
+            && WaitForId("ShellPromptOk", 3) is { } ok && Invoke(ok)
+            && WaitForFs(() => File.Exists(renamed) && !File.Exists(note), 10));
+
+        // An error, told as a toast and kept in the inbox.
+        Check("A name Windows refuses is told as an error toast, and the file is left as it was", () =>
+            Pick("renamed.txt") && WaitForId("RenameFile", 5) is { } rename && Invoke(rename)
+            && WaitForId("ShellPromptBox", 5) is { } prompt && SetText(prompt, "a<b")
+            && WaitForId("ShellPromptOk", 3) is { } ok && Invoke(ok)
+            && WaitForFs(() => ToastSays("Could not rename"), 5) && File.Exists(renamed));
+        CheckDoes("The toast's ✕ puts it away", "Toast_Dismiss", () => WaitForGone("Toast_Dismiss", 3));
+
+        // A notification, counted on the badge and listed in the inbox.
+        Check("A copy pasted beside itself is made, and announced", () =>
+            Pick("renamed.txt") && Chord(VirtualKeyShort.KEY_C) && Chord(VirtualKeyShort.KEY_V)
+            && WaitForFs(() => Directory.GetFiles(folder).Length == 2, 15)
+            && WaitForFs(() => ToastSays("done"), 10));
+        Check("The Messages badge counts what has not been read", () => WaitForFs(() => Badge() >= 1, 5));
+        int rows = 0;
+        CheckDoes("Messages opens the inbox, listing what was told", "NotificationsButton", () =>
+            WaitForFs(() => (rows = CountOf("Notif_Dismiss")) >= 2, 5));
+        Check("Opening it marks them read: the badge goes", () => WaitForFs(() => Badge() == 0, 5));
+        Check("A message's ✕ takes it out of the inbox", () =>
+            PressNth("Notif_Dismiss", 0) && WaitForFs(() => CountOf("Notif_Dismiss") == rows - 1, 5));
+        Check("Esc closes the inbox", () => { PressKey(VirtualKeyShort.ESCAPE); return WaitForGone("Notif_Dismiss", 3); });
+
+        // The shell's confirmation, asked by Delete.
+        Check("Delete asks first, and once confirmed the file is gone", () =>
+            Pick("renamed.txt") && WaitForId("DeleteFile", 5) is { } delete && Invoke(delete)
+            && WaitForId("Chrome_ConfirmOk", 5) is { } ok && Invoke(ok)
+            && WaitForFs(() => !File.Exists(renamed), 10));
+
+        // '>' and a path, sent from the AI bar.
+        Check("'>' and a folder, sent from the AI bar, take the file pane there", () =>
+            AskTheAiBar(">" + sub) && WaitForFs(() => LastCrumb() == "sub", 10));
+    }
+
+    // ── A workspace added and removed ─────────────────────────────────────────
+
+    private void AWorkspaceAddedAndRemoved()
+    {
+        OpenOptions();
+        Check("Options opens on its Workspaces", () => Section("Workspaces", "Workspaces_Add"));
+        var before = CountOf("Workspaces_Clone");
+        Check("+ Add Workspace runs the workspace's setup, and skipping it keeps the workspace", () =>
+            WaitForId("Workspaces_Add", 5) is { } add && Invoke(add)
+            && WaitFor(() => FindInAppWindows("WizardSkipButton"), 10) is { } skip && Invoke(skip)
+            && WaitForFs(() => CountOf("Workspaces_Clone") == before + 1, 10));
+        Check("The new workspace is named for what it is", () => WaitForName("New Workspace", 5) is not null);
+        Check("Removing it, once confirmed, leaves the list as it was", () =>
+            PressNth("Workspaces_Remove", 0) && WaitForId("Chrome_ConfirmOk", 5) is { } ok && Invoke(ok)
+            && WaitForFs(() => CountOf("Workspaces_Clone") == before, 10));
+        CancelOptions();
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private AutomationElement? Tab(string id) => Tabs().FirstOrDefault(tab => tab.AutomationId == id);
+
+    /// <summary>Right-clicks the tab, as a person does — its menu opens on the pointer — and picks the item named.</summary>
+    private bool FromTabMenu(string tabId, string item)
+    {
+        if (Tab(tabId) is not { } tab) return false;
+        RightClickAt(CentreOf(tab));
+        Wait.UntilInputIsProcessed();
+        return PickMenuItem(item);
+    }
+
+    /// <summary>A Nexaflow window other than the main one that holds an element of this id.</summary>
+    private AutomationElement? OtherWindowHolding(string id) =>
+        App.GetAllTopLevelWindows(Automation)
+           .Where(window => window.Properties.NativeWindowHandle.ValueOrDefault != MainWindow.Properties.NativeWindowHandle.ValueOrDefault)
+           .FirstOrDefault(window => window.FindFirstDescendant(cf => cf.ByAutomationId(id)) is not null);
+
+    private AutomationElement? Crumb(string name) =>
+        WaitFor(() => WaitForId("Chrome_BreadcrumbBar", 1)
+            ?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+            .FirstOrDefault(button => button.Name == name), 5);
+
+    private string? LastCrumb() =>
+        WaitForId("Chrome_BreadcrumbBar", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).LastOrDefault()?.Name;
+
+    /// <summary>The number the Messages button shows, or 0 where it shows none.</summary>
+    private int Badge() =>
+        WaitForId("NotificationsButton", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+            .Select(text => int.TryParse(text.Name, out var n) ? n : 0).DefaultIfEmpty(0).Max() ?? 0;
+
+    /// <summary>Whether the toast up now says <paramref name="words"/>: read under its ✕, not the inbox's copy of the message.</summary>
+    private bool ToastSays(string words) =>
+        WaitForId("Toast_Dismiss", 1)?.Parent?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+            .Any(text => text.Name?.Contains(words, StringComparison.OrdinalIgnoreCase) == true) == true;
+
+    private bool Section(string label, string contentId)
+    {
+        if (WaitForId("Options_SectionList", 5)?.FindFirstDescendant(cf => cf.ByName(label)) is not { } row) return false;
+        if (row.Patterns.SelectionItem.PatternOrDefault is { } item) item.Select(); else row.Click();
+        Wait.UntilInputIsProcessed();
+        return WaitForId(contentId, 5) is not null;
+    }
+
+    private bool Pick(string name) => SelectInFileList(name, 10);
+
+    private static bool Chord(VirtualKeyShort key)
+    {
+        PressChord(VirtualKeyShort.CONTROL, key);
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    private static bool Pasted() => Chord(VirtualKeyShort.KEY_V);
+
+    private static bool Click(AutomationElement element)
+    {
+        element.Click();
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    private static bool RightClick(AutomationElement element)
+    {
+        RightClickAt(CentreOf(element));
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    private static bool Invoke(AutomationElement element)
+    {
+        element.AsButton().Invoke();
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    private static bool SetText(AutomationElement box, string text)
+    {
+        box.AsTextBox().Text = text;
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+}

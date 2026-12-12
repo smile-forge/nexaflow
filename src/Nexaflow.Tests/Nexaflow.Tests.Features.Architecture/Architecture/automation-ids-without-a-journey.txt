@@ -185,8 +185,6 @@ ProcessDetail_ReloadHandles
 # offers its last session) and takes its action; its dismiss and the inbox rows wait for one that raises an
 # event to dismiss. (The shell confirmation left this list when the Projects journey began deleting through it.)
 Notif_ItemAction
-Notif_Dismiss
-Toast_Dismiss
 # Shown only while a request is already in flight and another is typed behind it, which needs a configured
 # provider to produce the first one.
 AiBar_Queue
