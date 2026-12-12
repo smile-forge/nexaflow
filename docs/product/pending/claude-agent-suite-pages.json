@@ -1204,11 +1204,580 @@
           }
         ]
       }
+    },
+    "model3d-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "GetContext_GatedUntilLoaded"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "TheModelIsToldWhatIsOnShow"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-get-model-info": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "GetModelInfo_Tool_ReportsLoadedMeshStats"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "GetModelInfo_GivesTheCountsTheFooterShows"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-orbit-model": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_FailGracefully_BeforeAModelIsFramed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_MoveThePagesCamera_AndResetBringsItHome"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "TheCameraTools_MoveTheCameraThePageDrawsWith_AndResetBringsItHome"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-roll-model": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_FailGracefully_BeforeAModelIsFramed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_MoveThePagesCamera_AndResetBringsItHome"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "TheCameraTools_MoveTheCameraThePageDrawsWith_AndResetBringsItHome"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-zoom-model": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_FailGracefully_BeforeAModelIsFramed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_MoveThePagesCamera_AndResetBringsItHome"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "TheCameraTools_MoveTheCameraThePageDrawsWith_AndResetBringsItHome"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-pan-model": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_FailGracefully_BeforeAModelIsFramed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_MoveThePagesCamera_AndResetBringsItHome"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "TheCameraTools_MoveTheCameraThePageDrawsWith_AndResetBringsItHome"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-reset-view": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_FailGracefully_BeforeAModelIsFramed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_MoveThePagesCamera_AndResetBringsItHome"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "TheCameraTools_MoveTheCameraThePageDrawsWith_AndResetBringsItHome"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-set-render-mode": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "SetRenderMode_Tool_TogglesAndSetsWireframe"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "SetRenderMode_DrawsAsWireframe_AndTheModelIsToldSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "SetRenderMode_LeavesThePageAsTheWireframeToggleDoes"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-capture-viewport-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "CaptureViewportImage_HandsAModelThatSeesWhatTheStageDraws"
+          }
+        ]
+      }
+    },
+    "compressed-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Compressed/CompressedViewModelTests.cs",
+            "class": "CompressedViewModelTests",
+            "method": "AiTools_ListReadAndTest_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "TheModelIsToldTheArchiveAndItsTopLevel"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-list-entries": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Compressed/CompressedViewModelTests.cs",
+            "class": "CompressedViewModelTests",
+            "method": "AiTools_ListReadAndTest_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "ListEntries_GivesTheWholeManifest_OrTheFolderAskedFor"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-read-entry": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Compressed/CompressedViewModelTests.cs",
+            "class": "CompressedViewModelTests",
+            "method": "AiTools_ListReadAndTest_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "ReadEntry_GivesTheModelAnEntrysText_AndSaysWhenThereIsNone"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-test-archive": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Compressed/CompressedViewModelTests.cs",
+            "class": "CompressedViewModelTests",
+            "method": "AiTools_ListReadAndTest_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "TestArchive_ReadsEveryEntryBack_AsTheTestButtonDoes"
+          }
+        ]
+      }
+    },
+    "video-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoAiTests.cs",
+            "class": "VideoAiTests",
+            "method": "AiTools_MediaInfoAndSeek_ThroughToolSurface_WithHonestContextAndScope"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "TheModelIsToldTheVideoAndWhereItStands"
+          }
+        ]
+      }
+    },
+    "video-ai-act-get-media-info": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoAiTests.cs",
+            "class": "VideoAiTests",
+            "method": "AiTools_MediaInfoAndSeek_ThroughToolSurface_WithHonestContextAndScope"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "GetMediaInfo_GivesTheFactsTheInfoPanelShows"
+          }
+        ]
+      }
+    },
+    "video-ai-act-seek": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoAiTests.cs",
+            "class": "VideoAiTests",
+            "method": "AiTools_MediaInfoAndSeek_ThroughToolSurface_WithHonestContextAndScope"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "Seek_MovesThePlayheadOnceTheUserAllows_BeforeAnythingHasPlayed"
+          }
+        ]
+      }
+    },
+    "video-ai-act-video-capture-frame": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "VideoCaptureFrame_ShowsTheModelTheFrameThePlayheadIsOn"
+          }
+        ]
+      }
+    },
+    "virtual-disk-viewer-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskViewModelTests.cs",
+            "class": "VirtualDiskViewModelTests",
+            "method": "ClientTools_ReadVolumesFilesAndContent"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskViewModelTests.cs",
+            "class": "VirtualDiskViewModelTests",
+            "method": "Context_WhileNotLoaded_ReadsAsReading_NotUnreadable"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskViewModelTests.cs",
+            "class": "VirtualDiskViewModelTests",
+            "method": "Context_AfterLoad_IsReady_AndReflectsTheDisk"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "TheModelIsToldTheImageItsSchemeAndItsVolumes"
+          }
+        ]
+      }
+    },
+    "virtual-disk-viewer-ai-act-list-volumes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskViewModelTests.cs",
+            "class": "VirtualDiskViewModelTests",
+            "method": "ClientTools_ReadVolumesFilesAndContent"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "ListVolumes_GivesTheVolumeTableThePageShows"
+          }
+        ]
+      }
+    },
+    "virtual-disk-viewer-ai-act-list-files": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskViewModelTests.cs",
+            "class": "VirtualDiskViewModelTests",
+            "method": "ClientTools_ReadVolumesFilesAndContent"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "ListFiles_ListsInsideTheImage_AndSaysWhenThereIsNoSuchFolder"
+          }
+        ]
+      }
+    },
+    "virtual-disk-viewer-ai-act-read-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskViewModelTests.cs",
+            "class": "VirtualDiskViewModelTests",
+            "method": "ClientTools_ReadVolumesFilesAndContent"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "ReadFile_GivesTheModelAFilesTextFromInsideTheImage"
+          }
+        ]
+      }
+    },
+    "audio-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioAiTests.cs",
+            "class": "AudioAiTests",
+            "method": "NoTrack_Context_Scope_And_Read_AreHonest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "TheModelIsToldTheTrackAndItsPlaceInTheQueue"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-read-now-playing": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioAiTests.cs",
+            "class": "AudioAiTests",
+            "method": "ReadNowPlaying_ReportsTrackAndQueue"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ReadNowPlaying_GivesTheStateThePageShows"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-next-track": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "NextAndPrevious_MoveThroughTheQueue_AndStopAtItsEnds"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "NextAndPrevious_LeaveThePlayerAsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-previous-track": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "NextAndPrevious_MoveThroughTheQueue_AndStopAtItsEnds"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-control-playback": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ControlPlayback_StartsPausesAndStopsThePlayer"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ControlPlayback_SaysWhenATrackCouldNotBeStarted"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "PlayingAndStopping_LeaveThePlayerAsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-seek": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "Seek_MovesThePlayhead"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-listen": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ListenToTrack_HandsAModelThatHearsTheStretchAsked_AndIsNotOfferedToOneThatDoesNot"
+          }
+        ]
+      }
+    },
+    "executable-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "TheModelIsToldWhatTheProgramIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "TheModelIsToldWhyAFileThatIsNotAProgramCouldNotBeRead"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 55,
+  "changed_sets": 84,
   "touched_nodes": [
+    "audio-ai-act-control-playback",
+    "audio-ai-act-listen",
+    "audio-ai-act-next-track",
+    "audio-ai-act-previous-track",
+    "audio-ai-act-read-now-playing",
+    "audio-ai-act-seek",
+    "audio-ai-context",
     "code-ai-act",
     "code-ai-act-get-editor-text",
     "code-ai-act-get-syntax-tree",
@@ -1216,11 +1785,16 @@
     "code-ai-act-save-file",
     "code-ai-act-set-editor-text",
     "code-ai-context",
+    "compressed-ai-act-list-entries",
+    "compressed-ai-act-read-entry",
+    "compressed-ai-act-test-archive",
+    "compressed-ai-context",
     "email-ai-act",
     "email-ai-act-list-attachments",
     "email-ai-act-read-attachment",
     "email-ai-act-read-email",
     "email-ai-context",
+    "executable-ai-context",
     "font-ai-act",
     "font-ai-act-get-font-details",
     "font-ai-act-render-font-preview",
@@ -1239,6 +1813,15 @@
     "hex-ai-act-select-range",
     "hex-ai-act-set-encoding",
     "hex-ai-context",
+    "model3d-ai-act-capture-viewport-image",
+    "model3d-ai-act-get-model-info",
+    "model3d-ai-act-orbit-model",
+    "model3d-ai-act-pan-model",
+    "model3d-ai-act-reset-view",
+    "model3d-ai-act-roll-model",
+    "model3d-ai-act-set-render-mode",
+    "model3d-ai-act-zoom-model",
+    "model3d-ai-context",
     "notebook-ai-act",
     "notebook-ai-act-read-cell",
     "notebook-ai-act-read-notebook",
@@ -1261,6 +1844,14 @@
     "text-viewer-ai-act-replace-in-range",
     "text-viewer-ai-act-save-file",
     "text-viewer-ai-context",
+    "video-ai-act-get-media-info",
+    "video-ai-act-seek",
+    "video-ai-act-video-capture-frame",
+    "video-ai-context",
+    "virtual-disk-viewer-ai-act-list-files",
+    "virtual-disk-viewer-ai-act-list-volumes",
+    "virtual-disk-viewer-ai-act-read-file",
+    "virtual-disk-viewer-ai-context",
     "web-viewer-ai-act-capture-web-page",
     "web-viewer-ai-act-scroll-web-page",
     "web-viewer-ai-context"

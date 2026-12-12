@@ -24,5 +24,9 @@ internal static class AgentTest
         StringAssert.Contains(run.Instructions(0), tool, $"{tool} was not among the tools the model was offered");
         Assert.AreEqual("Done.", run.Response?.Text);
     }
+
+    /// <summary>The model, having called <paramref name="tool"/> all the same, was told there is no such tool: it was not among those it was offered.</summary>
+    public static void AssertNotOffered(this PageAgentRun run, string tool) =>
+        StringAssert.Contains(run.AnswerToStep(0), $"There is no client tool named '{tool}'", $"{tool} is offered to a model that cannot use it");
 }
 

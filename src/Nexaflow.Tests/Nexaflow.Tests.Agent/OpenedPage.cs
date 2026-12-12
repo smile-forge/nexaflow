@@ -15,6 +15,7 @@ using Nexaflow.Shell.Services;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using Page = Nexaflow.Features.Common.Page;
+using System.ComponentModel;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -63,6 +64,13 @@ internal sealed class OpenedPage : IDisposable
                                   NullLogger<PageViews>.Instance);
         var view = views.ViewOf(page);
 
+        // The assistant waits for a page that is not ready by listening for it to say something changed: a page that becomes ready
+        // without saying so is waited on for ever.
+        var model        = page.ViewModel!;
+        var readyAtFirst = model.IsContextReady;
+        var announced    = false;
+        if (model is INotifyPropertyChanged observable) observable.PropertyChanged += (_, _) => announced |= model.IsContextReady;
+
         new ThemeManager(Application.Current!).Apply(ThemeOption.Dark);
         var window = new Window { Width = 1200, Height = 800, Content = view };
         window.Show();
@@ -70,13 +78,15 @@ internal sealed class OpenedPage : IDisposable
         opened.Settle();
 
         // The read is real file IO, off the UI thread: waited for by the clock, with the dispatcher turned between looks, until the page
-        // says it has read what it tells the model of itself — as the assistant waits for it before it sends a request.
-        for (var waited = 0; waited < 100 && !opened.ViewModel.IsContextReady; waited++)
+        // says it has read what it tells the model of itself — as the assistant waits for it before it sends a request. The first read of
+        // a kind can be slow: a media engine loads its plugins on the first file it is given.
+        for (var waited = 0; waited < 600 && !opened.ViewModel.IsContextReady; waited++)
         {
             await Task.Delay(50);
             opened.Settle();
         }
-        Assert.IsTrue(opened.ViewModel.IsContextReady, $"The page '{sample.PageKind}' did not say it had read what it shows five seconds after it was shown.");
+        Assert.IsTrue(opened.ViewModel.IsContextReady, $"The page '{sample.PageKind}' did not say it had read what it shows thirty seconds after it was shown.");
+        Assert.IsTrue(readyAtFirst || announced, $"The page '{sample.PageKind}' became ready without saying so: the assistant would wait on it for ever.");
         return opened;
     }
 
@@ -122,9 +132,11 @@ internal sealed class OpenedPage : IDisposable
     /// Asks the agent loop — the app's own, on this page — to do <paramref name="instruction"/>, answered by <paramref name="model"/>,
     /// and says what was sent to it and what came of it.
     /// </summary>
-    public async Task<PageAgentRun> AskAsync(string instruction, ScriptedLlmProvider model, bool seesPictures = false, RecordingApprover? approver = null)
+    public async Task<PageAgentRun> AskAsync(string instruction, ScriptedLlmProvider model, bool seesPictures = false, RecordingApprover? approver = null,
+                                             bool hearsSound = false)
     {
         model.SupportsImages = seesPictures;
+        model.SupportsAudio  = hearsSound;
         approver ??= new RecordingApprover();
         var service  = AgentServices.Configured(Runtime.AiService, model);
         var response = await service.RunAgentAsync(ViewModel, instruction, includeContext: true, approver);

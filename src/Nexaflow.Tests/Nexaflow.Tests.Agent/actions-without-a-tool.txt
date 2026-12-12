@@ -23,11 +23,11 @@ action:Audio/Audio_BackgroundToggle  unreviewed
 action:Audio/Audio_Chrome_Next  unreviewed
 action:Audio/Audio_Chrome_PlayPause  unreviewed
 action:Audio/Audio_LyricsToggle  unreviewed
-action:Audio/Audio_Next  unreviewed
+
 action:Audio/Audio_PlaylistToggle  unreviewed
-action:Audio/Audio_PlayPause  unreviewed
-action:Audio/Audio_Previous  unreviewed
-action:Audio/Audio_Stop  unreviewed
+
+
+
 action:Audio/Audio_TagChangeArt  unreviewed
 action:Audio/Audio_TagRemoveArt  unreviewed
 action:Audio/Audio_TagSave  unreviewed
@@ -49,7 +49,7 @@ action:Compressed/Compressed_PasswordOk  unreviewed
 action:Compressed/Compressed_Recompress  unreviewed
 action:Compressed/Compressed_RecompressOption  unreviewed
 action:Compressed/Compressed_Sign  unreviewed
-action:Compressed/Compressed_Test  unreviewed
+
 action:Compressed/Compressed_Verify  unreviewed
 action:Console/Console_AddEnvVar  unreviewed
 action:Console/Console_Configure  unreviewed
@@ -400,7 +400,7 @@ action:Logs/Log_LineNumbers  unreviewed
 action:Logs/Log_Pause  unreviewed
 action:Model3D/Model3D_InspectorToggle  unreviewed
 action:Model3D/Model3D_ResetView  unreviewed
-action:Model3D/Model3D_Wireframe  unreviewed
+
 action:Network/Net_Discover  unreviewed
 action:Network/Net_PanelTabClose  unreviewed
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed

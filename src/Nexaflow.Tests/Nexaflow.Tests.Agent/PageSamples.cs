@@ -77,6 +77,28 @@ internal static class PageSamples
         "Font",
         new Dictionary<string, string> { ["paths"] = TestSampleData.Path("font", file) });
 
+    /// <summary>The audio player on a queue of the <c>audio</c> sample set.</summary>
+    public static PageSample Audio() => new(
+        "Audio",
+        new Dictionary<string, string> { ["paths"] = string.Join('|', TestSampleData.Path("audio", "tone_mono.wav"), TestSampleData.Path("audio", "tone_stereo.wav")) });
+
+    /// <summary>The video player over a file of the <c>video-formats</c> sample set.</summary>
+    public static PageSample Video(string file = "pattern.mkv") => OverFile("Video", "video-formats", file);
+
+    /// <summary>The 3D viewer over a model of the <c>model3d</c> sample set.</summary>
+    public static PageSample Model3D(string file = "cube.stl") => OverFile("Model3D", "model3d", file);
+
+    /// <summary>The executable inspector over a program this build made: it is read, never run.</summary>
+    public static PageSample Executable() => new(
+        "Executable",
+        new Dictionary<string, string> { ["path"] = typeof(TestSampleData).Assembly.Location });
+
+    /// <summary>The archive page over a file of the <c>archive</c> sample set.</summary>
+    public static PageSample Compressed(string file = "sample.zip") => OverFile("Compressed", "archive", file);
+
+    /// <summary>The disk image page over an image of the <c>disk-formats</c> sample set: it is read, never mounted.</summary>
+    public static PageSample VirtualDisk(string file = "floppy.vhd") => OverFile("VirtualDisk", "disk-formats", file);
+
     /// <summary>A page opened on one file, named by its <c>path</c>.</summary>
     private static PageSample OverFile(string kind, string set, string file) =>
         new(kind, new Dictionary<string, string> { ["path"] = TestSampleData.Path(set, file) });
@@ -92,5 +114,6 @@ internal static class PageSamples
 
     /// <summary>One sample for each page kind the suites can open.</summary>
     public static IReadOnlyList<PageSample> All { get; } = [Json(), Pdf(), Dicom(), Images(), Scratchpad(), FileSystem(),
-                                                          Text(), Code(), Hex(), Html(), Svg(), Tabular(), Notebook(), Email(), Font(), Hdf5()];
+                                                          Text(), Code(), Hex(), Html(), Svg(), Tabular(), Notebook(), Email(), Font(), Hdf5(),
+                                                                                                                Audio(), Video(), Model3D(), Executable(), Compressed(), VirtualDisk()];
 }

@@ -4,15 +4,15 @@
 
 context:AIChat
 context:Artist
-context:Audio
-context:Compressed
+
+
 context:Console
 context:Conversation
-context:Executable
+
 context:GraphViewer
 context:Help
 context:Logs
-context:Model3D
+
 context:Network
 context:ProcessDetail
 context:Processes
@@ -29,8 +29,8 @@ context:SystemInfo
 context:SystemServices
 context:UsbDevice
 context:UsbProbe
-context:Video
-context:VirtualDisk
+
+
 context:WindowsApps
 context:WindowsRegistry
 context:Writing
@@ -38,15 +38,15 @@ context:WslShell
 
 open:AIChat
 open:Artist
-open:Audio
-open:Compressed
+
+
 open:Console
 open:Conversation
-open:Executable
+
 open:GraphViewer
 open:Help
 open:Logs
-open:Model3D
+
 open:Network
 open:ProcessDetail
 open:Processes
@@ -63,11 +63,11 @@ open:SystemInfo
 open:SystemServices
 open:UsbDevice
 open:UsbProbe
-open:Video
+
 open:viewlet:DotnetViewletViewModel
 open:viewlet:GitViewletViewModel
 open:viewlet:ProductViewletViewModel
-open:VirtualDisk
+
 open:WindowsApps
 open:WindowsRegistry
 open:Writing
