@@ -202,7 +202,7 @@ each run against the Avalonia app:
 | Mouse | `Mouse/` | Works with the mouse and their eyes: every viewer opens the right page for its files, every page that opens without a file opens, and the shell's areas — tabs, panes, the ribbon and its editor, Options, workspaces, messages — are used, and nothing crashes |
 | Keyboard | `Keyboard/` | Never touches the mouse: the same items, reached by keys alone, and nothing crashes |
 | UX correctness | `Ux/` | Does what each feature offers through its UI, menus included, and gets what it says: content made is checked, not only made, and a setting changed changes what it governs. What a unit test proves whole is not done again |
-| AI correctness | `Ai/` | Asks the app's AI bar, on a local model (`NEXAFLOW_TEST_STORE`), for what each feature offers a model, and the tool is used — read from the run's transcript (`NEXAFLOW_AI_TRANSCRIPTS`) and the page's state |
+| AI correctness | `Ai/` | Asks the app's AI bar, on a local model (`NEXAFLOW_TEST_STORE`), for what each feature offers a model, and the tool is used — read from the run's transcript (`NEXAFLOW_AI_TRANSCRIPTS`) and the page's state. A tool [the agent suite](#the-agent-suite) proves needs no AI journey |
 
 What each suite must cover is a set of keys, `kind:name`, taken from where the items are defined: `viewer:.pdf` for each
 extension the bundled `default-filemap.json` opens by default, `page:<PageKind>` for each page of the ribbon catalog (opened
@@ -215,7 +215,10 @@ names nothing. The UX suite's `left-to-unit-tests.txt` holds what a unit test al
 
 `JourneySuiteCoverageTests` (Architecture) holds the viewers and settings everywhere, and the tree's items where the live tree is
 (`LiveProductTree`, which follows a worktree to its main checkout; `.product/` is gitignored, so CI says nothing of them).
-`JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name.
+`JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name. The AI suite's `ai:` keys
+are held by `AgentCoverageTests` (Tests.Agent), since an agent test proves them as well as a journey: a tool's own node — titled
+with the tool's name — is proved when an agent test covers the tool of that name offered by an assembly the feature's node links,
+and a facet beneath one when an agent test that exercises it names it, `[AgentCovers("ai:<leaf>")]`.
 
 ### The agent suite
 
