@@ -89,6 +89,8 @@ internal static class OdtNames
         public static readonly OdtName DateValue = new(OfficeSpace, "date-value");
         public static readonly OdtName TimeValue = new(OfficeSpace, "time-value");
         public static readonly OdtName BooleanValue = new(OfficeSpace, "boolean-value");
+
+        public static readonly OdtName Currency = new(OfficeSpace, "currency");
     }
 
     /// <summary>The settings a document keeps of how it is shown and edited, under <c>office:settings</c>.</summary>

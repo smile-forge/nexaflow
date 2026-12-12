@@ -8,21 +8,26 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Odt;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Features.Writing.Odt;
 
 /// <summary>
 /// Every OpenDocument text of a corpus saved again as the Writing page saves it — opened into its folder and packed back — and held against
 /// the package it was opened from, three ways: <em>unchanged</em>, every entry it held written back as it was, its parts the same text;
-/// <em>edited</em>, a word typed at the start of its first paragraph, everything else as it was and every word it said still said; and
+/// <em>edited</em>, a word typed at the start of its first paragraph as the page types it, everything else as it was and every word it said still
+/// said; and
 /// <em>flat</em>, written as one flat document and parted again, its words and pictures the same.
 /// <para>
 /// What it finds goes beside the corpus in <c>odt-roundtrip\</c>: <c>documents.csv</c>, every document's three trips, and
@@ -34,7 +39,7 @@ namespace Nexaflow.Tests.Features.Writing.Odt;
 /// Opt-in, local and long: <c>NEXAFLOW_ODT_CORPUS</c> names the corpus, its documents in <c>documents\odt\</c>;
 /// <c>NEXAFLOW_ODT_CORPUS_ONLY</c> and <c>NEXAFLOW_ODT_CORPUS_LIMIT</c> narrow it as the fidelity sweep's do. With
 /// <c>NEXAFLOW_ODT_ROUNDTRIP_SOFFICE</c> naming LibreOffice's <c>soffice</c>, LibreOffice opens every edited document as well, in a profile
-/// of its own, and must read the word typed into it — skipping a document whose original LibreOffice refused too, as its renders record.
+/// of its own that asks for no printer, and must read the word typed into it — skipping a document whose original LibreOffice refused too, as its renders record.
 /// </para>
 /// </summary>
 [TestClass]
@@ -187,7 +192,11 @@ public class OdtCorpusRoundTripTests
         }
 
         var folder = Path.Combine(scratch, "edited");
-        var edited = text.Insert(at, Typed);
+        if (TypedAt(text, at) is not { } edited)
+        {
+            trip.Lose("edited", "the page did not take what was typed at the start of the first paragraph");
+            return;
+        }
 
         try
         {
@@ -214,6 +223,58 @@ public class OdtCorpusRoundTripTests
 
         var expected = words.Append(Typed.Trim().ToLowerInvariant()).ToList();
         if (Missing(expected, Words(OdtParser.Text(read))) is { Length: > 0 } missing) trip.Lose("edited", $"words no longer said: {missing}");
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with <see cref="Typed"/> typed at <paramref name="at"/> as the Writing page types it — an engine showing the document as
+    /// the page does, read to its end, the caret put there and the words sent as keys send them, and everything the engine follows up on run — so what
+    /// is saved is what an edit writes, a cell giving up a value it held apart from its words included; or null where the page did not write them.
+    /// </summary>
+    private static string? TypedAt(string text, int at)
+    {
+        var turns = new Turns();
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, turns);
+        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = OdtParser.Language });
+        engine.EditedDocument = new EditedDocument(text);
+        engine.View.Fit(engine.View.RoomOffered(900, unlimited: false));
+        if (!turns.Settled(engine)) return null;
+
+        engine.Editor.TakeCaret(at);
+        if (!engine.Input(new ContentText(Typed)) || !turns.Settled(engine)) return null;
+
+        var edited = engine.EditedDocument.ToString();
+        return edited == text ? null : edited;
+    }
+
+    /// <summary>
+    /// The turns of the thread a document is typed into, as a window's dispatcher gives the thread it runs on: what the engine posts — a reading
+    /// finished on another thread, an edit waiting for it — waits in order until <see cref="Settled"/> runs it.
+    /// </summary>
+    private sealed class Turns : SynchronizationContext
+    {
+        /// <summary>How long the largest document of a corpus may take to be read before it is given up on.</summary>
+        private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
+
+        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _waiting = new();
+
+        public override void Post(SendOrPostCallback d, object? state) => _waiting.Enqueue((d, state));
+
+        public override SynchronizationContext CreateCopy() => this;
+
+        /// <summary>Runs what waits until <paramref name="engine"/> has nothing left to read and nothing waits — false where that took too long.</summary>
+        public bool Settled(ContentEngine engine)
+        {
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed < Patience)
+            {
+                while (_waiting.TryDequeue(out var next)) next.Callback(next.State);
+                if (!engine.Rereading && _waiting.IsEmpty) return true;
+
+                Thread.Sleep(1);
+            }
+
+            return false;
+        }
     }
 
     /// <summary>Written as one flat document and parted again: the same words, and every picture it held with the same bytes.</summary>
@@ -462,12 +523,25 @@ public class OdtCorpusRoundTripTests
     }
 
     /// <summary>
+    /// The settings LibreOffice's profile starts with: no printer a document names is loaded with it. With the default printer left unasked as well
+    /// (<c>SAL_DISABLE_DEFAULTPRINTER</c>), LibreOffice lays the text out against no printer at all, so a printer on the network that cannot be
+    /// reached — one a document was last printed on, or the machine's own — never has Windows put up its wait for the connection mid-sweep.
+    /// </summary>
+    private const string Printerless = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <item oor:path="/org.openoffice.Office.Common/Save/Document"><prop oor:name="LoadPrinter" oor:op="fuse"><value>false</value></prop></item>
+        </oor:items>
+        """;
+
+    /// <summary>
     /// Every edited document opened by LibreOffice — a batch at a time, written out as text in a profile of its own — and the word typed into
     /// it read back: a document it does not open, or opens without the word, has lost something on saving.
     /// </summary>
     private static void Opened(List<Trip> trips, string soffice, string saved, HashSet<string> refused, string into)
     {
         var profile = Directory.CreateDirectory(Path.Combine(into, "profile")).FullName;
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(profile, "user")).FullName, "registrymodifications.xcu"), Printerless);
         var read = Directory.CreateDirectory(Path.Combine(into, "text")).FullName;
 
         var asked = trips.Where(trip => trip.Edited is not null && !refused.Contains(trip.Id)).ToList();
@@ -476,6 +550,7 @@ public class OdtCorpusRoundTripTests
         foreach (var batch in asked.Chunk(Batch))
         {
             var start = new ProcessStartInfo(soffice) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            start.Environment["SAL_DISABLE_DEFAULTPRINTER"] = "1";
             foreach (var argument in new[] { $"-env:UserInstallation={new Uri(profile).AbsoluteUri}", "--headless", "--norestore", "--convert-to", "txt:Text (encoded):UTF8", "--outdir", read })
                 start.ArgumentList.Add(argument);
             foreach (var trip in batch) start.ArgumentList.Add(trip.Edited!);

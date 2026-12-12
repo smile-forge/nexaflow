@@ -83,7 +83,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         if (spelled is null) return ContentChange.Stay(state);
 
         taken.Add(new ContentWrite(to, 0, spelled));
-        var change = new ContentChange([.. taken.OrderBy(write => write.Start)], 0);
+        var change = new ContentChange(Ordered(Worded(move.Root, taken)), 0);
         var end = change.Carried(to, leansAfter: true);
 
         return change with { Caret = end, PicksOut = [new EditRange(end - spelled.Length, spelled.Length)] };
@@ -123,7 +123,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         // A space written as text:s only because nothing followed it yet is written as itself once words follow it.
         if (taken.Count == 0 && Plainer(root, at, words) is { } plain) writes.Add(plain);
 
-        var change = new ContentChange(Ordered(writes), 0);
+        var change = new ContentChange(Ordered(Worded(root, writes)), 0);
         return change with { Caret = change.Carried(at, leansAfter: true) };
     }
 
@@ -146,6 +146,66 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
     /// <summary>Writes in the order they stand, an insertion before a taking at the same place.</summary>
     private static List<ContentWrite> Ordered(List<ContentWrite> writes) =>
         [.. writes.OrderBy(write => write.Start).ThenBy(write => write.Length)];
+
+    /// <summary>What a table cell holds a value apart from its words by: what kind of value it is, the value in each of its kinds, its currency.</summary>
+    private static readonly OdtName[] CellValues = [Office.ValueType, Office.Value, Office.DateValue, Office.TimeValue, Office.BooleanValue, Office.StringValue, Office.Currency];
+
+    /// <summary>
+    /// <paramref name="writes"/>, with every table cell they write into that holds a value apart from its words — a number, a date, a string it shows
+    /// in place of its paragraphs — made a cell of words: each attribute saying that value written out, so the cell shows what was written in it, as
+    /// a word processor shows a cell whose words were written over. An attribute already being written over is left to the write that does it.
+    /// </summary>
+    private static List<ContentWrite> Worded(ContentPart root, List<ContentWrite> writes)
+    {
+        var cells = new HashSet<ContentPart>(ReferenceEqualityComparer.Instance);
+        var dropped = new List<ContentWrite>();
+
+        foreach (var write in writes)
+        {
+            if (Cell(root, write.Start) is not { } cell || !cells.Add(cell)) continue;
+
+            foreach (var attribute in Valued(cell))
+                if (!writes.Exists(other => other.Start < attribute.End && attribute.Start < other.End))
+                    dropped.Add(new ContentWrite(attribute.Start, attribute.Length, string.Empty));
+        }
+
+        writes.AddRange(dropped);
+        return writes;
+    }
+
+    /// <summary>The table cell holding the paragraph at <paramref name="at"/>, the innermost where tables stand in tables — or null where none does.</summary>
+    private static ContentPart? Cell(ContentPart root, int at)
+    {
+        for (var part = OdtDrawn.Paragraph(root, at)?.Parent; part is not null; part = part.Parent)
+            if (part.Node is OdtElementNode element && element.Is(Table.TableCell)) return part;
+
+        return null;
+    }
+
+    /// <summary>
+    /// The attributes of <paramref name="cell"/>'s opening tag that say a value apart from its words, each as written — none where it holds none: a cell
+    /// of no type, or of words with no string of its own to show in their place, which is how a word processor writes a cell of words.
+    /// </summary>
+    private static IEnumerable<ContentPart> Valued(ContentPart cell)
+    {
+        var element = (OdtElementNode)cell.Node;
+        if (element[Office.ValueType] is null or "string" && element[Office.StringValue] is null) yield break;
+        if (cell.Children.FirstOrDefault(child => !child.Derived && child.Kind == OdtKinds.Tag && child.Role == Roles.Open) is not { } tag) yield break;
+
+        foreach (var attribute in tag.Children)
+        {
+            if (attribute.Kind != OdtKinds.Attribute || attribute.Node.Part(Roles.Name)?.Text is not { } written) continue;
+
+            var local = written[(written.IndexOf(':') + 1)..];
+            var said = ResolveNames.Read(attribute.Node.Part(Roles.Body));
+
+            // A cell of words keeps saying so; everything saying a value of another kind goes.
+            if (local == Office.ValueType.Local && said == "string") continue;
+
+            // Matched by what it names and what it says, so a prefix bound to another namespace saying the same local name is no value of the cell's.
+            if (Array.Exists(CellValues, name => name.Local == local && element[name] == said)) yield return attribute;
+        }
+    }
 
     /// <summary>
     /// A paste: what was pasted written as it looks, where it came with a look (<see cref="ContentEdit.PastedAsShown"/>) — its blocks as the
@@ -175,7 +235,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         writes.AddRange(taken);
         writes.AddRange(fragment.Styles);
 
-        var change = new ContentChange(Ordered(writes), 0);
+        var change = new ContentChange(Ordered(Worded(edit.Root, writes)), 0);
         return change with { Caret = change.Carried(at, leansAfter: true) };
     }
 
@@ -230,7 +290,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
             writes = [new ContentWrite(beside.Start, beside.End - beside.Start, string.Empty)];
         }
 
-        return Done(new ContentChange(Ordered(writes), 0), caret);
+        return Done(new ContentChange(Ordered(Worded(root, writes)), 0), caret);
     }
 
     private static ContentChange Done(ContentChange change, int caret) => change with { Caret = change.Carried(caret) };
@@ -321,7 +381,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         }
 
         words = read.ToString();
-        return [.. writes.Where((_, index) => !dropped.Contains(index)).OrderBy(write => write.Start)];
+        return Ordered(Worded(root, [.. writes.Where((_, index) => !dropped.Contains(index))]));
 
         void Add(ContentWrite write)
         {

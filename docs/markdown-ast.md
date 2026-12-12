@@ -1248,7 +1248,9 @@ size; the surface paints it when a document names such a picture (`PictureDecodi
 set by its own line setter, since ODF's paragraph model is its own: mixed runs, alignment and justification, tab stops of every
 kind with their leaders, line heights, borders, drop capitals and frames the lines run round. What it draws is read as its words
 (`IDrawnWords`), never its XML, so it is searched and copied as a reader reads it. An edit (`OdtEdits`) writes words where they are
-drawn, spelled as ODF spells them (`OdtSpelling`), and leaves every tag and style as it was written.
+drawn, spelled as ODF spells them (`OdtSpelling`), and leaves every tag and style as it was written — but for a table cell holding a value apart from
+its words, a number or a string it shows in their place, which gives that value up and becomes a cell of the words written in it, so what is
+typed is what any office suite shows.
 
 ## The oracles
 

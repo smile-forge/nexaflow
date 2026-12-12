@@ -101,6 +101,39 @@ public class OdtEditsTests
     }
 
     [TestMethod]
+    public void TypingInACellHoldingANumber_MakesItACellOfWords_SoWhatWasTypedIsWhatShows()
+    {
+        var source = Document.Replace("<table:table-cell office:value-type=\"string\"><text:p text:style-name=\"Standard\">120</text:p>",
+            "<table:table-cell office:value-type=\"float\" office:value=\"120\"><text:p text:style-name=\"Standard\">120</text:p>", StringComparison.Ordinal);
+        Assert.AreNotEqual(Document, source, "the sample no longer holds the cell this writes a number into");
+
+        var edited = Edited(source, source.IndexOf(">120<", StringComparison.Ordinal) + 1, EditKind.Typing, "about ");
+
+        StringAssert.Contains(edited, "<table:table-cell><text:p text:style-name=\"Standard\">about 120</text:p>");
+        Wellformed(edited);
+    }
+
+    [TestMethod]
+    public void TypingInACellShowingAStringOfItsOwn_DropsTheString_KeepingItACellOfWords()
+    {
+        var source = Document.Replace("<table:table-cell office:value-type=\"string\"><text:p text:style-name=\"Standard\">North</text:p>",
+            "<table:table-cell office:value-type=\"string\" office:string-value=\"N\"><text:p text:style-name=\"Standard\">North</text:p>", StringComparison.Ordinal);
+        Assert.AreNotEqual(Document, source, "the sample no longer holds the cell this gives a string of its own");
+
+        var edited = Edited(source, source.IndexOf(">North<", StringComparison.Ordinal) + 1, EditKind.Typing, "Far ");
+
+        StringAssert.Contains(edited, "<table:table-cell office:value-type=\"string\"><text:p text:style-name=\"Standard\">Far North</text:p>");
+    }
+
+    [TestMethod]
+    public void TypingInACellOfWords_LeavesTheCellAsItWasWritten()
+    {
+        var edited = Edited(Document, At("Region"), EditKind.Typing, "Our ");
+
+        StringAssert.Contains(edited, "<table:table-cell office:value-type=\"string\"><text:p text:style-name=\"Standard\">Our Region</text:p>");
+    }
+
+    [TestMethod]
     public void Delete_TakesTheCharacterAfterTheCaret_AndAWholeReferenceAsOne()
     {
         StringAssert.Contains(Edited(Document, At("importer"), EditKind.Deleting), ">mporter<");
