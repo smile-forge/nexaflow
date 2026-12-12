@@ -66,6 +66,9 @@ internal sealed class FakeTerminal : ITerminalLauncher, ITerminalTransport
     /// <summary>The shell writes <paramref name="bytes"/>.</summary>
     public void Emit(params byte[] bytes) => _output.Raise(bytes);
 
+    /// <summary>The shell ends, with <paramref name="code"/>.</summary>
+    public void Exit(int code = 0) => _exited.Raise(code);
+
     public void Dispose() => Disposed = true;
 
     /// <summary>This shell as cmd, started in <paramref name="folder"/>.</summary>

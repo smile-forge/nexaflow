@@ -52,11 +52,32 @@ public static class SerialTools
             ToolSafety.RequiresApproval,
             async (args, _) =>
             {
+                var parity = page.Parity;
+                if (ToolArgs.Str(args, "parity") is { } wantedParity
+                    && (!Enum.TryParse(wantedParity, true, out parity) || !Enum.IsDefined(parity)))
+                    return ToolResult.Error($"Unknown parity '{wantedParity}' — None, Odd, Even, Mark or Space.");
+
+                StopBits? stopBits = ToolArgs.Str(args, "stop_bits") switch
+                {
+                    null  => page.StopBits,
+                    "1"   => StopBits.One,
+                    "1.5" => StopBits.OnePointFive,
+                    "2"   => StopBits.Two,
+                    _     => null,
+                };
+                if (stopBits is not { } stop)
+                    return ToolResult.Error($"Unknown stop bits '{ToolArgs.Str(args, "stop_bits")}' — 1, 1.5 or 2.");
+
                 if (ToolArgs.Str(args, "port") is { } port) page.Retarget(port);
-                if (ToolArgs.IntOrNull(args, "baud") is { } baud) page.BaudRate = baud;
-                if (ToolArgs.IntOrNull(args, "data_bits") is { } bits) page.DataBits = Math.Clamp(bits, 5, 8);
-                if (ToolArgs.Str(args, "parity") is { } parity && Enum.TryParse<Parity>(parity, true, out var p)) page.Parity = p;
-                if (ToolArgs.Str(args, "stop_bits") is { } stop) page.StopBits = stop switch { "2" => StopBits.Two, "1.5" => StopBits.OnePointFive, _ => StopBits.One };
+                var baud = ToolArgs.IntOrNull(args, "baud") ?? page.BaudRate;
+                var dataBits = ToolArgs.IntOrNull(args, "data_bits") is { } bits ? Math.Clamp(bits, 5, 8) : page.DataBits;
+
+                // As the page's own lists, which are greyed while the port is open: both ends must agree, so a change takes a new opening.
+                if (page.IsConnected && (baud, dataBits, parity, stop) != (page.BaudRate, page.DataBits, page.Parity, page.StopBits))
+                    return ToolResult.Error($"{page.Port} is already open at {page.Settings.Summary} and its settings are fixed while it is — "
+                                          + "serial_disconnect first, then serial_connect.");
+
+                (page.BaudRate, page.DataBits, page.Parity, page.StopBits) = (baud, dataBits, parity, stop);
                 var said = await page.ConnectCoreAsync();
                 page.Status = said;
                 return page.IsConnected ? ToolResult.Ok($"Connected to {page.Port}", said) : ToolResult.Error(said);
@@ -72,11 +93,14 @@ public static class SerialTools
             async (args, ct) =>
             {
                 if (!page.IsConnected) return ToolResult.Error($"{page.Port} is not connected — serial_connect first.");
-                var ending = ToolArgs.Str(args, "line_ending")?.ToLowerInvariant() switch
+                SerialLineEnding? chosen = ToolArgs.Str(args, "line_ending")?.ToLowerInvariant() switch
                 {
+                    null => page.LineEnding,
                     "none" => SerialLineEnding.None, "cr" => SerialLineEnding.CR, "lf" => SerialLineEnding.LF, "crlf" => SerialLineEnding.CRLF,
-                    _ => page.LineEnding,
+                    _ => null,
                 };
+                if (chosen is not { } ending)
+                    return ToolResult.Error($"Unknown line ending '{ToolArgs.Str(args, "line_ending")}' — none, cr, lf or crlf. Nothing was sent.");
                 if (!SerialPayload.TryEncode(ToolArgs.Str(args, "text") ?? "", ToolArgs.Bool(args, "hex"), ending, out var bytes, out var error))
                     return ToolResult.Error(error!);
                 int before = page.Transcript.Count;

@@ -28,6 +28,7 @@ public static class TerminalAssistantText
     public static string Context(TerminalSession session, TerminalCommandRunner runner)
     {
         var context = $"Terminal: '{session.Dialect.DescribeFolder(session.CurrentFolder)}', running {session.Dialect.Description}.";
+        if (session.HasEnded) return context + " Its shell has ended, so nothing can be run in it.";
         if (runner.Watching is not { } watching) return context;
 
         return context + $" A command `{watching}` you ran {DescribeElapsed(DateTime.Now - runner.WatchedSince)} ago is " +
@@ -52,6 +53,11 @@ public static class TerminalAssistantText
         $"live session, currently at '{session.Dialect.DescribeFolder(session.CurrentFolder)}'. The command runs there and you receive its " +
         "output back. A command that doesn't finish quickly is left running in the background and " +
         "you are told nothing further until it completes — don't wait on it.";
+
+    /// <summary>A command not run because the terminal's shell is gone (<see cref="TerminalSession.HasEnded"/>): nothing was typed anywhere.</summary>
+    public static TerminalRunReport NotRun(string command)
+        => new($"{command}: not run, the shell has ended",
+               $"`{command}` was not run: this terminal's shell has ended, or never started. A new terminal starts a new one.");
 
     /// <summary>
     /// A command the assistant ran, as it stands when the runner answers: the plain output of one that finished, the screen of a full-screen

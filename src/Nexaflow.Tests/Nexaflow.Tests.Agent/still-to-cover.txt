@@ -3,35 +3,15 @@
 # [AgentCovers("<key>")], and the key comes off this list in the same change. One key per line; # starts a comment.
 
 context:AIChat
-context:Console
 context:Conversation
-context:Help
-context:Logs
 context:ProductIntegrity
-context:ProductManager
-context:ProductSearch
-context:ProjectDetail
-context:Projects
-context:Search
-context:Serial
-context:WslShell
 
 open:AIChat
-open:Console
 open:Conversation
-open:Help
-open:Logs
 open:ProductIntegrity
-open:ProductManager
-open:ProductSearch
-open:ProjectDetail
-open:Projects
-open:Search
-open:Serial
 open:viewlet:DotnetViewletViewModel
 open:viewlet:GitViewletViewModel
 open:viewlet:ProductViewletViewModel
-open:WslShell
 
 tool:standing/get_markdown_syntax
 tool:standing/get_markdown_syntaxes

@@ -52,7 +52,6 @@ action:Console/Console_EnvEditCancel  unreviewed
 action:Console/Console_EnvEditSave  unreviewed
 action:Console/Console_EnvPickerCancel  unreviewed
 action:Console/Console_EnvPickOption  unreviewed
-action:Console/Console_HistoryEntry  unreviewed
 action:Console/ConsoleEnv_Add  unreviewed
 action:Console/ConsoleEnv_BrowseInitialCommand  unreviewed
 action:Console/ConsoleEnv_LocationsToggle  unreviewed
@@ -373,18 +372,9 @@ action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit to
 action:Json/Json_TableMode  gap — the model cannot show the user a node as a table
 action:Json/Json_TextMode  gap — the model cannot show the user a node as text
 action:Json/Json_TreeMode  gap — the model cannot bring a node back to the tree
-action:Logs/Log_ApplyTimeFilter  unreviewed
-action:Logs/Log_ClearFilter  unreviewed
-action:Logs/Log_ClearTimeFilter  unreviewed
 action:Logs/Log_CopySelected  unreviewed
 action:Logs/Log_Follow  unreviewed
-action:Logs/Log_HighlightDebug  unreviewed
-action:Logs/Log_HighlightError  unreviewed
-action:Logs/Log_HighlightFatal  unreviewed
-action:Logs/Log_HighlightInfo  unreviewed
-action:Logs/Log_HighlightWarning  unreviewed
 action:Logs/Log_LineNumbers  unreviewed
-action:Logs/Log_Pause  unreviewed
 action:Model3D/Model3D_InspectorToggle  unreviewed
 action:Model3D/Model3D_ResetView  unreviewed
 action:Network/Net_Discover  unreviewed
@@ -454,8 +444,6 @@ action:ProductManager/Product_AddConcern  unreviewed
 action:ProductManager/Product_AddRoot  unreviewed
 action:ProductManager/Product_AttentionRow  unreviewed
 action:ProductManager/Product_ConcernAttach  unreviewed
-action:ProductManager/Product_ConcernCycle  unreviewed
-action:ProductManager/Product_ConcernRemove  unreviewed
 action:ProductManager/Product_NodeAttach  unreviewed
 action:ProductManager/Product_RestructureCloseX  unreviewed
 action:ProductManager/Product_RestructureDone  unreviewed
@@ -472,11 +460,9 @@ action:ProductManager/Product_SnaplinksClose  unreviewed
 action:ProductManager/Product_SnaplinksCloseX  unreviewed
 action:ProductManager/Product_SnapshotCancel  unreviewed
 action:ProductManager/Product_SnapshotTake  unreviewed
-action:ProductManager/Product_StatusCycle  unreviewed
 action:ProductManager/Product_VersionMenu  unreviewed
 action:ProductManager/Product_ViewletOpen  unreviewed
 action:ProductManager/ProductSearch_OpenRow  unreviewed
-action:ProductManager/ProductSearch_Run  unreviewed
 action:ProductManager/ProductSearch_ShowInGraph  unreviewed
 action:Projects/Projects_AiSummaryEdit  unreviewed
 action:Projects/Projects_AiSummaryOverflow  unreviewed
@@ -532,14 +518,9 @@ action:Scratchpad/Scratchpad_Zoom75  unreviewed
 action:Scratchpad/Scratchpad_ZoomLabel  unreviewed
 action:Scratchpad/Scratchpad_ZoomToFit  unreviewed
 action:Serial/Serial_Clear  unreviewed
-action:Serial/Serial_Connect  unreviewed
-action:Serial/Serial_Disconnect  unreviewed
 action:Serial/Serial_Dtr  unreviewed
-action:Serial/Serial_RefreshPorts  unreviewed
 action:Serial/Serial_Rts  unreviewed
 action:Serial/Serial_Save  unreviewed
-action:Serial/Serial_Send  unreviewed
-action:Serial/Serial_SendHex  unreviewed
 action:Serial/Serial_ShowHex  unreviewed
 action:Serial/Serial_Times  unreviewed
 action:Solver/Solver_ClearDefinition  unreviewed
@@ -737,7 +718,6 @@ action:Wsl/Wsl_EnvEditCancel  unreviewed
 action:Wsl/Wsl_EnvEditSave  unreviewed
 action:Wsl/Wsl_EnvLive  unreviewed
 action:Wsl/Wsl_EnvStartup  unreviewed
-action:Wsl/Wsl_HistoryEntry  unreviewed
 action:Wsl/Wsl_OpenInBrowser  unreviewed
 action:Wsl/Wsl_PasteFiles  unreviewed
 action:Wsl/Wsl_RemoteShow  unreviewed

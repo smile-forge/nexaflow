@@ -55,6 +55,9 @@
     <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\Processes\FakeProcessSource.cs" Link="Doubles\FakeProcessSource.cs" />
     <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\UsbProbe\UsbProbeSamples.cs" Link="Doubles\UsbProbeSamples.cs" />
     <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\UsbProbe\UsbToolFakes.cs" Link="Doubles\UsbToolFakes.cs" />
+    <!-- A terminal's shell that is not there, and a distro's file system without one: no command is run on this computer. -->
+    <Compile Include="..\Nexaflow.Tests.Features\Console\FakeTerminal.cs" Link="Doubles\FakeTerminal.cs" />
+    <Compile Include="..\Nexaflow.Tests.Features\Console\TerminalFiles.cs" Link="Doubles\TerminalFiles.cs" />
   </ItemGroup>
 
 </Project>

@@ -30,6 +30,9 @@ internal sealed class DoubledShell
 
     public List<string> Opened { get; } = [];
 
+    /// <summary>The parameters each tab of <see cref="Opened"/> was opened with.</summary>
+    public List<Dictionary<string, string>?> OpenedWith { get; } = [];
+
     /// <summary>The shell the page is given, over <paramref name="session"/>'s for what stays inside the app.</summary>
     public IShellServices Over(IShellServices session)
     {
@@ -62,7 +65,11 @@ internal sealed class DoubledShell
                  call.ArgAt<Action<string>>(3)(Types);
              });
         shell.When(s => s.OpenTab(Arg.Any<string>(), Arg.Any<Dictionary<string, string>?>(), Arg.Any<Page?>(), Arg.Any<bool>()))
-             .Do(call => Opened.Add(call.ArgAt<string>(0)));
+             .Do(call =>
+             {
+                 Opened.Add(call.ArgAt<string>(0));
+                 OpenedWith.Add(call.ArgAt<Dictionary<string, string>?>(1));
+             });
 
         return shell;
     }

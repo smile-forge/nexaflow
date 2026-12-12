@@ -1,16 +1,30 @@
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
+using Nexaflow.Features.Console;
+using Nexaflow.Features.Console.ViewModels;
 using Nexaflow.Features.Processes.Services;
 using Nexaflow.Features.Processes.ViewModels;
+using Nexaflow.Features.Projects;
+using Nexaflow.Features.Projects.ViewModels;
+using Nexaflow.Features.Serial.ViewModels;
 using Nexaflow.Features.SystemInfo.Services;
 using Nexaflow.Features.SystemInfo.ViewModels;
 using Nexaflow.Features.UsbProbe;
 using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.Features.WindowsApps.Services;
 using Nexaflow.Features.WindowsApps.ViewModels;
+using Nexaflow.Features.WindowsSearch.ViewModels;
+using Nexaflow.Features.Wsl;
+using Nexaflow.Features.Wsl.Services;
+using Nexaflow.Features.Wsl.ViewModels;
+using Nexaflow.FilePane;
+using Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Terminal.Shells;
 using Nexaflow.IO.Usb.Inventory;
 using Nexaflow.IO.Usb.Naming;
 using Nexaflow.IO.Usb.Tools;
 
+using Nexaflow.Tests.Features.Console;
 using Nexaflow.Tests.Features.UsbProbe;
 using Nexaflow.Tests.Fixtures;
 
@@ -211,6 +225,90 @@ internal static class PageSamples
 
     private static UsbIdsStore NoUsbNames() => new(TestTemp.CreateSubdirectory("agent-usb-").FullName, () => null);
 
+    /// <summary>The Console over a shell that is not there: what it is sent, and what a test says it writes.</summary>
+    public static PageSample CommandPrompt(FakeTerminal? terminal = null, string? folder = null) => new("Console", None())
+    {
+        OnDoubles = runtime => new ConsoleViewModel(new ConsoleConfig(),
+                                                    (terminal ?? new FakeTerminal()).AsCmd(folder ?? TestTemp.CreateSubdirectory("agent-cmd-").FullName),
+                                                    VirtualFileSystem.Instance, runtime.ShellServices, Substitute.For<IAIService>(), null),
+    };
+
+    /// <summary>The folder of the distro that is not there, which the WSL shell's sample starts in.</summary>
+    public const string DistroHome = TerminalFiles.Distro + @"\home\contoso";
+
+    /// <summary>The WSL shell over a distro that is not there, its files none.</summary>
+    public static PageSample DistroShell(FakeTerminal? terminal = null) => new("WslShell", new Dictionary<string, string> { ["path"] = DistroHome })
+    {
+        OnDoubles = runtime =>
+        {
+            var files  = TerminalFiles.With(terminal ?? new FakeTerminal());
+            var shell  = Doubled(null, runtime);
+            var listed = EmptyFileSystems();
+            shell.FileSystems.Returns(listed);
+            var config = new WslConfig();
+            return new WslShellViewModel(TerminalShellRoute.ForLocationShell(files, DistroHome), shell, Substitute.For<IAIService>(),
+                                         config, new FolderSyncs(config, shell, files));
+        },
+    };
+
+    /// <summary>The serial terminal on COM7 of a machine with two made-up ports, its far end a test's.</summary>
+    public static PageSample SerialTerminal(FakeSerialEnd? end = null, DoubledShell? shell = null) => new("Serial", new Dictionary<string, string> { ["port"] = "COM7" })
+    {
+        OnDoubles = runtime => new SerialViewModel(end ?? new FakeSerialEnd(),
+                                                   () => [new SerialPortInfo("COM7", "Contoso bridge", null), new SerialPortInfo("COM9", null, null)],
+                                                   Doubled(shell, runtime), "COM7"),
+    };
+
+    /// <summary>The log viewer over a file of the <c>logs</c> sample set.</summary>
+    public static PageSample Logs(string file = "app_structured.log") => OverFile("Logs", "logs", file);
+
+    /// <summary>The Help pane, on its index unless a page kind is named.</summary>
+    public static PageSample HelpPane(string? topic = null) =>
+        new("Help", topic is null ? None() : new Dictionary<string, string> { ["topic"] = topic });
+
+    /// <summary>A search of a folder of the test's own, over an index that holds what the test says.</summary>
+    public static PageSample SearchTab(FakeSearchIndex? index = null, string? root = null, string query = "")
+    {
+        var folder = root ?? TestTemp.CreateSubdirectory("agent-search-").FullName;
+        return new("Search", new Dictionary<string, string> { ["query"] = query, ["root"] = folder })
+        {
+            OnDoubles = runtime => new SearchViewModel(query, folder, [], runtime.ShellServices, index ?? new FakeSearchIndex()),
+        };
+    }
+
+    /// <summary>The project list over a projects folder of the test's own.</summary>
+    public static PageSample ProjectList(ProjectsConfig? config = null)
+    {
+        var settings = config ?? ProjectFixture.Create();
+        return new("Projects", None()) { OnDoubles = runtime => new ProjectsViewModel(settings, runtime.ShellServices) };
+    }
+
+    /// <summary>One project's page, opened by its folder.</summary>
+    public static PageSample ProjectPage(string? folder = null) =>
+        new("ProjectDetail", new Dictionary<string, string> { ["path"] = folder ?? ProjectFixture.FolderOf(ProjectFixture.Create()) });
+
+    /// <summary>The Product page over a product folder of the test's own.</summary>
+    public static PageSample ProductPage(string? root = null) =>
+        new("ProductManager", new Dictionary<string, string> { ["path"] = root ?? ProductFixture.Create() });
+
+    /// <summary>The graph search results over a product folder of the test's own.</summary>
+    public static PageSample ProductResults(string? root = null, string query = "Circle") =>
+        new("ProductSearch", new Dictionary<string, string> { ["path"] = root ?? ProductFixture.Create(), ["query"] = query });
+
+    /// <summary>File systems whose panes list nothing, for a page over a place that is not there.</summary>
+    private static IFileSystems EmptyFileSystems()
+    {
+        var source = Substitute.For<IFilePaneSource>();
+        source.OpenFolderAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+              .Returns(call => ValueTask.FromResult<FilePaneFolder?>(new FilePaneFolder { Path = call.Arg<string>() }));
+        source.ListAsync(Arg.Any<FilePaneFolder>(), Arg.Any<FilePaneRead>(), Arg.Any<CancellationToken>())
+              .Returns(_ => AsyncEnumerable.Empty<FilePaneItem>());
+        source.CrumbsOf(Arg.Any<string>()).Returns([]);
+        var fileSystems = Substitute.For<IFileSystems>();
+        fileSystems.CreatePane(Arg.Any<FileReach>()).Returns(_ => new FilePaneModel(source, Substitute.For<IFilePaneHost>()));
+        return fileSystems;
+    }
+
     private static Dictionary<string, string> None() => [];
 
     private static IShellServices Doubled(DoubledShell? shell, WorkspaceRuntime runtime) => (shell ?? new DoubledShell()).Over(runtime.ShellServices);
@@ -238,6 +336,8 @@ internal static class PageSamples
     Artist(), Writing(), RichText(), GraphViewer(), Solver(),
         Processes(), ProcessDetail(), SystemInfo(), SystemServices(), SystemEnvVars(),
         WindowsApps(), Registry(), Network(), UsbDevice(), UsbProbe(),
+        CommandPrompt(), DistroShell(), SerialTerminal(), Logs(), HelpPane(),
+        SearchTab(), ProjectList(), ProjectPage(), ProductPage(), ProductResults(),
     ];
 
     private static IReadOnlyList<PageSample>? _all;

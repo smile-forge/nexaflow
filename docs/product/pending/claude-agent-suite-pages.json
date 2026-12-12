@@ -2391,6 +2391,12 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
             "class": "GraphViewerAgentTests",
             "method": "SetNodeStatus_MarksTheNodeAndTheConcernsItOwed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "ThePageFollowsWhatAToolWrote"
           }
         ]
       }
@@ -4282,11 +4288,939 @@
           }
         ]
       }
+    },
+    "console-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "TheModelIsToldWhereTheShellIsAndWhatItRuns"
+          }
+        ]
+      }
+    },
+    "console-ai-act-run-command": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "RunCommand_AsksFirst_ThenAnswersWhatTheShellPrinted"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "RunCommand_InAShellThatHasEnded_SaysItWasNotRun"
+          }
+        ]
+      }
+    },
+    "console-history-panel": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "HistoryIsMostRecentFirst"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "RerunningACommandMovesItBackToTheTop_RatherThanDuplicatingIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "ABlankCommandIsNotRecorded"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "AHistoryEntry_TypesWhatTheRunToolTypes"
+          }
+        ]
+      }
+    },
+    "wslshell-shell": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/WslShellTerminalTests.cs",
+            "class": "WslShellTerminalTests",
+            "method": "ItRunsTheDistrosOwnShell_InTheFolder"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/TerminalShellRouteTests.cs",
+            "class": "TerminalShellRouteTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/LiveShellTests.cs",
+            "class": "LiveWslShellTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "TheModelIsToldWhereTheDistrosShellIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "RunCommand_AsksFirst_ThenAnswersWhatTheShellPrinted"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "RunCommand_InAShellThatHasEnded_SaysItWasNotRun"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "AHistoryEntry_TypesWhatTheRunToolTypes"
+          }
+        ]
+      }
+    },
+    "serial-ai": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Serial/SerialViewModelTests.cs",
+            "class": "SerialViewModelTests",
+            "method": "TheAgent_ReadsFreely_ButConnectsAndSendsWithApproval"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "TheModelIsToldThePortAndWhetherItIsOpen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialPorts_NamesEachPortAndItsDevice"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialConnect_AsksFirst_AndOpensWithTheSettingsGiven"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialConnect_DoesNotSayItChangedAPortThatIsAlreadyOpen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialConnect_RefusesASettingItDoesNotKnow_AndSaysWhenThePortIsHeld"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialSend_AsksFirst_WritesTheLine_AndAnswersTheReply"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialRead_GivesTheEndOfTheTranscript"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialDisconnect_ClosesThePort"
+          }
+        ]
+      }
+    },
+    "serial-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Serial/SerialJourneyTests.cs",
+            "class": "SerialJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Serial/SerialViewModelTests.cs",
+            "class": "SerialViewModelTests",
+            "method": "WhatArrives_IsMadeIntoLines"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SerialViewTests.cs",
+            "class": "SerialViewTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Serial/SerialModelTests.cs",
+            "class": "SerialModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "TheConnectAndDisconnectButtons_DoWhatTheirToolsDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "TheSendButton_WritesWhatTheSendToolWrites"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "TheRefreshButton_ListsThePortsTheToolLists"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "TheModelIsToldWhichLogItIsAndWhenItsLinesWereWritten"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "ALogThatCannotBeRead_IsNotToldAsAnEmptyOne"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-act-read-tail": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "ReadTail_GivesTheLastLinesNumbered"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-act-read-lines": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "ReadLines_GivesTheRangeAsked"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-act-read-selected-lines": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "ReadSelectedLines_GivesThoseTheUserPicked_OrSaysNoneAre"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-act-set-regex-filter": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "SetRegexFilter_FadesByThePattern_AndSaysWhenItIsNone"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-act-set-time-filter": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "SetTimeFilter_SetsTheRangeGiven_AndClearsItWhenGivenNone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "SetTimeFilter_OverALogWithNoTimes_SaysThereIsNothingToFilterBy"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-act-highlight-levels": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "HighlightLevels_ColoursThoseNamed_AndChangesNothingForAnUnknownOne"
+          }
+        ]
+      }
+    },
+    "log-viewer-ai-act-set-tail-paused": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogAiTests.cs",
+            "class": "LogAiTests",
+            "method": "AiSurface_HonestContext_ReadsAndMirrorsToolbar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "SetTailPaused_PausesAndResumes"
+          }
+        ]
+      }
+    },
+    "log-viewer-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Search/LogSearchableTests.cs",
+            "class": "LogSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "ASearch_AnswersTheLinesFound_AndShowsThoseChosen"
+          }
+        ]
+      }
+    },
+    "log-viewer-level-highlight": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogSurfaceTests.cs",
+            "class": "LogSurfaceTests",
+            "method": "LevelToggles_AreIndependent_AndReportedToTheAssistant"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogSurfaceTests.cs",
+            "class": "LogSurfaceTests",
+            "method": "ALevelAskedFor_WashesItsLines_AndOnlyThose"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "TheLevelToggles_ColourWhatTheHighlightToolColours"
+          }
+        ]
+      }
+    },
+    "log-viewer-pause": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogSurfaceTests.cs",
+            "class": "LogSurfaceTests",
+            "method": "Pausing_HoldsNewLines_AndResumingFlushesThem"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogViewModelCommandTests.cs",
+            "class": "LogViewModelCommandTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "ThePauseToggle_PausesAsTheToolDoes"
+          }
+        ]
+      }
+    },
+    "log-viewer-filter-clear": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogViewModelCommandTests.cs",
+            "class": "LogViewModelCommandTests",
+            "method": "ClearFilter_ResetsRegexAndActiveState"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "TheClearFilterButton_ClearsAsTheToolDoes"
+          }
+        ]
+      }
+    },
+    "log-viewer-time-apply": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogViewModelCommandTests.cs",
+            "class": "LogViewModelCommandTests",
+            "method": "ApplyTimeFilter_WithDateAndTime_ComputesBounds"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogViewModelCommandTests.cs",
+            "class": "LogViewModelCommandTests",
+            "method": "ApplyTimeFilter_EndDateWithoutTime_ExpandsToEndOfDay"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogSurfaceTests.cs",
+            "class": "LogSurfaceTests",
+            "method": "ApplyingATimeRange_GoesToTheFirstLineInsideIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "TheTimeFilterButtons_DoWhatTheToolDoes"
+          }
+        ]
+      }
+    },
+    "log-viewer-time-clear": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Logs/LogViewModelCommandTests.cs",
+            "class": "LogViewModelCommandTests",
+            "method": "ClearTimeFilter_ResetsAllTimeFields"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/LogAgentTests.cs",
+            "class": "LogAgentTests",
+            "method": "TheTimeFilterButtons_DoWhatTheToolDoes"
+          }
+        ]
+      }
+    },
+    "help-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Help/HelpViewModelTests.cs",
+            "class": "HelpViewModelTests",
+            "method": "Context_IsTheHelpText_WithoutItsMarkup"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HelpAgentTests.cs",
+            "class": "HelpAgentTests",
+            "method": "TheModelIsToldWhichHelpPageIsRead"
+          }
+        ]
+      }
+    },
+    "help-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Help/HelpSearchIndexTests.cs",
+            "class": "HelpSearchIndexTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HelpAgentTests.cs",
+            "class": "HelpAgentTests",
+            "method": "SearchPage_AnswersTheMatchesAcrossTheHelp_AndMovesNowhere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HelpAgentTests.cs",
+            "class": "HelpAgentTests",
+            "method": "ShowSearchResults_TurnsToThePageOfTheHitChosen"
+          }
+        ]
+      }
+    },
+    "win-search-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchAiTests.cs",
+            "class": "SearchAiTests",
+            "method": "Context_And_Scope_AreHonest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "TheModelIsToldWhatWasSearchedAndHowManyWereFound"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchViewModelTests.cs",
+            "class": "SearchViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "Search_ListsOnThePage_AndAnswersTheFiles"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "Search_ThatCouldNotBeAsked_IsNotAnsweredAsFindingNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "Search_OfAPatternThatIsNone_SaysSo_AndAsksTheIndexNothing"
+          }
+        ]
+      }
+    },
+    "win-search-coverage": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/VerificationPlannerTests.cs",
+            "class": "VerificationPlannerTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchModelTests.cs",
+            "class": "SearchModelTests",
+            "method": "ACoverageReport_GivesItsVerdict_AndTheRulesBehindIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "IndexCoverage_ExplainsAFolderOfTheSearch_AndNoOtherPlace"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchQueryScorerTests.cs",
+            "class": "SearchQueryScorerTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "ASearchOfThePage_ShowsOnlyTheFilesChosen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "ASearchOfThePage_WithNoIndexRunning_IsNotAnsweredAsNoMatches"
+          }
+        ]
+      }
+    },
+    "projects-ai-context-list": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectsViewModelTests.cs",
+            "class": "ProjectsViewModelTests",
+            "method": "AiTools_ListAndReadProjects_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "TheModelIsToldWhichProjectsAreListed"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-list-projects": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectsViewModelTests.cs",
+            "class": "ProjectsViewModelTests",
+            "method": "AiTools_ListAndReadProjects_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "ListProjects_NamesEveryProjectOfTheBucket"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "WithProjectsOff_TheModelIsToldSo"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-read-project": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectsViewModelTests.cs",
+            "class": "ProjectsViewModelTests",
+            "method": "AiTools_ListAndReadProjects_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "ReadProject_GivesTheProjectNamed_AndSaysWhenNoneIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailAgentTests.cs",
+            "class": "ProjectDetailAgentTests",
+            "method": "ReadProject_GivesTheWholeProject"
+          }
+        ]
+      }
+    },
+    "projects-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Search/ProjectsSearchableTests.cs",
+            "class": "ProjectsSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "ASearch_NarrowsTheListToTheProjectsChosen"
+          }
+        ]
+      }
+    },
+    "projects-ai-context-detail": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailAgentTests.cs",
+            "class": "ProjectDetailAgentTests",
+            "method": "TheModelIsToldTheProjectAndItsBacklog"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-read-backlog-item": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectsViewModelTests.cs",
+            "class": "ProjectsViewModelTests",
+            "method": "AiTools_ListAndReadProjects_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailAgentTests.cs",
+            "class": "ProjectDetailAgentTests",
+            "method": "ReadBacklogItem_GivesTheItemNamed_AndSaysWhenNoneIs"
+          }
+        ]
+      }
+    },
+    "projects-detail-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Search/ProjectDetailSearchableTests.cs",
+            "class": "ProjectDetailSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailAgentTests.cs",
+            "class": "ProjectDetailAgentTests",
+            "method": "ASearch_NarrowsTheBacklogToTheItemsChosen"
+          }
+        ]
+      }
+    },
+    "product-ai-context-sunburst": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests",
+            "method": "GetContext_Describe_SummarizesTheTree"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "TheModelIsToldTheProduct_AndTheNodeInView"
+          }
+        ]
+      }
+    },
+    "product-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Search/ProductSearchableTests.cs",
+            "class": "ProductSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "ASearch_AnswersTheNamesInTheGraph_AndSaysThisPageCannotShowASubset"
+          }
+        ]
+      }
+    },
+    "product-status-rollup": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Initiatives/Product/ProductRollupTests.cs",
+            "class": "ProductRollupTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Initiatives/Product/ProductAggregatorTests.cs",
+            "class": "ProductAggregatorTests",
+            "method": "StatusBreakdown_CountsLeafStatuses"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Initiatives/Product/ProductAggregatorTests.cs",
+            "class": "ProductAggregatorTests",
+            "method": "RollupTolerates_Cycle"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Initiatives/Product/ProductAggregatorTests.cs",
+            "class": "ProductAggregatorTests",
+            "method": "ConcernBreakdown_CountsDoneLinksOverLeaves"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "TheStatusPill_WritesAStatusTheSetToolWrites"
+          }
+        ]
+      }
+    },
+    "product-concerns": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductViewModelTests.cs",
+            "class": "ProductViewModelTests",
+            "method": "Settings_ExposeTheConcernVocabulary_ThenPersistAnEdit"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "AConcernsPill_WritesAStatusTheSetToolWrites"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "AConcernsCross_TakesItOffAsTheRemoveToolDoes"
+          }
+        ]
+      }
+    },
+    "product-search-passes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Search/ProductSearchPageTests.cs",
+            "class": "ProductSearchPageTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "TheModelIsToldWhatWasSearchedAndWhatItFound"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "OpenedWithNoQuery_ThePageIsReady_AndSaysNothingWasSearched"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "ASearchOverAProductWithNoGraph_SaysThereIsNone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "ASearch_KeepsOnlyTheRowsChosen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "TheSearchButton_ListsWhatTheSearchToolAnswers"
+          }
+        ]
+      }
+    },
+    "ai-intent-symbol": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/SearchClientToolsTests.cs",
+            "class": "SearchClientToolsTests",
+            "method": "ShowTool_TakesAnIdTheSearchHitTwice"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 198,
+  "changed_sets": 237,
   "touched_nodes": [
+    "ai-intent-symbol",
     "audio-ai-act-control-playback",
     "audio-ai-act-listen",
     "audio-ai-act-next-track",
@@ -4305,6 +5239,9 @@
     "compressed-ai-act-read-entry",
     "compressed-ai-act-test-archive",
     "compressed-ai-context",
+    "console-ai-act-run-command",
+    "console-ai-context",
+    "console-history-panel",
     "email-ai-act",
     "email-ai-act-list-attachments",
     "email-ai-act-read-attachment",
@@ -4320,6 +5257,8 @@
     "hdf5-ai-act-read",
     "hdf5-ai-act-select",
     "hdf5-ai-context",
+    "help-ai-context",
+    "help-search",
     "hex-ai-act-find-bytes",
     "hex-ai-act-get-selection",
     "hex-ai-act-goto-offset",
@@ -4346,6 +5285,20 @@
     "images-edit-ai-fill-selection",
     "images-edit-ai-generate-layer",
     "images-edit-ai-history",
+    "log-viewer-ai-act-highlight-levels",
+    "log-viewer-ai-act-read-lines",
+    "log-viewer-ai-act-read-selected-lines",
+    "log-viewer-ai-act-read-tail",
+    "log-viewer-ai-act-set-regex-filter",
+    "log-viewer-ai-act-set-tail-paused",
+    "log-viewer-ai-act-set-time-filter",
+    "log-viewer-ai-context",
+    "log-viewer-filter-clear",
+    "log-viewer-level-highlight",
+    "log-viewer-pause",
+    "log-viewer-search",
+    "log-viewer-time-apply",
+    "log-viewer-time-clear",
     "markdown-ai-act-read-document",
     "markdown-ai-act-replace-all",
     "markdown-ai-act-save-file",
@@ -4410,6 +5363,20 @@
     "product-ai-act-product-zoom",
     "product-ai-act-read-graph",
     "product-ai-context-graph",
+    "product-ai-context-sunburst",
+    "product-concerns",
+    "product-search",
+    "product-search-passes",
+    "product-status-rollup",
+    "projects-ai-act-list-projects",
+    "projects-ai-act-read-backlog-item",
+    "projects-ai-act-read-project",
+    "projects-ai-context-detail",
+    "projects-ai-context-list",
+    "projects-detail-search",
+    "projects-search",
+    "serial-ai",
+    "serial-ui",
     "solver-ai-act-read-state",
     "solver-ai-act-run-chip",
     "solver-ai-act-set-definition",
@@ -4474,6 +5441,10 @@
     "win-registry-ai-act-registry-set-value",
     "win-registry-ai-context",
     "win-registry-search",
+    "win-search-ai-act",
+    "win-search-ai-act-search",
+    "win-search-ai-context",
+    "win-search-coverage",
     "windowsapps-ai-act",
     "windowsapps-ai-act-get-application-details",
     "windowsapps-ai-act-list-installed-applications",
@@ -4484,6 +5455,7 @@
     "writing-ai-edit-units",
     "writing-ai-find-text",
     "writing-ai-read-units",
-    "writing-ai-replace-in-range"
+    "writing-ai-replace-in-range",
+    "wslshell-shell"
   ]
 }

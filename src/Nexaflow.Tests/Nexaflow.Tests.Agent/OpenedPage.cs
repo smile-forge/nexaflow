@@ -16,6 +16,7 @@ using Nexaflow.Shell.Themes;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using Page = Nexaflow.Features.Common.Page;
 using System.ComponentModel;
+using Avalonia.Controls.Primitives;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -123,6 +124,18 @@ internal sealed class OpenedPage : IDisposable
                 Press(View.GetVisualDescendants().OfType<Button>().Single(button =>
                           AutomationProperties.GetAutomationId(button) == automationId && button.IsEffectivelyVisible && row(button.DataContext)),
                       automationId);
+
+            /// <summary>Flips the toggle of its view that carries <paramref name="automationId"/> as a user does, through its automation
+            /// peer, and lets the page settle.</summary>
+            public void Toggle(string automationId)
+            {
+                var button = Named<ToggleButton>(automationId);
+                Assert.IsTrue(button.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot press it");
+                var toggle = ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IToggleProvider>();
+                Assert.IsNotNull(toggle, $"{automationId} cannot be toggled");
+                toggle.Toggle();
+                Settle();
+            }
 
             private void Press(Button button, string automationId)
             {

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using Nexaflow.Features.ProductManager.Graph.ViewModels;
+using Nexaflow.Features.ProductManager.ViewModels;
 using Nexaflow.Services.Initiatives.Product.Model;
 using Nexaflow.Services.Initiatives.Product.Services;
 
@@ -9,7 +10,8 @@ namespace Nexaflow.Tests.Agent;
 /// <summary>
 /// The agent on the Graph page, over the graph of a small product of each test's own (<see cref="ProductFixture"/>): what the model
 /// is told of the graph, the two tools about the view, and the whole product surface the page carries — each read answering from
-/// that product, each write leaving it as asked, and those that change its shape or its source only once the user allows.
+/// that product, each write leaving it as asked, and those that change its shape or its source only once the user allows. The
+/// product and graph tools run over the Product page too, which carries the same ones.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -22,7 +24,8 @@ public class GraphViewerAgentTests
 
     private static GraphViewModel ModelOf(OpenedPage page) => (GraphViewModel)page.ViewModel;
 
-    private static string RootOf(OpenedPage page) => ModelOf(page).ProductRoot;
+    private static string RootOf(OpenedPage page) =>
+        page.ViewModel is ProductViewModel product ? product.ProductRoot : ModelOf(page).ProductRoot;
 
     private static string TreeFile(OpenedPage page) => Path.Combine(RootOf(page), ".product", "tree.json");
 
@@ -31,6 +34,10 @@ public class GraphViewerAgentTests
     private static ProductNode Node(OpenedPage page, string id) => ProductFixture.Node(RootOf(page), id);
 
     private static void OnTheGraph(Func<OpenedPage, Task> body) => AgentTest.OnUi(PageSamples.GraphViewer(), body);
+
+    /// <summary>The page of <paramref name="kind"/> over a product of its own: the Graph page and the Product page carry the same tools.</summary>
+    private static void On(string kind, Func<OpenedPage, Task> body) =>
+        AgentTest.OnUi(kind == "ProductManager" ? PageSamples.ProductPage() : PageSamples.GraphViewer(), body);
 
     /// <summary>Calls a tool that runs without asking, and gives what the model was answered.</summary>
     private static async Task<string> AnswerAsync(OpenedPage page, string tool, JsonObject? arguments = null)
@@ -119,8 +126,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_survey")]
+    [AgentCovers("tool:ProductManager/product_survey")]
     [CoversNode("product-ai-act-product-survey")]
-    public void Survey_CountsTheProduct() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Survey_CountsTheProduct(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "product_survey");
 
@@ -130,8 +140,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_zoom")]
+    [AgentCovers("tool:ProductManager/product_zoom")]
     [CoversNode("product-ai-act-product-zoom")]
-    public void Zoom_GivesANodeWithItsLinks() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Zoom_GivesANodeWithItsLinks(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "product_zoom", new JsonObject { ["node_id"] = "shapes-area" });
 
@@ -143,8 +156,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_needs_attention")]
+    [AgentCovers("tool:ProductManager/product_needs_attention")]
     [CoversNode("product-ai-act-product-needs-attention")]
-    public void NeedsAttention_NamesTheFaultedNodeAndWhy() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void NeedsAttention_NamesTheFaultedNodeAndWhy(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "product_needs_attention");
 
@@ -154,8 +170,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_find")]
+    [AgentCovers("tool:ProductManager/product_find")]
     [CoversNode("product-ai-act-product-find")]
-    public void Find_GivesTheIdsOfTheNodesThatMatch() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Find_GivesTheIdsOfTheNodesThatMatch(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "product_find", new JsonObject { ["term"] = "covers" });
 
@@ -165,8 +184,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_query")]
+    [AgentCovers("tool:ProductManager/product_query")]
     [CoversNode("product-ai-act-product-query")]
-    public void Query_FiltersByStatusAndByAConcernNothingBacks() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Query_FiltersByStatusAndByAConcernNothingBacks(string kind) => On(kind, async page =>
     {
         var faulted = await AnswerAsync(page, "product_query", new JsonObject { ["status"] = "faulted" });
 
@@ -181,8 +203,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_tree")]
+    [AgentCovers("tool:ProductManager/product_tree")]
     [CoversNode("product-ai-act-product-tree")]
-    public void Tree_OutlinesAFeatureToTheDepthAsked() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Tree_OutlinesAFeatureToTheDepthAsked(string kind) => On(kind, async page =>
     {
         var whole = await AnswerAsync(page, "product_tree", new JsonObject { ["node_id"] = "demo" });
 
@@ -197,8 +222,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_validate")]
+    [AgentCovers("tool:ProductManager/product_validate")]
     [CoversNode("product-ai-act-product-validate")]
-    public void Validate_SaysWhichLinksStillPointAtSomething() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Validate_SaysWhichLinksStillPointAtSomething(string kind) => On(kind, async page =>
     {
         var clean = await AnswerAsync(page, "product_validate");
 
@@ -212,8 +240,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_lint")]
+    [AgentCovers("tool:ProductManager/product_lint")]
     [CoversNode("product-ai-act-product-lint")]
-    public void Lint_NamesTheNodeThatBreaksAModellingRule() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Lint_NamesTheNodeThatBreaksAModellingRule(string kind) => On(kind, async page =>
     {
         var clean = await AnswerAsync(page, "product_lint", new JsonObject { ["under"] = "shapes" });
 
@@ -232,8 +263,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_set_node_status")]
+    [AgentCovers("tool:ProductManager/product_set_node_status")]
     [CoversNode("product-ai-act-product-set-node-status")]
-    public void SetNodeStatus_MarksTheNodeAndTheConcernsItOwed() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void SetNodeStatus_MarksTheNodeAndTheConcernsItOwed(string kind) => On(kind, async page =>
     {
         await AnswerAsync(page, "product_set_node_status", new JsonObject { ["node_id"] = "shapes-area", ["status"] = "done" });
 
@@ -244,8 +278,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_edit_node")]
+    [AgentCovers("tool:ProductManager/product_edit_node")]
     [CoversNode("product-ai-act-product-edit-node")]
-    public void EditNode_WritesTheFieldsGiven_AndClearsAnEmptyOne() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void EditNode_WritesTheFieldsGiven_AndClearsAnEmptyOne(string kind) => On(kind, async page =>
     {
         await AnswerAsync(page, "product_edit_node",
                           new JsonObject { ["node_id"] = "shapes-drawing", ["description"] = "Draws a shape.", ["note"] = "" });
@@ -256,8 +293,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_add_node_snaplink")]
+    [AgentCovers("tool:ProductManager/product_add_node_snaplink")]
     [CoversNode("product-ai-act-product-add-node-snaplink")]
-    public void AddNodeSnaplink_LinksTheNodeToTheCode() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void AddNodeSnaplink_LinksTheNodeToTheCode(string kind) => On(kind, async page =>
     {
         await AnswerAsync(page, "product_add_node_snaplink", new JsonObject
         {
@@ -270,8 +310,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_set_concern_status")]
+    [AgentCovers("tool:ProductManager/product_set_concern_status")]
     [CoversNode("product-ai-act-product-set-concern-status")]
-    public void SetConcernStatus_MarksTheConcernAlone() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void SetConcernStatus_MarksTheConcernAlone(string kind) => On(kind, async page =>
     {
         var before = Node(page, "shapes-area").Status;
 
@@ -284,10 +327,14 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_add_concern_snaplink")]
+    [AgentCovers("tool:ProductManager/product_add_concern_snaplink")]
     [AgentCovers("tool:GraphViewer/product_remove_concern_snaplink")]
+    [AgentCovers("tool:ProductManager/product_remove_concern_snaplink")]
     [CoversNode("product-ai-act-product-add-concern-snaplink")]
     [CoversNode("product-ai-act-product-remove-concern-snaplink")]
-    public void AConcernsSnaplink_IsAddedOutright_AndRemovedOnlyOnceAllowed() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void AConcernsSnaplink_IsAddedOutright_AndRemovedOnlyOnceAllowed(string kind) => On(kind, async page =>
     {
         await AnswerAsync(page, "product_add_concern_snaplink", new JsonObject
         {
@@ -308,8 +355,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_set_snaplink")]
+    [AgentCovers("tool:ProductManager/product_set_snaplink")]
     [CoversNode("product-ai-act-product-set-snaplink")]
-    public void SetSnaplink_RepointsTheLinkInPlace() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void SetSnaplink_RepointsTheLinkInPlace(string kind) => On(kind, async page =>
     {
         await AnswerAsync(page, "product_set_snaplink",
                           new JsonObject { ["node_id"] = "shapes-area", ["index"] = "0", ["method"] = "Area" });
@@ -320,8 +370,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_remove_node_snaplink")]
+    [AgentCovers("tool:ProductManager/product_remove_node_snaplink")]
     [CoversNode("product-ai-act-product-remove-node-snaplink")]
-    public void RemoveNodeSnaplink_RemovesTheLinkNamed() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void RemoveNodeSnaplink_RemovesTheLinkNamed(string kind) => On(kind, async page =>
     {
         var answer = await AllowedAsync(page, "product_remove_node_snaplink",
                                         new JsonObject { ["node_id"] = "shapes-area", ["match"] = "Circle" }, TreeFile(page));
@@ -332,8 +385,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_add_concern")]
+    [AgentCovers("tool:ProductManager/product_add_concern")]
     [CoversNode("product-ai-act-product-add-concern")]
-    public void AddConcern_AttachesItAsOwed() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void AddConcern_AttachesItAsOwed(string kind) => On(kind, async page =>
     {
         await AllowedAsync(page, "product_add_concern",
                            new JsonObject { ["node_id"] = "shapes-drawing", ["concern"] = "tests" }, TreeFile(page));
@@ -344,8 +400,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_remove_concern")]
+    [AgentCovers("tool:ProductManager/product_remove_concern")]
     [CoversNode("product-ai-act-product-remove-concern")]
-    public void RemoveConcern_TakesItOffTheNode() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void RemoveConcern_TakesItOffTheNode(string kind) => On(kind, async page =>
     {
         await AllowedAsync(page, "product_remove_concern",
                            new JsonObject { ["node_id"] = "shapes-area", ["concern"] = "tests" }, TreeFile(page));
@@ -355,8 +414,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_add_node")]
+    [AgentCovers("tool:ProductManager/product_add_node")]
     [CoversNode("product-ai-act-product-add-node")]
-    public void AddNode_AddsAChild() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void AddNode_AddsAChild(string kind) => On(kind, async page =>
     {
         await AllowedAsync(page, "product_add_node", new JsonObject { ["parent_id"] = "shapes", ["title"] = "Volume" }, TreeFile(page));
 
@@ -366,8 +428,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_move_node")]
+    [AgentCovers("tool:ProductManager/product_move_node")]
     [CoversNode("product-ai-act-product-move-node")]
-    public void MoveNode_GivesItAnotherParent() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void MoveNode_GivesItAnotherParent(string kind) => On(kind, async page =>
     {
         await AllowedAsync(page, "product_move_node",
                            new JsonObject { ["node_id"] = "shapes-drawing", ["new_parent_id"] = "demo" }, TreeFile(page));
@@ -378,8 +443,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_rename_node")]
+    [AgentCovers("tool:ProductManager/product_rename_node")]
     [CoversNode("product-ai-act-product-rename-node")]
-    public void RenameNode_ChangesTheIdWhereverItIsListed() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void RenameNode_ChangesTheIdWhereverItIsListed(string kind) => On(kind, async page =>
     {
         await AllowedAsync(page, "product_rename_node",
                            new JsonObject { ["node_id"] = "shapes-area", ["new_id"] = "shapes-coverage" }, TreeFile(page));
@@ -390,8 +458,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_remove_node")]
+    [AgentCovers("tool:ProductManager/product_remove_node")]
     [CoversNode("product-ai-act-product-remove-node")]
-    public void RemoveNode_DeletesIt() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void RemoveNode_DeletesIt(string kind) => On(kind, async page =>
     {
         await AllowedAsync(page, "product_remove_node", new JsonObject { ["node_id"] = "shapes-drawing" }, TreeFile(page));
 
@@ -401,8 +472,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_remap_snaplinks")]
+    [AgentCovers("tool:ProductManager/product_remap_snaplinks")]
     [CoversNode("product-ai-act-product-remap")]
-    public void RemapSnaplinks_FollowsAMovedFile() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void RemapSnaplinks_FollowsAMovedFile(string kind) => On(kind, async page =>
     {
         var answer = await AllowedAsync(page, "product_remap_snaplinks",
                                         new JsonObject { ["old_path"] = "src/Shapes.cs", ["new_path"] = "src/Figures.cs" }, TreeFile(page));
@@ -413,8 +487,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/product_doctor")]
+    [AgentCovers("tool:ProductManager/product_doctor")]
     [CoversNode("product-ai-act-product-doctor")]
-    public void Doctor_RepairsAChildThatDoesNotExist() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void Doctor_RepairsAChildThatDoesNotExist(string kind) => On(kind, async page =>
     {
         var store = new ProductStore(RootOf(page));
         var nodes = store.Load().Nodes;
@@ -431,8 +508,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_search")]
+    [AgentCovers("tool:ProductManager/graph_search")]
     [CoversNode("product-ai-act-graph-search")]
-    public void GraphSearch_GivesTheIdsTheOtherCallsTake() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphSearch_GivesTheIdsTheOtherCallsTake(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_search", new JsonObject { ["term"] = "Circle" });
 
@@ -441,8 +521,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_context")]
+    [AgentCovers("tool:ProductManager/graph_context")]
     [CoversNode("product-ai-act-graph-context")]
-    public void GraphContext_GivesANodeItsSourceAndItsFeature() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphContext_GivesANodeItsSourceAndItsFeature(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_context", new JsonObject { ["node_id"] = Circle });
 
@@ -452,8 +535,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_node")]
+    [AgentCovers("tool:ProductManager/graph_node")]
     [CoversNode("product-ai-act-graph-node")]
-    public void GraphNode_GivesEveryEdgeOfANode() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphNode_GivesEveryEdgeOfANode(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_node", new JsonObject { ["node_id"] = Circle });
 
@@ -463,8 +549,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_walk")]
+    [AgentCovers("tool:ProductManager/graph_walk")]
     [CoversNode("product-ai-act-graph-walk")]
-    public void GraphWalk_GivesWhatIsWithinThoseHops() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphWalk_GivesWhatIsWithinThoseHops(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_walk", new JsonObject { ["node_id"] = Circle, ["hops"] = 1 });
 
@@ -474,8 +563,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_grep")]
+    [AgentCovers("tool:ProductManager/graph_grep")]
     [CoversNode("product-ai-act-graph-grep")]
-    public void GraphGrep_FindsTheLineAndTheMemberHoldingIt() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphGrep_FindsTheLineAndTheMemberHoldingIt(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_grep", new JsonObject { ["pattern"] = "3\\.14159" });
 
@@ -486,8 +578,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_code")]
+    [AgentCovers("tool:ProductManager/graph_code")]
     [CoversNode("product-ai-act-graph-code")]
-    public void GraphCode_GivesTheDeclarationAlone() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphCode_GivesTheDeclarationAlone(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_code", new JsonObject { ["node_id"] = CircleArea });
 
@@ -497,8 +592,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_stats")]
+    [AgentCovers("tool:ProductManager/graph_stats")]
     [CoversNode("product-ai-act-graph-stats")]
-    public void GraphStats_CountsTheGraph() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphStats_CountsTheGraph(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_stats");
 
@@ -509,8 +607,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_orphans")]
+    [AgentCovers("tool:ProductManager/graph_orphans")]
     [CoversNode("product-ai-act-graph")]
-    public void GraphOrphans_NamesTheTypeNothingReaches() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphOrphans_NamesTheTypeNothingReaches(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_orphans");
 
@@ -520,8 +621,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_paths")]
+    [AgentCovers("tool:ProductManager/graph_paths")]
     [CoversNode("product-ai-act-graph")]
-    public void GraphPaths_GivesTheRouteBetweenTwoNodes() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphPaths_GivesTheRouteBetweenTwoNodes(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_paths", new JsonObject { ["from"] = Draw, ["to"] = Circle });
 
@@ -531,8 +635,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_rank")]
+    [AgentCovers("tool:ProductManager/graph_rank")]
     [CoversNode("product-ai-act-graph")]
-    public void GraphRank_ListsWhatIsMostDependedOn() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphRank_ListsWhatIsMostDependedOn(string kind) => On(kind, async page =>
     {
         var answer = await AnswerAsync(page, "graph_rank", new JsonObject { ["under"] = "src/", ["type"] = "type" });
 
@@ -541,8 +648,11 @@ public class GraphViewerAgentTests
 
     [TestMethod]
     [AgentCovers("tool:GraphViewer/graph_edit")]
+    [AgentCovers("tool:ProductManager/graph_edit")]
     [CoversNode("product-ai-act-graph")]
-    public void GraphEdit_ChangesTheSourceOnlyOnceTheUserAllows() => OnTheGraph(async page =>
+    [DataRow("GraphViewer")]
+    [DataRow("ProductManager")]
+    public void GraphEdit_ChangesTheSourceOnlyOnceTheUserAllows(string kind) => On(kind, async page =>
     {
         await AllowedAsync(page, "graph_edit", new JsonObject
         {
