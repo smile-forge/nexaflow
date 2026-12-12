@@ -51,7 +51,7 @@ internal sealed record CorpusReading(string Text, IContentPictures? Pictures, Ac
 /// <para>
 /// The corpus holds <c>documents\&lt;format&gt;\</c> beside the reference's renders in <c>renders\&lt;reference&gt;\&lt;format&gt;\</c>, as
 /// <c>&lt;id&gt;.p1.png</c> and <c>&lt;id&gt;.p1.pdf</c>. Everything a sweep writes goes beside the corpus in
-/// <c>&lt;format&gt;-fidelity\</c>: <c>documents.csv</c>, every document's measures; <c>pages\</c>, every first page, ours beside theirs;
+/// <c>&lt;format&gt;-fidelity\</c>: <c>documents.csv</c>, every document's measures and a sample of the words of theirs ours draws nowhere; <c>pages\</c>, every first page, ours beside theirs;
 /// <c>summary.txt</c>, their distribution and the documents furthest off; and <c>index.html</c>, the worst first pages to look at.
 /// </para>
 /// </summary>
@@ -82,9 +82,17 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     /// <summary>A sheet's size where the reference drew nothing to take one from: A4.</summary>
     private static readonly LayoutSize A4 = new(210 / 25.4 * 96, 297 / 25.4 * 96);
 
-    private static readonly Regex Word = new(@"[\p{L}\p{N}]+", RegexOptions.Compiled);
+    /// <summary>
+    /// A word: letters and digits run together — except in the scripts that write no space between words (Chinese, Japanese kana, Thai, Lao,
+    /// Khmer, Myanmar), where each letter counts alone. There a run between punctuation is a whole sentence, which a line broken a character
+    /// sooner, or a PDF reader's cut, makes a different "word" while every character is drawn; letter by letter, what is drawn is counted.
+    /// </summary>
+    private static readonly Regex Word = new(
+        @"(?=[\p{L}\p{N}])[\p{IsCJKUnifiedIdeographs}\p{IsCJKUnifiedIdeographsExtensionA}\p{IsCJKCompatibilityIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsThai}\p{IsLao}\p{IsKhmer}\p{IsMyanmar}]"
+        + @"|[\p{L}\p{N}-[\p{IsCJKUnifiedIdeographs}\p{IsCJKUnifiedIdeographsExtensionA}\p{IsCJKCompatibilityIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsThai}\p{IsLao}\p{IsKhmer}\p{IsMyanmar}]]+",
+        RegexOptions.Compiled);
 
-    private const string Header = "id,status,ms,sheets,their_words,our_words,recall,precision,anywhere,similarity,dx_mm,dy_mm,notes,tags";
+    private const string Header = "id,status,ms,sheets,their_words,our_words,recall,precision,anywhere,similarity,dx_mm,dy_mm,notes,tags,missing";
 
     /// <summary>
     /// Every document of <paramref name="corpus"/> in the format held against the reference — those <paramref name="only"/> names, by id, where it
@@ -232,10 +240,13 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         /// <summary>What the document holds, as its reading tagged it.</summary>
         public IReadOnlyList<string> Tags { get; init; } = [];
 
+        /// <summary>Up to a dozen of the words the reference set on its first page that ours draws nowhere, in the order they come.</summary>
+        public string Missing { get; init; } = "";
+
         public bool Measured => this.Recall is not null || this.Similarity is not null;
 
         public string Csv() => string.Join(',', this.Id, this.Status, this.Ms, this.Sheets, this.TheirWords, this.OurWords, F(this.Recall), F(this.Precision),
-                                           F(this.Anywhere), F(this.Similarity), F(this.Dx), F(this.Dy), Clean(this.Notes), string.Join(' ', this.Tags));
+                                           F(this.Anywhere), F(this.Similarity), F(this.Dx), F(this.Dy), Clean(this.Notes), string.Join(' ', this.Tags), Clean(this.Missing));
     }
 
     /// <summary>What laying a document came to: its sheets, the words of its first and of all of them, and its first page drawn.</summary>
@@ -311,7 +322,11 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
                 }
 
                 var status = theirs is null ? "no reference" : ours.Page is null ? "drew nothing" : "ok";
-                return new Held(id, status, ms, ours.Sheets, said?.Count ?? 0, ours.First.Count, recall, precision, anywhere, similarity, dx, dy) { Tags = reading.Tags };
+                return new Held(id, status, ms, ours.Sheets, said?.Count ?? 0, ours.First.Count, recall, precision, anywhere, similarity, dx, dy)
+                {
+                    Tags = reading.Tags,
+                    Missing = said is { Count: > 0 } ? Lacking(said, ours.All) : "",
+                };
             }
         }
         finally
@@ -332,17 +347,27 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         if (sheets.Count == 0) return new Ours(0, [], [], null);
 
         // A sheet of content with pages of its own holds the whole of what was laid, shown through its page: so the words of the document are
-        // every word it holds, and the words of the first page those standing on it.
+        // every word it draws — its text, and the labels, numbers and captions drawn beside it — and the words of the first page those drawn on it.
         var sheet = sheets.SheetAsync(0, CancellationToken.None).AsTask().GetAwaiter().GetResult();
-        var words = sheet.SelfAndDescendants().Where(static piece => piece.Words is not null).ToList();
+        var words = sheet.SelfAndDescendants().Select(static piece => (piece.Bounds, Text: Drawn(piece))).Where(static drawn => drawn.Text.Length > 0).ToList();
         var first = (sheets as ContentSheets)?.Pages[0].Page is { } shown
-            ? words.Where(piece => piece.Bounds.Right > shown.Left && piece.Bounds.Left < shown.Right && piece.Bounds.Bottom > shown.Top && piece.Bounds.Top < shown.Bottom)
+            ? words.Where(drawn => drawn.Bounds.Right > shown.Left && drawn.Bounds.Left < shown.Right && drawn.Bounds.Bottom > shown.Top && drawn.Bounds.Top < shown.Bottom)
             : words;
 
         using var painted = AvaloniaPainter.Painted(sheet, new LayoutRect(0, 0, area.Width, area.Height), Dpi / 96, Brushes.Black, Brushes.White);
 
-        return new Ours(sheets.Count, Words(string.Join(' ', first.Select(static piece => piece.Words!.Glyphs.Text))),
-                        Words(string.Join(' ', words.Select(static piece => piece.Words!.Glyphs.Text))), painted is null ? null : SkiaPictures.Of(painted));
+        return new Ours(sheets.Count, Words(string.Join(' ', first.Select(static drawn => drawn.Text))),
+                        Words(string.Join(' ', words.Select(static drawn => drawn.Text))), painted is null ? null : SkiaPictures.Of(painted));
+    }
+
+    /// <summary>The text <paramref name="piece"/> draws itself, its text marks' one after another; empty when it draws none.</summary>
+    private static string Drawn(LayoutPiece piece)
+    {
+        var text = new StringBuilder();
+        foreach (var mark in piece.Marks)
+            if (mark is TextMark { Glyphs.Text: { Length: > 0 } said })
+                text.Append(said).Append(' ');
+        return text.ToString();
     }
 
     /// <summary>A note that the reference did or did not draw a document we could not read.</summary>
@@ -368,6 +393,28 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
             }
 
         return common;
+    }
+
+    /// <summary>Up to a dozen of <paramref name="theirs"/> that <paramref name="ours"/> lacks, each named once, in the order they come.</summary>
+    private static string Lacking(List<string> theirs, List<string> ours)
+    {
+        var have = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var word in ours) have[word] = have.GetValueOrDefault(word) + 1;
+
+        var lacking = new List<string>();
+        foreach (var word in theirs)
+        {
+            if (have.TryGetValue(word, out var left) && left > 0)
+            {
+                have[word] = left - 1;
+                continue;
+            }
+
+            if (!lacking.Contains(word)) lacking.Add(word);
+            if (lacking.Count == 12) break;
+        }
+
+        return string.Join(' ', lacking);
     }
 
     // ── Look ────────────────────────────────────────────────────────────────
