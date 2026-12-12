@@ -57,6 +57,12 @@ internal sealed class SmartArtLaid
     /// <summary>The children an equality constraint holds to one size, by the kind of size: each group's members.</summary>
     public List<(string Type, List<SmartArtLaid> Members)> Equal { get; } = [];
 
+    /// <summary>
+    /// Its width and height tied equal by a constraint setting one from the other of itself with <c>op="equ"</c> — a circle as tall as it is wide — so
+    /// that bounding one bounds the other: each held to the smaller of the two once both are bounded.
+    /// </summary>
+    public bool Square { get; set; }
+
     /// <summary>The adjustments its algorithm gives its geometry over the shape's own, or null.</summary>
     public IReadOnlyList<DrawingGuide>? Adjusts { get; set; }
 
@@ -68,6 +74,12 @@ internal sealed class SmartArtLaid
 
     /// <summary>Whether it has been placed by a hierarchy laid from above it, so only what is inside it is left to lay.</summary>
     public bool PlacedByHierarchy { get; set; }
+
+    /// <summary>
+    /// Whether its layout node's constraints have been applied to it and what it holds — so a line measured before it is laid (a line holding it
+    /// asking how far it runs) applies them once, and laying it does not apply them again.
+    /// </summary>
+    public bool ConstraintsApplied { get; set; }
 
     public double Right => X + Width;
 
@@ -185,9 +197,6 @@ internal sealed class SmartArtFit
 
     /// <summary>How many times each shape has grown since its text size last changed.</summary>
     public Dictionary<SmartArtPresentationNode, int> Grown { get; } = [];
-
-    /// <summary>How far down its rules each shape has come: the one acting on it now, those before it having done all they can.</summary>
-    public Dictionary<SmartArtPresentationNode, int> Stages { get; } = [];
 
     /// <summary>
     /// The lines laid in this laying that run past their room (the <c>lin</c> algorithm), each with the share of its length the room holds — what the

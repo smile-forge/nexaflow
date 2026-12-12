@@ -23,6 +23,9 @@ internal static class SmartArtConstraining
     /// <summary>Applies the constraints of <paramref name="holder"/>'s layout node to it and the shapes inside it.</summary>
     public static void Apply(SmartArtLaid holder, SmartArtFit fit)
     {
+        if (holder.ConstraintsApplied) return;
+        holder.ConstraintsApplied = true;
+
         foreach (var constraint in holder.Node.Constraints)
         {
             // The distance between what a connector joins is the connector's to measure, not a constraint's to set.
@@ -32,13 +35,15 @@ internal static class SmartArtConstraining
             if (targets.Count == 0) continue;
 
             // A constraint naming neither a value nor one to refer to says only that what it is for are alike — an equality — and sets nothing;
-            // one with no operator either is the value the schema gives it, nought.
+            // one with no operator either declares the value: nought, the schema's, where nothing has set it, and what was set where something
+            // has — as Office reads a layout that sets a value of its own and then declares it.
+            var declared = constraint.ReferenceType == "none" && constraint.Value is null;
             double? value;
             if (constraint.ReferenceType != "none")
             {
                 var references = Targets(holder, constraint.ReferenceFor, constraint.ReferenceForName, constraint.ReferencePointType);
                 var reference = references.Count > 0 ? references[0] : holder;
-                value = ValueOf(reference, constraint.ReferenceType, holder) * (double.IsFinite(constraint.Factor) ? constraint.Factor : 1);
+                value = ValueOf(reference, constraint.ReferenceType, holder, fit) * (double.IsFinite(constraint.Factor) ? constraint.Factor : 1);
             }
             else if ((constraint.Value ?? (constraint.Operator == "none" ? 0 : null)) is { } written)
                 value = Lengths.Contains(constraint.Type) ? written * PointsPerMillimetre : written;
@@ -61,7 +66,16 @@ internal static class SmartArtConstraining
 
                 default:
                     if (value is { } set)
-                        foreach (var target in targets) Set(target, constraint.Type, set, fit);
+                        foreach (var target in targets)
+                            if (!declared || target.Value(constraint.Type) is null) Set(target, constraint.Type, set, fit);
+
+                    // One side set equal to the other of the same shape ties them: what bounds one bounds both.
+                    if (constraint.Operator == "equ" && constraint.Type is "w" or "h" && constraint.ReferenceType is "w" or "h"
+                        && constraint.Type != constraint.ReferenceType)
+                        foreach (var target in targets)
+                            if (Targets(holder, constraint.ReferenceFor, constraint.ReferenceForName, constraint.ReferencePointType) is [var only]
+                                && ReferenceEquals(only, target))
+                                target.Square = true;
 
                     if (constraint.Operator == "equ" && targets.Count > 1)
                     {
@@ -129,9 +143,15 @@ internal static class SmartArtConstraining
     /// The value <paramref name="type"/> of <paramref name="laid"/>, for a constraint of <paramref name="holder"/> to refer to: as set, else what
     /// it is where unset — the size it has where it is the holder, the holder's size for one inside it not yet sized, its edges from its size.
     /// </summary>
-    public static double ValueOf(SmartArtLaid laid, string type, SmartArtLaid holder)
+    public static double ValueOf(SmartArtLaid laid, string type, SmartArtLaid holder, SmartArtFit fit)
     {
-        if (laid.Value(type) is { } set) return set;
+        // A value as set, grown as far as its text needed it to grow — so what refers to a box that grew to fit its text reads it as grown.
+        if (laid.Value(type) is { } set)
+        {
+            if (type == "h" && fit.Heights.TryGetValue(laid.Node, out var grownHeight)) set = Math.Max(set, grownHeight);
+            if (type == "w" && fit.Widths.TryGetValue(laid.Node, out var grownWidth)) set = Math.Max(set, grownWidth);
+            return set;
+        }
 
         var self = ReferenceEquals(laid, holder);
         double Width() => laid.Value("w") ?? (self ? laid.Width : holder.Width);
@@ -186,6 +206,8 @@ internal static class SmartArtConstraining
         if (child.Most.TryGetValue("w", out var mostWidth)) width = Math.Min(width, mostWidth);
         if (child.Least.TryGetValue("h", out var leastHeight)) height = Math.Max(height, leastHeight);
         if (child.Most.TryGetValue("h", out var mostHeight)) height = Math.Min(height, mostHeight);
+
+        if (child.Square) width = height = Math.Min(width, height);
 
         var custom = child.Node.Presentation?.Settings.Customised;
         if (custom?.SizeX is { } sizeX) width = sizeX;

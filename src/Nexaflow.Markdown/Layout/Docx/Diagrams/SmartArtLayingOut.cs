@@ -117,10 +117,11 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
     }
 
     /// <summary>
-    /// Moves each shape whose text does not fit on by its rules, in the order they are written (21.4.2 <c>dgm:ruleLst</c>): the rule it has reached acts
-    /// once — its text set a size smaller toward the rule's bound, for every shape its size is shared with, or its height grown toward what its text
-    /// needs as far as the rule lets it — and a rule that can do no more hands on to the next. What an earlier rule did stays as a later one acts, so
-    /// a box grown before its text shrinks again keeps its height. Whether any rule acted.
+    /// Moves each shape whose text does not fit on by its rules, in the order they are written (21.4.2 <c>dgm:ruleLst</c>): the first that can act
+    /// does, once — its text set a size smaller toward the rule's bound, for every shape its size is shared with, or its height grown toward what its
+    /// text needs as far as the rule lets it. A rule that has done all it can cannot act, so the order is kept; and one that could not help before —
+    /// a taller box, for text too wide — is tried again once a later rule has changed what does not fit. What an earlier rule did stays as a later one
+    /// acts, so a box grown before its text shrinks again keeps its height. Whether any rule acted.
     /// </summary>
     private bool Ruled(SmartArtLaid root, List<SmartArtLaid> misfits, SmartArtFit fit, double scale)
     {
@@ -131,9 +132,7 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
         {
             var group = fit.Group(misfit.Node);
             var rules = Rules(misfit).ToList();
-            fit.Stages.TryGetValue(misfit.Node, out var stage);
-
-            for (; stage < rules.Count; stage++)
+            for (var stage = 0; stage < rules.Count; stage++)
             {
                 var rule = rules[stage];
                 if (rule.Type == "primFontSz" && (shrunk.Contains(group) || Shrunk(root, group, misfit, rule, fit)))
@@ -150,7 +149,6 @@ internal sealed class SmartArtLayingOut(SmartArtPresentationNode presentation, S
                 }
             }
 
-            fit.Stages[misfit.Node] = stage;
         }
 
         return acted;

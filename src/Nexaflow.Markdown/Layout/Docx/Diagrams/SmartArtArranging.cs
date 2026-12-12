@@ -145,7 +145,9 @@ internal static class SmartArtArranging
 
         var sizes = children.Select(child => SmartArtConstraining.Wanted(child, holder, fit)).ToList();
         double Along(int at) => children[at].Value(across ? "w" : "h") is < 0 and var back ? back : across ? sizes[at].Width : sizes[at].Height;
-        double Across(int at) => across ? sizes[at].Height : sizes[at].Width;
+    double Across(int at) => children[at].Node.Algorithm.Type == "lin" && children[at].Value(across ? "h" : "w") is null
+            ? Measured(children[at], down: across, fit)
+            : across ? sizes[at].Height : sizes[at].Width;
 
         // Room between neighbours only where no transition stands between them to make it.
         var spaced = children.All(child => SmartArtPointTypes.IsItem(child.Node.Point.Type));
@@ -174,16 +176,26 @@ internal static class SmartArtArranging
             _ => free / 2,
         };
 
+        // The line as broad as its broadest child, placed across the holder as vertAlign or horzAlign says; each child across the line as
+        // nodeVertAlign or nodeHorzAlign says.
+        var band = breadth * scale;
+        var bandAt = (across ? algorithm.Parameter("vertAlign", "mid") : algorithm.Parameter("horzAlign", "ctr")) switch
+        {
+            "t" or "l" or "none" => 0,
+            "b" or "r" => roomAcross - band,
+            _ => (roomAcross - band) / 2,
+        };
+
         var reversed = direction is "fromR" or "fromB";
         var at = start;
         for (var index = 0; index < children.Count; index++)
         {
             var (along, side) = (Along(index) * scale, Across(index) * scale);
-            var offset = nodeAlign switch
+            var offset = bandAt + nodeAlign switch
             {
                 "t" or "l" => 0,
-                "b" or "r" => roomAcross - side,
-                _ => (roomAcross - side) / 2,
+                "b" or "r" => band - side,
+                _ => (band - side) / 2,
             };
 
             var drawn = Math.Max(0, along);
@@ -193,6 +205,30 @@ internal static class SmartArtArranging
 
             at += along + (gap * scale);
         }
+    }
+
+    /// <summary>
+    /// How far <paramref name="line"/>, a line not yet laid, runs down — or across, where <paramref name="down"/> says not — by what it holds, sized
+    /// by the constraints it gives them: their lengths together, gaps and steps back included, where it runs that way; the longest of them where it
+    /// runs the other. What a line holding it lays it as long as, where nothing constrains it to be longer.
+    /// </summary>
+    private static double Measured(SmartArtLaid line, bool down, SmartArtFit fit)
+    {
+        SmartArtConstraining.Apply(line, fit);
+        if (line.Children.Count == 0) return 0;
+
+        var type = down ? "h" : "w";
+        // Each as long as the line will lay it — grown to fit its text, held within its bounds — a length written below nought kept as the step back
+        // it is.
+        var extents = line.Children.Select(child => child.Value(type) is < 0 and var back ? back
+                                                    : down ? SmartArtConstraining.Wanted(child, line, fit).Height
+                                                    : SmartArtConstraining.Wanted(child, line, fit).Width).ToList();
+
+        var runsDown = line.Node.Algorithm.Parameter("linDir", "fromL") is "fromT" or "fromB";
+        if (runsDown != down) return extents.Max();
+
+        var spaced = line.Children.All(child => SmartArtPointTypes.IsItem(child.Node.Point.Type));
+        return extents.Sum() + ((spaced ? line.Value("sp") ?? 0 : 0) * (extents.Count - 1));
     }
 
     // ── snake ───────────────────────────────────────────────────────────────
