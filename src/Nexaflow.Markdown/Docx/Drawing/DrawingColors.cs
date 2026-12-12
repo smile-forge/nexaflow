@@ -193,6 +193,9 @@ internal static class DrawingColors
         return Named.TryGetValue(css, out var rgb) ? 0xFF000000 | rgb : null;
     }
 
+    /// <summary>A colour by the name CSS gives it — <c>red</c>, <c>mediumblue</c> — as VML writes one, or null.</summary>
+    public static uint? CssNamed(string name) => Named.TryGetValue(name.Trim().ToLowerInvariant(), out var rgb) ? 0xFF000000 | rgb : null;
+
     private static readonly Dictionary<string, uint> Named = Parse(
         "aliceblue F0F8FF antiquewhite FAEBD7 aqua 00FFFF aquamarine 7FFFD4 azure F0FFFF beige F5F5DC bisque FFE4C4 black 000000 " +
         "blanchedalmond FFEBCD blue 0000FF blueviolet 8A2BE2 brown A52A2A burlywood DEB887 cadetblue 5F9EA0 chartreuse 7FFF00 " +

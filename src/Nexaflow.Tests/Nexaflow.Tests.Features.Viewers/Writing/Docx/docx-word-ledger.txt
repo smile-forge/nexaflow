@@ -36,7 +36,6 @@ docspec_0622eb0306c1 words not yet looked at; holds chart
 docspec_0627e9c1e5b4 words not yet looked at
 docspec_069707e4af37 words not yet looked at
 docspec_075bce95a4e8 words not yet looked at
-docspec_085e8dbbb067 words not yet looked at; holds text-box, vml, vml-text
 docspec_088e2078aa18 words not yet looked at; holds chart
 docspec_08b61fb0c5d1 words not yet looked at; holds text-box, vml, vml-text
 docspec_08d025fc9978 words not yet looked at; holds text-box, vml, vml-text
@@ -60,7 +59,6 @@ docspec_11a4f79bf411 words not yet looked at
 docspec_11a6f28c17cf words not yet looked at; holds embedded-object
 docspec_12ec4f1914cb words not yet looked at
 docspec_13fd0f120e2c words not yet looked at
-docspec_14d3d88f1d71 words not yet looked at; holds text-box, vml, vml-text
 docspec_156b8a280ea6 words not yet looked at
 docspec_15d77d6eec68 words not yet looked at
 docspec_16e6e2a5dca7 words not yet looked at
@@ -71,7 +69,6 @@ docspec_181b561b0a6a words not yet looked at
 docspec_18524ec36567 words not yet looked at
 docspec_185f3a0eef16 words not yet looked at; holds chart
 docspec_188839764b68 words not yet looked at; holds embedded-object
-docspec_1977c7573da1 words not yet looked at; holds text-box, vml, vml-text
 docspec_198cd20047e2 words not yet looked at; holds vml
 docspec_1ad302efb7f7 words not yet looked at; holds chart, embedded-object, text-box, vml, vml-text
 docspec_1b429f6b6948 words not yet looked at
@@ -111,8 +108,6 @@ docspec_2dac2e5a6952 words not yet looked at
 docspec_2dfc35136f82 words not yet looked at
 docspec_2e14da528a8b words not yet looked at
 docspec_2e1d3055e0b6 words not yet looked at
-docspec_2f0e621e8908 words not yet looked at; holds text-box, vml, vml-text
-docspec_3142d5d32a0f words not yet looked at; holds embedded-object, text-box, vml, vml-text
 docspec_31b823c964f5 words not yet looked at
 docspec_31d3d030a989 words not yet looked at
 docspec_3201e7934a46 words not yet looked at
@@ -130,7 +125,6 @@ docspec_37af4bb83e2e words not yet looked at; holds embedded-object
 docspec_37fdc13f5a8d words not yet looked at
 docspec_383b904663dd words not yet looked at
 docspec_383e353f8554 words not yet looked at
-docspec_38c4ff8a4cfc words not yet looked at; holds text-box, vml, vml-text
 docspec_38fe28f6d458 words not yet looked at; holds vml
 docspec_3904b4a334fe words not yet looked at
 docspec_396f5587c99d words not yet looked at
@@ -164,7 +158,6 @@ docspec_45d84c0cbf2b words not yet looked at; holds embedded-object
 docspec_4700abea3e45 words not yet looked at; holds text-box, vml, vml-text
 docspec_47fcd954b83e words not yet looked at; holds text-box
 docspec_486c3092e1dd words not yet looked at
-docspec_4885bf762fd1 words not yet looked at; holds text-box, vml, vml-text
 docspec_488c442dafc6 words not yet looked at; holds chart
 docspec_48db95ea05d5 words not yet looked at
 docspec_494647341d78 words not yet looked at
@@ -208,7 +201,6 @@ docspec_5b9b26cabac8 words not yet looked at
 docspec_5c9b83396d6a words not yet looked at
 docspec_5cc5bfe276dd words not yet looked at
 docspec_5e25609a5a5d words not yet looked at; holds chart, smartart:hProcess3, text-box
-docspec_5f1104303799 words not yet looked at; holds text-box, vml, vml-text
 docspec_5f86010ae031 words not yet looked at
 docspec_60124a3f72f5 words not yet looked at; holds chart
 docspec_606e8fcdb50c words not yet looked at
@@ -229,17 +221,14 @@ docspec_69c485f8f3cd words not yet looked at
 docspec_6a40d585c07f words not yet looked at; holds embedded-object
 docspec_6b24b13d60b4 words not yet looked at
 docspec_6b28a6c418c9 words not yet looked at
-docspec_6b67bd4f244b words not yet looked at; holds text-box, vml, vml-text
 docspec_6b6ece9ced04 words not yet looked at; holds chart
 docspec_6c5940209c08 words not yet looked at; holds vml-text
 docspec_6d69fe2b8c1b words not yet looked at; holds vml
 docspec_6e71a4d554ea words not yet looked at; holds chart, smartart:cycle2
 docspec_6e8cb10bcee4 words not yet looked at
 docspec_6e93e16d16fb words not yet looked at; holds embedded-object
-docspec_6ef2b6e95c69 words not yet looked at; holds text-box, vml, vml-text
 docspec_6ef9b8c953d4 words not yet looked at
 docspec_6f94772eaf2c words not yet looked at
-docspec_70b5bc8711a9 words not yet looked at; holds text-box, vml, vml-text
 docspec_717b88c9dfc3 words not yet looked at
 docspec_71cc0a8468c2 words not yet looked at; holds text-box, vml, vml-text
 docspec_720c6341f757 words not yet looked at; holds chart
@@ -265,7 +254,6 @@ docspec_7a2c30633977 words not yet looked at; holds vml
 docspec_7a7b6f1b7da1 words not yet looked at
 docspec_7aed0f0cc199 words not yet looked at
 docspec_7b8ccfbe2003 words not yet looked at; holds chart
-docspec_7bcc23469b5f words not yet looked at; holds text-box, vml, vml-text
 docspec_7bd647b7dde2 words not yet looked at
 docspec_7bdf5d99badb words not yet looked at
 docspec_7c3f932d6456 words not yet looked at
@@ -278,7 +266,6 @@ docspec_7d84cb1ba83b words not yet looked at
 docspec_7db84f21ed07 words not yet looked at; holds vml
 docspec_7e277da186a9 words not yet looked at
 docspec_7ec36a70d03c words not yet looked at
-docspec_8065acde23fe words not yet looked at; holds text-box, vml, vml-text
 docspec_808653731a15 words not yet looked at
 docspec_817b02d41c5c words not yet looked at; holds chart
 docspec_829e249e6e45 words not yet looked at
@@ -298,7 +285,6 @@ docspec_87d425e7e54c words not yet looked at
 docspec_885976a366ca words not yet looked at
 docspec_88dbf98cd742 words not yet looked at
 docspec_8932303304c4 words not yet looked at
-docspec_89bcc587257c words not yet looked at; holds text-box, vml, vml-text
 docspec_8ad0ebeb8fdf words not yet looked at
 docspec_8b7f29e94ae8 words not yet looked at; holds text-box, vml, vml-text
 docspec_8bb04d23d5ef words not yet looked at; holds text-box
@@ -342,7 +328,6 @@ docspec_9a272a5d08dc words not yet looked at
 docspec_9a46296a7c55 words not yet looked at
 docspec_9a6df3f2da18 words not yet looked at
 docspec_9ab859804c92 words not yet looked at
-docspec_9aff4744c853 words not yet looked at; holds text-box, vml, vml-text
 docspec_9b0c6c2a8c2e words not yet looked at
 docspec_9b4ee4a8dad5 words not yet looked at; holds embedded-object
 docspec_9c00a0d4ed2e words not yet looked at
@@ -363,7 +348,6 @@ docspec_9fa3dedd1f1d words not yet looked at; holds chart
 docspec_9fbff52cb994 words not yet looked at
 docspec_a01874123a74 words not yet looked at; holds chart
 docspec_a14e916b9643 words not yet looked at; holds chart
-docspec_a196240da34d words not yet looked at; holds text-box, vml, vml-text
 docspec_a1aa85b7f81d words not yet looked at; holds text-box, vml, vml-text
 docspec_a1c56329edff words not yet looked at; holds embedded-object
 docspec_a203fca8a701 words not yet looked at; holds embedded-object
@@ -376,7 +360,6 @@ docspec_a3ccafe762e4 words not yet looked at
 docspec_a3d57d9d6387 words not yet looked at
 docspec_a43021ca3cdd words not yet looked at
 docspec_a4a783e2c23b words not yet looked at; holds chart
-docspec_a56465079e50 words not yet looked at; holds text-box, vml, vml-text
 docspec_a5a3668a69f1 words not yet looked at; holds text-box, vml, vml-text
 docspec_a747f1702b9b words not yet looked at
 docspec_a7f151063430 words not yet looked at
@@ -470,7 +453,6 @@ docspec_d4d1827009ff words not yet looked at; holds text-box, vml, vml-text
 docspec_d4d1fdbd3f1a words not yet looked at; holds text-box, vml, vml-text
 docspec_d4d2250ee798 words not yet looked at
 docspec_d5a2a4e1f6d0 words not yet looked at
-docspec_d771e0f04b95 words not yet looked at; holds text-box, vml, vml-text
 docspec_d7b2d75d5647 words not yet looked at; holds chart
 docspec_d8a9e288105b words not yet looked at
 docspec_d98bb652ff76 words not yet looked at
@@ -493,9 +475,7 @@ docspec_e2d15b1db0af words not yet looked at
 docspec_e30504ba2979 words not yet looked at; holds embedded-object
 docspec_e3559418167a words not yet looked at
 docspec_e3b6c8aed1ad words not yet looked at
-docspec_e3ec8e5f6ab8 words not yet looked at; holds text-box, vml, vml-text
 docspec_e408c2914365 words not yet looked at
-docspec_e4191f520eb2 words not yet looked at; holds text-box, vml, vml-text
 docspec_e4374f167496 words not yet looked at; holds vml
 docspec_e438722afa35 words not yet looked at
 docspec_e4b0b82a6e17 words not yet looked at
@@ -516,7 +496,6 @@ docspec_eb04d5c77e1b words not yet looked at
 docspec_eb48261474b6 words not yet looked at
 docspec_ec231ad7c5f0 words not yet looked at
 docspec_ec23349b3a78 words not yet looked at
-docspec_ed00ac0a4f34 words not yet looked at; holds text-box, vml, vml-text
 docspec_ed49009cf4cc words not yet looked at
 docspec_ee07437e238f words not yet looked at
 docspec_ee2e02df027c words not yet looked at; holds text-box, vml, vml-text
@@ -539,7 +518,6 @@ docspec_f9373ab9c763 words not yet looked at; holds embedded-object
 docspec_f9b9a8fc47c9 words not yet looked at; holds chart
 docspec_fa7c49808329 words not yet looked at
 docspec_fafb15ec78ab words not yet looked at
-docspec_faff3f3a3a7f words not yet looked at; holds text-box, vml, vml-text
 docspec_fbabd36e57b4 words not yet looked at
 docspec_fc119a639e39 words not yet looked at
 docspec_fd08b2ccd300 words not yet looked at
@@ -859,7 +837,6 @@ docxcorpus_b7d8dd32867a words not yet looked at; holds vml
 docxcorpus_b8eddffd0966 words not yet looked at
 docxcorpus_b91e0a432819 words not yet looked at
 docxcorpus_ba0851c16c58 words not yet looked at
-docxcorpus_ba84c8c0f07b words not yet looked at; holds text-box, vml, vml-text
 docxcorpus_bac34b049edb words not yet looked at
 docxcorpus_baee78864dc9 words not yet looked at
 docxcorpus_bb83c623285d words not yet looked at; holds vml
@@ -883,13 +860,11 @@ docxcorpus_c22761da82f8 words not yet looked at
 docxcorpus_c26694af6938 words not yet looked at; holds text-box, vml, vml-text
 docxcorpus_c455b2b5e505 words not yet looked at
 docxcorpus_c4aaea087904 words not yet looked at
-docxcorpus_c538f86cf150 words not yet looked at; holds text-box, vml, vml-text
 docxcorpus_c5fca2b9db9a words not yet looked at
 docxcorpus_c6ad619227f2 words not yet looked at; holds text-box, vml, vml-text
 docxcorpus_c74415d01c5d words not yet looked at
 docxcorpus_c78dff71711d words not yet looked at
 docxcorpus_c8140784bc03 words not yet looked at
-docxcorpus_c86455488ca3 words not yet looked at; holds embedded-object, text-box, vml, vml-text
 docxcorpus_c928c4fe5f00 words not yet looked at; holds text-box, vml, vml-text
 docxcorpus_c9408df8becf words not yet looked at; holds vml-text
 docxcorpus_c962100ee9a3 words not yet looked at; holds vml
@@ -914,7 +889,6 @@ docxcorpus_d1ae74c6a291 words not yet looked at; holds vml
 docxcorpus_d297a4e2bfde words not yet looked at
 docxcorpus_d2c891403dcd words not yet looked at
 docxcorpus_d3e014c0f028 words not yet looked at
-docxcorpus_d40aed482d03 words not yet looked at; holds text-box, vml, vml-text
 docxcorpus_d42c3da9b7d8 words not yet looked at
 docxcorpus_d68ad4115d39 words not yet looked at; holds vml-text
 docxcorpus_d7ea32974f5f words not yet looked at

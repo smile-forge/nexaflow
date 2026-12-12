@@ -87,12 +87,19 @@ internal static class DrawingPainter
     private static void Shape(LayoutBuilder into, DrawingShape shape, double width, double height, DrawingCanvas canvas, DrawingFill? group)
     {
         var medium = canvas.Medium;
-        var outlines = DrawingGeometry.Outlines(shape.Geometry.Definition, shape.Geometry.Adjusts, width, height, medium);
+        var (line, linePlaceholder) = Lined(shape, canvas);
+        var stroke = Stroke(line, canvas, linePlaceholder, out var lineInk, out var lineWidth);
+        var outlines = shape.Geometry.OutlinesAt(width, height, stroke is null ? 0 : lineWidth, medium);
+
+        // WordArt draws its text bent to what the geometry draws, in place of it: filled, lined and shadowed as the shape would be.
+        if (shape.TextPath is { } text)
+            outlines = DrawingTextWarp.Warped(medium, text, [.. outlines.Select(outline => outline.Shape)], width, height) is { } warped
+                ? [(warped, "norm", true)]
+                : [];
 
         var (fill, fillPlaceholder) = Filled(shape, canvas);
         if (fill is DrawingGroupFill) fill = group;
 
-        var (line, linePlaceholder) = Lined(shape, canvas);
         var effects = shape.Effects ?? Effected(shape, canvas, out _);
 
         var box = new LayoutRect(0, 0, width, height);
@@ -101,7 +108,6 @@ internal static class DrawingPainter
         if (effects?.Shadow is { Inner: false } shadow) Shadowed(into, outlines, shadow, canvas, ink is not null);
         if (effects?.Glow is { } glow) Glowed(into, outlines, glow, canvas);
 
-        var stroke = Stroke(line, canvas, linePlaceholder, out var lineInk, out var lineWidth);
         foreach (var (outline, mode, stroked) in outlines)
         {
             var shaded = mode switch
@@ -437,7 +443,8 @@ internal static class DrawingPainter
         var medium = canvas.Medium;
         var box = new LayoutRect(0, 0, width, height);
         var id = picture.Fill.Embed ?? picture.Fill.Link;
-        var outlines = DrawingGeometry.Outlines(picture.Geometry.Definition, picture.Geometry.Adjusts, width, height, medium);
+        var stroke = Stroke(picture.Line, canvas, null, out var lineInk, out var lineWidth);
+        var outlines = picture.Geometry.OutlinesAt(width, height, stroke is null ? 0 : lineWidth, medium);
 
         if (picture.Effects?.Shadow is { Inner: false } shadow) Shadowed(into, outlines, shadow, canvas, filled: true);
 
@@ -453,7 +460,6 @@ internal static class DrawingPainter
             into.Close();
         }
 
-        var stroke = Stroke(picture.Line, canvas, null, out var lineInk, out var lineWidth);
         if (stroke is not null && lineInk is not null)
             foreach (var (outline, _, stroked) in outlines)
                 if (stroked) Outlined(into, outline, picture.Line!, stroke, lineInk, lineWidth, medium);

@@ -159,6 +159,7 @@ internal static class DocxSpaces
     public const string Mc = "mc";
     public const string V = "v";
     public const string O = "o";
+    public const string W10 = "w10";
     public const string Xml = "xml";
     public const string Rels = "rels";
     public const string Types = "types";
@@ -194,6 +195,7 @@ internal static class DocxSpaces
         ["http://schemas.openxmlformats.org/markup-compatibility/2006"] = Mc,
         ["urn:schemas-microsoft-com:vml"] = V,
         ["urn:schemas-microsoft-com:office:office"] = O,
+        ["urn:schemas-microsoft-com:office:word"] = W10,
         ["http://www.w3.org/XML/1998/namespace"] = Xml,
         ["http://schemas.openxmlformats.org/package/2006/relationships"] = Rels,
         ["http://schemas.openxmlformats.org/package/2006/content-types"] = Types,

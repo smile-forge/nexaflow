@@ -10,8 +10,11 @@ namespace Nexaflow.Markdown.Docx.Drawing;
 /// </summary>
 internal abstract record DrawingObject(DrawingTransform? Transform, string? Name, string? Description);
 
-/// <summary>The geometry a shape is drawn in: a preset by its name, or one of its own — and the adjustments it writes.</summary>
-internal sealed record DrawingShapeGeometry(string? Preset, DrawingGeometryDefinition? Custom, IReadOnlyList<DrawingGuide> Adjusts)
+/// <summary>
+/// The geometry a shape is drawn in: a preset by its name, or one of its own — and the adjustments it writes; or, for a shape VML writes,
+/// VML's own (<paramref name="Vml"/>).
+/// </summary>
+internal sealed record DrawingShapeGeometry(string? Preset, DrawingGeometryDefinition? Custom, IReadOnlyList<DrawingGuide> Adjusts, VmlGeometry? Vml = null)
 {
     public static DrawingShapeGeometry Rectangle { get; } = new("rect", null, []);
 
@@ -27,23 +30,31 @@ internal sealed record DrawingShapeGeometry(string? Preset, DrawingGeometryDefin
         return Rectangle;
     }
 
-    /// <summary>What the geometry is defined as.</summary>
+    /// <summary>What the geometry is defined as, in DrawingML.</summary>
     public DrawingGeometryDefinition Definition =>
         Custom ?? (Preset is not null ? DrawingGeometry.Preset(Preset) : null) ?? DrawingGeometryDefinition.Rectangle;
 
-    public bool Equals(DrawingShapeGeometry? other) =>
-        other is not null && Preset == other.Preset && Equals(Custom, other.Custom) && Adjusts.SequenceEqual(other.Adjusts);
+    /// <summary>
+    /// The outlines the geometry draws <paramref name="width"/> by <paramref name="height"/> from the origin in <paramref name="medium"/>,
+    /// each with how it is filled and whether it is stroked — the shape's line <paramref name="lineWidth"/> wide, what a VML formula may read.
+    /// </summary>
+    public IReadOnlyList<(Layout.LayoutShape Shape, string Fill, bool Stroke)> OutlinesAt(double width, double height, double lineWidth, Layout.ILayoutMedium medium) =>
+        Vml is { } vml ? vml.Outlines(width, height, lineWidth, medium) : DrawingGeometry.Outlines(Definition, Adjusts, width, height, medium);
 
-    public override int GetHashCode() => HashCode.Combine(Preset, Adjusts.Count);
+    public bool Equals(DrawingShapeGeometry? other) =>
+        other is not null && Preset == other.Preset && Equals(Custom, other.Custom) && Adjusts.SequenceEqual(other.Adjusts) && Equals(Vml, other.Vml);
+
+    public override int GetHashCode() => HashCode.Combine(Preset, Adjusts.Count, Vml);
 }
 
 /// <summary>
-/// A shape (<c>wps:wsp</c>, <c>dsp:sp</c>): its geometry, fill, line and effects as written and as its style gives them, and the text it
-/// holds — a story of paragraphs (<c>w:txbxContent</c>), or DrawingML's own text (<c>a:txBody</c>) — set as its body says.
+/// A shape (<c>wps:wsp</c>, <c>dsp:sp</c>, or one VML writes): its geometry, fill, line and effects as written and as its style gives them,
+/// and the text it holds — a story of paragraphs (<c>w:txbxContent</c>), DrawingML's own text (<c>a:txBody</c>), or WordArt's
+/// (<paramref name="TextPath"/>), drawn bent to its geometry in place of it — set as its body says.
 /// </summary>
 internal sealed record DrawingShape(DrawingTransform? Transform, string? Name, string? Description, DrawingShapeGeometry Geometry, DrawingFill? Fill,
                                     DrawingLine? Line, DrawingEffects? Effects, DrawingStyleRefs? Style, DrawingTextBody Body, ContentNode? Story,
-                                    DocxElement? Text)
+                                    DocxElement? Text, VmlTextPath? TextPath = null)
     : DrawingObject(Transform, Name, Description)
 {
     /// <summary>
@@ -53,7 +64,7 @@ internal sealed record DrawingShape(DrawingTransform? Transform, string? Name, s
     public bool Equals(DrawingShape? other) =>
         other is not null && Equals(Transform, other.Transform) && Name == other.Name && Description == other.Description && Equals(Geometry, other.Geometry)
         && Equals(Fill, other.Fill) && Equals(Line, other.Line) && Equals(Effects, other.Effects) && Equals(Style, other.Style) && Equals(Body, other.Body)
-        && (Story is null) == (other.Story is null) && (Text is null) == (other.Text is null);
+        && (Story is null) == (other.Story is null) && (Text is null) == (other.Text is null) && Equals(TextPath, other.TextPath);
 
     public override int GetHashCode() => HashCode.Combine(Transform, Geometry, Fill, Line);
 }
@@ -107,8 +118,8 @@ internal sealed record DrawingPlacement(bool Inline, double Width, double Height
 }
 
 /// <summary>
-/// A drawing (<c>w:drawing</c>) as worked out: how it stands among the text, what it draws, and the pictures its parts name, each found
-/// where the document keeps it (<see cref="DocxDrawings"/>).
+/// A drawing (<c>w:drawing</c>, or one VML writes: <c>w:pict</c>, <c>w:object</c>) as worked out: how it stands among the text, what it
+/// draws, and the pictures its parts name, each found where the document keeps it (<see cref="DocxDrawings"/>).
 /// </summary>
 internal sealed class DocxDrawing : DocxElement, IDocxWorkedOut
 {
@@ -138,8 +149,8 @@ internal sealed class DocxDrawing : DocxElement, IDocxWorkedOut
 }
 
 /// <summary>
-/// What each drawing of a document draws, and how it stands among the text (<see cref="DocxDrawing"/>): read from its DrawingML, its
-/// pictures found where the document keeps them — <paramref name="pictures"/> answers a picture's name relative to the folder the package
+/// What each drawing of a document draws, and how it stands among the text (<see cref="DocxDrawing"/>): read from its DrawingML, or from
+/// its VML into what DrawingML draws (<see cref="VmlReader"/>), its pictures found where the document keeps them — <paramref name="pictures"/> answers a picture's name relative to the folder the package
 /// was unpacked in, <c>word/media/image1.png</c>.
 /// </summary>
 internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, StageMemory? memory = null) : IAstStage
@@ -152,6 +163,7 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
 
         var parts = document.Children;
         ContentNode[]? made = null;
+        (_document, _shapeTypes) = (document, null);
 
         for (var at = 0; at < parts.Count; at++)
         {
@@ -161,9 +173,13 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
             var part = parts[at];
             var unfound = _unfound;
             var read = DocxKeeping.Part(memory, typeof(DocxDrawings), part, (relationships, pictures),
-                () => AstRewrite.Each(part, node => node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing and not DocxDrawing
-                    ? Drawn(drawing, relationships)
-                    : node,
+                () => AstRewrite.Each(part, node => node switch
+                    {
+                        DocxDrawing => node,
+                        DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing => Drawn(drawing, relationships),
+                        DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "pict" or "object" } vml => VmlDrawn(vml, relationships),
+                        _ => node,
+                    },
                     block => this.Recalled(block, relationships),
                     (block, made) => this.Kept(block, made, relationships)),
                 keeps: () => _unfound == unfound);
@@ -224,6 +240,75 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
 
         return new DocxDrawing(drawing, placement with { Hidden = properties?.Attribute("hidden") is "1" or "true" }, graphic, found);
     }
+
+    /// <summary>A drawing VML writes (<c>w:pict</c>, <c>w:object</c>), read into what DrawingML draws (<see cref="VmlReader"/>).</summary>
+    private DocxDrawing VmlDrawn(DocxElement holder, DocxRelationships relationships)
+    {
+        var found = new Dictionary<string, LayoutPicture>(StringComparer.Ordinal);
+        var (placement, graphic) = new VmlReader(id => ShapeType(holder, id), id => Find(id, relationships, found)).Read(holder);
+        return new DocxDrawing(holder, placement, graphic, found);
+    }
+
+    /// <summary>The document the drawings being worked out are in.</summary>
+    private DocxDocument? _document;
+
+    /// <summary>The shape types the document writes, by id — gathered the first time a shape names one its own drawing does not write.</summary>
+    private Dictionary<string, DocxElement>? _shapeTypes;
+
+    /// <summary>
+    /// The shape type (<c>v:shapetype</c>) <paramref name="id"/> names: written in <paramref name="holder"/>, or anywhere in the document — Word
+    /// writes each once, where it is first used, and every shape after names it from there, from whichever part. What each part writes is kept
+    /// for the part, so a part read as it was is not searched again.
+    /// </summary>
+    private DocxElement? ShapeType(DocxElement holder, string id)
+    {
+        foreach (var written in holder.Elements(DocxSpaces.V, "shapetype"))
+            if (written.Attribute("id") == id) return written;
+
+        if (_shapeTypes is null && _document is not null)
+        {
+            _shapeTypes = new Dictionary<string, DocxElement>(StringComparer.Ordinal);
+            foreach (var part in _document.Children)
+            {
+                if (memory?.Recalled<ShapeTypesWritten>(typeof(VmlReader), part) is not { } written)
+                {
+                    written = new ShapeTypesWritten(ShapeTypesIn(part));
+                    memory?.Keep(typeof(VmlReader), part, written);
+                }
+
+                foreach (var type in written.Types)
+                    if (type.Attribute("id") is { } named) _shapeTypes.TryAdd(named, type);
+            }
+        }
+
+        return _shapeTypes?.GetValueOrDefault(id);
+    }
+
+    /// <summary>Every shape type <paramref name="part"/> writes — those in a branch of a choice passed over among them, for a shape outside it may name one.</summary>
+    private static List<DocxElement> ShapeTypesIn(ContentNode part)
+    {
+        var found = new List<DocxElement>();
+        var pending = new Stack<ContentNode>();
+        pending.Push(part);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node is DocxElement { Space: DocxSpaces.V, Local: "shapetype" } type)
+            {
+                found.Add(type);
+                continue;
+            }
+
+            if (node.IsLeaf) continue;
+
+            for (var at = node.Children.Count - 1; at >= 0; at--) pending.Push(node.Children[at]);
+        }
+
+        return found;
+    }
+
+    /// <summary>The shape types a part writes.</summary>
+    private sealed record ShapeTypesWritten(IReadOnlyList<DocxElement> Types);
 
     private static DrawingPlacement Placement(DocxElement? holder)
     {
