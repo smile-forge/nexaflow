@@ -33,6 +33,12 @@ internal readonly record struct OdtPiece(OdtPieceKind Kind, int Start, int End, 
 }
 
 /// <summary>
+/// Where an edit writes: <see cref="At"/> — and where that is the one place of a paragraph written shut, <c>&lt;text:p …/&gt;</c>, the
+/// paragraph, which what is written there opens.
+/// </summary>
+internal readonly record struct OdtPlace(int At, ContentPart? Opens);
+
+/// <summary>
 /// An OpenDocument as the pieces an edit takes: what its paragraphs draw, and where each paragraph ends — every tag, every attribute, every
 /// style left exactly as it was written, which is what keeps the XML well-formed and its look where it was.
 /// </summary>
@@ -83,7 +89,7 @@ internal static class OdtDrawn
 
     /// <summary>
     /// The elements whose inside holds <paramref name="offset"/>, outermost first — between the end of each one's opening tag and the start
-    /// of its closing tag.
+    /// of its closing tag; for a paragraph written shut, where its tag shuts.
     /// </summary>
     public static List<ContentPart> Path(ContentPart root, int offset)
     {
@@ -98,10 +104,20 @@ internal static class OdtDrawn
                 if (child.Derived || child.Node is not OdtElementNode) continue;
 
                 var (open, close) = Tags(child);
+
+                // A paragraph written shut holds one place, where its tag shuts; anything else written shut holds none.
+                if (close is null && open is not null && Closer(open) is { } closer)
+                {
+                    if (offset != closer.Start || !IsParagraph(child)) continue;
+
+                    inner = child;
+                    break;
+                }
+
                 var from = open?.End ?? child.Start;
                 var to = close?.Start ?? child.End;
 
-                if (from <= offset && offset <= to && !(open is not null && close is null && Empty(open)))
+                if (from <= offset && offset <= to)
                 {
                     inner = child;
                     break;
@@ -132,7 +148,78 @@ internal static class OdtDrawn
         return (open, close);
     }
 
-    private static bool Empty(ContentPart open) => open.Children.LastOrDefault(child => !child.Derived)?.Text == "/>";
+    /// <summary>The <c>/&gt;</c> <paramref name="element"/> is written shut with — <c>&lt;text:p …/&gt;</c> — or null where it closes with a tag of its own.</summary>
+    public static ContentPart? Shut(ContentPart element)
+    {
+        var (open, close) = Tags(element);
+        return close is null && open is not null ? Closer(open) : null;
+    }
+
+    /// <summary>The tag closing <paramref name="element"/>: its own, or for one written shut, the closing tag its name would have.</summary>
+    public static string Closing(ContentPart element) => Tags(element).Close?.Print() ?? $"</{Named(element)}>";
+
+    /// <summary>The tag opening <paramref name="element"/> as written — one written shut as the opening tag it would have, so something may follow it.</summary>
+    public static string Opening(ContentPart element)
+    {
+        if (Tags(element).Open is not { } open) return $"<{Named(element)}>";
+
+        var printed = open.Print();
+        return Closer(open) is not null && printed.EndsWith("/>", StringComparison.Ordinal) ? printed[..^2] + ">" : printed;
+    }
+
+    /// <summary><paramref name="element"/>'s name as its tag writes it.</summary>
+    private static string Named(ContentPart element) =>
+        Tags(element).Open?.Children.FirstOrDefault(child => child.Kind == OdtKinds.Name)?.Text ?? "text:p";
+
+    /// <summary>
+    /// Where an edit at <paramref name="at"/> writes — or null where nothing may be written there. A reader's words go in a paragraph, among its
+    /// own words or those of what holds words in it: a span, a link, a stretch of metadata, a ruby's base. At the edge of anything else a paragraph
+    /// holds — a field, whose words its application writes again; a note, a frame or a shape, whose words are paragraphs of their own — the place
+    /// is taken out past that edge, as a word processor writes beside a field rather than in it; anywhere further in, nothing is written.
+    /// </summary>
+    public static OdtPlace? Writing(ContentPart root, int at)
+    {
+        while (true)
+        {
+            var path = Path(root, at);
+            var paragraph = path.FindLastIndex(IsParagraph);
+            if (paragraph < 0) return null;
+
+            var foreign = path.FindIndex(paragraph + 1, part => !HoldsLetters(part));
+            if (foreign < 0) return new OdtPlace(at, Shut(path[paragraph]) is null ? null : path[paragraph]);
+
+            // Out past the edge it stands at — each step out leaves one element, so this ends.
+            var holder = path[foreign];
+            if (!Says(holder, holder.Start, at)) at = holder.Start;
+            else if (!Says(holder, at, holder.End)) at = holder.End;
+            else return null;
+        }
+    }
+
+    /// <summary>Whether a reader's words may be written in <paramref name="element"/>: a paragraph, or what holds words in one as its own.</summary>
+    private static bool HoldsLetters(ContentPart element) =>
+        element.Node is OdtElementNode node
+        && (node.Is(Text.P) || node.Is(Text.H) || node.Is(Text.Span) || node.Is(Text.A) || node.Is(Text.Meta) || node.Is(Text.RubyBase));
+
+    /// <summary>Whether anything <paramref name="holder"/> holds is drawn between <paramref name="from"/> and <paramref name="to"/>.</summary>
+    private static bool Says(ContentPart holder, int from, int to)
+    {
+        foreach (var part in holder.Children)
+        {
+            if (part.Derived || part.Kind == OdtKinds.Tag || part.End <= from || part.Start >= to) continue;
+
+            if (part.Kind is OdtKinds.Words or OdtKinds.Reference || (part.Kind == OdtKinds.Gap && part.Role != Roles.Silent) || (part.Kind == OdtKinds.Text && !Blank(part)))
+                return true;
+
+            if (part.Node is OdtElementNode element && (element.Is(Text.S) || element.Is(Text.Tab) || element.Is(Text.LineBreak) || Says(part, from, to)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The <c>/&gt;</c> an opening tag is shut with, where it is written shut — or null.</summary>
+    private static ContentPart? Closer(ContentPart open) => open.Children.LastOrDefault(child => !child.Derived) is { Text: "/>" } closer ? closer : null;
 
     // ── Every piece ─────────────────────────────────────────────────────────
 
@@ -216,13 +303,13 @@ internal static class OdtDrawn
     /// </summary>
     private static OdtPiece Between(ContentPart ending, ContentPart beginning)
     {
-        var (_, close) = Tags(ending);
-        var (open, _) = Tags(beginning);
+        var ends = Inner(ending);
+        var begins = Inner(beginning);
 
-        var start = close?.Start ?? ending.End;
-        var end = open?.End ?? beginning.Start;
+        var start = ends?.To ?? Tags(ending).Close?.Start ?? ending.End;
+        var end = begins?.From ?? Tags(beginning).Open?.End ?? beginning.Start;
 
-        if (close is null || open is null || end < start) return new OdtPiece(OdtPieceKind.Stop, start, Math.Max(start, end), ending, "\n");
+        if (ends is null || begins is null || end < start) return new OdtPiece(OdtPieceKind.Stop, start, Math.Max(start, end), ending, "\n");
 
         // Up from each to the holder they share, the holders either side must be alike, and nothing but tags and white space between them.
         var up = Upwards(ending);
@@ -240,6 +327,15 @@ internal static class OdtDrawn
 
         var kind = alike && Joinable(left) ? OdtPieceKind.Mark : OdtPieceKind.Stop;
         return new OdtPiece(kind, start, end, ending, "\n") { Joins = (ending, beginning) };
+    }
+
+    /// <summary>Where a paragraph's words are written: between its tags, or for one written shut, the one place where its tag shuts — null where it has neither.</summary>
+    private static (int From, int To)? Inner(ContentPart paragraph)
+    {
+        if (Shut(paragraph) is { } closer) return (closer.Start, closer.Start);
+
+        var (open, close) = Tags(paragraph);
+        return open is not null && close is not null ? (open.End, close.Start) : null;
     }
 
     /// <summary><paramref name="part"/> and every element above it, nearest first.</summary>

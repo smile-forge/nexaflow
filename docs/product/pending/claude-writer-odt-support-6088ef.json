@@ -171,6 +171,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtEditsTests.cs",
             "class": "OdtEditsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtCaretPlacesTests.cs",
+            "class": "OdtCaretPlacesTests"
           }
         ]
       }

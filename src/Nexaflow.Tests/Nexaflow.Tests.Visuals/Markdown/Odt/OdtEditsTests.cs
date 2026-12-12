@@ -134,6 +134,110 @@ public class OdtEditsTests
     }
 
     [TestMethod]
+    public void TypingOverWordsPickedOutInACellHoldingANumber_WritesInTheCell_GivingTheNumberUp()
+    {
+        var source = Document.Replace("<table:table-cell office:value-type=\"string\"><text:p text:style-name=\"Standard\">120</text:p>",
+            "<table:table-cell office:value-type=\"float\" office:value=\"120\"><text:p text:style-name=\"Standard\">120</text:p>", StringComparison.Ordinal);
+        var caret = source.IndexOf(">120<", StringComparison.Ordinal) + 1;
+
+        var edited = Edited(source, caret, EditKind.Typing, "about", to: caret + 3);
+
+        StringAssert.Contains(edited, "<table:table-cell><text:p text:style-name=\"Standard\">about</text:p>");
+        Wellformed(edited);
+    }
+
+    [TestMethod]
+    public void TypingInAnEmptyParagraphWrittenShut_OpensItToHoldWhatWasTyped_TheCaretAfterIt()
+    {
+        var (source, shut) = WithAnEmptyParagraphShut();
+
+        var made = EditedState(source, shut, EditKind.Typing, "Zq");
+        var edited = made.Document.ToString();
+
+        StringAssert.Contains(edited, "<text:p text:style-name=\"Text_20_body\">Zq</text:p><text:p text:style-name=\"P2\">");
+        Assert.AreEqual(edited.IndexOf(">Zq</text:p>", StringComparison.Ordinal) + 3, made.Caret, "after what was typed, inside the paragraph");
+        Wellformed(edited);
+    }
+
+    [TestMethod]
+    public void Enter_InAnEmptyParagraphWrittenShut_LeavesTwoEmptyParagraphs()
+    {
+        var (source, shut) = WithAnEmptyParagraphShut();
+
+        var edited = Edited(source, shut, EditKind.Settling, "\n");
+
+        StringAssert.Contains(edited, "<text:p text:style-name=\"Text_20_body\"></text:p><text:p text:style-name=\"Text_20_body\"></text:p><text:p text:style-name=\"P2\">");
+        Wellformed(edited);
+    }
+
+    [TestMethod]
+    public void Backspace_InAnEmptyParagraphWrittenShut_TakesIt_TheCaretAtTheEndOfTheOneBefore()
+    {
+        var (source, shut) = WithAnEmptyParagraphShut();
+
+        var made = EditedState(source, shut, EditKind.Erasing);
+
+        Assert.AreEqual(Document, made.Document.ToString());
+        Assert.AreEqual(Document.IndexOf("</text:p><text:p text:style-name=\"P2\">", StringComparison.Ordinal), made.Caret);
+    }
+
+    [TestMethod]
+    public void Delete_InAnEmptyParagraphWrittenShut_AndBackspaceAfterIt_JoinTheNextIntoIt()
+    {
+        var (source, shut) = WithAnEmptyParagraphShut();
+        const string joined = "<text:p text:style-name=\"Text_20_body\">On a page of its own.</text:p>";
+
+        foreach (var (caret, kind) in new[] { (shut, EditKind.Deleting), (source.IndexOf("On a page", StringComparison.Ordinal), EditKind.Erasing) })
+        {
+            var made = EditedState(source, caret, kind);
+            var edited = made.Document.ToString();
+
+            StringAssert.Contains(edited, joined, $"{kind} joins the two as the empty one");
+            Assert.AreEqual(edited.IndexOf("On a page", StringComparison.Ordinal), made.Caret, $"{kind} leaves the caret where they meet");
+            Wellformed(edited);
+        }
+    }
+
+    [TestMethod]
+    public void Typing_AtTheEdgeOfANote_IsWrittenBesideIt_NotInIt()
+    {
+        var caret = At("text:note-class=\"footnote\">") + "text:note-class=\"footnote\">".Length;
+
+        var edited = Edited(Document, caret, EditKind.Typing, "Zq");
+
+        StringAssert.Contains(edited, ".Zq<text:note text:id=\"ftn1\"");
+        Wellformed(edited);
+    }
+
+    [TestMethod]
+    public void Typing_AtTheStartOfAField_IsWrittenBeforeIt_WhoseWordsItsApplicationWritesAgain()
+    {
+        var source = Document.Replace("<text:p text:style-name=\"P2\">On a page",
+            "<text:p text:style-name=\"P2\"><text:page-number text:select-page=\"current\">3</text:page-number> On a page", StringComparison.Ordinal);
+    // The one in the body: the page's header holds a page number written alike.
+        var caret = source.IndexOf("\"P2\"><text:page-number text:select-page=\"current\">", StringComparison.Ordinal) + "\"P2\"><text:page-number text:select-page=\"current\">".Length;
+
+        var edited = Edited(source, caret, EditKind.Typing, "Zq");
+
+        StringAssert.Contains(edited, "<text:p text:style-name=\"P2\">Zq<text:page-number");
+        Wellformed(edited);
+    }
+
+    [TestMethod]
+    public void Typing_InAFramesBoxPastItsParagraphs_IsWrittenAfterTheFrame_NeverLooseInTheBox()
+    {
+        var source = Document.Replace("xmlns:xlink=", "xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:xlink=", StringComparison.Ordinal)
+            .Replace("On a page of its own.",
+                     "On a page<draw:frame draw:name=\"F1\" text:anchor-type=\"as-char\"><draw:text-box><text:p>In</text:p></draw:text-box></draw:frame> of its own.", StringComparison.Ordinal);
+        var caret = source.IndexOf("<text:p>In</text:p>", StringComparison.Ordinal) + "<text:p>In</text:p>".Length;
+
+        var edited = Edited(source, caret, EditKind.Typing, "Zq");
+
+        StringAssert.Contains(edited, "</draw:frame>Zq of its own.");
+        Wellformed(edited);
+    }
+
+    [TestMethod]
     public void Delete_TakesTheCharacterAfterTheCaret_AndAWholeReferenceAsOne()
     {
         StringAssert.Contains(Edited(Document, At("importer"), EditKind.Deleting), ">mporter<");
@@ -219,6 +323,19 @@ public class OdtEditsTests
         if (to is { } end) state = state.Select(Math.Min(caret, end), Math.Abs(end - caret));
 
         return state.Made(Answered(source, caret, kind, text, to)).Document.ToString();
+    }
+
+    /// <summary><paramref name="source"/> with the key pressed at <paramref name="caret"/> — what it leaves, and where the caret stands.</summary>
+    private static EditState EditedState(string source, int caret, EditKind kind, string text = "") =>
+        new EditState(source, caret).Made(Answered(source, caret, kind, text));
+
+    /// <summary>The sample with an empty paragraph written shut before its last, and the one place that paragraph holds: where its tag shuts.</summary>
+    private static (string Source, int Shut) WithAnEmptyParagraphShut()
+    {
+        const string empty = "<text:p text:style-name=\"Text_20_body\"/>";
+        var source = Document.Replace("<text:p text:style-name=\"P2\">", empty + "<text:p text:style-name=\"P2\">", StringComparison.Ordinal);
+
+        return (source, source.IndexOf(empty, StringComparison.Ordinal) + empty.Length - 2);
     }
 
     /// <summary>That <paramref name="source"/> reads as XML with nothing wrong in it, and as an XML reader reads it.</summary>

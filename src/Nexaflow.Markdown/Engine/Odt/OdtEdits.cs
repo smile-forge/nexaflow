@@ -75,16 +75,13 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
 
         var to = move.To;
         if (move.Carried.Any(range => range.Start < to && to < range.End)) return ContentChange.Stay(state);
-        if (OdtDrawn.Paragraph(move.Root, to) is null) return ContentChange.Stay(state);
+        if (OdtDrawn.Writing(move.Root, to) is not { } place) return ContentChange.Stay(state);
 
         if (Cleared(move.Root, move.Carried, out var words) is not { } taken || words.Length == 0) return ContentChange.Stay(state);
+        if (OdtSpelling.Spelled(move.Root, place.At, words) is not { } spelled || Placed(place, spelled, taken) is not { } placed) return ContentChange.Stay(state);
 
-        var spelled = OdtSpelling.Spelled(move.Root, to, words);
-        if (spelled is null) return ContentChange.Stay(state);
-
-        taken.Add(new ContentWrite(to, 0, spelled));
-        var change = new ContentChange(Ordered(Worded(move.Root, taken)), 0);
-        var end = change.Carried(to, leansAfter: true);
+        var change = new ContentChange(Ordered(Worded(move.Root, placed.Writes)), 0);
+        var end = placed.Caret(change);
 
         return change with { Caret = end, PicksOut = [new EditRange(end - spelled.Length, spelled.Length)] };
     }
@@ -100,31 +97,79 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         if (words.Length == 0) return ContentChange.Stay(state);
 
         var taken = new List<ContentWrite>();
-        int at;
+        var at = Math.Clamp(state.Caret, 0, state.Document.Length);
 
         if (state.HasSelection)
         {
             if (Cleared(root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
 
             taken = cleared;
-            at = taken.Count > 0 ? taken[0].Start : state.Selection.Min(range => range.Start);
-        }
-        else
-        {
-            at = Math.Clamp(state.Caret, 0, state.Document.Length);
+            at = FirstTaken(taken, state.Selection.Min(range => range.Start));
         }
 
-        if (OdtSpelling.Spelled(root, at, words) is not { } spelled) return ContentChange.Stay(state);
+        if (OdtDrawn.Writing(root, at) is not { } place || OdtSpelling.Spelled(root, place.At, words) is not { } spelled) return ContentChange.Stay(state);
 
         // Written before whatever is taken from where it goes, so it lands where the first of that stood.
-        var writes = new List<ContentWrite> { new(at, 0, spelled) };
-        writes.AddRange(taken);
+        if (Placed(place, spelled, taken) is not { } placed) return ContentChange.Stay(state);
 
         // A space written as text:s only because nothing followed it yet is written as itself once words follow it.
-        if (taken.Count == 0 && Plainer(root, at, words) is { } plain) writes.Add(plain);
+        if (taken.Count == 0 && place.Opens is null && Plainer(root, place.At, words) is { } plain) placed.Writes.Add(plain);
 
-        var change = new ContentChange(Ordered(Worded(root, writes)), 0);
-        return change with { Caret = change.Carried(at, leansAfter: true) };
+        var change = new ContentChange(Ordered(Worded(root, placed.Writes)), 0);
+        return change with { Caret = placed.Caret(change) };
+    }
+
+    /// <summary>
+    /// Where the first of <paramref name="taken"/> from <paramref name="from"/> on stands — where what replaces a selection goes — passing by what
+    /// is taken before it only because of it, as a cell's value; <paramref name="from"/> itself where nothing is.
+    /// </summary>
+    private static int FirstTaken(List<ContentWrite> taken, int from)
+    {
+        var first = int.MaxValue;
+        foreach (var write in taken)
+            if (write.Start >= from && write.Start < first) first = write.Start;
+
+        return first == int.MaxValue ? from : first;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> written at <paramref name="place"/> beside <paramref name="taken"/>, as the writes that do it and where the caret
+    /// stands after it: in the paragraph one of <paramref name="taken"/> opens there, where one does; in a paragraph written shut at the place,
+    /// opened to hold it; else simply there. Null where what is taken writes over the tag such a paragraph is shut with.
+    /// </summary>
+    private static OdtPlacing? Placed(OdtPlace place, string text, List<ContentWrite> taken)
+    {
+        var writes = new List<ContentWrite>(taken.Count + 2);
+
+        // A join opened a paragraph written shut where the text goes: the text follows what opened it.
+        var opening = taken.FindIndex(write => write.Start == place.At && write.Text.Length > 0);
+        if (opening >= 0)
+        {
+            var opened = taken[opening].Text;
+            writes.AddRange(taken);
+            writes[opening] = taken[opening] with { Text = opened + text };
+            return new OdtPlacing(writes, place.At, opened.Length + text.Length);
+        }
+
+        if (place.Opens is { } shut)
+        {
+            var closer = OdtDrawn.Shut(shut)!;
+            if (taken.Exists(write => write.Start < closer.End && closer.Start < write.End)) return null;
+
+            writes.Add(new ContentWrite(closer.Start, closer.Length, ">" + text + OdtDrawn.Closing(shut)));
+            writes.AddRange(taken);
+            return new OdtPlacing(writes, place.At, 1 + text.Length);
+        }
+
+        writes.Add(new ContentWrite(place.At, 0, text));
+        writes.AddRange(taken);
+        return new OdtPlacing(writes, place.At, text.Length);
+    }
+
+    /// <summary>Writes that put text somewhere, and where the caret stands after it: <see cref="Past"/> characters on from where <see cref="Anchor"/> is carried.</summary>
+    private readonly record struct OdtPlacing(List<ContentWrite> Writes, int Anchor, int Past)
+    {
+        public int Caret(ContentChange change) => change.Carried(this.Anchor) + this.Past;
     }
 
     /// <summary>
@@ -226,17 +271,17 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
             if (Cleared(edit.Root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
 
             taken = cleared;
-            at = taken.Count > 0 ? taken[0].Start : state.Selection.Min(range => range.Start);
+            at = FirstTaken(taken, state.Selection.Min(range => range.Start));
         }
 
-        if (OdtFragment.Of(edit.Root, at, shown) is not { } fragment) return Written(state, edit.Root, edit.Text);
+        if (OdtDrawn.Writing(edit.Root, at) is not { } place) return ContentChange.Stay(state);
+        if (OdtFragment.Of(edit.Root, place.At, shown) is not { } fragment) return Written(state, edit.Root, edit.Text);
+        if (Placed(place, fragment.Words, taken) is not { } placed) return ContentChange.Stay(state);
 
-        var writes = new List<ContentWrite> { new(at, 0, fragment.Words) };
-        writes.AddRange(taken);
-        writes.AddRange(fragment.Styles);
+        placed.Writes.AddRange(fragment.Styles);
 
-        var change = new ContentChange(Ordered(Worded(edit.Root, writes)), 0);
-        return change with { Caret = change.Carried(at, leansAfter: true) };
+        var change = new ContentChange(Ordered(Worded(edit.Root, placed.Writes)), 0);
+        return change with { Caret = placed.Caret(change) };
     }
 
     // ── Taking back ─────────────────────────────────────────────────────────
@@ -253,7 +298,11 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         if (state.HasSelection)
         {
             var from = state.Selection.Min(range => range.Start);
-            return Cleared(root, state.Selection, out _) is { } cleared ? Done(new ContentChange(cleared, 0), from) : ContentChange.Stay(state);
+            if (Cleared(root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
+
+            // Where clearing opens a paragraph written shut at the selection's start, the caret stands in it, past what opens it.
+            var change = new ContentChange(cleared, 0);
+            return change with { Caret = change.Carried(from) + cleared.Find(write => write.Start == from && write.Text.Length > 0).Text.Length };
         }
 
         var caret = Math.Clamp(state.Caret, 0, state.Document.Length);
@@ -261,13 +310,17 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
 
         if (piece is not { } beside || beside.Kind == OdtPieceKind.Stop) return ContentChange.Stay(state);
 
-        List<ContentWrite> writes;
-
         if (beside.Kind == OdtPieceKind.Mark)
         {
-            writes = Joined(beside, closing: null);
+            var joined = new ContentChange(Ordered(Worded(root, Joined(beside, closing: null))), 0);
+
+            // Carried from the far side of the join, which lands where the two paragraphs now meet — past the tag one written shut opens with.
+            return joined with { Caret = joined.Carried(beside.End, leansAfter: true) };
         }
-        else if (beside.Kind == OdtPieceKind.Letters)
+
+        List<ContentWrite> writes;
+
+        if (beside.Kind == OdtPieceKind.Letters)
         {
             var at = forward ? Math.Max(caret, beside.Start) : Math.Min(caret, beside.End) - 1;
             var length = 1;
@@ -296,20 +349,24 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
     private static ContentChange Done(ContentChange change, int caret) => change with { Caret = change.Carried(caret) };
 
     /// <summary>
-    /// The writes joining the paragraphs either side of an end: what stands between them taken, so the first's tags hold both — and, where the
-    /// second closes as another kind of paragraph, its closing tag written as the first's.
+    /// The writes joining the two paragraphs <paramref name="mark"/> stands between, the joined one closing as <paramref name="closing"/> says,
+    /// else as the ending one does. A paragraph written shut is joined as the empty paragraph it is: one ending opens where its tag shuts —
+    /// unless the join before this one took it whole (<paramref name="continued"/>), when the paragraphs meet past it; one beginning goes whole,
+    /// the joined paragraph closing where it stood.
     /// </summary>
-    private static List<ContentWrite> Joined(OdtPiece mark, string? closing)
+    private static List<ContentWrite> Joined(OdtPiece mark, string? closing, bool continued = false)
     {
         var (ending, beginning) = mark.Joins!.Value;
-        var writes = new List<ContentWrite> { new(mark.Start, mark.End - mark.Start, string.Empty) };
+        var kept = closing ?? OdtDrawn.Closing(ending);
 
-        var endingClose = OdtDrawn.Tags(ending).Close;
-        var beginningClose = OdtDrawn.Tags(beginning).Close;
+        var shut = OdtDrawn.Shut(ending);
+        var from = shut is null ? mark.Start : continued ? ending.End : shut.Start;
+        var opened = shut is not null && !continued ? ">" : string.Empty;
 
-        var kept = closing ?? endingClose?.Print();
-        if (kept is not null && beginningClose is not null && beginningClose.Print() != kept)
-            writes.Add(new ContentWrite(beginningClose.Start, beginningClose.Length, kept));
+        if (OdtDrawn.Shut(beginning) is not null) return [new ContentWrite(from, beginning.End - from, opened), new ContentWrite(beginning.End, 0, kept)];
+
+        var writes = new List<ContentWrite> { new(from, mark.End - from, opened) };
+        if (OdtDrawn.Tags(beginning).Close is { } close && close.Print() != kept) writes.Add(new ContentWrite(close.Start, close.Length, kept));
 
         return writes;
     }
@@ -346,21 +403,22 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
                     var (ending, beginning) = piece.Joins!.Value;
 
                     // Joining on from the paragraph a join before this one began: the whole run closes as its first.
-                    if (chainEnd is not null && chainEnd == ending)
+                    var continued = chainEnd is not null && chainEnd == ending;
+                    if (continued)
                     {
                         dropped.UnionWith(renames);
                         renames.Clear();
                     }
                     else
                     {
-                        chainClosing = OdtDrawn.Tags(ending).Close?.Print();
+                        chainClosing = OdtDrawn.Closing(ending);
                     }
 
-                    var joined = Joined(piece, chainClosing);
+                    var joined = Joined(piece, chainClosing, continued);
                     Add(joined[0]);
-                    if (joined.Count > 1)
+                    for (var index = 1; index < joined.Count; index++)
                     {
-                        writes.Add(joined[1]);
+                        writes.Add(joined[index]);
                         renames.Add(writes.Count - 1);
                     }
 
@@ -385,7 +443,8 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
 
         void Add(ContentWrite write)
         {
-            var last = writes.FindLastIndex(each => each.Length > 0 && each.Text.Length == 0);
+            // Only what takes alone runs together: a join that opens a paragraph written shut writes what opens it.
+            var last = write.Text.Length == 0 ? writes.FindLastIndex(each => each.Length > 0 && each.Text.Length == 0) : -1;
             if (last >= 0 && writes[last].End >= write.Start && writes[last].Start <= write.Start)
             {
                 writes[last] = new ContentWrite(writes[last].Start, Math.Max(writes[last].End, write.End) - writes[last].Start, string.Empty);

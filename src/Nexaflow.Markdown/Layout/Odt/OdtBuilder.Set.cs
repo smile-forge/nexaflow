@@ -381,7 +381,9 @@ public sealed partial class OdtBuilder
 
         if (run.Kind == RunKind.Tab)
         {
-            into.Open(OdtPieceKinds.Tab, run.Part, new LayoutPoint(group.X, baseline - (Size(run.Look) * 0.8)), LayoutStops.None);
+            // A tab the text holds is a place the caret stands either side of, as at a letter; one a list or a note sets has no place of its own.
+            var written = run.Part is ContentPart { Node: OdtElementNode element } && element.Is(OdtNames.Text.Tab);
+            into.Open(OdtPieceKinds.Tab, run.Part, new LayoutPoint(group.X, baseline - (Size(run.Look) * 0.8)), written ? LayoutStops.Both : LayoutStops.None);
             into.Covers(new LayoutRect(0, 0, Math.Max(group.Width, 0), Size(run.Look)));
 
             if (run.Text.Length > 0 && group.Width > 0)

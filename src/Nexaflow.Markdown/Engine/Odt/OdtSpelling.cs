@@ -157,6 +157,7 @@ internal sealed class OdtSpelling : ITranspile
         if (OdtDrawn.Tags(element).Open is not { } open) return $"<{Written(element)}>";
 
         var tag = new StringBuilder(open.Length);
+        var closer = OdtDrawn.Shut(element);
 
         foreach (var child in open.Children)
         {
@@ -166,7 +167,8 @@ internal sealed class OdtSpelling : ITranspile
                 && Unique.Contains(name.Contains(':') ? name[(name.IndexOf(':') + 1)..] : name))
                 continue;
 
-            tag.Append(child.Print());
+            // One written shut is opened again as the paragraph it is, so what follows it is in it.
+            tag.Append(ReferenceEquals(child, closer) ? ">" : child.Print());
         }
 
         return tag.ToString();

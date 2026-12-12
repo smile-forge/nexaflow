@@ -293,6 +293,8 @@ internal static class OdtNames
         public static readonly OdtName P = new(TextSpace, "p");
         public static readonly OdtName H = new(TextSpace, "h");
         public static readonly OdtName Span = new(TextSpace, "span");
+
+        public static readonly OdtName Meta = new(TextSpace, "meta");
         public static readonly OdtName A = new(TextSpace, "a");
         public static readonly OdtName S = new(TextSpace, "s");
         public static readonly OdtName Tab = new(TextSpace, "tab");

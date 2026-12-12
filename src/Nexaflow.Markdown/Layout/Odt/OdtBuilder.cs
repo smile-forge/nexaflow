@@ -98,6 +98,10 @@ public sealed partial class OdtBuilder(ContentReading reading, EditState state, 
     private static ISourcePart Inside(ContentPart element)
     {
         var opening = element.Children.FirstOrDefault(child => !child.Derived && child.Kind == OdtKinds.Tag && child.Role == Roles.Open);
+
+        // One written shut holds its one place where its tag shuts, which an edit there opens — not at its end, where whatever follows begins.
+        if (opening?.Children.LastOrDefault(child => !child.Derived) is { Text: "/>" } closer) return new SourceSpan(closer.Start, 0);
+
         return new SourceSpan(opening?.End ?? element.Start, 0);
     }
 

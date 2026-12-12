@@ -26,8 +26,8 @@ namespace Nexaflow.Tests.Features.Writing.Odt;
 /// <summary>
 /// Every OpenDocument text of a corpus saved again as the Writing page saves it — opened into its folder and packed back — and held against
 /// the package it was opened from, three ways: <em>unchanged</em>, every entry it held written back as it was, its parts the same text;
-/// <em>edited</em>, a word typed at the start of its first paragraph as the page types it, everything else as it was and every word it said still
-/// said; and
+/// <em>edited</em>, a word typed before the first word of its first paragraph as the page types it, everything else as it was and every word it
+/// said still said; and
 /// <em>flat</em>, written as one flat document and parted again, its words and pictures the same.
 /// <para>
 /// What it finds goes beside the corpus in <c>odt-roundtrip\</c>: <c>documents.csv</c>, every document's three trips, and
@@ -182,7 +182,7 @@ public class OdtCorpusRoundTripTests
         Held(trip, "unchanged", original, again, parts: [OdtPackage.Content, OdtPackage.Styles, OdtPackage.Settings]);
     }
 
-    /// <summary>Saved with a word typed at the start of its first paragraph: every other entry as it was, and every word it said said still.</summary>
+    /// <summary>Saved with a word typed before the first word of its first paragraph: every other entry as it was, and every word it said said still.</summary>
     private static void Edited(Trip trip, string file, string text, List<string> words, Dictionary<string, byte[]> original, string scratch, string saved)
     {
         if (FirstWords(text) is not { } at)
@@ -194,7 +194,7 @@ public class OdtCorpusRoundTripTests
         var folder = Path.Combine(scratch, "edited");
         if (TypedAt(text, at) is not { } edited)
         {
-            trip.Lose("edited", "the page did not take what was typed at the start of the first paragraph");
+            trip.Lose("edited", "the page did not take what was typed before the first word of the first paragraph");
             return;
         }
 
@@ -452,7 +452,7 @@ public class OdtCorpusRoundTripTests
     private static HashSet<string> Named(byte[] manifest) =>
         [.. Regex.Matches(Decoded(manifest), "manifest:full-path=\"([^\"]*)\"").Select(static match => match.Groups[1].Value)];
 
-    /// <summary>Where the first words of the body's first paragraph with any start — where a word typed at the start of it goes.</summary>
+    /// <summary>Where the first word of the body's first paragraph saying anything starts — where a word typed before it goes.</summary>
     private static int? FirstWords(string text) => Seek(ContentPart.Of(OdtParser.Parse(text)), body: false, paragraph: false);
 
     private static int? Seek(ContentPart holder, bool body, bool paragraph)
@@ -464,10 +464,10 @@ public class OdtCorpusRoundTripTests
             var local = Local(part);
             if (local is "tracked-changes" or "note" or "annotation" or "frame" or "custom-shape" or "forms") continue;
 
-            // The start of the first paragraph saying anything: just inside its opening tag, where a word typed at its start goes.
+            // The first paragraph saying anything, at its first letter: where a click before its first word puts the caret.
             if (body && local is "p" or "h")
             {
-                if (Says(part) && part.Children.FirstOrDefault(static child => child.Kind == OdtKinds.Tag) is { } tag) return tag.End;
+                if (Says(part) && Lettered(part) is { } first) return first;
                 continue;
             }
 
@@ -476,6 +476,28 @@ public class OdtCorpusRoundTripTests
 
         return null;
     }
+
+    /// <summary>Where the first letter <paramref name="holder"/> draws stands — passing by what a note, a comment or a drawing in it holds — or null.</summary>
+    private static int? Lettered(ContentPart holder)
+    {
+        foreach (var part in holder.Children)
+        {
+            if (part.Derived) continue;
+
+            if (part.Kind is OdtKinds.Text or OdtKinds.Words && part.Text.Length - part.Text.TrimStart().Length is var blank && blank < part.Text.Length)
+                return part.Start + blank;
+
+            if (part.Kind == OdtKinds.Element && Local(part) is not ("note" or "annotation") && !Qualified(part).StartsWith("draw:", StringComparison.Ordinal)
+                && Lettered(part) is { } found)
+                return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>An element's name as its tag writes it, prefix and all.</summary>
+    private static string Qualified(ContentPart element) =>
+        element.Children.FirstOrDefault(static child => child.Kind == OdtKinds.Tag)?.Children.FirstOrDefault(static child => child.Kind == OdtKinds.Name)?.Text ?? string.Empty;
 
     /// <summary>Whether <paramref name="paragraph"/> holds any words in its own runs.</summary>
     private static bool Says(ContentPart paragraph) =>

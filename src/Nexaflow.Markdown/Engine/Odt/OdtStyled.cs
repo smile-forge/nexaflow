@@ -279,12 +279,12 @@ internal sealed class OdtFragment
         var trailing = last >= first && inline[last] is not null ? last : -1;
 
         // The paragraph at the caret closed after the first block's words, and opened again before the last's.
-        for (var at = path.Count - 1; at >= index; at--) written.Append(OdtDrawn.Tags(path[at]).Close?.Print());
+        for (var at = path.Count - 1; at >= index; at--) written.Append(OdtDrawn.Closing(path[at]));
 
         for (var at = first; at < blocks.Count; at++)
             if (at != trailing) Block(blocks[at], written, depth: 1);
 
-        for (var at = index; at < path.Count; at++) written.Append(OdtDrawn.Tags(path[at]).Open?.Print());
+        for (var at = index; at < path.Count; at++) written.Append(OdtDrawn.Opening(path[at]));
 
         if (trailing >= 0) written.Append(Words(inline[trailing]!, afterSpace: false));
 

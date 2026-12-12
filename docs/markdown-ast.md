@@ -1250,7 +1250,10 @@ kind with their leaders, line heights, borders, drop capitals and frames the lin
 (`IDrawnWords`), never its XML, so it is searched and copied as a reader reads it. An edit (`OdtEdits`) writes words where they are
 drawn, spelled as ODF spells them (`OdtSpelling`), and leaves every tag and style as it was written — but for a table cell holding a value apart from
 its words, a number or a string it shows in their place, which gives that value up and becomes a cell of the words written in it, so what is
-typed is what any office suite shows.
+typed is what any office suite shows. Words go only where a reader's words stand (`OdtDrawn.Writing`): in a paragraph, or in a span, a
+link, a stretch of metadata or a ruby's base in one. At the edge of anything else a paragraph holds — a field, whose words its application
+writes again; a note, a frame or a shape — they are written beside it, and further in, nowhere. An empty paragraph written shut,
+`<text:p …/>`, holds one place, where its tag shuts: the builder lays its caret there, and an edit there opens the tag to write in it.
 
 ## The oracles
 
