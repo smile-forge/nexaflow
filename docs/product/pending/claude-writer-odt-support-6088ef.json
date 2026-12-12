@@ -88,6 +88,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/StarView/StarViewPicturesTests.cs",
             "class": "StarViewPicturesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtTablesTests.cs",
+            "class": "OdtTablesTests"
           }
         ]
       }

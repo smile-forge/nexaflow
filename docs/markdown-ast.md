@@ -1187,6 +1187,14 @@ hyphen or a soft one first, whatever it says — keeping the fewest letters eith
 no-capitals and shortest-word rules; the break furthest along that fits with its hyphen is found by halving, and the hyphen is drawn at
 the line's end, counted in its last word's width, written nowhere.
 
+**A table is laid as LibreOffice's Writer lays one.** Each row is a slice of the flow, its cells laid at their columns' widths. A
+cell holding nothing holds the empty paragraph a word processor gives it, a line in the usual paragraph's look; a row written to
+repeat (`table:number-rows-repeated`) is laid once, as Writer reads a text document's table; a covered cell takes no column of its
+own, the cell spanning it holding its place; a row as tall as it says cuts off what its cells hold past it; and a word wider than
+its cell goes on a letter at a time. A row that does not fit what is left of its page is parted (`OdtSlice.Parting`): each cell's
+lines as far as fit, the row drawn down to the page's foot, and the rest a row of its own on the next page under the table's
+repeated rows — unless it is a heading row, kept together, as tall as it says, or held to its neighbours by a cell covering rows.
+
 **Values are written by their data styles.** A cell or a form's control holding a value apart from its words — `office:value-type`
 and its value, or a control's `form:current-value` — shows it as its data style writes it (`OdtDataStyles`: the `number:` number,
 currency, percentage, date, time and boolean styles, part by part). A cell shows its `office:string-value` in place of its

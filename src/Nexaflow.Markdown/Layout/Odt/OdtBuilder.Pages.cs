@@ -73,6 +73,13 @@ internal sealed class OdtSlice
     /// <summary>Whether it is one of the rows a table repeats — never repeated before itself.</summary>
     public bool Repeated { get; set; }
 
+    /// <summary>
+    /// How it is parted where it does not fit what is left of its page or column — given the room left, as much of it as fits there and the rest
+    /// to go on after — or null where it is never parted: a table's row that may break across pages, as LibreOffice lets one by default. The
+    /// parting answers null where nothing of it fits the room, or all of it does.
+    /// </summary>
+    public Func<double, (OdtSlice Head, OdtSlice Tail)?>? Parting { get; set; }
+
     /// <summary>The same tree placed again: a table's heading row repeated on another page.</summary>
     public OdtSlice Again() => new(() => Tree, Height) { X = X, Source = Source };
 }
@@ -337,8 +344,22 @@ public sealed partial class OdtBuilder
             var before = AtTop ? 0 : slice.Before;
             var notes = slice.Notes?.Sum(note => note.Height) ?? 0;
             var rule = notes > 0 && _page.Notes.Count == 0 ? (_page.Look.Rule.Before + _page.Look.Rule.Width + _page.Look.Rule.After) * builder.K : 0;
+            var fits = _y + before + slice.Height <= Room - notes - rule;
 
-            if (!Opening && _y + before + slice.Height > Room - notes - rule)
+            // What may be parted and does not fit goes on in parts: as much as fits here, the rest from the top of the next page or column, under
+            // its table's repeated rows.
+            if (!fits && slice.Parting?.Invoke(Room - notes - rule - _y - before) is { } parts)
+            {
+                Put(parts.Head, _areas[_column].X + parts.Head.X, _y + before);
+                _y += before + parts.Head.Height;
+
+                waiting.AddFirst(parts.Tail);
+                NextArea();
+                RepeatHeadings(parts.Tail, waiting);
+                return;
+            }
+
+            if (!Opening && !fits)
             {
                 // What it may not be parted from goes onwards with it, unless that is all this column holds.
                 var start = _inColumn.Count;

@@ -29,6 +29,8 @@ using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 using SkiaSharp;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Content;
 
 namespace Nexaflow.Tests.Features.Writing.Odt;
 
@@ -82,6 +84,12 @@ public class OdtCorpusFidelityTests
     private static readonly LayoutSize A4 = new(210 / 25.4 * 96, 297 / 25.4 * 96);
 
     private static readonly Regex Word = new(@"[\p{L}\p{N}]+", RegexOptions.Compiled);
+
+    /// <summary>How near, in device-independent pixels, one run's letters must start to where the last ended for both to be one word.</summary>
+    private const double Touching = 0.75;
+
+    /// <summary>How far apart, as a share of their size, two letters of the PDF may stand and still be one word: less than a space.</summary>
+    private const double LetterGap = 0.15;
 
     private const string Header = "id,status,ms,sheets,their_words,our_words,recall,precision,anywhere,similarity,dx_mm,dy_mm,notes";
 
@@ -185,8 +193,12 @@ public class OdtCorpusFidelityTests
         using (theirs)
         using (ours.Page)
         {
-            var said = File.Exists(pdf) ? Words(new PdfTextExtractor(new PdfConfig { IncludeMetadata = false }, VirtualFileSystem.Instance)
-                                                    .ExtractAsync(pdf, 64L << 20, CancellationToken.None).GetAwaiter().GetResult()) : null;
+            var said = File.Exists(pdf) ? Theirs(pdf) : null;
+
+            // Asked for, both readings of the first page written down beside its tree: where the words part, and which of them differ.
+            if (said is not null && Environment.GetEnvironmentVariable("NEXAFLOW_ODT_CORPUS_TREES") == "1")
+                File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(pages)!, "trees")).FullName, id + ".words.txt"),
+                                  "theirs: " + string.Join(' ', said) + "\n\nours: " + string.Join(' ', ours.First) + "\n");
 
             double? recall = null, precision = null, anywhere = null;
             if (said is { Count: > 0 })
@@ -241,8 +253,123 @@ public class OdtCorpusFidelityTests
 
             using var painted = AvaloniaPainter.Painted(sheet, new LayoutRect(0, 0, area.Width, area.Height), Dpi / 96, Brushes.Black, Brushes.White);
 
-            return new Ours(sheets.Count, Words(string.Join(' ', first.Select(static piece => piece.Words!.Glyphs.Text))),
-                            Words(string.Join(' ', words.Select(static piece => piece.Words!.Glyphs.Text))), painted is null ? null : SkiaPictures.Of(painted));
+            return new Ours(sheets.Count, Said(first), Said(words), painted is null ? null : SkiaPictures.Of(painted));
+    }
+
+    /// <summary>
+    /// The words <paramref name="pieces"/> draw, in the order they were laid. A piece starting where the one before it ends, on the same line,
+    /// carries on its word: a word set in runs of different looks — a letter coloured, a span for an edit's mark — is one word, as a reader
+    /// and LibreOffice's PDF see it, not one for each run.
+    /// </summary>
+    private static List<string> Said(IEnumerable<LayoutPiece> pieces)
+    {
+        var text = new StringBuilder();
+        LayoutRect? before = null;
+
+        foreach (var piece in pieces)
+        {
+            var bounds = piece.Bounds;
+            var gap = before is { } last ? bounds.Left - last.Right : double.NaN;
+            var carriesOn = before is { } previous && gap > -Touching && gap < Touching && bounds.Top < previous.Bottom && bounds.Bottom > previous.Top;
+
+            if (before is not null && !carriesOn) text.Append(' ');
+            text.Append(piece.Words!.Glyphs.Text);
+            before = bounds;
+        }
+
+        return Words(text.ToString());
+    }
+
+    /// <summary>
+    /// The words LibreOffice's PDF of the first page draws, read from where its letters stand by the rule <see cref="Said"/> reads ours: a letter
+    /// starting where the one before it ends, on the same line, carries on its word, whatever its size or face — so a capital set larger than
+    /// the small capitals after it, or a letter in a span or a link of its own, is one word on both sides. The letters are taken line by line
+    /// and left to right, not in the order the PDF draws them, which puts a link's letters after the rest of its line.
+    /// </summary>
+    private static List<string> Theirs(string pdf)
+    {
+        using var document = PdfDocument.Open(pdf, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
+        var text = new StringBuilder();
+
+        foreach (var page in document.GetPages())
+        {
+            foreach (var line in Lines(page.Letters))
+            {
+                Letter? before = null;
+
+                foreach (var letter in line)
+                {
+                    if (before is { } last)
+                    {
+    // Measured by the smaller: a space after a word stands apart from a capital set larger after it.
+                        var size = Math.Max(1, Math.Min(letter.PointSize, last.PointSize));
+                        var gap = letter.StartBaseLine.X - last.EndBaseLine.X;
+                        if (gap > size * LetterGap || gap < -size * LetterGap) text.Append(' ');
+                    }
+
+                    text.Append(letter.Value);
+                    before = letter;
+                }
+
+                text.Append(' ');
+            }
+        }
+
+        return Words(text.ToString());
+    }
+
+    /// <summary>
+    /// <paramref name="letters"/> in lines, top to bottom, each left to right: a letter whose baseline stands within half its size of the line's
+    /// first joins that line — a raised or lowered letter its line's too. Spaces are left out, words told apart by the gaps between letters
+    /// alone: LibreOffice draws spaces over a word it underlines or overlines, where they part nothing.
+    /// </summary>
+    private static List<List<Letter>> Lines(IReadOnlyList<Letter> letters)
+    {
+        letters = [.. letters.Where(static letter => !string.IsNullOrWhiteSpace(letter.Value))];
+        var lines = new List<List<Letter>>();
+        List<Letter>? line = null;
+
+        foreach (var letter in letters.Where(static letter => letter.TextOrientation == TextOrientation.Horizontal).OrderByDescending(static letter => letter.StartBaseLine.Y))
+        {
+            if (line is null || line[0].StartBaseLine.Y - letter.StartBaseLine.Y > Math.Max(1, Math.Max(line[0].PointSize, letter.PointSize)) * 0.5)
+                lines.Add(line = []);
+
+            line.Add(letter);
+        }
+
+    for (var at = 0; at < lines.Count; at++)
+        {
+            lines[at].Sort(static (a, b) => a.StartBaseLine.X.CompareTo(b.StartBaseLine.X));
+            lines[at] = Once(lines[at]);
+        }
+
+        // Letters turned on their side stand in no line: each run of them is read as the PDF draws it.
+        var turned = letters.Where(static letter => letter.TextOrientation != TextOrientation.Horizontal).ToList();
+        if (turned.Count > 0) lines.Add(turned);
+
+        return lines;
+    }
+
+    /// <summary>
+    /// <paramref name="line"/>, left to right, with each letter drawn twice kept once: a relief, a shadow or an outline is the same letter drawn
+    /// again a little aside, which would otherwise read as letters of their own between the word's.
+    /// </summary>
+    private static List<Letter> Once(List<Letter> line)
+    {
+        var kept = new List<Letter>(line.Count);
+
+        foreach (var letter in line)
+        {
+            var near = Math.Max(1, letter.PointSize) * LetterGap;
+            var again = false;
+
+            for (var back = kept.Count - 1; back >= 0 && kept[back].StartBaseLine.X > letter.StartBaseLine.X - near; back--)
+                again |= kept[back].Value == letter.Value;
+
+            if (!again) kept.Add(letter);
+        }
+
+        return kept;
     }
 
     /// <summary>A note that LibreOffice did or did not draw a document we could not read.</summary>

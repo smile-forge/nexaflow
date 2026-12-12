@@ -21,7 +21,8 @@ public sealed partial class OdtBuilder
     /// <summary>
     /// A table: as wide as it says, where it says; its columns as wide as they say, or their shares of it; a slice for each row, every cell in
     /// it laid at its columns' width and the row as tall as its tallest cell — a cell covering rows drawn with the first and keeping them
-    /// together — and the rows it repeats laid before each row that opens a page it runs onto.
+    /// together — and the rows it repeats laid before each row that opens a page it runs onto; a row that may break across pages parted where
+    /// its page ends (<see cref="Parted"/>).
     /// </summary>
     private List<OdtSlice> Tabled(ContentPart table, double width)
     {
@@ -63,6 +64,9 @@ public sealed partial class OdtBuilder
             cell.Slices = cell.Look.Shown is { } shown && Elements(cell.Part).FirstOrDefault(block => Is(block, Text.P) || Is(block, Text.H)) is { } first
                 ? Paragraph(first, inner, said: shown)
                 : Blocks(cell.Part, inner);
+
+            // A cell holding nothing holds the empty paragraph a word processor gives it: a line as tall as the usual paragraph's.
+            if (cell.Slices.Count == 0) cell.Slices = Paragraph(cell.Part, inner, given: Unwritten);
             cell.Height = cell.Slices.Sum(slice => slice.Before + slice.Height + slice.After) + (cell.Look.Box.Down * k);
         }
 
@@ -84,32 +88,19 @@ public sealed partial class OdtBuilder
             if (cell.Height > covered) heights[last] += cell.Height - covered;
         }
 
+        var looks = rows.ConvertAll(row => row.Look);
         var slices = new List<OdtSlice>(rows.Count);
         var repeats = new List<OdtSlice>();
+
+        var grid = new Grid(lefts, widths.Count, wide, x);
 
         for (var row = 0; row < rows.Count; row++)
         {
             // What goes where the row goes — the notes its cells cite, the frames anchored in them — is known without laying it.
-            List<OdtSlice>? notes = null;
-            List<OdtFloat>? floats = null;
-
-            foreach (var cell in cells.Where(cell => cell.Row == row))
-            {
-                var inset = ((cell.Look.Box.BorderLeft?.Width ?? 0) + cell.Look.Box.PaddingLeft) * k;
-                var y = ((cell.Look.Box.BorderTop?.Width ?? 0) + cell.Look.Box.PaddingTop) * k;
-
-                foreach (var held in cell.Slices)
-                {
-                    y += held.Before;
-                    if (held.Notes is { } cited) (notes ??= []).AddRange(cited);
-                    if (held.Floats is { } own)
-                        foreach (var drift in own) (floats ??= []).Add(drift.OnPage ? drift : drift with { X = drift.X + lefts[cell.Column] + inset + held.X, Y = drift.Y + y });
-                    y += held.Height + held.After;
-                }
-            }
+            var (notes, floats) = Riders(cells.Where(cell => cell.Row == row), lefts);
 
             var at = row;
-            var slice = new OdtSlice(() => Row(rows[at], cells, at, lefts, widths.Count, heights, wide), heights[row])
+            var slice = new OdtSlice(() => Row(rows[at], cells, at, lefts, widths.Count, heights, looks, wide), heights[row])
             {
                 X = x,
                 Notes = notes,
@@ -119,6 +110,17 @@ public sealed partial class OdtBuilder
 
             // A cell covering the rows after this one keeps them with it.
             slice.KeepWithNext = rows[row].Heading || cells.Any(cell => cell.Row <= row && cell.Row + cell.Rows - 1 > row) || rows[row].Look.KeepTogether;
+
+            // A row may break across pages, as LibreOffice lets one unless it is kept together — but not one as tall as it says, a table's heading,
+            // or one a cell covering rows holds to its neighbours.
+            var parted = !rows[row].Heading && !rows[row].Look.KeepTogether && rows[row].Look.Height is null
+                         && !cells.Any(cell => cell.Rows > 1 && cell.Row <= row && cell.Row + cell.Rows > row);
+            if (parted)
+            {
+                var own = cells.Where(cell => cell.Row == row).ToList();
+                var whole = slice;
+                slice.Parting = room => Parted(rows[at], own, grid, whole, room);
+            }
 
             if (rows[row].Heading)
             {
@@ -143,9 +145,106 @@ public sealed partial class OdtBuilder
         return slices;
     }
 
+    /// <summary>Where a table's columns stand across it, how many there are, how wide it is, and how far in it stands.</summary>
+    private sealed record Grid(double[] Lefts, int Columns, double Wide, double X);
+
+    /// <summary>What rides with a row: the notes its cells cite, and the frames anchored in them, where they stand in it.</summary>
+    private (List<OdtSlice>? Notes, List<OdtFloat>? Floats) Riders(IEnumerable<Celled> cells, double[] lefts)
+    {
+        var k = K;
+        List<OdtSlice>? notes = null;
+        List<OdtFloat>? floats = null;
+
+        foreach (var cell in cells)
+        {
+            var inset = ((cell.Look.Box.BorderLeft?.Width ?? 0) + cell.Look.Box.PaddingLeft) * k;
+            var y = ((cell.Look.Box.BorderTop?.Width ?? 0) + cell.Look.Box.PaddingTop) * k;
+
+            foreach (var held in cell.Slices)
+            {
+                y += held.Before;
+                if (held.Notes is { } cited) (notes ??= []).AddRange(cited);
+                if (held.Floats is { } own)
+                    foreach (var drift in own) (floats ??= []).Add(drift.OnPage ? drift : drift with { X = drift.X + lefts[cell.Column] + inset + held.X, Y = drift.Y + y });
+                y += held.Height + held.After;
+            }
+        }
+
+        return (notes, floats);
+    }
+
+    /// <summary>
+    /// A row too tall for the <paramref name="room"/> left on its page, parted as LibreOffice parts it: each cell's lines as far as fit above the
+    /// page's foot — the lines its paragraphs keep together going on together — the row drawn down to the foot; and the rest of each cell a row
+    /// after it, that is parted again where it must be. Null where nothing of it fits, or all of it does.
+    /// </summary>
+    private (OdtSlice Head, OdtSlice Tail)? Parted((ContentPart Part, OdtRowLook Look, bool Heading) row, List<Celled> cells, Grid grid, OdtSlice whole, double room)
+    {
+        var k = K;
+        var heads = new List<Celled>(cells.Count);
+        var rests = new List<Celled>(cells.Count);
+
+
+
+        foreach (var cell in cells)
+        {
+            var box = cell.Look.Box;
+            var y = ((box.BorderTop?.Width ?? 0) + box.PaddingTop) * k;
+            var foot = room - (((box.BorderBottom?.Width ?? 0) + box.PaddingBottom) * k);
+            var fits = 0;
+
+            while (fits < cell.Slices.Count && y + cell.Slices[fits].Before + cell.Slices[fits].Height <= foot)
+            {
+                y += cell.Slices[fits].Before + cell.Slices[fits].Height + cell.Slices[fits].After;
+                fits++;
+            }
+
+            while (fits > 0 && fits < cell.Slices.Count && cell.Slices[fits - 1].KeepWithNext) fits--;
+
+            heads.Add(Share(cell, cell.Slices.GetRange(0, fits)));
+            rests.Add(Share(cell, cell.Slices.GetRange(fits, cell.Slices.Count - fits)));
+        }
+
+        if (heads.TrueForAll(cell => cell.Slices.Count == 0) || rests.TrueForAll(cell => cell.Slices.Count == 0)) return null;
+
+        var (headNotes, headFloats) = Riders(heads, grid.Lefts);
+        var head = new OdtSlice(() => Row(row, heads, 0, grid.Lefts, grid.Columns, [room], [row.Look], grid.Wide), room)
+        {
+            X = grid.X,
+            Notes = headNotes,
+            Floats = headFloats,
+            Source = whole.Source,
+        };
+
+        var tall = rests.Max(cell => cell.Height);
+        var (restNotes, restFloats) = Riders(rests, grid.Lefts);
+        var rest = new OdtSlice(() => Row(row, rests, 0, grid.Lefts, grid.Columns, [tall], [row.Look], grid.Wide), tall)
+        {
+            X = grid.X,
+            Notes = restNotes,
+            Floats = restFloats,
+            Source = whole.Source,
+            KeepWithNext = whole.KeepWithNext,
+            After = whole.After,
+            BreakAfter = whole.BreakAfter,
+            Repeats = whole.Repeats,
+        };
+
+        rest.Parting = left => Parted(row, rests, grid, rest, left);
+        return (head, rest);
+
+        // A cell's share of its lines, a row of its own.
+        Celled Share(Celled cell, List<OdtSlice> slices) =>
+            new(cell.Part, cell.Look, cell.Column, 0, cell.Columns, 1)
+            {
+                Slices = slices,
+                Height = slices.Sum(slice => slice.Before + slice.Height + slice.After) + (cell.Look.Box.Down * k),
+            };
+    }
+
     /// <summary>A row laid: what is washed behind it, and every cell starting in it, a cell covering rows drawn as tall as all of them.</summary>
     private LayoutTree Row((ContentPart Part, OdtRowLook Look, bool Heading) row, List<Celled> cells, int at, double[] lefts, int columns,
-                           double[] heights, double wide)
+                           double[] heights, IReadOnlyList<OdtRowLook> looks, double wide)
     {
         var into = new LayoutBuilder(Medium);
         into.Open(OdtPieceKinds.Row, row.Part, stops: LayoutStops.None);
@@ -156,17 +255,22 @@ public sealed partial class OdtBuilder
         {
             var left = lefts[cell.Column];
             var across = lefts[Math.Min(cell.Column + cell.Columns, columns)] - left;
-            var down = Enumerable.Range(at, Math.Min(cell.Rows, heights.Length - at)).Sum(index => heights[index]);
+            var spanned = Enumerable.Range(at, Math.Min(cell.Rows, heights.Length - at));
+            var down = spanned.Sum(index => heights[index]);
 
-            Cell(into, cell, left, across, down);
+            // A row as tall as it says holds no more than that: what its cells hold past it is cut off.
+            Cell(into, cell, left, across, down, clipped: spanned.Any(index => looks[index].Height is not null));
         }
 
         into.Close();
         return into.Seal();
     }
 
-    /// <summary>One cell drawn in its row: its wash, its borders, and what it holds set where its vertical alignment puts it.</summary>
-    private void Cell(LayoutBuilder into, Celled cell, double left, double across, double down)
+    /// <summary>
+    /// One cell drawn in its row: its wash, its borders, and what it holds set where its vertical alignment puts it — cut off at its edges where
+    /// <paramref name="clipped"/>, its rows as tall as they say whatever it holds.
+    /// </summary>
+    private void Cell(LayoutBuilder into, Celled cell, double left, double across, double down, bool clipped)
     {
         var k = K;
         var box = cell.Look.Box;
@@ -192,12 +296,16 @@ public sealed partial class OdtBuilder
         var inset = ((box.BorderLeft?.Width ?? 0) + box.PaddingLeft) * k;
         var y = top;
 
+        if (clipped) into.Open(OdtPieceKinds.Box, stops: LayoutStops.None, paints: new LayoutPaint(Clip: Medium.Rectangle(local)));
+
         foreach (var slice in cell.Slices)
         {
             y += slice.Before;
             into.Graft(slice.Tree, new LayoutPoint(inset + slice.X, y));
             y += slice.Height + slice.After;
         }
+
+        if (clipped) into.Close();
 
         // An empty cell is still somewhere to stand.
         if (cell.Slices.Count == 0)
@@ -265,7 +373,10 @@ public sealed partial class OdtBuilder
         return known <= 0 ? [.. said.Select(_ => wide / said.Count)] : [.. said.Select(width => width * wide / known)];
     }
 
-    /// <summary>The table's rows in order — every row written once standing for as many as it repeats — and whether each is one it repeats.</summary>
+    /// <summary>
+    /// The table's rows in order, and whether each is one it repeats. A row written once is laid once, whatever it says it repeats: LibreOffice's
+    /// Writer reads a text document's table so, the repeating being a spreadsheet's way of writing many rows alike.
+    /// </summary>
     private static void Rows(ContentPart holder, bool heading, List<(ContentPart Part, OdtRowLook Look, bool Heading)> rows)
     {
         foreach (var part in Elements(holder))
@@ -274,9 +385,7 @@ public sealed partial class OdtBuilder
 
             if (element.Is(Table.TableRow))
             {
-                var times = Math.Clamp(int.TryParse(element[Table.NumberRowsRepeated], out var n) ? n : 1, 1, MostRepeated);
-                var look = element.Worked as OdtRowLook ?? OdtRowLook.Unsaid;
-                for (var at = 0; at < times; at++) rows.Add((part, look, heading));
+                rows.Add((part, element.Worked as OdtRowLook ?? OdtRowLook.Unsaid, heading));
             }
             else if (element.Is(Table.TableHeaderRows))
             {
@@ -291,7 +400,8 @@ public sealed partial class OdtBuilder
 
     /// <summary>
     /// Every cell of the table, where it stands in the grid: a cell written once standing for as many as it repeats, each covering the columns
-    /// and rows it spans, and a column covered by a cell above it passed over.
+    /// and rows it spans, at the first column of its row no cell before it covers. A covered cell takes no column of its own — the cell spanning
+    /// it already holds its place, as LibreOffice reads it, so one written where nothing spans is passed over rather than shifting the rest.
     /// </summary>
     private static List<Celled> Cells(List<(ContentPart Part, OdtRowLook Look, bool Heading)> rows, int width)
     {
@@ -305,8 +415,7 @@ public sealed partial class OdtBuilder
             foreach (var part in Elements(rows[row].Part))
             {
                 var element = Element(part);
-                var covering = element.Is(Table.CoveredTableCell);
-                if (!covering && !element.Is(Table.TableCell)) continue;
+                if (!element.Is(Table.TableCell)) continue;
 
                 var times = Math.Clamp(int.TryParse(element[Table.NumberColumnsRepeated], out var n) ? n : 1, 1, MostRepeated);
 
@@ -314,12 +423,6 @@ public sealed partial class OdtBuilder
                 {
                     while (column < width && covered.Contains((row, column))) column++;
                     if (column >= width) break;
-
-                    if (covering)
-                    {
-                        column++;
-                        continue;
-                    }
 
                     var spans = Math.Clamp(int.TryParse(element[Table.NumberColumnsSpanned], out var c) ? c : 1, 1, width - column);
                     var down = Math.Clamp(int.TryParse(element[Table.NumberRowsSpanned], out var r) ? r : 1, 1, rows.Count - row);
@@ -337,4 +440,12 @@ public sealed partial class OdtBuilder
 
         return cells;
     }
+
+    /// <summary>The look of the paragraph a cell holding none is given: the document's usual paragraph, as a word processor fills an empty cell.</summary>
+    private OdtParagraphLook Unwritten => _unwritten ??= Document.Sheet.Paragraph(UsualParagraph, OdtPart.Content, Document.Sheet.ParagraphText(UsualParagraph, OdtPart.Content));
+
+    private OdtParagraphLook? _unwritten;
+
+    /// <summary>The paragraph style a word processor gives what it writes unasked: LibreOffice's "Default Paragraph Style".</summary>
+    private const string UsualParagraph = "Standard";
 }

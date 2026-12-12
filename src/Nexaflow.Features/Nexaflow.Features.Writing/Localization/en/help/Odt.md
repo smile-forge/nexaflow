@@ -19,7 +19,7 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
   tab stops with their leaders, and dropped capitals.
 - Headings, numbered as the document's outline numbers them, listed in the outline beside the page.
 - Lists with their own bullets and numbers — `a)`, `iv.`, `2.3.` — each level indented as its list style says.
-- Tables with their column widths, borders and backgrounds, cells merged across or down, and heading rows repeated on every page the table runs onto.
+- Tables with their column widths, borders and backgrounds, cells merged across or down, heading rows repeated on every page the table runs onto, and a row too tall for what is left of its page carried on at the top of the next.
 - Sections set in columns, and pages set in columns.
 - Pictures in frames, text boxes and drawn shapes, in the line or anchored beside the text with the text running round them —
     shapes turned and placed as the document turns them, and Windows metafile pictures (`.wmf`, `.emf`) drawn too.

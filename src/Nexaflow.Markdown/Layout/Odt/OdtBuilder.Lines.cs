@@ -115,10 +115,10 @@ public sealed partial class OdtBuilder
     /// they fit, its box drawn round them, and the room above the first and below the last — the first carrying what breaks before it and the
     /// rules for keeping its lines together.
     /// </summary>
-    private List<OdtSlice> Paragraph(ContentPart paragraph, double width, Run? lead = null, string? said = null)
+    private List<OdtSlice> Paragraph(ContentPart paragraph, double width, Run? lead = null, string? said = null, OdtParagraphLook? given = null)
     {
         var element = Element(paragraph);
-        var look = element.Worked as OdtParagraphLook ?? new OdtParagraphLook();
+        var look = given ?? element.Worked as OdtParagraphLook ?? new OdtParagraphLook();
         var box = look.Box;
         var k = K;
 
@@ -154,7 +154,8 @@ public sealed partial class OdtBuilder
         var inset = ((box.BorderLeft?.Width ?? 0) + box.PaddingLeft) * k;
         var outset = ((box.BorderRight?.Width ?? 0) + box.PaddingRight) * k;
         var right = box.MarginRight * k;
-        var room = Math.Max(width - indent - right - inset - outset, k * 12);
+        // However narrow, a line is set: a word wider than it goes on a letter at a time, as a narrow cell's do.
+        var room = Math.Max(width - indent - right - inset - outset, k);
 
         if (Dropped(look, runs, indent + inset, box.PaddingTop * k) is { } dropped) anchored.Insert(0, new Anchored(dropped, "right"));
 
@@ -577,7 +578,7 @@ public sealed partial class OdtBuilder
         {
             var (start, roomHere, below) = Clear(anchored, top, width, left, room);
 
-            return new Line { Start = Math.Max(hang + start, -left), Room = Math.Max(roomHere - hang, K * 12), Top = below };
+            return new Line { Start = Math.Max(hang + start, -left), Room = Math.Max(roomHere - hang, K), Top = below };
         }
 
         void Close()
@@ -696,7 +697,7 @@ public sealed partial class OdtBuilder
             else start = Math.Max(start, toX);
         }
 
-        return (start, Math.Max(end - start, K * 12), top);
+        return (start, Math.Max(end - start, K), top);
     }
 
     /// <summary>The narrowest side of a dynamically wrapped frame words are set beside, in points: two centimetres, as Writer's.</summary>
