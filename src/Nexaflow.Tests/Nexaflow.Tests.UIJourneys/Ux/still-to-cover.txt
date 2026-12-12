@@ -63,8 +63,8 @@ config:WslConfig.SyncRules
 
 # node
 node:add-workspace
-node:agent-document-tools
-node:agent-generation-tools
+node:agent-document-tools    not built yet (the tree's status is should): a journey proves it once it is
+node:agent-generation-tools  not built yet (the tree's status is should): a journey proves it once it is
 node:ai-intent-symbol
 node:aibar-activity-ticker
 node:aibar-background-tasks
@@ -72,10 +72,10 @@ node:aibar-bar-reply
 node:aibar-cancel
 node:aibar-chat-key-hooks
 node:aibar-clear
-node:aibar-input-group
+node:aibar-input-group       not built yet (the tree's status is should): a journey proves it once it is
 node:aibar-prefill
 node:aibar-queue
-node:aibar-response-overlay
+node:aibar-response-overlay  not built yet (the tree's status is should): a journey proves it once it is
 node:aibar-send
 node:aibar-slash-palette
 node:aibar-status-dot
@@ -84,7 +84,7 @@ node:aichat-config
 node:audio-autoadvance
 node:av-scan-action
 node:chrome-activity-ticker
-node:chrome-aibar
+node:chrome-aibar            not built yet (the tree's status is should): a journey proves it once it is
 node:chrome-breadcrumb-copy-path
 node:chrome-breadcrumb-crosstab
 node:chrome-breadcrumb-display
@@ -108,11 +108,11 @@ node:chrome-tab-tearoff-drag
 node:chrome-tabs-drop-open
 node:chrome-titlebar
 node:chrome-toast
-node:chrome-topbar
+node:chrome-topbar           not built yet (the tree's status is should): a journey proves it once it is
 node:code-config
 node:code-folding
 node:code-highlighting
-node:configure-workspace
+node:configure-workspace     not built yet (the tree's status is should): a journey proves it once it is
 node:console-cmd-here
 node:console-environments-group
 node:dotnet-cli
@@ -120,19 +120,19 @@ node:dotnet-nuget-check
 node:dotnet-startup-cache
 node:dotnet-viewlet-match
 node:dual-pane
-node:executable-report
-node:graph-build
+node:executable-report       not built yet (the tree's status is should): a journey proves it once it is
+node:graph-build             not built yet (the tree's status is should): a journey proves it once it is
 node:help-locate
 node:hex-open-actions
 node:images-gen-image
-node:images-rating
+node:images-rating           not built yet (the tree's status is should): a journey proves it once it is
 node:integrity-scan
 node:integrity-validate
 node:json-splice-save        not built yet (the tree's status is should): a journey proves it once it is
 node:json-streaming-format   not built yet (the tree's status is should): a journey proves it once it is
 node:languages-switch
-node:launch-control
-node:log-file-types
+node:launch-control          not built yet (the tree's status is should): a journey proves it once it is
+node:log-file-types          not built yet (the tree's status is should): a journey proves it once it is
 node:markdown-block-model
 node:markdown-copy
 node:markdown-dragdrop
@@ -146,25 +146,22 @@ node:markdown-save-as
 node:markdown-scroll-anchor
 node:messages-workspace-tag
 node:model3d-rendering
-node:network-discovery
-node:network-graph
-node:network-guard
-node:network-protocol
+node:network-discovery       not built yet (the tree's status is should): a journey proves it once it is
+node:network-graph           not built yet (the tree's status is should): a journey proves it once it is
+node:network-guard           not built yet (the tree's status is should): a journey proves it once it is
+node:network-protocol        not built yet (the tree's status is should): a journey proves it once it is
 node:notebook-open
-node:open-actions
-node:open-actions-2
-node:open-actions-3
 node:open-actions-4
-node:opt-about
-node:opt-manage-ai
-node:opt-property-grid
+node:opt-about               not built yet (the tree's status is should): a journey proves it once it is
+node:opt-manage-ai           not built yet (the tree's status is should): a journey proves it once it is
+node:opt-property-grid       not built yet (the tree's status is should): a journey proves it once it is
 node:opt-save-validate
 node:opt-section-filetype-actions
 node:opt-section-shell
 node:opt-section-workspaces
-node:opt-setup-wizard
+node:opt-setup-wizard        not built yet (the tree's status is should): a journey proves it once it is
 node:page-contents-injection
-node:page-search
+node:page-search             not built yet (the tree's status is should): a journey proves it once it is
 node:pdf-extract-images
 node:postit-content-types
 node:processes-detail-search
@@ -176,16 +173,16 @@ node:projects-config
 node:registry-apps
 node:registry-pin-to-ribbon
 node:registry-write-elevation
-node:ribbon-bar
-node:ribbon-editor
+node:ribbon-bar              not built yet (the tree's status is should): a journey proves it once it is
+node:ribbon-editor           not built yet (the tree's status is should): a journey proves it once it is
 node:ribbon-icon-picker
-node:ribbon-pin-group
-node:ribbon-quickedit-group
-node:run-in-sandbox
+node:ribbon-pin-group        not built yet (the tree's status is should): a journey proves it once it is
+node:ribbon-quickedit-group  not built yet (the tree's status is should): a journey proves it once it is
+node:run-in-sandbox          not built yet (the tree's status is should): a journey proves it once it is
 node:scratchpad-config
 node:scratchpad-expiry
 node:search-browser-route
-node:search-in-file
+node:search-in-file          not built yet (the tree's status is should): a journey proves it once it is
 node:search-index-query
 node:solver-ai-solve
 node:solver-config
@@ -193,7 +190,7 @@ node:svg-open-actions
 node:sysinfo-elevation
 node:tear-off
 node:text-viewer-func-monitoring
-node:theme-system
+node:theme-system            not built yet (the tree's status is should): a journey proves it once it is
 node:universal-drop-target
 node:vdisk-mount-service
 node:video-gen-video
@@ -214,9 +211,9 @@ node:win-search-folder-scan
 node:windows-store-apps
 node:windowsapps-filter
 node:winfs-named-folders
-node:ws-lifetimes
-node:ws-options-list
-node:ws-profile-selector
+node:ws-lifetimes            not built yet (the tree's status is should): a journey proves it once it is
+node:ws-options-list         not built yet (the tree's status is should): a journey proves it once it is
+node:ws-profile-selector     not built yet (the tree's status is should): a journey proves it once it is
 node:wslshell-background-runs
 node:wslshell-bar-drop
 node:wslshell-bar-routing

@@ -29,6 +29,7 @@ public class Model3DJourneyTests : UiJourneyTestBase
     [CoversNode("model3d-reset")]
     [CoversNode("model3d-navigate")]
     [CoversNode("model3d-view-cube")]
+    [JourneyCovers("node:open-actions-3")]
     [JourneyCovers("node:model3d-inspection")]
     public void A_model_is_turned_framed_and_inspected_and_what_it_leaves_out_is_named()
     {

@@ -15,6 +15,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 public class TextPatternJourneyTests : UiJourneyTestBase
 {
     [TestMethod]
+    [JourneyCovers("node:open-actions-2")]
     public void A_file_opened_as_text_is_read_by_UI_Automation_as_a_document()
     {
         const string sample = "short_utf8_nobom.txt";
