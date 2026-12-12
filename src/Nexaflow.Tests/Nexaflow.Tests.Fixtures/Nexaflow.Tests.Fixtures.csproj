@@ -18,4 +18,18 @@
     <Compile Remove="syntax-tests\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The compressors the app reads with, writing the archive samples (ArchiveFormatSamples) the app must then read back:
+         the same packages and versions the Compressed feature's backends use. -->
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
+    <PackageReference Include="K4os.Compression.LZ4.Streams" Version="1.3.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The compound file an Outlook .msg is: MsgBuilder lays a message's properties out in one (EmailSamples' .msg). Toolkit- and
+         OS-free, like everything this library takes. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.CompoundFile\Nexaflow.IO.CompoundFile.csproj" />
+  </ItemGroup>
+
 </Project>

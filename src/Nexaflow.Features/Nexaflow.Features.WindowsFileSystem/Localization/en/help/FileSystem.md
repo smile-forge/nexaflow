@@ -29,7 +29,7 @@ Browses the drives and folders on this PC and acts on the files in them.
 
 ## Opening a file
 
-- Double-click a file, or press Shift+Enter with one row selected. It opens in whichever built-in viewer claims its type, and in the Windows default program when none does.
+- Double-click a file, or press Enter on it in the list — F6 takes you to the folder tree and then the list, and typing the first letters of a name goes to it. Shift+Enter opens the one row selected from anywhere on the page. It opens in whichever built-in viewer claims its type, and in the Windows default program when none does.
 - A `.zip`, `.7z`, `.tar.gz`, `.iso` or `.vhd` opens in place — you browse inside it as though it were a folder. A file that merely happens to be a container, like `.docx` or `.eml`, keeps its own viewer.
 - Define New fixes what a type opens with from then on: a viewer inside the app or an outside program, applied to this one file, to that extension in this folder, or to the extension anywhere. [Show me](locate:DefineNew_TargetInternal,DefineNew_TargetNewApp)
 

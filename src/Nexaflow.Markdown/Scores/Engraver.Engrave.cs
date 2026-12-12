@@ -125,8 +125,54 @@ internal abstract partial class Engraver
         if (bar.KeyChange is { } key) bar.SignatureWidth += KeyWidth(key, row.Clef) + (0.5 * S);
         if (bar.MeterChange is { } change) bar.SignatureWidth += MeterWidth(change.Sign) + (0.5 * S);
 
-        bar.Width = bar.SignatureWidth + LeadIn(bar.Opened) + bar.Events.Sum(e => e.SlotWidth)
-                    + LeadOut(bar.Closed) + BarlineWidth(bar.Closed);
+        bar.Width = BarSpan(bar);
+    }
+
+    /// <summary>How wide a bar is, from its opening to its closing barline, with its notes' slots as they stand.</summary>
+    private double BarSpan(Bar bar) =>
+        bar.SignatureWidth + LeadIn(bar.Opened) + bar.Events.Sum(e => e.SlotWidth) + LeadOut(bar.Closed) + BarlineWidth(bar.Closed);
+
+    /// <summary>
+    /// Words sung on neighbouring notes kept apart. A word is centred under its head, so the room between two sung heads of a verse
+    /// pays for the later half of the one word, the earlier half of the other and the gap between them — the note's own slot pays only
+    /// for the half after it (<see cref="Measure(Event, bool)"/>), which crowds short notes whose words are wider than they are. What
+    /// is short goes to the slot just before the later note, so the notes before it keep their spacing; a barline between the two
+    /// counts as the room it takes.
+    /// </summary>
+    private void SungApart(Row row)
+    {
+        var sung = new Dictionary<int, (double Head, double Half)>();
+        Event? before = null;
+        var x = 0.0;
+        foreach (var bar in row.Bars)
+        {
+            x += bar.SignatureWidth + LeadIn(bar.Opened);
+            foreach (var ev in bar.Events)
+            {
+                var head = x + ev.GraceWidth + ev.AccidentalWidth + (_noteHead / 2);
+                foreach (var (verse, text, hyphen, _, _) in ev.Lyrics)
+                {
+                    if (text.Length == 0) continue;
+                    var half = _layer.Width(hyphen ? text + "-" : text, LyricSize) / 2;
+                    if (before is not null && sung.TryGetValue(verse, out var last))
+                    {
+                        var shortBy = last.Half + LyricGap + half - (head - last.Head);
+                        if (shortBy > 0)
+                        {
+                            before.SlotWidth += shortBy;
+                            head += shortBy;
+                            x += shortBy;
+                        }
+                    }
+                    sung[verse] = (head, half);
+                }
+                x += ev.SlotWidth;
+                before = ev;
+            }
+            x += LeadOut(bar.Closed) + BarlineWidth(bar.Closed);
+        }
+
+        foreach (var bar in row.Bars) bar.Width = BarSpan(bar);
     }
 
     /// <summary>
@@ -248,7 +294,10 @@ internal abstract partial class Engraver
         {
             var parts = together.ToList();
             foreach (var row in parts)
-                foreach (var bar in row.Bars) Measure(bar, row);
+                {
+                    foreach (var bar in row.Bars) Measure(bar, row);
+                    SungApart(row);
+                }
 
             var shared = Share(parts);
             var opening = parts.Max(r => HeadWidth(r, meter: true));

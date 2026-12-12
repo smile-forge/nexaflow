@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 
@@ -79,6 +80,9 @@ public sealed class ShellLifetime
         AutomationBridge.FollowEveryTopLevel();
         Window.WindowOpenedEvent.AddClassHandler(typeof(Window), OnWindowOpened, RoutingStrategies.Direct, handledEventsToo: true);
         Window.WindowClosedEvent.AddClassHandler(typeof(Window), OnWindowClosed, RoutingStrategies.Direct, handledEventsToo: true);
+        // A tooltip only says what is under the pointer: its window lets the pointer through, so a press where one stands — a tab's ✕
+        // under the tip of the ribbon button just used — reaches the control beneath.
+        Control.LoadedEvent.AddClassHandler(typeof(ToolTip), OnToolTipShown, RoutingStrategies.Direct, handledEventsToo: true);
 
         Launch = new ShellLaunch(this);
         Launch.Start();
@@ -122,5 +126,11 @@ public sealed class ShellLifetime
     private void OnWindowClosed(object? sender, RoutedEventArgs e)
     {
         if (sender is Window window) _open.Remove(window);
+    }
+
+    /// <summary>A tooltip shown in a window of its own lets the pointer through it; one drawn inside its owner's window has none to.</summary>
+    private void OnToolTipShown(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToolTip tip && TopLevel.GetTopLevel(tip) is PopupRoot window) Platform.PointerPassThrough.LetThrough(window);
     }
 }

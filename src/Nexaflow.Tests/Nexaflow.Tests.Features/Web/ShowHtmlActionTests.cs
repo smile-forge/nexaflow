@@ -68,6 +68,18 @@ public class ShowHtmlActionTests
 
     [TestMethod]
     [TestCategory("Unit")]
+    [DataRow(@"C:\page.xhtml")]
+    [DataRow(@"C:\page.shtml")]
+    public async Task EveryKindOfPageTheFileMapSendsHere_Opens(string path)
+    {
+        var (action, shell) = Subject();
+
+        Assert.IsTrue(await action.PerformActionAsync([path]));
+        shell.Received(1).OpenTab("Html", Arg.Is<Dictionary<string, string>>(p => p["path"] == path));
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
     public void ActionMetadata_MarksItANonDestructiveViewerForHtml()
     {
         var (action, _) = Subject();

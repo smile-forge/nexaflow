@@ -217,6 +217,37 @@ names nothing. The UX suite's `left-to-unit-tests.txt` holds what a unit test al
 (`LiveProductTree`, which follows a worktree to its main checkout; `.product/` is gitignored, so CI says nothing of them).
 `JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name.
 
+### The agent suite
+
+The AI journeys cannot make a model's answers consistent, and most of what a page offers a model is the page's own code, so what a
+page tells a model and what its tools do is proved without one: `Nexaflow.Tests.Agent` opens a page as the app does —
+through the feature manager from its registration, drawn by the view the catalog marks for it and shown in a headless window, which is
+when a page reads what it shows (`OpenedPage`, over the `PageSample` of `PageSamples`: a file of the shared sample corpus; the page says
+it has read it with `IPageViewModel.IsContextReady`, which the assistant waits on before it sends a request) — and asks
+the agent loop the app runs (`AIService`) to work on it, answered by a scripted model (`ScriptedLlmProvider`; `ModelPlays` writes the
+parts: call these tools, or decide each step from what the last call answered). A scripted model picks the tool it is about to call
+when asked which the step needs, so a call it makes is one it was offered. What the session suites build the session with —
+`TestRuntimes`, `UiTurns`, `TestSession`, the scripted model and the person approving — is `Nexaflow.Tests.Runtimes`, shared with
+`Nexaflow.Tests.Core`. A test asserts, on the page, three things:
+
+- **context** — the request the loop builds holds what the page tells the model of itself, true to the sample and to what the user has
+  done to the page since;
+- **tools** — each tool a page offers (`AIService.PageToolsOf`: its own, and the search a searchable page gets) is called by the model
+  and does what it says, read from the page's state and from what the model is told the call answered;
+- **parity** — where a user can do the same by pressing a button, the tool leaves the page as the button — found by its
+  AutomationId in the page's own view — does.
+
+What each page must have proved is a set of keys made from the code (`AgentCoverageKeys`): `context:<PageKind>` and `open:<PageKind>`
+for each page the feature manager offers, `tool:<PageKind>/<tool>` for each tool an opened page offers, `open:viewlet:<Type>` for each
+viewlet surface, `tool:standing/<tool>` for each tool offered on every page, `tool:shell/<tool>` for each the workspace offers on every
+page (the shell's, what it can make, what it can work through), and `action:<Owner>/<AutomationId>` for each id the views declare
+(`AutomationIdInventory`, the one inventory the journeys' `AutomationIdJourneyCoverageTests` also holds its list against). A test names
+what it proves with `[AgentCovers("<key>")]`; what none proves yet is in `still-to-cover.txt` of the project,
+and the ids that no tool does for the model what they do for the user are in `actions-without-a-tool.txt` — `gap` (it should have one),
+`no-tool:` and why not, or `unreviewed`. Both are ratchets that only shrink (`AgentLedger`, held by `AgentCoverageTests`): a key no test
+covers and no list names fails, and so does a listed key a test now covers or that names nothing. A page the suites cannot open yet
+(`open:` still listed) shows no tools, so its tool keys appear the day it is added to `PageSamples`.
+
 ---
 
 ## Projects
@@ -227,6 +258,8 @@ All under `src/Nexaflow.Tests/`:
 |---------|--------|--------|------------|
 | `Nexaflow.Tests.UIJourneys` | `net10.0-windows10.0.19041.0`, MSTest exe | **Every test that launches the app.** `Core\` for the shell, `Features\<Feature>\` for the rest | `Nexaflow.Tests.Fixtures` **and nothing else** — a journey knows the app as a running process, never as an assembly |
 | `Nexaflow.Tests.Sandbox` | `net10.0-windows` exe | Not a test project: [runs the journeys in Windows Sandbox](#running-journeys-in-windows-sandbox) and drives the app there | FlaUI + `Nexaflow.Tests.Fixtures` **and nothing else** — like the journeys, it knows the app as a running process |
+| `Nexaflow.Tests.Agent` | `net10.0-windows10.0.19041.0`, MSTest exe | The agent over the real pages: each page opened as the app opens it, and the app's agent loop run on it against a scripted model — what the page tells a model, that each tool it offers does what it says, and that a tool leaves the page as the button a user presses does ([the agent suite](#the-agent-suite)) | `Nexaflow.Shell` (and through it every feature), `Nexaflow.Tests.Runtimes`, `Nexaflow.Tests.Fixtures` |
+| `Nexaflow.Tests.Runtimes` | `net10.0-windows10.0.19041.0` class library | **Shared support.** Not a test project: what the session suites build the session with — `TestRuntimes`, `UiTurns`, `TestSession`, the scripted model and the person approving | `Nexaflow.Shell`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Core` | `net10.0-windows10.0.19041.0`, MSTest exe | The session, assistant and composition root the app runs over, on the app's own UI thread (`UiTurns`: the Shell's application on Avalonia's headless platform): config/workspaces, the feature catalog and DI, shell services, the agent loop, the `?` search route, help and language packs | `Nexaflow.Shell` (and through it `Nexaflow.Host`, `.Session`, `.Assistant`), `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Shell` | `net10.0-windows10.0.19041.0`, MSTest exe | The app (`Nexaflow.Shell`) on Avalonia's headless platform with its own application — Fluent, its styles, its themes — drawing with Skia: every theme shown live, every scene built and painted, the controls it restyles; its own controls (ribbon, tab strip, breadcrumb, ticker), view-models (the ribbon editor, overlays and prompts, panes and the help pane, Options and the AI grid, local models) and services (page views, timers, pickers, drops, binding errors, placement); the key translation and the lifetime. One session serves the assembly (`HeadlessShell`) | `Nexaflow.Shell`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Visuals` | `net10.0-windows`, MSTest exe | The content engine as the text surface shows it — markdown/LaTeX/music rendering, every language's builder and the layered layout, the inline editor, the medium and painter, and the editor-side highlighting — on Avalonia's headless platform with its own application (`VisualsSession`), drawing with Skia | `Visuals.Avalonia.Common/.Icons/.Text/.Automation`, `Syntax`, `Search`, `IO.Common`, `Features.Common`, `Nexaflow.Tests.Fixtures` — **never the app** |

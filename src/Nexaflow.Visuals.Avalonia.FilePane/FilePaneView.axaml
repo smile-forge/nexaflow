@@ -14,6 +14,7 @@
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
              xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              xmlns:local="using:Nexaflow.Visuals.Avalonia.FilePane"
              x:Class="Nexaflow.Visuals.Avalonia.FilePane.FilePaneView"
              x:DataType="fp:FilePaneModel"
@@ -109,7 +110,7 @@
             <Border Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                 <!-- The folder tree: rows only for what is on screen, so a folder of thousands of folders costs a screenful of rows, and
                      the place gone to is scrolled to exactly. It shows the pane's selection; a folder picked in it is where the pane goes. -->
-                <trees:NexaTree x:Name="DirectoryTree" Roots="{Binding Navigation.TreeRoots}" SelectedNode="{Binding Navigation.SelectedTreeNode}"
+                <trees:NexaTree x:Name="DirectoryTree" beh:KeyboardRegion.IsRegion="True" Roots="{Binding Navigation.TreeRoots}" SelectedNode="{Binding Navigation.SelectedTreeNode}"
                                 Padding="8" NodeChosen="OnTreeNodeChosen"
                                 AutomationProperties.AutomationId="DirectoryTree">
                     <trees:NexaTree.ItemTemplate>
@@ -161,7 +162,7 @@
             </Border>
 
             <!-- Home's places. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
+            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
                              Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
                              AutomationProperties.AutomationId="DriveListView">
                 <tables:NexaGridTemplateColumn x:DataType="fp:FilePaneItem" Width="300" SortKey="Name" Text="{Binding ShownName}"
@@ -208,7 +209,7 @@
             </tables:NexaGrid>
 
             <!-- What is in the place. A name is typed over in place — F2, or a slow second click on it — as Explorer's is. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
+            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
                              Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
                              CanReorderColumns="True"
                              IsHitTestVisible="{Binding !Listing.HoldsPreviousFolder}"

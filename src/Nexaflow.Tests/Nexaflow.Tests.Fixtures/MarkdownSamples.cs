@@ -67,6 +67,10 @@ internal sealed partial class MarkdownSamples : ISampleSet
 
         // One document holding a bit of all of them — see MarkdownSamples.Mixed.cs.
         SampleFile.Text("mixed-content.md",         Mixed()),
+
+        // The longer extension, and a Markdown Package: the document and what it links to, zipped as the Writing page saves one.
+        SampleFile.Text("long-name.markdown",       "# A .markdown file\n\nThe same Markdown under its longer extension.\n\n- one\n- two\n"),
+        SampleFile.Raw("packaged.mdz",              Package()),
     ];
 
     private const string LatexMathSymbols =
@@ -7153,4 +7157,26 @@ internal sealed partial class MarkdownSamples : ISampleSet
         3 4
         ```
         """";
+
+    /// <summary>A Markdown Package as the Writing page writes one: <c>document.md</c> at its root, and what it links to under
+    /// <c>attachments/</c>.</summary>
+    private static byte[] Package()
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Add(zip, "document.md", "# Packaged\n\nA document carried with what it links to: [the notes](attachments/notes.txt).\n");
+            Add(zip, "attachments/notes.txt", "Notes that travel with the document.\n");
+        }
+        return ms.ToArray();
+
+        static void Add(System.IO.Compression.ZipArchive zip, string name, string text)
+        {
+            var entry = zip.CreateEntry(name);
+            entry.LastWriteTime = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            using var stream = entry.Open();
+            var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+            stream.Write(bytes, 0, bytes.Length);
+        }
+    }
 }

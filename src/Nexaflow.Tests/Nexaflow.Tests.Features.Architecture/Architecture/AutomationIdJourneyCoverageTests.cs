@@ -43,9 +43,6 @@ public class AutomationIdJourneyCoverageTests
         Root, "src", "Nexaflow.Tests", "Nexaflow.Tests.Features.Architecture", "Architecture",
         "automation-ids-without-a-journey.txt");
 
-    private static readonly Regex IdRe =
-        new(@"AutomationProperties\.AutomationId\s*=\s*""([^""]+)""", RegexOptions.Compiled);
-
     [TestMethod]
     [TestCategory("Unit")]
     public void Every_automation_id_is_named_by_a_journey()
@@ -110,26 +107,8 @@ public class AutomationIdJourneyCoverageTests
     /// </summary>
     private static Dictionary<string, string> DeclaredIds()
     {
-        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in ViewFiles())
-        {
-            var relative = Path.GetRelativePath(Root, file).Replace('\\', '/');
-            foreach (Match m in IdRe.Matches(File.ReadAllText(file)))
-            {
-                var id = m.Groups[1].Value.Trim();
-                // A markup extension is a run-time value, not an id a journey could be asked to name.
-                if (id.Length == 0 || id.StartsWith("{", StringComparison.Ordinal)) continue;
-                if (!ids.ContainsKey(id)) ids[id] = relative;
-            }
-        }
-        return ids;
+        return new Dictionary<string, string>(AutomationIdInventory.Declared(Root), StringComparer.Ordinal);
     }
-
-    /// <summary>The hand-authored views under <c>src/</c>, of both toolkits, in a stable order.</summary>
-    private static IEnumerable<string> ViewFiles() =>
-        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.axaml", SearchOption.AllDirectories)
-            .Where(file => !IsBuildOutput(file))
-            .OrderBy(file => file, StringComparer.Ordinal);
 
     /// <summary>Every journey source file, concatenated. One read, then N substring checks.</summary>
     private static string JourneySource()

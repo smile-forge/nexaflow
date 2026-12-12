@@ -1,0 +1,91 @@
+using NSubstitute;
+
+using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Common.Viewlets;
+using Nexaflow.Providers.Common;
+using Nexaflow.Tests.Fixtures;
+
+namespace Nexaflow.Tests.Agent;
+
+/// <summary>
+/// The keys the agent tests must cover, made from the code and never written by hand:
+/// <list type="bullet">
+/// <item><c>context:&lt;PageKind&gt;</c> — for every page the feature manager can open: what the model is told of it.</item>
+/// <item><c>open:&lt;PageKind&gt;</c> — for every page: the suites can open it (<see cref="PageSamples"/>), which is how its tools are known.</item>
+/// <item><c>tool:&lt;PageKind&gt;/&lt;tool&gt;</c> — for every tool an opened page offers the model, the search a searchable page gets included.</item>
+/// <item><c>open:viewlet:&lt;Type&gt;</c> — for every viewlet that gives the model a surface of its own.</item>
+/// <item><c>tool:standing/&lt;tool&gt;</c> — for every tool the features offer on every page.</item>
+/// <item><c>tool:shell/&lt;tool&gt;</c> — for every tool the workspace offers on every page: the shell's, what it can make, what it can work through.</item>
+/// <item><c>action:&lt;Owner&gt;/&lt;AutomationId&gt;</c> — for every id the views declare (<see cref="AutomationIdInventory"/>), the owner the feature or library
+/// whose view declares it: what a user can reach, which is the actions among them.</item>
+/// </list>
+/// </summary>
+internal static class AgentCoverageKeys
+{
+    /// <summary>The page kinds' keys, and the tools of every page the suites can open. Opens pages: on the suite's UI thread.</summary>
+    public static async Task<IReadOnlySet<string>> OfPagesAsync()
+    {
+        var runtime = TestRuntimes.Unstarted();
+        var keys    = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var (kind, _) in runtime.FeatureManager.GetPageCatalog(runtime))
+        {
+            keys.Add("context:" + kind);
+            keys.Add("open:" + kind);
+        }
+
+        foreach (var sample in PageSamples.All)
+        {
+            using var page = await OpenedPage.OpenAsync(sample);
+            foreach (var tool in page.Tools) keys.Add($"tool:{sample.PageKind}/{tool.Name}");
+        }
+
+        foreach (var viewlet in runtime.FeatureManager.Catalog.TypesImplementing<IViewletAiSurface>())
+            keys.Add("open:viewlet:" + viewlet.Name);
+        foreach (var tool in runtime.FeatureManager.GetStandingClientTools(runtime))
+            keys.Add("tool:standing/" + tool.Name);
+        foreach (var tool in OfferedOnEveryPage())
+            keys.Add("tool:shell/" + tool.Name);
+        return keys;
+    }
+
+    /// <summary>The pages the suites can open: what needs no test to say it is covered.</summary>
+    public static IReadOnlySet<string> Opened() => PageSamples.All.Select(sample => "open:" + sample.PageKind).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Every id the views declare (<see cref="AutomationIdInventory"/>, the inventory the journeys' guard holds its list against), as
+    /// <c>action:Owner/Id</c> — the owner being the feature whose project holds the view, or the library for another's.
+    /// </summary>
+    public static IReadOnlySet<string> OfActions() =>
+        AutomationIdInventory.Declared(TestSampleData.RepoRoot)
+                             .Select(declared => $"action:{OwnerOf(declared.Value)}/{declared.Key}")
+                             .ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The feature, or the library, a view belongs to: <c>src/Nexaflow.Features/Nexaflow.Features.Json/…</c> is Json; <c>src/Nexaflow.Shell/…</c> is Shell.</summary>
+    private static string OwnerOf(string view)
+    {
+        var segments = view.Split('/');
+        return segments[1] == "Nexaflow.Features"
+            ? segments[2]["Nexaflow.Features.".Length..]
+            : segments[1]["Nexaflow.".Length..];
+    }
+
+    /// <summary>
+    /// The tools the workspace offers on every page — the shell's, what it can make, what it can work through — of a workspace in which every
+    /// ability has a model, so what is offered only where one is configured is here too. Asked of the assistant that offers them.
+    /// </summary>
+    private static IReadOnlyList<IClientTool> OfferedOnEveryPage()
+    {
+        var everything = Substitute.For([typeof(ILlmProvider), typeof(IImageGenerationProvider), typeof(ITextToSpeechProvider), typeof(IVideoGenerationProvider)], []);
+        ((ILlmProvider)everything).IsAvailable.Returns(true);
+        ((IImageGenerationProvider)everything).MaxSources.Returns(1);
+
+        var service = TestRuntimes.Unstarted().AiService;
+        service.Register("c1", (ILlmProvider)everything);
+        var assignments = new Dictionary<string, AbilityChain>();
+        foreach (var ability in Enum.GetValues<AiAbility>()) assignments[ability.ToString()] = AbilityChain.Of("c1");
+        service.LoadAbilityConfig(new AiConfig { Columns = [new ProviderModelPair { Id = "c1", ProviderName = "fake", Model = "m" }], Assignments = assignments });
+        return service.WorkspaceTools(PathScope.None);
+    }
+
+}

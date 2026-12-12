@@ -407,8 +407,10 @@
     </Style>
 
     <!-- ══ Tabs ══ -->
-    <!-- A shell tab: an underline in the accent when active; its close mark shows while the pointer is over it. -->
+    <!-- A shell tab: an underline in the accent when active; its close mark shows while the pointer is over it. It stands a pixel
+         below the ribbon, so the strip's own colour parts the two. -->
     <Style Selector="TabStripItem.nexaTab">
+    <Setter Property="Margin" Value="0,1,0,0"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
         <Setter Property="BorderThickness" Value="0,0,0,2"/>

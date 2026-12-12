@@ -23,6 +23,7 @@
   "Model3D.ViewCube.Bottom": "Dessous",
   "Model3D.Inspector.Materials": "Matériaux",
   "Model3D.Inspector.MaterialFallbackFormat": "Matériau {0}",
+  "Model3D.Load.IfcZipHoldsNoIfc": "Ce fichier IFCZIP ne contient aucun fichier IFC.",
   "Model3D.Inspector.Texture": "texture",
   "Model3D.Inspector.EmbeddedTexture": "texture intégrée",
   "Model3D.Inspector.NotRendered": "Déclarés mais non affichés",

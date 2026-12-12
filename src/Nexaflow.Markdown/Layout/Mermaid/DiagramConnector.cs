@@ -68,7 +68,7 @@ internal static class DiagramConnector
         Capped(build.Medium, points, start, stroke.Thickness, heads, lines: headed, filled);
         points.Reverse();
 
-        var line = Line(build.Medium, points, curve);
+        var line = Line(build.Medium, points, curve, start, end);
 
         build.Open(kind, part, stops: LayoutStops.None);
         build.Draw(DiagramMarks.Outlined(build.Medium, line, null, stroke.Ink, stroke.Thickness, dashes: stroke.Dashes));
@@ -212,10 +212,10 @@ internal static class DiagramConnector
 
     /// <summary>
     /// The band a route stands in — how near a press must be to mean it (<see cref="Reach"/>) — for a shape drawn under one to
-    /// leave it out of what it stands in itself.
+    /// leave it out of what it stands in itself: the line <see cref="Draw"/> draws through it with its usual ends.
     /// </summary>
     public static LayoutShape Band(ILayoutMedium medium, IReadOnlyList<LayoutPoint> route, double thickness = 1, ConnectorCurve curve = ConnectorCurve.Straight) =>
-        medium.Widen(Line(medium, route, curve), Math.Max(Reach, thickness));
+        medium.Widen(Line(medium, route, curve, DiagramHead.None, DiagramHead.Arrow), Math.Max(Reach, thickness));
 
     /// <summary>
     /// A join's route with its ends brought in from the middles of the cells to their edges.
@@ -410,18 +410,22 @@ internal static class DiagramConnector
     // ── Lines ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The line a route is drawn as, in <paramref name="curve"/> (<see cref="ConnectorPath"/>).
+    /// The line a route is drawn as, in <paramref name="curve"/> (<see cref="ConnectorPath"/>), ending in <paramref name="start"/> at its
+    /// first point and <paramref name="end"/> at its last.
     ///
     /// <para>
-    /// <strong>A stub at either end is straight.</strong> A line turns in the air between two ranks, so the run from that turn to what
+    /// <strong>A stub into a head is straight.</strong> A line turns in the air between two ranks, so the run from that turn to what
     /// it joins can be about as long as the head it carries; a curve's sweep across a run that short bends it right where the head is,
-    /// and the hook shows. So a route whose first or last run is no longer than twice a head is drawn with its corners rounded instead,
-    /// which keeps every run straight.
+    /// and the hook shows. So a route whose first or last run is no longer than twice a head, with a head at that end, is drawn with its
+    /// corners rounded instead, which keeps every run straight. An end with no head has nothing for the sweep to bend into, so however
+    /// short its run, the line sweeps all the way — as a mind map's branch does from a parent to a child standing close beside it.
     /// </para>
     /// </summary>
-    private static LayoutShape Line(ILayoutMedium medium, IReadOnlyList<LayoutPoint> points, ConnectorCurve curve)
+    private static LayoutShape Line(ILayoutMedium medium, IReadOnlyList<LayoutPoint> points, ConnectorCurve curve, DiagramHead start, DiagramHead end)
     {
-        var stub = points.Count >= 3 && ((points[1] - points[0]).Length <= HeadLength * 2 || (points[^1] - points[^2]).Length <= HeadLength * 2);
+        var stub = points.Count >= 3
+                   && ((start != DiagramHead.None && (points[1] - points[0]).Length <= HeadLength * 2)
+                       || (end != DiagramHead.None && (points[^1] - points[^2]).Length <= HeadLength * 2));
         if (stub && curve is ConnectorCurve.Spline or ConnectorCurve.Hand) curve = ConnectorCurve.Rounded;
 
         var pen = medium.Outline();

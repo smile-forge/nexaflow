@@ -1,0 +1,371 @@
+{
+  "branch": "claude/mouse-suite",
+  "nodes": {
+    "keyboard-regions": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/KeyboardRegion.cs",
+          "class": "KeyboardRegion",
+          "method": "MoveFocus"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
+          "class": "NexaWindow",
+          "method": "OnRegionKeys"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/ModalFocus.cs",
+          "class": "ModalFocus"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/ModalFocus.cs",
+          "class": "ModalFocus",
+          "method": "StartOf"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/KeyboardRegionTests.cs",
+            "class": "KeyboardRegionTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/ModalFocusTests.cs",
+            "class": "ModalFocusTests"
+          }
+        ],
+        "docs": [
+          {
+            "type": "markdown",
+            "doc": "src/Nexaflow.Shell/Localization/en/help/index.md",
+            "title_path": [
+              "Nexaflow help",
+              "Getting around with the keyboard"
+            ]
+          }
+        ]
+      }
+    },
+    "keyboard-bars": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/ArrowKeyBar.cs",
+          "class": "ArrowKeyBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/ViewModels/NexaWindowViewModel.cs",
+          "class": "NexaWindowViewModel",
+          "method": "ShowTabAlong"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/ArrowKeyBarTests.cs",
+            "class": "ArrowKeyBarTests"
+          }
+        ],
+        "docs": [
+          {
+            "type": "markdown",
+            "doc": "src/Nexaflow.Shell/Localization/en/help/index.md",
+            "title_path": [
+              "Nexaflow help",
+              "Getting around with the keyboard"
+            ]
+          }
+        ]
+      }
+    },
+    "chrome-tooltips": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/Windows/WindowsPointerPassThrough.cs",
+          "class": "WindowsPointerPassThrough"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Lifetime/ShellLifetime.cs",
+          "class": "ShellLifetime",
+          "method": "OnToolTipShown"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Mouse/Pages/MousePageJourneyTests.cs",
+            "class": "MousePageJourneyTests"
+          }
+        ]
+      }
+    },
+    "nexa-grid": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.cs",
+          "class": "NexaGrid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridColumn.cs",
+          "class": "NexaGridColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridRowsPresenter.cs",
+          "class": "NexaGridRowsPresenter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridRow.cs",
+          "class": "NexaGridRow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridColumnHeader.cs",
+          "class": "NexaGridColumnHeader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridBand.cs",
+          "class": "NexaGridBand"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/Automation/NexaGridAutomationPeers.cs",
+          "class": "NexaGridAutomationPeer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridSelection.cs",
+          "class": "GridSelection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/RowExtents.cs",
+          "class": "RowExtents"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/RowProjection.cs",
+          "class": "RowProjection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/ColumnWidths.cs",
+          "class": "ColumnWidths"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridNavigation.cs",
+          "class": "GridNavigation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Reordering.cs",
+          "class": "NexaGrid",
+          "method": "MoveColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Reordering.cs",
+          "class": "NexaGrid",
+          "method": "RequestRowMove"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "FindByTyping"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "SelectionAsTextAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "AutoFit"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridRowSources.cs",
+          "class": "ISortableRows"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/MemberPath.cs",
+          "class": "MemberPath"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Input.cs",
+          "class": "NexaGrid",
+          "method": "TakeFocusAtCurrent"
+        }
+      ]
+    },
+    "shell-clipboard": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/IShellClipboard.cs",
+          "class": "IShellClipboard"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Services/AvaloniaShellClipboard.cs",
+          "class": "AvaloniaShellClipboard"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Dropping/PayloadTransfer.cs",
+          "class": "PayloadTransfer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/ComposedPayload.cs",
+          "class": "ComposedPayload"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Dropping/ClipboardRouter.cs",
+          "class": "ClipboardRouter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/IPasteTarget.cs",
+          "class": "IPasteTarget"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/DragPayloadReading.cs",
+          "class": "DragPayloadReading",
+          "method": "Take"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Dropping/ClipboardRouter.cs",
+          "class": "ClipboardRouter",
+          "method": "PasteOnceWrittenAsync"
+        }
+      ]
+    },
+    "writing-edit-toggle": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingEditingTests.cs",
+            "class": "WritingEditingTests",
+            "method": "AFile_OpensReadOnly_AndEditingHoldsItAgainstOtherWriters_UntilEditingStops"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
+    },
+    "writing-changed-banner": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingEditingTests.cs",
+            "class": "WritingEditingTests",
+            "method": "AChangeOnDisk_IsReadAgain_AndTheBannerSaysSoForAMoment"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
+    },
+    "writing-file-watch": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingEditingTests.cs",
+            "class": "WritingEditingTests",
+            "method": "ASave_IsWrittenOverTheHeldFile_StillHeld_AndIsNoChangeToHearOf"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
+    },
+    "writing-rtf": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Rtf/RtfWritingFormatTests.cs",
+            "class": "RtfWritingFormatTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
+            "class": "WritingJourneyTests",
+            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+          }
+        ]
+      }
+    },
+    "compressed-backends": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Common/VirtualFileSystem.cs",
+          "class": "VirtualFileSystem",
+          "method": "RegisterHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/Handlers/ChromeExtensionHeader.cs",
+          "class": "ChromeExtensionHeader"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 15,
+  "touched_nodes": [
+    "chrome-tooltips",
+    "compressed-backends",
+    "keyboard-bars",
+    "keyboard-regions",
+    "nexa-grid",
+    "shell-clipboard",
+    "writing-changed-banner",
+    "writing-edit-toggle",
+    "writing-file-watch",
+    "writing-rtf"
+  ]
+}

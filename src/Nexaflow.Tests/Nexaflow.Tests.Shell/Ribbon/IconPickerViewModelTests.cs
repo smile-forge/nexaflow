@@ -1,4 +1,5 @@
 using Nexaflow.Icons;
+using Nexaflow.Interaction.Grid;
 using Nexaflow.Shell.Controls;
 using Nexaflow.Tests.Fixtures;
 
@@ -76,5 +77,23 @@ public class IconPickerViewModelTests
         Assert.IsTrue(vm.Filters.All(f => f.AutomationId.StartsWith("RibbonEditor_Icons_Set")));
         Assert.AreEqual(IconSet.Emoji, vm.SelectedFilter.Set);
         Assert.IsTrue(vm.Cells.All(c => c.Entry.Icon.Set == IconSet.Emoji));
+    }
+
+    [TestMethod]
+    public void CellAlong_MovesByCellAndRow_AndStaysPutAtTheTopAndBottom()
+    {
+        var vm = new IconPickerViewModel { Columns = 10 };
+        var last = vm.Cells.Count - 1;
+
+        Assert.AreEqual(13, vm.CellAlong(12, GridMove.Right, 5));
+        Assert.AreEqual(22, vm.CellAlong(12, GridMove.Down, 5), "Down is the cell below");
+        Assert.AreEqual(2, vm.CellAlong(12, GridMove.Up, 5));
+        Assert.AreEqual(3, vm.CellAlong(3, GridMove.Up, 5), "Up from the top row stays put");
+        Assert.AreEqual(62, vm.CellAlong(12, GridMove.PageDown, 5), "Page Down is the rows in view");
+        Assert.AreEqual(10, vm.CellAlong(17, GridMove.RowStart, 5));
+        Assert.AreEqual(19, vm.CellAlong(12, GridMove.RowEnd, 5));
+        Assert.AreEqual(last, vm.CellAlong(12, GridMove.Last, 5));
+        Assert.AreEqual(0, vm.CellAlong(12, GridMove.First, 5));
+        Assert.AreEqual(last, vm.CellAlong(last, GridMove.Down, 5), "Down from the last row stays put");
     }
 }

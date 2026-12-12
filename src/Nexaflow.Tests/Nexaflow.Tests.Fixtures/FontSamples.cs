@@ -14,5 +14,8 @@ internal sealed class FontSamples : ISampleSet
     [
         SampleFile.Raw("nexaflow-test.ttf", MinimalFont.BuildTtf()),
         SampleFile.Raw("nexaflow-test.woff", MinimalFont.BuildWoff()),
+        // OpenType with TrueType outlines, and the same face as a one-font collection.
+        SampleFile.Raw("nexaflow-test.otf", MinimalFont.BuildTtf()),
+        SampleFile.Raw("nexaflow-test.ttc", MinimalFont.BuildTtc()),
     ];
 }

@@ -21,7 +21,7 @@ internal sealed class MediaFoundationSound : ISoundSource
     private const long TicksPerSecond = 10_000_000;     // Media Foundation counts time in 100 ns
 
     private readonly MediaFoundation.IMFSourceReader _reader;
-    private float[] _held = new float[8192];
+    private float[] _held;
     private int _heldAt, _heldCount;
 
     /// <summary>The frame a seek asked for, until the decoded buffer that reaches it; -1 when no seek is landing.</summary>
@@ -34,13 +34,16 @@ internal sealed class MediaFoundationSound : ISoundSource
     {
         // Made in the multithreaded apartment whatever thread opens it, so the thread that reads it — a player's decoding thread —
         // calls it directly: a source reader made on an STA thread (a window's) cannot be reached from another apartment.
-        (_reader, SampleRate, Channels, Frames) = Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA
+        (_reader, SampleRate, Channels, Frames, _held, _heldCount, _ended) = Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA
             ? Open(path)
             : Task.Run(() => Open(path)).GetAwaiter().GetResult();
     }
 
-    /// <summary>A source reader on <paramref name="path"/> decoding its first sound to float, and what it decodes to.</summary>
-    private static (MediaFoundation.IMFSourceReader Reader, int Rate, int Channels, long Frames) Open(string path)
+    /// <summary>
+    /// A source reader on <paramref name="path"/> decoding its first sound to float, what it decodes to, and the first buffer it decoded —
+    /// held, since reading it was how the decoder said what it decodes to.
+    /// </summary>
+    private static (MediaFoundation.IMFSourceReader Reader, int Rate, int Channels, long Frames, float[] Held, int HeldCount, bool Ended) Open(string path)
     {
         MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0));
         MediaFoundation.IMFSourceReader? reader = null;
@@ -60,6 +63,17 @@ internal sealed class MediaFoundationSound : ISoundSource
             }
             finally { Marshal.ReleaseComObject(wanted); }
 
+            // What the decoder decodes to is settled by the first buffer it decodes: AAC at 24 kHz or less is announced at twice its rate
+            // and in stereo, as if it carried SBR and parametric stereo, until a frame shows it carries neither. Read before that, a
+            // 22.05 kHz mono file would play four times too fast. So the first buffer is decoded first, and the format read after it.
+            MediaFoundation.IMFSample? first = null;
+            var ended = false;
+            while (first is null && !ended)
+            {
+                MediaFoundation.Check(reader.ReadSample(FirstAudioStream, 0, out _, out uint flags, out _, out first));
+                ended = (flags & EndOfStream) != 0;
+            }
+
             uint rate, channels;
             MediaFoundation.Check(reader.GetCurrentMediaType(FirstAudioStream, out var decoded));
             try
@@ -69,11 +83,19 @@ internal sealed class MediaFoundationSound : ISoundSource
             }
             finally { Marshal.ReleaseComObject(decoded); }
 
+            var held = new float[8192];
+            var heldCount = 0;
+            if (first is not null)
+            {
+                try { heldCount = Hold(first, (int)channels, ref held); }
+                finally { Marshal.ReleaseComObject(first); }
+            }
+
             // A source that cannot say how long it lasts (a stream still being written) leaves the length unknown.
             long frames = reader.GetPresentationAttribute(MediaSource, MediaFoundation.PresentationDuration, out var duration) >= 0
                 ? (duration.Value * rate + TicksPerSecond / 2) / TicksPerSecond
                 : 0;
-            return (reader, (int)rate, (int)channels, frames);
+            return (reader, (int)rate, (int)channels, frames, held, heldCount, ended);
         }
         catch
         {
@@ -146,7 +168,7 @@ internal sealed class MediaFoundationSound : ISoundSource
             MediaFoundation.Check(_reader.ReadSample(FirstAudioStream, 0, out _, out uint flags, out long time, out var sample));
             if ((flags & EndOfStream) != 0) _ended = true;
             if (sample is null) continue;
-            try { _heldCount = Hold(sample); }
+            try { _heldCount = Hold(sample, Channels, ref _held); }
             finally { Marshal.ReleaseComObject(sample); }
             _heldAt = 0;
 
@@ -162,8 +184,8 @@ internal sealed class MediaFoundationSound : ISoundSource
         return false;
     }
 
-    /// <summary>Copies the sample's sound into <see cref="_held"/>; how many values it holds, whole frames only.</summary>
-    private int Hold(MediaFoundation.IMFSample sample)
+    /// <summary>Copies the sample's sound into <paramref name="held"/>, grown to take it; how many values it holds, whole frames only.</summary>
+    private static int Hold(MediaFoundation.IMFSample sample, int channels, ref float[] held)
     {
         MediaFoundation.Check(sample.ConvertToContiguousBuffer(out var buffer));
         try
@@ -172,9 +194,9 @@ internal sealed class MediaFoundationSound : ISoundSource
             try
             {
                 int count = (int)(length / sizeof(float));
-                count -= count % Channels;
-                if (_held.Length < count) _held = new float[count];
-                Marshal.Copy(data, _held, 0, count);
+                count -= count % channels;
+                if (held.Length < count) held = new float[count];
+                Marshal.Copy(data, held, 0, count);
                 return count;
             }
             finally { buffer.Unlock(); }

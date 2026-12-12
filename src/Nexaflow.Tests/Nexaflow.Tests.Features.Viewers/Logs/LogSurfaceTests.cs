@@ -342,7 +342,8 @@ public class LogSurfaceTests
             using var vm = new LogViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance) { IsMonitoring = false };
             await vm.LoadAsync(CancellationToken.None);
 
-            Assert.AreEqual(vm.Document.Current.LineCount, vm.LineCount);
+            Assert.AreEqual(4, vm.LineCount, "four lines: what follows the last break is no line of the log");
+            Assert.AreEqual("4 lines", vm.LinesText);
             Assert.IsFalse(string.IsNullOrWhiteSpace(vm.FileSizeText));
             Assert.AreEqual("Raw Text", vm.ActiveParser.FormatName);
         }

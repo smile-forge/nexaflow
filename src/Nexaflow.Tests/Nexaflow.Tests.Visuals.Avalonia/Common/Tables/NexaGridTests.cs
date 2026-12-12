@@ -204,6 +204,35 @@ public class NexaGridTests
         foreach (var column in grid.Columns.OfType<NexaGridTextColumn>()) column.IsEditable = false;
     });
 
+    /// <summary>The focus come into a list with no row current goes to its first row — current, so it shows, but not selected.</summary>
+    [TestMethod]
+    public void TheFocusComingIn_GoesToTheFirstRow_WithoutSelectingIt() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>
+    {
+        h.Grid.Focus(NavigationMethod.Tab);
+        h.Settle();
+
+        Assert.AreEqual(0, h.Grid.Selection.Current.Row, "the first row is where the keyboard is");
+        Assert.IsTrue(h.Row(0).IsFocused, "and it has the focus, so it shows");
+        Assert.AreEqual(0, h.Selected.Length, "nothing is selected by the focus coming in");
+    });
+
+    /// <summary>Typing the first row's letter while the keyboard is merely on it chooses it, rather than stepping past it.</summary>
+    [TestMethod]
+    public void TheFirstRowsLetter_ChoosesTheFirstRow_WhenTheKeyboardIsOnlyOnIt() => NexaGridHarness.RunAsync(NexaGridHarness.Items(20), async h =>
+    {
+        h.Grid.Focus(NavigationMethod.Tab);
+        h.Settle();
+        var first = h.Grid.Columns[0].TextOf(h.Grid.ItemAt(0)!)!;
+        h.Type(first[..1]);
+
+        for (var waited = 0; waited < 200 && h.Selected.Length == 0; waited++) await Task.Delay(25);
+        CollectionAssert.AreEqual(new[] { 0 }, h.Selected, "the first row, whose letter was typed, is chosen");
+    }, setUp: grid =>
+    {
+
+        foreach (var column in grid.Columns.OfType<NexaGridTextColumn>()) column.IsEditable = false;
+    });
+
     /// <summary>
     /// A table rebuilt — its rows handed in afresh, then its columns replaced before the grid lays out again, as Tabular does
     /// after a rename or a merge — shows only the new columns' cells: rows waiting to be used again let go of the old columns'

@@ -8,6 +8,7 @@
         xmlns:m="using:Nexaflow.Session.Models"
         xmlns:fc="using:Nexaflow.Features.Common"
         xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+        xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
         xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
         xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
@@ -126,11 +127,12 @@
             </Button>
         </StackPanel>
 
-        <!-- ROW 1 — TOP BAR: logo and activity | the ribbon | Help, Options and Messages. -->
+        <!-- ROW 1 — TOP BAR: logo and activity | the ribbon | Help, Options and Messages. Its rules are a device pixel at every scale, so
+             the band above the ribbon is not pushed down by a rule layout rounding thickens. -->
         <Grid Grid.Row="1" x:Name="TopBar" ColumnDefinitions="200,*,180" Background="{DynamicResource Chrome.Panel}">
 
             <Border Grid.Column="0" Background="{DynamicResource Chrome.Deep}" BorderBrush="{DynamicResource Chrome.Border}"
-                    BorderThickness="0,0,1,0" ClipToBounds="True">
+                    beh:DevicePixels.Border="0,0,1,0" ClipToBounds="True">
                 <Grid Margin="20,0" RowDefinitions="*,Auto">
                     <!-- The logo's gradient follows the theme's accent. -->
                     <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="⬡ NexaFlow" FontSize="20" FontWeight="Bold"
@@ -153,8 +155,8 @@
             </Border>
 
             <Border Grid.Column="1" Background="{DynamicResource Chrome.Bg}" BorderBrush="{DynamicResource Chrome.Border}"
-                    BorderThickness="0,1,0,0">
-                <ribbon:RibbonControl x:Name="RibbonControl"
+            beh:DevicePixels.Border="0,1,0,0">
+                <ribbon:RibbonControl x:Name="RibbonControl" beh:KeyboardRegion.IsRegion="True" beh:ArrowKeyBar.IsEnabled="True"
                                       AutomationProperties.AutomationId="RibbonControl"
                                       Runtime="{Binding CurrentRuntime}"
                                       Workspace="{Binding CurrentRuntime.Workspace}"
@@ -169,9 +171,12 @@
                                       Shell="{Binding ShellServices}"/>
             </Border>
 
-            <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" BorderThickness="1,0,0,0"
+            <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" beh:DevicePixels.Border="1,0,0,0"
                     Background="{DynamicResource Chrome.RightPanel}">
-                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,20,10">
+                <!-- The window's own actions are a keyboard region of their own: F6 reaches them after the ribbon, and the arrows go
+                     between them. -->
+                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,20,10" AutomationProperties.AutomationId="Chrome_WindowActions"
+                            beh:KeyboardRegion.IsRegion="True" beh:ArrowKeyBar.IsEnabled="True">
                     <!-- Help: this page's help, beside it (also F1); pressed again while it shows that page, it closes. -->
                     <Button Classes="topBarAction" Command="{Binding ToggleHelpCommand}" HorizontalAlignment="Right" Margin="0,0,0,4"
                             AutomationProperties.AutomationId="Chrome_HelpButton"
@@ -347,7 +352,7 @@
                                 <TextBlock DockPanel.Dock="Top" Classes="voiceTurn" Classes.fresh="{Binding Voice.IsTurnFresh}"
                                            AutomationProperties.AutomationId="AiBar_VoiceTurn" Text="{Binding Voice.TurnText}"
                                            FontSize="11" Margin="8,3,28,0" TextTrimming="CharacterEllipsis"/>
-                                <ctrl:PlaceholderTextBox x:Name="AiInput" AutomationProperties.AutomationId="AiInputBox"
+                                <ctrl:PlaceholderTextBox x:Name="AiInput" AutomationProperties.AutomationId="AiInputBox" beh:KeyboardRegion.IsRegion="True"
                                                          PlaceholderText="{loc:Str Shell.AiBar.Placeholder}"
                                                          Text="{Binding AiInputText}"
                                                          Classes="aiInput" Classes.aiTyping="{Binding AiInputIsAiTyping}"
@@ -480,20 +485,20 @@
         </Popup>
 
         <!-- RIBBON EDITOR — holds nothing until the editor opens. -->
-        <ContentControl x:Name="RibbonEditorHost" Grid.Row="0" Grid.RowSpan="5" ZIndex="60" Focusable="False"
+        <ContentControl x:Name="RibbonEditorHost" Grid.Row="0" Grid.RowSpan="5" ZIndex="60" Focusable="False" beh:ModalFocus.IsEnabled="True"
                         Content="{Binding #RibbonControl.ViewModel.Editor}"/>
 
         <!-- OVERLAY HOST — whichever modal panel is open: Options and Configure by their data templates above, a feature's by the
              view marked as drawing it, which the window's view registry makes (NexaWindow's constructor). -->
         <Grid Grid.Row="0" Grid.RowSpan="5" ZIndex="150" IsVisible="{Binding ActiveOverlay, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Border Background="{DynamicResource ScrimBrush}" PointerPressed="OnOverlayBackdropPressed"/>
-            <ContentControl x:Name="OverlayHost" Content="{Binding ActiveOverlay}"/>
+            <ContentControl x:Name="OverlayHost" Content="{Binding ActiveOverlay}" beh:ModalFocus.IsEnabled="True"/>
         </Grid>
 
         <!-- MODAL HOST — a confirmation or prompt, above the overlay host so a question raised from a panel answers for it. -->
         <Grid Grid.Row="0" Grid.RowSpan="5" ZIndex="160" IsVisible="{Binding ActiveModal, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Border Background="{DynamicResource ScrimBrush}"/>
-            <ContentControl Content="{Binding ActiveModal}"/>
+            <ContentControl Content="{Binding ActiveModal}" beh:ModalFocus.IsEnabled="True"/>
         </Grid>
 
         <!-- TOAST — the active message, coloured by its severity, fading once its time is up. -->

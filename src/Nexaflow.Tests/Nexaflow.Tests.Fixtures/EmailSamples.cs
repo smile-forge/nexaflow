@@ -16,6 +16,7 @@ internal sealed class EmailSamples : ISampleSet
         SampleFile.Text("simple.eml", Simple),
         SampleFile.Text("inline-image.eml", InlineImage),
         SampleFile.Text("forwarded.eml", Forwarded),
+        SampleFile.Raw("outlook.msg", Outlook()),
     ];
 
     private static string Lines(params string[] lines) => string.Join("\n", lines);
@@ -107,4 +108,20 @@ internal sealed class EmailSamples : ISampleSet
         "The meeting is confirmed for Friday at 10am.",
         "--FWD--",
         "");
+
+    /// <summary>An Outlook message as MS-OXMSG lays one out: its class, subject, sender, time, one recipient, a plain body, and a file
+    /// attached by value.</summary>
+    private static byte[] Outlook() => new MsgBuilder()
+        .String(0x001A, "IPM.Note")
+        .String(0x0037, "Quarterly report")
+        .String(0x0C1A, "Alice Example").String(0x0C1E, "SMTP").String(0x0C1F, "alice@example.com")
+        .Time(0x0039, new DateTime(2020, 1, 1, 9, 30, 0, DateTimeKind.Utc))
+        .Recipient(1, "Bob Example", "bob@example.com")
+        .String(0x1000, "Hello Bob,\r\n\r\nThe report is attached.\r\n\r\nAlice\r\n")
+        .Attachment(new MsgBuilder()
+            .Integer(0x3705, 1)
+            .String(0x3704, "NOTES~1.TXT").String(0x3707, "notes.txt")
+            .String(0x370E, "text/plain")
+            .Binary(0x3701, "Figures for the quarter.\r\n"u8.ToArray()))
+        .Build();
 }

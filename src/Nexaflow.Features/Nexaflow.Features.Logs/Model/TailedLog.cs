@@ -80,8 +80,13 @@ public sealed class TailedLog : IDisposable
     /// <summary>The whole log in its own lines, with the window onto a long one kept round the reader.</summary>
     public ShownFile Shown { get; }
 
-    /// <summary>How many lines the whole log comes to, as it is read now.</summary>
-    public long LineCount => Shown.LineCount;
+    /// <summary>
+    /// The log's lines, whole: the shown file's, less the empty one after a final line break — a log's lines end with a break, and
+    /// what follows the last is no line of the log (the count <c>wc -l</c> gives).
+    /// </summary>
+    public long LineCount => Shown.LineCount > 1 && Shown.OffsetOfLine(Shown.LineCount - 1) == Shown.Length
+        ? Shown.LineCount - 1
+        : Shown.LineCount;
 
     /// <summary>The number the document's first line has in the whole log: one, unless a window onto a long log stands further on.</summary>
     public long FirstLineNumber => Shown.LinesBefore + 1;
