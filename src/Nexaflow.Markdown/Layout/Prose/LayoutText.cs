@@ -134,10 +134,11 @@ public static class LayoutText
             }
 
             using var line = medium.Line(source[start..shown], face, size);
+            var placed = line.Letters();
 
             for (var at = start; at < shown; at++)
             {
-                var bounds = line.Letter(at - start);
+                var bounds = placed[at - start];
                 if (bounds.IsEmpty) continue;
 
                 into.Open(kind + "-letter", letters[at], new LayoutPoint(bounds.X, bounds.Y + top));

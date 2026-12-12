@@ -1,0 +1,215 @@
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Pipeline;
+
+namespace Nexaflow.Markdown.Docx;
+
+/// <summary>
+/// Reads a Word document (<c>.docx</c>) as the text it is held as (<see cref="DocxPackageText"/>): every XML part of the package one after
+/// another, each behind the line naming it — the same way a PDF is held as text, so the text is the only truth and a change to the
+/// document is a change to it.
+///
+/// <para>
+/// <strong>The parser only copies.</strong> It knows the syntax and nothing else: where a part starts and what it is called, and inside
+/// each part the markup — an element's tags, the characters between them, a reference to a character, a comment. Every character is a
+/// leaf at the offset it was read from, so the tree prints back as exactly what was written. What a <c>w:p</c> or a <c>w:rPr</c>
+/// <em>means</em> — a paragraph, a run's look — is the stages' to work out (<see cref="DocxFormatting"/>); what an element is called and what
+/// its attributes say is spelled here, read on demand from its tag (<see cref="DocxMarkup"/>).
+/// </para>
+/// <para>
+/// Nothing is refused. Markup that does not read — a tag never closed, an end tag with no start — is held as written, saying why, and the
+/// rest reads on round it.
+/// </para>
+/// <para>
+/// <strong>A part written as it was is read as it was.</strong> A parse for one document (<see cref="Parsing"/>) keeps the parts it read
+/// and hands back every one standing outside the stretch a change wrote over, moved along by what the change added — so typing in the
+/// body reads the body and none of the styles, numbering or headers beside it.
+/// </para>
+/// </summary>
+public static class DocxParser
+{
+    /// <summary>The word naming what a document is written in — what its root says it is (<see cref="BlockNode"/>).</summary>
+    public const string Language = "docx";
+
+    /// <summary>
+    /// A parse for one document, which reads again only the parts a change reached — every other part handed back as it was read, moved
+    /// along where the change came before it.
+    /// </summary>
+    public static Func<string, ContentParse> Parsing()
+    {
+        string? last = null;
+        ContentNode? read = null;
+
+        return source =>
+        {
+            if (read is not null && last is not null)
+            {
+                if (string.Equals(source, last, StringComparison.Ordinal)) return ContentParse.Of(read);
+
+                read = Reread(read, last, source);
+            }
+            else read = Parse(source);
+
+            last = source;
+            return ContentParse.Of(read);
+        };
+    }
+
+    /// <summary>
+    /// A package read where its characters are held (<see cref="ContentLanguage.ReadsInPlace"/>): read whole the first time, and read again
+    /// after a change only where the change reached, from what it was read as and where the change wrote — never a copy of every character.
+    /// </summary>
+    public static Func<ContentStretch, ContentParse> InPlace() => static stretch =>
+        stretch is { From: 0, ReadBefore: { } before, WrittenSince: { } written }
+            ? ContentParse.Of(Reread(before, written.From, written.To, written.By, stretch.Characters))
+            : ContentParse.Of(Parse(stretch.Window));
+
+    /// <summary><paramref name="source"/> — a package as its text — as the parts it holds.</summary>
+    public static ContentNode Parse(string? source) => new DocxReading(source ?? string.Empty).Package();
+
+    /// <summary>The package read from <paramref name="before"/> read again as <paramref name="now"/>, what changed between them found by comparing them.</summary>
+    private static ContentNode Reread(ContentNode read, string before, string now)
+    {
+        var shortest = Math.Min(before.Length, now.Length);
+        var head = 0;
+        while (head < shortest && before[head] == now[head]) head++;
+
+        var tail = 0;
+        while (tail < shortest - head && before[before.Length - 1 - tail] == now[now.Length - 1 - tail]) tail++;
+
+        return Reread(read, head, before.Length - tail, now.Length - before.Length, ContentDocument.Of(now));
+    }
+
+    /// <summary>
+    /// The package <paramref name="read"/> was read as, read again once the characters it read from <paramref name="changedFrom"/> up to
+    /// <paramref name="changedTo"/> were written over, leaving <paramref name="now"/> <paramref name="by"/> characters longer — reading only
+    /// what the change reached, from the characters where they are held.
+    /// </summary>
+    private static ContentNode Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now)
+    {
+        // A change inside one element is read again in that element alone: everything before it kept as it was read, everything after moved along.
+        if (Inside(read, 0, 0, 0, 0, changedFrom, changedTo, by, now) is { } within) return new BlockNode(Language, within, DocxKinds.Package, offset: 0);
+
+        var parts = read.Children;
+        var kept = new List<ContentNode>(parts.Count);
+        var at = 0;
+        var index = 0;
+
+        // Parts ending before the change, and before the end of the line opening the next: a change to that line can make it open nothing, and
+        // what follows it then belongs to the part before.
+        while (index + 1 < parts.Count && parts[index].Kind == DocxKinds.Part && parts[index + 1].Kind == DocxKinds.Part
+               && at + parts[index].Width + parts[index + 1].Children[0].Width <= changedFrom)
+        {
+            kept.Add(parts[index]);
+            at += parts[index].Width;
+            index++;
+        }
+
+        var rereadFrom = at;
+
+        // Parts starting after the change, with room for a part's opening line the change may have reached into.
+        var after = parts.Count;
+        var afterStart = read.Width;
+        while (after > index && afterStart - parts[after - 1].Width > changedTo && parts[after - 1].Kind == DocxKinds.Part)
+        {
+            after--;
+            afterStart -= parts[after].Width;
+        }
+
+        var rereadTo = afterStart + by;
+        if (rereadTo < rereadFrom) return Parse(now.Slice(0, now.Length));
+
+        // The parts the change reached, read from their own characters, every offset counted from where they stand.
+        var middle = new DocxReading(now.Slice(rereadFrom, rereadTo - rereadFrom), 0, rereadTo - rereadFrom, 0, -rereadFrom).Parts(first: rereadFrom == 0);
+        kept.AddRange(middle);
+
+        for (var later = after; later < parts.Count; later++) kept.Add(parts[later].FurtherOn(by));
+
+        return new BlockNode(Language, kept, DocxKinds.Package, offset: 0);
+    }
+
+    /// <summary>
+    /// The children of <paramref name="node"/> once the characters it read from <paramref name="changedFrom"/> up to
+    /// <paramref name="changedTo"/> were written over, leaving the reading <paramref name="by"/> characters longer — the innermost element
+    /// standing wholly round the change read again on its own from <paramref name="now"/>, and what follows it moved along — or null where no
+    /// element of it stands wholly round the change, or the one that does does not read cleanly alone (<see cref="DocxReading.Element"/>).
+    /// <paramref name="node"/> stands at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>; the elements it holds
+    /// stand <paramref name="depth"/> inside their part's root, in the origin starting at <paramref name="frame"/>. A block moved along is the
+    /// same block: it is an origin following the piece before it.
+    /// </summary>
+    private static List<ContentNode>? Inside(ContentNode node, int stands, int shift, int depth, int frame, int changedFrom, int changedTo, int by, IContentCharacters now)
+    {
+        var children = node.Children;
+        var within = node.IsOrigin ? stands : frame;
+        var index = -1;
+
+        foreach (var (child, start, counted) in node.PartsPlaced(stands, shift))
+        {
+            index++;
+            if (child.Kind is not (DocxKinds.Part or DocxKinds.Element)) continue;
+
+            var end = start + child.Width;
+            if (start >= changedFrom || changedTo >= end) continue;
+
+            var deeper = child.Kind == DocxKinds.Part ? 0 : depth + 1;
+            var again = Inside(child, start, counted, deeper, within, changedFrom, changedTo, by, now) is { } inner
+                ? child.With(inner)
+                : child.Kind == DocxKinds.Element ? new DocxReading(now.Slice(start, end + by - start), 0, end + by - start, depth, within - start).Element() : null;
+            if (again is null) return null;
+
+            var kept = new List<ContentNode>(children.Count);
+            for (var before = 0; before < index; before++) kept.Add(children[before]);
+            kept.Add(again);
+            for (var after = index + 1; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
+            return kept;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The words of a document as plain text — what a reader of it reads, for whatever wants its words without drawing them: each paragraph
+    /// of its body a line, the cells of a table's row apart by tabs, none of its markup.
+    /// </summary>
+    public static string Text(string? source) => DocxWords.Of(Parse(source));
+}
+
+/// <summary>What the pieces of a document held as text are, as written.</summary>
+public static class DocxKinds
+{
+    /// <summary>The whole package: its parts, one after another.</summary>
+    public const string Package = "docx-package";
+
+    /// <summary>One part of the package: the line naming it, and what it holds.</summary>
+    public const string Part = "docx-part";
+
+    /// <summary>The line opening a part: <c>&lt;?docx-part /word/document.xml?&gt;</c>.</summary>
+    public const string PartHeader = "docx-part-header";
+
+    /// <summary>A part's name, as the package names it: <c>/word/document.xml</c>.</summary>
+    public const string PartName = "docx-part-name";
+
+    /// <summary>What a part's opening line says of how its bytes are written: <c>bom</c>, <c>utf-16</c>.</summary>
+    public const string PartFlags = "docx-part-flags";
+
+    /// <summary>An element: its start tag, what it holds and its end tag — or one tag that is both.</summary>
+    public const string Element = "docx-element";
+
+    /// <summary>A start tag, an end tag, or one tag that closes itself.</summary>
+    public const string Tag = "docx-tag";
+
+    /// <summary>Characters between tags.</summary>
+    public const string Text = "docx-text";
+
+    /// <summary><c>&amp;amp;</c>, <c>&amp;#x2014;</c> — one character, by its name or its number.</summary>
+    public const string Reference = "docx-reference";
+
+    /// <summary>Characters written as they are, in a <c>&lt;![CDATA[…]]&gt;</c> section.</summary>
+    public const string CData = "docx-cdata";
+
+    /// <summary>The declaration opening a part: <c>&lt;?xml version="1.0"?&gt;</c>.</summary>
+    public const string Declaration = "docx-declaration";
+
+    /// <summary>A processing instruction, or a document type — what a reader of the markup reads past.</summary>
+    public const string Instruction = "docx-instruction";
+}

@@ -78,4 +78,10 @@
     <EmbeddedResource Include="Typesetting\Tex\Data\GlueSettings.xml" LogicalName="XamlMath.Data.GlueSettings.xml" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- DrawingML's preset shapes and text warps, as ISO/IEC 29500-1 (ECMA-376 Part 1, 5th edition) defines them in its electronic
+         inserts — the standard's own presetShapeDefinitions.xml and presetTextWarpDefinitions.xml, carried as they are and read once. -->
+    <EmbeddedResource Include="Docx\Drawing\Geometries\*.xml" />
+  </ItemGroup>
+
 </Project>

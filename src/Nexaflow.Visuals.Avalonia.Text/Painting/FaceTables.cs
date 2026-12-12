@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using SkiaSharp;
+using System.Collections.Concurrent;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Painting;
 
@@ -32,6 +33,8 @@ internal sealed class FaceTables
 
     /// <summary>The OS/2 table's <c>fsSelection</c> bit by which a face asks to be measured by its typographic metrics.</summary>
     private const int UseTypoMetrics = 0x80;
+
+    private readonly ConcurrentDictionary<string, byte[]> _tables = new(StringComparer.Ordinal);
 
     private FaceTables(SKTypeface? skia, double ascent, double descent, Rules rules)
     {
@@ -70,6 +73,14 @@ internal sealed class FaceTables
 
     /// <summary>How tall a line set in it is, in ems.</summary>
     public double LineSpacing => Ascent + Descent;
+
+    /// <summary>
+    /// The bytes of the table <paramref name="tag"/> as the font holds them, read once; empty where the font has no such table or could not be
+    /// opened.
+    /// </summary>
+    public ReadOnlyMemory<byte> Table(string tag) => tag.Length != 4 || Skia is null
+        ? ReadOnlyMemory<byte>.Empty
+        : _tables.GetOrAdd(tag, static (name, skia) => skia.TryGetTableData(Tag(name), out var data) ? data : [], Skia);
 
     /// <summary>What <paramref name="glyphs"/>' tables say, read the first time it is asked.</summary>
     public static FaceTables Of(GlyphTypeface glyphs) => Held.GetValue(glyphs, Read);

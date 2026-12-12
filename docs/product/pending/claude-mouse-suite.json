@@ -279,7 +279,7 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
             "class": "WritingJourneyTests",
-            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+            "method": "A_draft_reloads_on_request_and_text_rich_text_and_Word_documents_open_read_only_and_are_written_in_once_editing"
           }
         ]
       }
@@ -297,7 +297,7 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
             "class": "WritingJourneyTests",
-            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+            "method": "A_draft_reloads_on_request_and_text_rich_text_and_Word_documents_open_read_only_and_are_written_in_once_editing"
           }
         ]
       }
@@ -315,7 +315,7 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
             "class": "WritingJourneyTests",
-            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+            "method": "A_draft_reloads_on_request_and_text_rich_text_and_Word_documents_open_read_only_and_are_written_in_once_editing"
           }
         ]
       }
@@ -332,7 +332,7 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/WritingJourneyTests.cs",
             "class": "WritingJourneyTests",
-            "method": "A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing"
+            "method": "A_draft_reloads_on_request_and_text_rich_text_and_Word_documents_open_read_only_and_are_written_in_once_editing"
           }
         ]
       }

@@ -45,6 +45,7 @@ public static class BundledFileMap
 
         ["/document/pdf/read"]  = new DoubleClickOutcome.OpensIn("PdfView"),
         ["/document/rtf"]       = new DoubleClickOutcome.OpensIn("WritingView"),
+        ["/document/docx"]      = new DoubleClickOutcome.OpensIn("WritingView"),
         ["/email"]              = new DoubleClickOutcome.OpensIn("EmailView"),
         ["/font"]               = new DoubleClickOutcome.OpensIn("FontView"),
         ["/hdf5"]               = new DoubleClickOutcome.OpensIn("Hdf5View"),

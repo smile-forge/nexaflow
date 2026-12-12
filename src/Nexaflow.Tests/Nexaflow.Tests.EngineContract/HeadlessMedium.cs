@@ -164,8 +164,8 @@ internal sealed class HeadlessMedium : ILayoutMedium
     {
         public override double Height => size * LineHeight;
 
-        public override LayoutRect Letter(int index) =>
-            index >= 0 && index < line.Length ? new LayoutRect(index * size * Advance, 0, size * Advance, Height) : new LayoutRect(0, 0, 0, 0);
+        public override IReadOnlyList<LayoutRect> Letters() =>
+            [.. Enumerable.Range(0, line.Length).Select(index => new LayoutRect(index * size * Advance, 0, size * Advance, Height))];
 
         public override void Dispose() { }
     }
