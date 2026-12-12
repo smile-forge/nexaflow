@@ -209,6 +209,16 @@ public class ShowRtfActionConformance : ViewerActionConformanceTests
 }
 
 [TestClass]
+[CoversNode("odt-open-actions")]
+public class ShowOdtActionConformance : ViewerActionConformanceTests
+{
+    protected override IFileAction CreateAction(IShellServices shell) =>
+        new Nexaflow.Features.Writing.Odt.FileActions.ShowOdtAction(shell);
+    protected override string ExpectedPageKind => "Writing";
+    protected override string AcceptableFile   => @"C:\docs\report.odt";
+}
+
+[TestClass]
 [CoversNode("docx-open-actions")]
 public class ShowDocxActionConformance : ViewerActionConformanceTests
 {

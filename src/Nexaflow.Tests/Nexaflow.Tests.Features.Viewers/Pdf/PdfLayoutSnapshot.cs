@@ -29,10 +29,13 @@ internal static class PdfLayoutSnapshot
     /// <summary>Lengths are written to a hundredth of a device-independent pixel: finer than any change a reader sees.</summary>
     private const string Length = "0.##";
 
-    public static string Of(LayoutTree tree)
+    public static string Of(LayoutTree tree) => Of(tree.Root);
+
+    /// <summary>Every piece from <paramref name="root"/> down, and every mark each draws, one to a line.</summary>
+    public static string Of(LayoutPiece root)
     {
         var text = new StringBuilder();
-        foreach (var piece in tree.Root.SelfAndDescendants())
+        foreach (var piece in root.SelfAndDescendants())
         {
             text.Append(' ', piece.Depth).Append(piece.Kind).Append(' ').Append(Box(piece.Bounds));
             if (piece.Part is { } part) text.Append(" part ").Append(part.Start).Append('+').Append(part.Length);

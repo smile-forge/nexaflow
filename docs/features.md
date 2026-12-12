@@ -428,7 +428,8 @@ its `Value` is read.
 The Writing page is the worked example. One page kind, `Writing`, opens, holds, watches and saves a document, and asks its
 format only what differs between formats: the language it is written in and read by, its views, whether it has an outline, its
 footer (`IWritingTally`), the units the assistant reads and edits it in (`UnitsOf`), and what Save as offers. Markdown
-(`Nexaflow.Features.Writing.Markdown`), rich text (`Nexaflow.Features.Writing.Rtf`) and Word documents (`Nexaflow.Features.Writing.Docx`) are its sub-features; plain text is
+(`Nexaflow.Features.Writing.Markdown`), rich text (`Nexaflow.Features.Writing.Rtf`), OpenDocument text (`Nexaflow.Features.Writing.Odt`) and Word
+documents (`Nexaflow.Features.Writing.Docx`) are its sub-features; plain text is
 built in, for a text file opened **As Writing**. Each format is toolkit-free — it says what a document is, and the page draws it.
 
 ## Converting content — `IContentConversion`

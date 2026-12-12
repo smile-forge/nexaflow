@@ -125,7 +125,7 @@ public static class EmbeddedPictures
 
             return null;
         }
-        catch (Exception ex) when (ex is ArgumentException or ExternalException or OverflowException)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ExternalException or OverflowException)
         {
             return null;
         }

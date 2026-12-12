@@ -263,6 +263,34 @@ internal static class Shipped
         };
 
     /// <summary>
+    /// An OpenDocument text: its styles part and its content part read as the XML they are written as, worked over by its stages into what
+    /// every element is and how it is set, and laid as the pages it is printed on.
+    /// </summary>
+    public static readonly ContentLanguage Odt = new(
+        Reads: static word => Nexaflow.Markdown.Odt.OdtParser.Language.Equals(word?.Trim(), StringComparison.OrdinalIgnoreCase),
+        Parser: Nexaflow.Markdown.Odt.OdtParser.Parsing,
+        Stages: static (_, show) =>
+        [
+            // Each keeps what it made of every part, section and block of the text the parser hands back as the very piece it was.
+            new Nexaflow.Markdown.Odt.Stages.ResolveNames(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.ResolveStyles(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.ReadSpaces(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.NumberLists(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.PromoteHeadings(show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.FindPictures(show.Inputs.Pictures, show.Memory),
+            new Nexaflow.Markdown.Odt.Stages.ReadChanges(),
+        ],
+    Builder: ContentLayouts.Odt)
+        {
+            // Read whole as one unit, so its pages follow one another, and laid where the reader is: only the pages they reach are set.
+            Windowed = Nexaflow.Markdown.Odt.OdtParser.InPlace,
+            ReadsInPlace = Nexaflow.Markdown.Odt.OdtParser.InPlace,
+            Writable = true,
+            Editing = Nexaflow.Markdown.Engine.Odt.OdtEdits.Instance,
+            Transpile = Transpiles.By<Nexaflow.Markdown.Engine.Odt.OdtSpelling>(),
+        };
+
+    /// <summary>
     /// <c>mermaid</c>: a block whose header names the diagram it is, held whole as written in that diagram's own language — which
     /// is what is drawn, nothing of this one being (<see cref="MermaidFenceParser"/>). A header naming no diagram is shown as
     /// written, the keyword marked.

@@ -1,0 +1,12 @@
+{
+  "Odt.Format.Name": "Texte OpenDocument (ODT)",
+  "Odt.Format.Template": "Modèle de texte OpenDocument (OTT)",
+  "Odt.Format.Flat": "Texte OpenDocument à plat (FODT)",
+  "Odt.Action.AsOdt": "En OpenDocument",
+  "Odt.Action.AsOdtTip": "Afficher le document tel qu'il s'imprime page par page : ses styles, listes, tableaux, images et notes",
+  "Odt.Action.AsOdtDescription": "Texte OpenDocument (ODT) dans une page Rédaction : mis en page comme ses pages, consultable, modifiable sur place, ses mots lus par l'assistant (.odt, .ott, .fodt)",
+
+  "Odt.Footer.WordsFormat": "{0:N0} mots",
+  "Odt.Footer.ParagraphsFormat": "{0:N0} paragraphes",
+  "Odt.Error.NotOdt": "Ce fichier n'est pas un texte OpenDocument : il n'utilise pas l'espace de noms office d'OpenDocument."
+}

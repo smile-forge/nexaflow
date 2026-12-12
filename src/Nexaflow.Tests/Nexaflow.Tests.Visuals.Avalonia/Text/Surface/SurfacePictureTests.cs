@@ -80,4 +80,25 @@ public class SurfacePictureTests
             Assert.AreEqual(RedPixels(first), RedPixels(again), "the kept picture paints as the first did");
         });
     });
+
+    [TestMethod]
+    public void APlaceableWindowsMetafile_IsPlayed_AtTheSizeItsHeaderSays()
+    {
+        // A placeable header saying an inch by half an inch at 1440 to the inch, then a metafile of nothing but its own header and end.
+        var bytes = new List<byte>();
+        void Words(params ushort[] words) { foreach (var word in words) bytes.AddRange(BitConverter.GetBytes(word)); }
+
+        Words(0xCDD7, 0x9AC6, 0, 0, 0, 1440, 720, 1440, 0, 0);
+        var sum = (ushort)0;
+        for (var at = 0; at < 20; at += 2) sum ^= BitConverter.ToUInt16([.. bytes], at);
+        Words(sum);
+        Words(1, 9, 0x0300, 12, 0, 0, 3, 0, 0);
+        Words(3, 0, 0);
+
+        using var picture = PictureDecoding.Decode([.. bytes]);
+
+        Assert.IsNotNull(picture, "a metafile no decoder reads is played");
+        Assert.AreEqual(96, picture.PixelSize.Width, 1, "an inch across, at the reader's 96 to the inch");
+        Assert.AreEqual(48, picture.PixelSize.Height, 1, "half an inch down");
+    }
 }

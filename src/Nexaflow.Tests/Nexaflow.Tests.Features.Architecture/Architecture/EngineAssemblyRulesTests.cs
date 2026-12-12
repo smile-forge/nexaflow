@@ -24,8 +24,9 @@ public class EngineAssemblyRulesTests
     private static readonly string[] Toolkit = ["PresentationCore", "PresentationFramework", "WindowsBase", "System.Xaml", "System.Windows.Forms"];
 
     /// <summary>What the engine itself references of Nexaflow's: the icon names a diagram draws, the user's words, and the
-    /// code readings that colour and fold code.</summary>
-    private static readonly string[] OwnReferences = ["Nexaflow.Icons", "Nexaflow.Localization", "Nexaflow.Syntax"];
+    /// code readings that colour and fold code — and, for its build alone, never as an assembly, the compiler of the hyphenation
+    /// images it embeds.</summary>
+    private static readonly string[] OwnReferences = ["Nexaflow.Icons", "Nexaflow.Localization", "Nexaflow.Syntax", "Nexaflow.HyphenationCompiler"];
 
     [TestMethod]
     [TestCategory("Unit")]
