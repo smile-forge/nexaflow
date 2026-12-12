@@ -30,7 +30,11 @@ namespace Nexaflow.Tests.Features.Writing;
 /// What a document of a corpus is read into before it is laid: its text in the language it is shown in, where its pictures are found, and what
 /// to do once it has been laid — a package unpacked to be read, let go of.
 /// </summary>
-internal sealed record CorpusReading(string Text, IContentPictures? Pictures, Action? Done = null);
+internal sealed record CorpusReading(string Text, IContentPictures? Pictures, Action? Done = null)
+{
+    /// <summary>What the document holds that the measures are read against — the features it uses, by a name the bar can name.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}
 
 /// <summary>
 /// A corpus of documents in one format read, each laid into its pages as the Writing page lays it, and its first page held against the same page
@@ -80,13 +84,13 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
 
     private static readonly Regex Word = new(@"[\p{L}\p{N}]+", RegexOptions.Compiled);
 
-    private const string Header = "id,status,ms,sheets,their_words,our_words,recall,precision,anywhere,similarity,dx_mm,dy_mm,notes";
+    private const string Header = "id,status,ms,sheets,their_words,our_words,recall,precision,anywhere,similarity,dx_mm,dy_mm,notes,tags";
 
     /// <summary>
     /// Every document of <paramref name="corpus"/> in the format held against the reference — those <paramref name="only"/> names, by id, where it
     /// names any, and the first <paramref name="limit"/> where it is above nought — with what was written. Says what threw while it was read or laid.
     /// </summary>
-    public IReadOnlyList<string> Sweep(string corpus, IReadOnlySet<string>? only = null, int limit = 0)
+    public IReadOnlyList<string> Sweep(string corpus, CorpusBar? bar, IReadOnlySet<string>? only = null, int limit = 0)
     {
         var documents = Path.Combine(corpus, "documents", format);
         var renders = Path.Combine(corpus, "renders", reference.Folder, format);
@@ -107,12 +111,115 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
                          new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 2) },
                          file => held.Add(this.Document(file, renders, pages, Path.Combine(unpacking, Path.GetFileNameWithoutExtension(file)), escaped)));
 
-        var all = held.OrderBy(static row => row.Id, StringComparer.Ordinal).ToList();
+        // A document that ran out of time while every core was busy is laid again on its own, so only one too slow by itself is timed out.
+        var all = held.ToList();
+        for (var at = 0; at < all.Count; at++)
+            if (all[at].Status == "timeout" && files.FirstOrDefault(file => Path.GetFileNameWithoutExtension(file) == all[at].Id) is { } slow)
+                all[at] = this.Document(slow, renders, pages, Path.Combine(unpacking, all[at].Id), escaped);
+
+        all = [.. all.OrderBy(static row => row.Id, StringComparer.Ordinal)];
         File.WriteAllLines(Path.Combine(work, "documents.csv"), [Header, .. all.Select(static row => row.Csv())]);
         File.WriteAllText(Path.Combine(work, "summary.txt"), this.Summary(all, clock.Elapsed));
         File.WriteAllText(Path.Combine(work, "index.html"), this.Review(all));
 
-        return [.. escaped];
+        // The measures over the corpus are held only where all of it was swept; the gates every document passes, wherever it was.
+        return bar is null ? [.. escaped] : [.. escaped, .. Barred(all, bar, whole: only is not { Count: > 0 } && limit <= 0, work)];
+    }
+
+    // ── The bar ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// <paramref name="all"/> held against <paramref name="bar"/>: every document against the gates it passes, by the ledger, and — where
+    /// <paramref name="whole"/> says the corpus was swept whole — every measure against its baseline; what failed. How far each measure stands
+    /// from its target goes in the summary, and the ledger as this sweep would write it beside it, <c>ledger-proposed.txt</c>.
+    /// </summary>
+    private static List<string> Barred(List<Held> all, CorpusBar bar, bool whole, string work)
+    {
+        var failures = new List<string>();
+        var report = new StringBuilder("\n== the bar\n");
+
+        var gated = all.SelectMany(row => Gates(row, bar).Select(gate => (Row: row, Gate: gate))).ToList();
+        var failing = gated.Select(static pair => (pair.Row.Id, pair.Gate)).ToHashSet();
+        var swept = all.Select(static row => row.Id).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (row, gate) in gated)
+            if (!bar.Ledger.ContainsKey((row.Id, gate))) failures.Add($"{row.Id} fails the {gate} gate, and the ledger does not let it through");
+
+        foreach (var (id, gate) in bar.Ledger.Keys)
+            if (swept.Contains(id) && !failing.Contains((id, gate))) failures.Add($"{id} passes the {gate} gate now: take it out of the ledger");
+
+        foreach (var gate in new[] { CorpusBar.Laid, CorpusBar.Words, CorpusBar.Similarity })
+            report.Append(CultureInfo.InvariantCulture,
+                          $"  gate {gate,-10} {gated.Count(pair => pair.Gate == gate),6} document(s) below it, {bar.Ledger.Keys.Count(key => key.Gate == gate),6} in the ledger\n");
+
+        if (whole)
+            foreach (var measure in bar.Measures)
+            {
+                if (Measured(measure.Name, all, bar) is not { } value) continue;
+
+                var standing = measure.AsGood(value, measure.Target) ? "target met"
+                    : measure.AsGood(value, measure.Baseline) ? $"{Math.Abs(measure.Target - value):0.###} short of the target" : "BELOW ITS BASELINE";
+                report.Append(CultureInfo.InvariantCulture,
+                              $"  {measure.Name,-18} {value,10:0.###}   target {measure.Target,8:0.###}   baseline {measure.Baseline,8:0.###}   {standing}\n");
+
+                if (!measure.AsGood(value, measure.Baseline))
+                    failures.Add($"{measure.Name} came to {value:0.###}, below its baseline {measure.Baseline:0.###}");
+                else if (!measure.AsGood(measure.Baseline, value))
+                    report.Append(CultureInfo.InvariantCulture, $"    the baseline can rise to {value:0.###}\n");
+            }
+        else
+            report.Append("  measures are held only when the whole corpus is swept\n");
+
+        File.AppendAllText(Path.Combine(work, "summary.txt"), report.ToString());
+        File.WriteAllLines(Path.Combine(work, "ledger-proposed.txt"),
+                           ["# <id> <gate> <why> — the documents this sweep found below a gate, with why where the ledger said it, else what they hold.",
+                            .. gated.OrderBy(static pair => pair.Gate, StringComparer.Ordinal).ThenBy(static pair => pair.Row.Id, StringComparer.Ordinal)
+                                    .Select(pair => $"{pair.Row.Id} {pair.Gate} {bar.Ledger.GetValueOrDefault((pair.Row.Id, pair.Gate)) ?? Why(pair.Row, pair.Gate)}")]);
+
+        return failures;
+    }
+
+    /// <summary>The gates <paramref name="row"/> falls below.</summary>
+    private static IEnumerable<string> Gates(Held row, CorpusBar bar)
+    {
+        if (row.Status is "escaped" or "timeout" or "unreadable" or "not text" or "drew nothing") yield return CorpusBar.Laid;
+
+        if (bar.LeastWords is { } least && row.Anywhere is { } drawn && row.TheirWords >= 5 && drawn < least) yield return CorpusBar.Words;
+
+        if (row.Similarity is { } alike && bar.Looks.Any(look => alike < look.Least && row.Tags.Any(tag => tag.StartsWith(look.Prefix, StringComparison.Ordinal))))
+            yield return CorpusBar.Similarity;
+    }
+
+    /// <summary>Why a document falls below a gate, as far as a sweep can tell: what stopped it being laid, else what it holds.</summary>
+    private static string Why(Held row, string gate) =>
+        gate == CorpusBar.Laid ? Clean($"{row.Status}: {row.Notes}").Trim()
+        : row.Tags.Count > 0 ? $"not yet looked at; holds {string.Join(", ", row.Tags)}" : "not yet looked at";
+
+    /// <summary>What the measure <paramref name="name"/> comes to over <paramref name="all"/>, or null where nothing was measured for it.</summary>
+    private static double? Measured(string name, List<Held> all, CorpusBar bar)
+    {
+        var measured = all.Where(static row => row.Measured).ToList();
+        return name switch
+        {
+            "recall-median" => At(measured.Select(static row => row.Recall), 0.5),
+            "recall-p25" => At(measured.Select(static row => row.Recall), 0.25),
+            "precision-median" => At(measured.Select(static row => row.Precision), 0.5),
+            "precision-p25" => At(measured.Select(static row => row.Precision), 0.25),
+            "similarity-median" => At(measured.Select(static row => row.Similarity), 0.5),
+            "similarity-p25" => At(measured.Select(static row => row.Similarity), 0.25),
+            "words-drawn" => measured.Where(static row => row.Anywhere is not null && row.TheirWords >= 5).ToList() is { Count: > 0 } worded
+                ? (double)worded.Count(row => row.Anywhere >= (bar.LeastWords ?? 1)) / worded.Count
+                : null,
+            "lay-p90-ms" => At(all.Where(static row => row.Status == "ok").Select(static row => (double?)row.Ms), 0.9),
+            _ => throw new InvalidDataException($"the bar names a measure no sweep makes: {name}"),
+        };
+    }
+
+    /// <summary>The value <paramref name="share"/> of the way along <paramref name="values"/> sorted, or null where there are none.</summary>
+    private static double? At(IEnumerable<double?> values, double share)
+    {
+        var sorted = values.OfType<double>().Order().ToList();
+        return sorted.Count == 0 ? null : sorted[Math.Min(sorted.Count - 1, (int)(share * sorted.Count))];
     }
 
     // ── One document ────────────────────────────────────────────────────────
@@ -122,10 +229,13 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
                                double? Precision = null, double? Anywhere = null, double? Similarity = null, double? Dx = null, double? Dy = null,
                                string Notes = "")
     {
+        /// <summary>What the document holds, as its reading tagged it.</summary>
+        public IReadOnlyList<string> Tags { get; init; } = [];
+
         public bool Measured => this.Recall is not null || this.Similarity is not null;
 
         public string Csv() => string.Join(',', this.Id, this.Status, this.Ms, this.Sheets, this.TheirWords, this.OurWords, F(this.Recall), F(this.Precision),
-                                           F(this.Anywhere), F(this.Similarity), F(this.Dx), F(this.Dy), Clean(this.Notes));
+                                           F(this.Anywhere), F(this.Similarity), F(this.Dx), F(this.Dy), Clean(this.Notes), string.Join(' ', this.Tags));
     }
 
     /// <summary>What laying a document came to: its sheets, the words of its first and of all of them, and its first page drawn.</summary>
@@ -158,13 +268,13 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
             var laying = Task.Factory.StartNew(() => this.Laid(id, reading, area), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             try
             {
-                if (!laying.Wait(Budget)) return new Held(id, "timeout", clock.ElapsedMilliseconds);
+                if (!laying.Wait(Budget)) return new Held(id, "timeout", clock.ElapsedMilliseconds) { Tags = reading.Tags };
             }
             catch (AggregateException ex) when (ex.InnerException is { } inner and not OutOfMemoryException)
             {
                 escaped.Enqueue($"{id}: {inner.GetType().Name}: {inner.Message}");
                 return new Held(id, "escaped", clock.ElapsedMilliseconds,
-                                Notes: $"{inner.GetType().Name}: {inner.Message} {inner.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}");
+                                Notes: $"{inner.GetType().Name}: {inner.Message} {inner.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}") { Tags = reading.Tags };
             }
 
             var ours = laying.Result;
@@ -201,7 +311,7 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
                 }
 
                 var status = theirs is null ? "no reference" : ours.Page is null ? "drew nothing" : "ok";
-                return new Held(id, status, ms, ours.Sheets, said?.Count ?? 0, ours.First.Count, recall, precision, anywhere, similarity, dx, dy);
+                return new Held(id, status, ms, ours.Sheets, said?.Count ?? 0, ours.First.Count, recall, precision, anywhere, similarity, dx, dy) { Tags = reading.Tags };
             }
         }
         finally
