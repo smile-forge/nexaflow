@@ -11,7 +11,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// summary is — is written in, then changed on disk by another program: what the reader wrote stays, the banner offers the file as
 /// it now is, and Reload asks before losing what they wrote. Then a text file opened As Writing opens read-only, and Edit starts and
 /// stops editing it; and a rich-text document opened As rich text is written in once editing, and stopped with a word not saved,
-/// asks before the file is put back as it is on disk. One launch for the whole page, every format on it.
+/// asks before the file is put back as it is on disk; and a Word document opened As Word document is drawn on its pages with the
+/// formatting bar it is written with, and written in the same way. One launch for the whole page, every format on it.
 /// </summary>
 [TestClass]
 [CoversNode("writing")]
@@ -48,8 +49,9 @@ public class WritingJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:writing-as-writing")]
     [JourneyCovers("node:writing-editing")]
     [CoversNode("writing-rtf")]
+    [CoversNode("writing-docx")]
     [JourneyCovers("node:writing-formats")]
-    public void A_draft_reloads_on_request_and_text_and_rich_text_open_read_only_and_are_written_in_once_editing()
+    public void A_draft_reloads_on_request_and_text_rich_text_and_Word_documents_open_read_only_and_are_written_in_once_editing()
     {
         Assert.IsNotNull(WaitForId("WritingView", 15), "The Writing tab did not open on the draft it was launched with.");
 
@@ -78,6 +80,23 @@ public class WritingJourneyTests : UiJourneyTestBase
         var rich = OpenFileVia(TestSampleData.Path("rtf"), "sample.rtf", "ShowRtfAction", "WritingView");
         Check("A rich-text document opens on a Writing page through As rich text", () => rich is not null);
         CheckPresent("The drawn document", "Writing_Editor");
+        CheckInvoke("Edit starts editing it", "Writing_Edit");
+        Check("A word is written into the document", () =>
+        {
+            var editor = WaitForId("Writing_Editor", 5);
+            if (editor is null) return false;
+            editor.Click();
+            Keyboard.Type("Written ");
+            Wait.UntilInputIsProcessed();
+            return true;
+        });
+        CheckInvoke("Edit again stops editing", "Writing_Edit");
+        Check("Stopping with a word not saved asks before it is lost", () => PressInDialog("Chrome_ConfirmOk"));
+
+        var word = OpenFileVia(TestSampleData.Path("office"), "text.docx", "ShowDocxAction", "WritingView");
+        Check("A Word document opens on a Writing page through As Word document", () => word is not null);
+        CheckPresent("The document drawn on its pages", "Writing_Editor");
+        CheckPresent("The formatting bar it is written with", "Writing_Formatting");
         CheckInvoke("Edit starts editing it", "Writing_Edit");
         Check("A word is written into the document", () =>
         {

@@ -184,4 +184,7 @@ public static class ContentLayouts
 
     /// <summary>An OpenDocument text: the pages it is printed on, each at its own size, one under another.</summary>
     public static Type Odt => typeof(Nexaflow.Markdown.Layout.Odt.OdtBuilder);
+
+    /// <summary>A Word document's pages (<see cref="Docx.DocxBuilder"/>).</summary>
+    public static Type Docx => typeof(Nexaflow.Markdown.Layout.Docx.DocxBuilder);
 }

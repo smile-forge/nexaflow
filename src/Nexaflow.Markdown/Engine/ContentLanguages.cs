@@ -36,6 +36,7 @@ public static class ContentLanguages
         Shipped.Rtf,
         Shipped.Pdf,
         Shipped.Odt,
+        Shipped.Docx,
 
         Shipped.Nomnoml,
         Shipped.Packet,

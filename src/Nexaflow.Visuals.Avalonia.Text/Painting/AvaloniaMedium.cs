@@ -9,6 +9,7 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Avalonia.Icons;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 using SkiaSharp;
+using Nexaflow.Markdown.Layout.Maths;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Painting;
 
@@ -23,7 +24,7 @@ namespace Nexaflow.Visuals.Avalonia.Text.Painting;
 /// on one thread is drawn on another.
 /// </para>
 /// </summary>
-public sealed class AvaloniaMedium : ILayoutMedium
+public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
 {
     /// <summary>The medium everything laid on this thread is made in.</summary>
     public static AvaloniaMedium OnThisThread => _onThisThread ??= new AvaloniaMedium();
@@ -92,6 +93,10 @@ public sealed class AvaloniaMedium : ILayoutMedium
 
         return _fonts[file] = new AvaloniaFace(AvaloniaFonts.Instance.Face(file), AvaloniaFonts.Instance.Glyphs(file));
     }
+
+    /// <inheritdoc/>
+    public ReadOnlyMemory<byte> Table(LayoutFace face, string tag) =>
+        face is AvaloniaFace { Tables: { } tables } ? tables.Table(tag) : ReadOnlyMemory<byte>.Empty;
 
     public IShapedGlyphs? Character(LayoutFace face, char character, double size, LayoutPoint origin)
     {

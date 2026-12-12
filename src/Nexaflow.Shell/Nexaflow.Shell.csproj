@@ -118,10 +118,11 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Ssdp\Nexaflow.Features.Network.Ssdp.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Actions\Nexaflow.Features.Network.Actions.csproj" />
-    <!-- The Writing page's formats: what makes a document Markdown, rich text or OpenDocument, shipped beside the page that shows it. -->
+    <!-- The Writing page's formats: what makes a document Markdown, rich text, OpenDocument or Word, shipped beside the page that shows it. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing.Markdown\Nexaflow.Features.Writing.Markdown.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing.Rtf\Nexaflow.Features.Writing.Rtf.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing.Odt\Nexaflow.Features.Writing.Odt.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing.Docx\Nexaflow.Features.Writing.Docx.csproj" />
   </ItemGroup>
 
   <ItemGroup>

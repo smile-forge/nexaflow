@@ -98,32 +98,29 @@ public static class EmbeddedPictures
     // ── Metafiles ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// A metafile as a file holds it — an enhanced one, a placeable Windows one whose header says how large it is drawn, or a bare Windows one —
-    /// played onto a bitmap at its own size; null for bytes that are none of them, or that GDI does not read.
+    /// <paramref name="bytes"/> played as the Windows metafile they are — an enhanced one (EMF), or one of the older kind (WMF), with the header a
+    /// placeable one carries its size in or without — onto a bitmap; null where they are no metafile, or one GDI cannot read. What a document
+    /// keeps a picture as in a file of its own, an embedded object's preview most of all.
     /// </summary>
-    internal static Bitmap? Metafile(byte[] bytes)
+    public static Bitmap? Metafile(byte[] bytes)
     {
         try
         {
-            if (bytes.Length > 44 && BitConverter.ToUInt32(bytes, 0) == 1 && BitConverter.ToUInt32(bytes, 40) == Native.EnhancedSignature)
+            // An enhanced metafile opens with its header record (type 1), " EMF" forty bytes in.
+            if (bytes.Length >= 44 && BitConverter.ToInt32(bytes, 0) == 1 && BitConverter.ToUInt32(bytes, 40) == 0x464D4520)
                 return Played(EnhancedFrom(bytes));
 
-            if (bytes.Length > Native.PlaceableSize && BitConverter.ToUInt32(bytes, 0) == Native.PlaceableKey)
+            // A placeable one opens with its key, then where it is drawn and how many of its units make an inch; the metafile itself follows.
+            if (bytes.Length > 22 && BitConverter.ToUInt32(bytes, 0) == 0x9AC6CDD7)
             {
-                // Its box in its own units, and how many of those make an inch: the size it is drawn at, in hundredths of a millimetre.
-                var inch = BitConverter.ToUInt16(bytes, 14) is > 0 and var units ? units : 1440;
-                var picture = new Native.MetafilePicture
-                {
-                    Mapping = Native.Anisotropic,
-                    Width = (int)Math.Round(Math.Abs(BitConverter.ToInt16(bytes, 10) - BitConverter.ToInt16(bytes, 6)) * 2540.0 / inch),
-                    Height = (int)Math.Round(Math.Abs(BitConverter.ToInt16(bytes, 12) - BitConverter.ToInt16(bytes, 8)) * 2540.0 / inch),
-                };
-
-                var records = bytes[Native.PlaceableSize..];
-                return Played(Native.SetWinMetaFileBits((uint)records.Length, records, IntPtr.Zero, ref picture));
+                var (left, top, right, bottom) = (BitConverter.ToInt16(bytes, 6), BitConverter.ToInt16(bytes, 8), BitConverter.ToInt16(bytes, 10), BitConverter.ToInt16(bytes, 12));
+                var inch = Math.Max(1, (int)BitConverter.ToUInt16(bytes, 14));
+                var size = new PictureMetafile(Native.Anisotropic, (right - left) * 2540 / inch, (bottom - top) * 2540 / inch);
+                return Played(EnhancedFrom(bytes[22..], size));
             }
 
-            if (bytes.Length > 18 && BitConverter.ToUInt16(bytes, 0) is 1 or 2 && BitConverter.ToUInt16(bytes, 2) == 9)
+            // One with no such header opens with where it is kept (1, in memory; 2, on disk) and its header's length in words, nine.
+            if (bytes.Length >= 18 && BitConverter.ToUInt16(bytes, 0) is 1 or 2 && BitConverter.ToUInt16(bytes, 2) == 9)
                 return Played(EnhancedFrom(bytes, null));
 
             return null;
@@ -282,13 +279,5 @@ public static class EmbeddedPictures
         [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool GdiFlush();
-
-        /// <summary>What an enhanced metafile's header says it is, at its fortieth byte: " EMF".</summary>
-        public const uint EnhancedSignature = 0x464D4520;
-
-        /// <summary>What a placeable Windows metafile opens with, and how long its header is.</summary>
-        public const uint PlaceableKey = 0x9AC6CDD7;
-
-        public const int PlaceableSize = 22;
     }
 }

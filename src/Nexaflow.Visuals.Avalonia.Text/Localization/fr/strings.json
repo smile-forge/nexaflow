@@ -1,5 +1,6 @@
 {
   "Text.Content.CouldNotSet": "Ceci n'a pas pu être composé : {0}",
+  "Text.Docx.NoBody": "Ce document Word n'a pas de corps à afficher.",
   "Text.Markdown.TaskDone": "Fait",
   "Text.Markdown.TaskUndone": "Pas fait, finalement",
   "Text.EventModeling.Automation": "UI/Automatisation",
