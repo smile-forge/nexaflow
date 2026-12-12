@@ -168,43 +168,103 @@ public static class OdtPackage
     /// The parts <paramref name="text"/> holds, as <see cref="Read(byte[])"/> joins them: its styles part where it opens with one, its content,
     /// and its settings part where one follows the content — each with the XML declaration written before it. A text that is one document —
     /// a flat one — is all content.
+    /// <para>
+    /// Parted where each part's root element starts, not where the one before it ends: a part written broken — a styles part cut short —
+    /// keeps to itself, rather than taking the parts after it in with it.
+    /// </para>
     /// </summary>
     public static OdtTextParts Parts(string text)
     {
-        var roots = new List<(string Name, int End)>();
+        var content = Opening(text, "document-content", 0);
+        if (content < 0) return Unnamed(text);
 
+        var start = Declared(text, content);
+        var settings = Opening(text, "document-settings", content);
+        var stop = settings < 0 ? text.Length : Declared(text, settings);
+
+        return new OdtTextParts(start > 0 ? text[..start] : null, text[start..stop], stop < text.Length ? text[stop..] : null);
+    }
+
+    /// <summary>
+    /// The parts of a text holding no content part by name — a flat document, or a package whose content is no OpenDocument: its styles part
+    /// where it opens with one, parted where that ends, and the rest its content.
+    /// </summary>
+    private static OdtTextParts Unnamed(string text)
+    {
         foreach (var part in ContentPart.Of(OdtParser.Parse(text)).Children)
         {
             if (part.Kind != OdtKinds.Element) continue;
 
             var name = part.Children.FirstOrDefault(child => child.Kind == OdtKinds.Tag)?.Children.FirstOrDefault(child => child.Kind == OdtKinds.Name)?.Text;
-            if (name is null) continue;
+            if (name is null || !(name == "document-styles" || name.EndsWith(":document-styles", StringComparison.Ordinal))) break;
 
             var end = part.End;
             while (end < text.Length && text[end] != '<') end++;
-            roots.Add((name[(name.IndexOf(':') + 1)..], end));
+
+            return new OdtTextParts(text[..end], text[end..], null);
         }
 
-        var start = roots.Count > 0 && roots[0].Name == "document-styles" ? roots[0].End : 0;
-        var settingsAt = roots.FindIndex(root => root.Name == "document-settings");
-        var stop = settingsAt > 0 && roots[settingsAt - 1].Name != "document-styles" ? roots[settingsAt - 1].End : text.Length;
-
-        return new OdtTextParts(start > 0 ? text[..start] : null, text[start..stop], stop < text.Length ? text[stop..] : null);
+        return new OdtTextParts(null, text, null);
     }
+
+    /// <summary>Where the first root element named <paramref name="local"/> — under whatever prefix — opens at or after <paramref name="from"/>, or less than nought.</summary>
+    private static int Opening(string text, string local, int from) =>
+        RootOpening(local).Match(text, from) is { Success: true } found ? found.Index : -1;
+
+    private static System.Text.RegularExpressions.Regex RootOpening(string local) =>
+        new($"<(?:[A-Za-z_][\\w.-]*:)?{local}(?=[\\s/>]|$)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Where the part whose root opens at <paramref name="root"/> starts: at the XML declaration written before it, where nothing but a document
+    /// type, comments, instructions and space stand between the two.
+    /// </summary>
+    private static int Declared(string text, int root)
+    {
+        var before = text.LastIndexOf("<?xml", root, StringComparison.Ordinal);
+        return before >= 0 && Prolog.IsMatch(text.AsSpan(before, root - before)) ? before : root;
+    }
+
+    /// <summary>An XML declaration and what may follow it before the root: a document type, comments, instructions, space.</summary>
+    private static readonly System.Text.RegularExpressions.Regex Prolog = new(
+        @"^<\?xml[^>]*\?>(?:\s+|<!DOCTYPE[^>\[]*(?:\[[^\]]*\])?\s*>|<!--.*?-->|<\?.*?\?>)*$",
+        System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>A package's parts as one text: its styles, its content, then its settings, each where it has one.</summary>
     public static string Joined(string? styles, string content, string? settings) => (styles ?? string.Empty) + content + (settings ?? string.Empty);
 
+    /// <summary>
+    /// The package <paramref name="bytes"/> is — refused where it is no package, or where its manifest says its parts are encrypted: a document
+    /// protected by a password reads as noise, and saved again would be noise for good.
+    /// </summary>
     private static ZipArchive Opened(byte[] bytes, string package)
     {
+        ZipArchive zip;
         try
         {
-            return new ZipArchive(new MemoryStream(bytes, writable: false), ZipArchiveMode.Read);
+            zip = new ZipArchive(new MemoryStream(bytes, writable: false), ZipArchiveMode.Read);
         }
         catch (InvalidDataException)
         {
             throw new InvalidDataException($"{Path.GetFileName(package)} is not an OpenDocument: it is not a package.");
         }
+
+        if (zip.GetEntry(Manifest) is { } manifest && Encrypted(manifest))
+        {
+            zip.Dispose();
+            throw new InvalidDataException($"{Path.GetFileName(package)} is protected by a password: its parts are encrypted, and are not opened.");
+        }
+
+        return zip;
+    }
+
+    /// <summary>Whether a manifest says any of its package's files is encrypted.</summary>
+    private static bool Encrypted(ZipArchiveEntry manifest)
+    {
+        using var stream = manifest.Open();
+        using var read = new MemoryStream();
+        stream.CopyTo(read);
+
+        return Decoded(read.ToArray()).Contains(":encryption-data", StringComparison.Ordinal);
     }
 
     private static async Task<byte[]> Read(ZipArchiveEntry entry, CancellationToken ct)

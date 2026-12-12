@@ -46,6 +46,8 @@ public static class OdtFlat
     private static readonly XNamespace Draw = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
     private static readonly XNamespace Number = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
     private static readonly XNamespace Xlink = "http://www.w3.org/1999/xlink";
+
+    private static readonly XNamespace Form = "urn:oasis:names:tc:opendocument:xmlns:form:1.0";
     private static readonly XNamespace Manifest = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
     private static readonly XNamespace MathMl = "http://www.w3.org/1998/Math/MathML";
 
@@ -109,7 +111,7 @@ public static class OdtFlat
         var said = Parsed(content).Root!;
         var styled = styles is { Length: > 0 } ? Parsed(styles).Root : null;
         var meta = Part(files, within + MetaPart);
-        var settings = settingsSaid is { Length: > 0 } ? Parsed(settingsSaid).Root : Part(files, within + SettingsPart);
+        var settings = settingsSaid is { Length: > 0 } ? Lenient(settingsSaid) : Part(files, within + SettingsPart);
 
         var document = new XElement(Office + "document");
         foreach (var root in new[] { said, styled, meta, settings })
@@ -209,6 +211,10 @@ public static class OdtFlat
     {
         foreach (var element in document.Descendants().ToList())
         {
+            // A form's image control names its picture in an attribute, which holds no binary data: the picture is carried as a data URI.
+            if (element.Attribute(Form + "image-data") is { } imaged && Inside(imaged.Value) is { } pictured && files.TryGetValue(within + pictured, out var picture))
+                imaged.Value = $"data:{Sniffed(picture).Type};base64,{Convert.ToBase64String(picture)}";
+
             if (element.Attribute(Xlink + "href") is not { } href) continue;
 
             if (within.Length == 0 && href.Value.StartsWith("../", StringComparison.Ordinal))
@@ -377,6 +383,17 @@ public static class OdtFlat
     {
         foreach (var child in element.Elements().ToList())
         {
+            // A form's image control carrying its picture as a data URI has it written out, as any picture is, and named.
+            if (child.Attribute(Form + "image-data") is { Value: var data } imaged && data.StartsWith("data:", StringComparison.Ordinal) && data.IndexOf(";base64,", StringComparison.Ordinal) is > 0 and var comma)
+            {
+                var picture = Convert.FromBase64String(data[(comma + 8)..]);
+                var (pictureExtension, pictureType) = Sniffed(picture);
+                var pictureName = $"Pictures/{Convert.ToHexString(SHA256.HashData(picture))[..32]}{pictureExtension}";
+
+                unpacking.Add(within + pictureName, picture, pictureType);
+                imaged.Value = pictureName;
+            }
+
             var isObject = child.Name == Draw + "object" || child.Name == Draw + "object-ole";
 
             if (isObject && child.Elements().FirstOrDefault(held => held.Name == Office + "document" || held.Name == MathMl + "math") is { } embedded)
@@ -571,16 +588,37 @@ public static class OdtFlat
         return media;
     }
 
+    /// <summary>
+    /// The package's file <paramref name="name"/> — its meta data, its settings — as XML, or null where it holds none, or holds what does not read
+    /// as XML: that can be carried into no flat document.
+    /// </summary>
     private static XElement? Part(IReadOnlyDictionary<string, byte[]> files, string name) =>
-        files.TryGetValue(name, out var bytes) ? Parsed(Utf8.GetString(bytes)).Root : null;
+        files.TryGetValue(name, out var bytes) ? Lenient(Utf8.GetString(bytes)) : null;
+
+    /// <summary>The root of the XML <paramref name="xml"/> writes, or null where it does not read as XML.</summary>
+    private static XElement? Lenient(string xml)
+    {
+        try
+        {
+            return Parsed(xml).Root;
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
 
     private static string Serialized(XElement root) => Declaration + root.ToString(SaveOptions.DisableFormatting);
 
-    /// <summary>XML read whitespace and all, refusing a DTD: what the writer wrote, and nothing it could have the reader fetch.</summary>
+    /// <summary>
+    /// The XML <paramref name="xml"/> writes, read as far as its root element ends: a document type it declares passed over unread, as an
+    /// office suite passes it, and anything a writer left after the root — which no reader takes for the document — left behind.
+    /// </summary>
     private static XDocument Parsed(string xml)
     {
-        using var reader = XmlReader.Create(new StringReader(xml.TrimStart('﻿')),
-                                            new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreWhitespace = false });
-        return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+        using var reader = XmlReader.Create(new StringReader(xml.TrimStart('\uFEFF')),
+                                            new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, IgnoreWhitespace = false });
+        reader.MoveToContent();
+        return new XDocument(XElement.Load(reader, LoadOptions.PreserveWhitespace));
     }
 }

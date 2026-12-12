@@ -13,6 +13,8 @@ namespace Nexaflow.Tests.Features.Writing.Odt;
 /// <summary>
 /// The text an OpenDocument package is read as: its styles part, its content part, then its settings part, each parted back out as it was
 /// written; the settings saved back with the package and carried through a flat document; and nothing they say read as the document's words.
+/// A package protected by a password is refused, a part written cut short keeps to itself, a part declaring its document type is written
+/// flat, and a form's image control keeps its picture through a flat document and back.
 /// </summary>
 [TestClass]
 [CoversNode("writing-odt")]
@@ -98,5 +100,75 @@ public class OdtPackagePartsTests
 
         var text = await OdtFlat.UnflattenAsync(VirtualFileSystem.Instance, flat, Path.Combine(_folder, "parted"), OdtPackage.TextType);
         StringAssert.Contains(OdtPackage.Parts(text).Settings ?? string.Empty, "Zanzibar", "and read back as the text's settings part");
+    }
+
+    /// <summary>A package of <paramref name="entries"/>, by their paths in it, written as UTF-8.</summary>
+    private static byte[] Packed(params (string Name, string Said)[] entries)
+    {
+        using var packed = new MemoryStream();
+        using (var zip = new ZipArchive(packed, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, said) in entries)
+            {
+                using var stream = zip.CreateEntry(name).Open();
+                stream.Write(Encoding.UTF8.GetBytes(said));
+            }
+        }
+
+        return packed.ToArray();
+    }
+
+    [TestMethod]
+    public void APackageProtectedByAPassword_IsRefused_RatherThanReadAsNoise()
+    {
+        var manifest = "<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">"
+                       + "<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"><manifest:encryption-data manifest:checksum-type=\"SHA1/1K\"/>"
+                       + "</manifest:file-entry></manifest:manifest>";
+
+        var refused = Assert.ThrowsExactly<InvalidDataException>(() => OdtPackage.Read(Packed((OdtPackage.MimeType, OdtPackage.TextType), (OdtPackage.Manifest, manifest), (OdtPackage.Content, "\u0001\u0002 noise"))));
+        StringAssert.Contains(refused.Message, "password");
+    }
+
+    [TestMethod]
+    public void APartWrittenCutShort_KeepsToItself_TheContentAfterItPartedOutWhole()
+    {
+        var cut = OdtTexts.Styles[..(OdtTexts.Styles.Length / 2)];
+        var parts = OdtPackage.Parts(cut + OdtTexts.Content + Settings);
+
+        Assert.AreEqual(cut, parts.Styles, "the styles part as broken as it was written");
+        Assert.AreEqual(OdtTexts.Content, parts.Content, "and the content, whole, its own");
+        Assert.AreEqual(Settings, parts.Settings);
+    }
+
+    [TestMethod]
+    public async Task ADocumentDeclaringItsDocumentType_IsWrittenFlat()
+    {
+        var declared = OdtTexts.Content.Replace("?>", "?><!DOCTYPE office:document-content PUBLIC \"-//OpenOffice.org//DTD OfficeDocument 1.0//EN\" \"office.dtd\">", StringComparison.Ordinal);
+        var flat = await OdtFlat.FlattenAsync(VirtualFileSystem.Instance, OdtTexts.Styles + declared, folder: null);
+
+        StringAssert.Contains(flat, "office:document", "written flat, the document type passed over as an office suite passes it");
+    }
+
+    [TestMethod]
+    public async Task AFormsImageControl_CarriesItsPicture_ThroughAFlatDocumentAndBack()
+    {
+        byte[] picture = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+        var content = OdtTexts.Content.Replace("<office:text>",
+            "<office:text><office:forms><form:form xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" form:name=\"F\"><form:image-frame form:name=\"I\" form:image-data=\"Pictures/face.png\"/></form:form></office:forms>",
+            StringComparison.Ordinal);
+
+        var folder = Path.Combine(_folder, "package");
+        Directory.CreateDirectory(Path.Combine(folder, "Pictures"));
+        await File.WriteAllBytesAsync(Path.Combine(folder, "Pictures", "face.png"), picture);
+
+        var flat = await OdtFlat.FlattenAsync(VirtualFileSystem.Instance, OdtTexts.Styles + content, folder);
+        StringAssert.Contains(flat, "data:image/png;base64,", "carried in the flat document, as no attribute holds binary data");
+
+        var parted = Path.Combine(_folder, "parted");
+        var text = await OdtFlat.UnflattenAsync(VirtualFileSystem.Instance, flat, parted, OdtPackage.TextType);
+        var named = System.Text.RegularExpressions.Regex.Match(text, "form:image-data=\"([^\"]+)\"").Groups[1].Value;
+
+        StringAssert.StartsWith(named, "Pictures/", "named as a picture of the package again");
+        CollectionAssert.AreEqual(picture, await File.ReadAllBytesAsync(Path.Combine(parted, named.Replace('/', Path.DirectorySeparatorChar))));
     }
 }

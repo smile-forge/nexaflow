@@ -47,7 +47,8 @@ them — opens on a [Writing](help:Writing) page, laid out as the pages it is pr
 - A table's cells are written in one at a time: a change that would run from one cell into another is not made.
 - **Save** packs the document again as an OpenDocument, so LibreOffice, OpenOffice and Word open it as you left it.
 - **Save as** writes it as any of the three: a document, a template, or one flat `.fodt` file. Saved flat, its pictures
-  are written into the file; saved from a flat file as a document or template, they are packed with it again.
+    are written into the file; saved from a flat file as a document or template, they are packed with it again.
+  - A document protected by a password is not opened: its contents are encrypted, and the page says so rather than showing them as noise.
 
 ## Searching
 - Search from [the AI bar](locate:AiInputBox) with `?`. The matches light up on the page and their places show in the strip beside it.
