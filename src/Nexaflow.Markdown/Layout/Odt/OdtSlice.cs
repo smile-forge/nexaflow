@@ -7,17 +7,28 @@ namespace Nexaflow.Markdown.Layout.Odt;
 /// One piece of a document's flow laid once — a line of a paragraph, a row of a table, a block set in columns — as a tree of its own, and
 /// what the pages need to know to place it: how tall it is, the room above and below it, whether it may be parted from what follows, what
 /// breaks before it, and the footnotes and frames that go where it goes.
+///
+/// <para>
+/// <strong>Kept from one laying to the next.</strong> What a block of the text was laid as is kept with the block (<see cref="OdtBuilder"/>),
+/// and handed to the pages again as copies saying where the block now stands (<see cref="MovedTo"/>): each tree is laid at most once, put
+/// down as it was laid and asked through a mount that finds every part it names where that part now stands (<see cref="PutDown"/>).
+/// </para>
 /// </summary>
 internal sealed class OdtSlice
 {
-    private readonly Func<LayoutTree> _lay;
+    private Func<LayoutTree>? _lay;
+
+    /// <summary>The slice this one was copied from (<see cref="MovedTo"/>, <see cref="Again"/>), which lays its tree once for every copy — or null for one laid as itself.</summary>
+    private readonly OdtSlice? _laidAs;
+
+    /// <summary>Its tree held under a top standing for nothing, made the first time it is put down.</summary>
+    private LayoutTree? _mountable;
     private LayoutTree? _tree;
 
     /// <summary>A slice laid already.</summary>
     public OdtSlice(LayoutTree tree, double height)
     {
         _tree = tree;
-        _lay = () => tree;
         Height = height;
     }
 
@@ -28,10 +39,43 @@ internal sealed class OdtSlice
         Height = height;
     }
 
-    /// <summary>Its tree, laid the first time something asks for it.</summary>
-    public LayoutTree Tree => _tree ??= _lay();
+    /// <summary>A copy of <paramref name="laidAs"/>, putting down the tree it lays.</summary>
+    private OdtSlice(OdtSlice laidAs)
+    {
+        _laidAs = laidAs._laidAs ?? laidAs;
+        Height = laidAs.Height;
+    }
+
+    /// <summary>
+    /// Its tree, laid the first time something asks for it — whatever laid it let go of then, so a slice kept from one laying to the next holds
+    /// nothing of the laying that made it once its tree is made. A copy's is the tree of the slice it was copied from.
+    /// </summary>
+    public LayoutTree Tree
+    {
+        get
+        {
+            if (_laidAs is not null) return _laidAs.Tree;
+
+            if (_tree is null)
+            {
+                _tree = _lay!();
+                _lay = null;
+            }
+
+            return _tree;
+        }
+    }
+
+    /// <summary>Its tree as a mount puts it down (<see cref="OdtMove.Mountable"/>) — made once for the slice and every copy of it.</summary>
+    private LayoutTree Mountable => _laidAs?.Mountable ?? (_mountable ??= OdtMove.Mountable(Tree));
 
     public double Height { get; }
+
+    /// <summary>
+    /// Where what it was laid from now stands, where it was laid for an earlier reading and kept — or null for one laid for this reading: its
+    /// tree is put down restated for it, and the source it stands for is moved along with it.
+    /// </summary>
+    public OdtMove? Move { get; private init; }
 
     /// <summary>The stretch of source it is drawn from — what a page laid of it says it laid — or null for a slice drawn from none.</summary>
     public (int Start, int End)? Source { get; set; }
@@ -81,5 +125,33 @@ internal sealed class OdtSlice
     public Func<double, (OdtSlice Head, OdtSlice Tail)?>? Parting { get; set; }
 
     /// <summary>The same tree placed again: a table's heading row repeated on another page.</summary>
-    public OdtSlice Again() => new(() => Tree, Height) { X = X, Source = Source };
+    public OdtSlice Again() => new(this) { X = X, Source = Source, Move = Move };
+
+    /// <summary>
+    /// A copy for the pages to place, standing where <paramref name="move"/> says what it was laid from now stands — or where it was laid, where
+    /// there is none — and everything it carries with it copied so too: its notes, its frames, its columns, the rows it repeats, what parting it
+    /// comes to. The tree is laid once, by whichever asks first.
+    /// </summary>
+    public OdtSlice MovedTo(OdtMove? move) => new(this)
+    {
+        Move = move,
+        Source = Source is { } source && move is { } moved ? (source.Start + moved.By, source.End + moved.By) : Source,
+        X = X,
+        Before = Before,
+        After = After,
+        KeepWithNext = KeepWithNext,
+        BreakBefore = BreakBefore,
+        BreakAfter = BreakAfter,
+        Master = Master,
+        PageNumber = PageNumber,
+        Repeated = Repeated,
+        Notes = Notes?.ConvertAll(note => note.MovedTo(move)),
+        Floats = move is null ? Floats?.ToList() : Floats?.ConvertAll(drift => drift with { Move = move }),
+        Columns = Columns is { } columns ? columns with { Slices = columns.Slices.ConvertAll(slice => slice.MovedTo(move)) } : null,
+        Repeats = Repeats?.ConvertAll(row => row.MovedTo(move)),
+        Parting = Parting is { } parting ? room => parting(room) is { } parts ? (parts.Head.MovedTo(move), parts.Tail.MovedTo(move)) : null : null,
+    };
+
+    /// <summary>Puts its tree down in <paramref name="into"/> at <paramref name="at"/>, as one piece: restated for where what it was laid from now stands, where it moved.</summary>
+    public void PutDown(LayoutBuilder into, LayoutPoint at) => into.Mount(Move is { } move ? new LayoutMount(Mountable, move.From, move.Now) : new LayoutMount(Mountable), at);
 }

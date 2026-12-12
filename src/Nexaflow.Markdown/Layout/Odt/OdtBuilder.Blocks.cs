@@ -21,8 +21,62 @@ public sealed partial class OdtBuilder
         return slices;
     }
 
-    /// <summary>One block laid at <paramref name="width"/>: a paragraph's lines, a table's rows, a list's paragraphs, a section, an index.</summary>
+    /// <summary>
+    /// <paramref name="part"/> laid <paramref name="width"/> wide as the slices the pages are filled with — a block of the text kept from one laying to
+    /// the next (<see cref="Memory"/>), by the very block it is: laid again only where it is no longer the block it was, or what laying it turns on
+    /// has changed, and else handed to the pages again as the slices it was laid as, standing where it now stands, with the endnotes it holds.
+    /// A block that shows the page it lands on, or that could not be laid without trouble, is laid every time.
+    /// </summary>
     private List<OdtSlice> Block(ContentPart part, double width)
+    {
+        if (!part.Node.IsOrigin || Memory is null) return Afresh(part, width);
+
+        var basis = new Laying(width, _noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
+        if (OdtKept.Recalled<LaidBlock>(Memory, typeof(OdtBuilder), part.Node, basis) is { } kept)
+        {
+            var move = new OdtMove(kept.Part, part);
+            _endnotes.AddRange(kept.Endnotes.ConvertAll(note => note.MovedTo(move)));
+            return kept.Slices.ConvertAll(slice => slice.MovedTo(move));
+        }
+
+        var (trouble, endnotes, paged) = (_trouble.Count, _endnotes.Count, _paged);
+        var slices = Afresh(part, width);
+        if (_trouble.Count != trouble || _paged != paged) return slices;
+
+        var laid = new LaidBlock(part, slices, _endnotes.GetRange(endnotes, _endnotes.Count - endnotes));
+        OdtKept.Keep(Memory, typeof(OdtBuilder), part.Node, basis, laid);
+
+        // The pages are handed copies, so what they make of a slice — its breaks taken, its parting — is never made of the one kept.
+        _endnotes.RemoveRange(endnotes, _endnotes.Count - endnotes);
+        _endnotes.AddRange(laid.Endnotes.ConvertAll(note => note.MovedTo(null)));
+        return slices.ConvertAll(slice => slice.MovedTo(null));
+    }
+
+    /// <summary>What a block of the text was laid as: the block as it read then, its slices, and the endnotes it holds.</summary>
+    private sealed record LaidBlock(ContentPart Part, List<OdtSlice> Slices, List<OdtSlice> Endnotes);
+
+    /// <summary>
+    /// What laying a block of the text turns on besides the block: the room it is laid in and the room its footnotes are, how big a point is laid,
+    /// whether it is only read, the sheet, what the document's settings say, the pictures it finds, the changes it tracks, the style and the medium.
+    /// </summary>
+    private sealed record Laying(double Width, double NoteWidth, double K, bool ReadOnly, OdtStyleSheet Sheet, OdtSettings Settings,
+                                 OdtKeptEntries<LayoutPicture> Pictures, OdtKeptEntries<OdtChange> Changes, LayoutStyle Style, ILayoutMedium Medium);
+
+    /// <summary>The pictures the document finds, compared by what they are.</summary>
+    private OdtKeptEntries<LayoutPicture> Pictures => _pictures ??= new(Document.Pictures);
+
+    private OdtKeptEntries<LayoutPicture>? _pictures;
+
+    /// <summary>The changes the document tracks, compared by what they are.</summary>
+    private OdtKeptEntries<OdtChange> Changes => _changes ??= new(Document.Changes);
+
+    private OdtKeptEntries<OdtChange>? _changes;
+
+    /// <summary>How many runs showing the page they land on have been gathered: a block laid showing one is never kept.</summary>
+    private int _paged;
+
+    /// <summary>One block laid at <paramref name="width"/>: a paragraph's lines, a table's rows, a list's paragraphs, a section, an index.</summary>
+    private List<OdtSlice> Afresh(ContentPart part, double width)
     {
         var element = Element(part);
         var name = element.Name;

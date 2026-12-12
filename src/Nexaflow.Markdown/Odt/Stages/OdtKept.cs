@@ -48,3 +48,32 @@ internal sealed class OdtKeptPieces(IReadOnlyList<(object? As, ContentNode Piece
 
     public override int GetHashCode() => Pieces.Count;
 }
+
+/// <summary>
+/// A table of entries compared by what it holds — the same where it holds the same keys, each with an equal entry: what a document's pictures
+/// and changes are kept with, which are made again with every reading. The last table found the same is remembered, so laying every block of
+/// a document against one compares the two tables once.
+/// </summary>
+internal sealed class OdtKeptEntries<T>(IReadOnlyDictionary<string, T> entries) : IEquatable<OdtKeptEntries<T>>
+{
+    private OdtKeptEntries<T>? _same;
+
+    public IReadOnlyDictionary<string, T> Entries { get; } = entries;
+
+    public bool Equals(OdtKeptEntries<T>? other)
+    {
+        if (other is null) return false;
+        if (ReferenceEquals(other, this) || ReferenceEquals(other, _same)) return true;
+        if (other.Entries.Count != Entries.Count) return false;
+
+        foreach (var (key, value) in Entries)
+            if (!other.Entries.TryGetValue(key, out var held) || !EqualityComparer<T>.Default.Equals(value, held)) return false;
+
+        _same = other;
+        return true;
+    }
+
+    public override bool Equals(object? obj) => Equals(obj as OdtKeptEntries<T>);
+
+    public override int GetHashCode() => Entries.Count;
+}

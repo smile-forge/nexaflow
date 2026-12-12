@@ -152,4 +152,7 @@ public static class OdtPieceKinds
     public const string Shape = "odt-shape";
     public const string Comment = "odt-comment";
     public const string Box = "odt-box";
+
+    /// <summary>What a slice or a frame is held under to be put down by a mount: a top standing for nothing, which no question of the layout meets.</summary>
+    public const string Slice = "odt-slice";
 }

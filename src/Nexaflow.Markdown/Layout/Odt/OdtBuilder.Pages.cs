@@ -461,7 +461,7 @@ public sealed partial class OdtBuilder
                 _fields = (page.Number, pages.Count);
 
                 into.Open(OdtPieceKinds.Body, stops: LayoutStops.None);
-                foreach (var (slice, x, y) in page.Placed) into.Graft(slice.Tree, new LayoutPoint(x, y));
+                foreach (var (slice, x, y) in page.Placed) slice.PutDown(into, new LayoutPoint(x, y));
                 Separated(into, page);
                 into.Close();
 
@@ -639,7 +639,7 @@ public sealed partial class OdtBuilder
         foreach (var slice in slices)
         {
             y += slice.Before;
-            into.Graft(slice.Tree, new LayoutPoint(inset + slice.X, y));
+            slice.PutDown(into, new LayoutPoint(inset + slice.X, y));
             y += slice.Height + slice.After;
         }
 
@@ -682,12 +682,12 @@ public sealed partial class OdtBuilder
 
         foreach (var note in page.Notes)
         {
-            into.Graft(note.Tree, new LayoutPoint(note.X, y));
+            note.PutDown(into, new LayoutPoint(note.X, y));
             y += note.Height;
         }
 
         into.Close();
     }
 
-    private static void Floated(LayoutBuilder into, OdtFloat drift) => into.Graft(drift.Tree, new LayoutPoint(drift.X, drift.Y));
+    private static void Floated(LayoutBuilder into, OdtFloat drift) => drift.PutDown(into);
 }

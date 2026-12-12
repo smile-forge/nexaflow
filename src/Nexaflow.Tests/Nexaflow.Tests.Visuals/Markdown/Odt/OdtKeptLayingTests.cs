@@ -1,0 +1,134 @@
+using System.Text;
+
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Layout.Odt;
+using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Odt;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+
+namespace Nexaflow.Tests.Visuals.Markdown.Odt;
+
+/// <summary>
+/// The OpenDocument builder keeps what it laid every block of the text as, by the very block (<see cref="OdtSlice"/>): an engine laying a
+/// document change after change, every block no change reached handed to the pages as it was laid and put down where it now stands, lays
+/// what a fresh engine lays — the same pieces, standing in the same places, standing for the same characters, a page's number where it lands.
+/// </summary>
+[TestClass]
+[CoversNode("odt-drawing")]
+public class OdtKeptLayingTests
+{
+    private const double Room = 900;
+
+    private const string Namespaces =
+        "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" "
+        + "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" "
+        + "xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\"";
+
+    /// <summary>
+    /// A document long enough to run over several pages, holding what is counted through it — footnotes, an endnote, lists, headings — a table,
+    /// an automatic style, and a page's number written in its text.
+    /// </summary>
+    private static readonly string Sample = Document();
+
+    private static string Document()
+    {
+        var text = new StringBuilder(OdtTexts.Styles).Append('\n')
+            .Append($"<office:document-content {Namespaces}><office:automatic-styles>")
+            .Append("<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties fo:font-weight=\"bold\"/></style:style>")
+            .Append("</office:automatic-styles><office:body><office:text>")
+            .Append("<text:h text:outline-level=\"1\">First heading</text:h>")
+            .Append("<text:p>Opening words<text:note text:note-class=\"footnote\"><text:note-citation/><text:note-body><text:p>One</text:p></text:note-body></text:note></text:p>")
+            .Append("<text:list><text:list-item><text:p>Apples</text:p></text:list-item><text:list-item><text:p>Pears</text:p></text:list-item></text:list>")
+            .Append("<table:table><table:table-column/><table:table-row><table:table-cell><text:p>In a cell<text:note text:note-class=\"endnote\"><text:note-citation/><text:note-body><text:p>End</text:p></text:note-body></text:note></text:p></table:table-cell></table:table-row></table:table>");
+
+        for (var at = 1; at <= 60; at++)
+        {
+            text.Append("<text:p>Paragraph ").Append(at).Append(" with <text:span text:style-name=\"T1\">bold</text:span> words that run on long enough to wrap onto a second line of the page.");
+            if (at == 30) text.Append(" This stands on page <text:page-number text:select-page=\"current\">1</text:page-number>.");
+            if (at % 20 == 0) text.Append("<text:note text:note-class=\"footnote\"><text:note-citation/><text:note-body><text:p>Note ").Append(at).Append("</text:p></text:note-body></text:note>");
+            text.Append("</text:p>");
+        }
+
+        return text.Append("<text:h text:outline-level=\"2\">Last heading</text:h><text:p>Last words</text:p></office:text></office:body></office:document-content>").ToString();
+    }
+
+    /// <summary>Changes made one after another, each saying what it does.</summary>
+    private static readonly (string What, Func<string, string> Change)[] Changes =
+    [
+        ("letters typed into the opening words", text => text.Replace("Opening words", "Opening wordsxyz")),
+        ("a paragraph written early, every page after it moved on",
+            text => text.Replace("<text:list>", "<text:p>A new paragraph long enough to take a line or two of the page, moving everything after it further down the pages.</text:p><text:list>")),
+        ("a footnote added before every other, so every later note is counted on by one",
+            text => text.Replace("First heading</text:h>", "First heading</text:h><text:p>New<text:note text:note-class=\"footnote\"><text:note-citation/><text:note-body><text:p>Zero</text:p></text:note-body></text:note></text:p>")),
+        ("an item added to the first list", text => text.Replace("<text:p>Pears</text:p></text:list-item>", "<text:p>Pears</text:p></text:list-item><text:list-item><text:p>Figs</text:p></text:list-item>")),
+        ("a paragraph split in two", text => text.Replace("Paragraph 10 with ", "Paragraph 10 with </text:p><text:p>")),
+        ("the two joined again", text => text.Replace("Paragraph 10 with </text:p><text:p>", "Paragraph 10 with ")),
+        ("the automatic style every bold word is set in changed", text => text.Replace("fo:font-weight=\"bold\"", "fo:font-style=\"italic\"")),
+        ("the paragraph showing its page's number moved onto the next page", text => text.Replace("<text:p>Paragraph 29", "<text:p>Pushed on. " + string.Concat(Enumerable.Repeat("More words to take the room. ", 40)) + "</text:p><text:p>Paragraph 29")),
+        ("a letter typed into the last words", text => text.Replace("Last words", "Lastly words")),
+    ];
+
+    [TestMethod]
+    public void EveryChangeInTurn_LaidWithWhatWasKept_IsTheDocumentLaidAfresh() => UiThread.Run(() =>
+    {
+        var style = AvaloniaStyles.Dark;
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
+        var text = Sample;
+
+        Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), "the document as first laid");
+
+        foreach (var (what, change) in Changes)
+        {
+            var changed = change(text);
+            Assert.AreNotEqual(text, changed, $"{what} changes nothing: the sample no longer holds what it changes");
+            text = changed;
+
+            Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), what);
+        }
+    });
+
+    private static Laid Afresh(string text, LayoutStyle style) =>
+        new ContentEngine(AvaloniaMedium.OnThisThread, style).Lay(OdtParser.Language, EditState.For(text), style, Room, false);
+
+    private static void Same(Laid expected, Laid actual, string what)
+    {
+        Assert.AreEqual(expected.Size, actual.Size, $"{what}: size");
+
+        var want = expected.Root.SelfAndDescendants().ToList();
+        var got = actual.Root.SelfAndDescendants().ToList();
+        Assert.AreEqual(want.Count, got.Count, $"{what}: pieces{Diverged(want, got)}");
+
+        for (var at = 0; at < want.Count; at++)
+        {
+            var (a, b) = (want[at], got[at]);
+
+            Assert.AreEqual(a.Kind, b.Kind, $"{what}: piece {at}");
+            Assert.AreEqual(a.Bounds, b.Bounds, $"{what}: where piece {at} ({a.Kind}) stands");
+            Assert.AreEqual(Span(a.Part), Span(b.Part), $"{what}: what piece {at} ({a.Kind}) stands for");
+            Assert.AreEqual(a.Words?.Glyphs.Text, b.Words?.Glyphs.Text, $"{what}: what piece {at} ({a.Kind}) says");
+        }
+
+        CollectionAssert.AreEqual(expected.Places.Select(place => (place.Offset, place.Trailing)).ToList(),
+                                  actual.Places.Select(place => (place.Offset, place.Trailing)).ToList(), $"{what}: caret places");
+    }
+
+    private static string Diverged(IReadOnlyList<LayoutPiece> want, IReadOnlyList<LayoutPiece> got)
+    {
+        for (var at = 0; at < Math.Min(want.Count, got.Count); at++)
+        {
+            if (want[at].Kind == got[at].Kind && Span(want[at].Part) == Span(got[at].Part)) continue;
+
+            return $"\nfirst differ at piece {at}:"
+                 + $"\n  afresh: {want[at].Kind} at {want[at].Bounds} for {Span(want[at].Part)}"
+                 + $"\n  again : {got[at].Kind} at {got[at].Bounds} for {Span(got[at].Part)}";
+        }
+
+        return $"\nthey agree for the first {Math.Min(want.Count, got.Count)} pieces, so one simply has more";
+    }
+
+    private static (int, int)? Span(ISourcePart? part) => part is null ? null : (part.Start, part.Length);
+}

@@ -1183,7 +1183,12 @@ cite at its foot — and marks each page a sheet of its own for paper. The docum
 stops short (`OdtParser.Windowed`), so its pages follow one another and the engine still asks for only what the reader reaches: a
 slice's tree is set only when a page it lands on is, the pages the reader does not reach stand as their paper, and what was set is
 said as the stretches of source those pages were drawn from (`Laid.Reached`). A page number written in the text says the page it
-lands on, since it is set as that page is laid.
+lands on, since it is set as that page is laid. Each block of the text is kept as the slices it was laid as, by the very block
+(`StageMemory`), with what laying it turns on — its room and its notes' room, the sheet, the settings, the pictures and changes the
+document holds, the style — and handed to the pages again as copies standing where it now stands (`OdtMove`): a slice's tree is laid at
+most once, and put down by a mount that finds every part it names where that part now stands, under a top standing for nothing that
+keeps its picture. A block showing the page it lands on, or laid with trouble, is laid every time. So a keystroke lays the block it was
+typed in, and the pages are filled again from heights.
 
 **Frames and shapes are the builder's too.** A frame holding the same thing several ways — an object, then a picture standing for
 it — is drawn as the first it can be. A shape's `draw:transform` is drawn through its matrix, each operation in the order written

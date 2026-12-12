@@ -395,6 +395,7 @@ public sealed partial class OdtBuilder
                 var field = new PageField(name == Text.PageCount, element[Text.SelectPage] ?? "current", int.TryParse(element[Text.PageAdjust], out var by) ? by : 0);
                 var said = _fields is { } fields ? field.Said(fields.Number, fields.Count) : OdtWords.Characters(element) is { Length: > 0 } written ? written : "1";
 
+                _paged++;
                 runs.Add(new Run(RunKind.Words, said, part, look, Maps: false) { Marking = marking, Link = link, Field = field });
             }
             else if (name == Text.SoftPageBreak || name == Text.Bookmark || name == Text.BookmarkStart || name == Text.BookmarkEnd
