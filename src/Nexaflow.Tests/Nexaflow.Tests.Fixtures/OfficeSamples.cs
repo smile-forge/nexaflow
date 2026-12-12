@@ -62,6 +62,11 @@ public sealed class OfficeSamples : ISampleSet
     public const string RelocatedHeaderNeedle = "lighthouse";
     public const string LongRunWord           = "lorem";
 
+    /// <summary>What the document with macros, the template and the template with macros say.</summary>
+    public const string MacroNeedle = "spindle";
+    public const string TemplateNeedle = "stencil";
+    public const string MacroTemplateNeedle = "lathe";
+
     private const string W       = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private const string WStrict = "http://purl.oclc.org/ooxml/wordprocessingml/main";
     private const string Rel     = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -91,6 +96,10 @@ public sealed class OfficeSamples : ISampleSet
             ("[Content_Types].xml", ContentTypes("/word/document.xml")),
             ("_rels/.rels", Rels(($"{Rel}/officeDocument", "word/document.xml"))),
             ("word/document.xml", $"""<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>partial</w:t></w:r></w:p><w:p><w:r><w:t>broken"""))),
+        // A document with macros, a template and a template with macros: the same WordprocessingML, its main part's type saying which.
+        SampleFile.Raw("macros.docm", Kind("application/vnd.ms-word.document.macroEnabled.main+xml", MacroNeedle)),
+        SampleFile.Raw("template.dotx", Kind("application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml", TemplateNeedle)),
+        SampleFile.Raw("macros.dotm", Kind("application/vnd.ms-word.template.macroEnabledTemplate.main+xml", MacroTemplateNeedle)),
         SampleFile.Raw("corrupt.docx", Encoding.UTF8.GetBytes("this is not a zip archive")),
         // What Word writes for a password-protected document: an OLE compound file, not a zip.
         SampleFile.Raw("encrypted.docx", [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, .. new byte[504]]),
@@ -150,6 +159,12 @@ public sealed class OfficeSamples : ISampleSet
         ("content/_rels/main story.xml.rels", Rels(($"{Rel}/header", "../shared/header1.xml"))),
         ("shared/header1.xml", Story(W, "hdr", RelocatedHeaderNeedle)));
 
+    /// <summary>A one-paragraph package of the kind <paramref name="mainType"/> names, saying <paramref name="word"/>.</summary>
+    private static byte[] Kind(string mainType, string word) => Package(
+        ("[Content_Types].xml", ContentTypes("/word/document.xml", mainType)),
+        ("_rels/.rels", Rels(($"{Rel}/officeDocument", "word/document.xml"))),
+        ("word/document.xml", Document(W, $"<w:p><w:r><w:t>{word}</w:t></w:r></w:p>")));
+
     private static string Document(string ns, string body, string extraNamespaces = "") =>
         $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{ns}" {extraNamespaces}><w:body>{body}</w:body></w:document>""";
 
@@ -161,8 +176,9 @@ public sealed class OfficeSamples : ISampleSet
         + string.Concat(relationships.Select((r, i) => $"""<Relationship Id="rId{i + 1}" Type="{r.Type}" Target="{r.Target}"/>"""))
         + "</Relationships>";
 
-    private static string ContentTypes(string mainPart) =>
-        $"""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="{mainPart}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""";
+    /// <summary>A package's content types, its main part <paramref name="mainPart"/> of the type <paramref name="mainType"/> — a Word document's where it names none.</summary>
+    private static string ContentTypes(string mainPart, string mainType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml") =>
+        $"""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="{mainPart}" ContentType="{mainType}"/></Types>""";
 
     private static byte[] Package(params (string Name, string Xml)[] parts)
     {

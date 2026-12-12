@@ -96,7 +96,7 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         var renders = Path.Combine(corpus, "renders", reference.Folder, format);
         var work = Directory.CreateDirectory(Path.Combine(corpus, format + "-fidelity")).FullName;
         var pages = Directory.CreateDirectory(Path.Combine(work, "pages")).FullName;
-        var unpacking = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), format + "-fidelity")).FullName;
+        var unpacking = Nexaflow.Tests.Fixtures.TestTemp.CreateSubdirectory(format + "-fidelity-").FullName;
 
         var files = Directory.EnumerateFiles(documents, "*." + format).Order(StringComparer.Ordinal).ToList();
         if (only is { Count: > 0 }) files = [.. files.Where(file => only.Contains(Path.GetFileNameWithoutExtension(file)))];

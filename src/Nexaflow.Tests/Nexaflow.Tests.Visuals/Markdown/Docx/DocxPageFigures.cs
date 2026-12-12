@@ -42,7 +42,7 @@ public class DocxPageFigures
 
         foreach (var path in documents.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var unpacked = Path.Combine(Path.GetTempPath(), "docx-figures", Guid.NewGuid().ToString("N")[..8]);
+            var unpacked = TestTemp.CreateSubdirectory("docx-figures-").FullName;
             try
             {
                 var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
@@ -120,7 +120,7 @@ public class DocxPageFigures
 
         foreach (var path in documents.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var unpacked = Path.Combine(Path.GetTempPath(), "docx-figures", Guid.NewGuid().ToString("N")[..8]);
+            var unpacked = TestTemp.CreateSubdirectory("docx-figures-").FullName;
             try
             {
                 var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
