@@ -785,7 +785,6 @@ docxcorpus_5bcfc206421d words not yet looked at; holds text-box, vml, vml-text
 docxcorpus_5c6f00805067 words not yet looked at
 docxcorpus_5ccd9ea96572 words not yet looked at
 docxcorpus_5d6bcc16f9ee words not yet looked at; holds text-box, vml, vml-text
-docxcorpus_5daf59655b9b words not yet looked at; holds vml
 docxcorpus_5f50c61fade5 words not yet looked at
 docxcorpus_6026d260a8c9 words not yet looked at
 docxcorpus_604ad324e78e words not yet looked at; holds vml

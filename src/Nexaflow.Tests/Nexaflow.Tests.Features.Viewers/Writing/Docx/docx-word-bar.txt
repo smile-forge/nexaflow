@@ -3,12 +3,12 @@
 #
 # measure <name> <target> <baseline> — the target a release reaches; the baseline no sweep may fall below, raised as the work reaches higher.
 # Page breaks agree: the words Word sets on page 1 are the words we set there, and only those.
-measure recall-median       0.98   0.975
+measure recall-median       0.98   0.976
 measure recall-p25          0.90   0.765
 measure precision-median    0.98   0.988
 measure precision-p25       0.90   0.857
 # Pages look alike: the ink two renderers' pages hold in common, short of 1 by their faces and hinting alone.
-measure similarity-median   0.65   0.509
+measure similarity-median   0.65   0.512
 measure similarity-p25      0.45   0.243
 # The share of documents drawing what Word draws — the words gate below.
 measure words-drawn         0.95   0.644
