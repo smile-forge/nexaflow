@@ -44,6 +44,7 @@ public static class BundledFileMap
         ["/disk/mountable"]     = new DoubleClickOutcome.BrowsedInPlace(),
 
         ["/document/pdf/read"]  = new DoubleClickOutcome.OpensIn("PdfView"),
+        ["/document/odt"]       = new DoubleClickOutcome.OpensIn("WritingView"),
         ["/document/rtf"]       = new DoubleClickOutcome.OpensIn("WritingView"),
         ["/email"]              = new DoubleClickOutcome.OpensIn("EmailView"),
         ["/font"]               = new DoubleClickOutcome.OpensIn("FontView"),

@@ -30,6 +30,7 @@ public static class ViewerMap
         ("font",     "FontView"),
         ("svg",      "SvgView"),
         ("rtf",      "WritingView"),
+        ("odt",      "WritingView"),
         ("email",    "EmailView"),
         ("dicom",    "DicomView"),
         ("hdf5",     "Hdf5View"),
