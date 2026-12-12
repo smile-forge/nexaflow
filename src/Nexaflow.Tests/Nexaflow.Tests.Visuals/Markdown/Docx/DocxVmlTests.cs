@@ -17,7 +17,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Docx;
 /// box's words set in it, its group's members placed in the group's own space, and WordArt's text bent to its guides.
 /// </summary>
 [TestClass]
-[CoversNode("docx-reading")]
+[CoversNode("docx-drawings")]
 public class DocxVmlTests
 {
     private const string Spaces =

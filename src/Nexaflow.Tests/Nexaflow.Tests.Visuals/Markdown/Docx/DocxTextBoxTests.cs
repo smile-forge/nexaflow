@@ -12,7 +12,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Docx;
 /// DrawingML and VML (<c>mc:AlternateContent</c>), and what the branch taken holds is drawn, the other passed over.
 /// </summary>
 [TestClass]
-[CoversNode("docx-reading")]
+[CoversNode("docx-drawings")]
 public class DocxTextBoxTests
 {
     private const string Spaces =

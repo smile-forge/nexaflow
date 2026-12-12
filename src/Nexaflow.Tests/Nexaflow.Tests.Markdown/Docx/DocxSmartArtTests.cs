@@ -14,7 +14,7 @@ namespace Nexaflow.Tests.Markdown.Docx;
 /// is kept while the diagram's parts read as they did. Laid with every text taken to fit, so what is held is the layout's alone.
 /// </summary>
 [TestClass]
-[CoversNode("docx-reading")]
+[CoversNode("docx-smartart")]
 public class DocxSmartArtTests
 {
     private const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
