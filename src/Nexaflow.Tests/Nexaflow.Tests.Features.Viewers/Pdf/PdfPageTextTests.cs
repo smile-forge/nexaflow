@@ -135,6 +135,16 @@ public class PdfPageTextTests
         StringAssert.Contains(plain, PdfSamples.BodyNeedle, "a single-column page reads the same either way");
     }
 
+    [TestMethod]
+    public void LayoutOrder_ReadsRightToLeftLines_InTheOrderTheyAreWritten()
+    {
+        // Read for a person or a model, a Hebrew line starts at its right: its words, and the letters of each, come back as written.
+        var text = ReadPages("right-to-left.pdf", 1, 1, order: PdfReadingOrder.Layout)[0].Text;
+
+        StringAssert.Contains(text, PdfSamples.RightToLeftLine);
+        StringAssert.Contains(text, PdfSamples.MixedDirectionLine);
+    }
+
     // ── The budget ────────────────────────────────────────────────────────────
 
     [TestMethod]

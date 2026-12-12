@@ -40,6 +40,9 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     /// <summary>The drawings floating among its body's text, each where its anchor landed on it.</summary>
     public List<DocxAnchorAt> Anchors { get; } = [];
 
+    /// <summary>The numbers its section gives its lines: each the number, and where its baseline ends, against the right of where it is set.</summary>
+    public List<(string Number, LayoutPoint At)> Numbered { get; } = [];
+
     /// <summary>What is drawn on it round what its body holds — a paragraph's border, its shading — in the order drawn, behind the body.</summary>
     public List<Action<LayoutBuilder>> Behind { get; } = [];
 
@@ -95,6 +98,10 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         {
             var section = sections[s].Section;
             if (section.PageNumberStart is { } start) number = start;
+
+            // A section numbering its lines starts its count again unless it carries on the count of one before it.
+            if (section.LineNumbers is { } numbering && (numbering.Restart != "continuous" || !_numbered)) _lineNumber = numbering.Start;
+            if (section.LineNumbers is not null) _numbered = true;
             else if (_page is not null) number = _page.Number + 1;
 
             switch (s == 0 ? "nextPage" : section.Begins)
@@ -146,6 +153,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         Close();
 
         var page = new DocxPage(section, sectionIndex, number, first);
+        if (section.LineNumbers is { Restart: "newPage" } numbering) _lineNumber = numbering.Start;
         var top = DocxUnits.Dip(section.Top);
         var bottom = page.Height - DocxUnits.Dip(section.Bottom);
 
@@ -319,6 +327,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
             }
 
             _page!.Body.Add((line, new LayoutPoint(ColumnX, _y)));
+            Numbered(look, line.Tree);
             Anchors(line.Tree, top);
             Noted(line.Tree);
             _y += height;
@@ -341,6 +350,26 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         Decorate(paragraph, mark.Index, lines.Count, lines, closesBelow: true);
         _y += after;
+    }
+
+    /// <summary>The lines counted so far where the section numbers them, and whether any section before has.</summary>
+    private int _lineNumber;
+    private bool _numbered;
+
+    /// <summary>
+    /// Counts a line of the body just placed, where its section numbers lines and its paragraph is not left out, and numbers it where the count
+    /// is one the section shows: to the left of the column, the section's distance off, on the line's baseline. Tables, headers, footers, notes
+    /// and text boxes are not counted, as Word counts them.
+    /// </summary>
+    private void Numbered(DocxParagraphLook look, LayoutTree line)
+    {
+        if (_page!.Section.LineNumbers is not { } numbering || look.SuppressLineNumbers == true) return;
+
+        _lineNumber++;
+        if (_lineNumber % numbering.Every != 0) return;
+
+        _page.Numbered.Add((_lineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            new LayoutPoint(ColumnX - DocxUnits.Dip(numbering.Distance), _y + DocxBlockLaying.Baseline(line))));
     }
 
     /// <summary>

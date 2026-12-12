@@ -86,6 +86,12 @@ public sealed class PdfSamples : ISampleSet
     public const string RightColumnFirst = "xray";
     public const string RightColumnLast  = "zulu";
 
+    /// <summary>The Hebrew line of <c>right-to-left.pdf</c>, as it is read: "hello world 1984".</summary>
+    public const string RightToLeftLine = "שלום עולם 1984";
+
+    /// <summary>The line of <c>right-to-left.pdf</c> that is English quoting a Hebrew phrase, as it is read.</summary>
+    public const string MixedDirectionLine = "the word שלום עולם means peace";
+
     public IReadOnlyList<SampleFile> Files { get; } =
     [
         SampleFile.Raw("text.pdf", BuildTextDocument()),
@@ -95,6 +101,7 @@ public sealed class PdfSamples : ISampleSet
         SampleFile.Raw("outline.pdf", BuildOutlineDocument()),
         SampleFile.Raw("outline-named.pdf", BuildNamedDestinationOutlineDocument()),
         SampleFile.Raw("two-column.pdf", BuildTwoColumnDocument()),
+        SampleFile.Raw("right-to-left.pdf", BuildRightToLeftDocument()),
         SampleFile.Raw("two-up.pdf", BuildTwoUpDocument()),
         SampleFile.Raw("contents-array.pdf", BuildContentsArrayDocument()),
         SampleFile.Raw("corrupt.pdf", BuildCorruptDocument()),
@@ -333,6 +340,60 @@ public sealed class PdfSamples : ISampleSet
 
         pdf.Stream(4, null, Ascii(content.ToString()));
         pdf.Object(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+
+        return pdf.Finish(rootObject: 1, infoObject: null);
+    }
+
+    /// <summary>
+    /// Hebrew as a word processor prints it: glyphs placed from the left, so the letters of each right-to-left word, and the words of a
+    /// right-to-left line, stand in the content stream in the reverse of the order they are read. A TrueType font draws them, as a word
+    /// processor's does: the codes A to E stand for the five Hebrew letters, and its ToUnicode map says which letter each is.
+    /// </summary>
+    private static byte[] BuildRightToLeftDocument()
+    {
+        var pdf = new PdfBuilder();
+
+        pdf.Object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+        pdf.Object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        pdf.Object(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] "
+                    + "/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>");
+
+        // שלום is shin, lamed, vav, final mem (A B C D) and עולם ayin, vav, lamed, final mem (E C B D): each drawn last letter first, and the
+        // Hebrew line's words from its end — "1984" leftmost, as it stands at the end of the line read from the right. As Word sets it, the space
+        // after each Hebrew word stands where the word's run begins, then the pen steps back over it, so the space lies on the word's first letter.
+        pdf.Stream(4, null, Ascii("BT /F1 14 Tf 20 150 Td [(1984 ) ( ) 610 (DBCE ) ( ) 610 (DCBA)] TJ ET\n"
+                                + "BT /F1 14 Tf 20 100 Td (the word DBCE DCBA means peace) Tj ET"));
+        // A face of its own name, described as an embedded one is: a name a standard font stands in for would be read by that font's own
+        // encoding, and never by the ToUnicode map a word processor writes.
+        pdf.Object(5, "<< /Type /Font /Subtype /TrueType /BaseFont /NexaflowFixtureSans /FirstChar 32 /LastChar 126 "
+                    + $"/Widths [{string.Join(' ', Enumerable.Repeat(600, 126 - 32 + 1))}] /FontDescriptor 7 0 R /ToUnicode 6 0 R >>");
+        pdf.Object(7, "<< /Type /FontDescriptor /FontName /NexaflowFixtureSans /Flags 32 /FontBBox [0 -200 1000 900] "
+                    + "/ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 >>");
+        pdf.Stream(6, null, Ascii(string.Join('\n',
+            "/CIDInit /ProcSet findresource begin",
+            "12 dict begin",
+            "begincmap",
+            "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+            "/CMapName /Adobe-Identity-UCS def",
+            "/CMapType 2 def",
+            "1 begincodespacerange",
+            "<00> <FF>",
+            "endcodespacerange",
+            "2 beginbfrange",
+            "<20> <40> <0020>",
+            "<46> <7E> <0046>",
+            "endbfrange",
+            "5 beginbfchar",
+            "<41> <05E9>",
+            "<42> <05DC>",
+            "<43> <05D5>",
+            "<44> <05DD>",
+            "<45> <05E2>",
+            "endbfchar",
+            "endcmap",
+            "CMapName currentdict /CMap defineresource pop",
+            "end",
+            "end")));
 
         return pdf.Finish(rootObject: 1, infoObject: null);
     }

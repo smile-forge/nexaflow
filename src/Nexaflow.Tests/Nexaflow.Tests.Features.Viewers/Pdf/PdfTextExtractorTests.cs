@@ -67,6 +67,18 @@ public class PdfTextExtractorTests
     }
 
     [TestMethod]
+    public async Task Extract_ReadsRightToLeftText_InTheOrderItIsWritten()
+    {
+        // A word processor places a right-to-left word's glyphs from the left, so taken as they stand on the page every Hebrew or Arabic
+        // word runs backwards and a whole-word search for it finds nothing. Each line is read back in the order it is written.
+        var text = await NewExtractor().ExtractAsync(Sample("right-to-left.pdf"), Budget, default);
+
+        Assert.IsNotNull(text);
+        StringAssert.Contains(text, PdfSamples.RightToLeftLine);
+        StringAssert.Contains(text, PdfSamples.MixedDirectionLine, "a right-to-left phrase inside a left-to-right line turns round alone");
+    }
+
+    [TestMethod]
     public async Task Extract_IncludesTitleAndFormValues_WhichThePageTextLacks()
     {
         var text = await NewExtractor().ExtractAsync(Sample("text.pdf"), Budget, default);

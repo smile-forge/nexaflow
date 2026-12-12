@@ -16,6 +16,9 @@ pages as Word lays it out, and you can write in it there.
   other fields Word fills in, and its line numbers.
 - Paragraphs and their styles — alignment, indents, spacing, tab stops, borders and shading — and the fonts, sizes, colours,
   highlighting and effects of the words in them.
+- Right-to-left writing — Hebrew, Arabic and the like — read from the right, with numbers and left-to-right words among it in
+  their own order; a right-to-left paragraph or table is set from its right edge.
+- Readings written over East Asian words (ruby), set across the words they read.
 - Lists, numbered and bulleted, as the document numbers them.
 - Tables, including cells merged across or down, tables inside cells, and their borders and shading.
 - Footnotes and endnotes.
@@ -32,6 +35,7 @@ pages as Word lays it out, and you can write in it there.
 - A shape or line sized as a share of the page — a horizontal rule across the text, say — is not drawn at that size.
 - A picture kept only as EMF+ draws nothing; one Word also keeps as an ordinary metafile is shown.
 - Text brought in whole from another file (an HTML or RTF chunk) is not shown.
+- Text written top to bottom — a vertical East Asian page or table cell — is set across the page instead.
 - Comments are not shown beside the text.
 - Form controls are not drawn.
 - Fonts embedded in the document are not used; the nearest font on this machine stands in.

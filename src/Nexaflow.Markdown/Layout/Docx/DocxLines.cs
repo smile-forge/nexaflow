@@ -3,10 +3,6 @@ using Nexaflow.Markdown.Docx;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
-/// <summary>One line of a paragraph as laid: its own tree, how tall it is and where its baseline stands, and whether a page or a column ends after it.</summary>
-/// <param name="Breaks"><c>page</c> or <c>column</c> where a break written on the line ends what it stands in after it; else null.</param>
-internal sealed record DocxLine(LayoutTree Tree, double Height, double Baseline, string? Breaks);
-
 /// <summary>
 /// Sets a paragraph's words on lines, as Word does: broken where a line is full — after a space, or anywhere in East Asian text — each tab
 /// reaching to its stop and setting what follows against it, a list's label hanging before the item's words, every line set to the
@@ -33,6 +29,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         public string? Break;
         public double X;
         public bool Label;
+        public BidiKind Kind = BidiKind.Neutral;
     }
 
     /// <summary>The lines <paramref name="items"/> come to in a paragraph set as <paramref name="node"/> says, in <paramref name="width"/> device-independent pixels.</summary>
@@ -52,7 +49,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
         void Finish(bool last)
         {
-            lines.Add(Laid(paragraph, node, line, first ? start + firstLine : start, end, last, breaks, behind));
+            lines.Add(Laid(paragraph, node, line, first ? start + firstLine : start, end, width, last, breaks, behind));
             line = [];
             first = false;
             breaks = null;
@@ -154,6 +151,10 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 case DocxObjectInline drawn:
                     atoms.Add(new Atom { Item = item, Type = types.Type(item.Look, DocxScript.Ascii, behind), Width = drawn.Width, Advance = drawn.Width });
                     break;
+
+                case DocxRubyInline ruby:
+                    atoms.Add(Ruby(ruby, behind));
+                    break;
             }
         }
 
@@ -200,6 +201,10 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     {
         var words = (DocxWordsInline)atom.Item;
         atom.Text = Drawn(words.Text.AsSpan(atom.From, atom.To - atom.From), atom.Type);
+
+        // Punctuation and spaces written in a right-to-left run read with it.
+        var kind = BidiReordering.Of(atom.Text);
+        atom.Kind = kind is BidiKind.Neutral && words.Look.RightToLeft == true ? BidiKind.RightToLeft : kind;
         var (width, advance) = Medium.Measuring(atom.Type.Face, atom.Type.Size).Of(atom.Text);
 
         var spacing = DocxUnits.Dip(atom.Type.Look.Spacing ?? 0) * atom.Text.Length;
@@ -246,7 +251,11 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     {
         var type = types.Type(label.Look, DocxScript.Ascii, behind);
         var (width, advance) = Medium.Measuring(type.Face, type.Size).Of(label.Label.Text);
-        atoms.Add(new Atom { Item = label, Type = type, Text = label.Label.Text, Width = width, Advance = advance, Label = true, BreaksAfter = false });
+        atoms.Add(new Atom
+        {
+            Item = label, Type = type, Text = label.Label.Text, Width = width, Advance = advance, Label = true, BreaksAfter = false,
+            Kind = BidiReordering.Of(label.Label.Text),
+        });
 
         switch (label.Label.Suffix)
         {
@@ -258,6 +267,38 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 atoms.Add(new Atom { Item = label, Type = type, Text = " ", Width = spaceWidth, Advance = spaceAdvance, Space = true, Label = true, BreaksAfter = false });
                 break;
         }
+    }
+
+    /// <summary>A ruby as one atom: as wide as the wider of its base and its reading, of the base's look and the base's direction.</summary>
+    private Atom Ruby(DocxRubyInline ruby, uint? behind)
+    {
+        var (baseWidth, bases) = RubySet(ruby.Base, behind);
+        var (overWidth, _) = RubySet(ruby.Over, behind);
+        var width = Math.Max(baseWidth, overWidth);
+        var text = string.Concat(ruby.Base.Select(static words => words.Text));
+        return new Atom
+        {
+            Item = ruby, Type = bases.Count > 0 ? bases[0].Type : types.Type(ruby.Look, DocxScript.EastAsia, behind), Text = text,
+            Width = width, Advance = width, Kind = BidiReordering.Of(text),
+        };
+    }
+
+    /// <summary>Words set one after another, each in its own look: how wide they come to, and each with its type and its shaped text.</summary>
+    private (double Width, List<(DocxWordsInline Words, DocxType Type, IShapedText Glyphs)> Set) RubySet(IReadOnlyList<DocxWordsInline> words, uint? behind)
+    {
+        var set = new List<(DocxWordsInline, DocxType, IShapedText)>(words.Count);
+        var width = 0.0;
+        foreach (var each in words)
+        {
+            if (each.Text.Length == 0) continue;
+
+            var type = types.Type(each.Look, DocxTypesetting.ScriptOf(each.Text[0], each.Look.Fonts?.Hint), behind);
+            var glyphs = Medium.Shape(Drawn(each.Text, type), type.Face, type.Size, type.Ink);
+            set.Add((each, type, glyphs));
+            width += glyphs.WidthWithSpace;
+        }
+
+        return (width, set);
     }
 
     // ── Tabs ────────────────────────────────────────────────────────────────
@@ -293,7 +334,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
     // ── Laying a line ───────────────────────────────────────────────────────
 
-    private DocxLine Laid(ContentPart paragraph, DocxParagraph node, List<Atom> atoms, double lineStart, double end, bool last, string? breaks, uint? behind)
+    private DocxLine Laid(ContentPart paragraph, DocxParagraph node, List<Atom> atoms, double lineStart, double end, double width, bool last, string? breaks, uint? behind)
     {
         var look = node.Look;
 
@@ -303,11 +344,14 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var drawn = atoms.Where(atom => atom.Break is null).ToList();
 
         // The metrics of every look on the line, and of the paragraph's mark for a line holding nothing.
+        // The text's own height is kept apart: a line spaced as a multiple is that much taller than its text, whatever else stands on it.
         var ascent = 0.0;
         var descent = 0.0;
+        var text = 0.0;
         foreach (var atom in drawn.Count > 0 ? drawn : [new Atom { Item = new DocxTabInline(paragraph, node.Mark), Type = types.Type(node.Mark, DocxScript.Ascii, behind) }])
         {
             var (above, below) = Metrics(atom.Type);
+            text = Math.Max(text, above + below);
             if (atom.Item is DocxObjectInline drawnObject)
             {
                 ascent = Math.Max(ascent, drawnObject.Height);
@@ -317,17 +361,23 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
             ascent = Math.Max(ascent, above + Math.Max(0, atom.Type.Lift));
             descent = Math.Max(descent, below - Math.Min(0, atom.Type.Lift));
-        }
+
+            // A reading over its base makes room for itself above the line's words.
+            if (atom.Item is DocxRubyInline ruby)
+                foreach (var (_, type, _) in RubySet(ruby.Over, behind).Set)
+                    ascent = Math.Max(ascent, DocxUnits.Dip(ruby.Raise) + Metrics(type).Above);
+            }
 
         if (atoms.Count > 0 && atoms[^1].Break is not null && drawn.Count == 0)
         {
             var (above, below) = Metrics(atoms[^1].Type);
             ascent = Math.Max(ascent, above);
             descent = Math.Max(descent, below);
+            text = Math.Max(text, above + below);
         }
 
         var natural = ascent + descent;
-        var (height, baseline) = Spaced(look, natural, ascent);
+        var (height, baseline) = Spaced(look, natural, ascent, Math.Min(text, natural));
 
         // Alignment: the room left on the line, shared out as the paragraph says.
         var used = drawn.Count == 0 ? lineStart : TrimmedEnd(drawn);
@@ -344,25 +394,34 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var widen = justification is "both" or "distribute" && (!last || justification == "distribute") && breaks is null ? room : 0;
         Justified(drawn, widen, shift);
 
+        // Laid out as written from the paragraph's start; now set in the order the line is read, from its right in a right-to-left paragraph.
+        var rightToLeft = look.RightToLeft == true;
+        Directed(drawn, rightToLeft, width);
+        double Standing(double x) => rightToLeft ? width - x : x;
+
         var build = new LayoutBuilder(Medium);
         build.Open(breaks is null ? DocxPieceKinds.Line : DocxPieceKinds.Line + ":" + breaks, stops: LayoutStops.None);
         build.Reserves(0, height);
 
+        // Where the line's baseline stands, for what is set beside it: its number, where its section numbers lines. It draws nothing.
+        build.Open(DocxPieceKinds.Baseline, null, new LayoutPoint(0, baseline), LayoutStops.None);
+        build.Close();
+
         foreach (var segment in Segments(drawn))
-            Segment(build, segment, baseline);
+            Segment(build, segment, baseline, behind);
 
         // A break draws nothing, and is somewhere to stand either side of.
         foreach (var atom in atoms)
         {
             if (atom.Break is null || atom.Item.Part is null) continue;
 
-            build.Open(DocxPieceKinds.Break, atom.Item.Part, new LayoutPoint(atom.X + shift, 0), LayoutStops.Both);
+            build.Open(DocxPieceKinds.Break, atom.Item.Part, new LayoutPoint(Standing(atom.X + shift), 0), LayoutStops.Both);
             build.Covers(new LayoutRect(0, 0, 0.5, height));
             build.Close();
         }
 
         // A line holding nothing is still somewhere to stand: at the paragraph's end, where its words would be written.
-        if (atoms.Count == 0) Empty(build, paragraph, node, lineStart + shift, height, behind);
+        if (atoms.Count == 0) Empty(build, paragraph, node, Standing(lineStart + shift), height, behind);
 
         build.Covers(new LayoutRect(0, 0, Math.Max(end, 1), height));
         build.Close();
@@ -381,8 +440,12 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         return _metrics[type] = (space.Baseline, space.Height - space.Baseline);
     }
 
-    /// <summary>How tall a line of <paramref name="natural"/> height comes to by the paragraph's line spacing, and where its baseline stands.</summary>
-    private static (double Height, double Baseline) Spaced(DocxParagraphLook look, double natural, double ascent)
+    /// <summary>
+    /// How tall a line of <paramref name="natural"/> height comes to by the paragraph's line spacing, and where its baseline stands. Spaced as a
+    /// multiple, the line gains that multiple of its <paramref name="text"/>'s height, less the text's own — a picture on the line is as tall as
+    /// it is, as Word sets it, and only the words' line is spaced.
+    /// </summary>
+    private static (double Height, double Baseline) Spaced(DocxParagraphLook look, double natural, double ascent, double text)
     {
         var line = look.Line ?? 1;
         switch (look.LineRule ?? "auto")
@@ -396,7 +459,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 return (least, ascent + (least - natural));
 
             default:
-                var multiple = natural * Math.Max(line, 0.06);
+                var multiple = natural + (text * (Math.Max(line, 0.06) - 1));
                 return (multiple, ascent + Math.Max(0, (multiple - natural) * 0.8));
         }
     }
@@ -425,6 +488,63 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             drawn[at].X += shift + (at >= from ? moved : 0);
             if (at >= from && at < drawn.Count - 1 && drawn[at].Item is DocxWordsInline w && drawn[at].To > drawn[at].From && w.Text[drawn[at].To - 1] == ' ')
                 moved += each;
+        }
+    }
+
+    /// <summary>
+    /// Sets a line's atoms in the order it is read, as Word does: on any line, right-to-left words read from the right — a number among them
+    /// keeping its digits' order, left-to-right words among them theirs — and a right-to-left paragraph's whole line from its right, against
+    /// its start there, mirrored across the <paramref name="width"/> it is set in. Each atom keeps the room it was given laid out as written —
+    /// its words, the spaces after them and what justifying added — and the spaces stand between words as they read; tabs stand where their
+    /// stops say, and what is between them is set within the room between them.
+    /// </summary>
+    private static void Directed(List<Atom> drawn, bool rightToLeft, double width)
+    {
+        if (!rightToLeft && !drawn.Exists(atom => atom.Kind is BidiKind.RightToLeft)) return;
+
+        var start = 0;
+        for (var at = 0; at <= drawn.Count; at++)
+        {
+            if (at < drawn.Count && !drawn[at].IsTab) continue;
+
+            if (at > start) Reordered(drawn, start, at, rightToLeft, width);
+            if (at < drawn.Count && rightToLeft) drawn[at].X = width - drawn[at].X - drawn[at].Width;
+            start = at + 1;
+        }
+    }
+
+    /// <summary>The atoms from <paramref name="start"/> up to <paramref name="end"/>, none a tab, set in the order they are read.</summary>
+    private static void Reordered(List<Atom> drawn, int start, int end, bool rightToLeft, double width)
+    {
+        // Each atom's words, then the room after them up to the next — a neutral, read as what is either side of it reads.
+        var kinds = new List<BidiKind>((end - start) * 2);
+        var rooms = new List<double>((end - start) * 2);
+        var owners = new List<int>((end - start) * 2);
+        for (var at = start; at < end; at++)
+        {
+            var atom = drawn[at];
+            var room = at + 1 < end ? drawn[at + 1].X - atom.X : atom.Advance;
+            var ink = Math.Clamp(atom.Width, 0, Math.Max(room, 0));
+            kinds.Add(atom.Kind);
+            rooms.Add(ink);
+            owners.Add(at);
+            if (room - ink > 0.01)
+            {
+                kinds.Add(BidiKind.Neutral);
+                rooms.Add(room - ink);
+                owners.Add(-1);
+            }
+        }
+
+        var left = drawn[start].X;
+        var whole = 0.0;
+        foreach (var room in rooms) whole += room;
+
+        var x = rightToLeft ? width - (left + whole) : left;
+        foreach (var piece in BidiReordering.Order(BidiReordering.LevelsWritten(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(kinds), rightToLeft)))
+        {
+            if (owners[piece] >= 0) drawn[owners[piece]].X = x;
+            x += rooms[piece];
         }
     }
 
@@ -493,13 +613,17 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         if (open is not null) yield return new Stretch(open);
     }
 
-    private void Segment(LayoutBuilder build, Stretch segment, double baseline)
+    private void Segment(LayoutBuilder build, Stretch segment, double baseline, uint? behind)
     {
         var first = segment.Atoms[0];
         switch (first.Item)
         {
             case DocxWordsInline words:
                 Words(build, words, segment.Atoms, baseline);
+                break;
+
+            case DocxRubyInline ruby:
+                Ruby(build, ruby, first, baseline, behind);
                 break;
 
             case DocxLabelInline when !first.IsTab:
@@ -520,6 +644,63 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 build.Close();
                 break;
         }
+    }
+
+    /// <summary>
+    /// A ruby: its base on the line, centred in its atom, and its reading over it, set across the atom as the ruby says — to its start or end,
+    /// centred, or spread: its letters spread to the atom's edges (<c>distributeLetter</c>), or with half a gap at either end
+    /// (<c>distributeSpace</c>). Both keep their letters' places in what is written.
+    /// </summary>
+    private void Ruby(LayoutBuilder build, DocxRubyInline ruby, Atom atom, double baseline, uint? behind)
+    {
+        var (baseWidth, bases) = RubySet(ruby.Base, behind);
+        var x = atom.X + ((atom.Width - baseWidth) / 2);
+        foreach (var (words, type, glyphs) in bases)
+        {
+            RubyWords(build, words, 0, words.Text.Length, glyphs, type, new LayoutPoint(x, baseline - glyphs.Baseline - type.Lift));
+            x += glyphs.WidthWithSpace;
+        }
+
+        var (overWidth, overs) = RubySet(ruby.Over, behind);
+        var raised = baseline - DocxUnits.Dip(ruby.Raise);
+        var spare = Math.Max(0, atom.Width - overWidth);
+        var letters = overs.Sum(static over => over.Words.Text.Length);
+
+        if (ruby.Align is "distributeLetter" or "distributeSpace" && letters > 1 && spare > 0.01)
+        {
+            var gap = ruby.Align == "distributeLetter" ? spare / (letters - 1) : spare / letters;
+            x = atom.X + (ruby.Align == "distributeLetter" ? 0 : gap / 2);
+            foreach (var (words, type, _) in overs)
+                for (var at = 0; at < words.Text.Length; at++)
+                {
+                    var glyph = Medium.Shape(Drawn(words.Text.AsSpan(at, 1), type), type.Face, type.Size, type.Ink);
+                    RubyWords(build, words, at, at + 1, glyph, type, new LayoutPoint(x, raised - glyph.Baseline));
+                    x += glyph.WidthWithSpace + gap;
+                }
+
+            return;
+        }
+
+        x = atom.X + ruby.Align switch
+        {
+            "left" => 0,
+            "right" or "rightVertical" => spare,
+            _ => spare / 2,
+        };
+        foreach (var (words, type, glyphs) in overs)
+        {
+            RubyWords(build, words, 0, words.Text.Length, glyphs, type, new LayoutPoint(x, raised - glyphs.Baseline));
+            x += glyphs.WidthWithSpace;
+        }
+    }
+
+    /// <summary>The letters of <paramref name="words"/> from <paramref name="from"/> up to <paramref name="to"/>, shaped as <paramref name="glyphs"/>, drawn at <paramref name="at"/>.</summary>
+    private static void RubyWords(LayoutBuilder build, DocxWordsInline words, int from, int to, IShapedText glyphs, DocxType type, LayoutPoint at)
+    {
+        build.Open(DocxPieceKinds.Words, words.Part, at, LayoutStops.Both);
+        build.Draw(new TextMark(glyphs, default, type.Ink));
+        build.Words(new LayoutWords(glyphs, default, Maps: true, Writes: false, new LayoutLetters(words.From[from..to], words.To[from..to])));
+        build.Close();
     }
 
     private void Words(LayoutBuilder build, DocxWordsInline words, List<Atom> atoms, double baseline)
@@ -701,27 +882,4 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
         return colours[(int)((uint)hash % (uint)colours.Length)];
     }
-}
-
-/// <summary>What the pieces of a laid document are.</summary>
-public static class DocxPieceKinds
-{
-    public const string Pages = "docx-pages";
-    public const string Page = "docx-page";
-    public const string Paragraph = "docx-paragraph";
-    public const string Line = "docx-line";
-    public const string Words = "docx-words";
-    public const string Label = "docx-label";
-    public const string Tab = "docx-tab";
-    public const string Break = "docx-break";
-    public const string Anchor = "docx-anchor";
-    public const string Mark = "docx-mark";
-    public const string Table = "docx-table";
-    public const string Row = "docx-row";
-    public const string Cell = "docx-cell";
-    public const string Decoration = "docx-decoration";
-    public const string Drawing = "docx-drawing";
-    public const string Header = "docx-header";
-    public const string Footer = "docx-footer";
-    public const string Notes = "docx-notes";
 }

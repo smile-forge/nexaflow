@@ -175,6 +175,15 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         return lines;
     }
 
+    /// <summary>How far down <paramref name="line"/>, a line the line setter laid, its baseline stands; its foot for any other.</summary>
+    public static double Baseline(LayoutTree line)
+    {
+        for (var at = 0; at < line.Count; at++)
+            if (line.KindOf(at) == DocxPieceKinds.Baseline) return line.Piece(at).Offset.Y;
+
+        return line.Piece(0).Box.Height;
+    }
+
     // ── Tables ──────────────────────────────────────────────────────────────
 
     /// <summary>A cell as laid before its row's height is known: where it stands, its content and how tall that is.</summary>
@@ -187,12 +196,15 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         var tableWidth = columns.Sum();
 
         var indent = look.Indent?.Within(room) is { } written ? DocxUnits.Dip(written) : 0;
+        // Where the table stands from its leading edge — the right, for a table set right to left, its first column standing there.
+        var rightToLeft = look.RightToLeft == true;
         var x0 = look.Justification switch
         {
             "center" => Math.Max(0, (room - tableWidth) / 2),
             "right" or "end" => Math.Max(0, room - tableWidth),
             _ => indent,
         };
+        if (rightToLeft) x0 = room - tableWidth - x0;
 
         var rows = part.Children.SelectMany(Rows).ToList();
         var cells = new List<List<LaidCell>>(rows.Count);
@@ -204,8 +216,9 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
             {
                 if (cell.Node is not DocxCell cellNode || cellNode.Down == 0) continue;
 
-                var x = x0 + columns.Take(Math.Min(cellNode.Column, columns.Length)).Sum();
+                var before = columns.Take(Math.Min(cellNode.Column, columns.Length)).Sum();
                 var width = columns.Skip(cellNode.Column).Take(cellNode.Span).Sum();
+                var x = x0 + (rightToLeft ? tableWidth - before - width : before);
                 var (start, end) = Margins(cellNode);
                 var (content, height) = Stacked(cell, inPart, Math.Max(width - start - end, 4), place);
                 laid.Add(new LaidCell(cell, cellNode, x, width, content, height, r, cellNode.Down));
@@ -352,7 +365,9 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         {
             var reach = Math.Min(heights.Length, r + cell.Down);
             var tall = heights[r..reach].Sum();
-            var (start, _) = Margins(cell.Node);
+            // The cell's start margin stands on its leading edge: on its right in a table set right to left.
+            var (start, end) = Margins(cell.Node);
+            var inset = cell.Node.Table.RightToLeft == true ? end : start;
             var margins = cell.Node.Look.Margins?.Over(cell.Node.Table.CellMargins) ?? cell.Node.Table.CellMargins;
             var top = DocxUnits.Dip(margins?.Top?.Within(0) ?? 0);
 
@@ -372,7 +387,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
 
             Edges(build, cell, all, r, heights.Length, x0, tableWidth, box);
 
-            build.Mount(new LayoutMount(cell.Content), new LayoutPoint(start, top + down));
+            build.Mount(new LayoutMount(cell.Content), new LayoutPoint(inset, top + down));
             build.Covers(box);
             build.Close();
         }
@@ -390,8 +405,13 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         var table = cell.Node.Table;
         var own = cell.Node.Look.Borders;
         var lastRow = r + cell.Down >= rows;
-        var firstColumn = Math.Abs(cell.X - x0) < 0.5;
-        var lastColumn = Math.Abs(cell.X + cell.Width - (x0 + tableWidth)) < 0.5;
+        // A cell's start is its leading edge: its left, or its right in a table set right to left.
+        var rightToLeft = table.RightToLeft == true;
+        var atLeft = Math.Abs(cell.X - x0) < 0.5;
+        var atRight = Math.Abs(cell.X + cell.Width - (x0 + tableWidth)) < 0.5;
+        var firstColumn = rightToLeft ? atRight : atLeft;
+        var lastColumn = rightToLeft ? atLeft : atRight;
+        var (startX, endX) = rightToLeft ? (box.Width, 0.0) : (0.0, box.Width);
 
         var top = own?.Top ?? (r == 0 ? table.Borders?.Top : table.InsideHorizontal);
         var bottom = own?.Bottom ?? (lastRow ? table.Borders?.Bottom : table.InsideHorizontal);
@@ -400,12 +420,12 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
 
         // A shared edge is drawn once: the cell below draws the top it shares unless the one above says more of it, and the same across.
         if (r > 0 && Neighbour(all, r - 1, cell.X, cell.Width) is { } above && Stronger(above.Node.Look.Borders?.Bottom, top)) top = null;
-        if (!firstColumn && Before(all[r], cell) is { } left && Stronger(left.Node.Look.Borders?.End, start)) start = null;
+        if (!firstColumn && Before(all[r], cell, rightToLeft) is { } leading && Stronger(leading.Node.Look.Borders?.End, start)) start = null;
 
         Border(build, top, new LayoutPoint(0, 0), new LayoutPoint(box.Width, 0));
-        Border(build, start, new LayoutPoint(0, 0), new LayoutPoint(0, box.Height));
+        Border(build, start, new LayoutPoint(startX, 0), new LayoutPoint(startX, box.Height));
         if (lastRow || own?.Bottom is not null) Border(build, bottom, new LayoutPoint(0, box.Height), new LayoutPoint(box.Width, box.Height));
-        if (lastColumn || own?.End is not null) Border(build, end, new LayoutPoint(box.Width, 0), new LayoutPoint(box.Width, box.Height));
+        if (lastColumn || own?.End is not null) Border(build, end, new LayoutPoint(endX, 0), new LayoutPoint(endX, box.Height));
 
         Border(build, cell.Node.Look.DiagonalDown, new LayoutPoint(0, 0), new LayoutPoint(box.Width, box.Height));
         Border(build, cell.Node.Look.DiagonalUp, new LayoutPoint(0, box.Height), new LayoutPoint(box.Width, 0));
@@ -420,7 +440,10 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         return null;
     }
 
-    private static LaidCell? Before(List<LaidCell> row, LaidCell cell) => row.LastOrDefault(other => other.X + other.Width <= cell.X + 0.5);
+    /// <summary>The cell before <paramref name="cell"/> in its row: the nearest on its leading side — its left, or its right set right to left.</summary>
+    private static LaidCell? Before(List<LaidCell> row, LaidCell cell, bool rightToLeft) => rightToLeft
+        ? row.LastOrDefault(other => other.X >= cell.X + cell.Width - 0.5)
+        : row.LastOrDefault(other => other.X + other.Width <= cell.X + 0.5);
 
     /// <summary>Whether <paramref name="one"/> says more of a shared edge than <paramref name="other"/>: drawn where the other is not, or wider.</summary>
     private static bool Stronger(DocxBorder? one, DocxBorder? other) =>

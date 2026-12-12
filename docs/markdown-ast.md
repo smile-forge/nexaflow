@@ -1177,7 +1177,9 @@ value the schema does not allow is read as Word reads it. Each stage keeps what 
 it was costs it nothing.
 
 `DocxBuilder` lays the document on pages, as Word does: section by section, a block at a time (`DocxBlockLaying`), with a
-line setter of its own (`DocxLineSetter`), because Word's spacing, tab stops and line breaking are not markdown's; floating
+line setter of its own (`DocxLineSetter`), because Word's spacing, tab stops and line breaking are not markdown's — each line laid out
+as written and then set in the order it is read, right-to-left words from the right, by the bidirectional algorithm's reordering
+(`BidiReordering`, which reading a PDF's right-to-left text back runs the other way); floating
 drawings are placed on the page their anchor's line lands on (`DocxFloating`), and WordArt's text is bent to the guides its
 shape draws (`DrawingTextWarp`). A block that cannot be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.

@@ -71,7 +71,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         }
 
         var paper = Background(root.Children[head].Node as DocxBodyHead, facts, types);
-        return Composed(pages, paper, objects);
+        return Composed(pages, paper, objects, types);
     }
 
     /// <summary>
@@ -174,7 +174,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     }
 
     /// <summary>Every page one under another, each at its own size on its paper, with room round it.</summary>
-    private Laid Composed(IReadOnlyList<DocxPage> pages, LayoutInk paper, DocxObjects objects)
+    private Laid Composed(IReadOnlyList<DocxPage> pages, LayoutInk paper, DocxObjects objects, DocxTypesetting types)
     {
         var build = new LayoutBuilder(Medium, pages.Count * 8);
         build.Open(DocxPieceKinds.Pages, stops: LayoutStops.None);
@@ -202,6 +202,17 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
             if (page.Header is { } header) build.Mount(new LayoutMount(header.Tree), header.At);
             foreach (var (mount, at) in page.Body) build.Mount(mount, at);
             if (page.Footer is { } footer) build.Mount(new LayoutMount(footer.Tree), footer.At);
+
+            // The lines' numbers, in the document's line-number style, each ending where its section says.
+            if (page.Numbered.Count > 0)
+            {
+                var type = types.Type(types.Facts.Styles.Run(new DocxRunLook { Style = "LineNumber" }, null, null), DocxScript.Ascii);
+                foreach (var (number, at) in page.Numbered)
+                {
+                    var glyphs = Medium.Shape(number, type.Face, type.Size, type.Ink);
+                    build.Draw(new TextMark(glyphs, new LayoutPoint(at.X - glyphs.Width, at.Y - glyphs.Baseline), type.Ink));
+                }
+            }
 
             // The footnotes, from where the body ends, one under another.
             var noteAt = page.Bottom;
