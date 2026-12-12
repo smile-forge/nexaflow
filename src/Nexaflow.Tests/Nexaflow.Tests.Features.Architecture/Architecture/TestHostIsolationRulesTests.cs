@@ -9,8 +9,8 @@ namespace Nexaflow.Tests.Features.Architecture;
 
 /// <summary>
 /// No test writes into the user's own app: every test host is set apart as it loads (<c>TestHost/TestHostIsolation.cs</c>,
-/// compiled into it by the <c>Directory.Build.targets</c> beside that folder), so its drafts and configuration are in a folder of
-/// its own (<see cref="TestAppData"/>). This suite arranges nothing of its own, so what it finds is what a new suite gets.
+/// compiled into it by the <c>Directory.Build.targets</c> beside that folder), so its drafts, cache and configuration are in a
+/// folder of its own (<see cref="TestAppData"/>). This suite arranges nothing of its own, so what it finds is what a new suite gets.
 /// </summary>
 [TestClass]
 [NoCoverage("whole-repo test-hygiene guard; maps to no single product node")]
@@ -31,6 +31,11 @@ public class TestHostIsolationRulesTests
     [TestCategory("Unit")]
     public void A_test_host_keeps_its_drafts_in_a_folder_of_its_own()
         => Assert.AreEqual(Path.Combine(TestAppData.Root, "local", "drafts"), DraftLocation.Root);
+
+        [TestMethod]
+        [TestCategory("Unit")]
+        public void A_test_host_keeps_its_cache_in_a_folder_of_its_own()
+            => Assert.AreEqual(Path.Combine(TestAppData.Root, "local", "cache"), CacheLocation.Root);
 
     [TestMethod]
     [TestCategory("Unit")]

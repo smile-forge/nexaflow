@@ -822,7 +822,7 @@ they made themselves. `ResolveInFolder` is the stricter test for a new file — 
   (`DraftSweeping`), `DraftLocation.Sweep`, off the UI thread, lets go of the drafts no tab shows or would open again
   (`WorkspaceManager.TabPaths`) that have gone untouched for `DraftLocation.Untouched`, then the least recently used past
   `DraftLocation.Most`. What the app can make again — readings of pages, a picture tool's results, a model's notes on a
-  document — is kept under `CacheLocation`, each kind held under a budget of its own (`CacheLocation.Bound`). What one
+  document — is kept under `CacheLocation`, in the same local data, each kind held under a budget of its own (`CacheLocation.Bound`). What one
   process works on while it runs — entries opened out of archives, fonts unpacked, message bodies written out, files
   fetched from a store, a large file's unsaved edits — is kept in a folder of that session's own
   (`CacheLocation.SessionFolder`), let go of by its owner, and by the next process to ask for that kind where the session

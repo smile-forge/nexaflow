@@ -278,7 +278,7 @@ All under `src/Nexaflow.Tests/`:
 | `Nexaflow.Tests.EngineContract` | `net10.0`, MSTest exe | The content engine's public contract, proved from outside it: content shown, typed and pasted into, scrolled, searched and painted through nothing but what `Nexaflow.Markdown` makes public, on a headless medium of its own (`HeadlessMedium`) — the face a text control in any toolkit is built on. Nothing grants it the engine's internals, and nothing may: a test here that needs one has found a hole in the contract, mended in the contract | `Nexaflow.Markdown`, `Nexaflow.Tests.Fixtures` — **nothing else**, and no internals |
 | `Nexaflow.Tests.Providers` | MSTest exe | Provider clients — network-free provider surface, config round-trips, `PromptComposer`, `LlmAttachment`, Aria wire protocol | the provider projects, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.AiHost` | `net10.0-windows`, MSTest exe | The AI host — its pipe protocol, the client's lifecycle and watchdogs against a host faked in-process, and the real `Nexaflow.AiHost.exe`, copied into `AiHost\` beside the tests as it sits beside the app | `AiHost.Contracts`, `AiHost.Client`, the host exe (`HelperFolder`), `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Fixtures` | `net10.0` class library | **Generates the sample dataset**, plus `UiFixtures` (the material the journeys open), `ViewerMap`, [`TestTemp`](#files-a-test-writes-testtemp) (where every test's files go), [`TestAppData`](#what-the-app-itself-writes-testappdata) (where a test host's configuration and drafts go), and how the built app is found and started for a journey (`BuiltOutput`, `AppLaunchRecipe`). Not a test project — no MSTest, no `[TestClass]` | nothing (deliberately dependency-free) |
+| `Nexaflow.Tests.Fixtures` | `net10.0` class library | **Generates the sample dataset**, plus `UiFixtures` (the material the journeys open), `ViewerMap`, [`TestTemp`](#files-a-test-writes-testtemp) (where every test's files go), [`TestAppData`](#what-the-app-itself-writes-testappdata) (where a test host's configuration, drafts and cache go), and how the built app is found and started for a journey (`BuiltOutput`, `AppLaunchRecipe`). Not a test project — no MSTest, no `[TestClass]` | nothing (deliberately dependency-free) |
 
 **TeX's own layout rules are tested in `Nexaflow.Tests.Visuals`, under `Markdown/Latex/Typesetting/`** — where an
 integral's limits go, which face a letter comes from, how far a sized delimiter grows — measured on what the builder
@@ -474,7 +474,7 @@ To run it locally against your own Release build:
 
 ### What the app itself writes (`TestAppData`)
 
-A test never touches the user's own drafts or configuration. Every test host is set apart as it loads:
+A test never touches the user's own drafts, cache or configuration. Every test host is set apart as it loads:
 `src/Nexaflow.Tests/Directory.Build.targets` compiles `TestHost/TestHostIsolation.cs` into each project that references the
 MSTest runner, and its module initializer points `NEXAFLOW_CONFIG_DIR` at a folder of the host's own (`TestAppData`). A suite
 arranges nothing, and `TestHostIsolationRulesTests` refuses test code that moves the variable.
