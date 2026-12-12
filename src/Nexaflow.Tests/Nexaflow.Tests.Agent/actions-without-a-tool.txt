@@ -36,7 +36,6 @@ action:Code/Code_MapReopen  unreviewed
 action:Code/Code_MapToggle  unreviewed
 action:Code/Editor_LineCommands  unreviewed
 action:Code/Editor_LineNumbers  unreviewed
-action:Code/Editor_Save  unreviewed
 action:Code/Editor_Whitespace  unreviewed
 action:Compressed/Compressed_AddFile  unreviewed
 action:Compressed/Compressed_ChoiceCancel  unreviewed
@@ -124,11 +123,8 @@ action:Hdf5/Hdf5_DetailsToggle  unreviewed
 action:Help/Help_IndexButton  unreviewed
 action:Hex/Hex_EditMode  unreviewed
 action:Hex/Hex_EvalPane  unreviewed
-action:Hex/Hex_GotoGo  unreviewed
-action:Hex/Hex_ModeOverwrite  unreviewed
 action:Hex/Hex_ModeReadOnly  unreviewed
 action:Hex/Hex_Redo  unreviewed
-action:Hex/Hex_Save  unreviewed
 action:Hex/Hex_SaveOptions  unreviewed
 action:Hex/Hex_Undo  unreviewed
 action:Images/Image_ArrangeAddLayer  unreviewed
@@ -585,7 +581,6 @@ action:SystemInfo/Services_Stop  unreviewed
 action:SystemInfo/SysInfo_Refresh  unreviewed
 action:SystemInfo/SysInfo_SectionAction  unreviewed
 action:Tabular/Tabular_ApplyTemplate  unreviewed
-action:Tabular/Tabular_ColumnFilter  unreviewed
 action:Tabular/Tabular_ScopeFolder  unreviewed
 action:Tabular/Tabular_ScopeGlob  unreviewed
 action:Tabular/Tabular_ScopeManual  unreviewed
@@ -612,8 +607,6 @@ action:Text/Text_Monitor  unreviewed
 action:Text/Text_Paste  unreviewed
 action:Text/Text_Redo  unreviewed
 action:Text/Text_Replace  unreviewed
-action:Text/Text_ReplaceAll  unreviewed
-action:Text/Text_Save  unreviewed
 action:Text/Text_SplitClose  unreviewed
 action:Text/Text_SplitNow  unreviewed
 action:Text/Text_SplitToggle  unreviewed
@@ -899,7 +892,6 @@ action:Hdf5/Hdf5_SliceColAxis  unreviewed
 action:Hdf5/Hdf5_SliceRowAxis  unreviewed
 action:Hdf5/Hdf5_StorageDetails  unreviewed
 action:Hdf5/Hdf5_Table  unreviewed
-action:Hdf5/Hdf5_Tree  unreviewed
 action:Hdf5/Hdf5_TreeFilter  unreviewed
 action:Hdf5/Hdf5View  unreviewed
 action:Help/Help_Document  unreviewed
@@ -909,9 +901,7 @@ action:Hex/Hex_Bytes  unreviewed
 action:Hex/Hex_CopyHex  unreviewed
 action:Hex/Hex_CopyOffset  unreviewed
 action:Hex/Hex_CopyText  unreviewed
-action:Hex/Hex_Encoding  unreviewed
 action:Hex/Hex_EncodingStatus  unreviewed
-action:Hex/Hex_Goto  unreviewed
 action:Hex/Hex_SaveMenuSave  unreviewed
 action:Hex/Hex_SaveMenuSaveAs  unreviewed
 action:Hex/Hex_Scroll  unreviewed
@@ -1375,11 +1365,9 @@ action:Tabular/Tabular_ShowOnlyCompatible  unreviewed
 action:Tabular/Tabular_TemplateName  unreviewed
 action:Tabular/TabularView  unreviewed
 action:Text/Text_Encoding  unreviewed
-action:Text/Text_FindBox  unreviewed
 action:Text/Text_FindMenu_Find  unreviewed
 action:Text/Text_FindMenu_Replace  unreviewed
 action:Text/Text_GoToLineBox  unreviewed
-action:Text/Text_ReplaceBox  unreviewed
 action:Text/Text_SplitMode  unreviewed
 action:Text/Text_SplitValue  unreviewed
 action:Text/TextView  unreviewed

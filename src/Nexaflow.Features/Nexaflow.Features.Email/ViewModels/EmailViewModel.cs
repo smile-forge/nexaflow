@@ -33,6 +33,7 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
 
     private EmailMessage? _message;
     private bool _disposed;
+    private bool _read;
 
     [ObservableProperty] private string? _from;
     [ObservableProperty] private string? _to;
@@ -151,6 +152,9 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
         {
             ErrorMessage = Str.Format("Email.Status.OpenFailedFormat", ex.Message);
         }
+
+        _read = true;
+        OnPropertyChanged(nameof(IsContextReady));
     }
 
     // ── Commands ─────────────────────────────────────────────────────────────
@@ -182,6 +186,9 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     [RelayCommand] private void ToggleHeaders()  => HeadersExpanded = !HeadersExpanded;
 
     // ── IPageViewModel ─────────────────────────────────────────────────────────
+
+    /// <summary>False until the message is read — or found unreadable — so the model is never told of an email with nothing in it yet.</summary>
+    public bool IsContextReady => _read;
 
     public string GetContext()
     {

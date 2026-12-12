@@ -45,6 +45,52 @@ internal static class PageSamples
         "FileSystem",
         new Dictionary<string, string> { ["mode"] = "path", ["path"] = TestSampleData.Path(set) });
 
+    /// <summary>The text editor over a file of the <c>text</c> sample set.</summary>
+    public static PageSample Text(string file = "long_lf.txt") => OverFile("Text", "text", file);
+
+    /// <summary>The code editor over a file of the <c>code</c> sample set.</summary>
+    public static PageSample Code(string file = "hello.cs") => OverFile("Code", "code", file);
+
+    /// <summary>The hex viewer over a file of the <c>binary</c> sample set.</summary>
+    public static PageSample Hex(string file = "png_header.bin") => OverFile("Hex", "binary", file);
+
+    /// <summary>The web page over a file of the <c>code</c> sample set.</summary>
+    public static PageSample Html(string file = "page.html") => OverFile("Html", "code", file);
+
+    /// <summary>The SVG viewer over a file of the <c>svg</c> sample set.</summary>
+    public static PageSample Svg(string file = "sample.svg") => OverFile("Svg", "svg", file);
+
+    /// <summary>The table page over a file of the <c>tabular</c> sample set.</summary>
+    public static PageSample Tabular(string file = "comma_header.csv") => OverFile("Tabular", "tabular", file);
+
+    /// <summary>The notebook page over a file of the <c>notebook</c> sample set.</summary>
+    public static PageSample Notebook(string file = "notebook.ipynb") => OverFile("Notebook", "notebook", file);
+
+    /// <summary>The email viewer over a file of the <c>email</c> sample set.</summary>
+    public static PageSample Email(string file = "simple.eml") => OverFile("Email", "email", file);
+
+    /// <summary>The HDF5 viewer over a file of the <c>hdf5</c> sample set.</summary>
+    public static PageSample Hdf5(string file = "experiment.h5") => OverFile("Hdf5", "hdf5", file);
+
+    /// <summary>The font viewer over a face of the <c>font</c> sample set.</summary>
+    public static PageSample Font(string file = "nexaflow-test.ttf") => new(
+        "Font",
+        new Dictionary<string, string> { ["paths"] = TestSampleData.Path("font", file) });
+
+    /// <summary>A page opened on one file, named by its <c>path</c>.</summary>
+    private static PageSample OverFile(string kind, string set, string file) =>
+        new(kind, new Dictionary<string, string> { ["path"] = TestSampleData.Path(set, file) });
+
+    /// <summary>The same page over its own copy of the file, in a folder of the test's own: for a tool that writes it.</summary>
+    public static PageSample OnACopy(this PageSample sample)
+    {
+        var original = sample.Params["path"];
+        var copy = System.IO.Path.Combine(TestTemp.CreateSubdirectory("agent-").FullName, System.IO.Path.GetFileName(original));
+        File.Copy(original, copy);
+        return sample with { Params = new Dictionary<string, string>(sample.Params) { ["path"] = copy } };
+    }
+
     /// <summary>One sample for each page kind the suites can open.</summary>
-    public static IReadOnlyList<PageSample> All { get; } = [Json(), Pdf(), Dicom(), Images(), Scratchpad(), FileSystem()];
+    public static IReadOnlyList<PageSample> All { get; } = [Json(), Pdf(), Dicom(), Images(), Scratchpad(), FileSystem(),
+                                                          Text(), Code(), Hex(), Html(), Svg(), Tabular(), Notebook(), Email(), Font(), Hdf5()];
 }

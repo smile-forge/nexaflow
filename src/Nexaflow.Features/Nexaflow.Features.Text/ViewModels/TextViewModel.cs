@@ -180,6 +180,10 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     internal Task Settled => Task.WhenAll(_reading, _finding);
 
     private IFileWatch? _watch;
+    
+    /// <summary>Whether a read of the file has ended, whatever came of it.</summary>
+    private bool _read;
+
     private bool _disposed;
 
     public TextViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs) : this(filePath, shell, vfs, ContentFileWindow.DefaultSize)
@@ -277,6 +281,10 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
         IsLargeFile = _text.IsWindowed;
         IsDirty = Document.IsDirty;
         Recounted();
+
+        if (_read) return;
+        _read = true;
+        OnPropertyChanged(nameof(IsContextReady));
     }
 
     /// <summary>Reflects the encoding the file was found in in the selector, without reading it again.</summary>
@@ -502,6 +510,10 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
                $"Encoding: {SelectedEncoding.Name}. Total lines: {LineCount}.\n" +
                $"Showing lines {first}-{first + Math.Max(0, lines.Count - 1)} of {LineCount}:\n{numbered}";
     }
+
+    /// <summary>False until the file has been read — or found unreadable — so the model is never told of the empty document the page
+    /// starts with.</summary>
+    public bool IsContextReady => _read || string.IsNullOrEmpty(FilePath);
 
     public IReadOnlyList<IClientTool> GetClientTools() => TextEditorTools.For(this);
 

@@ -53,7 +53,8 @@ public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
     /// <summary>Whether there is an outline to show — a notebook that declares nothing gets no empty column.</summary>
     public bool HasOutline => Outline.Count > 0;
 
-    [ObservableProperty] private bool _isLoaded;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))] private bool _isLoaded;
 
     /// <summary>This tab's zoom over the shell's text size, which every cell is drawn at.</summary>
     public TextZoom Zoom { get; } = new();

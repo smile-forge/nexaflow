@@ -1,0 +1,1268 @@
+{
+  "branch": "claude/agent-suite-pages",
+  "nodes": {
+    "text-viewer-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "TheModelIsToldTheFileAndTheLinesOnScreen_AsTheReaderMovesThroughIt"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-copy-visible-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "CopyVisibleText_PutsTheLinesOnScreenOnTheClipboard"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-read-lines": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "ReadLines_GivesTheModelLinesBeyondTheScreen_NumberedAsTheFiles"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-find-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "FindText_TellsTheModelTheLines_AndShowsTheReaderTheSameSearch"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "FindText_LeavesThePageAsTypingInTheFindBoxDoes"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "SearchPage_GivesTheModelTheMatches_AndLeavesWhatTheReaderSeesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "ShowSearchResults_MarksForTheReaderTheLinesTheModelKept"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-edit-lines": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "EditLines_WritesInTheDocumentOnThePage_OnceTheUserAllows_AndLeavesTheFileAlone"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-replace-in-range": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "ReplaceInRange_ReplacesOnThoseLinesOnly_KeepingTheSpacesAsWritten"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-replace-all": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "ReplaceAll_ReplacesThroughTheWholeFile_AndSaysHowMany"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "ReplaceAllAndSave_WriteTheFileTheReplaceRowAndSaveButtonDo"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-save-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AiTools_ReadReplaceSave_ThroughClientToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "SaveFile_WritesTheFileOnceTheUserAllows_AndSaysWhenItCouldNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "ReplaceAllAndSave_WriteTheFileTheReplaceRowAndSaveButtonDo"
+          }
+        ]
+      }
+    },
+    "code-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "TheModelIsToldWhatTheFileIs_AndWhatIsWrittenInIt"
+          }
+        ]
+      }
+    },
+    "code-ai-act-get-editor-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "GetEditorText_GivesTheModelTheWholeDocument_AsItStands"
+          }
+        ]
+      }
+    },
+    "code-ai-act-get-syntax-tree": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Syntax/CodeHighlighterTests.cs",
+            "class": "CodeHighlighterTests",
+            "method": "CSharp_ParseTree_IsSExpression"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "GetSyntaxTree_GivesTheModelTheParseOfTheDocument"
+          }
+        ]
+      }
+    },
+    "code-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "ListDeclarations_GivesTheModelTheMembersAndHowToAddressThem"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "SearchPage_GivesTheModelTheMatches_AndLeavesWhatTheUserSeesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "ShowSearchResults_MarksForTheUserTheLinesTheModelKept"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "EditDeclaration_ChangesThatMemberOnThePage_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "code-ai-act-set-editor-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "SetEditorText_ReplacesTheDocument_AsOneStepToTakeBack"
+          }
+        ]
+      }
+    },
+    "code-ai-act-replace-all": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "ReplaceAll_ReplacesThroughTheDocument_KeepingTheSpacesAsWritten"
+          }
+        ]
+      }
+    },
+    "code-ai-act-save-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "SaveFile_WritesTheFileOnceTheUserAllows_AndSaysWhenItCouldNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CodeAgentTests.cs",
+            "class": "CodeAgentTests",
+            "method": "SaveFile_WritesTheFileTheSaveButtonDoes"
+          }
+        ]
+      }
+    },
+    "hex-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "TheContextReportsTheFile_ItsSize_TheModeAndTheResolvedEncoding"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "TheContextSaysWhereTheCursorIs_AndWhereItIsNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "TheContextSaysWhatIsSelected_AndWhichBytesAreOnScreen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "UnsavedEditsAreDeclared_SoTheModelKnowsDiskAndScreenDisagree"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "TheModelIsToldWhatTheFileIs_AndWhereTheUserIs"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-read-bytes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "ReadBytes_ReturnsBothTheHexAndTheAsciiGutter"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "ReadBytes_PastTheEndIsReported_NotThrown"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "ReadBytes_GivesTheModelTheBytesAsHexAndText"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-find-bytes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "FindBytes_TakesAHexPatternOrText_AndBothLandOnTheSameKindOfOffset"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "FindBytes_TellsTheModelWhereAPatternStands"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-get-selection": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "GetSelection_ReportsTheRangeAndItsBytes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "GetSelection_TellsTheModelWhatTheUserHasSelected"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-goto-offset": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "GotoOffset_MovesTheUsersCursor"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "GotoOffset_MovesTheUsersCursor"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "GotoOffset_LeavesThePageAsTheGoToBoxDoes"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-select-range": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "SelectRange_SelectsInTheView"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "SelectRange_SelectsThoseBytesOnThePage"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-set-encoding": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "SetEncoding_OverridesTheSniffedOne"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "SetEncoding_LeavesThePageAsTheSelectorDoes"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-overwrite-bytes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "OverwriteBytes_EditsInPlace_ButLeavesDiskAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "OverwriteBytes_WritesInTheBufferOnThePage_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "OverwriteAndSave_WriteTheFileTypingOverTheBytesAndSavingDo"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-save": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "Save_IsWhatFinallyTouchesTheFile"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "Save_WritesTheFileOnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "OverwriteAndSave_WriteTheFileTypingOverTheBytesAndSavingDo"
+          }
+        ]
+      }
+    },
+    "tabular-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularAiTests.cs",
+            "class": "TabularAiTests",
+            "method": "AiSurface_ContextScopeAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "TheModelIsToldTheColumnsAndRows_AndWhatTheUserFiltersTo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "TheModelIsToldTheRowsInView_NotAllThatWasRead"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-read-rows": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularAiTests.cs",
+            "class": "TabularAiTests",
+            "method": "AiSurface_ContextScopeAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "ReadRows_GivesTheModelAnyRowsOfTheFile"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-scroll-to-end": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularAiTests.cs",
+            "class": "TabularAiTests",
+            "method": "AiSurface_ContextScopeAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "ScrollToEndAndTop_BringThoseRowsIntoView"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-scroll-to-top": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularAiTests.cs",
+            "class": "TabularAiTests",
+            "method": "AiSurface_ContextScopeAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "ScrollToEndAndTop_BringThoseRowsIntoView"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-open-filter": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularAiTests.cs",
+            "class": "TabularAiTests",
+            "method": "AiSurface_ContextScopeAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "OpenFilter_LeavesThePageAsAColumnsFunnelDoes"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularAiTests.cs",
+            "class": "TabularAiTests",
+            "method": "AiSurface_ContextScopeAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "SearchPage_GivesTheModelTheRowsThatMatch_AndLeavesWhatTheUserSeesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "ShowSearchResults_ListsForTheUserOnlyTheRowsTheModelKept"
+          }
+        ]
+      }
+    },
+    "notebook-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookAiTests.cs",
+            "class": "NotebookAiTests",
+            "method": "Context_And_SecurityScope"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookSurfaceTests.cs",
+            "class": "NotebookSurfaceTests",
+            "method": "ANotebookIsNotPinnableAsContextUntilItHasParsed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NotebookAgentTests.cs",
+            "class": "NotebookAgentTests",
+            "method": "TheModelIsToldTheKernelAndTheCells"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NotebookAgentTests.cs",
+            "class": "NotebookAgentTests",
+            "method": "ThePageSaysSoOnceTheNotebookIsRead"
+          }
+        ]
+      }
+    },
+    "notebook-ai-act-read-notebook": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookAiTests.cs",
+            "class": "NotebookAiTests",
+            "method": "ReadNotebook_ReturnsEveryCellSourceAndOutputs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NotebookAgentTests.cs",
+            "class": "NotebookAgentTests",
+            "method": "ReadNotebook_GivesTheModelEveryCellAndWhatItPutOut"
+          }
+        ]
+      }
+    },
+    "notebook-ai-act-read-cell": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookAiTests.cs",
+            "class": "NotebookAiTests",
+            "method": "ReadCell_ReturnsRequestedCell_AndErrorsOutOfRange"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NotebookAgentTests.cs",
+            "class": "NotebookAgentTests",
+            "method": "ReadCell_GivesThatCellAlone_AndSaysWhenThereIsNoSuchCell"
+          }
+        ]
+      }
+    },
+    "notebook-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookAiTests.cs",
+            "class": "NotebookAiTests",
+            "method": "ReadNotebook_ReturnsEveryCellSourceAndOutputs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NotebookAgentTests.cs",
+            "class": "NotebookAgentTests",
+            "method": "SearchPage_GivesTheModelTheCellsThatMatch_AndMarksNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NotebookAgentTests.cs",
+            "class": "NotebookAgentTests",
+            "method": "ShowSearchResults_MarksTheCellTheModelKept_AndStandsOnIt"
+          }
+        ]
+      }
+    },
+    "email-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheContextCarriesTheEnvelopeAndTheBody"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheContextNamesTheAttachments_SoTheModelKnowsWhatItCanAskFor"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TwoOpenMessagesAreDistinctScopes_NotFirstWins"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "TheModelIsToldTheEnvelope_TheAttachmentsAndTheBody"
+          }
+        ]
+      }
+    },
+    "email-ai-act-read-email": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "ReadEmail_ReturnsTheHeadersAndTheUncappedBody"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ReadEmail_GivesTheWholeOfABodyTheContextCutsShort"
+          }
+        ]
+      }
+    },
+    "email-ai-act-list-attachments": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "ListAttachments_EnumeratesTheRealOnes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ListAttachments_NamesEachWithItsType"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ListAttachments_CountsThePicturesInsideTheBodyApart"
+          }
+        ]
+      }
+    },
+    "email-ai-act-read-attachment": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "ReadAttachment_ReturnsATextAttachmentsContents"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "ReadAttachment_AnUnknownNameIsReported_NotThrown"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ReadAttachment_GivesWhatATextAttachmentHolds_AndSaysWhenThereIsNone"
+          }
+        ]
+      }
+    },
+    "email-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheSurfaceIsThreeReads_AndNothingThatTransmitsMail"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheGuidanceTellsTheModelItCannotSendFromHere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "SearchPage_LooksInTheBodyAndTheAttachments_AndMarksNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ShowSearchResults_TellsTheModelAMessageCannotBeNarrowed"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebAiTests.cs",
+            "class": "WebAiTests",
+            "method": "SecurityContext_TracksTheCurrentPage_AndIsDistinctPerPage_WithHonestContext"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "TheModelIsToldTheAddressAndTitle_AndThatItMustLook"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "ThePageIsReadyOnceItsAddressIsWorkedOut"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-capture-web-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "Capture_ShowsTheModelWhatIsOnScreen_AndHowMuchOfThePageThatIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "Capture_SaysSo_WhereThereIsNothingToPicture"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-scroll-web-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "Scroll_MovesThePageDownAndUp_AndShowsWhereItCameTo"
+          }
+        ]
+      }
+    },
+    "svg-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "GetContext_GatedUntilLoaded"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "ViewModel_Loads_ExposesContextAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SvgAgentTests.cs",
+            "class": "SvgAgentTests",
+            "method": "TheModelIsToldTheDrawingsSizeAndWhatIsInIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SvgAgentTests.cs",
+            "class": "SvgAgentTests",
+            "method": "TheModelIsToldWhenTheFileWouldNotDraw"
+          }
+        ]
+      }
+    },
+    "svg-ai-act-get-svg-info": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "GetSvgInfo_Tool_ReportsDimensions"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SvgAgentTests.cs",
+            "class": "SvgAgentTests",
+            "method": "GetSvgInfo_GivesTheModelTheFigures"
+          }
+        ]
+      }
+    },
+    "svg-ai-act-render-svg-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "RenderTool_FailsGracefully_BeforeLoad"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "RenderTool_ShowsTheArtwork_ScaledToAThousandPixelsOnItsLongSide"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SvgAgentTests.cs",
+            "class": "SvgAgentTests",
+            "method": "Render_ShowsTheModelTheDrawing_WhereTheModelSeesPictures"
+          }
+        ]
+      }
+    },
+    "font-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontAiTests.cs",
+            "class": "FontAiTests",
+            "method": "SecurityScope_IsDistinctPerFontSet_AndContextIsHonest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "TheModelIsToldTheFontsCompared_AndWhichIsSelected"
+          }
+        ]
+      }
+    },
+    "font-ai-act-get-font-details": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontAiTests.cs",
+            "class": "FontAiTests",
+            "method": "GetFontDetails_ReturnsMetadata_ForResolvableFont"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "GetFontDetails_ReadsAnyListedFont_AndChangesNothingOnThePage"
+          }
+        ]
+      }
+    },
+    "font-ai-act-render-font-preview": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontAiTests.cs",
+            "class": "FontAiTests",
+            "method": "RenderFontPreview_AttachesAPicture_OfTheTextInThatFont"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "RenderFontPreview_ShowsTheModelTheLettersItAskedFor"
+          }
+        ]
+      }
+    },
+    "font-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontAiTests.cs",
+            "class": "FontAiTests",
+            "method": "GetFontDetails_ReturnsMetadata_ForResolvableFont"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "SearchPage_FindsFontsByName_AndMarksNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "ShowSearchResults_MarksTheFontTheModelKept_AndSelectsIt"
+          }
+        ]
+      }
+    },
+    "hdf5-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hdf5/Hdf5ViewModelAiTests.cs",
+            "class": "Hdf5ViewModelAiTests",
+            "method": "Context_CarriesTheTreeTheDrawerAndTheRowsOnScreen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hdf5/Hdf5ViewModelAiTests.cs",
+            "class": "Hdf5ViewModelAiTests",
+            "method": "Context_FollowsTheSliceTheUserChose"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "TheModelIsToldTheTreeAndWhatIsSelected"
+          }
+        ]
+      }
+    },
+    "hdf5-ai-act-list": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hdf5/Hdf5ViewModelAiTests.cs",
+            "class": "Hdf5ViewModelAiTests",
+            "method": "List_NamesEachMemberWithKindTypeAndShape"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "List_GivesTheModelAGroupsMembers"
+          }
+        ]
+      }
+    },
+    "hdf5-ai-act-describe": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hdf5/Hdf5ViewModelAiTests.cs",
+            "class": "Hdf5ViewModelAiTests",
+            "method": "Describe_GivesTheDrawerForAnyObject_EvenOneNotSelected"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "Describe_GivesTheModelAnObjectsDetailsWithoutSelectingIt"
+          }
+        ]
+      }
+    },
+    "hdf5-ai-act-read": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hdf5/Hdf5ViewModelAiTests.cs",
+            "class": "Hdf5ViewModelAiTests",
+            "method": "Read_ReturnsTheSelectionAsked_LineByLastDimension"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "Read_GivesTheModelTheElementsItAskedFor"
+          }
+        ]
+      }
+    },
+    "hdf5-ai-act-select": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hdf5/Hdf5ViewModelAiTests.cs",
+            "class": "Hdf5ViewModelAiTests",
+            "method": "Select_ShowsTheUserTheObject_AtTheRowAndSliceAsked"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "Select_ShowsTheUserTheSliceAndRowAskedFor"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "Select_LeavesThePageAsAPickInTheTreeDoes"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 55,
+  "touched_nodes": [
+    "code-ai-act",
+    "code-ai-act-get-editor-text",
+    "code-ai-act-get-syntax-tree",
+    "code-ai-act-replace-all",
+    "code-ai-act-save-file",
+    "code-ai-act-set-editor-text",
+    "code-ai-context",
+    "email-ai-act",
+    "email-ai-act-list-attachments",
+    "email-ai-act-read-attachment",
+    "email-ai-act-read-email",
+    "email-ai-context",
+    "font-ai-act",
+    "font-ai-act-get-font-details",
+    "font-ai-act-render-font-preview",
+    "font-ai-context",
+    "hdf5-ai-act-describe",
+    "hdf5-ai-act-list",
+    "hdf5-ai-act-read",
+    "hdf5-ai-act-select",
+    "hdf5-ai-context",
+    "hex-ai-act-find-bytes",
+    "hex-ai-act-get-selection",
+    "hex-ai-act-goto-offset",
+    "hex-ai-act-overwrite-bytes",
+    "hex-ai-act-read-bytes",
+    "hex-ai-act-save",
+    "hex-ai-act-select-range",
+    "hex-ai-act-set-encoding",
+    "hex-ai-context",
+    "notebook-ai-act",
+    "notebook-ai-act-read-cell",
+    "notebook-ai-act-read-notebook",
+    "notebook-ai-context",
+    "svg-ai-act-get-svg-info",
+    "svg-ai-act-render-svg-image",
+    "svg-ai-context",
+    "tabular-ai-act",
+    "tabular-ai-act-open-filter",
+    "tabular-ai-act-read-rows",
+    "tabular-ai-act-scroll-to-end",
+    "tabular-ai-act-scroll-to-top",
+    "tabular-ai-context",
+    "text-viewer-ai-act",
+    "text-viewer-ai-act-copy-visible-text",
+    "text-viewer-ai-act-edit-lines",
+    "text-viewer-ai-act-find-text",
+    "text-viewer-ai-act-read-lines",
+    "text-viewer-ai-act-replace-all",
+    "text-viewer-ai-act-replace-in-range",
+    "text-viewer-ai-act-save-file",
+    "text-viewer-ai-context",
+    "web-viewer-ai-act-capture-web-page",
+    "web-viewer-ai-act-scroll-web-page",
+    "web-viewer-ai-context"
+  ]
+}

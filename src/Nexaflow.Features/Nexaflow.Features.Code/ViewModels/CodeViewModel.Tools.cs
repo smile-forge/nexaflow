@@ -32,7 +32,7 @@ public sealed partial class CodeViewModel
             "Return the full current text of the open editor document.",
             [],
             ToolSafety.SafeOperation,
-            (_, _) => Task.FromResult(_code.WholeText() is { } text ? ToolResult.Ok(text, "Read the editor contents.") : TooLongToRead())),
+            (_, _) => Task.FromResult(_code.WholeText() is { } text ? ToolResult.Ok("Read the editor contents.", text) : TooLongToRead())),
 
         new DelegateClientTool(
             "get_syntax_tree",
@@ -46,7 +46,7 @@ public sealed partial class CodeViewModel
                 if (_code.WholeText() is not { } text) return Task.FromResult(TooLongToRead());
                 using var highlighter = CodeHighlighter.TryCreate(grammar);
                 var tree = highlighter?.GetParseTree(text);
-                return Task.FromResult(ToolResult.Ok(tree ?? string.Empty, "Parsed the document."));
+                return Task.FromResult(ToolResult.Ok("Parsed the document.", tree ?? string.Empty));
             }),
 
         new DelegateClientTool(
@@ -196,9 +196,9 @@ public sealed partial class CodeViewModel
             (args, _) =>
             {
                 if (IsReadOnlyMode || !_code.IsWhole) return Task.FromResult(ToolResult.Error("This file can't be edited."));
-                var find = ToolArgs.Str(args, "find", "pattern", "search");
+                var find = ToolArgs.Raw(args, "find", "pattern", "search");
                 if (string.IsNullOrEmpty(find)) return Task.FromResult(ToolResult.Error("No 'find' provided."));
-                var replacement = ToolArgs.Str(args, "replace", "replacement", "to") ?? string.Empty;
+                var replacement = ToolArgs.Raw(args, "replace", "replacement", "to") ?? string.Empty;
                 try
                 {
                     var count = _code.ReplaceEvery(find, replacement, ToolArgs.Bool(args, "regex"), ToolArgs.Bool(args, "case_sensitive"));
@@ -218,7 +218,9 @@ public sealed partial class CodeViewModel
                 if (IsReadOnlyMode) return ToolResult.Error("This file can't be edited.");
                 if (!IsDirty) return ToolResult.Ok("nothing to save", "There are no unsaved edits.");
                 await SaveCommand.ExecuteAsync(null);
-                return ToolResult.Ok("saved", $"Saved {FileName}.");
+                return IsDirty
+                    ? ToolResult.Error("save failed", "The save did not complete; the file may be read-only or in use.")
+                    : ToolResult.Ok("saved", $"Saved {FileName}.");
             }),
     ];
 
