@@ -61,17 +61,17 @@ public static class OdtFlat
     public static async Task<string> FlattenAsync(IVirtualFileSystem vfs, string text, string? folder, CancellationToken ct = default)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var (styles, content, settings) = OdtPackage.Parts(text);
 
         if (folder is not null && await vfs.ExistsAsync(folder, ct))
         {
             var root = Path.GetFullPath(folder);
             foreach (var file in await OdtPackage.FilesAsync(vfs, root, root, ct))
-                if (file is not OdtPackage.Content and not OdtPackage.Styles)
+                if (file is not OdtPackage.Content and not OdtPackage.Styles && !(file == OdtPackage.Settings && settings is not null))
                     files[file] = await vfs.ReadAllBytesAsync(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)), ct);
         }
 
-        var (styles, content) = OdtPackage.Parts(text);
-        return Flattened(styles, content, files);
+        return Flattened(styles, content, files, settings);
     }
 
     /// <summary>
@@ -98,18 +98,18 @@ public static class OdtFlat
 
     // ── Package to flat ─────────────────────────────────────────────────────
 
-    /// <summary>The package's parts and its other files, by their path in it, as one flat document.</summary>
-    internal static string Flattened(string? styles, string content, IReadOnlyDictionary<string, byte[]> files) =>
-        Declaration + Document(styles, content, files, MediaTypes(files), within: "", OdtPackage.TextType).ToString(SaveOptions.DisableFormatting);
+    /// <summary>The package's parts and its other files, by their path in it, as one flat document — its settings the text's where it holds them.</summary>
+    internal static string Flattened(string? styles, string content, IReadOnlyDictionary<string, byte[]> files, string? settings = null) =>
+        Declaration + Document(styles, content, files, MediaTypes(files), within: "", OdtPackage.TextType, settings).ToString(SaveOptions.DisableFormatting);
 
     /// <summary>A document — the package's own, or an object in it, its files under <paramref name="within"/> — as one <c>office:document</c>.</summary>
     private static XElement Document(string? styles, string content, IReadOnlyDictionary<string, byte[]> files, IReadOnlyDictionary<string, string> media,
-                                     string within, string mimeType)
+                                     string within, string mimeType, string? settingsSaid = null)
     {
         var said = Parsed(content).Root!;
         var styled = styles is { Length: > 0 } ? Parsed(styles).Root : null;
         var meta = Part(files, within + MetaPart);
-        var settings = Part(files, within + SettingsPart);
+        var settings = settingsSaid is { Length: > 0 } ? Parsed(settingsSaid).Root : Part(files, within + SettingsPart);
 
         var document = new XElement(Office + "document");
         foreach (var root in new[] { said, styled, meta, settings })
@@ -288,7 +288,9 @@ public static class OdtFlat
         files.AddRange(unpacking.Files);
         files.Add((ManifestPart, Manifested(unpacking.Entries, mimeType, version)));
 
-        return (styles + content, files);
+        // Its settings are read after its content, as a package's are.
+        var settings = unpacking.Files.Find(file => file.Name == SettingsPart).Bytes is { } held ? Utf8.GetString(held) : null;
+        return (OdtPackage.Joined(styles, content, settings), files);
     }
 
     /// <summary>What unparting a flat document makes: its files, and what the manifest says of each.</summary>

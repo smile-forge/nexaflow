@@ -78,6 +78,26 @@ public class OdtPagesTests
     }
 
     [TestMethod]
+    public void AFirstParagraphsMasterPage_SetsTheFirstPage_ThoughAFrameAnchoredToItCameFirst()
+    {
+        var styles = OdtTexts.Styles.Replace("</office:master-styles>", "<style:master-page style:name=\"First\" style:page-layout-name=\"pm1\"/></office:master-styles>", StringComparison.Ordinal);
+        var content =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" "
+            + "xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" "
+            + "xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" office:version=\"1.3\">"
+            + "<office:automatic-styles><style:style style:name=\"P1\" style:family=\"paragraph\" style:master-page-name=\"First\"/></office:automatic-styles>"
+            + "<office:body><office:text><draw:frame text:anchor-type=\"page\" text:anchor-page-number=\"1\" svg:width=\"3cm\" svg:height=\"1cm\">"
+            + "<draw:text-box><text:p>Framed</text:p></draw:text-box></draw:frame><text:p text:style-name=\"P1\">Opening words.</text:p></office:text></office:body></office:document-content>";
+
+        var pages = Pages(Laying.Lay(OdtParser.Language, styles + "\n" + content, 900, AvaloniaStyles.Light));
+
+        Assert.AreEqual(1, pages.Count, "no blank page left behind for the frame");
+        StringAssert.Contains(Said(pages[0]), "Opening words.");
+        StringAssert.Contains(Said(pages[0]), "Framed", "the frame goes with the page it is anchored to");
+        Assert.IsFalse(Said(pages[0]).Contains("Page ", StringComparison.Ordinal), "set on the master its first paragraph asks for, which has no header");
+    }
+
+    [TestMethod]
     public void AFootnotesNumber_StandsApartFromItsWords()
     {
         var notes = Pages(Laying.Lay(OdtParser.Language, OdtTexts.Document, 900, AvaloniaStyles.Light))[0]

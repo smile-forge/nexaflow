@@ -25,6 +25,7 @@ internal static class OdtNames
     public const string NumberSpace = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
     public const string LoextSpace = "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
     public const string FormSpace = "urn:oasis:names:tc:opendocument:xmlns:form:1.0";
+    public const string ConfigSpace = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
     public const string XmlSpace = "http://www.w3.org/XML/1998/namespace";
     public const string XmlnsSpace = "http://www.w3.org/2000/xmlns/";
 
@@ -44,6 +45,7 @@ internal static class OdtNames
         NumberSpace => "number",
         LoextSpace => "loext",
         FormSpace => "form",
+        ConfigSpace => "config",
         XmlSpace => "xml",
         "" => null,
         _ => null,
@@ -62,6 +64,7 @@ internal static class OdtNames
         public static readonly OdtName Document = new(OfficeSpace, "document");
         public static readonly OdtName DocumentContent = new(OfficeSpace, "document-content");
         public static readonly OdtName DocumentStyles = new(OfficeSpace, "document-styles");
+        public static readonly OdtName DocumentSettings = new(OfficeSpace, "document-settings");
         public static readonly OdtName Body = new(OfficeSpace, "body");
         public static readonly OdtName Text = new(OfficeSpace, "text");
         public static readonly OdtName Styles = new(OfficeSpace, "styles");
@@ -84,6 +87,13 @@ internal static class OdtNames
         public static readonly OdtName DateValue = new(OfficeSpace, "date-value");
         public static readonly OdtName TimeValue = new(OfficeSpace, "time-value");
         public static readonly OdtName BooleanValue = new(OfficeSpace, "boolean-value");
+    }
+
+    /// <summary>The settings a document keeps of how it is shown and edited, under <c>office:settings</c>.</summary>
+    public static class Config
+    {
+        public static readonly OdtName ConfigItem = new(ConfigSpace, "config-item");
+        public static readonly OdtName Name = new(ConfigSpace, "name");
     }
 
     public static class Style

@@ -1140,15 +1140,17 @@ how many, where each is written, how large each is shown, what each is drawn fro
 
 ### OpenDocument text
 
-**An OpenDocument is read as the XML it is written as**: a package's styles part followed by its content part, as the Writing
-page hands it over (`OdtPackage`), or a flat document whole. `OdtParser` reads XML and nothing else — every element, attribute,
+**An OpenDocument is read as the XML it is written as**: a package's styles part, its content part, then its settings part, as
+the Writing page hands it over (`OdtPackage`, which parts them again to save), or a flat document whole. The settings come last so
+the parts written in stand where they did, and say how the document is shown (`OdtSettings`): whether its tracked changes are. `OdtParser` reads XML and nothing else — every element, attribute,
 run of text, reference, comment and instruction a piece standing where it was read from, the character a reference spells hung
 beneath it — and reads the whole document as one unit. Its stages say what the XML means, each in the language's own nodes
 (`OdtElementNode`, `OdtDocumentNode`): what each name is by the namespace its prefix is bound to (`ResolveNames`); how every
 paragraph, span, table, row, cell, section, note and frame is set, down its styles' parents to its family's default, each part's
 automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a paragraph's spaces it draws (`ReadSpaces`); the label
 each list and the outline give a paragraph and where it stands (`NumberLists`); which headings the outline holds
-(`PromoteHeadings`); which pictures the host finds (`FindPictures`); and which changes are tracked (`ReadChanges`).
+(`PromoteHeadings`); which pictures the host finds (`FindPictures`); and which changes are tracked (`ReadChanges`) — drawn,
+insertions underlined and deletions struck through, where its settings show changes, and left as the text they make where they do not.
 
 **Pages are the builder's.** `OdtBuilder` breaks every paragraph into lines and every table into rows, each a slice as tall as
 measuring its words and its faces says, then fills pages with the slices in order — each page its layout's size and margins, mirrored

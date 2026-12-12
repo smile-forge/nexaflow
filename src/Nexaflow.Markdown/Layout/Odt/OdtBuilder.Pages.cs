@@ -3,126 +3,6 @@ using Nexaflow.Markdown.Odt.Stages;
 
 namespace Nexaflow.Markdown.Layout.Odt;
 
-/// <summary>
-/// One piece of a document's flow laid once — a line of a paragraph, a row of a table, a block set in columns — as a tree of its own, and
-/// what the pages need to know to place it: how tall it is, the room above and below it, whether it may be parted from what follows, what
-/// breaks before it, and the footnotes and frames that go where it goes.
-/// </summary>
-internal sealed class OdtSlice
-{
-    private readonly Func<LayoutTree> _lay;
-    private LayoutTree? _tree;
-
-    /// <summary>A slice laid already.</summary>
-    public OdtSlice(LayoutTree tree, double height)
-    {
-        _tree = tree;
-        _lay = () => tree;
-        Height = height;
-    }
-
-    /// <summary>A slice whose tree is laid only once the page it lands on is laid: its height said from what was measured of it.</summary>
-    public OdtSlice(Func<LayoutTree> lay, double height)
-    {
-        _lay = lay;
-        Height = height;
-    }
-
-    /// <summary>Its tree, laid the first time something asks for it.</summary>
-    public LayoutTree Tree => _tree ??= _lay();
-
-    public double Height { get; }
-
-    /// <summary>The stretch of source it is drawn from — what a page laid of it says it laid — or null for a slice drawn from none.</summary>
-    public (int Start, int End)? Source { get; set; }
-
-    /// <summary>How far in from the left of the room it is laid in it stands.</summary>
-    public double X { get; set; }
-
-    /// <summary>The room above it, left out at the top of a page or a column.</summary>
-    public double Before { get; set; }
-
-    /// <summary>The room below it.</summary>
-    public double After { get; set; }
-
-    /// <summary>Whether it must stand on the same page or column as the slice after it.</summary>
-    public bool KeepWithNext { get; set; }
-
-    public OdtBreak BreakBefore { get; set; }
-
-    public OdtBreak BreakAfter { get; set; }
-
-    /// <summary>The master page the page it starts is set on, where it starts one on a master page of its own.</summary>
-    public string? Master { get; set; }
-
-    /// <summary>The number the page it starts is numbered from, where it says.</summary>
-    public int? PageNumber { get; set; }
-
-    /// <summary>The footnotes its lines cite, laid at the width of a page's footnotes, each a slice of its own.</summary>
-    public List<OdtSlice>? Notes { get; set; }
-
-    /// <summary>The frames anchored to the page it lands on, placed on that page.</summary>
-    public List<OdtFloat>? Floats { get; set; }
-
-    /// <summary>A block set in columns of its own, where it is one: its slices, each laid at a column's width.</summary>
-    public OdtColumnBlock? Columns { get; set; }
-
-    /// <summary>The rows a table repeats at the top of each page it runs onto, where it is one of that table's rows.</summary>
-    public List<OdtSlice>? Repeats { get; set; }
-
-    /// <summary>Whether it is one of the rows a table repeats — never repeated before itself.</summary>
-    public bool Repeated { get; set; }
-
-    /// <summary>
-    /// How it is parted where it does not fit what is left of its page or column — given the room left, as much of it as fits there and the rest
-    /// to go on after — or null where it is never parted: a table's row that may break across pages, as LibreOffice lets one by default. The
-    /// parting answers null where nothing of it fits the room, or all of it does.
-    /// </summary>
-    public Func<double, (OdtSlice Head, OdtSlice Tail)?>? Parting { get; set; }
-
-    /// <summary>The same tree placed again: a table's heading row repeated on another page.</summary>
-    public OdtSlice Again() => new(() => Tree, Height) { X = X, Source = Source };
-}
-
-/// <summary>A block set in columns of its own: how the columns stand, and its slices, each laid at a column's width.</summary>
-internal sealed record OdtColumnBlock(OdtColumns Columns, double Width, bool Balanced, List<OdtSlice> Slices);
-
-/// <summary>A frame placed on the page its anchor lands on: its tree, and where on the page it stands — or in its body, from its top.</summary>
-internal sealed record OdtFloat(LayoutTree Tree, double X, double Y, double Width, double Height, bool OnPage, bool Behind, int? Page)
-{
-    /// <summary>Whether it stands beside the page rather than on it — a comment — level with where its anchor lands.</summary>
-    public bool Margin { get; init; }
-}
-
-/// <summary>One page: what it is set on, its number, what was placed in its body and where, and its footnotes and frames.</summary>
-internal sealed class OdtPage(OdtMasterPage? master, OdtPageLook look, int number, bool first)
-{
-    public OdtMasterPage? Master { get; } = master;
-
-    public OdtPageLook Look { get; } = look;
-
-    public int Number { get; } = number;
-
-    /// <summary>Whether it is the first page of its master page — which shows the master's first-page header and footer, where it has them.</summary>
-    public bool First { get; } = first;
-
-    /// <summary>Whether it is a left-hand page: an even one.</summary>
-    public bool Left => Number % 2 == 0;
-
-    public List<(OdtSlice Slice, double X, double Y)> Placed { get; } = [];
-
-    public List<OdtSlice> Notes { get; } = [];
-
-    public List<OdtFloat> Floats { get; } = [];
-
-    /// <summary>Where its body starts and ends, down the page, and how tall its header and footer stand.</summary>
-    public double BodyTop { get; set; }
-
-    public double BodyBottom { get; set; }
-
-    public double NotesHeight => Notes.Sum(note => note.Height);
-}
-
 public sealed partial class OdtBuilder
 {
     /// <summary>The page number and count fields say, while a header or a footer of one page is laid — null for the document's body.</summary>
@@ -256,14 +136,19 @@ public sealed partial class OdtBuilder
 
             if (master is not null && sheet.Master(master) is { } named)
             {
-                if (empty && _page.Placed.Count == 0)
+                // A page nothing of the flow stands on yet — at most a frame anchored to it, taking no room — is set on the master asked for
+                // rather than left behind blank, the frames going with it.
+                if (Bare && _page.Placed.TrueForAll(placed => Roomless(placed.Slice)))
                 {
                     if (_page.Master != named || number is not null)
                     {
+                        var carried = _page.Placed.ConvertAll(placed => placed.Slice);
                         _pages.RemoveAt(_pages.Count - 1);
                         Begin(named, number ?? (_pages.Count == 0 ? 1 : _pages[^1].Number + 1));
+
+                        foreach (var slice in carried) Put(slice, _areas[_column].X + slice.X, _y);
                     }
-                }
+                    }
                 else
                 {
                     NextPage(master, number);
@@ -319,6 +204,15 @@ public sealed partial class OdtBuilder
         }
 
         private bool AtTop => _inColumn.Count == 0;
+
+        /// <summary>
+        /// Whether nothing taking room stands on the page yet — at most frames standing in the text between its blocks — so a master page asked
+        /// for sets this page rather than the next.
+        /// </summary>
+        private bool Bare => _column == 0 && _inColumn.TrueForAll(at => Roomless(_page.Placed[at].Slice));
+
+        /// <summary>Whether <paramref name="slice"/> takes no room in the flow: a frame anchored to the page, placed where the flow has got to.</summary>
+        private static bool Roomless(OdtSlice slice) => slice.Height == 0 && slice.Before == 0 && slice.After == 0 && slice.Columns is null;
 
         /// <summary>
         /// Whether what comes next opens the column: nothing stands in it yet, or nothing but a table's rows repeated over it — a row too tall for a

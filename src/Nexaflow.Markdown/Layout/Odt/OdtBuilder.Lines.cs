@@ -339,7 +339,9 @@ public sealed partial class OdtBuilder
             }
             else if (name == Text.ChangeStart)
             {
-                marking = Document.Changes.TryGetValue(element[Text.ChangeId] ?? string.Empty, out var change) && change.Kind == OdtChangeKind.Insertion
+                // Shown only where the document shows its changes: else what was inserted is its text like any other.
+                marking = Document.Settings.ShowsChanges
+                          && Document.Changes.TryGetValue(element[Text.ChangeId] ?? string.Empty, out var change) && change.Kind == OdtChangeKind.Insertion
                     ? Marking.Inserted
                     : marking;
             }
@@ -349,7 +351,9 @@ public sealed partial class OdtBuilder
             }
             else if (name == Text.Change)
             {
-                if (Document.Changes.TryGetValue(element[Text.ChangeId] ?? string.Empty, out var change) && change is { Kind: OdtChangeKind.Deletion, Taken: { } taken })
+                // What was deleted is drawn struck through where the document shows its changes, and not at all where it shows what they leave.
+                if (Document.Settings.ShowsChanges
+                    && Document.Changes.TryGetValue(element[Text.ChangeId] ?? string.Empty, out var change) && change is { Kind: OdtChangeKind.Deletion, Taken: { } taken })
                 {
                     var words = string.Join(' ', taken.Elements.Where(held => held.Is(Text.P) || held.Is(Text.H)).Select(OdtWords.Of));
                     if (words.Length > 0)

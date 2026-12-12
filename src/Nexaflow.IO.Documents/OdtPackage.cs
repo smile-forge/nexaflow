@@ -50,6 +50,9 @@ public static class OdtPackage
     /// <summary>Where a package's manifest is.</summary>
     public const string Manifest = "META-INF/manifest.xml";
 
+    /// <summary>The settings part: how the document is shown — whether its tracked changes are — read after the content.</summary>
+    public const string Settings = "settings.xml";
+
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>Whether <paramref name="path"/> names a package.</summary>
@@ -66,7 +69,7 @@ public static class OdtPackage
         await vfs.CreateDirectoryAsync(root, ct);
 
         var bytes = await vfs.ReadAllBytesAsync(package, ct);
-        string? styles = null, content = null;
+        string? styles = null, content = null, settings = null;
 
         using (var zip = Opened(bytes, package))
         {
@@ -87,12 +90,13 @@ public static class OdtPackage
 
                 if (entry.FullName == Styles) styles = Decoded(read);
                 else if (entry.FullName == Content) content = Decoded(read);
+                else if (entry.FullName == Settings) settings = Decoded(read);
             }
         }
 
         return content is null
             ? throw new InvalidDataException($"{Path.GetFileName(package)} is not an OpenDocument: it holds no {Content}.")
-            : (styles ?? string.Empty) + content;
+            : Joined(styles, content, settings);
     }
 
     /// <summary>
@@ -104,14 +108,15 @@ public static class OdtPackage
     {
         using var zip = Opened(bytes, "the package");
 
-        string? styles = null, content = null;
+        string? styles = null, content = null, settings = null;
         foreach (var entry in zip.Entries)
         {
             if (entry.FullName == Styles) styles = Decoded(ReadNow(entry));
             else if (entry.FullName == Content) content = Decoded(ReadNow(entry));
+            else if (entry.FullName == Settings) settings = Decoded(ReadNow(entry));
         }
 
-        return content is null ? null : (styles ?? string.Empty) + content;
+        return content is null ? null : Joined(styles, content, settings);
 
         static byte[] ReadNow(ZipArchiveEntry entry)
         {
@@ -130,11 +135,12 @@ public static class OdtPackage
     /// </summary>
     public static async Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, string text, string folder, string package, CancellationToken ct = default)
     {
-        var (styles, content) = Parts(text);
+        var (styles, content, settings) = Parts(text);
         var root = Path.GetFullPath(folder);
 
         await vfs.WriteAllBytesAsync(Path.Combine(root, Content), Utf8.GetBytes(content), ct);
         if (styles is not null) await vfs.WriteAllBytesAsync(Path.Combine(root, Styles), Utf8.GetBytes(styles), ct);
+        if (settings is not null) await vfs.WriteAllBytesAsync(Path.Combine(root, Settings), Utf8.GetBytes(settings), ct);
 
         using var packed = new MemoryStream();
 
@@ -159,26 +165,35 @@ public static class OdtPackage
     }
 
     /// <summary>
-    /// <paramref name="text"/> cut into the styles part and the content part, where the styles part's root element ends and the white space after
-    /// it — or, where no styles part leads it, the content part alone.
+    /// The parts <paramref name="text"/> holds, as <see cref="Read(byte[])"/> joins them: its styles part where it opens with one, its content,
+    /// and its settings part where one follows the content — each with the XML declaration written before it. A text that is one document —
+    /// a flat one — is all content.
     /// </summary>
-    public static (string? Styles, string Content) Parts(string text)
+    public static OdtTextParts Parts(string text)
     {
+        var roots = new List<(string Name, int End)>();
+
         foreach (var part in ContentPart.Of(OdtParser.Parse(text)).Children)
         {
             if (part.Kind != OdtKinds.Element) continue;
 
             var name = part.Children.FirstOrDefault(child => child.Kind == OdtKinds.Tag)?.Children.FirstOrDefault(child => child.Kind == OdtKinds.Name)?.Text;
-            if (name is null || !(name == "document-styles" || name.EndsWith(":document-styles", StringComparison.Ordinal))) return (null, text);
+            if (name is null) continue;
 
             var end = part.End;
             while (end < text.Length && text[end] != '<') end++;
-
-            return (text[..end], text[end..]);
+            roots.Add((name[(name.IndexOf(':') + 1)..], end));
         }
 
-        return (null, text);
+        var start = roots.Count > 0 && roots[0].Name == "document-styles" ? roots[0].End : 0;
+        var settingsAt = roots.FindIndex(root => root.Name == "document-settings");
+        var stop = settingsAt > 0 && roots[settingsAt - 1].Name != "document-styles" ? roots[settingsAt - 1].End : text.Length;
+
+        return new OdtTextParts(start > 0 ? text[..start] : null, text[start..stop], stop < text.Length ? text[stop..] : null);
     }
+
+    /// <summary>A package's parts as one text: its styles, its content, then its settings, each where it has one.</summary>
+    public static string Joined(string? styles, string content, string? settings) => (styles ?? string.Empty) + content + (settings ?? string.Empty);
 
     private static ZipArchive Opened(byte[] bytes, string package)
     {

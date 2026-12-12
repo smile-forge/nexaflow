@@ -15,20 +15,25 @@ namespace Nexaflow.Markdown.Odt.Stages;
 internal sealed class OdtDocumentNode : BlockNode
 {
     private OdtDocumentNode(BlockNode written, OdtStyleSheet sheet, ImmutableDictionary<string, LayoutPicture> pictures,
-                            ImmutableDictionary<string, OdtChange> changes)
+                            ImmutableDictionary<string, OdtChange> changes, OdtSettings settings)
         : base(written)
     {
         Sheet = sheet;
         Pictures = pictures;
         Changes = changes;
+        Settings = settings;
     }
 
-    /// <summary>The document <paramref name="written"/> is, with the styles it declares.</summary>
+    /// <summary>The document <paramref name="written"/> is, with the styles it declares and what its settings say.</summary>
     public static OdtDocumentNode Of(BlockNode written, OdtStyleSheet sheet) =>
-        new(written, sheet, ImmutableDictionary<string, LayoutPicture>.Empty, ImmutableDictionary<string, OdtChange>.Empty);
+        new(written, sheet, ImmutableDictionary<string, LayoutPicture>.Empty, ImmutableDictionary<string, OdtChange>.Empty,
+            OdtSettings.Of(written.Children.OfType<OdtElementNode>()));
 
     /// <summary>Every style the document declares.</summary>
     public OdtStyleSheet Sheet { get; }
+
+    /// <summary>What its settings say of how it is shown.</summary>
+    public OdtSettings Settings { get; }
 
     /// <summary>Every picture the document names that its host found, by the name it is named by.</summary>
     public ImmutableDictionary<string, LayoutPicture> Pictures { get; }
@@ -36,13 +41,13 @@ internal sealed class OdtDocumentNode : BlockNode
     /// <summary>Every change the document tracks, by its id.</summary>
     public ImmutableDictionary<string, OdtChange> Changes { get; }
 
-    public OdtDocumentNode Picturing(ImmutableDictionary<string, LayoutPicture> pictures) => new(this, Sheet, pictures, Changes);
+    public OdtDocumentNode Picturing(ImmutableDictionary<string, LayoutPicture> pictures) => new(this, Sheet, pictures, Changes, Settings);
 
-    public OdtDocumentNode Changing(ImmutableDictionary<string, OdtChange> changes) => new(this, Sheet, Pictures, changes);
+    public OdtDocumentNode Changing(ImmutableDictionary<string, OdtChange> changes) => new(this, Sheet, Pictures, changes, Settings);
 
-    protected override BlockNode Retyped(BlockNode shape) => new OdtDocumentNode(shape, Sheet, Pictures, Changes);
+    protected override BlockNode Retyped(BlockNode shape) => new OdtDocumentNode(shape, Sheet, Pictures, Changes, Settings);
 
-    /// <summary>The roots of what was read: a package's styles and content parts, or a flat document's one.</summary>
+    /// <summary>The roots of what was read: a package's styles, content and settings parts, or a flat document's one.</summary>
     public IEnumerable<OdtElementNode> Roots => Children.OfType<OdtElementNode>();
 
     /// <summary>The document's text — its <c>office:text</c>, or what stands in for it under <c>office:body</c> where a writer misnamed it — or null where it holds none.</summary>

@@ -22,6 +22,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Odt/Stages/ReadSpaces.cs",
           "class": "ReadSpaces"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtSettings.cs",
+          "class": "OdtSettings"
         }
       ],
       "concerns": {
@@ -93,6 +98,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtTablesTests.cs",
             "class": "OdtTablesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtChangesTests.cs",
+            "class": "OdtChangesTests"
           }
         ]
       }
@@ -169,6 +179,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtSaveAsTests.cs",
             "class": "OdtSaveAsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtPackagePartsTests.cs",
+            "class": "OdtPackagePartsTests"
           }
         ],
         "docs": [
