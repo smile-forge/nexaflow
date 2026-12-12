@@ -62,6 +62,16 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     // ── Legacy-schema upgrade gating ──
     [ObservableProperty] private bool _needsUpgrade;
 
+    /// <summary>Why the project's file cannot be read, or null when it can. While it cannot, the page is read-only.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUnreadable), nameof(ReadFailureText))]
+    private string? _readFailure;
+
+    public bool IsUnreadable => ReadFailure is not null;
+
+    /// <summary>What the page's banner says while the file cannot be read.</summary>
+    public string ReadFailureText => ReadFailure is { } why ? Str.Format("Projects.File.UnreadableFormat", why) : string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEditable))]
     [NotifyCanExecuteChangedFor(nameof(SaveItemCommand), nameof(MoveBacklogItemCommand))]
@@ -119,14 +129,22 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         _loading = true;
         try
         {
-            var info = _svc.GetProjectInfo(FolderName);
+            ReadFailure = null;
+            ProjectInfo info;
+            try { info = _svc.GetProjectInfo(FolderName); }
+            catch (ProjectFileException ex)
+            {
+                ReadFailure = ex.Reason;
+                info = new ProjectInfo { Name = FolderName };   // what the page shows while it cannot read: never saved
+            }
+
             ProjectName  = string.IsNullOrWhiteSpace(info.Name) ? FolderName : info.Name;
             Description  = info.Description;
             SolutionFile = info.SolutionFile;
             LastModified = ProjectTimes.Shown(info.LastUpdate);
 
             NeedsUpgrade = info.SchemaVersion < ProjectInfo.CurrentSchemaVersion;
-            IsReadOnly   = NeedsUpgrade;
+            IsReadOnly   = NeedsUpgrade || IsUnreadable;
 
             CompletionCriteria.Clear();
             foreach (var c in info.CompletionCriteria)
@@ -146,8 +164,23 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         if (NeedsUpgrade) _ = PromptUpgradeAsync();
     }
 
-    private void RefreshLastModified()
-        => LastModified = ProjectTimes.Shown(_svc.GetProjectInfo(FolderName).LastUpdate);
+    /// <summary>Saves by <paramref name="save"/> and says when the file was last written. A file that has stopped being readable since
+    /// the page read it is left as it is: the page keeps what it shows, read-only, and says why.</summary>
+    private bool TrySave(Action save)
+    {
+        try
+        {
+            save();
+            LastModified = ProjectTimes.Shown(_svc.GetProjectInfo(FolderName).LastUpdate);
+            return true;
+        }
+        catch (ProjectFileException ex)
+        {
+            ReadFailure = ex.Reason;
+            IsReadOnly  = true;
+            return false;
+        }
+    }
 
     // ── Legacy upgrade ──
 
@@ -166,8 +199,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     private void UpgradeSchema()
     {
-        _svc.UpgradeSchema(FolderName);
-        Load();   // reloads as v2 → NeedsUpgrade/IsReadOnly clear
+        if (TrySave(() => _svc.UpgradeSchema(FolderName)))
+            Load();   // reloads as v2 → NeedsUpgrade/IsReadOnly clear
     }
 
     // ── Header saves ──
@@ -184,8 +217,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     private void SaveHeader()
     {
         if (_loading || IsReadOnly) return;
-        _svc.ModifyProjectHeader(FolderName, ProjectName, Description);
-        RefreshLastModified();
+        TrySave(() => _svc.ModifyProjectHeader(FolderName, ProjectName, Description));
     }
 
     // ── Completion criteria ──
@@ -193,29 +225,25 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     private void OnCriteriaChanged()
     {
         if (_loading || IsReadOnly) return;
-        SaveCriteria();
+        SaveCriteria(CompletionCriteria);
     }
 
-    private void SaveCriteria()
-    {
-        _svc.SetCompletionCriteria(FolderName, CompletionCriteria.Select(c => c.ToModel()).ToList());
-        RefreshLastModified();
-    }
+    private bool SaveCriteria(IEnumerable<CompletionCriterionViewModel> criteria)
+        => TrySave(() => _svc.SetCompletionCriteria(FolderName, criteria.Select(c => c.ToModel()).ToList()));
 
     [RelayCommand]
     private void AddCriterion()
     {
         if (IsReadOnly) return;
-        CompletionCriteria.Add(new CompletionCriterionViewModel(OnCriteriaChanged));
-        SaveCriteria();
+        var added = new CompletionCriterionViewModel(OnCriteriaChanged);
+        if (SaveCriteria(CompletionCriteria.Append(added))) CompletionCriteria.Add(added);
     }
 
     [RelayCommand]
     private void RemoveCriterion(CompletionCriterionViewModel? c)
     {
         if (c is null || IsReadOnly) return;
-        CompletionCriteria.Remove(c);
-        SaveCriteria();
+        if (SaveCriteria(CompletionCriteria.Where(other => other != c))) CompletionCriteria.Remove(c);
     }
 
     // ── Backlog ──
@@ -232,9 +260,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     internal void SaveBacklogItem(BacklogItemViewModel vm)
     {
         if (_loading || IsReadOnly) return;
-        _svc.ModifyToDo(FolderName, vm.Id, vm.Title, vm.Description);
-        vm.MarkSaved();
-        RefreshLastModified();
+        if (TrySave(() => _svc.ModifyToDo(FolderName, vm.Id, vm.Title, vm.Description))) vm.MarkSaved();
     }
 
     /// <summary>An item's title or detail changed: whether Save is offered may have too.</summary>
@@ -248,22 +274,19 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     internal void ProgressItem(BacklogItemViewModel vm)
     {
         if (IsReadOnly) return;
-        _svc.ProgressToDo(FolderName, vm.Id);
-        SyncItemStatus(vm);
+        if (TrySave(() => _svc.ProgressToDo(FolderName, vm.Id))) SyncItemStatus(vm);
     }
 
     internal void SetItemStatus(BacklogItemViewModel vm, string statusKey)
     {
         if (_loading || IsReadOnly) return;
-        _svc.SetToDoStatus(FolderName, vm.Id, statusKey);
-        RefreshLastModified();
+        TrySave(() => _svc.SetToDoStatus(FolderName, vm.Id, statusKey));
     }
 
     private void SyncItemStatus(BacklogItemViewModel vm)
     {
         var updated = _svc.GetProjectInfo(FolderName).Backlog.FirstOrDefault(i => i.Id == vm.Id);
         if (updated is not null) vm.SetStatusKeyQuiet(updated.StatusKey);
-        RefreshLastModified();
     }
 
     [RelayCommand]
@@ -272,7 +295,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         if (IsReadOnly) return;
         var title = NewTodoTitle.Trim();
         if (string.IsNullOrEmpty(title)) return;
-        var id = _svc.AddToDo(FolderName, title);
+        var id = Guid.Empty;
+        if (!TrySave(() => id = _svc.AddToDo(FolderName, title))) return;
         var created = _svc.GetProjectInfo(FolderName).Backlog.FirstOrDefault(i => i.Id == id)
                       ?? new BacklogItem { Id = id, Title = title };
         var vm = new BacklogItemViewModel(created, this);
@@ -280,7 +304,6 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         if (IsShown(vm)) ShownBacklog.Add(vm);
         SelectedItem = vm;
         NewTodoTitle = string.Empty;
-        RefreshLastModified();
     }
 
     [RelayCommand]
@@ -293,11 +316,10 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
                 Str.Get("Projects.Detail.Delete"), Str.Get("Projects.Detail.Cancel")))
             return;
 
-        _svc.RemoveToDo(FolderName, item.Id);
+        if (!TrySave(() => _svc.RemoveToDo(FolderName, item.Id))) return;
         Backlog.Remove(item);
         ShownBacklog.Remove(item);
         if (SelectedItem == item) SelectedItem = null;
-        RefreshLastModified();
     }
 
     /// <summary>
@@ -315,10 +337,9 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         var to = Math.Clamp(request.ToIndex > from ? request.ToIndex - 1 : request.ToIndex, 0, Backlog.Count - 1);
         if (to == from) return;
 
-        _svc.MoveToDo(FolderName, item.Id, to);
+        if (!TrySave(() => _svc.MoveToDo(FolderName, item.Id, to))) return;
         Backlog.Move(from, to);
         ShownBacklog.Move(from, to);
-        RefreshLastModified();
     }
 
     private bool CanReorderBacklog(ReorderRequest? request) => !IsReadOnly && !IsSearchActive;
@@ -352,7 +373,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     // ── IPageViewModel ──
 
-    public string GetContext() => ProjectReadouts.DetailContext(
+    public string GetContext() => IsUnreadable ? ProjectReadouts.UnreadableContext(ProjectName, ReadFailure!) : ProjectReadouts.DetailContext(
         ProjectName, NeedsUpgrade, Description,
         [.. CompletionCriteria.Select(c => c.ToModel())],
         [.. Backlog.Select(b => new ProjectReadouts.BacklogLine(b.Title, b.StatusLabel))]);
@@ -395,7 +416,9 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
             (args, _) =>
             {
                 if (Backlog.Count == 0)
-                    return Task.FromResult(ToolResult.Error("This project has no backlog items."));
+                    return Task.FromResult(ToolResult.Error(IsUnreadable
+                        ? $"The project's file cannot be read: {ReadFailure}"
+                        : "This project has no backlog items."));
 
                 var key = ToolArgs.Str(args, "item", "title", "id");
                 var vm  = key is null

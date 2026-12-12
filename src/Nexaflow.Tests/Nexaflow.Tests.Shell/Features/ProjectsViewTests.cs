@@ -28,6 +28,7 @@ using NSubstitute;
 using Microsoft.Extensions.Logging;
 using Nexaflow.Session.Services.Logging;
 using Nexaflow.Shell.Services;
+using Nexaflow.Localization;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -101,6 +102,19 @@ public class ProjectsViewTests
         ((Control)window.Content!).GetSelfAndVisualDescendants().OfType<Control>()
             .Where(c => c.IsEffectivelyVisible)
             .Select(AutomationProperties.GetAutomationId).OfType<string>().ToHashSet();
+
+    private static List<string?> Texts(Window window) =>
+        ((Control)window.Content!).GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+
+    /// <summary>What the warning strips the page shows say.</summary>
+    private static List<string?> Warnings(Window window)
+    {
+        Assert.IsTrue(window.TryFindResource("WarningBrush", window.ActualThemeVariant, out var warning));
+        return ((Control)window.Content!).GetVisualDescendants().OfType<Border>()
+            .Where(border => border.IsEffectivelyVisible && ReferenceEquals(border.Background, warning))
+            .Select(border => border.GetVisualDescendants().OfType<TextBlock>().First().Text).ToList();
+    }
 
     [TestMethod]
     public void EachView_DrawsItsModel()
@@ -268,6 +282,45 @@ public class ProjectsViewTests
                     "ProjectsConfig_RemoveStatus" },
             Ids(window).ToArray());
         window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("projects-list")]
+    [CoversNode("projects-detail")]
+    [CoversNode("projects-backlog-viewlet")]
+    public void AProjectFileThatCannotBeRead_IsWarnedOf_WhereverTheProjectShows() => HeadlessShell.Run(() =>
+    {
+        var config = Config();
+        var ops = Seed(config, "alpha", "First task");
+        Directory.CreateDirectory(Path.Combine(config.ProjectDirectory, "broken"));
+        File.WriteAllText(Path.Combine(config.ProjectDirectory, "broken", ".project"), "{ cut short");
+
+        var list = new ProjectsViewModel(config);
+        var listWindow = Show(new ProjectsView(list));
+        list.SelectedProject = list.Projects.Single(p => p.FolderName == "alpha");
+        Settle(listWindow);
+        Assert.AreEqual(0, Warnings(listWindow).Count, "a file that reads is not warned of");
+
+        list.SelectedProject = list.Projects.Single(p => p.FolderName == "broken");
+        Settle(listWindow);
+        CollectionAssert.AreEqual(new[] { list.SelectedProject.ReadFailureText }, Warnings(listWindow));
+        listWindow.Close();
+
+        var sound = Show(new ProjectDetailView(new ProjectDetailViewModel(ops, config, "alpha")));
+        Assert.AreEqual(0, Warnings(sound).Count);
+        sound.Close();
+
+        var page = new ProjectDetailViewModel(ops, config, "broken");
+        var pageWindow = Show(new ProjectDetailView(page));
+        CollectionAssert.AreEqual(new[] { page.ReadFailureText }, Warnings(pageWindow));
+        pageWindow.Close();
+
+        var bar = new BacklogStatusViewletViewModel(config, Substitute.For<IShellServices>(), Path.Combine(config.ProjectDirectory, "broken"));
+        var barWindow = Show(new BacklogStatusViewletView(bar), width: 600, height: 40);
+        var said = Texts(barWindow);
+        CollectionAssert.Contains(said, Str.Get("Projects.File.Unreadable"));
+        CollectionAssert.DoesNotContain(said, Str.Get("Projects.Backlog.None"));
+        barWindow.Close();
     });
 
     [TestMethod]

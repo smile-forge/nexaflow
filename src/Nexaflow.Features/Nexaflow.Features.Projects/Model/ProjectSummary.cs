@@ -29,6 +29,13 @@ public sealed record ProjectSummary(
         info.LastUpdate,
         ops.GetBacklogStatusMarkdown(info));
 
+    /// <summary>The project in <paramref name="folder"/> whose file cannot be read: listed under its folder's name, saying why.</summary>
+    public static ProjectSummary Unreadable(ProjectOperations ops, string folder, string reason)
+        => new(folder, Path.Combine(ops.RootPath, folder), folder, string.Empty, 0, null, string.Empty) { ReadFailure = reason };
+
+    /// <summary>Why the project's file cannot be read, or null when it was.</summary>
+    public string? ReadFailure { get; init; }
+
     /// <summary>The first two non-empty lines of the description, joined: what a list row shows under the name.</summary>
     public string DescriptionPreview => Preview(Description);
 
@@ -37,7 +44,8 @@ public sealed record ProjectSummary(
         string.Join("\n\n", new[] { StatusChart, Description }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
     /// <summary>The backlog count as the assistant reads it: English, whatever the display language.</summary>
-    public string CountsForModel => BacklogCount == 0 ? "No backlog items" : $"{BacklogCount} backlog item(s)";
+    public string CountsForModel => ReadFailure is { } why ? $"its .project file cannot be read: {why}"
+        : BacklogCount == 0 ? "No backlog items" : $"{BacklogCount} backlog item(s)";
 
     /// <summary>The first two non-empty lines of <paramref name="description"/>, joined by a space.</summary>
     public static string Preview(string description) =>

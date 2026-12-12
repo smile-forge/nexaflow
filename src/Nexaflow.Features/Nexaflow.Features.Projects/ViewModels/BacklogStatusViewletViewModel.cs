@@ -23,10 +23,10 @@ public sealed partial class BacklogStatusViewletViewModel
             Tallies = [.. new ProjectOperations(config).BacklogCountsByStatus(info)
                 .Select(count => new StatusTally(count.Def.Label, count.Def.SwatchKey, count.Count))];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
-                                       or InvalidOperationException or FormatException)
+        catch (ProjectFileException)
         {
-            Tallies = [];   // a project file that cannot be read: nothing to count
+            Tallies      = [];
+            IsUnreadable = true;
         }
     }
 
@@ -35,6 +35,12 @@ public sealed partial class BacklogStatusViewletViewModel
 
     /// <summary>Whether any status has items to count; with none the bar says there is no backlog.</summary>
     public bool HasTallies => Tallies.Count > 0;
+
+    /// <summary>The folder's project file cannot be read, which the bar says instead of counting.</summary>
+    public bool IsUnreadable { get; }
+
+    /// <summary>The project was read and no status has an item.</summary>
+    public bool HasNoBacklog => !IsUnreadable && !HasTallies;
 
     /// <summary>Opens the folder's project in its detail tab.</summary>
     [RelayCommand]

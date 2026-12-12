@@ -81,6 +81,11 @@ public static class ProjectReadouts
         return string.Join(" ", parts);
     }
 
+    /// <summary>The project detail page while its file cannot be read.</summary>
+    public static string UnreadableContext(string projectName, string reason) =>
+        $"Project '{projectName}': its .project file cannot be read ({reason}). The page is read-only and the file is left as it is, "
+      + "so nothing in this project can be changed here until the file is repaired.";
+
     /// <summary>What <c>read_backlog_item</c> answers: the item's status, title, id and whole markdown detail.</summary>
     public static string BacklogItem(Guid id, string title, string statusLabel, string description) =>
         $"### [{statusLabel}] {title}\n**ID:** {id}\n\n" + (string.IsNullOrWhiteSpace(description) ? "_No detail._" : description);
