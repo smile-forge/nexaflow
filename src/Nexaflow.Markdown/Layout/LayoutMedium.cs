@@ -295,8 +295,11 @@ public abstract class ShapedLine : IDisposable
 {
     public abstract double Height { get; }
 
-    /// <summary>Where the letter at <paramref name="index"/> stands — all of its pieces where it was set in several — or empty.</summary>
-    public abstract LayoutRect Letter(int index);
+    /// <summary>
+    /// Where each letter of the line stands, in order — all of its pieces where it was set in several, empty where it draws nothing — worked out in
+    /// one pass over the line, so a line however long costs its length to ask.
+    /// </summary>
+    public abstract IReadOnlyList<LayoutRect> Letters();
 
     public abstract void Dispose();
 }

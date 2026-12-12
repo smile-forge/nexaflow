@@ -165,12 +165,12 @@ internal sealed record DocxRunLook
                 "shd" => look with { Shade = DocxShade.Of(property) },
                 "bdr" => look with { Border = DocxBorder.Of(property) },
                 "rFonts" => look with { Fonts = DocxFonts.Of(property) },
-                "sz" => look with { Size = DocxValues.HalfPoints(DocxValues.Val(property)) },
-                "szCs" => look with { ComplexSize = DocxValues.HalfPoints(DocxValues.Val(property)) },
+                "sz" => look with { Size = RunTextSize(DocxValues.Val(property)) },
+                "szCs" => look with { ComplexSize = RunTextSize(DocxValues.Val(property)) },
                 "vertAlign" => look with { VerticalAlign = DocxValues.Val(property) },
                 "position" => look with { Raise = DocxValues.HalfPoints(DocxValues.Val(property)) },
                 "spacing" => look with { Spacing = DocxValues.Twips(DocxValues.Val(property)) },
-                "w" => look with { Stretch = DocxValues.Number(DocxValues.Val(property)?.TrimEnd('%')) / 100 },
+                "w" => CharacterScale(DocxValues.Val(property)) is { } scale ? look with { Stretch = scale } : look,
                 "kern" => look with { Kern = DocxValues.HalfPoints(DocxValues.Val(property)) },
                 "em" => look with { Emphasis = DocxValues.Val(property) },
                 "effect" => look with { Effect = DocxValues.Val(property) },
@@ -181,6 +181,20 @@ internal sealed record DocxRunLook
 
         return look;
     }
+
+    /// <summary>
+    /// A run's text size in points as Word holds it (17.3.2.38 <c>sz</c>): a count of half points from 1 to 3,276 — one written outside that set at the
+    /// nearest Word allows, so no run is set at nothing.
+    /// </summary>
+    private static double? RunTextSize(string? written) =>
+        DocxValues.HalfPoints(written) is { } size && double.IsFinite(size) ? System.Math.Clamp(size, 0.5, 1638) : null;
+
+    /// <summary>
+    /// How far a run's characters are stretched (17.3.2.43 <c>w</c>), a share from 1% to 600% — or null for one written outside that, which Word does
+    /// not apply, leaving the stretch the run has without it.
+    /// </summary>
+    private static double? CharacterScale(string? written) =>
+        DocxValues.Number(written?.TrimEnd('%')) is { } percent && percent is >= 1 and <= 600 ? percent / 100 : null;
 }
 
 /// <summary>

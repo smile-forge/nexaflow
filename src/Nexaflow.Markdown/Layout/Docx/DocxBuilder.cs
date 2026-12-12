@@ -1,3 +1,4 @@
+using System.Globalization;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;
@@ -37,7 +38,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         // A text box's story is laid as any story is: what lays blocks is made after what it lays objects with, and asked for once it is.
         DocxBlockLaying? stories = null;
         var objects = new DocxObjects(types, this, (story, inPart, width) => stories!.Stacked(story, inPart, width, null));
-        var laying = stories = new DocxBlockLaying(types, objects, Memory, IsReadOnly);
+        var laying = stories = new DocxBlockLaying(types, objects, Memory, IsReadOnly, this.BlockAsWritten);
 
         var head = -1;
         var tail = -1;
@@ -71,6 +72,18 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
 
         var paper = Background(root.Children[head].Node as DocxBodyHead, facts, types);
         return Composed(pages, paper, objects);
+    }
+
+    /// <summary>
+    /// <paramref name="block"/>, which could not be set, shown as written <paramref name="room"/> wide with why beneath it — as content that cannot be
+    /// set is shown (<see cref="ContentBuilder.AsSource(string)"/>), but costing only the block.
+    /// </summary>
+    private (LayoutTree Tree, double Height) BlockAsWritten(ContentPart block, double room, Exception error)
+    {
+        var characters = Characters;
+        var reason = string.Format(CultureInfo.CurrentCulture, Style.Says("Text.Content.CouldNotSet"), error.Message);
+        var laid = SourceShown.Lay(block, [(block, reason)], Medium, characters.Face, characters.Size, characters.Ink, Style, room);
+        return (laid.Tree, laid.Height);
     }
 
     /// <summary>The document being laid, read and worked over — its parts its children — for what draws a part of it from another part.</summary>

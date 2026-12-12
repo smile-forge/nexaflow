@@ -10,7 +10,8 @@ namespace Nexaflow.Markdown.Layout.Docx;
 /// each mounted where it stands in the paragraph; a table's rows, each mounted where it stands in the table, its cells' borders, shading and
 /// lines inside it. Where a page puts each line or row is the paging's (<see cref="DocxPaging"/>); this lays what goes where.
 /// </summary>
-internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects objects, StageMemory? memory = null, bool readOnly = false)
+internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects objects, StageMemory? memory = null, bool readOnly = false,
+                                      Func<ContentPart, double, Exception, (LayoutTree Tree, double Height)>? asWritten = null)
 {
     private readonly DocxLineSetter _lines = new(types);
 
@@ -78,24 +79,36 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     private readonly Dictionary<(ContentPart Block, double Width, DocxPlace? Place), (LayoutTree Tree, double Height)?> _placed = [];
     private readonly Dictionary<ContentPart, bool> _dynamic = [];
 
+    /// <summary>
+    /// <paramref name="block"/> laid as what it is — a paragraph, a table, or what holds blocks of its own. A block that cannot be set costs that block
+    /// alone (§7 of the content pipeline): it is shown as written, with why, by what the builder shows a block as written by, and the document round
+    /// it is laid as Word lays it.
+    /// </summary>
     private (LayoutTree Tree, double Height)? Laid(ContentPart block, string inPart, double width, DocxPlace? place)
     {
-        switch (block.Node)
+        try
         {
-            case DocxParagraph paragraph:
-                return Paragraph(block, paragraph, inPart, width, place);
+            switch (block.Node)
+            {
+                case DocxParagraph paragraph:
+                    return Paragraph(block, paragraph, inPart, width, place);
 
-            case DocxTable table:
-                return Table(block, table, inPart, width, place);
+                case DocxTable table:
+                    return Table(block, table, inPart, width, place);
 
-            case DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "sdt" } when Content(block) is { } content:
-                return Blocks(block, content, inPart, width, place);
+                case DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "sdt" } when Content(block) is { } content:
+                    return Blocks(block, content, inPart, width, place);
 
-            case DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "customXml" or "ins" or "moveTo" or "del" or "moveFrom" }:
-                return Blocks(block, block, inPart, width, place);
+                case DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "customXml" or "ins" or "moveTo" or "del" or "moveFrom" }:
+                    return Blocks(block, block, inPart, width, place);
 
-            default:
-                return null;
+                default:
+                    return null;
+            }
+        }
+        catch (Exception error) when (asWritten is not null && error is not (OutOfMemoryException or OperationCanceledException))
+        {
+            return asWritten(block, width, error);
         }
     }
 
