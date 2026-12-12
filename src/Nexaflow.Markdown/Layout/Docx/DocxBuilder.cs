@@ -139,21 +139,16 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         return sections;
     }
 
-    /// <summary>A block as it was laid last time, where it reads as it did and is laid at the same width — every piece standing for what it now stands for.</summary>
+    /// <summary>
+    /// A block as it was laid last time, where it reads as it did and is laid at the same width — put down again from how it was first laid, its
+    /// own pieces naming what they stand for now and everything they hold found only when asked after. The block it is handed for reads exactly as
+    /// the one it was laid from (<see cref="WithUnchanged"/>), whether it is that very block or one read again as it was.
+    /// </summary>
     private DocxFlowBlock? Kept(LaidBlock? slot, ContentPart part, double width)
     {
         if (slot?.Last is not { } last || last.Room != width || last.IsReadOnly != IsReadOnly) return null;
 
-        // The very block laid is put down again from how it was first laid, each part found only when asked after; another block standing
-        // where it stood is it only where every piece it laid is found again in it.
-        if (ReferenceEquals(last.Part.Node, part.Node))
-            return last.Placed(part) is { } placed ? new DocxFlowBlock(part, placed.Tree, last.Height) : null;
-
-        if (last.At(part) is not { } moved) return null;
-
-        var tree = last.Tree.Parted(moved.Parts, moved.Mounts);
-        slot.Last = last with { Part = part, Tree = tree };
-        return new DocxFlowBlock(part, tree, last.Height);
+        return last.Placed(part) is { } placed ? new DocxFlowBlock(part, placed.Tree, last.Height) : null;
     }
 
     /// <summary>The colour of the paper: white, or the document's background where its settings say to draw it.</summary>

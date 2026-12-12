@@ -68,42 +68,22 @@ internal sealed class LaidBlock(int shape)
 /// </summary>
 /// <param name="Part">The block as the reading it was laid from had it — what every piece's part is found again from.</param>
 /// <param name="Slides">How far along each box it set slid sideways was slid as it was laid, by what the host knows each by.</param>
+/// <param name="Painted">How the block's own piece is painted — the picture it keeps once painted — where the tree is put down inside one.</param>
 internal sealed record KeptLaying(ContentPart Part, LayoutTree Tree, double Height, double Reach,
                               IReadOnlyList<LayoutDiagnostic> Trouble, double Room, bool IsReadOnly,
-                              IReadOnlyList<(object Reader, double At)>? Slides = null, int TabWidth = 0, bool ShowsWhitespace = false)
+                              IReadOnlyList<(object Reader, double At)>? Slides = null, int TabWidth = 0, bool ShowsWhitespace = false,
+                              LayoutPaint? Painted = null)
 {
     /// <summary>
-    /// What every piece stands for, and what the languages inside said, as the block reads now — <paramref name="now"/> being the same
-    /// block in the new reading — and every tree put down inside it, put down again with what each of its pieces stands for now. Null
-    /// where anything cannot be found again, so the block is laid afresh.
-    ///
-    /// <para>
-    /// The block reads exactly as it did, so it is the same parts; only where they stand has moved, and by the one amount — everything
-    /// before an edit stays where it was, and everything after moves by what was typed (<see cref="MovedParts"/>). A tree put down
-    /// inside it — code's lines in a fence — names its parts through its mount, and is parted again the same way, so nothing kept names a
-    /// reading older than the one it is set down from.
-    /// </para>
+    /// What the languages inside the block said, as the block reads now — <paramref name="now"/> being the block it was laid from, or one read again
+    /// as it was, as a later reading reads it — or null where a part one of them names cannot be found again, so the block is laid afresh. Everything else it holds is
+    /// found again only when asked after, through the mount it is put down in (<see cref="LayoutMount(LayoutTree, ContentPart, ContentPart)"/>).
     /// </summary>
-    public (ISourcePart?[] Parts, List<LayoutDiagnostic> Trouble, Dictionary<int, LayoutMount>? Mounts)? At(ContentPart now)
+    public IReadOnlyList<LayoutDiagnostic>? TroubleAt(ContentPart now) => Trouble.Count == 0 ? Trouble : TroubleMovedBy(new MovedParts(Part, now));
+
+    /// <summary>What the languages inside the block said, each moved as <paramref name="moved"/> moves its part — null where one cannot be found again.</summary>
+    private List<LayoutDiagnostic>? TroubleMovedBy(MovedParts moved)
     {
-        var moved = new MovedParts(Part, now);
-        (bool Found, ISourcePart? Now) Found(ISourcePart? part) => moved.Try(part, out var to) ? (true, to) : (false, null);
-
-        var parts = new ISourcePart?[Tree.Count];
-        Dictionary<int, LayoutMount>? mounts = null;
-
-        for (var piece = 0; piece < Tree.Count; piece++)
-        {
-            if (Tree.MountOf(piece) is { } mount)
-            {
-                if (Restated(mount, Found) is not { } again) return null;
-                (mounts ??= [])[piece] = again;
-                continue;
-            }
-
-            if (!moved.Try(Tree.PartOf(piece), out parts[piece])) return null;
-        }
-
         var trouble = new List<LayoutDiagnostic>(Trouble.Count);
         foreach (var said in Trouble)
         {
@@ -111,7 +91,7 @@ internal sealed record KeptLaying(ContentPart Part, LayoutTree Tree, double Heig
             trouble.Add(said with { Start = said.Start + moved.By, Part = part });
         }
 
-        return (parts, trouble, mounts);
+        return trouble;
     }
 
     /// <summary>Whether every box it set slid sideways is slid where it was as it was laid, as <paramref name="slid"/> says each is now.</summary>
@@ -124,37 +104,7 @@ internal sealed record KeptLaying(ContentPart Part, LayoutTree Tree, double Heig
     }
 
     /// <summary>
-    /// <paramref name="mount"/>'s tree put down again, each part it names — through the mount, then <paramref name="outward"/> — standing
-    /// for what it stands for now, and every tree it puts down in turn the same; null where a part cannot be found again.
-    /// </summary>
-    private static LayoutMount? Restated(LayoutMount mount, Func<ISourcePart?, (bool Found, ISourcePart? Now)> outward)
-    {
-        (bool Found, ISourcePart? Now) Through(ISourcePart? part) => outward(mount.Restated(part));
-
-        var tree = mount.Tree;
-        var parts = new ISourcePart?[tree.Count];
-        Dictionary<int, LayoutMount>? mounts = null;
-
-        for (var piece = 0; piece < tree.Count; piece++)
-        {
-            if (tree.MountOf(piece) is { } inner)
-            {
-                if (Restated(inner, Through) is not { } again) return null;
-                (mounts ??= [])[piece] = again;
-                continue;
-            }
-
-            var (found, now) = Through(tree.PartOf(piece));
-            if (!found) return null;
-
-            parts[piece] = now;
-        }
-
-        return new LayoutMount(tree.Parted(parts, mounts));
-    }
-
-    /// <summary>
-    /// The tree as laid, put down for <paramref name="now"/> — the very block it was laid from, as a later reading reads it — with only its own
+    /// The tree as laid, put down for <paramref name="now"/> — the block it was laid from, or one read again as it was, as a later reading reads it — with only its own
     /// pieces said again, and every tree mounted in it put down again lazily (<see cref="LayoutMount(LayoutMount, ContentPart, ContentPart)"/>):
     /// each part a mounted tree names is found in <paramref name="now"/> only when it is asked after. So a block kept from one laying to the next
     /// costs a step for each of its own pieces — a paragraph's lines, a table's rows — not one for everything it holds. Null where one of its own
@@ -177,13 +127,6 @@ internal sealed record KeptLaying(ContentPart Part, LayoutTree Tree, double Heig
             if (!moved.Try(Tree.PartOf(piece), out parts[piece])) return null;
         }
 
-        var trouble = new List<LayoutDiagnostic>(Trouble.Count);
-        foreach (var said in Trouble)
-        {
-            if (!moved.Try(said.Part, out var part)) return null;
-            trouble.Add(said with { Start = said.Start + moved.By, Part = part });
-        }
-
-        return (Tree.Parted(parts, mounts), trouble);
+        return TroubleMovedBy(moved) is { } trouble ? (Tree.Parted(parts, mounts), trouble) : null;
     }
 }

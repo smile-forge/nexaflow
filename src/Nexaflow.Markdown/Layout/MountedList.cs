@@ -36,7 +36,9 @@ internal sealed class MountedList<T> : IReadOnlyList<T>
 
     /// <param name="parts">Each tree's own list, in the order the trees are put down, with how one of its items is seen where it is.</param>
     /// <param name="same">Whether an item where one tree meets the next is the same as the one before it, both seen where they are.</param>
-    public MountedList(IReadOnlyList<(IReadOnlyList<T> Own, Func<T, T> Seen)> parts, Func<T, T, bool> same) : this(parts, same, null, default) { }
+    /// <param name="pieces">The piece of the tree holding them each part stands for — the mount putting it down — or -1 for a run of its own.</param>
+    public MountedList(IReadOnlyList<(IReadOnlyList<T> Own, Func<T, T> Seen)> parts, Func<T, T, bool> same, IReadOnlyList<int> pieces)
+        : this(parts, same, null, default, pieces) { }
 
     /// <param name="parts">Each tree's own list, in the order the trees are put down, with how one of its items is seen where it is.</param>
     /// <param name="same">Whether an item is the same as the one before it, both seen where they are.</param>
@@ -44,9 +46,11 @@ internal sealed class MountedList<T> : IReadOnlyList<T>
     /// <param name="last">What the tree holding the mounts says last, where it says anything.</param>
     /// <param name="meet">Whether the trees at two indices, the second straight after the first, can have an item the same where they
     /// meet — said cheaply, so items are seen where they are only where that is worth asking; null where any can.</param>
+    /// <param name="pieces">The piece of the tree holding them each part stands for — the mount putting it down — or -1 for a run of its own.</param>
     public MountedList(IReadOnlyList<(IReadOnlyList<T> Own, Func<T, T> Seen)> parts, Func<T, T, bool> same, Leading? first, (bool Has, T Item) last,
-                       Func<int, int, bool>? meet = null)
+                       IReadOnlyList<int> pieces, Func<int, int, bool>? meet = null)
     {
+    _pieces = pieces;
         _owns = new IReadOnlyList<T>[parts.Count];
         _seen = new Func<T, T>[parts.Count];
         _from = new int[parts.Count];
@@ -92,6 +96,14 @@ internal sealed class MountedList<T> : IReadOnlyList<T>
 
     /// <summary>Where in this list the items of the tree at <paramref name="part"/> begin.</summary>
     public int StartOf(int part) => _from[part] + (_first.Has && _from[part] >= _first.At ? 1 : 0);
+
+    /// <summary>
+    /// The piece of the tree holding the mounts that the tree at <paramref name="part"/> is put down by — or -1 for a run of the holder's own
+    /// items, which stands for no one piece.
+    /// </summary>
+    public int PieceOf(int part) => _pieces[part];
+
+    private readonly IReadOnlyList<int> _pieces;
 
     public T this[int index]
     {

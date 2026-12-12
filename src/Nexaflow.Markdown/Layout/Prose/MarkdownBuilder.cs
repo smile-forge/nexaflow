@@ -148,14 +148,14 @@ public sealed partial class MarkdownBuilder : ContentBuilder
     {
         var shown = State.Raw is { } zone && zone.Start <= part.End && part.Start <= zone.End;
 
-        if (!shown && laid?.Last is { } last && last.Room == room && last.IsReadOnly == IsReadOnly && last.SlidAsLaid(Slid) && last.At(part) is { } moved)
+        if (!shown && laid?.Last is { } last && last.Room == room && last.IsReadOnly == IsReadOnly && last.SlidAsLaid(Slid) && last.TroubleAt(part) is { } trouble)
         {
-            var tree = last.Tree.Parted(moved.Parts, moved.Mounts);
-
-            into.Graft(tree, new LayoutPoint(0, _y));
-            _borrowed.AddRange(moved.Trouble);
-
-            laid.Last = last with { Part = part, Tree = tree, Trouble = moved.Trouble };
+        // The tree it was laid as, put down as it is — each part it names found in the block as it reads now only when asked after — so a block
+        // kept costs one piece, and keeps the places, the index and the picture worked out for it with it.
+        into.Open(LayoutPieces.Whole, at: new LayoutPoint(0, _y), stops: LayoutStops.None, paints: last.Painted);
+        into.Mount(new LayoutMount(last.Tree, last.Part, part));
+        into.Close();
+        _borrowed.AddRange(trouble);
 
             _y += last.Height;
             Reached(last.Reach);
@@ -173,8 +173,9 @@ public sealed partial class MarkdownBuilder : ContentBuilder
         Block(apart, part, x, room);
 
         // A block keeps the picture it was painted as, unless it puts trees down — a fence's lines, a body's units — which keep their own,
-        // so only those of them near the screen are painted, however much the block holds.
-        if (!apart.PutsDown) apart.PaintedAs(new LayoutPaint(Kept: new LayoutKept()));
+        // so only those of them near the screen are painted, however much the block holds. The picture is kept by the block's own piece,
+        // which holds what it was laid as, so a laying that keeps the block keeps the picture with it.
+        var painted = apart.PutsDown ? null : new LayoutPaint(Kept: new LayoutKept());
         apart.Close();
 
         var made = Sealed(apart);
@@ -183,11 +184,14 @@ public sealed partial class MarkdownBuilder : ContentBuilder
         var (height, reached) = (_y, _reach);
         (_y, _reach) = (y, Math.Max(reach, reached));
 
-        into.Graft(made, new LayoutPoint(0, _y));
+        // The block's own piece, holding what it was laid as put down whole — so the next laying that keeps it puts down this very tree.
+        into.Open(LayoutPieces.Whole, at: new LayoutPoint(0, _y), stops: LayoutStops.None, paints: painted);
+        into.Mount(new LayoutMount(made));
+        into.Close();
         _y += height;
 
         if (laid is not null)
-            laid.Last = shown ? null : new KeptLaying(part, made, height, reached, [.. _borrowed.Skip(borrowed)], room, IsReadOnly, slid);
+            laid.Last = shown ? null : new KeptLaying(part, made, height, reached, [.. _borrowed.Skip(borrowed)], room, IsReadOnly, slid, Painted: painted);
     }
 
     private void Block(LayoutBuilder into, ContentPart part, double x, double room)

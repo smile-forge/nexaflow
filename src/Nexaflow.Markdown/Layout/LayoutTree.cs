@@ -211,11 +211,13 @@ public sealed class LayoutTree
         if (this.Count < 2) return null;
 
         var parts = new List<(IReadOnlyList<T> Own, Func<T, T> Seen)>(this.Count - 1);
+        var pieces = new int[this.Count - 1];
 
         for (var at = 1; at < this.Count; at++)
         {
             if (this.MountOf(at) is not { } mount) return null;
             parts.Add((own(mount.Tree), seen(mount, new LayoutMounted(this, at, null))));
+            pieces[at - 1] = at;
         }
 
     // Two trees put down one after the other can share a place only where the last stop of the one is the first of the other.
@@ -224,7 +226,7 @@ public sealed class LayoutTree
             mounts[before].Tree.Stops is { Count: > 0 } ended && mounts[after].Tree.Stops is { Count: > 0 } begun
             && ended[^1] + mounts[before].Shift == begun[0] + mounts[after].Shift;
 
-        return new MountedList<T>(parts, same, first(this.Root), last(this.Root), Meet);
+        return new MountedList<T>(parts, same, first(this.Root), last(this.Root), pieces, Meet);
     }
 
     /// <summary>Where a caret may rest against this tree's own pieces — not the trees it puts down — worked out once.</summary>
@@ -251,13 +253,18 @@ public sealed class LayoutTree
         if (_mounts is not { Count: > 0 }) return null;
 
         var parts = new List<(IReadOnlyList<T> Own, Func<T, T> Seen)>(_mounts.Count * 2 + 1);
+        var pieces = new List<int>(_mounts.Count * 2 + 1);
         var (next, reached) = (0, int.MinValue);
 
         void Owned(int to)
         {
             var run = new List<T>();
             while (next < own.Count && offset(own[next]) <= to) run.Add(own[next++]);
-            if (run.Count > 0) parts.Add((run, static item => item));
+            if (run.Count > 0)
+            {
+            parts.Add((run, static item => item));
+            pieces.Add(-1);
+            }
         }
 
         foreach (var at in _mounts.Keys.Order())
@@ -273,12 +280,13 @@ public sealed class LayoutTree
             if (next < own.Count && offset(own[next]) < to) return null;
 
             parts.Add((mounted(mount.Tree), seen(mount, new LayoutMounted(this, at, null))));
+            pieces.Add(at);
             reached = to;
         }
 
         Owned(int.MaxValue);
 
-        return new MountedList<T>(parts, same);
+        return new MountedList<T>(parts, same, pieces);
     }
 
     /// <summary><paramref name="piece"/>, of a tree put down at <paramref name="outer"/>, seen from outside it — through every mount it was already seen through, and that one.</summary>

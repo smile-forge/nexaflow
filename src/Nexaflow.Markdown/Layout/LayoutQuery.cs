@@ -834,8 +834,9 @@ public static class LayoutQuery
         {
             from = places.Count;
 
+            // A run of the holder's own stands for no one piece, so the search starts there rather than judge it.
             for (var part = 0; part < mounted.Parts; part++)
-                if (new LayoutPiece(tree, part + 1).Bounds.Bottom >= above - Hair)
+            if (mounted.PieceOf(part) is not (>= 0 and var piece) || new LayoutPiece(tree, piece).Bounds.Bottom >= above - Hair)
                 {
                     from = mounted.StartOf(part);
                     break;
@@ -872,8 +873,10 @@ public static class LayoutQuery
         {
             to = 0;
 
+            // A run of the holder's own stands for no one piece, so the search ends there rather than judge it.
             for (var part = mounted.Parts - 1; part >= 0; part--)
-                if (new LayoutPiece(tree, part + 1).Bounds is { IsEmpty: false } bounds && bounds.Top <= below + Hair)
+            if (mounted.PieceOf(part) is not (>= 0 and var piece)
+                || new LayoutPiece(tree, piece).Bounds is { IsEmpty: false } bounds && bounds.Top <= below + Hair)
                 {
                     to = part + 1 < mounted.Parts ? mounted.StartOf(part + 1) : places.Count;
                     break;
