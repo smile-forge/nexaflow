@@ -1,32 +1,33 @@
 using System.IO;
 using System.Linq;
-using Nexaflow.Tests.UIJourneys.Infrastructure;
-using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.UIJourneys.Infrastructure;
 
-namespace Nexaflow.Tests.Features.Tabular.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
-/// The one UI journey for the Tabular (CSV/TSV) viewer — the integration test registered at the feature's UI node. It opens a sample
-/// file via the explicit <b>"ShowTabularAction"</b> ActionStrip button (not a default-mapping double-click), confirms the toolbar
-/// descriptor and the grid, orders the rows by a header, picks columns out with their funnels and filters them by words, numbers and
-/// truths, then opens each template surface in turn — the Template This popup and the Apply-Template panel — and exercises their controls.
-/// It ends on a file of dates, whose filter takes a day and a time. Every check is soft, so a single gap doesn't hide the rest.
-///
-/// Individual controls are asserted by view-model unit tests at their own leaf nodes; this proves the
-/// wiring holds end-to-end. A template is saved, applied and deleted again, in the journey's throwaway
-/// config dir.
-///
+/// The Tabular page does what it is for, end to end. A small CSV opened through <b>As Table</b> says the shape it was read as and how
+/// many rows it holds; a header orders them; each column's funnel narrows them by words, numbers and truths, and lets them back; a
+/// reshaping is saved as a template, applied and deleted; a file of dates takes a day and a time. A file far larger than one window is
+/// counted to its end and searched from the AI bar to its last row. The tab's folder crumb opens the folder it came from.
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
 [TestClass]
 [CoversNode("tabular")]
 public class TabularJourneyTests : UiJourneyTestBase
 {
+    private const int LargeRows = 50_000;
+
     [TestMethod]
     [CoversNode("tabular-ui")]
-    public void Tabular_Controls_RespondInOnePass()
+    [JourneyCovers("node:tabular-open-action")]
+    [JourneyCovers("node:tabular-templates")]
+    [JourneyCovers("node:tabular-windowed-load")]
+    [JourneyCovers("node:tabular-search")]
+    [JourneyCovers("node:tabular-breadcrumb")]
+    public void A_table_is_sorted_filtered_templated_and_a_large_one_counted_and_searched_to_its_end()
     {
         // comma_header.csv: id (integer), name (text), price (decimal), in_stock (true/false) — eight rows.
         var file = Path.GetFileName(TestSampleData.Files("tabular").First());
@@ -112,7 +113,38 @@ public class TabularJourneyTests : UiJourneyTestBase
         Check("And beside the last", () => TypeInto("Tabular_FilterToTime", "23:59:59"));
         Check("Times alone, with no day, narrow nothing", () => !Exists("Tabular_ShownRows"));
 
+        // ── A file larger than a window: counted to its end, and searched there ──
+        var folder = TestTemp.CreateSubdirectory("ux-tabular-").FullName;
+        File.WriteAllText(Path.Combine(folder, "large.csv"), "id,name,amount\n" + string.Join("\n",
+            Enumerable.Range(0, LargeRows).Select(i => $"{i},row_{i},{i % 997}.25")));
+        Check("A file of fifty thousand rows opens as a table", () =>
+            OpenFileVia(folder, "large.csv", "ShowTabularAction", "TabularView") is not null);
+        Check("Its rows are counted to the end, read a window at a time", () =>
+            WaitForFs(() => WaitForId("Tabular_RowCount", 1)?.Name == $"rows: {LargeRows}", 20));
+        Check($"'?row_{LargeRows - 1}' from the AI bar finds its last row", () =>
+            AskTheAiBar($"?row_{LargeRows - 1}") && WaitForId("Tabular_SearchStatus", 20) is not null && Exists("Tabular_SearchNext"));
+        CheckDoes("Clearing the search puts the chip away", "Tabular_SearchClear", () => WaitForGone("Tabular_SearchStatus"));
+
+        // ── The tab's folder crumb ────────────────────────────────────────────
+        Check("The tab's folder crumb opens that folder in the file pane", () =>
+            ClickCrumb(Path.GetFileName(folder)) && FindInFileList("large.csv", 10) is not null);
+
         AssertJourney();
+    }
+
+    /// <summary>
+    /// Clicks the crumb of the active tab's breadcrumb bar that names the folder <paramref name="name"/> — a crumb may name it by its
+    /// whole path, shortened in the middle, so it is found by how its name ends.
+    /// </summary>
+    private bool ClickCrumb(string name)
+    {
+        var crumb = WaitFor(() => WaitForId("Chrome_BreadcrumbBar", 1)
+            ?.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button))
+            .FirstOrDefault(b => b.Name?.EndsWith(name, StringComparison.OrdinalIgnoreCase) == true), 5);
+        if (crumb is null) return false;
+        crumb.Click();
+        Wait.UntilInputIsProcessed();
+        return true;
     }
 
     /// <summary>Toggles the <paramref name="index"/>th of the toggles named <paramref name="automationId"/> — a column's funnel, say.</summary>
@@ -133,3 +165,4 @@ public class TabularJourneyTests : UiJourneyTestBase
     private bool OpenTemplatePopup() =>
         PressNth("Tabular_TemplateThis", 0) && WaitFor(() => FindInAppWindows("Tabular_TemplateSave"), 5) is not null;
 }
+

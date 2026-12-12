@@ -48,6 +48,7 @@ bld/
 [Ll]ogs/
 # …but the Logs-feature test folder is source, not build logs.
 !/src/Nexaflow.Tests/Nexaflow.Tests.Features/Logs/
+!/src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Logs/
 
 # Build results on 'Bin' directories
 **/[Bb]in/*

@@ -4,12 +4,14 @@ using System.Linq;
 using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
+using Nexaflow.Tests.Features.Images.UI;
 
-namespace Nexaflow.Tests.Features.Images.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
-/// The image viewer, one launch: a picture shown and turned, its details, the slideshow's carousel and views, and a set culled —
-/// rated into the pictures' own files, filtered, compared side by side and looked through for bursts. Editing is
+/// The image viewer, one launch: a picture shown and turned, its details, and auto-advance moving it on to the folder's next picture;
+/// the folder opened as an album, every card's picture drawn; the slideshow's carousel and views; and a set culled — rated into the
+/// pictures' own files, filtered, compared side by side and looked through for bursts. Editing is
 /// <see cref="ImagesEditJourneyTests"/>'s.
 /// </summary>
 [TestClass]
@@ -17,15 +19,18 @@ namespace Nexaflow.Tests.Features.Images.UI;
 public class ImagesViewerJourneyTests : ImageEditJourneyBase
 {
     [TestMethod]
-    [SecondLaunch(SecondLaunchReason.OverTwoMinutes, "Viewing and culling take about 100 s and editing about 200 s; as one journey they ran five minutes, and a miss in one took the other with it.")]
     [CoversNode("images-ui")]
     [CoversNode("images-rating")]
     [CoversNode("images-rating-filter")]
     [CoversNode("images-compare")]
     [CoversNode("images-bursts")]
-    public void ImagesViewer_Journey()
+    [JourneyCovers("node:images-open-actions")]
+    [JourneyCovers("node:images-slideshow")]
+    [JourneyCovers("node:images-thumbnails")]
+    public void Pictures_are_viewed_advanced_shown_as_an_album_and_culled_in_their_own_files()
     {
         RunStep("the image viewer's tools", ViewerControls);
+        RunStep("the folder as an album, every picture drawn", AlbumOfTheFolder);
         RunStep("the slideshow's controls", SlideshowControls);
         RunStep("a picture is rated, in its own file", RatingsInTheFile);
         AssertJourney();
@@ -64,6 +69,8 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
                                                                         ?.FindFirstDescendant(cf => cf.ByName(file)) is not null, 5));
         CheckDoes("Its close button puts it away", "Image_DetailsClose", () => WaitForGone("Image_DetailsPanel", 3));
 
+        AdvancesOnItsOwn(file);
+
         // Full-screen — present for every image; invoking it opens a separate window, so only check presence.
         CheckPresent("Full screen", "Image_FullScreen");
 
@@ -77,6 +84,46 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
                       () => WaitForId("Image_ConversionNotice", 5) is not null && WaitForId("Image_ConversionDownload", 5) is not null);
             CheckDoes("Don't convert puts the offer away", "Image_ConversionOfferDismiss", () => WaitForGone("Image_ConversionDownload", 3));
         }
+    }
+
+    /// <summary>
+    /// Auto-advance at its fastest moves a picture opened from the folder on to the folder's next, and off again it stays there — the
+    /// timer is the slideshow, not the arrows.
+    /// </summary>
+    private void AdvancesOnItsOwn(string first)
+    {
+        Check($"The breadcrumb names the picture shown, {first}", () => WaitForFs(() => ShownCrumb() == first, 5));
+        Check("Auto-advance at its fastest moves on to another picture", () =>
+        {
+            if (WaitForId("Image_AutoSpeed", 5)?.Patterns.RangeValue.PatternOrDefault is not { } speed) return false;
+            speed.SetValue(speed.Maximum.Value);
+            return SetToggle("Image_AutoAdvance", true) && WaitForFs(() => ShownCrumb() is { } shown && shown != first, 6);
+        });
+        Check("Off again, it stays on the picture it reached", () =>
+        {
+            if (!SetToggle("Image_AutoAdvance", false)) return false;
+            var reached = ShownCrumb();
+            System.Threading.Thread.Sleep(2500);
+            return reached is not null && ShownCrumb() == reached;
+        });
+    }
+
+    /// <summary>The breadcrumb's last crumb: the picture the page stands on.</summary>
+    private string? ShownCrumb() =>
+        WaitForId("Chrome_BreadcrumbBar", 2)?.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)).LastOrDefault()?.Name;
+    /// <summary>
+    /// The samples' folder opened by <b>Album</b>: the album, its card for every picture, and each card's picture drawn — the
+    /// placeholder over a card gone once its picture is read.
+    /// </summary>
+    private void AlbumOfTheFolder()
+    {
+        var count = TestSampleData.Files("images").Count;
+        NavigateFileBrowserTo(TestSampleData.Path("images"));
+        CheckDoes("Album opens the folder as an album", "AlbumFolderAction", () => WaitForId("Image_Album", 15) is not null);
+        Check($"It holds a card for each of the {count} pictures", () =>
+            WaitForFs(() => TestSampleData.Files("images").Select(Path.GetFileName)
+                                          .All(name => WaitForId("Image_Album", 1)?.FindFirstDescendant(cf => cf.ByName(name!)) is not null), 15));
+        Check("Every card's picture is drawn, none left as its placeholder", () => WaitForFs(() => CountOf("Image_ThumbPending") == 0, 30));
     }
 
     /// <summary>The last edit of the picture on show taken back, as a reader does with Ctrl+Z.</summary>
@@ -214,3 +261,4 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
         }
     }
 }
+

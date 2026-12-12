@@ -102,7 +102,7 @@
                         </ItemsControl>
 
                         <TextBlock Classes="heading" Text="{loc:Str Model3D.Inspector.NotRendered}" Margin="0,16,0,6" IsVisible="{Binding HasUnsupported}"/>
-                        <ItemsControl ItemsSource="{Binding UnsupportedElements}">
+                        <ItemsControl ItemsSource="{Binding UnsupportedElements}" AutomationProperties.AutomationId="Model3D_NotRendered">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
                                     <TextBlock Classes="detail" Text="{Binding}" Margin="0,2"/>

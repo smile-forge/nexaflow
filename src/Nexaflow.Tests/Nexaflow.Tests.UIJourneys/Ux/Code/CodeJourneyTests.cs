@@ -7,14 +7,15 @@ using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.WindowsAPI;
 
-namespace Nexaflow.Tests.Features.CodeIntel.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The one UI journey for the "ShowCodeAction" page — the integration test registered at the feature's UI node.
 /// It opens a structured C# sample via the explicit <b>"ShowCodeAction"</b> ActionStrip button and drives every
 /// interactive surface in a single pass: the editor toolbar (encoding / EOL selectors, line-number and whitespace
 /// toggles, Save), the floating command panel and the menu its group drops, the status bar's line-operations menu
-/// and zoom, and the code-map collapse / reopen pair. Each check is soft, so one gap doesn't hide the rest.
+/// and zoom, and the code-map collapse / reopen pair; a "?" search from the AI bar finds a name and steps through it. A file changed on disk
+/// while it is open is taken up, with the banner saying so. Each check is soft, so one gap doesn't hide the rest.
 ///
 /// Individual controls are asserted by view-model unit tests at their own leaf nodes; this proves the
 /// wiring holds end-to-end. Nothing here mutates the sample: the toggles are view-only and Save is
@@ -42,12 +43,16 @@ public class CodeJourneyTests : UiJourneyTestBase
     [TestMethod]
     [CoversNode("code-ui")]
     [CoversNode("code-map-class-view")]
-    public void Code_Journey()
+    [JourneyCovers("node:code-open-action")]
+    [JourneyCovers("node:code-find")]
+    [JourneyCovers("node:code-reload")]
+    public void Code_is_edited_searched_mapped_and_taken_up_when_changed_on_disk()
     {
         RunStep("the editor toolbar, status bar, command panel and code map", EditorControls);
         foreach (var file in Languages)
             RunStep($"{file} opens as code, with its structure panel", () => OpensAsCodeWithStructurePanel(file));
         RunStep("the wheel over the code map's diagram scrolls its panel", WheelOverDiagramScrollsThePanel);
+        RunStep("a file changed on disk while open is taken up", ChangedOnDiskIsTakenUp);
         AssertJourney();
     }
 
@@ -102,6 +107,11 @@ public class CodeJourneyTests : UiJourneyTestBase
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Check("Checksum menu closes on Esc", () => WaitForFs(() => MenuItemNamed("MD5 of document", seconds: 1) is null, 3));
 
+        // ── "?" from the AI bar ───────────────────────────────────────────────
+        Check("'?Greet' finds the name, with a match to step to", () => AskTheAiBar("?Greet") && WaitForId("Editor_SearchNext", 5) is not null);
+        CheckInvoke("Next match", "Editor_SearchNext");
+        CheckDoes("Clearing the search puts the chip away", "Editor_SearchClear", () => WaitForGone("Editor_SearchStatus"));
+
         // ── Code map ──────────────────────────────────────────────────────────
         CheckDoes("Code map: collapse", "Code_MapToggle", () => WaitForId("Code_MapReopen", 3) is not null);
         CheckDoes("Code map: reopen", "Code_MapReopen", () => WaitForId("Code_MapToggle", 3) is not null);
@@ -115,7 +125,8 @@ public class CodeJourneyTests : UiJourneyTestBase
     {
         NavigateFileBrowserTo(TestSampleData.Path("code"));
 
-        var row = WaitForName(fileName, 8);
+        // The folder holds a sample of every extension the code page reads, more than one screen of rows, so the list is scrolled to it.
+        var row = FindInFileList(fileName, 10);
         Assert.IsNotNull(row, $"File '{fileName}' not found in the file list.");
         row!.DoubleClick();
         Wait.UntilInputIsProcessed();
@@ -123,6 +134,21 @@ public class CodeJourneyTests : UiJourneyTestBase
         Assert.IsNotNull(WaitForId("CodeView", 15), $"{fileName} did not open in CodeView.");
         Assert.IsNotNull(WaitForName("Code map", 8), $"The code-intelligence panel did not render for {fileName}.");
         Assert.IsFalse(App.HasExited, $"App crashed opening {fileName}.");
+    }
+
+    /// <summary>
+    /// A copy of the sample, opened as code and then written by another program: the watcher takes the change up — the editor's own
+    /// writes aside — and the banner says the file changed on disk.
+    /// </summary>
+    private void ChangedOnDiskIsTakenUp()
+    {
+        var folder = TestTemp.CreateSubdirectory("ux-code-").FullName;
+        var path = Path.Combine(folder, "hello.cs");
+        File.Copy(Path.Combine(TestSampleData.Path("code"), "hello.cs"), path);
+        Assert.IsNotNull(OpenFileVia(folder, "hello.cs", "ShowCodeAction", "CodeView"), "The copy did not open as code.");
+
+        File.AppendAllText(path, "\n// written by another program\n");
+        Assert.IsNotNull(WaitForId("Editor_ChangeBanner", 10), "A change on disk raised no banner.");
     }
 
     private void WheelOverDiagramScrollsThePanel()
@@ -170,3 +196,4 @@ public class CodeJourneyTests : UiJourneyTestBase
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 }
+

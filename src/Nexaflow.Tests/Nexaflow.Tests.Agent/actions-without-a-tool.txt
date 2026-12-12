@@ -800,6 +800,7 @@ action:Audio/Audio_QueuePosition  unreviewed
 action:Audio/Audio_Volume  unreviewed
 action:Audio/Audio_Waveform  unreviewed
 action:Audio/AudioView  unreviewed
+action:Audio/Audio_TagTitle  unreviewed
 action:Code/Code_Map  unreviewed
 action:Code/CodeView  unreviewed
 action:Code/Editor_ChangeBanner  unreviewed
@@ -1046,6 +1047,7 @@ action:Images/Images_GenerateTransparent  unreviewed
 action:Images/Images_Start  unreviewed
 action:Images/Images_StartRecentList  unreviewed
 action:Images/ImageView  unreviewed
+action:Images/Image_ThumbPending  no-tool: a readout of what the page shows, not something a user does
 action:Json/Json_DisplayList  unreviewed
 action:Json/Json_InlineEditor  unreviewed
 action:Json/Json_InlineTable  unreviewed
@@ -1061,9 +1063,12 @@ action:Logs/Log_FilterStartDate  unreviewed
 action:Logs/Log_FilterStartTime  unreviewed
 action:Logs/Log_HighlightTerm  unreviewed
 action:Logs/LogView  unreviewed
+action:Logs/Log_Format  no-tool: a readout of what the page shows, not something a user does
+action:Logs/Log_Lines  no-tool: a readout of what the page shows, not something a user does
 action:Model3D/Model3D_Stage  unreviewed
 action:Model3D/Model3D_ViewCube  unreviewed
 action:Model3D/Model3DView  unreviewed
+action:Model3D/Model3D_NotRendered  no-tool: a readout of what the page shows, not something a user does
 action:Network/Net_Column_Detail  unreviewed
 action:Network/Net_Column_Device  unreviewed
 action:Network/Net_Column_FoundBy  unreviewed

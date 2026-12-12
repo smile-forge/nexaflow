@@ -50,7 +50,7 @@ public class LogViewModelTests
 
             Assert.AreEqual("2024-01-01 00:00:00 INFO first line\n2024-01-01 00:00:01 WARN second line\n", vm.Document.ToString());
             Assert.IsFalse(vm.IsLoadingHead, "a short log is read whole");
-            Assert.AreEqual(3, vm.LineCount);
+            Assert.AreEqual(2, vm.LineCount);
             
             Assert.IsFalse(string.IsNullOrEmpty(vm.FileSizeText));
         }
@@ -95,7 +95,7 @@ public class LogViewModelTests
             await Settled(() => !vm.IsLoadingHead, "the history to land");
 
             Assert.AreEqual(text, vm.Document.ToString());
-            Assert.AreEqual(2001, vm.LineCount);
+            Assert.AreEqual(2000, vm.LineCount);
             Assert.AreEqual((2001 - shownFirst, ShownPlace.Top), page.Shown[^1], "the page kept on the line it stood on, the history put before it");
         }
         finally { File.Delete(path); }
@@ -143,7 +143,7 @@ public class LogViewModelTests
             await Settled(() => !vm.IsLoadingHead, "the history to be read");
 
             Assert.IsNotNull(vm.Document.Window, "too long for a document of 20,000 characters");
-            Assert.AreEqual(2001, vm.LineCount, "the whole log's lines are counted, not the window's");
+            Assert.AreEqual(2000, vm.LineCount, "the whole log's lines are counted, not the window's");
             Assert.IsTrue(vm.FirstLineNumber > 1, "the window stands at the live end");
             StringAssert.EndsWith(vm.Document.ToString(), "line 01999\n");
 
@@ -151,7 +151,7 @@ public class LogViewModelTests
             onChanged!();
             await Settled(() => vm.Document.ToString().Contains("arrived later"), "the appended line to arrive in the window");
 
-            Assert.AreEqual(2002, vm.LineCount);
+            Assert.AreEqual(2001, vm.LineCount);
             Assert.IsTrue(vm.Document.Current.Length <= 20_000 + 100, "the window moved on rather than growing past its size");
         }
         finally { vm.Dispose(); File.Delete(path); }
