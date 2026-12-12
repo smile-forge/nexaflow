@@ -1,0 +1,295 @@
+{
+  "branch": "claude/docx-writer-support-4563d8",
+  "nodes": {
+    "writing-docx": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Docx/DocxWritingFormat.cs",
+          "class": "DocxWritingFormat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Docx/DocxWritingTally.cs",
+          "class": "DocxWritingTally"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Docx/DocxParagraphUnits.cs",
+          "class": "DocxParagraphUnits"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/Docx.md"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Docx/DocxWritingFormatTests.cs",
+            "class": "DocxWritingFormatTests"
+          }
+        ]
+      }
+    },
+    "docx-open-actions": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Docx/FileActions/ShowDocxAction.cs",
+          "class": "ShowDocxAction"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/FileActions/ViewerActionConformanceTests.cs",
+            "class": "ShowDocxActionConformance"
+          }
+        ]
+      }
+    },
+    "docx": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/DocxParser.cs",
+          "class": "DocxParser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxBuilder.cs",
+          "class": "DocxBuilder"
+        },
+        {
+          "type": "markdown",
+          "doc": "docs/markdown-ast.md"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Docx/DocxCorpusFidelityTests.cs",
+            "class": "DocxCorpusFidelityTests"
+          }
+        ]
+      }
+    },
+    "docx-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/DocxElement.cs",
+          "class": "DocxNaming"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/DocxFormatting.cs",
+          "class": "DocxFormatting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/DocxValues.cs",
+          "class": "DocxValues"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Docx/DocxKeptStagesTests.cs",
+            "class": "DocxKeptStagesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Docx/DocxRereadingTests.cs",
+            "class": "DocxRereadingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Docx/DocxOutOfRangeTests.cs",
+            "class": "DocxOutOfRangeTests"
+          }
+        ]
+      }
+    },
+    "docx-pages": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxPaging.cs",
+          "class": "DocxPaging"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxLines.cs",
+          "class": "DocxLineSetter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxFloating.cs",
+          "class": "DocxFloating"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Docx/DocxCorpusFidelityTests.cs",
+            "class": "DocxCorpusFidelityTests"
+          }
+        ]
+      }
+    },
+    "docx-editing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxBlockLaying.cs",
+          "class": "DocxBlockLaying"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Docx/DocxEditsTests.cs",
+            "class": "DocxEditsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Docx/DocxKeptLayingTests.cs",
+            "class": "DocxKeptLayingTests"
+          }
+        ]
+      }
+    },
+    "docx-drawings": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Drawing/DocxDrawings.cs",
+          "class": "DocxDrawings"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Drawing/VmlReader.cs",
+          "class": "VmlReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Drawing/VmlGeometry.cs",
+          "class": "VmlGeometry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/Drawing/DrawingPainter.cs",
+          "class": "DrawingPainter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/Drawing/DrawingTextWarp.cs",
+          "class": "DrawingTextWarp"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Docx/DocxTextBoxTests.cs",
+            "class": "DocxTextBoxTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Docx/DocxVmlTests.cs",
+            "class": "DocxVmlTests"
+          }
+        ]
+      }
+    },
+    "docx-smartart": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/Diagrams/SmartArtLayingOut.cs",
+          "class": "SmartArtLayingOut"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Diagrams/SmartArtPresentation.cs",
+          "class": "SmartArtPresenting"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Docx/DocxSmartArtTests.cs",
+            "class": "DocxSmartArtTests"
+          }
+        ]
+      }
+    },
+    "docx-charts": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Docx/Charts/DocxChartsTests.cs",
+            "class": "DocxChartsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Docx/Charts/DocxChartLayoutTests.cs",
+            "class": "DocxChartLayoutTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Docx/Charts/ChartNumberFormatTests.cs",
+            "class": "ChartNumberFormatTests"
+          }
+        ]
+      }
+    },
+    "docx-math": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Math/DocxMath.cs",
+          "class": "DocxMath"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Docx/DocxMathTests.cs",
+            "class": "DocxMathTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Docx/DocxMathLayoutTests.cs",
+            "class": "DocxMathLayoutTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 19,
+  "touched_nodes": [
+    "docx",
+    "docx-charts",
+    "docx-drawings",
+    "docx-editing",
+    "docx-math",
+    "docx-open-actions",
+    "docx-pages",
+    "docx-reading",
+    "docx-smartart",
+    "writing-docx"
+  ]
+}

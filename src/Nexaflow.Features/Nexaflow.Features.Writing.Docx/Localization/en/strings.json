@@ -1,0 +1,10 @@
+{
+  "Docx.Format.Name": "Word document (DOCX)",
+  "Docx.Action.AsDocx": "As Word document",
+  "Docx.Action.AsDocxTip": "Show the document as Word lays it out on its pages, and write in it",
+  "Docx.Action.AsDocxDescription": "Word documents in a Writing page: laid out on their pages as Word lays them out, editable in place, with their words for the assistant (.docx, .docm, .dotx, .dotm)",
+
+  "Docx.Footer.WordsFormat": "{0:N0} words",
+  "Docx.Footer.ParagraphsFormat": "{0:N0} paragraphs",
+  "Docx.Error.NotDocx": "This file isn't a Word document: its package holds no WordprocessingML document."
+}

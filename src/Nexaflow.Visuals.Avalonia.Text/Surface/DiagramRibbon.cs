@@ -52,7 +52,11 @@ internal sealed class DiagramRibbon : UserControl
 {
     /// <param name="controls">What is offered, in the order it is offered.</param>
     /// <param name="use">Runs a control's callback against the content as it stands, and applies the change it answers.</param>
-    public DiagramRibbon(IReadOnlyList<MiniRibbonControl> controls, Action<Func<ContentEdit, ContentChange?>> use)
+    /// <param name="docked">
+    /// Whether it stands docked beside the content as a toolbar (<see cref="ContentToolbar"/>) — one row, flat — rather than floating over it
+    /// in two rows, as a right-click opens it.
+    /// </param>
+    public DiagramRibbon(IReadOnlyList<MiniRibbonControl> controls, Action<Func<ContentEdit, ContentChange?>> use, bool docked = false)
     {
         Controls = controls;
 
@@ -75,6 +79,23 @@ internal sealed class DiagramRibbon : UserControl
                     actions.Children.Add(Pressing(button, use, Dismiss));
                     break;
             }
+        }
+
+        if (docked)
+        {
+            // A toolbar is one row: what sets something, then what is done at once, a rule between them.
+            var row = new WrapPanel { Orientation = Orientation.Horizontal };
+            if (settings.Children.Count > 0) row.Children.Add(settings);
+            if (settings.Children.Count > 0 && actions.Children.Count > 0) row.Children.Add(new Border { Width = 1, Margin = new Thickness(6, 2), Child = null, Name = "Rule" });
+            if (actions.Children.Count > 0) row.Children.Add(actions);
+
+            var bar = new Border { Child = row, Padding = new Thickness(4, 2), BorderThickness = new Thickness(0, 0, 0, 1) };
+            Themed(bar, Border.BackgroundProperty, "SurfaceBrush", Colors.White);
+            Themed(bar, Border.BorderBrushProperty, "BorderBrush", Colors.Gray);
+            foreach (var rule in row.Children.OfType<Border>()) Themed(rule, Border.BackgroundProperty, "BorderBrush", Colors.Gray);
+
+            Content = bar;
+            return;
         }
 
         var rows = new StackPanel { Orientation = Orientation.Vertical };

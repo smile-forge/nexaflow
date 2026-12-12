@@ -400,7 +400,8 @@
              panel was left at for when it opens again. -->
         <!-- ══ CHANGED ON DISK ══ The file changed on disk: read again, and said so for a moment — or, where what the reader wrote in a
              document that could not be held against other writers stands, the file offered as it now is. -->
-        <Border Grid.Row="1" IsVisible="{Binding IsChangedOnDisk}" Background="{DynamicResource Surface2Brush}"
+        <StackPanel Grid.Row="1">
+        <Border IsVisible="{Binding IsChangedOnDisk}" Background="{DynamicResource Surface2Brush}"
                 BorderBrush="{DynamicResource WarningBrush}" BorderThickness="0,0,0,1" Padding="14,5">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Classes="tool" IsVisible="{Binding CanReloadFromDisk}"
@@ -412,6 +413,15 @@
                            VerticalAlignment="Center" TextWrapping="Wrap"/>
             </DockPanel>
         </Border>
+
+        <!-- ══ FORMATTING ══ What the language written where the caret stands offers there, as a right-click would — a Word document's
+             fonts, sizes, colours, alignment and styles — each saying what is set where the caret stands; hidden where the language offers
+             nothing, as it does wherever the reader may not write. -->
+        <Border IsVisible="{Binding ShowRendered}">
+            <surface:ContentToolbar Name="Formatting" Surface="{Binding #Editor}"
+                                    AutomationProperties.AutomationId="Writing_Formatting"/>
+        </Border>
+        </StackPanel>
 
         <Grid Name="Body" Grid.Row="2" Background="{DynamicResource BgBrush}" ColumnDefinitions="0,0,*,14">
 

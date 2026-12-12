@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Writing's Word documents: what makes a .docx one — the language it is read and written in, the package it is unpacked from and
+    packed into, what its footer counts and the file action that opens it. A sub-feature of Writing ([Subfeature("writing", "docx")]),
+    loaded the first time a Word document is opened. It cannot reference Nexaflow.Features.Writing — no feature references another — so the
+    contract it implements is IO.Documents' IWritingFormat; the page, the file's handling, editing and the assistant's tools are Writing's
+    and the engine's, the same for every format. Folder search reads a .docx's words through the Office feature's extractor.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The file action that opens a document in a Writing page. -->
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The contract it implements (IWritingFormat), and the package a Word document is held as text from. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+  </ItemGroup>
+
+</Project>

@@ -123,6 +123,10 @@ using Nexaflow.Markdown.Engine.EventModeling;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Engine.Rtf;
+using Nexaflow.Markdown.Docx;
+using Nexaflow.Markdown.Layout.Docx;
+using Nexaflow.Markdown.Docx.Drawing;
+using Nexaflow.Markdown.Engine.Docx;
 
 namespace Nexaflow.Markdown.Engine.Languages;
 
@@ -195,6 +199,42 @@ internal static class Shipped
             Writable = true,
             Editing = RtfEdits.Instance,
             Transpile = Transpiles.By<RtfSpelling>(),
+        };
+
+    /// <summary>
+    /// A Word document, held as the text of its package's parts (<see cref="DocxParser"/>): read whole, since where its pages break is only
+    /// known by laying all of it, and laid as its pages (<see cref="DocxBuilder"/>), each block kept and laid again only where it changed.
+    /// </summary>
+    public static readonly ContentLanguage Docx = new(
+        Reads: static word => DocxParser.Language.Equals(word?.Trim(), StringComparison.OrdinalIgnoreCase),
+        Parser: DocxParser.Parsing,
+        Stages: static (_, show) =>
+        [
+            new DocxNaming(show.Memory),
+            new DocxReadPackage(show.Memory),
+            new DocxFormatting(show.Memory),
+            new DocxDrawings(show.Inputs.Pictures, show.Memory),
+            new Nexaflow.Markdown.Docx.Charts.DocxCharts(show.Memory),
+            new Nexaflow.Markdown.Docx.Diagrams.DocxDiagrams(show.Memory),
+            new DocxFields(show.Memory),
+            new DocxNotes(show.Memory),
+            new DocxMath(show.Memory),
+
+            // Last of the document's own: the body's blocks made the document's, each carrying everything worked out about it.
+            new DocxBlocks(show.Memory),
+
+            // Every heading of the body promoted into the outline, which the page's outline and deep links are read from.
+            DocxOutline.Instance,
+
+            // Last of what is read, because a block is only the same as it was when everything worked out about it is too.
+            show.Unchanged,
+        ],
+        Builder: ContentLayouts.Docx)
+        {
+            Writable = true,
+            ReadsInPlace = DocxParser.InPlace,
+            Editing = DocxEdits.Instance,
+            Transpile = Transpiles.By<DocxSpelling>(),
         };
 
     /// <summary>
