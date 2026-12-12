@@ -4,11 +4,11 @@ using Avalonia.Threading;
 using Nexaflow.Shell;
 using Nexaflow.Shell.Services;
 
-namespace Nexaflow.Tests.Core;
+namespace Nexaflow.Tests.Runtimes;
 
 /// <summary>
 /// The suite's UI thread: Avalonia's, as the app runs it — the shell's application on the headless platform, drawing with Skia — on a
-/// thread of its own running the dispatcher's loop, started once for the assembly (<see cref="TestConfigIsolation"/>). A test hands it
+/// thread of its own running the dispatcher's loop, started once for the assembly (<see cref="TestSession"/>). A test hands it
 /// work and waits from its own thread, as a window hands the session work; what the work sets going runs there as the app's would.
 /// </summary>
 internal static class UiTurns

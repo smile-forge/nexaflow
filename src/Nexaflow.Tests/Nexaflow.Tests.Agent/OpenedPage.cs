@@ -1,0 +1,153 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Providers.Common;
+using Nexaflow.Shell.Services;
+using Nexaflow.Shell.Themes;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
+using Page = Nexaflow.Features.Common.Page;
+
+namespace Nexaflow.Tests.Agent;
+
+/// <summary>
+/// A page as the app opens it: made through the feature manager from its registration, drawn by the view the catalog marks as drawing
+/// it, shown in a window, which is when a page reads what it shows — then asked of through the agent loop the app runs. Everything
+/// happens on the suite's UI thread (<see cref="UiTurns.OnUi"/>), where a page's state changes and a tool's work is done.
+/// </summary>
+internal sealed class OpenedPage : IDisposable
+{
+    private readonly PageViews _views;
+    private readonly Window    _window;
+
+    private OpenedPage(WorkspaceRuntime runtime, Page page, PageViews views, Window window, Control view)
+    {
+        Runtime = runtime;
+        Page    = page;
+        View    = view;
+        _views  = views;
+        _window = window;
+    }
+
+    public WorkspaceRuntime Runtime { get; }
+    public Page             Page    { get; }
+    public Control          View    { get; }
+
+    /// <summary>The page's view-model, the page the agent is handed.</summary>
+    public IPageViewModel ViewModel => Page.ViewModel!;
+
+    /// <summary>What the page tells the model of itself, as it stands.</summary>
+    public string Context => ViewModel.GetContext();
+
+    /// <summary>The tools the page itself offers the model: its own and the search a searchable page gets by being one.</summary>
+    public IReadOnlyList<IClientTool> Tools => AIService.PageToolsOf(ViewModel);
+
+    /// <summary>Opens the page of <paramref name="sample"/> and waits until it has read what it shows.</summary>
+    public static async Task<OpenedPage> OpenAsync(PageSample sample)
+    {
+        var runtime  = TestRuntimes.Unstarted();
+        var features = runtime.FeatureManager;
+        var page     = features.CreateTab(sample.PageKind, runtime, new Dictionary<string, string>(sample.Params))
+                       ?? throw new AssertFailedException($"The feature manager has no page '{sample.PageKind}' for a runtime.");
+
+        var views = new PageViews(new ViewRegistry(features.Catalog.ViewTypeFor),
+                                  (shown, error) => throw new AssertFailedException($"The page '{shown.PageKind}' could not be shown: {error}"),
+                                  NullLogger<PageViews>.Instance);
+        var view = views.ViewOf(page);
+
+        new ThemeManager(Application.Current!).Apply(ThemeOption.Dark);
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        var opened = new OpenedPage(runtime, page, views, window, view);
+        opened.Settle();
+
+        // The read is real file IO, off the UI thread: waited for by the clock, with the dispatcher turned between looks, until the page
+        // says it has read what it tells the model of itself — as the assistant waits for it before it sends a request.
+        for (var waited = 0; waited < 100 && !opened.ViewModel.IsContextReady; waited++)
+        {
+            await Task.Delay(50);
+            opened.Settle();
+        }
+        Assert.IsTrue(opened.ViewModel.IsContextReady, $"The page '{sample.PageKind}' did not say it had read what it shows five seconds after it was shown.");
+        return opened;
+    }
+
+    /// <summary>Lets the page lay out and run what it posted to the dispatcher.</summary>
+    public void Settle()
+    {
+        _window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        _window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Lets the page lay out until <paramref name="done"/> holds — what a gesture sets going on the view comes due over turns of the dispatcher.</summary>
+        public async Task SettleUntilAsync(Func<bool> done, string because)
+        {
+            for (var turn = 0; turn < 100 && !done(); turn++)
+            {
+                await Task.Delay(25);
+                Settle();
+            }
+            Assert.IsTrue(done(), because);
+        }
+
+        /// <summary>
+            /// Presses the button of its view that carries <paramref name="automationId"/> as a user does, through its automation peer — which
+            /// is how a click reaches the control whether it is bound to a command or handled by the view — and lets the page settle.
+            /// </summary>
+            public void Press(string automationId)
+            {
+                var button = Named<Button>(automationId);
+                Assert.IsTrue(button.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot press it");
+                var invoke = ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IInvokeProvider>();
+                Assert.IsNotNull(invoke, $"{automationId} cannot be invoked");
+                invoke.Invoke();
+                Settle();
+            }
+
+            /// <summary>The control of its view that carries <paramref name="automationId"/>: what a user reaches by that name.</summary>
+    public T Named<T>(string automationId) where T : Control =>
+        View.GetVisualDescendants().OfType<T>().First(control => AutomationProperties.GetAutomationId(control) == automationId);
+
+    /// <summary>
+    /// Asks the agent loop — the app's own, on this page — to do <paramref name="instruction"/>, answered by <paramref name="model"/>,
+    /// and says what was sent to it and what came of it.
+    /// </summary>
+    public async Task<PageAgentRun> AskAsync(string instruction, ScriptedLlmProvider model, bool seesPictures = false, RecordingApprover? approver = null)
+    {
+        model.SupportsImages = seesPictures;
+        approver ??= new RecordingApprover();
+        var service  = AgentServices.Configured(Runtime.AiService, model);
+        var response = await service.RunAgentAsync(ViewModel, instruction, includeContext: true, approver);
+        Settle();
+        return new PageAgentRun(response, model, approver);
+    }
+
+    public void Dispose()
+    {
+        _window.Close();
+        _views.Release(Page);
+    }
+}
+
+/// <summary>One request to the agent, and what the scripted model was sent while it was worked on.</summary>
+internal sealed record PageAgentRun(AiResponse? Response, ScriptedLlmProvider Model, RecordingApprover Approver)
+{
+    /// <summary>How many times the model was asked to continue the conversation: a step for each answer it gave.</summary>
+    public int Steps => Model.Conversations.Count;
+
+    /// <summary>The instructions the model was given at <paramref name="step"/>: who it is, the tools it may call, and what the user is looking at.</summary>
+    public string Instructions(int step = 0) => Model.SystemPrompts[step];
+
+    /// <summary>What the model was told its call at <paramref name="step"/> answered: the message the request after it ends with.</summary>
+    public string AnswerToStep(int step) => Model.Conversations[step + 1].Last(message => message.Role == LlmRole.User).Text;
+}

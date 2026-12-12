@@ -162,6 +162,8 @@
     <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
     <!-- The session's suite, which builds the session over the platform this app gives it. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Core" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Runtimes" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Agent" />
   </ItemGroup>
 
   <!--

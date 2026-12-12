@@ -18,19 +18,19 @@ using NSubstitute;
 using Nexaflow.Shell.Platform;
 using Nexaflow.IO.Native;
 
-namespace Nexaflow.Tests.Core;
+namespace Nexaflow.Tests.Runtimes;
 
 /// <summary>
 /// The suite's workspace runtimes, built as the app builds them — through a <see cref="WorkspaceRuntimeFactory"/> — but
 /// unstarted: wired with their assistant, shell services, file system and feature scope, with no provider acquired, nothing
 /// mounted and nothing run in the background. Their conversations go under the suite's own config root
-/// (<see cref="TestConfigIsolation"/>). Their session ships the language packs but no help, so their assistants offer no help tools.
+/// (<see cref="TestSession"/>). Their session ships the language packs but no help, so their assistants offer no help tools.
 /// </summary>
 internal static class TestRuntimes
 {
     /// <summary>
     /// The suite's configuration, made as the session makes it — kept in this process's folders, which are the suite's own config
-    /// root (<see cref="TestConfigIsolation"/>), its faults on record in the suite's crash log there (<see cref="Logging"/>) — the
+    /// root (<see cref="TestSession"/>), its faults on record in the suite's crash log there (<see cref="Logging"/>) — the
     /// first time a test asks, and shared by the feature system, the provider pool and every saved list the suite builds, as the
     /// session's is.
     /// </summary>
@@ -49,7 +49,7 @@ internal static class TestRuntimes
 
     /// <summary>
     /// The suite's logs, made as the app makes them over this process's folders — the suite's own config root
-    /// (<see cref="TestConfigIsolation"/>) — so a fault a test meets is on record in the crash log there. Nothing turns the session's
+    /// (<see cref="TestSession"/>) — so a fault a test meets is on record in the crash log there. Nothing turns the session's
     /// log on.
     /// </summary>
     public static ShellLogging Logging => _logging.Value;
@@ -69,7 +69,7 @@ internal static class TestRuntimes
 
     /// <summary>
     /// The suite's appearance — the shell's themes over the suite's application, on a power source that never runs on battery — made as
-    /// the suite starts (<see cref="TestConfigIsolation"/>), on the UI thread, which owns the resources it merges into. Not when a test
+    /// the suite starts (<see cref="TestSession"/>), on the UI thread, which owns the resources it merges into. Not when a test
     /// first asks: a test on a pool thread making it then would hold the feature system's making while it waited on the UI thread, where
     /// a test running there can be waiting on the feature system in turn.
     /// </summary>
@@ -125,7 +125,7 @@ internal static class TestRuntimes
     private static readonly Lazy<ProviderManager> _providers = new(() => new(Config, activityManager: null, assets: null, residency: null, services: [], LoggerFor<ProviderManager>()));
 
     /// <summary>A saved list holding <paramref name="workspaces"/> — one default workspace when none is given — read through the
-    /// suite's provider pool and written, when saved, under the suite's config root (<see cref="TestConfigIsolation"/>), where
+    /// suite's provider pool and written, when saved, under the suite's config root (<see cref="TestSession"/>), where
     /// each workspace's folders are.</summary>
     public static WorkspaceManager SavedListOf(params Workspace[] workspaces) => SavedListIn(Config, workspaces);
 
@@ -144,7 +144,7 @@ internal static class TestRuntimes
 
     /// <summary>
     /// The suite's feature system, made as the session makes it — over a catalogue of the suite's output, its features activated
-    /// into the suite's config root (<see cref="TestConfigIsolation"/>), and given the help pages the Help page's registration is
+    /// into the suite's config root (<see cref="TestSession"/>), and given the help pages the Help page's registration is
     /// built with — the first time a test asks, and shared by every runtime the suite builds, as the session's is.
     /// </summary>
     public static FeatureManager Features => _features.Value;

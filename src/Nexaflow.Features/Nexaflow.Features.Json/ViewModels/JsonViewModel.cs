@@ -92,7 +92,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     [ObservableProperty] private string         _fileSizeText  = string.Empty;
     [ObservableProperty] private bool           _isLargeFile;
     [ObservableProperty] private bool           _isLoading;
-    [ObservableProperty] private string?        _errorMessage;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsContextReady))] private string?        _errorMessage;
 
     /// <summary>The document's root, or null before it is read or when it could not be.</summary>
     public JsonNodeModel? Root => _document.Root;
@@ -103,6 +103,12 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     /// <summary>Whether the document differs from the file — what shows Save and the status bar's flag.</summary>
     public bool IsModified => _document.IsModified;
 
+    /// <summary>
+    /// Whether the page has read what it tells the assistant: the document is read, or reading it failed. A page shown reads on being shown,
+    /// so until then its context would call an unread document a scalar; the assistant holds a request until this is true.
+    /// </summary>
+    public bool IsContextReady => Root is not null || ErrorMessage is not null;
+
     partial void OnFilePathChanged(string value) => FileName = _vfs.GetDisplayName(value);
 
     /// <summary>The document's own changes, said again as the page's.</summary>
@@ -110,7 +116,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     {
         switch (e.PropertyName)
         {
-            case nameof(JsonFileModel.Root):       OnPropertyChanged(nameof(Root)); break;
+            case nameof(JsonFileModel.Root):       OnPropertyChanged(nameof(Root)); OnPropertyChanged(nameof(IsContextReady)); break;
             case nameof(JsonFileModel.NodeCount):  OnPropertyChanged(nameof(NodeCount)); break;
             case nameof(JsonFileModel.IsModified): OnPropertyChanged(nameof(IsModified)); break;
         }
@@ -1185,6 +1191,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     public string GetContext()
     {
         if (string.IsNullOrEmpty(FilePath)) return "JSON viewer: no file loaded.";
+                if (ErrorMessage is not null) return $"JSON file '{FileName}' could not be read: {ErrorMessage}";
         var rootKind = Root switch
         {
             JsonObjectNodeModel o => $"an object with {o.Children.Count} propert{(o.Children.Count == 1 ? "y" : "ies")}",
@@ -1196,6 +1203,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         var dirty = IsModified ? " (unsaved changes)" : string.Empty;
         return $"JSON file '{FileName}' ({FileSizeText}, {NodeCount} nodes){dirty}. Root is {rootKind}. "
              + $"Showing the {mode} view; selected node: {sel}.\n"
+                          + (JsonContextOutline.Of(Root) is { Length: > 0 } outline ? $"Top level:\n{outline}\n" : string.Empty)
              + "Use query_json_path to read a value at any path, or read_json for the whole (loaded) document.";
     }
 
