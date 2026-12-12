@@ -18,8 +18,7 @@ public class ProjectsAgentTests
     private static void OnUi(Func<OpenedPage, ProjectsConfig, Task> body)
     {
         var config = ProjectFixture.Create();
-        ProjectOperations.SaveProjectAt(Path.Combine(config.ProjectDirectory, "borealis"),
-                                        new ProjectInfo { Name = "Borealis", Description = "Lights the northern yard." });
+        ProjectFixture.Add(config, "borealis", "Borealis", "Lights the northern yard.");
         AgentTest.OnUi(PageSamples.ProjectList(config), page => body(page, config));
     }
 

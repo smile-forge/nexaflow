@@ -26,6 +26,7 @@ using Nexaflow.IO.Usb.Tools;
 
 using Nexaflow.Tests.Features.Console;
 using Nexaflow.Tests.Features.UsbProbe;
+using Nexaflow.Tests.Features.WindowsSearch;
 using Nexaflow.Tests.Fixtures;
 
 using NSubstitute;

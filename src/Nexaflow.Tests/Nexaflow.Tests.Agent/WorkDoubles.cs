@@ -3,8 +3,6 @@ using System.Text;
 using Nexaflow.Features.Projects;
 using Nexaflow.Features.Projects.Model;
 using Nexaflow.Features.Serial.Services;
-using Nexaflow.Features.WindowsSearch;
-using Nexaflow.Features.WindowsSearch.Services;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -56,48 +54,6 @@ internal sealed class FakeSerialEnd : ISerialLink
     public void Dispose() => IsOpen = false;
 }
 
-/// <summary>A search index that holds what a test says it does. The Windows Search index is never asked.</summary>
-internal sealed class FakeSearchIndex : ISearchIndex
-{
-    /// <summary>The files the index knows: every query of it finds these.</summary>
-    public List<string> Holds { get; } = [];
-
-    /// <summary>True for an index whose service is not running.</summary>
-    public bool Down { get; set; }
-
-    public IndexCoverageKind Covers { get; set; } = IndexCoverageKind.Full;
-
-    /// <summary>Where each query asked was asked.</summary>
-    public List<string> Asked { get; } = [];
-
-    public Task<SearchResults> SearchAsync(ParsedQuery parsed, string root, CancellationToken ct, int maxResults = 500)
-    {
-        Asked.Add(root);
-        return Task.FromResult(Answer());
-    }
-
-    public Task<SearchResults> SearchAcrossAsync(ParsedQuery parsed, IReadOnlyList<string> drives, CancellationToken ct, int maxResults = 500)
-    {
-        Asked.Add(string.Join('|', drives));
-        return Task.FromResult(Answer());
-    }
-
-    public IndexCoverageKind Coverage(string path) => Covers;
-
-    public IReadOnlyList<IndexScopeRule> RulesFor(string path) => [new(path, IsIncluded: true, IsDefault: false)];
-
-    public void Dispose() { }
-
-    private SearchResults Answer() => Down
-        ? new([], SearchOrigin.IndexUnavailable)
-        : new([.. Holds.Select(path => new SearchResultEntry
-        {
-            FilePath  = path,
-            FileName  = Path.GetFileName(path),
-            Directory = Path.GetDirectoryName(path) ?? string.Empty,
-        })], SearchOrigin.Index);
-}
-
 /// <summary>A projects folder of the test's own: one project, Atlas, described, with one criterion and two backlog items. The
 /// user's projects are neither read nor written.</summary>
 internal static class ProjectFixture
@@ -115,18 +71,20 @@ internal static class ProjectFixture
             ArchiveDirectory = Path.Combine(root, "archive"),
             ShelfDirectory   = Path.Combine(root, "shelf"),
         };
-        ProjectOperations.SaveProjectAt(Path.Combine(config.ProjectDirectory, Folder), new ProjectInfo
-        {
-            Name               = "Atlas",
-            Description        = "Maps the Contoso estate.",
-            CompletionCriteria = [new() { Text = "Every site is on the map" }],
-            Backlog            =
-            [
-                new() { Title = "Survey the sites", Description = "Walk each one and note its gate." },
-                new() { Title = "Draw the legend", Description = "Colours for each kind of building." },
-            ],
-        });
+        var ops = Add(config, Folder, "Atlas", "Maps the Contoso estate.");
+        ops.SetCompletionCriteria(Folder, [new() { Text = "Every site is on the map" }]);
+        ops.AddToDo(Folder, "Survey the sites", "Walk each one and note its gate.");
+        ops.AddToDo(Folder, "Draw the legend", "Colours for each kind of building.");
         return config;
+    }
+
+    /// <summary>A project in a folder of its own under the projects folder, saved as the app saves one.</summary>
+    public static ProjectOperations Add(ProjectsConfig config, string folder, string name, string description)
+    {
+        Directory.CreateDirectory(Path.Combine(config.ProjectDirectory, folder));
+        var ops = new ProjectOperations(config);
+        ops.ModifyProjectHeader(folder, name, description);
+        return ops;
     }
 
     public static string FolderOf(ProjectsConfig config) => Path.Combine(config.ProjectDirectory, Folder);

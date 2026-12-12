@@ -59,5 +59,9 @@
     <Compile Include="..\Nexaflow.Tests.Features\Console\FakeTerminal.cs" Link="Doubles\FakeTerminal.cs" />
     <Compile Include="..\Nexaflow.Tests.Features\Console\TerminalFiles.cs" Link="Doubles\TerminalFiles.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The stand-in for the Windows Search index, as the Search tab's own tests have it. -->
+    <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\WindowsSearch\FakeSearchIndex.cs" Link="FakeSearchIndex.cs" />
+  </ItemGroup>
 
 </Project>

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Features.WindowsSearch.Services;
+using Nexaflow.Tests.Features.WindowsSearch;
 
 namespace Nexaflow.Tests.Agent;
 
