@@ -50,8 +50,13 @@ public class DraftLocationTests
 
     [TestMethod]
     public void Drafts_AreInTheAppsOwnFolder()
-        => Assert.AreEqual(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Smile", "nexaflow", "drafts"), DraftLocation.Root,
+        => Assert.AreEqual(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Smile", "nexaflow"), LocalDataLocation.For(null),
                            "the app's own, not the temp folder, whose clean-up takes the files of a draft still open");
+
+    [TestMethod]
+    public void ARunSetApart_KeepsItsDraftsInItsOwnRoot()
+        => Assert.AreEqual(Path.Combine(TestAppData.Root, "local", "drafts"), DraftLocation.Root,
+                           "this test host is one such run, so nothing it drafts reaches the user's");
 
     [TestMethod]
     public void ADraftNoTabShows_UntouchedTooLong_IsLetGo_AndEveryOtherIsKept()

@@ -15,8 +15,8 @@ public static class DraftLocation
     /// <summary>The most every draft together is let come to, in bytes, before the least recently used are let go.</summary>
     public const long Most = 8L << 30;
 
-    /// <summary>The folder every draft's own folder is in.</summary>
-    public static string Root { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Smile", "nexaflow", "drafts");
+    /// <summary>The folder every draft's own folder is in: <c>drafts</c> in the app's local data (<see cref="LocalDataLocation"/>).</summary>
+    public static string Root => Path.Combine(LocalDataLocation.Root, "drafts");
 
     /// <summary>A path named <paramref name="fileName"/> in a new folder of its own under <paramref name="root"/>, the folder made.</summary>
     public static string NewFile(string fileName, string? root = null) => Path.Combine(NewFolder(root), fileName);

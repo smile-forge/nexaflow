@@ -10,8 +10,8 @@ namespace Nexaflow.IO.Common;
 /// </summary>
 public static class CacheLocation
 {
-    /// <summary>The folder every kind of kept thing has its folder in.</summary>
-    public static string Root { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Smile", "nexaflow", "cache");
+    /// <summary>The folder every kind of kept thing has its folder in: <c>cache</c> in the app's local data (<see cref="LocalDataLocation"/>).</summary>
+    public static string Root => Path.Combine(LocalDataLocation.Root, "cache");
 
     /// <summary>The folder what is kept under <paramref name="name"/> goes in.</summary>
     public static string Folder(string name) => Path.Combine(Root, name);
