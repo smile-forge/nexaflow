@@ -81,6 +81,11 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         // Read again where it stands, the place keeps what was chosen — the list says if a chosen row has gone — but what it offers, Paste
         // among it, may have changed, so the strip is owed again.
         Model.Navigation.ReadInPlace += () => OnSelectionChanged(Model.Pane.Selection);
+                Model.Navigation.Arrived += OnArrived;
+                Model.Listing.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(FilePaneListing.IsLoadingEntries)) OnPropertyChanged(nameof(IsContextReady));
+                };
 
         // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its viewlets
         // too — that first navigation is announced before any view exists.
@@ -692,6 +697,21 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     }
 
     // ── IPageViewModel ────────────────────────────────────────────────────────
+
+    private bool _arrived;
+
+    /// <summary>The tab has opened its place: from then on whether its rows are all listed is what says the context is whole.</summary>
+    private void OnArrived()
+    {
+        _arrived = true;
+        OnPropertyChanged(nameof(IsContextReady));
+    }
+
+    /// <summary>
+    /// Whether the tab has listed what it tells the assistant of: it has opened a place and read it. Until then its context would say a
+    /// folder holds nothing, and the assistant holds a request until this is true.
+    /// </summary>
+    public bool IsContextReady => _arrived && !Model.Listing.IsLoadingEntries;
 
     public string GetContext() => Model.Assistance.GetContext();
     public IReadOnlyList<IClientTool> GetClientTools() => Model.Assistance.GetClientTools();

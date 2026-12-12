@@ -4,7 +4,7 @@ using Nexaflow.Shell.Services;
 using Nexaflow.Media.Audio;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
-using static Nexaflow.Tests.Core.UiTurns;
+using static Nexaflow.Tests.Runtimes.UiTurns;
 
 namespace Nexaflow.Tests.Core.Unit.Voice;
 

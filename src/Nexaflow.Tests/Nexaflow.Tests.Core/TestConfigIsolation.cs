@@ -23,16 +23,6 @@ public static class TestConfigIsolation
     [AssemblyInitialize]
     public static void Init(TestContext _)
     {
-        Environment.SetEnvironmentVariable(AppDataFolders.IsolatedRootVariable, TestTemp.CreateSubdirectory("config-").FullName);
-        Str.Source = new EnglishTable(EnglishStringTable.Load());
-        UiTurns.Start();
-        TestRuntimes.MakeAppearance();
-        // What this OS answers, bound as the app binds it: a folder listed or an icon drawn reads it.
-        TestRuntimes.Native.Bind();
-    }
-
-    private sealed class EnglishTable(IReadOnlyDictionary<string, string> strings) : ILocalizedStringSource
-    {
-        public string? Find(string key) => strings.GetValueOrDefault(key);
+        TestSession.Start();
     }
 }

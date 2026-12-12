@@ -30,6 +30,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
+        <!-- What the session's suites build it with: its workspace runtimes, the UI thread they run on, the scripted model. -->
+        <ProjectReference Include="..\Nexaflow.Tests.Runtimes\Nexaflow.Tests.Runtimes.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Location.Memory\Nexaflow.IO.Location.Memory.csproj" />
     <!-- The app, whose platform the session is built over here as it is there, and the features it ships, which land beside these
          tests so a guard over every feature (the help pages' page kinds) sees them. -->
@@ -64,6 +66,7 @@
     <Using Include="Nexaflow.Assistant.ShellAi" />
     <Using Include="Nexaflow.Assistant.Voice" />
     <Using Include="Nexaflow.Host" />
+        <Using Include="Nexaflow.Tests.Runtimes" />
   </ItemGroup>
 
   <!-- The same Languages\ folder the app gets, so the localization tests read the packs that actually ship. -->
