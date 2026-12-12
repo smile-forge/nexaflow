@@ -25,6 +25,7 @@
   <ItemGroup>
     <!-- The graph layout's internals (FocusLayout, HybridLayout, Quadtree) are exercised by tests. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Agent" />
   </ItemGroup>
 
   <ItemGroup>

@@ -39,6 +39,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Agent" />
   </ItemGroup>
 
 </Project>

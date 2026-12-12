@@ -99,6 +99,25 @@ internal static class PageSamples
     /// <summary>The disk image page over an image of the <c>disk-formats</c> sample set: it is read, never mounted.</summary>
     public static PageSample VirtualDisk(string file = "floppy.vhd") => OverFile("VirtualDisk", "disk-formats", file);
 
+    /// <summary>The picture editor over a picture of the <c>images</c> sample set, which it reads and leaves alone.</summary>
+    public static PageSample Artist() => new(
+        "Artist",
+        new Dictionary<string, string> { ["path"] = TestSampleData.Files("images").Order(StringComparer.Ordinal).First() });
+
+    /// <summary>The writing page over a Markdown document, written as it is typed.</summary>
+    public static PageSample Writing(string file = "mermaid-journey.md") => OverFile("Writing", "markdown", file);
+
+    /// <summary>The writing page over a rich-text document, written as formatting, whose units are paragraphs.</summary>
+    public static PageSample RichText(string file = "sample.rtf") => OverFile("Writing", "rtf", file);
+
+    /// <summary>The graph page over the graph of a product folder of its own (<see cref="ProductFixture"/>).</summary>
+    public static PageSample GraphViewer() => new(
+        "GraphViewer",
+        new Dictionary<string, string> { ["path"] = ProductFixture.GraphFile(ProductFixture.Create()) });
+
+    /// <summary>The Solver, which opens on no file.</summary>
+    public static PageSample Solver() => new("Solver", new Dictionary<string, string>());
+
     /// <summary>A page opened on one file, named by its <c>path</c>.</summary>
     private static PageSample OverFile(string kind, string set, string file) =>
         new(kind, new Dictionary<string, string> { ["path"] = TestSampleData.Path(set, file) });
@@ -112,8 +131,15 @@ internal static class PageSamples
         return sample with { Params = new Dictionary<string, string>(sample.Params) { ["path"] = copy } };
     }
 
-    /// <summary>One sample for each page kind the suites can open.</summary>
-    public static IReadOnlyList<PageSample> All { get; } = [Json(), Pdf(), Dicom(), Images(), Scratchpad(), FileSystem(),
-                                                          Text(), Code(), Hex(), Html(), Svg(), Tabular(), Notebook(), Email(), Font(), Hdf5(),
-                                                                                                                Audio(), Video(), Model3D(), Executable(), Compressed(), VirtualDisk()];
+    /// <summary>One sample for each page kind the suites can open, and both kinds of document the writing page's tools differ by. Made when
+    /// first asked for: the graph page's is a product folder built for it.</summary>
+    public static IReadOnlyList<PageSample> All => _all ??=
+    [
+        Json(), Pdf(), Dicom(), Images(), Scratchpad(), FileSystem(),
+        Text(), Code(), Hex(), Html(), Svg(), Tabular(), Notebook(), Email(), Font(), Hdf5(),
+        Audio(), Video(), Model3D(), Executable(), Compressed(), VirtualDisk(),
+        Artist(), Writing(), RichText(), GraphViewer(), Solver(),
+    ];
+
+    private static IReadOnlyList<PageSample>? _all;
 }

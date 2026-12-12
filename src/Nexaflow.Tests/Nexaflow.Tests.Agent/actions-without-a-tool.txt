@@ -23,11 +23,7 @@ action:Audio/Audio_BackgroundToggle  unreviewed
 action:Audio/Audio_Chrome_Next  unreviewed
 action:Audio/Audio_Chrome_PlayPause  unreviewed
 action:Audio/Audio_LyricsToggle  unreviewed
-
 action:Audio/Audio_PlaylistToggle  unreviewed
-
-
-
 action:Audio/Audio_TagChangeArt  unreviewed
 action:Audio/Audio_TagRemoveArt  unreviewed
 action:Audio/Audio_TagSave  unreviewed
@@ -49,7 +45,6 @@ action:Compressed/Compressed_PasswordOk  unreviewed
 action:Compressed/Compressed_Recompress  unreviewed
 action:Compressed/Compressed_RecompressOption  unreviewed
 action:Compressed/Compressed_Sign  unreviewed
-
 action:Compressed/Compressed_Verify  unreviewed
 action:Console/Console_AddEnvVar  unreviewed
 action:Console/Console_Configure  unreviewed
@@ -192,8 +187,6 @@ action:Images/Image_EditCropGenerateGo  unreviewed
 action:Images/Image_EditDeleteMarkup  unreviewed
 action:Images/Image_EditDiscardChanged  unreviewed
 action:Images/Image_EditFillBoxes  unreviewed
-action:Images/Image_EditFlipHorizontal  unreviewed
-action:Images/Image_EditFlipVertical  unreviewed
 action:Images/Image_EditKeepChanged  unreviewed
 action:Images/Image_EditLevel  unreviewed
 action:Images/Image_EditMarkupArrow  unreviewed
@@ -203,7 +196,6 @@ action:Images/Image_EditMarkupPen  unreviewed
 action:Images/Image_EditMarkupSelect  unreviewed
 action:Images/Image_EditMarkupText  unreviewed
 action:Images/Image_EditPasteLayer  unreviewed
-action:Images/Image_EditRedo  unreviewed
 action:Images/Image_EditResetAdjust  unreviewed
 action:Images/Image_EditResetCrop  unreviewed
 action:Images/Image_EditResetResize  unreviewed
@@ -211,8 +203,6 @@ action:Images/Image_EditResizeLock  unreviewed
 action:Images/Image_EditResizePercent  unreviewed
 action:Images/Image_EditResizePixels  unreviewed
 action:Images/Image_EditRevert  unreviewed
-action:Images/Image_EditRotateLeft  unreviewed
-action:Images/Image_EditRotateRight  unreviewed
 action:Images/Image_EditSave  unreviewed
 action:Images/Image_EditSaveCopy  unreviewed
 action:Images/Image_EditSaveOptions  unreviewed
@@ -227,7 +217,6 @@ action:Images/Image_EditToolPaint  unreviewed
 action:Images/Image_EditToolResize  unreviewed
 action:Images/Image_EditToolRetouch  unreviewed
 action:Images/Image_EditToolSelect  unreviewed
-action:Images/Image_EditUndo  unreviewed
 action:Images/Image_EditUpscaleFourTimes  unreviewed
 action:Images/Image_EditUpscaleOff  unreviewed
 action:Images/Image_EditUpscaleTwice  unreviewed
@@ -246,7 +235,6 @@ action:Images/Image_FullScreen  unreviewed
 action:Images/Image_KeepSharpest  unreviewed
 action:Images/Image_KenBurns  unreviewed
 action:Images/Image_LayersAddMarkup  unreviewed
-action:Images/Image_LayersAddPixel  unreviewed
 action:Images/Image_LayersAlphaLock  unreviewed
 action:Images/Image_LayersAnchorBottom  unreviewed
 action:Images/Image_LayersAnchorBottomLeft  unreviewed
@@ -327,7 +315,6 @@ action:Images/Image_RegionModeAdd  unreviewed
 action:Images/Image_RegionModeIntersect  unreviewed
 action:Images/Image_RegionModeReplace  unreviewed
 action:Images/Image_RegionModeSubtract  unreviewed
-action:Images/Image_RegionSelectAll  unreviewed
 action:Images/Image_RegionSelectSubject  unreviewed
 action:Images/Image_RegionShrink  unreviewed
 action:Images/Image_RegionSmooth  unreviewed
@@ -400,7 +387,6 @@ action:Logs/Log_LineNumbers  unreviewed
 action:Logs/Log_Pause  unreviewed
 action:Model3D/Model3D_InspectorToggle  unreviewed
 action:Model3D/Model3D_ResetView  unreviewed
-
 action:Network/Net_Discover  unreviewed
 action:Network/Net_PanelTabClose  unreviewed
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
@@ -744,10 +730,8 @@ action:WindowsSearch/ScanFolder  unreviewed
 action:WindowsSearch/SkipVerification  unreviewed
 action:WindowsSearch/StopScan  unreviewed
 action:WindowsSearch/VerifyRemaining  unreviewed
-action:Writing/Writing_Edit  unreviewed
 action:Writing/Writing_Print  unreviewed
 action:Writing/Writing_Reload  unreviewed
-action:Writing/Writing_Save  unreviewed
 action:Writing/Writing_SaveAs  unreviewed
 action:Writing/Writing_Summarize  unreviewed
 action:Writing/Writing_ToggleOutline  unreviewed
@@ -778,7 +762,6 @@ action:Wsl/Wsl_SyncPause  unreviewed
 action:Wsl/Wsl_SyncRemove  unreviewed
 action:Wsl/Wsl_SyncResume  unreviewed
 action:Wsl/Wsl_SyncSave  unreviewed
-
 action:AIChat/AiChat_Conversations  unreviewed
 action:AIChat/AiChat_DateFilter  unreviewed
 action:AIChat/AiChatPage  unreviewed
@@ -1323,11 +1306,7 @@ action:Shell/Workspaces_Clone  unreviewed
 action:Shell/Workspaces_Configure  unreviewed
 action:Shell/Workspaces_Remove  unreviewed
 action:Shell/Workspaces_Swatch  unreviewed
-action:Solver/Solver_CalcInput  unreviewed
 action:Solver/Solver_LatexInput  unreviewed
-action:Solver/Solver_Mode_Calc  unreviewed
-action:Solver/Solver_Mode_Latex  unreviewed
-action:Solver/Solver_Mode_Text  unreviewed
 action:Solver/Solver_Navigator  unreviewed
 action:Solver/Solver_ResultBody  unreviewed
 action:Solver/Solver_Results  unreviewed
@@ -1522,7 +1501,6 @@ action:Writing/Writing_Outline  unreviewed
 action:Writing/Writing_OutlineEmpty  unreviewed
 action:Writing/Writing_SourceBox  unreviewed
 action:Writing/Writing_TranslateTo  unreviewed
-action:Writing/Writing_ViewMode  unreviewed
 action:Writing/WritingView  unreviewed
 action:Wsl/Wsl_Completions  unreviewed
 action:Wsl/Wsl_Distro  unreviewed

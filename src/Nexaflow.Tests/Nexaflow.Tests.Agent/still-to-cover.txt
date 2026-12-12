@@ -3,16 +3,10 @@
 # [AgentCovers("<key>")], and the key comes off this list in the same change. One key per line; # starts a comment.
 
 context:AIChat
-context:Artist
-
-
 context:Console
 context:Conversation
-
-context:GraphViewer
 context:Help
 context:Logs
-
 context:Network
 context:ProcessDetail
 context:Processes
@@ -23,30 +17,20 @@ context:ProjectDetail
 context:Projects
 context:Search
 context:Serial
-context:Solver
 context:SystemEnvVars
 context:SystemInfo
 context:SystemServices
 context:UsbDevice
 context:UsbProbe
-
-
 context:WindowsApps
 context:WindowsRegistry
-context:Writing
 context:WslShell
 
 open:AIChat
-open:Artist
-
-
 open:Console
 open:Conversation
-
-open:GraphViewer
 open:Help
 open:Logs
-
 open:Network
 open:ProcessDetail
 open:Processes
@@ -57,20 +41,16 @@ open:ProjectDetail
 open:Projects
 open:Search
 open:Serial
-open:Solver
 open:SystemEnvVars
 open:SystemInfo
 open:SystemServices
 open:UsbDevice
 open:UsbProbe
-
 open:viewlet:DotnetViewletViewModel
 open:viewlet:GitViewletViewModel
 open:viewlet:ProductViewletViewModel
-
 open:WindowsApps
 open:WindowsRegistry
-open:Writing
 open:WslShell
 
 tool:standing/get_markdown_syntax
@@ -78,7 +58,6 @@ tool:standing/get_markdown_syntaxes
 tool:standing/list_help_topics
 tool:standing/read_help
 tool:standing/search_help
-
 tool:shell/ask_document
 tool:shell/edit_image
 tool:shell/generate_image

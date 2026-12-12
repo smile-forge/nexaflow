@@ -1,0 +1,555 @@
+using System.Text.Json.Nodes;
+
+using Nexaflow.Features.ProductManager.Graph.ViewModels;
+using Nexaflow.Services.Initiatives.Product.Model;
+using Nexaflow.Services.Initiatives.Product.Services;
+
+namespace Nexaflow.Tests.Agent;
+
+/// <summary>
+/// The agent on the Graph page, over the graph of a small product of each test's own (<see cref="ProductFixture"/>): what the model
+/// is told of the graph, the two tools about the view, and the whole product surface the page carries — each read answering from
+/// that product, each write leaving it as asked, and those that change its shape or its source only once the user allows.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+[CoversNode("product-ai-act")]
+public class GraphViewerAgentTests
+{
+    private const string Circle     = "code:src/Shapes.cs#T:Circle";
+    private const string CircleArea = "code:src/Shapes.cs#T:Circle/M:Area";
+    private const string Draw       = "code:src/Shapes.cs#T:Painter/M:Draw";
+
+    private static GraphViewModel ModelOf(OpenedPage page) => (GraphViewModel)page.ViewModel;
+
+    private static string RootOf(OpenedPage page) => ModelOf(page).ProductRoot;
+
+    private static string TreeFile(OpenedPage page) => Path.Combine(RootOf(page), ".product", "tree.json");
+
+    private static string SourceFileOf(OpenedPage page) => Path.Combine(RootOf(page), "src", "Shapes.cs");
+
+    private static ProductNode Node(OpenedPage page, string id) => ProductFixture.Node(RootOf(page), id);
+
+    private static void OnTheGraph(Func<OpenedPage, Task> body) => AgentTest.OnUi(PageSamples.GraphViewer(), body);
+
+    /// <summary>Calls a tool that runs without asking, and gives what the model was answered.</summary>
+    private static async Task<string> AnswerAsync(OpenedPage page, string tool, JsonObject? arguments = null)
+    {
+        var run = await page.CalledAsync(tool, arguments);
+        run.AssertCalledOnce(tool);
+        Assert.AreEqual(0, run.Approver.BatchRequests, $"{tool} runs without asking");
+        return run.AnswerToStep(0);
+    }
+
+    /// <summary>
+    /// Calls a tool the user is asked about: declined first, which must leave <paramref name="written"/> as it was, then allowed.
+    /// </summary>
+    private static async Task<string> AllowedAsync(OpenedPage page, string tool, JsonObject arguments, string written)
+    {
+        var before = File.ReadAllText(written);
+        await page.CalledAsync(tool, (JsonObject)arguments.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.AreEqual(before, File.ReadAllText(written), $"a declined {tool} writes nothing");
+
+        var run = await page.CalledAsync(tool, arguments);
+        run.AssertCalledOnce(tool);
+        Assert.AreEqual(1, run.Approver.BatchRequests, $"{tool} is put to the user first");
+        return run.AnswerToStep(0);
+    }
+
+    // ── The page and its view ─────────────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("context:GraphViewer")]
+    [CoversNode("product-ai-context-graph")]
+    public void TheModelIsToldWhatTheGraphHolds_AndWhereItIsFocused() => OnTheGraph(async page =>
+    {
+        var asked = await page.AskAsync("What is this?", ModelPlays.Answering("A graph."));
+
+        var told = asked.Instructions();
+        StringAssert.Contains(told, page.Context.Trim(), "the request holds what the page says of itself, whole");
+        StringAssert.Contains(told, $"Knowledge graph \"{Path.GetFileName(ModelOf(page).FilePath)}\"");
+        StringAssert.Contains(told, ModelOf(page).Summary);
+        StringAssert.Contains(told, "neighbourhood of \"Demo\"");
+    });
+
+    [TestMethod]
+    [CoversNode("product-ai-context-graph")]
+    public void ThePageBecomesReady_OverAGraphThatCannotBeRead() => UiTurns.OnUi(async () =>
+    {
+        var folder = Path.Combine(TestTemp.CreateSubdirectory("graph-broken-").FullName, ".product");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "graph.bin");
+        File.WriteAllText(path, "not a graph");
+
+        using var page = await OpenedPage.OpenAsync(new PageSample("GraphViewer", new Dictionary<string, string> { ["path"] = path }));
+
+        StringAssert.Contains(page.Context, "failed to load", "and never reads as an empty graph");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/read_graph")]
+    [CoversNode("product-ai-act-read-graph")]
+    public void ReadGraph_GivesTheModelTheNeighbourhoodDrawn() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "read_graph");
+
+        StringAssert.Contains(answer, "\"Demo\" (product:demo)");
+        StringAssert.Contains(answer, $"{ModelOf(page).Nodes.Count} node(s)");
+        StringAssert.Contains(answer, "Shapes (product:shapes)");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/focus_node")]
+    [CoversNode("product-ai-act-focus-node")]
+    public void FocusNode_ReCentresTheViewOnTheNodeNamed_AndSaysWhenNoneMatches() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "focus_node", new JsonObject { ["node"] = Circle });
+
+        StringAssert.Contains(answer, "Circle");
+        Assert.AreEqual(Circle, ModelOf(page).FocusNodeId);
+        StringAssert.Contains(page.Context, "neighbourhood of \"Circle\"");
+
+        var none = await AnswerAsync(page, "focus_node", new JsonObject { ["node"] = "no such thing" });
+
+        StringAssert.Contains(none, "No node matches");
+        Assert.AreEqual(Circle, ModelOf(page).FocusNodeId, "the view stays where it was");
+    });
+
+    // ── Reading the product ───────────────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_survey")]
+    [CoversNode("product-ai-act-product-survey")]
+    public void Survey_CountsTheProduct() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "product_survey");
+
+        StringAssert.Contains(answer, "Product 'Demo': 4 node(s), 2 leaf component(s).");
+        StringAssert.Contains(answer, "faulted 1");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_zoom")]
+    [CoversNode("product-ai-act-product-zoom")]
+    public void Zoom_GivesANodeWithItsLinks() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "product_zoom", new JsonObject { ["node_id"] = "shapes-area" });
+
+        StringAssert.Contains(answer, "How much a shape covers.");
+        StringAssert.Contains(answer, "#0 [code]");
+        StringAssert.Contains(answer, "Circle");
+        StringAssert.Contains(answer, "tests[should]");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_needs_attention")]
+    [CoversNode("product-ai-act-product-needs-attention")]
+    public void NeedsAttention_NamesTheFaultedNodeAndWhy() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "product_needs_attention");
+
+        StringAssert.Contains(answer, "shapes-drawing \"Drawing\" — Draws nothing.");
+        Assert.IsFalse(answer.Contains("shapes-area"), "and no other");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_find")]
+    [CoversNode("product-ai-act-product-find")]
+    public void Find_GivesTheIdsOfTheNodesThatMatch() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "product_find", new JsonObject { ["term"] = "covers" });
+
+        StringAssert.Contains(answer, "shapes-area");
+        Assert.IsFalse(answer.Contains("shapes-drawing"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_query")]
+    [CoversNode("product-ai-act-product-query")]
+    public void Query_FiltersByStatusAndByAConcernNothingBacks() => OnTheGraph(async page =>
+    {
+        var faulted = await AnswerAsync(page, "product_query", new JsonObject { ["status"] = "faulted" });
+
+        StringAssert.Contains(faulted, "shapes-drawing");
+        Assert.IsFalse(faulted.Contains("shapes-area"));
+
+        var unbacked = await AnswerAsync(page, "product_query", new JsonObject { ["concern"] = "tests", ["unbacked"] = true });
+
+        StringAssert.Contains(unbacked, "shapes-area");
+        Assert.IsFalse(unbacked.Contains("shapes-drawing"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_tree")]
+    [CoversNode("product-ai-act-product-tree")]
+    public void Tree_OutlinesAFeatureToTheDepthAsked() => OnTheGraph(async page =>
+    {
+        var whole = await AnswerAsync(page, "product_tree", new JsonObject { ["node_id"] = "demo" });
+
+        StringAssert.Contains(whole, "shapes-area");
+        StringAssert.Contains(whole, "shapes-drawing");
+
+        var near = await AnswerAsync(page, "product_tree", new JsonObject { ["node_id"] = "demo", ["depth"] = 1 });
+
+        StringAssert.Contains(near, "shapes");
+        Assert.IsFalse(near.Contains("shapes-area"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_validate")]
+    [CoversNode("product-ai-act-product-validate")]
+    public void Validate_SaysWhichLinksStillPointAtSomething() => OnTheGraph(async page =>
+    {
+        var clean = await AnswerAsync(page, "product_validate");
+
+        File.Move(SourceFileOf(page), Path.Combine(RootOf(page), "src", "Figures.cs"));
+        var broken = await AnswerAsync(page, "product_validate");
+
+        Assert.IsFalse(clean.Contains("src/Shapes.cs"), "nothing is named while the link holds");
+        StringAssert.Contains(broken, "shapes-area");
+        StringAssert.Contains(broken, "src/Shapes.cs");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_lint")]
+    [CoversNode("product-ai-act-product-lint")]
+    public void Lint_NamesTheNodeThatBreaksAModellingRule() => OnTheGraph(async page =>
+    {
+        var clean = await AnswerAsync(page, "product_lint", new JsonObject { ["under"] = "shapes" });
+
+        var store = new ProductStore(RootOf(page));
+        var nodes = store.Load().Nodes;
+        nodes["shapes-drawing"].Description = new string('x', 700);
+        store.SaveTree(nodes);
+        var broken = await AnswerAsync(page, "product_lint", new JsonObject { ["under"] = "shapes" });
+
+        StringAssert.Contains(clean, "follows the modelling rules");
+        StringAssert.Contains(broken, "shapes-drawing");
+        StringAssert.Contains(broken, "700 characters of description");
+    });
+
+    // ── Writing the product ───────────────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_set_node_status")]
+    [CoversNode("product-ai-act-product-set-node-status")]
+    public void SetNodeStatus_MarksTheNodeAndTheConcernsItOwed() => OnTheGraph(async page =>
+    {
+        await AnswerAsync(page, "product_set_node_status", new JsonObject { ["node_id"] = "shapes-area", ["status"] = "done" });
+
+        Assert.AreEqual(Status.Done, Node(page, "shapes-area").Status);
+        Assert.AreEqual(Status.Done, Node(page, "shapes-area").Concerns!.Single().Status);
+        Assert.AreEqual(Status.Faulted, Node(page, "shapes-drawing").Status, "a sibling is left alone");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_edit_node")]
+    [CoversNode("product-ai-act-product-edit-node")]
+    public void EditNode_WritesTheFieldsGiven_AndClearsAnEmptyOne() => OnTheGraph(async page =>
+    {
+        await AnswerAsync(page, "product_edit_node",
+                          new JsonObject { ["node_id"] = "shapes-drawing", ["description"] = "Draws a shape.", ["note"] = "" });
+
+        Assert.AreEqual("Draws a shape.", Node(page, "shapes-drawing").Description);
+        Assert.IsNull(Node(page, "shapes-drawing").Note);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_add_node_snaplink")]
+    [CoversNode("product-ai-act-product-add-node-snaplink")]
+    public void AddNodeSnaplink_LinksTheNodeToTheCode() => OnTheGraph(async page =>
+    {
+        await AnswerAsync(page, "product_add_node_snaplink", new JsonObject
+        {
+            ["node_id"] = "shapes-drawing", ["type"] = "code", ["target"] = "src/Shapes.cs", ["detail"] = "Painter.Draw",
+        });
+
+        var link = Node(page, "shapes-drawing").Snaplinks!.Single();
+        Assert.AreEqual(("code", "src/Shapes.cs", "Painter", "Draw"), (link.Type, link.Doc, link.Class, link.Method));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_set_concern_status")]
+    [CoversNode("product-ai-act-product-set-concern-status")]
+    public void SetConcernStatus_MarksTheConcernAlone() => OnTheGraph(async page =>
+    {
+        var before = Node(page, "shapes-area").Status;
+
+        await AnswerAsync(page, "product_set_concern_status",
+                          new JsonObject { ["node_id"] = "shapes-area", ["concern"] = "tests", ["status"] = "faulted" });
+
+        Assert.AreEqual(Status.Faulted, Node(page, "shapes-area").Concerns!.Single().Status);
+        Assert.AreEqual(before, Node(page, "shapes-area").Status);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_add_concern_snaplink")]
+    [AgentCovers("tool:GraphViewer/product_remove_concern_snaplink")]
+    [CoversNode("product-ai-act-product-add-concern-snaplink")]
+    [CoversNode("product-ai-act-product-remove-concern-snaplink")]
+    public void AConcernsSnaplink_IsAddedOutright_AndRemovedOnlyOnceAllowed() => OnTheGraph(async page =>
+    {
+        await AnswerAsync(page, "product_add_concern_snaplink", new JsonObject
+        {
+            ["node_id"] = "shapes-area", ["concern"] = "tests", ["type"] = "markdown",
+            ["target"] = "docs/guide.md", ["detail"] = "Guide > Shapes",
+        });
+
+        var link = Node(page, "shapes-area").Concerns!.Single().Snaplinks!.Single();
+        Assert.AreEqual("docs/guide.md", link.Doc);
+        CollectionAssert.AreEqual(new[] { "Guide", "Shapes" }, link.TitlePath!.ToArray());
+
+        await AllowedAsync(page, "product_remove_concern_snaplink",
+                           new JsonObject { ["node_id"] = "shapes-area", ["concern"] = "tests", ["index"] = "0" }, TreeFile(page));
+
+        Assert.IsTrue(Node(page, "shapes-area").Concerns!.Single().Snaplinks is null or { Count: 0 });
+        Assert.AreEqual(1, Node(page, "shapes-area").Snaplinks!.Count, "the node's own link stays");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_set_snaplink")]
+    [CoversNode("product-ai-act-product-set-snaplink")]
+    public void SetSnaplink_RepointsTheLinkInPlace() => OnTheGraph(async page =>
+    {
+        await AnswerAsync(page, "product_set_snaplink",
+                          new JsonObject { ["node_id"] = "shapes-area", ["index"] = "0", ["method"] = "Area" });
+
+        var link = Node(page, "shapes-area").Snaplinks!.Single();
+        Assert.AreEqual(("src/Shapes.cs", "Circle", "Area"), (link.Doc, link.Class, link.Method));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_remove_node_snaplink")]
+    [CoversNode("product-ai-act-product-remove-node-snaplink")]
+    public void RemoveNodeSnaplink_RemovesTheLinkNamed() => OnTheGraph(async page =>
+    {
+        var answer = await AllowedAsync(page, "product_remove_node_snaplink",
+                                        new JsonObject { ["node_id"] = "shapes-area", ["match"] = "Circle" }, TreeFile(page));
+
+        StringAssert.Contains(answer, "Removed #0");
+        Assert.IsTrue(Node(page, "shapes-area").Snaplinks is null or { Count: 0 });
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_add_concern")]
+    [CoversNode("product-ai-act-product-add-concern")]
+    public void AddConcern_AttachesItAsOwed() => OnTheGraph(async page =>
+    {
+        await AllowedAsync(page, "product_add_concern",
+                           new JsonObject { ["node_id"] = "shapes-drawing", ["concern"] = "tests" }, TreeFile(page));
+
+        var concern = Node(page, "shapes-drawing").Concerns!.Single();
+        Assert.AreEqual(("tests", Status.Should), (concern.Tag, concern.Status));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_remove_concern")]
+    [CoversNode("product-ai-act-product-remove-concern")]
+    public void RemoveConcern_TakesItOffTheNode() => OnTheGraph(async page =>
+    {
+        await AllowedAsync(page, "product_remove_concern",
+                           new JsonObject { ["node_id"] = "shapes-area", ["concern"] = "tests" }, TreeFile(page));
+
+        Assert.IsTrue(Node(page, "shapes-area").Concerns is null or { Count: 0 });
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_add_node")]
+    [CoversNode("product-ai-act-product-add-node")]
+    public void AddNode_AddsAChild() => OnTheGraph(async page =>
+    {
+        await AllowedAsync(page, "product_add_node", new JsonObject { ["parent_id"] = "shapes", ["title"] = "Volume" }, TreeFile(page));
+
+        Assert.AreEqual("shapes", Node(page, "volume").Parent);
+        CollectionAssert.Contains(Node(page, "shapes").Children, "volume");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_move_node")]
+    [CoversNode("product-ai-act-product-move-node")]
+    public void MoveNode_GivesItAnotherParent() => OnTheGraph(async page =>
+    {
+        await AllowedAsync(page, "product_move_node",
+                           new JsonObject { ["node_id"] = "shapes-drawing", ["new_parent_id"] = "demo" }, TreeFile(page));
+
+        Assert.AreEqual("demo", Node(page, "shapes-drawing").Parent);
+        CollectionAssert.DoesNotContain(Node(page, "shapes").Children, "shapes-drawing");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_rename_node")]
+    [CoversNode("product-ai-act-product-rename-node")]
+    public void RenameNode_ChangesTheIdWhereverItIsListed() => OnTheGraph(async page =>
+    {
+        await AllowedAsync(page, "product_rename_node",
+                           new JsonObject { ["node_id"] = "shapes-area", ["new_id"] = "shapes-coverage" }, TreeFile(page));
+
+        Assert.IsFalse(ProductFixture.Has(RootOf(page), "shapes-area"));
+        CollectionAssert.Contains(Node(page, "shapes").Children, "shapes-coverage");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_remove_node")]
+    [CoversNode("product-ai-act-product-remove-node")]
+    public void RemoveNode_DeletesIt() => OnTheGraph(async page =>
+    {
+        await AllowedAsync(page, "product_remove_node", new JsonObject { ["node_id"] = "shapes-drawing" }, TreeFile(page));
+
+        Assert.IsFalse(ProductFixture.Has(RootOf(page), "shapes-drawing"));
+        CollectionAssert.DoesNotContain(Node(page, "shapes").Children, "shapes-drawing");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_remap_snaplinks")]
+    [CoversNode("product-ai-act-product-remap")]
+    public void RemapSnaplinks_FollowsAMovedFile() => OnTheGraph(async page =>
+    {
+        var answer = await AllowedAsync(page, "product_remap_snaplinks",
+                                        new JsonObject { ["old_path"] = "src/Shapes.cs", ["new_path"] = "src/Figures.cs" }, TreeFile(page));
+
+        StringAssert.Contains(answer, "Rewrote 1 snaplink(s)");
+        Assert.AreEqual("src/Figures.cs", Node(page, "shapes-area").Snaplinks!.Single().Doc);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_doctor")]
+    [CoversNode("product-ai-act-product-doctor")]
+    public void Doctor_RepairsAChildThatDoesNotExist() => OnTheGraph(async page =>
+    {
+        var store = new ProductStore(RootOf(page));
+        var nodes = store.Load().Nodes;
+        nodes["shapes"].Children.Add("ghost");
+        store.SaveTree(nodes);
+
+        var answer = await AllowedAsync(page, "product_doctor", new JsonObject { ["fix"] = true }, TreeFile(page));
+
+        StringAssert.Contains(answer, "ghost");
+        CollectionAssert.DoesNotContain(Node(page, "shapes").Children, "ghost");
+    });
+
+    // ── The knowledge graph ───────────────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_search")]
+    [CoversNode("product-ai-act-graph-search")]
+    public void GraphSearch_GivesTheIdsTheOtherCallsTake() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_search", new JsonObject { ["term"] = "Circle" });
+
+        StringAssert.Contains(answer, Circle);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_context")]
+    [CoversNode("product-ai-act-graph-context")]
+    public void GraphContext_GivesANodeItsSourceAndItsFeature() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_context", new JsonObject { ["node_id"] = Circle });
+
+        StringAssert.Contains(answer, "class Circle : Shape");
+        StringAssert.Contains(answer, "shapes-area");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_node")]
+    [CoversNode("product-ai-act-graph-node")]
+    public void GraphNode_GivesEveryEdgeOfANode() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_node", new JsonObject { ["node_id"] = Circle });
+
+        StringAssert.Contains(answer, "code:src/Shapes.cs#T:Shape");
+        StringAssert.Contains(answer, CircleArea);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_walk")]
+    [CoversNode("product-ai-act-graph-walk")]
+    public void GraphWalk_GivesWhatIsWithinThoseHops() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_walk", new JsonObject { ["node_id"] = Circle, ["hops"] = 1 });
+
+        StringAssert.Contains(answer, CircleArea);
+        Assert.IsFalse(answer.Contains("T:Forgotten"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_grep")]
+    [CoversNode("product-ai-act-graph-grep")]
+    public void GraphGrep_FindsTheLineAndTheMemberHoldingIt() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_grep", new JsonObject { ["pattern"] = "3\\.14159" });
+
+        StringAssert.Contains(answer, "1 match(es)");
+        StringAssert.Contains(answer, "[member] Area  (src/Shapes.cs)");
+        StringAssert.Contains(answer, "public override double Area() => 3.14159 * Radius * Radius;");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_code")]
+    [CoversNode("product-ai-act-graph-code")]
+    public void GraphCode_GivesTheDeclarationAlone() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_code", new JsonObject { ["node_id"] = CircleArea });
+
+        StringAssert.Contains(answer, "3.14159 * Radius * Radius");
+        Assert.IsFalse(answer.Contains("class Painter"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_stats")]
+    [CoversNode("product-ai-act-graph-stats")]
+    public void GraphStats_CountsTheGraph() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_stats");
+
+        var graph = new ProductStore(RootOf(page)).LoadGraph()!;
+        StringAssert.Contains(answer, graph.Nodes.Count.ToString());
+        StringAssert.Contains(answer, "member");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_orphans")]
+    [CoversNode("product-ai-act-graph")]
+    public void GraphOrphans_NamesTheTypeNothingReaches() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_orphans");
+
+        StringAssert.Contains(answer, "Forgotten");
+        Assert.IsFalse(answer.Contains("T:Circle"), "Painter constructs it");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_paths")]
+    [CoversNode("product-ai-act-graph")]
+    public void GraphPaths_GivesTheRouteBetweenTwoNodes() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_paths", new JsonObject { ["from"] = Draw, ["to"] = Circle });
+
+        StringAssert.Contains(answer, "[member] Draw");
+        StringAssert.Contains(answer, "--instantiates-->  [type] Circle");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_rank")]
+    [CoversNode("product-ai-act-graph")]
+    public void GraphRank_ListsWhatIsMostDependedOn() => OnTheGraph(async page =>
+    {
+        var answer = await AnswerAsync(page, "graph_rank", new JsonObject { ["under"] = "src/", ["type"] = "type" });
+
+        StringAssert.Contains(answer, "Circle");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_edit")]
+    [CoversNode("product-ai-act-graph")]
+    public void GraphEdit_ChangesTheSourceOnlyOnceTheUserAllows() => OnTheGraph(async page =>
+    {
+        await AllowedAsync(page, "graph_edit", new JsonObject
+        {
+            ["node_id"] = "code:src/Shapes.cs#T:Forgotten", ["op"] = "rename", ["to"] = "Remembered",
+        }, SourceFileOf(page));
+
+        StringAssert.Contains(File.ReadAllText(SourceFileOf(page)), "public class Remembered");
+        Assert.IsFalse(File.ReadAllText(SourceFileOf(page)).Contains("Forgotten"));
+    });
+}

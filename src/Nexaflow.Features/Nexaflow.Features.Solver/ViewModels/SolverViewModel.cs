@@ -491,6 +491,9 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
     /// <summary>The definition as the solvers see it.</summary>
     public SolverInput CurrentInput => new(Mode, DefinitionText, AngleUnit, _config.GetDecimalPlaces());
 
+    /// <summary>The newest refresh of the chips, pause and all.</summary>
+    private Task _chipRefresh = Task.CompletedTask;
+
     /// <summary>
     /// Re-asks the solvers what they can offer, after a short pause and off the UI thread.
     /// <para>
@@ -509,11 +512,11 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
         var input = CurrentInput;
         if (input.Text.Length > MaxDefinitionLength)
         {
-            _ = ApplyChipsAsync([], ct);
+            _chipRefresh = ApplyChipsAsync([], ct);
             return;
         }
 
-        _ = Task.Run(async () =>
+        _chipRefresh = Task.Run(async () =>
         {
             try
             {
@@ -652,7 +655,11 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
             "Read the Solver page: the current definition, the chips on offer, and every result so far.",
             [],
             ToolSafety.SafeOperation,
-            (_, _) => Task.FromResult(ToolResult.Ok("Read the Solver page.", DescribeState())),
+            async (_, _) =>
+            {
+                await ChipsSettledAsync();
+                return ToolResult.Ok("Read the Solver page.", DescribeState());
+            },
             parallelizable: true),
 
         new DelegateClientTool(
@@ -724,10 +731,25 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
         return ToolResult.Ok($"Set the definition ({mode}).", $"The definition area now holds:\n{definition}");
     }
 
+    /// <summary>Waits until the chips on offer are those of the definition as it now stands: a change offers them after a pause.</summary>
+    private async Task ChipsSettledAsync()
+    {
+        Task refresh;
+        do
+        {
+            refresh = _chipRefresh;
+            try { await refresh; }
+            catch (OperationCanceledException) { } // superseded: the newer one is waited for
+        }
+        while (refresh != _chipRefresh);
+    }
+
     private async Task<ToolResult> RunChipToolAsync(System.Text.Json.Nodes.JsonObject args, CancellationToken ct)
     {
         var label = ToolArgs.Str(args, "chip", "label", "name");
         if (string.IsNullOrWhiteSpace(label)) return ToolResult.Error("No chip was named.");
+
+        await ChipsSettledAsync();
 
         var match = Chips.FirstOrDefault(c => string.Equals(c.Label, label, StringComparison.OrdinalIgnoreCase))
                  ?? Chips.FirstOrDefault(c => c.Chip.Id.Equals(label, StringComparison.OrdinalIgnoreCase));

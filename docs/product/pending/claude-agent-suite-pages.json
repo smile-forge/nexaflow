@@ -1766,10 +1766,1452 @@
           }
         ]
       }
+    },
+    "solver-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Solver/SolverViewModelTests.cs",
+            "class": "SolverViewModelTests",
+            "method": "TheContextReportsWhatIsActuallyOnThePage"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "TheModelIsToldTheDefinition_WhatIsOfferedForIt_AndTheAnswersSoFar"
+          }
+        ]
+      }
+    },
+    "solver-ai-act-read-state": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Solver/SolverViewModelTests.cs",
+            "class": "SolverViewModelTests",
+            "method": "ReadStateReportsTheDefinitionAndTheResults"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "ReadState_GivesTheModelWhatIsOfferedForTheDefinitionAsItNowStands"
+          }
+        ]
+      }
+    },
+    "solver-ai-act-set-definition": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Solver/SolverViewModelTests.cs",
+            "class": "SolverViewModelTests",
+            "method": "SetDefinitionReplacesTheDefinitionAndCanSwitchTab"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SetDefinition_ReplacesWhatIsOnThePage_OnlyOnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SettingASumAndRunningItsChip_LeavesThePageAsTypingItAndPressingTheChipDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SettingADefinitionInAMode_ShowsTheEditorThatModesTabDoes"
+          }
+        ]
+      }
+    },
+    "solver-ai-act-run-chip": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Solver/SolverViewModelTests.cs",
+            "class": "SolverViewModelTests",
+            "method": "RunChipNamesWhatIsAvailableWhenAskedForSomethingThatIsNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "RunChip_WorksTheDefinitionAndAppendsTheAnswer_AndNamesWhatIsOfferedWhereTheChipIsNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SettingASumAndRunningItsChip_LeavesThePageAsTypingItAndPressingTheChipDoes"
+          }
+        ]
+      }
+    },
+    "writing-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownAiTests.cs",
+            "class": "MarkdownAiTests",
+            "method": "Context_ReportsModeSizeAndOutline"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingToolsTests.cs",
+            "class": "WritingToolsTests",
+            "method": "WhatIsOnScreen_IsToldInTheContext_AndCopied"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "TheModelIsToldTheDocument_ItsShape_AndWhatIsOnScreen"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ThePageBecomesReady_OverADocumentThatCannotBeRead"
+          }
+        ]
+      }
+    },
+    "markdown-ai-act-read-document": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownAiTests.cs",
+            "class": "MarkdownAiTests",
+            "method": "AiTools_ReadReplaceModeSetSave_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ReadDocument_GivesTheModelTheWholeSource"
+          }
+        ]
+      }
+    },
+    "writing-ai-read-units": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingToolsTests.cs",
+            "class": "WritingToolsTests",
+            "method": "AnRtfDocument_IsReadAsTheWordsItDraws_AParagraphAtATime"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ReadLines_GivesTheModelThoseLines_NumberedAsTheFiles"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ReadParagraphs_GivesTheModelTheWordsARichDocumentDraws"
+          }
+        ]
+      }
+    },
+    "writing-ai-find-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingToolsTests.cs",
+            "class": "WritingToolsTests",
+            "method": "FindText_NamesTheParagraphsItFoundIn_AndShowsTheMatchesOnThePage"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "FindText_TellsTheModelTheLines_AndShowsTheReaderTheSameSearch"
+          }
+        ]
+      }
+    },
+    "writing-ai-copy-visible-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingToolsTests.cs",
+            "class": "WritingToolsTests",
+            "method": "WhatIsOnScreen_IsToldInTheContext_AndCopied"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "CopyVisibleText_PutsTheWordsOnScreenOnTheClipboard"
+          }
+        ]
+      }
+    },
+    "writing-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownAiTests.cs",
+            "class": "MarkdownAiTests",
+            "method": "AiTools_ReadReplaceModeSetSave_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingToolsTests.cs",
+            "class": "WritingToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Editing/LineUnitsTests.cs",
+            "class": "LineUnitsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SearchPage_GivesTheModelTheMatches_AndLeavesWhatTheReaderSeesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ShowSearchResults_TellsTheModelADocumentCannotBeNarrowed"
+          }
+        ]
+      }
+    },
+    "writing-ai-edit-units": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingToolsTests.cs",
+            "class": "WritingToolsTests",
+            "method": "EditParagraphs_StartsEditing_WritesThroughTheDocument_AndCanBeTakenBack"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Rtf/RtfParagraphUnitsTests.cs",
+            "class": "RtfParagraphUnitsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "EditLines_WritesInTheDocumentOnThePage_OnceTheUserAllows_AndLeavesTheFileAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "EditParagraphs_WritesTheWordsInARichDocument"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SwitchingEditingAndSaving_LeaveThePageAndFileAsTheToolbarDoes"
+          }
+        ]
+      }
+    },
+    "writing-ai-replace-in-range": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/WritingToolsTests.cs",
+            "class": "WritingToolsTests",
+            "method": "Replacing_FindsTheWordsAsRead_InTheRangeAsked"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ReplaceInRange_ReplacesOnThoseLinesOnly_KeepingTheSpacesAsWritten"
+          }
+        ]
+      }
+    },
+    "markdown-ai-act-replace-all": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownAiTests.cs",
+            "class": "MarkdownAiTests",
+            "method": "AiTools_ReadReplaceModeSetSave_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ReplaceAll_ReplacesThroughTheWholeDocument_AndSaysHowMany"
+          }
+        ]
+      }
+    },
+    "markdown-ai-act-set-document": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownAiTests.cs",
+            "class": "MarkdownAiTests",
+            "method": "AiTools_ReadReplaceModeSetSave_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SetDocument_ReplacesTheWholeSource_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "markdown-ai-act-save-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownAiTests.cs",
+            "class": "MarkdownAiTests",
+            "method": "AiTools_ReadReplaceModeSetSave_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SaveFile_WritesTheFileOnceTheUserAllows_AndSaysWhenItCouldNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SwitchingEditingAndSaving_LeaveThePageAndFileAsTheToolbarDoes"
+          }
+        ]
+      }
+    },
+    "markdown-ai-act-set-view-mode": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownAiTests.cs",
+            "class": "MarkdownAiTests",
+            "method": "AiTools_ReadReplaceModeSetSave_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SetViewMode_SwitchesWhatThePageShows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SwitchingEditingAndSaving_LeaveThePageAndFileAsTheToolbarDoes"
+          }
+        ]
+      }
+    },
+    "product-ai-context-graph": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphViewerAiTests.cs",
+            "class": "GraphViewerAiTests",
+            "method": "AiSurface_ToolsContextAndScope"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "TheModelIsToldWhatTheGraphHolds_AndWhereItIsFocused"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "ThePageBecomesReady_OverAGraphThatCannotBeRead"
+          }
+        ]
+      }
+    },
+    "product-ai-act-read-graph": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphViewerAiTests.cs",
+            "class": "GraphViewerAiTests",
+            "method": "ReadGraph_ReportsFocusSummaryAndNeighbours"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "ReadGraph_GivesTheModelTheNeighbourhoodDrawn"
+          }
+        ]
+      }
+    },
+    "product-ai-act-focus-node": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphViewerAiTests.cs",
+            "class": "GraphViewerAiTests",
+            "method": "FocusNode_ReCentresOnMatchedNode"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "FocusNode_ReCentresTheViewOnTheNodeNamed_AndSaysWhenNoneMatches"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-survey": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Survey_CountsTheProduct"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-zoom": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Zoom_GivesANodeWithItsLinks"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-needs-attention": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "NeedsAttention_NamesTheFaultedNodeAndWhy"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-find": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Find_TurnsAFeatureNameIntoNodeIds"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Find_ATermThatMatchesNothingIsAnAnswer_NotAnError"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Find_GivesTheIdsOfTheNodesThatMatch"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-query": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Query_FindsTheLeavesThatStillOweATest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Query_UnbackedWithoutAConcernIsRefusedRatherThanGuessed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Query_FiltersByStatusAndByAConcernNothingBacks"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-tree": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Tree_PrintsTheWholeSubtree"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Tree_OfANodeThatIsNotThereSaysSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Tree_OutlinesAFeatureToTheDepthAsked"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-validate": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Validate_CatchesASnaplinkTheModelJustBroke"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Validate_ReportsTheSnaplinkVerdictAndHowMuchWasScanned"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Validate_SaysWhichLinksStillPointAtSomething"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-lint": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Lint_IsAdvisory_AndSaysSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Lint_NamesTheNodeThatBreaksAModellingRule"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-set-node-status": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "SetNodeStatus_MarksTheNodeAndTheConcernsItOwed"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-edit-node": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "EditNode_WritesTheFieldsGiven_AndClearsAnEmptyOne"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-add-node-snaplink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "AddNodeSnaplink_LinksTheNodeToTheCode"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-set-concern-status": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "SetConcernStatus_MarksTheConcernAlone"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-add-concern-snaplink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "AConcernsSnaplink_IsAddedOutright_AndRemovedOnlyOnceAllowed"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-remove-concern-snaplink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "AConcernsSnaplink_IsAddedOutright_AndRemovedOnlyOnceAllowed"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-set-snaplink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "SetSnaplink_RepointsTheLinkInPlace"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-remove-node-snaplink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "RemoveNodeSnaplink_RemovesTheLinkNamed"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-add-concern": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "AddConcern_AttachesItAsOwed"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-remove-concern": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "RemoveConcern_TakesItOffTheNode"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-add-node": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "AddNode_GrowsTheTreeAndAttachesTheDefaultConcerns"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "AddNode_RefusesAnIdThatIsAlreadyTaken"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "AddNode_AddsAChild"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-move-node": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "MoveNode_Reparents"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "MoveNode_RefusesACycle"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "MoveNode_GivesItAnotherParent"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-rename-node": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "RenameNode_RetargetsTheTree_AndWarnsAboutTestSource"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "RenameNode_ChangesTheIdWhereverItIsListed"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-remove-node": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "RemoveNode_RefusesAParentUnlessRecursiveIsAskedFor"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "RemoveNode_DeletesIt"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-remap": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Initiatives/Product/SnaplinkRemapperTests.cs",
+            "class": "SnaplinkRemapperTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "RemapSnaplinks_FollowsAMovedFile"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-doctor": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolParityTests.cs",
+            "class": "ProductToolParityTests",
+            "method": "Doctor_ReportsWithoutChangingAnythingUntilAskedToFix"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "Doctor_RepairsAChildThatDoesNotExist"
+          }
+        ]
+      }
+    },
+    "product-ai-act-graph-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Search_FindsANodeAndGivesItsId"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Search_CanBeNarrowedToOneKindOfNode"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Search_AMissMatchesNothing_AndSaysSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "GraphSearch_GivesTheIdsTheOtherCallsTake"
+          }
+        ]
+      }
+    },
+    "product-ai-act-graph-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Context_AnswersWhatItIs_ItsSource_AndWhatOwnsIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Context_OfAnUnknownNodePointsBackAtSearch"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Context_NamesTheFilesTheFeatureOwns_AndHowToSearchThem"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "GraphContext_GivesANodeItsSourceAndItsFeature"
+          }
+        ]
+      }
+    },
+    "product-ai-act-graph-node": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Node_ShowsEdgesInBothDirections"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "GraphNode_GivesEveryEdgeOfANode"
+          }
+        ]
+      }
+    },
+    "product-ai-act-graph-walk": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Walk_GroupsTheNeighbourhoodByDistance"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "GraphWalk_GivesWhatIsWithinThoseHops"
+          }
+        ]
+      }
+    },
+    "product-ai-act-graph-grep": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Grep_ScopedToANeighbourhood_FindsSourceNearTheStartingPoint"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Grep_AMalformedRegexIsAnAnswer_NotACrash"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Grep_ByOwnership_ReachesTheSiblingMember"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Grep_ByOwnership_StaysInsideTheFeature"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Grep_ReadsPastTheOldFourHundredLineCap"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "GraphGrep_FindsTheLineAndTheMemberHoldingIt"
+          }
+        ]
+      }
+    },
+    "product-ai-act-graph-code": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Code_ReturnsTheBlock_NotTheWholeFile"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Code_OfANodeWithNoSourceSaysSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "GraphCode_GivesTheDeclarationAlone"
+          }
+        ]
+      }
+    },
+    "product-ai-act-graph-stats": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/GraphToolTests.cs",
+            "class": "GraphToolTests",
+            "method": "Stats_ReportsTheShapeOfTheGraph"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "GraphStats_CountsTheGraph"
+          }
+        ]
+      }
+    },
+    "images-edit-ai": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheModelIsToldThePictureBeingEdited"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "ThePageBecomesReady_WithNoPicture_AndWithOneThatCannotBeRead"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-describe": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests",
+            "method": "DescribePicture_GivesAPhotosWholeState_InTheToolsCoordinates"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "DescribePicture_GivesTheModelThePicturesState"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-capture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests",
+            "method": "CaptureImage_ShowsAPartOfThePhoto_InItsOwnPixels"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "CaptureImage_HandsAModelThatSeesThePicture_AndIsNotOfferedToOneThatDoesNot"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-edit-picture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests",
+            "method": "EditPicture_AppliesEverythingAskedAsOneStep_AndAnswersWithTheEdits"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "EditPicture_ChangesTheEditsOnThePage_AndLeavesTheFileAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TurningFlippingAndUndoing_LeaveThePictureAsTheEditorsButtonsDo"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-history": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests",
+            "method": "History_StepsBackAndForth_SayingWhatIsLeft"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "History_TakesBackAndPutsBackSteps"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TurningFlippingAndUndoing_LeaveThePictureAsTheEditorsButtonsDo"
+          }
+        ]
+      }
+    },
+    "images-ai-act-select-in-picture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageCutOutTests.cs",
+            "class": "ImageCutOutTests",
+            "method": "TheAssistant_PicksOutWhatItNames_InTheEditorsCutOut"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "SelectInPicture_SetsTheSelectionOnThePage"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "SelectingAll_SelectsWhatTheSelectToolsButtonDoes"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-edit-layers": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests",
+            "method": "EditLayers_AppliesItsOperationsInOrder_AsOneStep_AndAnswersWithTheLayers"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "EditLayers_AppliesTheOperationsToTheLayersOnThePage"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "AddingALayer_LeavesTheLayersAsTheLayersPanelButtonDoes"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-generate-layer": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageStartTests.cs",
+            "class": "ImageStartTests",
+            "method": "TheAssistant_DrawsALayer_AboveTheOneItNames_ArrivingFittedToTheCanvas"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "GenerateLayer_SaysTheWorkspaceDrawsNoPictures_AndAddsNone"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-fill-selection": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageAiEditsTests.cs",
+            "class": "ImageAiEditsTests",
+            "method": "TheAssistant_FillsTheSelection_AsAJobOfTheWorkspaces"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheGenerativeEdits_AreOfferedOnlyWithAnEditingModel_AndBeginNothingWithoutOne"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-expand-canvas": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageAiEditsTests.cs",
+            "class": "ImageAiEditsTests",
+            "method": "TheAssistant_ExpandsTheCanvas_AsAJobOfTheWorkspaces"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheGenerativeEdits_AreOfferedOnlyWithAnEditingModel_AndBeginNothingWithoutOne"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-change-picture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageAiEditsTests.cs",
+            "class": "ImageAiEditsTests",
+            "method": "WithNoModelThatEdits_NoEditIsOffered_AndTheAssistantIsToldWhy"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheGenerativeEdits_AreOfferedOnlyWithAnEditingModel_AndBeginNothingWithoutOne"
+          }
+        ]
+      }
+    },
+    "images-ai-act-erase-in-picture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageEraseTests.cs",
+            "class": "ImageEraseTests",
+            "method": "TheAssistant_ErasesWhatItNames_AsAStepOfTheEdits_FilledByAiWhereItIsHere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageEraseTests.cs",
+            "class": "ImageEraseTests",
+            "method": "TheAssistant_ErasesNothing_WhereNothingIsWhatItNames"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageEraseTests.cs",
+            "class": "ImageEraseTests",
+            "method": "TheAssistant_ErasesABox_ContentAware_WherePictureErasingIsNotHere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "ErasingAndCuttingOut_SayPictureSelectionCannotRunHere_AndChangeNothing"
+          }
+        ]
+      }
+    },
+    "images-ai-act-cut-out": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageCutOutTests.cs",
+            "class": "ImageCutOutTests",
+            "method": "TheAssistant_CutsOutWhatABoxHolds"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageCutOutTests.cs",
+            "class": "ImageCutOutTests",
+            "method": "TheAssistant_CutsOutWhatItNames_IntoADraftOpenedInATabOfItsOwn_WritingNothingBesideThePicture"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "ErasingAndCuttingOut_SayPictureSelectionCannotRunHere_AndChangeNothing"
+          }
+        ]
+      }
+    },
+    "images-ai-act-restore-picture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageEraseTests.cs",
+            "class": "ImageEraseTests",
+            "method": "TheAssistant_RestoresThePictureOnScreen_AsOneOfItsEdits"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "RestorePicture_SaysThePictureToolsCannotRunHere_AndChangesNothing"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-describe-scene-depth": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageSceneDepthTests.cs",
+            "class": "ImageSceneDepthTests",
+            "method": "TheDepthSummary_TellsNearMiddleAndFar_WithBoxes_NeverTheDepth"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheDepthTools_SaySceneDepthCannotRunHere_AndChangeNothing"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-blur-background": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageSceneDepthTests.cs",
+            "class": "ImageSceneDepthTests",
+            "method": "TheAssistant_BlursBehindAThingItNames_AndHazes_EachOneStep"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheDepthTools_SaySceneDepthCannotRunHere_AndChangeNothing"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-add-haze": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageSceneDepthTests.cs",
+            "class": "ImageSceneDepthTests",
+            "method": "TheAssistant_ToldWhereToGetSceneDepth_WhereItIsNotHere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheDepthTools_SaySceneDepthCannotRunHere_AndChangeNothing"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 84,
+  "changed_sets": 151,
   "touched_nodes": [
     "audio-ai-act-control-playback",
     "audio-ai-act-listen",
@@ -1813,6 +3255,28 @@
     "hex-ai-act-select-range",
     "hex-ai-act-set-encoding",
     "hex-ai-context",
+    "images-ai-act-cut-out",
+    "images-ai-act-erase-in-picture",
+    "images-ai-act-restore-picture",
+    "images-ai-act-select-in-picture",
+    "images-edit-ai",
+    "images-edit-ai-add-haze",
+    "images-edit-ai-blur-background",
+    "images-edit-ai-capture",
+    "images-edit-ai-change-picture",
+    "images-edit-ai-describe",
+    "images-edit-ai-describe-scene-depth",
+    "images-edit-ai-edit-layers",
+    "images-edit-ai-edit-picture",
+    "images-edit-ai-expand-canvas",
+    "images-edit-ai-fill-selection",
+    "images-edit-ai-generate-layer",
+    "images-edit-ai-history",
+    "markdown-ai-act-read-document",
+    "markdown-ai-act-replace-all",
+    "markdown-ai-act-save-file",
+    "markdown-ai-act-set-document",
+    "markdown-ai-act-set-view-mode",
     "model3d-ai-act-capture-viewport-image",
     "model3d-ai-act-get-model-info",
     "model3d-ai-act-orbit-model",
@@ -1826,6 +3290,44 @@
     "notebook-ai-act-read-cell",
     "notebook-ai-act-read-notebook",
     "notebook-ai-context",
+    "product-ai-act-focus-node",
+    "product-ai-act-graph-code",
+    "product-ai-act-graph-context",
+    "product-ai-act-graph-grep",
+    "product-ai-act-graph-node",
+    "product-ai-act-graph-search",
+    "product-ai-act-graph-stats",
+    "product-ai-act-graph-walk",
+    "product-ai-act-product-add-concern",
+    "product-ai-act-product-add-concern-snaplink",
+    "product-ai-act-product-add-node",
+    "product-ai-act-product-add-node-snaplink",
+    "product-ai-act-product-doctor",
+    "product-ai-act-product-edit-node",
+    "product-ai-act-product-find",
+    "product-ai-act-product-lint",
+    "product-ai-act-product-move-node",
+    "product-ai-act-product-needs-attention",
+    "product-ai-act-product-query",
+    "product-ai-act-product-remap",
+    "product-ai-act-product-remove-concern",
+    "product-ai-act-product-remove-concern-snaplink",
+    "product-ai-act-product-remove-node",
+    "product-ai-act-product-remove-node-snaplink",
+    "product-ai-act-product-rename-node",
+    "product-ai-act-product-set-concern-status",
+    "product-ai-act-product-set-node-status",
+    "product-ai-act-product-set-snaplink",
+    "product-ai-act-product-survey",
+    "product-ai-act-product-tree",
+    "product-ai-act-product-validate",
+    "product-ai-act-product-zoom",
+    "product-ai-act-read-graph",
+    "product-ai-context-graph",
+    "solver-ai-act-read-state",
+    "solver-ai-act-run-chip",
+    "solver-ai-act-set-definition",
+    "solver-ai-context",
     "svg-ai-act-get-svg-info",
     "svg-ai-act-render-svg-image",
     "svg-ai-context",
@@ -1854,6 +3356,13 @@
     "virtual-disk-viewer-ai-context",
     "web-viewer-ai-act-capture-web-page",
     "web-viewer-ai-act-scroll-web-page",
-    "web-viewer-ai-context"
+    "web-viewer-ai-context",
+    "writing-ai-act",
+    "writing-ai-context",
+    "writing-ai-copy-visible-text",
+    "writing-ai-edit-units",
+    "writing-ai-find-text",
+    "writing-ai-read-units",
+    "writing-ai-replace-in-range"
   ]
 }
