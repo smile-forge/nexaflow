@@ -20,6 +20,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Host" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Core" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Runtimes" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Agent" />
   </ItemGroup>
 
 </Project>

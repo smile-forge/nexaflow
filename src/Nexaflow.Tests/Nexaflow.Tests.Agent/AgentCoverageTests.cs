@@ -1,6 +1,6 @@
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Core.AgentPages;
+namespace Nexaflow.Tests.Agent;
 
 /// <summary>
 /// The agent tests, held to what the code offers a model: every page's context and every tool a page, viewlet or the features

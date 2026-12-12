@@ -8,7 +8,7 @@ using Nexaflow.Features.Json.ViewModels;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Core.AgentPages;
+namespace Nexaflow.Tests.Agent;
 
 /// <summary>
 /// The agent on the JSON page: the page opened as the app opens it, on <c>json/object.json</c> of the shared samples, and the
@@ -59,6 +59,7 @@ public class JsonAgentTests
         StringAssert.Contains(told, page.Context.Trim(), "the request holds what the page says of itself, whole");
         StringAssert.Contains(told, "object.json");
         StringAssert.Contains(told, $"an object with {properties} properties", "the root is described as the file has it, not as a default");
+        foreach (var key in file.RootElement.EnumerateObject().Select(property => property.Name)) StringAssert.Contains(told, $"\"{key}\"", "every top-level key of the file is in front of the model, not only how many there are");
         StringAssert.Contains(told, "tree view");
         StringAssert.Contains(told, "selected node: none");
         Assert.IsFalse(page.Context.Contains("unsaved"), "a page nobody changed does not say it was");

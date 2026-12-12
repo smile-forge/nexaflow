@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using Nexaflow.Assistant;
 using Nexaflow.Providers.Common;
 
-namespace Nexaflow.Tests.Core.AgentPages;
+namespace Nexaflow.Tests.Runtimes;
 
 /// <summary>A call a scripted model makes: the tool, and the arguments it writes for it.</summary>
 internal sealed record ScriptedToolCall(string Tool, JsonObject? Arguments = null);

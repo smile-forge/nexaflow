@@ -14,7 +14,7 @@ using Nexaflow.Shell.Themes;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using Page = Nexaflow.Features.Common.Page;
 
-namespace Nexaflow.Tests.Core.AgentPages;
+namespace Nexaflow.Tests.Agent;
 
 /// <summary>
 /// A page as the app opens it: made through the feature manager from its registration, drawn by the view the catalog marks as drawing
@@ -67,13 +67,14 @@ internal sealed class OpenedPage : IDisposable
         var opened = new OpenedPage(runtime, page, views, window, view);
         opened.Settle();
 
-        // The read is real file IO, off the UI thread: waited for by the clock, with the dispatcher turned between looks.
-        for (var waited = 0; waited < 100 && !sample.IsRead(opened.ViewModel); waited++)
+        // The read is real file IO, off the UI thread: waited for by the clock, with the dispatcher turned between looks, until the page
+        // says it has read what it tells the model of itself — as the assistant waits for it before it sends a request.
+        for (var waited = 0; waited < 100 && !opened.ViewModel.IsContextReady; waited++)
         {
             await Task.Delay(50);
             opened.Settle();
         }
-        Assert.IsTrue(sample.IsRead(opened.ViewModel), $"The page '{sample.PageKind}' had not read what it shows five seconds after it was shown.");
+        Assert.IsTrue(opened.ViewModel.IsContextReady, $"The page '{sample.PageKind}' did not say it had read what it shows five seconds after it was shown.");
         return opened;
     }
 

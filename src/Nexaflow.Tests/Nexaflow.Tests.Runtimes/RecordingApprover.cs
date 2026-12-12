@@ -1,7 +1,7 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 
-namespace Nexaflow.Tests.Core.AgentPages;
+namespace Nexaflow.Tests.Runtimes;
 
 /// <summary>
 /// The person a request is made for: approves or declines what the agent asks, and keeps what it was shown — the tool batches put to

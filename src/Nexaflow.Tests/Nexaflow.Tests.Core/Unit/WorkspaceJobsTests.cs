@@ -3,7 +3,7 @@ using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Tests.Fixtures;
-using static Nexaflow.Tests.Core.UiTurns;
+using static Nexaflow.Tests.Runtimes.UiTurns;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
 
 namespace Nexaflow.Tests.Core.Unit;

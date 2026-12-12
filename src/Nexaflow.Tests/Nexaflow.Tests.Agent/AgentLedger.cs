@@ -2,7 +2,7 @@ using System.Reflection;
 
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Core.AgentPages;
+namespace Nexaflow.Tests.Agent;
 
 /// <summary>
 /// What an agent test covers: one key of the kind <c>kind:name</c> — <c>tool:Json/read_json</c>, <c>context:Json</c>,
@@ -23,8 +23,8 @@ internal sealed class AgentCoversAttribute(string key) : Attribute
 /// </summary>
 internal static class AgentLedger
 {
-    /// <summary>The folder of the agent tests, where the ledger files are.</summary>
-    public static string Folder => Path.Combine(TestSampleData.RepoRoot, "src", "Nexaflow.Tests", "Nexaflow.Tests.Core", "AgentPages");
+    /// <summary>The agent suite's project folder, where the ledger files are.</summary>
+    public static string Folder => Path.Combine(TestSampleData.RepoRoot, "src", "Nexaflow.Tests", "Nexaflow.Tests.Agent");
 
     /// <summary>The pages, contexts and tools no agent test covers yet: one key a line.</summary>
     public static string StillToCoverFile => Path.Combine(Folder, "still-to-cover.txt");

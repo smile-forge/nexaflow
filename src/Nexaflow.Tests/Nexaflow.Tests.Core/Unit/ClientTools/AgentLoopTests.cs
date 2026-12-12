@@ -14,9 +14,9 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Shell;
-using Nexaflow.Tests.Core.AgentPages;
-using static Nexaflow.Tests.Core.AgentPages.AgentServices;
-using static Nexaflow.Tests.Core.AgentPages.ScriptedLlmProvider;
+using Nexaflow.Tests.Runtimes;
+using static Nexaflow.Tests.Runtimes.AgentServices;
+using static Nexaflow.Tests.Runtimes.ScriptedLlmProvider;
 
 namespace Nexaflow.Tests.Core.Unit.ClientTools;
 

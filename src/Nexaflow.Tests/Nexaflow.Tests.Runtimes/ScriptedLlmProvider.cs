@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 using Nexaflow.Providers.Common;
 
-namespace Nexaflow.Tests.Core.AgentPages;
+namespace Nexaflow.Tests.Runtimes;
 
 /// <summary>
 /// The model's side of a conversation, scripted: each request the agent loop sends is answered with the next of

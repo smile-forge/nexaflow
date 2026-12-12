@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The agent over the real pages: each page opened as the app opens it, and the app's agent loop run on it against a scripted
+       model, proving what a page tells a model and that each tool it offers does what it says. Its subject is the pairing, so it
+       stands apart from the session's suite (Nexaflow.Tests.Core) and shares what both build the session with
+       (Nexaflow.Tests.Runtimes). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
+    <ProjectReference Include="..\Nexaflow.Tests.Runtimes\Nexaflow.Tests.Runtimes.csproj" />
+    <!-- The app, and through it the features it ships, which land beside these tests: the pages the suite opens. -->
+    <ProjectReference Include="..\..\Nexaflow.Shell\Nexaflow.Shell.csproj" />
+
+    <!-- Author-time coverage-declaration checks (NXCOV001/2). The tree feeds id-validity; absent on a
+         clean checkout (gitignored), where the analyzer degrades to the presence check only. -->
+    <ProjectReference Include="..\..\Nexaflow.Analyzers\Nexaflow.Analyzers.Coverage\Nexaflow.Analyzers.Coverage.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('..\..\..\.product\tree.json')">
+    <AdditionalFiles Include="..\..\..\.product\tree.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="Nexaflow.Session" />
+    <Using Include="Nexaflow.Session.Models" />
+    <Using Include="Nexaflow.Session.Services" />
+    <Using Include="Nexaflow.Assistant" />
+    <Using Include="Nexaflow.Session.AI" />
+    <Using Include="Nexaflow.Session.Services.Tools" />
+    <Using Include="Nexaflow.Assistant.Agent" />
+    <Using Include="Nexaflow.Assistant.ShellAi" />
+    <Using Include="Nexaflow.Features.Common" />
+    <Using Include="Nexaflow.IO.Common" />
+    <Using Include="Nexaflow.Tests.Runtimes" />
+  </ItemGroup>
+
+  <!-- The same Languages\ folder the app gets, so the pages read the packs that actually ship. -->
+  <Import Project="..\..\Nexaflow.Languages\LanguagePacks.Deploy.targets" />
+
+</Project>

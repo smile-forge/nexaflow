@@ -109,3 +109,14 @@ tool:standing/list_help_topics
 tool:standing/read_help
 tool:standing/search_help
 
+tool:shell/ask_document
+tool:shell/edit_image
+tool:shell/generate_image
+tool:shell/generate_speech
+tool:shell/generate_video
+tool:shell/get_open_windows
+tool:shell/get_openable_pages
+tool:shell/get_ribbon_buttons
+tool:shell/open_page
+tool:shell/summarize_document
+tool:shell/translate_document

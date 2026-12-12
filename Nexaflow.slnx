@@ -269,6 +269,12 @@
     </Project>
   </Folder>
   <Folder Name="/Nexaflow.Tests/">
+      <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Agent/Nexaflow.Tests.Agent.csproj">
+        <Platform Project="x64" />
+      </Project>
+      <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Runtimes/Nexaflow.Tests.Runtimes.csproj">
+        <Platform Project="x64" />
+      </Project>
     <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Components/Nexaflow.Tests.Components.csproj">
       <Platform Project="x64" />
     </Project>
