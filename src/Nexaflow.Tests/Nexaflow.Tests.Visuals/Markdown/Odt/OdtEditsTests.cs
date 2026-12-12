@@ -292,6 +292,34 @@ public class OdtEditsTests
             Wellformed(Edited(Document, caret, kind, text));
     }
 
+    [TestMethod]
+    public void APlaceAskedAbout_IsAnsweredAsTheWholeDocumentWouldAnswerIt_WalkingOnlyFromThere()
+    {
+        foreach (var source in new[] { Document, WithAnEmptyParagraphShut().Source })
+        {
+            var root = Read(source);
+            var every = OdtDrawn.All(root).ToList();
+
+            for (var at = 0; at <= source.Length; at++)
+            {
+                var before = every.TakeWhile(piece => piece.Start < at).Select(piece => (OdtPiece?)piece).LastOrDefault();
+                var after = every.Where(piece => piece.End > at).Select(piece => (OdtPiece?)piece).FirstOrDefault();
+
+                Assert.AreEqual(before, OdtDrawn.Before(root, at), $"the piece before {at}");
+                Assert.AreEqual(after, OdtDrawn.After(root, at), $"the piece after {at}");
+
+                foreach (var to in new[] { at, Math.Min(source.Length, at + 1), Math.Min(source.Length, at + 40) })
+                {
+                    var within = every.Where(piece => !(piece.End < at || piece.Start > to)
+                                                      && !(piece.End == at && piece.Kind != OdtPieceKind.Letters && piece.Start != piece.End)
+                                                      && !(piece.Start == to && piece.Start != piece.End)).ToList();
+
+                    CollectionAssert.AreEqual(within, OdtDrawn.Within(root, at, to), $"the pieces from {at} to {to}");
+                }
+            }
+        }
+    }
+
     // ── Reading the answers ─────────────────────────────────────────────────
 
     private static int At(string what) => Document.IndexOf(what, StringComparison.Ordinal);
