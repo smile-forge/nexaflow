@@ -103,6 +103,9 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
     /// <summary>Whether the shell is there to be spoken to.</summary>
     public bool IsRunning { get; private set; }
 
+    /// <summary>The shell is not coming: it never started, or it has exited. False while it is still starting, when what is typed waits for it.</summary>
+    public bool HasEnded => Started.IsCompleted && !IsRunning;
+
     /// <summary>True while the most recently sent command is still running.</summary>
     public bool IsBusy
     {

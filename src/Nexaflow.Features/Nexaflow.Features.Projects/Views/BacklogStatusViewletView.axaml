@@ -62,7 +62,9 @@
             </ItemsControl>
 
             <TextBlock Text="{loc:Str Projects.Backlog.None}" FontSize="11" VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasTallies}"/>
+                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding HasNoBacklog}"/>
+            <TextBlock Text="{loc:Str Projects.File.Unreadable}" FontSize="11" VerticalAlignment="Center"
+                       Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsUnreadable}"/>
 
             <Button Grid.Column="1" Classes="flat" VerticalAlignment="Center" HorizontalAlignment="Right"
                     Content="{loc:Str Projects.Viewlet.Backlog.OpenProject}"

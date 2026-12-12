@@ -35,3 +35,7 @@
 	path = external/tree-sitter-latex
 	url = https://github.com/smile-forge/tree-sitter-latex.git
 	branch = nexaflow
+[submodule "external/tex-hyphen"]
+	path = external/tex-hyphen
+	url = https://github.com/smile-forge/tex-hyphen.git
+	branch = nexaflow

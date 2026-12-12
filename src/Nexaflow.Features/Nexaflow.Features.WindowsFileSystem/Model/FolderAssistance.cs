@@ -207,6 +207,9 @@ public sealed class FolderAssistance
 
     private IFileCorpusSearch? _corpusSearch;
 
+    /// <summary>Has this tab search <paramref name="corpus"/> rather than the one it would find among the features.</summary>
+    internal void SearchesWith(IFileCorpusSearch corpus) => _corpusSearch = corpus;
+
     // Resolved lazily from whichever feature owns a file index — never referenced directly, so the browser
     // stays independent of the search feature (same seam as the archive codecs).
     private IFileCorpusSearch? CorpusSearch =>

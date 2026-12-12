@@ -29,6 +29,9 @@ public sealed partial class CodeViewModel : ISearchable
 
     private IReadOnlyList<double> _miniMapMarks = [];
 
+    /// <summary>The search last read for the assistant without being shown, until it is.</summary>
+    private (SearchRequest Request, LineQuery Query)? _readUnshown;
+
     /// <summary>Names the file as code, so the agent's search tool reads "searches the open code file
     /// 'Foo.cs'" </summary>
     public string SearchTargetDescription =>
@@ -71,6 +74,7 @@ public sealed partial class CodeViewModel : ISearchable
         var query = new LineQuery(matcher.Matches, matcher.Occurrences);
         var found = display ? await _find.FindAsync(query, SearchHitCap, ct) : await _find.ReadAsync(query, SearchHitCap, ct);
         if (display) CurrentSearchTerm = SearchSyntax.Format(request);
+        _readUnshown = display ? null : (request, query);
 
         return found.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found([.. found.First.Select(HitFor)], found.Count);
     }
@@ -79,8 +83,18 @@ public sealed partial class CodeViewModel : ISearchable
     /// Narrows the match set to the agent's chosen lines — the count, the marks and next/previous
     /// navigation all follow it, so "show me only the ones about auth" really does filter the view.
     /// </summary>
-    public Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct) =>
-        Task.FromResult(_find.Narrow(hits.Select(h => long.TryParse(h.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l) ? l : -1)));
+    public async Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
+    {
+        // Hits of a search that was read without being shown: it is shown first, so the lines kept have their matches marked.
+        if (_readUnshown is var (request, query))
+        {
+            _readUnshown = null;
+            await _find.FindAsync(query, SearchHitCap, ct);
+            CurrentSearchTerm = SearchSyntax.Format(request);
+        }
+
+        return _find.Narrow(hits.Select(h => long.TryParse(h.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l) ? l : -1));
+    }
 
     /// <summary>What the search found, or which of it is looked at, changed — run, stepped, run again as the file was written, narrowed, let go.</summary>
     private void OnFindChanged(object? sender, EventArgs args)

@@ -84,6 +84,7 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [HTML named character references](https://html.spec.whatwg.org/multipage/named-characters.html), © WHATWG (`Nexaflow.Markdown/Prose/MarkdownEntities.cs`) | CC-BY-4.0 |
 | [Unicode case folding](https://www.unicode.org/Public/UCD/latest/ucd/CaseFolding.txt), © Unicode, Inc. (`Nexaflow.Markdown/Prose/MarkdownLabels.cs`) | Unicode-3.0 |
 | [The USB ID Repository](http://www.linux-usb.org/usb-ids.html) (`usb.ids`) | BSD-3-Clause |
+| [tex-hyphen](https://github.com/hyphenation/tex-hyphen)'s hyphenation patterns (`Nexaflow.Markdown/Hyphenation`): American English, Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken — copying and distribution, with or without modification, permitted in any medium without royalty provided the copyright notice and this notice are preserved; British English, Copyright (C) 1992, 1996, 2005, 2016 Dominik Wujastyk, Graham Toal; French, Copyright (C) 1994-2002 Daniel Flipo, Bernard Gaulle, 2016 Arthur Reutenauer; German (reformed spelling), Copyright (c) 2013-2024 Stephan Hennig, Werner Lemberg, Günter Milde, Sander van Geloven, Georg Pfeiffer, Gisbert W. Selke, Tobias Wendorf, Keno Wehr | MIT (French, British English, German); as stated (American English) |
 | [Natural Earth](https://www.naturalearthdata.com/)'s countries at 1:50m — the land and borders of the image viewer's map (`Nexaflow.Features.Images/Map`, made by `tools/maps/Build-Basemap.ps1`) | Public domain |
 
 ## Downloaded for local AI

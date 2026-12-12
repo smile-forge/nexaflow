@@ -119,9 +119,9 @@ public class CodeFileTests
             var repl = tools.Single(t => t.Name == "replace_all");
             var save = tools.Single(t => t.Name == "save_file");
 
-            // get_editor_text returns the current document (its summary carries the text)
+            // get_editor_text gives the model the current document
             var g = await get.InvokeAsync(new JsonObject(), CancellationToken.None);
-            Assert.AreEqual("alpha\nbeta\n", g.Summary);
+            Assert.AreEqual("alpha\nbeta\n", g.ModelText);
 
             // set_editor_text replaces the whole document (unsaved), as one step that can be taken back
             await set.InvokeAsync(new JsonObject { ["text"] = "one\ntwo\nthree\n" }, CancellationToken.None);

@@ -202,7 +202,7 @@ each run against the Avalonia app:
 | Mouse | `Mouse/` | Works with the mouse and their eyes: every viewer opens the right page for its files, every page that opens without a file opens, and the shell's areas — tabs, panes, the ribbon and its editor, Options, workspaces, messages — are used, and nothing crashes |
 | Keyboard | `Keyboard/` | Never touches the mouse: the same items, reached by keys alone, and nothing crashes |
 | UX correctness | `Ux/` | Does what each feature offers through its UI, menus included, and gets what it says: content made is checked, not only made, and a setting changed changes what it governs. What a unit test proves whole is not done again |
-| AI correctness | `Ai/` | Asks the app's AI bar, on a local model (`NEXAFLOW_TEST_STORE`), for what each feature offers a model, and the tool is used — read from the run's transcript (`NEXAFLOW_AI_TRANSCRIPTS`) and the page's state |
+| AI correctness | `Ai/` | Asks the app's AI bar, on a local model (`NEXAFLOW_TEST_STORE`), for what each feature offers a model, and the tool is used — read from the run's transcript (`NEXAFLOW_AI_TRANSCRIPTS`) and the page's state. A tool [the agent suite](#the-agent-suite) proves needs no AI journey |
 
 What each suite must cover is a set of keys, `kind:name`, taken from where the items are defined: `viewer:.pdf` for each
 extension the bundled `default-filemap.json` opens by default, `page:<PageKind>` for each page of the ribbon catalog (opened
@@ -215,14 +215,18 @@ names nothing. The UX suite's `left-to-unit-tests.txt` holds what a unit test al
 
 `JourneySuiteCoverageTests` (Architecture) holds the viewers and settings everywhere, and the tree's items where the live tree is
 (`LiveProductTree`, which follows a worktree to its main checkout; `.product/` is gitignored, so CI says nothing of them).
-`JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name.
+`JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name. The AI suite's `ai:` keys
+are held by `AgentCoverageTests` (Tests.Agent), since an agent test proves them as well as a journey: a tool's own node — titled
+with the tool's name — is proved when an agent test covers the tool of that name offered by an assembly the feature's node links,
+and a facet beneath one when an agent test that exercises it names it, `[AgentCovers("ai:<leaf>")]`.
 
 ### The agent suite
 
 The AI journeys cannot make a model's answers consistent, and most of what a page offers a model is the page's own code, so what a
 page tells a model and what its tools do is proved without one: `Nexaflow.Tests.Agent` opens a page as the app does —
 through the feature manager from its registration, drawn by the view the catalog marks for it and shown in a headless window, which is
-when a page reads what it shows (`OpenedPage`, over the `PageSample` of `PageSamples`: a file of the shared sample corpus; the page says
+when a page reads what it shows (`OpenedPage`, over the `PageSample` of `PageSamples`: a file of the shared sample corpus, or a folder,
+repository (`GitFixture`), .NET project (`DotnetFixture`) or product (`ProductFixture`) the test makes under its own temp folder; the page says
 it has read it with `IPageViewModel.IsContextReady`, which the assistant waits on before it sends a request) — and asks
 the agent loop the app runs (`AIService`) to work on it, answered by a scripted model (`ScriptedLlmProvider`; `ModelPlays` writes the
 parts: call these tools, or decide each step from what the last call answered). A scripted model picks the tool it is about to call
@@ -235,12 +239,19 @@ when asked which the step needs, so a call it makes is one it was offered. What 
 - **tools** — each tool a page offers (`AIService.PageToolsOf`: its own, and the search a searchable page gets) is called by the model
   and does what it says, read from the page's state and from what the model is told the call answered;
 - **parity** — where a user can do the same by pressing a button, the tool leaves the page as the button — found by its
-  AutomationId in the page's own view — does.
+    AutomationId in the page's own view — does.
+
+  A tool that is not a page's own is reached the same way, through the loop on an open page: a viewlet's on the file pane over a folder it
+  shows over (`PageSamples.Viewlets`), and the window's own in a window that draws nothing (`AgentTest.Windowed`), with a model put in the
+  workspace's other rows (`OpenedPage.Rows`) where a tool needs one. Nothing a test does leaves the machine or the temp folder: the
+  models are the test's, a repository's remote is a folder, a project's packages come from a folder, and every tool that saves is told
+  where.
 
 What each page must have proved is a set of keys made from the code (`AgentCoverageKeys`): `context:<PageKind>` and `open:<PageKind>`
 for each page the feature manager offers, `tool:<PageKind>/<tool>` for each tool an opened page offers, `open:viewlet:<Type>` for each
-viewlet surface, `tool:standing/<tool>` for each tool offered on every page, `tool:shell/<tool>` for each the workspace offers on every
-page (the shell's, what it can make, what it can work through), and `action:<Owner>/<AutomationId>` for each id the views declare
+viewlet surface and `tool:viewlet:<Type>/<tool>` for each tool it adds, `tool:standing/<tool>` for each tool offered on every page,
+`tool:shell/<tool>` for each the workspace offers on every page (the shell's, what it can make, what it can work through), and
+`action:<Owner>/<AutomationId>` for each id the views declare
 (`AutomationIdInventory`, the one inventory the journeys' `AutomationIdJourneyCoverageTests` also holds its list against). A test names
 what it proves with `[AgentCovers("<key>")]`; what none proves yet is in `still-to-cover.txt` of the project,
 and the ids that no tool does for the model what they do for the user are in `actions-without-a-tool.txt` — `gap` (it should have one),
@@ -278,7 +289,7 @@ All under `src/Nexaflow.Tests/`:
 | `Nexaflow.Tests.EngineContract` | `net10.0`, MSTest exe | The content engine's public contract, proved from outside it: content shown, typed and pasted into, scrolled, searched and painted through nothing but what `Nexaflow.Markdown` makes public, on a headless medium of its own (`HeadlessMedium`) — the face a text control in any toolkit is built on. Nothing grants it the engine's internals, and nothing may: a test here that needs one has found a hole in the contract, mended in the contract | `Nexaflow.Markdown`, `Nexaflow.Tests.Fixtures` — **nothing else**, and no internals |
 | `Nexaflow.Tests.Providers` | MSTest exe | Provider clients — network-free provider surface, config round-trips, `PromptComposer`, `LlmAttachment`, Aria wire protocol | the provider projects, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.AiHost` | `net10.0-windows`, MSTest exe | The AI host — its pipe protocol, the client's lifecycle and watchdogs against a host faked in-process, and the real `Nexaflow.AiHost.exe`, copied into `AiHost\` beside the tests as it sits beside the app | `AiHost.Contracts`, `AiHost.Client`, the host exe (`HelperFolder`), `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Fixtures` | `net10.0` class library | **Generates the sample dataset**, plus `UiFixtures` (the material the journeys open), `ViewerMap`, [`TestTemp`](#files-a-test-writes-testtemp) (where every test's files go), and how the built app is found and started for a journey (`BuiltOutput`, `AppLaunchRecipe`). Not a test project — no MSTest, no `[TestClass]` | nothing (deliberately dependency-free) |
+| `Nexaflow.Tests.Fixtures` | `net10.0` class library | **Generates the sample dataset**, plus `UiFixtures` (the material the journeys open), `ViewerMap`, [`TestTemp`](#files-a-test-writes-testtemp) (where every test's files go), [`TestAppData`](#what-the-app-itself-writes-testappdata) (where a test host's configuration, drafts and cache go), and how the built app is found and started for a journey (`BuiltOutput`, `AppLaunchRecipe`). Not a test project — no MSTest, no `[TestClass]` | nothing (deliberately dependency-free) |
 
 **TeX's own layout rules are tested in `Nexaflow.Tests.Visuals`, under `Markdown/Latex/Typesetting/`** — where an
 integral's limits go, which face a letter comes from, how far a sized delimiter grows — measured on what the builder
@@ -472,6 +483,13 @@ To run it locally against your own Release build:
 ./tools/ci/Invoke-UnitTests.ps1 -Suites ([ordered]@{ 'Nexaflow.Tests.IO' = 'net10.0-windows' }) -ResultsDirectory "$env:TEMP\test-results"
 ```
 
+### What the app itself writes (`TestAppData`)
+
+A test never touches the user's own drafts, cache or configuration. Every test host is set apart as it loads:
+`src/Nexaflow.Tests/Directory.Build.targets` compiles `TestHost/TestHostIsolation.cs` into each project that references the
+MSTest runner, and its module initializer points `NEXAFLOW_CONFIG_DIR` at a folder of the host's own (`TestAppData`). A suite
+arranges nothing, and `TestHostIsolationRulesTests` refuses test code that moves the variable.
+
 ### Files a test writes (`TestTemp`)
 
 A test never writes into the machine's `%TEMP%` itself. `TestTemp` (`Nexaflow.Tests.Fixtures`) gives each test host one
@@ -643,7 +661,7 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
 
 ### Reference corpora and snapshots (opt-in, never in CI)
 
-Four tests compare rendered output against material that is deliberately **not** in the repository, and
+Five tests compare rendered output against material that is deliberately **not** in the repository, and
 are `Assert.Inconclusive` until an environment variable points them at it. They show up as skips in every
 normal run, which is intended.
 
@@ -654,6 +672,8 @@ normal run, which is intended.
 | `NEXAFLOW_DIAGRAM_SNAPSHOTS` | `DiagramSnapshotTests` | *Our own* previous render of every diagram in the sample corpus. |
 | `NEXAFLOW_PSD_CORPUS` | `PhotoshopCorpusTests` | Every `.psd` / `.psb` under the folder: each read, drawn and compared with the merged image Photoshop saved, then written back, read again and compared layer for layer. |
 | `NEXAFLOW_DOCX_CORPUS` | `DocxCorpusRoundTripTests` | Every `.docx` under `documents\docx\` saved again as the Writing page saves it — unchanged, and after a run of a reader's edits drawn at random but the same for each document every time (typing, Enter, Tab, Backspace and Delete, stretches picked out with the keys and typed over or set bold, the formatting bar's controls, undo and redo), each made through the engine where the page draws words. Held against the package it was opened from: every entry back, every part nobody wrote in the same text and everything else the same bytes; every part reading as XML, every relationship a written part names still held, every part typed as it was, and none reading worse; the edit that first breaks a part named, with the markup before and after it kept in `broken\`. With `NEXAFLOW_DOCX_ROUNDTRIP_WORD` set to `all` or a number, Word opens that many edited saves and must open each whose original it opens. `NEXAFLOW_DOCX_CORPUS_ONLY` and `_LIMIT` narrow it. Writes `docx-roundtrip\` beside the corpus — `documents.csv` with every document's edits, `summary.txt`, and each edited save in `saved\`. |
+| `NEXAFLOW_ODT_CORPUS` | `OdtCorpusFidelityTests` | Every `.odt` under `documents\odt\`, laid into its pages, its first page held against LibreOffice's (`renders\libreoffice\odt\<id>.p1.png` and `.p1.pdf`): the words each sets on it, the words it draws anywhere, and how alike the two pages' ink is. Writes `odt-fidelity\` beside the corpus — `documents.csv`, `summary.txt`, `index.html` and every first page, ours beside theirs; `NEXAFLOW_ODT_CORPUS_ONLY` takes ids, `NEXAFLOW_ODT_CORPUS_TREES=1` writes each first sheet's tree and both readings of its words. |
+| `NEXAFLOW_ODT_CORPUS` | `OdtCorpusRoundTripTests` | Every `.odt` under `documents\odt\` saved again as the Writing page saves it — unchanged, with a word typed into its first paragraph, and through a flat document and back — and held against the package it was opened from: every entry back as it was, every word still said, every picture still there. Fails on anything lost; notes what the original itself broke. With `NEXAFLOW_ODT_ROUNDTRIP_SOFFICE` naming `soffice`, LibreOffice opens every edited save too, in a profile of its own, and must read the word typed. Writes `odt-roundtrip\` beside the corpus — `documents.csv`, `summary.txt`. |
 
 `PhotoshopCorpusTests` logs each file as it finishes — its size, outcome and how long each step took — to
 `NEXAFLOW_PSD_CORPUS_LOG` (default: the test's own temp folder), and writes the full report beside it as a `.tsv`.

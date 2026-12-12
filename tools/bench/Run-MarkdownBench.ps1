@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Times laying markdown out, step by step, over the sample corpus and docs/MarkdownSupport.md - and rich text (RTF), over
-  its samples and one long generated document, in totals of its own. Run it by hand.
+  Times laying markdown out, step by step, over the sample corpus and docs/MarkdownSupport.md - and rich text (RTF) and
+  OpenDocument text (ODT), each over its samples and one long generated document, in totals of its own. Run it by hand.
 
 .DESCRIPTION
   Builds the Visuals test suite, runs MarkdownLayoutBench, and prints the JSON file the run wrote: per document what
@@ -88,6 +88,10 @@ foreach ($read in $run.reading) {
 if ($run.rtfTotals) {
     "rich text: open {0:N0} ms  opened as a page {1:N0} ms  edit {2:N0} ms  paint {3:N0} ms  a screen {4:N0} ms  held open {5:N0} KB" -f `
         $run.rtfTotals.open, $run.rtfTotals.opened, $run.rtfTotals.edit, $run.rtfTotals.paint, $run.rtfTotals.paintShown, $run.rtfTotals.retainedOpenedKb
+}
+if ($run.odtTotals) {
+    "opendocument: open {0:N0} ms  opened as a page {1:N0} ms  edit {2:N0} ms  paint {3:N0} ms  a screen {4:N0} ms  held open {5:N0} KB" -f `
+        $run.odtTotals.open, $run.odtTotals.opened, $run.odtTotals.edit, $run.odtTotals.paint, $run.odtTotals.paintShown, $run.odtTotals.retainedOpenedKb
 }
 }
 

@@ -17,8 +17,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// Driven through the suite's feature system (<see cref="TestRuntimes.Features"/>), made as the session makes it, rather than
 /// a locally built catalog with a no-op activation callback. That shortcut looks equivalent and isn't: activation is <em>what registers a
 /// feature's global config</em>, so a test that skips it can only ever prove an extractor resolves when its
-/// constructor takes nothing. Config writes are already redirected to a temp root by
-/// <see cref="TestConfigIsolation"/>.
+/// constructor takes nothing. What it writes of a config is in the test host's own folder (<c>TestAppData</c>).
 /// </para>
 /// </summary>
 [TestClass]

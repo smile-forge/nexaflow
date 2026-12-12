@@ -8,6 +8,7 @@ Shows one project's description, completion criteria and backlog, and lets you c
 - Project Details holds the name, description and completion criteria. Backlog holds the items. [Show me](locate:Projects_Tab_Details,Projects_Tab_Backlog)
 - The page opens on Backlog when the project already has a description, and on Project Details when it does not.
 - The Projects breadcrumb goes back to the [project list](help:Projects).
+- A `.project` file that cannot be read, because it is damaged or another program holds it, is never written over. The page says why and is read-only; repair the file, then open the project again.
 - A project written in the old format opens read-only, and you are asked whether to upgrade it. Answering later is the Upgrade button on the banner; upgrading rolls the old scope, notes and plan fields into the description and enables editing.
 
 ## Project details

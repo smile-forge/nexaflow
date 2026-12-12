@@ -8,7 +8,7 @@ namespace Nexaflow.Features.SystemInfo.Services;
 /// edits go through the privilege bridge. Values are kept raw (registry targets return them unexpanded,
 /// preserving <c>%VAR%</c> indirection). Synchronous: call off the UI thread.
 /// </summary>
-public sealed class EnvVarsCollector
+public sealed class EnvVarsCollector : IEnvVarsCollector
 {
     public EnvVarsBundle CollectAll() => new(
         Collect(EnvScope.User),

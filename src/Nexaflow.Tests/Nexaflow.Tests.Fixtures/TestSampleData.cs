@@ -74,6 +74,7 @@ public static class TestSampleData
         new FontSamples(),
         new SvgSamples(),
         new RtfSamples(),
+        new OdtSamples(),
         new EmailSamples(),
         new DicomSamples(),
         new Hdf5Samples(),

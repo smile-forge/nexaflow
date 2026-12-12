@@ -46,6 +46,8 @@
   "Projects.Search.FeatureDisabled": "La fonctionnalité Projets est désactivée pour cet espace de travail.",
   "Projects.Search.NoBacklogFormat": "Le projet « {0} » n'a aucun élément de backlog à rechercher.",
   "Projects.Backlog.None": "Aucun élément dans le backlog",
+  "Projects.File.Unreadable": "Fichier de projet illisible",
+  "Projects.File.UnreadableFormat": "Le fichier .project est illisible : rien n'est enregistré ici et le fichier reste tel quel. Réparez-le, puis rouvrez le projet. ({0})",
   "Projects.Detail.UpgradeBanner": "Ce projet utilise l'ancien format. Mettez-le à niveau pour activer la modification : les anciens champs portée / notes / plan sont intégrés aux nouveaux champs Markdown.",
   "Projects.Detail.Upgrade": "Mettre à niveau",
   "Projects.Detail.UpgradeTitle": "Mettre à niveau le format du projet ?",

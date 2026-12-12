@@ -67,6 +67,11 @@
             </Grid>
         </Border>
 
+        <!-- ══ A file that cannot be read: nothing here is saved over it ══ -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource WarningBrush}" Padding="16,10" IsVisible="{Binding IsUnreadable}">
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource OnAccentBrush}" Text="{Binding ReadFailureText}"/>
+        </Border>
+
         <TabControl SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}" Padding="0">
 
             <!-- ══ Project Details ══ -->

@@ -1,4 +1,5 @@
 using System.IO;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Session.Services;
 
@@ -13,7 +14,7 @@ namespace Nexaflow.Session.Services;
 public sealed record AppDataFolders(string BaseDir, string LocalDir)
 {
     /// <summary>The variable that sets a run's folders apart — a UI test's fresh root, a portable install's.</summary>
-    public const string IsolatedRootVariable = "NEXAFLOW_CONFIG_DIR";
+    public const string IsolatedRootVariable = LocalDataLocation.IsolatedRootVariable;
 
     /// <summary>
     /// This process's folders: under the root <see cref="IsolatedRootVariable"/> names, where it names one, with what stays on this
@@ -23,9 +24,9 @@ public sealed record AppDataFolders(string BaseDir, string LocalDir)
     public static AppDataFolders ForThisProcess()
     {
         var isolated = Environment.GetEnvironmentVariable(IsolatedRootVariable);
-        return string.IsNullOrWhiteSpace(isolated)
-            ? new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Smile", "nexaflow"),
-                  Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Smile", "nexaflow"))
-            : new(isolated, Path.Combine(isolated, "local"));
+        return new(string.IsNullOrWhiteSpace(isolated)
+                       ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Smile", "nexaflow")
+                       : isolated,
+                   LocalDataLocation.Root);
     }
 }

@@ -120,6 +120,9 @@
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/Nexaflow.Features.Writing.Rtf.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/Nexaflow.Features.Writing.Odt.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Docx/Nexaflow.Features.Writing.Docx.csproj">
       <Platform Project="x64" />
     </Project>
@@ -362,6 +365,10 @@
        pipeline of stages that re-read it, and the per-language parsers. Music and maths live here; the
        rest follow. See docs/markdown-ast.md. -->
   <Project Path="src/Nexaflow.Markdown/Nexaflow.Markdown.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <!-- Run by Nexaflow.Markdown's build: compiles tex-hyphen's patterns into the images it embeds. -->
+  <Project Path="src/Nexaflow.HyphenationCompiler/Nexaflow.HyphenationCompiler.csproj">
     <Platform Project="x64" />
   </Project>
 

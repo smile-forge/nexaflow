@@ -358,11 +358,27 @@ public partial class ProductIntegrityViewModel : ObservableObject, IPageViewMode
     public string GetContext()
     {
         if (IsScanning) return "Product integrity: a snaplink validation scan is still running.";
-        if (IssueCount == 0) return $"Product integrity for '{ProductRoot}': every snaplink points at a real target.";
 
-        var lines = Issues.Take(30).Select(i => $"  {i.NodeId} [{i.Scope}] {i.Kind}: {i.Detail}");
-        return $"Product integrity for '{ProductRoot}': {SummaryLine}.\nBroken snaplinks:\n{string.Join("\n", lines)}"
-             + (IssueCount > 30 ? $"\n  …and {IssueCount - 30} more." : string.Empty);
+        // The rows hold two kinds of thing: links that point at nothing, and suggestions, which break nothing.
+        var broken    = Issues.Where(row => row is IntegrityIssueItem).ToList();
+        var suggested = Issues.Where(row => row is not IntegrityIssueItem).ToList();
+
+        var text = new System.Text.StringBuilder(broken.Count == 0
+            ? $"Product integrity for '{ProductRoot}': every snaplink points at a real target."
+            : $"Product integrity for '{ProductRoot}': {SummaryLine}.");
+        AppendRows(text, "Broken snaplinks", broken);
+        AppendRows(text, "Suggestions (nothing is broken by these)", suggested);
+        return text.ToString();
+    }
+
+    private static void AppendRows(System.Text.StringBuilder text, string heading, IReadOnlyList<IIntegrityRow> rows)
+    {
+        const int Shown = 30;
+        if (rows.Count == 0) return;
+
+        text.Append('\n').Append(heading).Append(':');
+        foreach (var row in rows.Take(Shown)) text.Append($"\n  {row.NodeId} [{row.Scope}] {row.Kind}: {row.Detail}");
+        if (rows.Count > Shown) text.Append($"\n  …and {rows.Count - Shown} more.");
     }
 
     /// <summary>

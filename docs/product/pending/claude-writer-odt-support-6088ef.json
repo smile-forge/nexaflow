@@ -1,0 +1,331 @@
+{
+  "branch": "claude/writer-odt-support-6088ef",
+  "nodes": {
+    "odt-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/OdtParser.cs",
+          "class": "OdtParser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtStyleSheet.cs",
+          "class": "OdtStyleSheet"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/NumberLists.cs",
+          "class": "NumberLists"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/ReadSpaces.cs",
+          "class": "ReadSpaces"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtSettings.cs",
+          "class": "OdtSettings"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtNumberFormat.cs",
+          "class": "OdtNumberFormat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtKept.cs",
+          "class": "OdtKept"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtChildren.cs",
+          "class": "OdtChildren"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Odt/OdtParserTests.cs",
+            "class": "OdtParserTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Odt/OdtRereadingTests.cs",
+            "class": "OdtRereadingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Odt/OdtKeptStagesTests.cs",
+            "class": "OdtKeptStagesTests"
+          }
+        ]
+      }
+    },
+    "odt-drawing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtBuilder.cs",
+          "class": "OdtBuilder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtGeometry.cs",
+          "class": "OdtGeometry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtFormControls.cs",
+          "class": "OdtFormControls"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/StarView/StarViewReader.cs",
+          "class": "StarViewReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/StarView/StarViewLaying.cs",
+          "class": "StarViewLaying"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtDataStyles.cs",
+          "class": "OdtDataStyles"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtMove.cs",
+          "class": "OdtMove"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtDrawingTests.cs",
+            "class": "OdtDrawingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtShapesTests.cs",
+            "class": "OdtShapesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtPagesTests.cs",
+            "class": "OdtPagesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/StarView/StarViewPicturesTests.cs",
+            "class": "StarViewPicturesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtTablesTests.cs",
+            "class": "OdtTablesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtChangesTests.cs",
+            "class": "OdtChangesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtListsAndFieldsTests.cs",
+            "class": "OdtListsAndFieldsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtKeptLayingTests.cs",
+            "class": "OdtKeptLayingTests"
+          }
+        ]
+      }
+    },
+    "odt-editing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtEdits.cs",
+          "class": "OdtEdits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtSpelling.cs",
+          "class": "OdtSpelling"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtDrawn.cs",
+          "class": "OdtDrawn"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtEditsTests.cs",
+            "class": "OdtEditsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtCaretPlacesTests.cs",
+            "class": "OdtCaretPlacesTests"
+          }
+        ]
+      }
+    },
+    "writing-odt": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/OdtWritingFormat.cs",
+          "class": "OdtWritingFormat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/OdtPackage.cs",
+          "class": "OdtPackage"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtParagraphUnits.cs",
+          "class": "OdtParagraphUnits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/OdtWritingRespelling.cs",
+          "class": "OdtWritingRespelling"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/OdtFlat.cs",
+          "class": "OdtFlat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Writing/IWritingRespelling.cs",
+          "class": "IWritingRespelling"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtWritingFormatTests.cs",
+            "class": "OdtWritingFormatTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtSaveAsTests.cs",
+            "class": "OdtSaveAsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtPackagePartsTests.cs",
+            "class": "OdtPackagePartsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtCorpusRoundTripTests.cs",
+            "class": "OdtCorpusRoundTripTests"
+          }
+        ],
+        "docs": [
+          {
+            "type": "markdown",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/Odt.md",
+            "title_path": [
+              "OpenDocument text"
+            ]
+          }
+        ]
+      }
+    },
+    "odt-open-actions": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/FileActions/ShowOdtAction.cs",
+          "class": "ShowOdtAction"
+        }
+      ]
+    },
+    "odt-text-extractor": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/Search/OdtTextExtractor.cs",
+          "class": "OdtTextExtractor"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Odt/OdtWritingFormatTests.cs",
+            "class": "OdtWritingFormatTests"
+          }
+        ]
+      }
+    },
+    "hyphenation": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Hyphenation/Hyphenator.cs",
+          "class": "Hyphenator"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Hyphenation/HyphenationPatterns.cs",
+          "class": "HyphenationPatterns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Hyphenation/HyphenationLanguages.cs",
+          "class": "HyphenationLanguages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Hyphenation/HyphenationImage.cs",
+          "class": "HyphenationImage"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.HyphenationCompiler/Program.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Hyphenation/HyphenatorTests.cs",
+            "class": "HyphenatorTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Odt/OdtHyphenationTests.cs",
+            "class": "OdtHyphenationTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 14,
+  "touched_nodes": [
+    "hyphenation",
+    "odt-drawing",
+    "odt-editing",
+    "odt-open-actions",
+    "odt-reading",
+    "odt-text-extractor",
+    "writing-odt"
+  ]
+}

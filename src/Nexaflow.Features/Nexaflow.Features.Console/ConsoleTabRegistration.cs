@@ -61,7 +61,6 @@ public sealed class ConsoleTabRegistration : IPageRegistration
 
         var route = TerminalShellRoute.ForThisComputer(_files, initialPath, new PseudoConsoleLauncher(), new CmdShellDialect(_files));
         var title = env?.TabTitle is { Length: > 0 } t ? t : Str.Get("Console.Page.Title");
-        var vm    = new ConsoleViewModel(_config, route, _files, _shellServices, _aiService, env, pickerPending);
 
         var tab = new Page
         {
@@ -70,8 +69,10 @@ public sealed class ConsoleTabRegistration : IPageRegistration
             Breadcrumbs = {new BreadcrumbSegment { Label = title }}
         };
 
+        // The view-model starts the shell, so it is built when the page is: defining a page starts nothing.
         tab.ViewModelFactory = () =>
         {
+            var vm = new ConsoleViewModel(_config, route, _files, _shellServices, _aiService, env, pickerPending);
             vm.Tab = tab;                           // wire so the VM can mutate its own page title/breadcrumbs
             if (pickerPending && initialPath is not null)
                 vm.ShowEnvironmentPicker(_config.Environments, initialPath);

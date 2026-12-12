@@ -3,6 +3,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.ProductManager.Model;
 using Nexaflow.Localization;
 using Nexaflow.Search;
@@ -87,12 +88,12 @@ public sealed partial class ProductSearchViewModel : ObservableObject, IPageView
     public Task SearchAsync(CancellationToken ct = default) => RunAndShowAsync(SearchSyntax.Parse(Query.Trim()), ct);
 
     /// <summary>The page shown with a query it was opened with runs it once.</summary>
-    public Task SearchOnFirstShowAsync() => IsLoaded || Query.Length == 0 ? Task.CompletedTask : SearchAsync();
+    public Task SearchOnFirstShowAsync() => IsLoaded ? Task.CompletedTask : SearchAsync();
 
-    /// <summary>Runs <paramref name="request"/> and fills <see cref="Results"/>, returning the rows shown.</summary>
-    private async Task<IReadOnlyList<ProductSearchRow>> RunAndShowAsync(SearchRequest request, CancellationToken ct)
+    /// <summary>Runs <paramref name="request"/> and fills <see cref="Results"/>, answering what came of it.</summary>
+    private async Task<SearchOutcome> RunAndShowAsync(SearchRequest request, CancellationToken ct)
     {
-        if (IsSearching) return [.. Results];
+        if (IsSearching) return Outcome([.. Results]);
         IsSearching = true;
         StatusText  = Str.Get("ProductManager.Search.Status.Searching");
         try
@@ -101,7 +102,7 @@ public sealed partial class ProductSearchViewModel : ObservableObject, IPageView
             {
                 Results.Clear();
                 StatusText = Str.Get("ProductManager.Search.Status.TypeSomething");
-                return [];
+                return SearchOutcome.None();
             }
 
             var found = await Task.Run(() => _search.Run(request, ct), ct).ConfigureAwait(true);
@@ -109,10 +110,18 @@ public sealed partial class ProductSearchViewModel : ObservableObject, IPageView
             Results.Clear();
             foreach (var row in rows) Results.Add(row);
             StatusText = Status(found, request);
-            return rows;
+            return OutcomeOf(found, rows);
         }
-        catch (OperationCanceledException) { StatusText = Str.Get("ProductManager.Search.Status.Cancelled"); return []; }
-        catch (Exception ex) { StatusText = Str.Format("ProductManager.Search.Status.FailedFormat", ex.Message); return []; }
+        catch (OperationCanceledException)
+        {
+            StatusText = Str.Get("ProductManager.Search.Status.Cancelled");
+            return SearchOutcome.Unsupported(StatusText);
+        }
+        catch (Exception ex)
+        {
+            StatusText = Str.Format("ProductManager.Search.Status.FailedFormat", ex.Message);
+            return SearchOutcome.Unsupported(StatusText);
+        }
         finally
         {
             IsSearching = false;
@@ -190,6 +199,7 @@ public sealed partial class ProductSearchViewModel : ObservableObject, IPageView
     public string GetContext()
     {
         if (!IsLoaded) return $"Graph search for \"{Query}\" — still running…";
+        if (Query.Length == 0 && Results.Count == 0) return "Graph search results: nothing has been searched yet.";
         if (Results.Count == 0) return $"Graph search for \"{Query}\": no matches. {StatusText}";
 
         var sb = new StringBuilder();
@@ -197,7 +207,7 @@ public sealed partial class ProductSearchViewModel : ObservableObject, IPageView
         foreach (var row in Results.Take(30))
             sb.Append($"  [{row.Kind}] {row.Label} — {row.Detail}\n");
         if (Results.Count > 30) sb.Append($"  … (+{Results.Count - 30} more)\n");
-        sb.Append("(Use graph_context on a node id to read what it is and what owns it.)");
+
         return sb.ToString();
     }
 

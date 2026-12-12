@@ -1,0 +1,64 @@
+{
+  "branch": "claude/pensive-maxwell-3bfab6",
+  "nodes": {
+    "made-file-drafts": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/DraftFile.cs",
+          "class": "DraftFile"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/DraftSaving.cs",
+          "class": "DraftSaving"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Drafts/DraftBanner.axaml.cs",
+          "class": "DraftBanner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/DraftLocation.cs",
+          "class": "DraftLocation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ImageDraftHandler.cs",
+          "class": "ImageDraftHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/AudioDraftHandler.cs",
+          "class": "AudioDraftHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/VideoDraftHandler.cs",
+          "class": "VideoDraftHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/CacheLocation.cs",
+          "class": "CacheLocation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/DraftSweeping.cs",
+          "class": "DraftSweeping"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/LocalDataLocation.cs",
+          "class": "LocalDataLocation"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 1,
+  "touched_nodes": [
+    "made-file-drafts"
+  ]
+}

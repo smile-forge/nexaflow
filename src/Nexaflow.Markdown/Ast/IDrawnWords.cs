@@ -7,6 +7,9 @@ namespace Nexaflow.Markdown.Ast;
 /// </summary>
 public interface IDrawnWords
 {
-    /// <summary>Each line of words, in reading order: what each piece says, and the source it was drawn from.</summary>
+    /// <summary>
+    /// Each line of words, in reading order: what each piece says, and the source it was drawn from — counted as the node's own parts count
+    /// their offsets: from where it starts where it is an origin (<see cref="ContentNode.IsOrigin"/>), from the origin holding it otherwise.
+    /// </summary>
     IEnumerable<IReadOnlyList<(string Says, SourcePlace From)>> Lines { get; }
 }

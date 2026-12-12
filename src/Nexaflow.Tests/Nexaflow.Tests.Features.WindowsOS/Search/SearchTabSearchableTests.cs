@@ -5,21 +5,23 @@ using Nexaflow.Search;
 using Nexaflow.Features.WindowsSearch.ViewModels;
 using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.WindowsSearch;
 
 namespace Nexaflow.Tests.Features.Search;
 
 /// <summary>
 /// The Search tab as a searchable page — refinement now goes through <see cref="ISearchable"/> instead of a
-/// dedicated handler. Only the content-free conformance applies: its backend is the live Windows Search
-/// index, which a unit test can't seed. That is exactly why the refusal path matters here — AQS has no
+/// dedicated handler. Only the content-free conformance applies: its backend is the Windows Search index,
+/// which holds no page content a test can read back, so a stand-in answers for it: what this machine has
+/// indexed, and whether its search service runs, decide nothing here. The refusal path matters here — AQS has no
 /// regex operator, so this is the implementor that must decline rather than pretend.
 /// </summary>
 [TestClass]
 [CoversNode("search-refine")]
 public sealed class SearchTabSearchableTests : SearchableConformanceTests
 {
-    private static SearchViewModel Vm(string query = "report", string root = @"C:\data") =>
-        new(query, root, [], Substitute.For<IShellServices>());
+    private static SearchViewModel Vm(string query = "report", string root = @"C:\data", bool down = false) =>
+        new(query, root, [], Substitute.For<IShellServices>(), new FakeSearchIndex { Down = down });
 
     protected override Task<ISearchable> CreateAsync() => Task.FromResult<ISearchable>(Vm());
 
@@ -31,6 +33,14 @@ public sealed class SearchTabSearchableTests : SearchableConformanceTests
         var outcome = await vm.SearchAsync(new SearchRequest("*.pdf"), display: false, default);
 
         Assert.IsTrue(outcome.Failed);
+    });
+
+    [TestMethod]
+    public void AnIndexThatIsDown_IsAFailureRatherThanNoMatches() => AsyncPump.Run(async () =>
+    {
+        var outcome = await Vm(down: true).SearchAsync(new SearchRequest("report"), display: false, default);
+
+        Assert.IsTrue(outcome.Failed, "a search that could not be made has not found nothing");
     });
 
     [TestMethod]

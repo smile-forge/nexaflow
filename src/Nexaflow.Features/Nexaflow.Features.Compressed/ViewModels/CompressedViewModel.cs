@@ -111,7 +111,21 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
 
     // ── Loading ────────────────────────────────────────────────────────────────
 
+    /// <summary>The archive's entries are being read: the assistant waits, so what it is told is what the archive holds.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))]
+    private bool _isReadingListing;
+
+    public bool IsContextReady => !IsReadingListing;
+
     private async Task LoadAsync()
+    {
+        IsReadingListing = true;
+        try { await ReadListingAsync(); }
+        finally { IsReadingListing = false; }
+    }
+
+    private async Task ReadListingAsync()
     {
         // Every action that reaches here rewrites the archive (add, recompress), so its entries are read again — the search's rows
         // would be entries that no longer exist.

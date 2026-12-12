@@ -39,7 +39,8 @@ internal sealed class HelpFixture : IDisposable
             ["en"] = new FakePack("en",
                     ("Nexaflow.Shell/help/index.md", "# Nexaflow help\n\nEvery page has help.\n"),
                     ("Nexaflow.Features.Text/help/Text.md", TextPage),
-                    ("Nexaflow.Features.Markdown/help/Markdown.md", MarkdownPage),
+                    ("Nexaflow.Features.Writing/help/Markdown.md", MarkdownPage),
+                    ("Nexaflow.Features.Writing/help/Writing.md", "# Writing\n\n## Saving\n\nPress Save.\n"),
                     ("Nexaflow.Features.Text/strings.json", "{}"))
                 .With("Nexaflow.Features.Text/help/images/shot.png", Png),
         };

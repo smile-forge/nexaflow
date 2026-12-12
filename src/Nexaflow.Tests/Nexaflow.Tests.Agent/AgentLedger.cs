@@ -88,6 +88,23 @@ internal static class AgentLedger
             .Select(entry => entry.Key)
     ];
 
+    /// <summary>
+    /// The AI suite's <c>ai:</c> keys an agent test proves: a tool's node, titled with the name of a tool an agent test covers and offered
+    /// by an assembly of the feature the node is under; and a facet of a tool, which an agent test proving it names itself
+    /// (<c>[AgentCovers("ai:&lt;leaf&gt;")]</c>), since covering the tool need not exercise the facet. Proved here, it needs no AI journey.
+    /// </summary>
+    public static IReadOnlySet<string> AiActKeysProved(IEnumerable<AiActLeaf> leaves, AgentToolInventory offered)
+    {
+        var declared = Declared().Select(cover => cover.Key).ToHashSet(StringComparer.Ordinal);
+        var proved   = declared.Where(offered.ToolAssemblies.ContainsKey)
+                               .Select(key => (Assembly: offered.ToolAssemblies[key], Tool: key[(key.LastIndexOf('/') + 1)..]))
+                               .ToHashSet();
+        return leaves.Where(leaf => leaf.Assemblies.Any(assembly => proved.Contains((assembly, leaf.Title))))
+                     .Select(leaf => leaf.Key)
+                     .Concat(declared.Where(key => key.StartsWith("ai:", StringComparison.Ordinal)))
+                     .ToHashSet(StringComparer.Ordinal);
+    }
+
     /// <summary>A ledger's entries: a key, then anything after it on the line; blank lines and <c>#</c> comments skipped.</summary>
     private static IEnumerable<(string Key, string Note)> Entries(string path)
     {

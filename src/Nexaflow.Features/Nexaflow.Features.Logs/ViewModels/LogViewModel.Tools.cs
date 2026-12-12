@@ -25,6 +25,8 @@ public sealed partial class LogViewModel
     {
         if (string.IsNullOrEmpty(FilePath)) return "Log viewer: no file loaded.";
 
+        if (_loadFailure is { } why) return $"Log file '{FileName}' at '{FilePath}' could not be read: {why}";
+
         var sb = new StringBuilder();
         sb.Append($"Log file '{FileName}' ({FileSizeText}) at '{FilePath}'. ");
         sb.Append($"{LineCount} line(s) loaded");
@@ -193,6 +195,9 @@ public sealed partial class LogViewModel
                     return ToolResult.Ok("time filter cleared", "Cleared the time filter.");
                 }
 
+                if (!HasTimestamps)
+                    return ToolResult.Error("no timestamps", "This log's lines carry no timestamps, so there is nothing to filter by time.");
+
                 DateTime start = default, end = default;
                 if (startStr is not null &&
                     !DateTime.TryParse(startStr, CultureInfo.InvariantCulture, DateTimeStyles.None, out start))
@@ -223,6 +228,9 @@ public sealed partial class LogViewModel
                 var raw    = ToolArgs.Str(args, "levels", "level") ?? string.Empty;
                 var wanted = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                                 .Select(x => x.ToLowerInvariant()).ToHashSet();
+                var unknown = wanted.Where(x => x is not ("fatal" or "critical" or "error" or "err" or "warning" or "warn" or "info" or "debug" or "trace")).ToList();
+                if (unknown.Count > 0)
+                    return ToolResult.Error($"Unknown level(s) '{string.Join(", ", unknown)}' — Fatal, Error, Warning, Info or Debug. The highlighting is as it was.");
                 await _shell.RunOnUiAsync(() =>
                 {
                     HighlightFatal   = wanted.Contains("fatal")   || wanted.Contains("critical");
@@ -254,7 +262,9 @@ public sealed partial class LogViewModel
 
     // Runs a tool body that reads what is shown on the workspace UI thread, which shows it, returning its result — features never touch
     // the dispatcher directly.
-    private Task<ToolResult> OnUi(Func<ToolResult> read) => _shell.RunOnUiAsync(() => Task.FromResult(read()));
+    private Task<ToolResult> OnUi(Func<ToolResult> read) => _shell.RunOnUiAsync(() => Task.FromResult(_loadFailure is { } why ? Unread(why) : read()));
+
+    private ToolResult Unread(string why) => ToolResult.Error("log not read", $"'{FileName}' could not be read: {why}");
 
     /// <summary>Lines <paramref name="startLine"/> to <paramref name="endLine"/> of the whole log, from one, each after its number.</summary>
     private string ReadLineRange(long startLine, long endLine)

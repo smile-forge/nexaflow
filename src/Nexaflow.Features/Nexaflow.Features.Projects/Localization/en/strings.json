@@ -46,6 +46,8 @@
   "Projects.Search.FeatureDisabled": "The Projects feature is disabled for this workspace.",
   "Projects.Search.NoBacklogFormat": "Project '{0}' has no backlog items to search.",
   "Projects.Backlog.None": "No backlog items",
+  "Projects.File.Unreadable": "Project file cannot be read",
+  "Projects.File.UnreadableFormat": "The .project file cannot be read, so nothing here is saved and the file is left as it is. Repair it, then open the project again. ({0})",
   "Projects.Detail.UpgradeBanner": "This project uses the old format. Upgrade to enable editing — the previous scope / notes / plan fields are rolled into the new markdown fields.",
   "Projects.Detail.Upgrade": "Upgrade",
   "Projects.Detail.UpgradeTitle": "Upgrade project format?",
