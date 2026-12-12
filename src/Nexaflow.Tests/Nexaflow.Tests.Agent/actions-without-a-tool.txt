@@ -3,22 +3,19 @@
 # shrinks. A parity test of an action says so with [AgentCovers("action:Feature/Id")] and the key comes off this list in the same
 # change. One entry per line: the key, then its note; # starts a comment.
 
-action:AIChat/AiChat_AnalysisOpenConversation  unreviewed
-action:AIChat/AiChat_CloseAnalysis  unreviewed
-action:AIChat/AiChat_DeleteConversation  unreviewed
-action:AIChat/AiChat_NewConversation  unreviewed
-action:AIChat/AiChat_OpenConversation  unreviewed
-action:AIChat/AiChat_ShowAnalysis  unreviewed
-action:AIChat/Conversation_AddContext  unreviewed
-action:AIChat/Conversation_ApprovalAccept  unreviewed
-action:AIChat/Conversation_ApprovalDeny  unreviewed
-action:AIChat/Conversation_AttachmentRemove  unreviewed
-action:AIChat/Conversation_ClosePreview  unreviewed
-action:AIChat/Conversation_ContextChip  unreviewed
-action:AIChat/Conversation_ContextRemove  unreviewed
-action:AIChat/Conversation_Rewind  unreviewed
-action:AIChat/Conversation_ToggleContext  unreviewed
-action:AIChat/Conversation_ToolBatchExpand  unreviewed
+action:AIChat/AiChat_CloseAnalysis  no-tool: closes a summary the user opened to read
+action:AIChat/AiChat_DeleteConversation  no-tool: destroys the user's own history, once they confirm it
+action:AIChat/AiChat_ShowAnalysis  no-tool: shows a conversation's summary over the list, for the user to read
+action:AIChat/Conversation_AddContext  no-tool: what a conversation carries to the model is the user's to choose
+action:AIChat/Conversation_ApprovalAccept  no-tool: the user's answer to what the model asks to do
+action:AIChat/Conversation_ApprovalDeny  no-tool: the user's answer to what the model asks to do
+action:AIChat/Conversation_AttachmentRemove  no-tool: what a conversation carries to the model is the user's to choose
+action:AIChat/Conversation_ClosePreview  no-tool: visual - closes a preview
+action:AIChat/Conversation_ContextChip  no-tool: visual - previews a pinned page, whose content the model is told
+action:AIChat/Conversation_ContextRemove  no-tool: what a conversation carries to the model is the user's to choose
+action:AIChat/Conversation_Rewind  no-tool: cuts away the conversation the model is part of
+action:AIChat/Conversation_ToggleContext  no-tool: visual - folds the context panel
+action:AIChat/Conversation_ToolBatchExpand  no-tool: visual - unfolds what a call did, which the model was told
 action:Audio/Audio_BackgroundToggle  unreviewed
 action:Audio/Audio_Chrome_Next  unreviewed
 action:Audio/Audio_Chrome_PlayPause  unreviewed
@@ -75,15 +72,11 @@ action:Dicom/Dicom_Tool_Length  unreviewed
 action:Dicom/Dicom_Tool_Pan  unreviewed
 action:Dicom/Dicom_Tool_Probe  unreviewed
 action:Dicom/Dicom_Tool_Rect  unreviewed
-action:Dotnet/Dotnet_BuildButton  unreviewed
-action:Dotnet/Dotnet_CleanButton  unreviewed
-action:Dotnet/Dotnet_OpenTargetButton  unreviewed
-action:Dotnet/Dotnet_RestoreButton  unreviewed
-action:Dotnet/Dotnet_RunButton  unreviewed
-action:Dotnet/Dotnet_StartupButton  unreviewed
-action:Dotnet/Dotnet_StopButton  unreviewed
-action:Dotnet/Dotnet_TargetButton  unreviewed
-action:Dotnet/Dotnet_TestButton  unreviewed
+action:Dotnet/Dotnet_OpenTargetButton  no-tool: starts whatever program the computer opens the file with
+action:Dotnet/Dotnet_RunButton  no-tool: deliberate (dotnet-ai-act) - what it runs may never end
+action:Dotnet/Dotnet_StartupButton  no-tool: chooses only what Run starts, which is withheld
+action:Dotnet/Dotnet_StopButton  no-tool: stops a command the user started; one the model started stops with its reply
+action:Dotnet/Dotnet_TargetButton  no-tool: each verb takes its target ('target')
 action:Email/Email_AttachmentTile  unreviewed
 action:Email/Email_HtmlSource  unreviewed
 action:Email/Email_OpenInBrowser  unreviewed
@@ -109,10 +102,10 @@ action:Font/FontPickerCancel  unreviewed
 action:Font/FontPickerLoadFile  unreviewed
 action:Font/FontPickerRow  unreviewed
 action:Font/FontRemoveButton  unreviewed
-action:Git/Git_BranchButton  unreviewed
-action:Git/Git_ManagerButton  unreviewed
-action:Git/Git_PullButton  unreviewed
-action:Git/Git_RemoveWorktreeButton  unreviewed
+action:Git/Git_BranchButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
+action:Git/Git_ManagerButton  no-tool: starts another program
+action:Git/Git_PullButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
+action:Git/Git_RemoveWorktreeButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
 action:Hdf5/Hdf5_DetailsToggle  unreviewed
 action:Help/Help_IndexButton  unreviewed
 action:Hex/Hex_EditMode  unreviewed
@@ -427,19 +420,9 @@ action:ProductManager/Graph_ResetFocus  unreviewed
 action:ProductManager/Graph_ResetView  unreviewed
 action:ProductManager/Graph_SegmentsToggle  unreviewed
 action:ProductManager/Graph_ShowAllSegments  unreviewed
-action:ProductManager/Integrity_AddDeclaredLink  unreviewed
-action:ProductManager/Integrity_AdvisoryOpenNode  unreviewed
-action:ProductManager/Integrity_ApplyFix  unreviewed
-action:ProductManager/Integrity_AstOpenNode  unreviewed
-action:ProductManager/Integrity_ClearAst  unreviewed
-action:ProductManager/Integrity_CodeDrop  unreviewed
-action:ProductManager/Integrity_FileDrop  unreviewed
-action:ProductManager/Integrity_MdDrop  unreviewed
-action:ProductManager/Integrity_OpenNode  unreviewed
-action:ProductManager/Integrity_OpenTarget  unreviewed
-action:ProductManager/Integrity_RemoveLink  unreviewed
-action:ProductManager/Integrity_RepointAst  unreviewed
-action:ProductManager/Integrity_Revalidate  unreviewed
+action:ProductManager/Integrity_CodeDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
+action:ProductManager/Integrity_FileDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
+action:ProductManager/Integrity_MdDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Product_AddConcern  unreviewed
 action:ProductManager/Product_AddRoot  unreviewed
 action:ProductManager/Product_AttentionRow  unreviewed
@@ -461,7 +444,6 @@ action:ProductManager/Product_SnaplinksCloseX  unreviewed
 action:ProductManager/Product_SnapshotCancel  unreviewed
 action:ProductManager/Product_SnapshotTake  unreviewed
 action:ProductManager/Product_VersionMenu  unreviewed
-action:ProductManager/Product_ViewletOpen  unreviewed
 action:ProductManager/ProductSearch_OpenRow  unreviewed
 action:ProductManager/ProductSearch_ShowInGraph  unreviewed
 action:Projects/Projects_AiSummaryEdit  unreviewed
@@ -733,12 +715,12 @@ action:Wsl/Wsl_SyncPause  unreviewed
 action:Wsl/Wsl_SyncRemove  unreviewed
 action:Wsl/Wsl_SyncResume  unreviewed
 action:Wsl/Wsl_SyncSave  unreviewed
-action:AIChat/AiChat_Conversations  unreviewed
-action:AIChat/AiChat_DateFilter  unreviewed
-action:AIChat/AiChatPage  unreviewed
-action:AIChat/Conversation_Thread  unreviewed
-action:AIChat/Conversation_TokenFooter  unreviewed
-action:AIChat/ConversationView  unreviewed
+action:AIChat/AiChat_Conversations  no-tool: a list; search_page finds in it and show_search_results narrows it
+action:AIChat/AiChat_DateFilter  no-tool: show_search_results narrows the list to what the model chooses
+action:AIChat/AiChatPage  no-tool: the page itself
+action:AIChat/Conversation_Thread  no-tool: a readout; the model is told the conversation
+action:AIChat/Conversation_TokenFooter  no-tool: a readout
+action:AIChat/ConversationView  no-tool: the page itself
 action:Audio/Audio_Lyrics  unreviewed
 action:Audio/Audio_LyricsEmpty  unreviewed
 action:Audio/Audio_Playlist  unreviewed
@@ -791,7 +773,7 @@ action:Dicom/Dicom_FrameSlider  unreviewed
 action:Dicom/Dicom_Surface  unreviewed
 action:Dicom/Dicom_TagFilter  unreviewed
 action:Dicom/DicomView  unreviewed
-action:Dotnet/Dotnet_Viewlet  unreviewed
+action:Dotnet/Dotnet_Viewlet  no-tool: the viewlet itself
 action:Email/Email_AllHeaders  unreviewed
 action:Email/Email_HeaderRow  unreviewed
 action:Email/Email_HtmlSourceBody  unreviewed
@@ -832,11 +814,11 @@ action:Font/FontPickerSearch  unreviewed
 action:Font/FontPreviewInput  unreviewed
 action:Font/FontSizeSlider  unreviewed
 action:Font/FontView  unreviewed
-action:Git/Git_ActionResult  unreviewed
-action:Git/Git_LastCommitLine  unreviewed
-action:Git/Git_StatusLine  unreviewed
-action:Git/Git_Viewlet  unreviewed
-action:Git/Git_WorktreeBadge  unreviewed
+action:Git/Git_ActionResult  no-tool: a readout of what the user's own action did
+action:Git/Git_LastCommitLine  no-tool: a readout; the model is told it (git-ai-context)
+action:Git/Git_StatusLine  no-tool: a readout; the model is told it (git-ai-context)
+action:Git/Git_Viewlet  no-tool: the viewlet itself
+action:Git/Git_WorktreeBadge  no-tool: a readout; git_worktrees tells the model the same
 action:Hdf5/Hdf5_AttributeFilter  unreviewed
 action:Hdf5/Hdf5_Attributes  unreviewed
 action:Hdf5/Hdf5_ColumnOffset  unreviewed
@@ -1086,8 +1068,8 @@ action:ProductManager/Graph_MinConfidence  unreviewed
 action:ProductManager/Graph_SegmentsRail  unreviewed
 action:ProductManager/Graph_ToggleHyperEdges  unreviewed
 action:ProductManager/GraphView  unreviewed
-action:ProductManager/Integrity_Filter  unreviewed
-action:ProductManager/Integrity_IssueList  unreviewed
+action:ProductManager/Integrity_Filter  no-tool: narrows what the user looks at; the model is told the issues
+action:ProductManager/Integrity_IssueList  no-tool: a readout; the model is told the issues
 action:ProductManager/Product_SettingsNewConcern  unreviewed
 action:ProductManager/Product_SnaplinkUrl  unreviewed
 action:ProductManager/Product_Sunburst  unreviewed

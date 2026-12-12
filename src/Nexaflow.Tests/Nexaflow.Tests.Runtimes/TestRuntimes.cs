@@ -17,6 +17,7 @@ using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using NSubstitute;
 using Nexaflow.Shell.Platform;
 using Nexaflow.IO.Native;
+using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Tests.Runtimes;
 
@@ -98,7 +99,8 @@ internal static class TestRuntimes
     /// connections, and none are made. Their shell and security settings are the defaults. They have no window, so nothing is picked
     /// in a file dialog.</summary>
     public static WorkspaceRuntimeFactory FactoryWith(BackgroundActivityManager? tasks, Action<NotificationItem> notify,
-                                                      WorkspaceManager? savedWorkspaces = null, ISpeechDevices? speech = null)
+                                                      WorkspaceManager? savedWorkspaces = null, ISpeechDevices? speech = null,
+                                                                                                        IDesktopWindowList? desktop = null)
     {
         var ui        = UiTurns.Ui;
         var locations = new LocationProviderRegistry();
@@ -111,7 +113,7 @@ internal static class TestRuntimes
             Providers, savedWorkspaces ?? SavedListOf(), Features, tasks, notify, VirtualFileSystem.Instance, locations,
             new DiscoveredLocations(locations), Substitute.For<ICredentialSource>(), FirstDiscovery: () => Task.CompletedTask,
             ui, new FolderActivity(ui, Native.FolderChanges), new ElevatedBridgeLauncher(), Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
-            Native.DesktopWindows,
+            desktop ?? Native.DesktopWindows,
             dependencies, language,
             PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
     }
@@ -168,10 +170,11 @@ internal static class TestRuntimes
     /// <summary>A wired, unstarted runtime for <paramref name="workspace"/> (a fresh default one when none is given), saved in a list
     /// of its own — kept in <paramref name="config"/>, or the suite's configuration — standing ready for a launch that has not come
     /// yet when <paramref name="standby"/>.</summary>
-    public static WorkspaceRuntime Unstarted(Workspace? workspace = null, bool standby = false, ConfigManager? config = null)
+    public static WorkspaceRuntime Unstarted(Workspace? workspace = null, bool standby = false, ConfigManager? config = null,
+                                             IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null)
     {
         var subject = workspace ?? new Workspace();
-        var runtime = FactoryWith(tasks: null, notify: _ => { }, SavedListIn(config ?? Config, subject)).CreateUnstarted(subject);
+        var runtime = FactoryWith(tasks, notify: _ => { }, SavedListIn(config ?? Config, subject), desktop: desktop).CreateUnstarted(subject);
         runtime.IsStandby = standby;
         return runtime;
     }

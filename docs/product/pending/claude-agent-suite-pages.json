@@ -4928,6 +4928,12 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
             "class": "SearchAgentTests",
             "method": "ASearchOfThePage_WithNoIndexRunning_IsNotAnsweredAsNoMatches"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSearchAgentTests.cs",
+            "class": "FileSearchAgentTests",
+            "method": "ASearchOfTheFolder_AnswersTheFiles_AndLeavesThePaneAsItWas"
           }
         ]
       }
@@ -5215,12 +5221,790 @@
           }
         ]
       }
+    },
+    "agent-document-tools": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Documents/DocumentToolsTests.cs",
+            "class": "DocumentToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ShellToolsAgentTests.cs",
+            "class": "ShellToolsAgentTests",
+            "method": "SummarizeDocument_AsksFirst_ThenSavesTheSummary"
+          }
+        ]
+      }
+    },
+    "agent-generation-edit-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Generation/GenerationToolsTests.cs",
+            "class": "GenerationToolsTests",
+            "method": "EditImage_TakesPicturesAndAMask_AsItsModelDoes_AndTheyReachIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Generation/GenerationToolsTests.cs",
+            "class": "GenerationToolsTests",
+            "method": "AnEdit_RunsInTheBackground_NeedsAPicture_AndKeepsTheFirstOnesProportions_WhereItsModelDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ShellToolsAgentTests.cs",
+            "class": "ShellToolsAgentTests",
+            "method": "EditImage_MakesANewPictureFromTheOneNamed_WhichItLeaves"
+          }
+        ]
+      }
+    },
+    "agent-generation-tools": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Generation/GenerationToolsTests.cs",
+            "class": "GenerationToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ShellToolsAgentTests.cs",
+            "class": "ShellToolsAgentTests",
+            "method": "GenerateImage_SavesThePictureInTheFolder_AndOpensIt"
+          }
+        ]
+      }
+    },
+    "aichat-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ChatAgentTests.cs",
+            "class": "ChatAgentTests",
+            "method": "NewConversation_OpensWhatOpenPageDoes"
+          }
+        ]
+      }
+    },
+    "aichat-ai-context-browser": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ChatAgentTests.cs",
+            "class": "ChatAgentTests",
+            "method": "TheModelIsToldHowManyConversationsAreListed"
+          }
+        ]
+      }
+    },
+    "aichat-ai-context-conversation": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/AIChat/ConversationModelTests.cs",
+            "class": "ConversationModelTests",
+            "method": "ThePrompt_PutsTheAnalysisInPlaceOfWhatItCovers_AndSaysWhenOlderMessagesWereLeftOut"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ChatAgentTests.cs",
+            "class": "ChatAgentTests",
+            "method": "TheModelIsToldWhatHasBeenSaid_AndWhatThePinnedPagesHold"
+          }
+        ]
+      }
+    },
+    "aichat-conversation-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Search/ConversationSearchableTests.cs",
+            "class": "ConversationSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ChatAgentTests.cs",
+            "class": "ChatAgentTests",
+            "method": "ASearchOfTheConversation_FindsWhatWasSaid_AndMarksWhatIsShown"
+          }
+        ]
+      }
+    },
+    "aichat-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Search/AiChatSearchableTests.cs",
+            "class": "AiChatSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ChatAgentTests.cs",
+            "class": "ChatAgentTests",
+            "method": "ASearch_AnswersTheConversationsThatSayIt_AndLeavesTheList"
+          }
+        ]
+      }
+    },
+    "chat-interface": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ClientTools/ClientBlockParserTests.cs",
+            "class": "ClientBlockParserTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ClientTools/AgentLoopTests.cs",
+            "class": "AgentLoopTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ShellToolsAgentTests.cs",
+            "class": "ShellToolsAgentTests",
+            "method": "TheRibbonsButtons_AreListedWithWhatEachOpens"
+          }
+        ]
+      }
+    },
+    "dotnet-ai-act-dotnet-build": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Dotnet/DotnetViewletViewModelTests.cs",
+            "class": "DotnetViewletViewModelTests",
+            "method": "GetClientTools_ExposesVerbsAndOutdatedCheck"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DotnetAgentTests.cs",
+            "class": "DotnetAgentTests",
+            "method": "Build_AsksFirst_ThenBuildsTheProject"
+          }
+        ]
+      }
+    },
+    "dotnet-ai-act-dotnet-check-outdated-packages": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Dotnet/DotnetViewletViewModelTests.cs",
+            "class": "DotnetViewletViewModelTests",
+            "method": "GetClientTools_ExposesVerbsAndOutdatedCheck"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DotnetAgentTests.cs",
+            "class": "DotnetAgentTests",
+            "method": "Restoring_ThenChecking_NamesThePackageThatHasANewerVersion"
+          }
+        ]
+      }
+    },
+    "dotnet-ai-act-dotnet-clean": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Dotnet/DotnetViewletViewModelTests.cs",
+            "class": "DotnetViewletViewModelTests",
+            "method": "GetClientTools_ExposesVerbsAndOutdatedCheck"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DotnetAgentTests.cs",
+            "class": "DotnetAgentTests",
+            "method": "Clean_AsksFirst_ThenRemovesWhatWasBuilt"
+          }
+        ]
+      }
+    },
+    "dotnet-ai-act-dotnet-restore": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Dotnet/DotnetViewletViewModelTests.cs",
+            "class": "DotnetViewletViewModelTests",
+            "method": "GetClientTools_ExposesVerbsAndOutdatedCheck"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DotnetAgentTests.cs",
+            "class": "DotnetAgentTests",
+            "method": "Restoring_ThenChecking_NamesThePackageThatHasANewerVersion"
+          }
+        ]
+      }
+    },
+    "dotnet-ai-act-dotnet-test": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Dotnet/DotnetViewletViewModelTests.cs",
+            "class": "DotnetViewletViewModelTests",
+            "method": "GetClientTools_ExposesVerbsAndOutdatedCheck"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DotnetAgentTests.cs",
+            "class": "DotnetAgentTests",
+            "method": "Test_AsksFirst_ThenRunsTheProjectsTests"
+          }
+        ]
+      }
+    },
+    "dotnet-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Dotnet/DotnetViewletViewModelTests.cs",
+            "class": "DotnetViewletViewModelTests",
+            "method": "GetContext_WithTarget_NamesTarget"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DotnetAgentTests.cs",
+            "class": "DotnetAgentTests",
+            "method": "TheModelIsToldWhatWouldBeBuilt"
+          }
+        ]
+      }
+    },
+    "git-ai-act-forge-issues": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitForgeTests.cs",
+            "class": "GitForgeTests",
+            "method": "GitHubProvider_DropsPullRequestsFromTheIssuesEndpoint"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Issues_OfARemoteThatIsNoForge_AreSaidToBeOnesItCannotAskFor"
+          }
+        ]
+      }
+    },
+    "git-ai-act-forge-prs": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitForgeTests.cs",
+            "class": "GitForgeTests",
+            "method": "GitHubProvider_MapsPrHeadAndBaseBranches"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "PullRequests_OfARemoteThatIsNoForge_AreSaidToBeOnesItCannotAskFor"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-blame": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "GetBlame_AttributesEachLineToItsLastCommit"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Blame_SaysWhoLastChangedEachLine"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-branch-audit": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitInsightServiceTests.cs",
+            "class": "GitInsightServiceTests",
+            "method": "AuditBranches_MarksAMergedBranchSafe_AndAnUnmergedOneNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "BranchAudit_TellsTheMergedFromTheUnmerged"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-branches": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitServiceTests.cs",
+            "class": "GitServiceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Branches_NamesEachBranch"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-changelog": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitInsightServiceTests.cs",
+            "class": "GitInsightServiceTests",
+            "method": "Changelog_RecoversPullRequestTitlesFromMergeCommits_WithoutANetwork"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Changelog_NamesTheMergedPullRequests"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-compare": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitInsightServiceTests.cs",
+            "class": "GitInsightServiceTests",
+            "method": "Compare_GathersDivergenceStatAndCommits_InOneCall"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Compare_GivesWhatCameBetweenTwoPoints"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-contains": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "GetRefsContaining_ListsTheBranchesAndTagsThatReachIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Contains_NamesTheBranchesAndTagsThatHaveACommit"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-diff": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitServiceTests.cs",
+            "class": "GitServiceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Diff_GivesWhatIsNotYetCommitted_OnlyWhatIsStaged_OrWhatCameBetweenTwoPoints"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-file-at": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "GetFileAt_ReturnsTheContentAsOfThatRevision"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "FileAt_GivesTheFileAsItWasThen"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-file-history": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitInsightServiceTests.cs",
+            "class": "GitInsightServiceTests",
+            "method": "FileHistory_ListsEveryCommitTouchingThePath"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "FileHistory_FollowsAFileThroughItsMove"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-find-work": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitInsightServiceTests.cs",
+            "class": "GitInsightServiceTests",
+            "method": "FindWork_FindsABranchByName_EvenWithNoWorktreeForIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "FindWork_FindsTheBranchTheWorkIsOn"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-log": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitServiceTests.cs",
+            "class": "GitServiceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Log_GivesTheCommits"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-merge-base": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "GetDivergence_ReportsCommonAncestorAndBothCounts"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "MergeBase_GivesWhereTwoBranchesParted"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-recovery": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "GetStashes_ListsWhatWasStashed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Recovery_NamesTheStashAndWhereHeadHasBeen"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-remotes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitServiceTests.cs",
+            "class": "GitServiceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Remotes_GivesEachWithWhereItPoints"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-search-history": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "SearchHistory_FindsWhereAStringArrivedAndWhereItLeft"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "SearchHistory_FindsTheCommitThatChangedTheText"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-show": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitServiceTests.cs",
+            "class": "GitServiceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Show_GivesACommit"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-status": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitServiceTests.cs",
+            "class": "GitServiceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Status_NamesEachChangeByWhereItIs"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-tags": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "GetTags_CarryTargetAndDate_AndFilterByPattern"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Tags_NamesEachTag"
+          }
+        ]
+      }
+    },
+    "git-ai-act-git-worktrees": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitHistoryQueryTests.cs",
+            "class": "GitHistoryQueryTests",
+            "method": "GetWorktrees_ListsALinkedWorktreeWithItsBranchAndState"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "Worktrees_NamesEachLinkedOne"
+          }
+        ]
+      }
+    },
+    "git-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Git/GitContextFormatterTests.cs",
+            "class": "GitContextFormatterTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GitAgentTests.cs",
+            "class": "GitAgentTests",
+            "method": "TheModelIsToldWhereTheRepositoryStands"
+          }
+        ]
+      }
+    },
+    "help-ai-tools": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Help/HelpClientToolsTests.cs",
+            "class": "HelpClientToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/StandingToolsAgentTests.cs",
+            "class": "StandingToolsAgentTests",
+            "method": "TheHelpPages_AreListedByIdAndTitle"
+          }
+        ]
+      }
+    },
+    "integrity-relink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductIntegrityViewModelTests.cs",
+            "class": "ProductIntegrityViewModelTests",
+            "method": "PickingATarget_FillsTheFields_AndApplyResolvesTheIssue"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductPagesAgentTests.cs",
+            "class": "ProductPagesAgentTests",
+            "method": "ApplyingAFix_LeavesTheTreeAsSetSnaplinkDoes"
+          }
+        ]
+      }
+    },
+    "integrity-validate": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Initiatives/Product/SnaplinkValidatorTests.cs",
+            "class": "SnaplinkValidatorTests",
+            "method": "WholeFileCodeLink_ThatExists_IsClean"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductPagesAgentTests.cs",
+            "class": "ProductPagesAgentTests",
+            "method": "Revalidating_FindsWhatValidateFinds"
+          }
+        ]
+      }
+    },
+    "product-ai-context-integrity": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductIntegrityViewModelTests.cs",
+            "class": "ProductIntegrityViewModelTests",
+            "method": "TheContextReportsTheScanVerdict_AndNamesTheBrokenLinks"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductIntegrityViewModelTests.cs",
+            "class": "ProductIntegrityViewModelTests",
+            "method": "ACleanTreeSaysSoOutright_RatherThanJustOmittingTheIssues"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductIntegrityViewModelTests.cs",
+            "class": "ProductIntegrityViewModelTests",
+            "method": "TheSendIsHeldWhileTheScanIsStillRunning"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductPagesAgentTests.cs",
+            "class": "ProductPagesAgentTests",
+            "method": "TheModelIsToldWhichLinksAreBroken"
+          }
+        ]
+      }
+    },
+    "product-viewlet": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductViewletViewModelTests.cs",
+            "class": "ProductViewletViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductPagesAgentTests.cs",
+            "class": "ProductPagesAgentTests",
+            "method": "TheModelIsToldOfTheProductInTheFolder"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 237,
+  "changed_sets": 279,
   "touched_nodes": [
+    "agent-document-tools",
+    "agent-generation-edit-image",
+    "agent-generation-tools",
     "ai-intent-symbol",
+    "aichat-ai-act",
+    "aichat-ai-context-browser",
+    "aichat-ai-context-conversation",
+    "aichat-conversation-search",
+    "aichat-search",
     "audio-ai-act-control-playback",
     "audio-ai-act-listen",
     "audio-ai-act-next-track",
@@ -5228,6 +6012,7 @@
     "audio-ai-act-read-now-playing",
     "audio-ai-act-seek",
     "audio-ai-context",
+    "chat-interface",
     "code-ai-act",
     "code-ai-act-get-editor-text",
     "code-ai-act-get-syntax-tree",
@@ -5242,6 +6027,12 @@
     "console-ai-act-run-command",
     "console-ai-context",
     "console-history-panel",
+    "dotnet-ai-act-dotnet-build",
+    "dotnet-ai-act-dotnet-check-outdated-packages",
+    "dotnet-ai-act-dotnet-clean",
+    "dotnet-ai-act-dotnet-restore",
+    "dotnet-ai-act-dotnet-test",
+    "dotnet-ai-context",
     "email-ai-act",
     "email-ai-act-list-attachments",
     "email-ai-act-read-attachment",
@@ -5252,12 +6043,35 @@
     "font-ai-act-get-font-details",
     "font-ai-act-render-font-preview",
     "font-ai-context",
+    "git-ai-act-forge-issues",
+    "git-ai-act-forge-prs",
+    "git-ai-act-git-blame",
+    "git-ai-act-git-branch-audit",
+    "git-ai-act-git-branches",
+    "git-ai-act-git-changelog",
+    "git-ai-act-git-compare",
+    "git-ai-act-git-contains",
+    "git-ai-act-git-diff",
+    "git-ai-act-git-file-at",
+    "git-ai-act-git-file-history",
+    "git-ai-act-git-find-work",
+    "git-ai-act-git-log",
+    "git-ai-act-git-merge-base",
+    "git-ai-act-git-recovery",
+    "git-ai-act-git-remotes",
+    "git-ai-act-git-search-history",
+    "git-ai-act-git-show",
+    "git-ai-act-git-status",
+    "git-ai-act-git-tags",
+    "git-ai-act-git-worktrees",
+    "git-ai-context",
     "hdf5-ai-act-describe",
     "hdf5-ai-act-list",
     "hdf5-ai-act-read",
     "hdf5-ai-act-select",
     "hdf5-ai-context",
     "help-ai-context",
+    "help-ai-tools",
     "help-search",
     "hex-ai-act-find-bytes",
     "hex-ai-act-get-selection",
@@ -5285,6 +6099,8 @@
     "images-edit-ai-fill-selection",
     "images-edit-ai-generate-layer",
     "images-edit-ai-history",
+    "integrity-relink",
+    "integrity-validate",
     "log-viewer-ai-act-highlight-levels",
     "log-viewer-ai-act-read-lines",
     "log-viewer-ai-act-read-selected-lines",
@@ -5363,11 +6179,13 @@
     "product-ai-act-product-zoom",
     "product-ai-act-read-graph",
     "product-ai-context-graph",
+    "product-ai-context-integrity",
     "product-ai-context-sunburst",
     "product-concerns",
     "product-search",
     "product-search-passes",
     "product-status-rollup",
+    "product-viewlet",
     "projects-ai-act-list-projects",
     "projects-ai-act-read-backlog-item",
     "projects-ai-act-read-project",

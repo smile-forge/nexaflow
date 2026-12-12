@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -40,6 +41,41 @@ internal static class AgentTest
 
         Assert.AreEqual(1, run.Approver.ContextReleaseRequests.Count, "the person is asked before a high-risk page is read by a model elsewhere");
         Assert.AreEqual(0, run.Steps, "what was not released was not sent");
+    }
+
+    /// <summary>A runtime of a workspace of its own with a window on it that draws nothing: what the shell opens there, asks there
+    /// and picks up there is on record. On the suite's UI thread.</summary>
+    /// <param name="desktop">The other windows on the desktop, for a test that says what they are.</param>
+    /// <param name="tasks">Where the assistant's slow work runs, as the app's background tasks; without it such work is waited for.</param>
+    public static (WorkspaceRuntime Runtime, FakeWindowHost Window) Windowed(IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null)
+    {
+        var runtime = TestRuntimes.Unstarted(new Workspace { Name = $"agent-{Guid.NewGuid():N}" }, desktop: desktop, tasks: tasks);
+        var window  = new FakeWindowHost { IsFocused = true };
+        runtime.ShellServices.RegisterWindow(window);
+        return (runtime, window);
+    }
+
+    /// <summary>Calls a tool that runs without asking, and gives what the model was answered.</summary>
+    public static async Task<string> AnsweredAsync(this OpenedPage page, string tool, JsonObject? arguments = null)
+    {
+        var run = await page.CalledAsync(tool, arguments);
+        run.AssertCalledOnce(tool);
+        Assert.AreEqual(0, run.Approver.BatchRequests, $"{tool} runs without asking");
+        return run.AnswerToStep(0);
+    }
+
+    /// <summary>Calls a tool the user is asked about: declined first, after which <paramref name="nothingDone"/> must hold, then
+    /// allowed. Gives what the model was answered.</summary>
+    public static async Task<string> AskedFirstAsync(this OpenedPage page, string tool, JsonObject? arguments, Func<bool> nothingDone)
+    {
+        await page.CalledAsync(tool, (JsonObject?)arguments?.DeepClone(), approver: Declining());
+        page.Settle();
+        Assert.IsTrue(nothingDone(), $"a declined {tool} does nothing");
+
+        var run = await page.CalledAsync(tool, arguments);
+        run.AssertCalledOnce(tool);
+        Assert.AreEqual(1, run.Approver.BatchRequests, $"{tool} is put to the user first");
+        return run.AnswerToStep(0);
     }
 }
 

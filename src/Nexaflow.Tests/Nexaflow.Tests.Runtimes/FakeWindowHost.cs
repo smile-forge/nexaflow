@@ -4,10 +4,10 @@ using Nexaflow.Shell.Models;
 using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 
-namespace Nexaflow.Tests.Core.Unit;
+namespace Nexaflow.Tests.Runtimes;
 
 /// <summary>
-/// Minimal IWindowHost stub for ShellServices unit tests.
+/// A window that draws nothing, for what is asked of the session's shell: the tabs it is handed, the questions it is asked.
 /// Showing, closing and placing a window do nothing here.
 /// </summary>
 internal sealed class FakeWindowHost : IWindowHost
@@ -45,8 +45,18 @@ internal sealed class FakeWindowHost : IWindowHost
     public void SetActiveTab(Page tab) { }
     public void ShowError(string message) { }
     public void ShowNotification(string message) { }
+    /// <summary>The titles of the questions the person was asked, in order.</summary>
+    public List<string> Questions { get; } = [];
+
+    /// <summary>What the person answers a question with; null leaves it unanswered.</summary>
+    public bool? Answers { get; set; }
+
     public void ShowConfirmation(string title, string prompt, Action onConfirm, Action? onCancel = null,
-                                 string? confirmLabel = null, string? cancelLabel = null) { }
+                                 string? confirmLabel = null, string? cancelLabel = null)
+    {
+        Questions.Add(title);
+        if (Answers is { } answer) (answer ? onConfirm : onCancel)?.Invoke();
+    }
     public void ShowPrompt(string title, string label, string initialValue, Action<string> onConfirm, Action? onCancel = null) { }
     public void AddRibbonPin(RibbonPinRequest request) { }
     public void InsertChatInput(string text) { }

@@ -41,8 +41,9 @@ public sealed class SnaplinkTargetCatalog(string productRoot)
 
     public string ProductRoot { get; } = productRoot;
 
-    /// <summary>The absolute path of a product-relative (or already absolute) document.</summary>
-    public string FullPath(string doc) => Path.IsPathRooted(doc) ? doc : Path.Combine(ProductRoot, doc);
+    /// <summary>Where the file a snaplink names is, written as the file system writes it: a tab opened on it is then the same tab
+    /// as one opened on the file from anywhere else.</summary>
+    public string FullPath(string doc) => Path.GetFullPath(Path.IsPathRooted(doc) ? doc : Path.Combine(ProductRoot, doc));
 
     // ── The Integrity page: re-pointing a link ───────────────────────────────
 

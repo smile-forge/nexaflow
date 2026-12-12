@@ -13,7 +13,9 @@ namespace Nexaflow.Tests.Agent;
 /// <item><c>context:&lt;PageKind&gt;</c> — for every page the feature manager can open: what the model is told of it.</item>
 /// <item><c>open:&lt;PageKind&gt;</c> — for every page: the suites can open it (<see cref="PageSamples"/>), which is how its tools are known.</item>
 /// <item><c>tool:&lt;PageKind&gt;/&lt;tool&gt;</c> — for every tool an opened page offers the model, the search a searchable page gets included.</item>
-/// <item><c>open:viewlet:&lt;Type&gt;</c> — for every viewlet that gives the model a surface of its own.</item>
+/// <item><c>open:viewlet:&lt;Type&gt;</c> — for every viewlet that gives the model a surface of its own, by its view-model: the suites can
+/// show it over a folder (<see cref="PageSamples.Viewlets"/>).</item>
+/// <item><c>tool:viewlet:&lt;Type&gt;/&lt;tool&gt;</c> — for every tool a shown viewlet adds to the file pane.</item>
 /// <item><c>tool:standing/&lt;tool&gt;</c> — for every tool the features offer on every page.</item>
 /// <item><c>tool:shell/&lt;tool&gt;</c> — for every tool the workspace offers on every page: the shell's, what it can make, what it can work through.</item>
 /// <item><c>action:&lt;Owner&gt;/&lt;AutomationId&gt;</c> — for every id the views declare (<see cref="AutomationIdInventory"/>), the owner the feature or library
@@ -40,6 +42,12 @@ internal static class AgentCoverageKeys
             foreach (var tool in page.Tools) keys.Add($"tool:{sample.PageKind}/{tool.Name}");
         }
 
+        foreach (var sample in PageSamples.Viewlets)
+        {
+            using var page = await OpenedPage.OpenAsync(sample);
+            foreach (var tool in page.Viewlet(sample.Viewlet!).GetClientTools()) keys.Add($"tool:viewlet:{sample.Viewlet}/{tool.Name}");
+        }
+
         foreach (var viewlet in runtime.FeatureManager.Catalog.TypesImplementing<IViewletAiSurface>())
             keys.Add("open:viewlet:" + viewlet.Name);
         foreach (var tool in runtime.FeatureManager.GetStandingClientTools(runtime))
@@ -49,8 +57,11 @@ internal static class AgentCoverageKeys
         return keys;
     }
 
-    /// <summary>The pages the suites can open: what needs no test to say it is covered.</summary>
-    public static IReadOnlySet<string> Opened() => PageSamples.All.Select(sample => "open:" + sample.PageKind).ToHashSet(StringComparer.Ordinal);
+    /// <summary>The pages the suites can open, and the viewlets: what needs no test to say it is covered.</summary>
+    public static IReadOnlySet<string> Opened() =>
+        PageSamples.All.Select(sample => "open:" + sample.PageKind)
+                   .Concat(PageSamples.Viewlets.Select(sample => "open:viewlet:" + sample.Viewlet))
+                   .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Every id the views declare (<see cref="AutomationIdInventory"/>, the inventory the journeys' guard holds its list against), as

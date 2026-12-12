@@ -42,6 +42,10 @@ internal sealed record PageSample(string PageKind, IReadOnlyDictionary<string, s
     /// <summary>For a page that reads or changes the machine: its view-model built on doubles, so what the machine holds is what a
     /// test says and nothing is done to it. Null for a page opened exactly as the app opens it.</summary>
     public Func<WorkspaceRuntime, IPageViewModel>? OnDoubles { get; init; }
+
+    /// <summary>For a file pane over a folder a viewlet shows over: the name of that viewlet's view-model, the one this sample
+    /// is for. Null for any other sample.</summary>
+    public string? Viewlet { get; init; }
 }
 
 /// <summary>
@@ -295,6 +299,44 @@ internal static class PageSamples
     public static PageSample ProductResults(string? root = null, string query = "Circle") =>
         new("ProductSearch", new Dictionary<string, string> { ["path"] = root ?? ProductFixture.Create(), ["query"] = query });
 
+    /// <summary>The snaplink integrity page over a product folder of the test's own.</summary>
+    public static PageSample ProductIntegrity(string? root = null) =>
+        new("ProductIntegrity", new Dictionary<string, string> { ["path"] = root ?? ProductFixture.Create() });
+
+    /// <summary>The browser of the workspace's saved conversations.</summary>
+    public static PageSample AiChat() => new("AIChat", None());
+
+    /// <summary>A conversation: the saved one named, or a new one.</summary>
+    public static PageSample Conversation(string? conversationId = null) =>
+        new("Conversation", conversationId is null ? None() : new Dictionary<string, string> { ["conversationId"] = conversationId });
+
+    /// <summary>The file pane over a folder of the test's own.</summary>
+    public static PageSample Folder(string path) => new("FileSystem", new Dictionary<string, string> { ["mode"] = "path", ["path"] = path });
+
+    /// <summary>The file pane over a repository (<see cref="GitFixture"/>), which the Git viewlet shows over.</summary>
+    public static PageSample GitRepository(string? folder = null) => Folder(folder ?? GitFixture.Create()) with { Viewlet = "GitViewletViewModel" };
+
+    /// <summary>The file pane over a .NET project, which the dotnet viewlet shows over. A test that runs the SDK on it makes the
+    /// project with a <see cref="DotnetFixture"/>; the one made otherwise is only ever read.</summary>
+    public static PageSample DotnetProject(string? folder = null) => Folder(folder ?? BareProject()) with { Viewlet = "DotnetViewletViewModel" };
+
+    /// <summary>The file pane over a product folder (<see cref="ProductFixture"/>), which the Product viewlet shows over.</summary>
+    public static PageSample ProductFolder(string? root = null) => Folder(root ?? ProductFixture.Create()) with { Viewlet = "ProductViewletViewModel" };
+
+    /// <summary>One sample for each viewlet that gives the assistant a surface of its own: the file pane over a folder it shows over.</summary>
+    public static IReadOnlyList<PageSample> Viewlets => _viewlets ??= [GitRepository(), DotnetProject(), ProductFolder()];
+
+    private static IReadOnlyList<PageSample>? _viewlets;
+
+    private static string BareProject()
+    {
+        var folder = TestTemp.CreateSubdirectory("agent-project-").FullName;
+        File.WriteAllText(System.IO.Path.Combine(folder, "Widgets.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        // No package source: the check the viewlet makes of a project it shows has nowhere to fetch from.
+        File.WriteAllText(System.IO.Path.Combine(folder, "NuGet.config"), "<configuration><packageSources><clear /></packageSources></configuration>");
+        return folder;
+    }
+
     /// <summary>File systems whose panes list nothing, for a page over a place that is not there.</summary>
     private static IFileSystems EmptyFileSystems()
     {
@@ -337,7 +379,8 @@ internal static class PageSamples
         Processes(), ProcessDetail(), SystemInfo(), SystemServices(), SystemEnvVars(),
         WindowsApps(), Registry(), Network(), UsbDevice(), UsbProbe(),
         CommandPrompt(), DistroShell(), SerialTerminal(), Logs(), HelpPane(),
-        SearchTab(), ProjectList(), ProjectPage(), ProductPage(), ProductResults(),
+        SearchTab(), ProjectList(), ProjectPage(), ProductPage(), ProductResults(), ProductIntegrity(),
+        AiChat(), Conversation(),
     ];
 
     private static IReadOnlyList<PageSample>? _all;
