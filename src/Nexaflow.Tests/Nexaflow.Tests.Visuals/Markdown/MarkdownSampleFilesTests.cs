@@ -15,7 +15,7 @@ public class MarkdownSampleFilesTests
     public void Dataset_MaterialisesAllMarkdownSamples()
     {
         var files = TestSampleData.Files("markdown");
-        Assert.AreEqual(45, files.Count);   // 24 mermaid + nomnoml + packet + treemap + treeview + eventmodeling + extensions + 4 latex-math + 2 music + qr + barcode + datamatrix + pdf417 + aztec + smiles + wordcloud + plots + mixed-content
+        Assert.AreEqual(47, files.Count);   // 24 mermaid + nomnoml + packet + treemap + treeview + eventmodeling + extensions + 4 latex-math + 2 music + qr + barcode + datamatrix + pdf417 + aztec + smiles + wordcloud + plots + mixed-content + long-name.markdown + packaged.mdz
 
         foreach (var path in files)
         {

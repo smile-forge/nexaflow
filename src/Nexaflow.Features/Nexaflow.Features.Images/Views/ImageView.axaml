@@ -87,7 +87,8 @@
                                TextTrimming="CharacterEllipsis" Margin="6,4"/>
                     <Panel Margin="6,6,6,2">
                         <TextBlock Text="🖼" FontSize="36" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="muted"
-                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}"
+                                   AutomationProperties.AutomationId="Image_ThumbPending"/>
                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         <Border Classes="ratingBadge" Classes.rejected="{Binding IsRejected}" IsVisible="{Binding HasRating}">
                             <TextBlock Text="{Binding RatingMark}"/>

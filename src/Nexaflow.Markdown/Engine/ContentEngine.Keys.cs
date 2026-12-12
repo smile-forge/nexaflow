@@ -290,7 +290,7 @@ public sealed partial class ContentEngine : IContentEditorView
             over = over.Select(Math.Min(edge, over.Caret), Math.Abs(edge - over.Caret));
         }
 
-        return Edited(EditKind.Erasing, string.Empty, new Landing(over, _laid, this.At));
+        return Edited(EditKind.Erasing, string.Empty, new Landing(over, _laid, this.At) { Memories = this.MemoryOf });
     }
 
     /// <summary>Whether the content is laid line by line — code, or text shown as typed — where a block of columns can be picked out.</summary>

@@ -1,7 +1,9 @@
 using System;
+using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Engine.Editing;
 
@@ -19,4 +21,10 @@ public readonly record struct Landing(EditState State, Laid Laid, int At)
     /// where nothing laid names a part for it to land in, as in a formula with nothing written yet. Null for a document.
     /// </summary>
     public ContentLanguage? WrittenIn { get; init; }
+
+    /// <summary>
+    /// What the stages of the reading whose root an edit reaches keep of their own work — asked of that root, since an edit may land in
+    /// content read inside the document by a reading of its own. Null where nothing keeps any.
+    /// </summary>
+    public Func<ContentNode, StageMemory?>? Memories { get; init; }
 }

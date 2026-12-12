@@ -117,9 +117,38 @@ public sealed class ClipboardRouter
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!IsPasteKey(e) || TargetFor(e.Source as StyledElement) is not { } target) return;
+        if (!IsPasteKey(e)) return;
+
+        var origin = e.Source as StyledElement;
+        if (TargetFor(origin) is { } target)
+        {
+            e.Handled = true;
+            _ = PasteAsync(target);
+            return;
+        }
+
+        // A copy pressed a moment before is still being made: the paste waits for it, rather than finding the clipboard as it was.
+        if (_clipboard.Written.IsCompleted || PastesItselfAlong(origin)) return;
         e.Handled = true;
-        _ = PasteAsync(target);
+        _ = PasteOnceWrittenAsync(origin);
+    }
+
+    /// <summary>Pastes from <paramref name="origin"/> out once the clipboard's writes are made — where something then takes it.</summary>
+    private async Task PasteOnceWrittenAsync(StyledElement? origin)
+    {
+        await _clipboard.Written;
+        if (TargetFor(origin) is { } target) await PasteAsync(target);
+    }
+
+    /// <summary>Whether a paste begun at <paramref name="origin"/> is in a surface that pastes for itself.</summary>
+    private bool PastesItselfAlong(StyledElement? origin)
+    {
+        for (var at = origin; at is not null && !ReferenceEquals(at, _root); at = DropHitTesting.Parent(at))
+        {
+            if (PastesItself(at)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>The platform's paste keys; Ctrl+V and Shift+Insert where it names none.</summary>

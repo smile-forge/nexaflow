@@ -48,15 +48,17 @@ namespace Nexaflow.Features.WindowsFileSystem.FileActions
 
         public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PerformActionAsync([filePath], ct);
 
-        public async Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
-        {
-            // See CopyFiles: an empty file-drop list replaces the user's clipboard, so an empty selection
-            // must stop before the clipboard rather than clearing it and reporting success.
-            var paths = await _paths.RealizeAsync(filePaths, ct);
-            if (paths.Length == 0) return false;
+        public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
+            // The write counts from the press, so a paste pressed while the files are still being made ready waits for them.
+            => _shell.Clipboard.WriteAsync(async token =>
+            {
+                // See CopyFiles: an empty file-drop list replaces the user's clipboard, so an empty selection
+                // must stop before the clipboard rather than clearing it and reporting success.
+                var paths = await _paths.RealizeAsync(filePaths, token);
+                if (paths.Length == 0) return null;
 
-            // Companions ride along, so a paste anywhere — here or in Explorer — moves them too.
-            return await _shell.Clipboard.WriteAsync(ComposedPayload.OfFiles(_companions.WithCompanions(paths), cut: true), ct);
-        }
+                // Companions ride along, so a paste anywhere — here or in Explorer — moves them too.
+                return ComposedPayload.OfFiles(_companions.WithCompanions(paths), cut: true);
+            }, ct);
     }
 }

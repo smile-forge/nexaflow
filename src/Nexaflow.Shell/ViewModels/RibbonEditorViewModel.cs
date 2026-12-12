@@ -298,9 +298,10 @@ public sealed partial class RibbonEditorViewModel : ObservableObject
         });
         InsertBeforeSelected(card);
 
-        // Drop the just-added page from the dropdown so it can't be added twice in one session.
+        // The next page is chosen before the one added leaves the dropdown — it can't be added twice in one session — so Add never
+        // greys out between the two, which would take the keyboard's focus off it.
+        PageToAdd = AvailablePages.FirstOrDefault(page => page != entry);
         AvailablePages.Remove(entry);
-        PageToAdd = AvailablePages.FirstOrDefault();
         Selected  = card;
     }
 

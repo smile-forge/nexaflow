@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared test support for the suites that run the session as the app builds it. NOT a test project: it holds what more than one
+       suite needs so none copies it — the session's workspace runtimes (TestRuntimes), the UI thread they run on (UiTurns), the world
+       a suite starts in (TestSession), and the scripted model and the person approving that the agent loop is run against. Its types
+       are internal, shown to the suites that use them. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- TestFramework only: UiTurns asserts, and nothing here is itself run. -->
+    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+    <PackageReference Include="NSubstitute" Version="6.2.0" />
+    <!-- The session's UI thread, as the shell runs it: Avalonia's, on the headless platform drawing with Skia (UiTurns). -->
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
+    <!-- The app, whose platform the session is built over here as it is there, and the features it ships. -->
+    <ProjectReference Include="..\..\Nexaflow.Shell\Nexaflow.Shell.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Core" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Agent" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <!-- The session, the assistant and the composition root the app adapts, which these build. -->
+    <Using Include="Nexaflow.Session" />
+    <Using Include="Nexaflow.Session.AI" />
+    <Using Include="Nexaflow.Session.Help" />
+    <Using Include="Nexaflow.Session.Localization" />
+    <Using Include="Nexaflow.Session.Models" />
+    <Using Include="Nexaflow.Session.Services" />
+    <Using Include="Nexaflow.Session.Services.Elevation" />
+    <Using Include="Nexaflow.Session.Services.LocalAi" />
+    <Using Include="Nexaflow.Session.Services.Logging" />
+    <Using Include="Nexaflow.Session.Services.Tools" />
+    <Using Include="Nexaflow.Assistant" />
+    <Using Include="Nexaflow.Assistant.Agent" />
+    <Using Include="Nexaflow.Assistant.Documents" />
+    <Using Include="Nexaflow.Assistant.Generation" />
+    <Using Include="Nexaflow.Assistant.ShellAi" />
+    <Using Include="Nexaflow.Assistant.Voice" />
+    <Using Include="Nexaflow.Host" />
+  </ItemGroup>
+
+</Project>

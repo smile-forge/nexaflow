@@ -156,6 +156,7 @@ jobs:
         run: |
           $tests = [ordered]@{
             'Nexaflow.Tests.Core'              = 'net10.0-windows10.0.19041.0'
+                          'Nexaflow.Tests.Agent'             = 'net10.0-windows10.0.19041.0'
             'Nexaflow.Tests.Features'          = 'net10.0-windows10.0.19041.0'
             'Nexaflow.Tests.Features.Viewers'  = 'net10.0-windows10.0.19041.0'
             'Nexaflow.Tests.Features.WindowsOS' = 'net10.0-windows10.0.19041.0'

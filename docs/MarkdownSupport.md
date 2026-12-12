@@ -227,7 +227,7 @@ straight runs and rounded corners where nothing asks otherwise, which keeps to t
 what it meets; `curve: basis` sweeps a B-spline inside the corners, `catmullRom`, `cardinal` or `natural` passes through every
 point as a pen would, `linear` draws straight lines, and `look: handDrawn` draws by hand where no `curve` is named. A link's own
 `curve` beats the front matter's. State, C4, requirement, mind-map and Cynefin diagrams read the same `curve` under their own
-section, and `look`. **Divergences from Mermaid:** a label is written on one line, where
+section, and `look`; a mind map's branches sweep as `basis` draws them where neither asks otherwise. **Divergences from Mermaid:** a label is written on one line, where
 Mermaid lets a markdown string run across several — `<br/>` breaks a line here; `htmlLabels`, `defaultRenderer` and `useMaxWidth`
 have nothing to ask for, since labels are drawn by the layout tree, there is one layout, and the chart is drawn at the size its
 nodes come to; nothing is fetched, so an `icon:` node is drawn in its `form:` as an icon of a pack the app ships, where it names
@@ -477,7 +477,7 @@ middle of its child's, thinning as it goes further out. Where the theme's `cScal
 simulation (`cose-bilkent`) that settles somewhere different every run; this is its `tidy-tree` layout, which is the same every
 time, and what `layout:` names is read and kept.
 **The front matter is applied** ([`MindmapConfig`](../src/Nexaflow.Markdown/Mermaid/Mindmap/MindmapConfig.cs)): `config:
-mindmap:` `padding` and `maxNodeWidth` (`useMaxWidth` read); and the `themeVariables:` `cScale0`…`cScale11`,
+mindmap:` `padding`, `maxNodeWidth` and `curve` (a B-spline, as `basis` draws it, where none is named; `useMaxWidth` read); and the `themeVariables:` `cScale0`…`cScale11`,
 `cScaleLabel0`…`cScaleLabel11` and `cScaleInv0`…`cScaleInv11` for the branches, with `git0` and `gitBranchLabel0` for the root.
 A colour nobody wrote is the theme's. **Not applied:** classes, since a mindmap declares none; markdown strings' formatting — `**bold**` is drawn as written, because what is drawn is
 what is typed into, and hiding the asterisks would leave a caret nowhere to stand; and the `handDrawn` look.

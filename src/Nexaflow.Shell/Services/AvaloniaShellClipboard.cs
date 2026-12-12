@@ -32,6 +32,9 @@ internal sealed class AvaloniaShellClipboard : IShellClipboard, IDisposable
     private readonly IClipboardWatch _watch;
     private IReadOnlySet<string> _kinds = Nothing;
 
+    private readonly Lock _gate = new();
+    private Task _written = Task.CompletedTask;
+
     /// <param name="window">The window whose clipboard is used: the one last active, or any open; null while none is open.</param>
     /// <param name="watch">Says when the clipboard changed.</param>
     public AvaloniaShellClipboard(Func<TopLevel?> window, IClipboardWatch watch)
@@ -49,22 +52,57 @@ internal sealed class AvaloniaShellClipboard : IShellClipboard, IDisposable
     /// meanwhile.</summary>
     public void Refresh() => _ = RefreshAsync();
 
-    public Task<IDragPayload> ReadAsync(IReadOnlyCollection<string> kinds, CancellationToken ct = default)
-        => OnClipboardAsync<IDragPayload>(async clipboard =>
+    public async Task<IDragPayload> ReadAsync(IReadOnlyCollection<string> kinds, CancellationToken ct = default)
+    {
+        // What a write asked for before the read put there is what it reads.
+        await Written.WaitAsync(ct);
+        return await OnClipboardAsync<IDragPayload>(async clipboard =>
             await clipboard.TryGetDataAsync() is { } data
                 ? await DataTransferPayload.ReadAsync(data, kinds)
                 : ComposedPayload.Empty,
             ComposedPayload.Empty, ct);
+    }
 
     public Task<bool> WriteAsync(IDragPayload payload, CancellationToken ct = default)
-        => OnClipboardAsync(async clipboard =>
+        => WriteAsync(_ => Task.FromResult<IDragPayload?>(payload), ct);
+
+    public async Task<bool> WriteAsync(Func<CancellationToken, Task<IDragPayload?>> compose, CancellationToken ct = default)
+    {
+        var made = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task before;
+        lock (_gate)
         {
-            if (_window()?.StorageProvider is not { } storage) return false;
-            await clipboard.SetDataAsync(await PayloadTransfer.FromAsync(payload, storage));
-            await clipboard.FlushAsync();
-            Hold(KindsOf(payload));
-            return true;
-        }, false, ct);
+            before = _written;
+            _written = made.Task;
+        }
+
+        try
+        {
+            // Made while the writes before it finish, and written after them, so the clipboard ends holding the last one asked for.
+            var payload = await compose(ct);
+            await before;
+            return payload is not null && await OnClipboardAsync(async clipboard =>
+            {
+                if (_window()?.StorageProvider is not { } storage) return false;
+                await clipboard.SetDataAsync(await PayloadTransfer.FromAsync(payload, storage));
+                await clipboard.FlushAsync();
+                Hold(KindsOf(payload));
+                return true;
+            }, false, ct);
+        }
+        finally
+        {
+            made.SetResult();
+        }
+    }
+
+    public Task Written
+    {
+        get
+        {
+            lock (_gate) return _written;
+        }
+    }
 
     public Task<bool> ClearAsync(CancellationToken ct = default)
         => OnClipboardAsync(async clipboard =>

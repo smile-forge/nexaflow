@@ -14,6 +14,9 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Shell;
+using Nexaflow.Tests.Runtimes;
+using static Nexaflow.Tests.Runtimes.AgentServices;
+using static Nexaflow.Tests.Runtimes.ScriptedLlmProvider;
 
 namespace Nexaflow.Tests.Core.Unit.ClientTools;
 
@@ -22,89 +25,6 @@ namespace Nexaflow.Tests.Core.Unit.ClientTools;
 public class AgentLoopTests
 {
     // ── Fakes ──────────────────────────────────────────────────────────────
-
-    private sealed class ScriptedLlmProvider(IEnumerable<string> responses, string rankReply = "1,2,3,4") : ILlmProvider
-    {
-        private readonly Queue<string> _responses = new(responses);
-        public List<string> SystemPrompts { get; } = [];
-
-        /// <summary>Every conversation this model was asked to continue, tool ranking aside.</summary>
-        public List<IReadOnlyList<LlmMessage>> Conversations { get; } = [];
-
-        /// <summary>Every request this model was sent, tool ranking included.</summary>
-        public int Calls { get; private set; }
-
-        public string        ProviderName { get; init; } = "fake";
-        public DataResidency Residency    { get; init; } = DataResidency.LeavesMachine;
-        public bool          IsAvailable  { get; init; } = true;
-
-        /// <summary>Which model this one, judging, sends a request to.</summary>
-        public string Judgement { get; init; } = "large";
-
-        public string Name => ProviderName;
-
-        public IAsyncEnumerable<LlmStreamEvent> StreamAsync(
-            IReadOnlyList<LlmMessage> messages, CancellationToken ct = default)
-        {
-            ct.ThrowIfCancellationRequested();
-            Calls++;
-            var lastUser = messages.LastOrDefault(m => m.Role == LlmRole.User)?.Text ?? string.Empty;
-            if (lastUser.Contains("Most relevant tool numbers"))
-                return Streamed(rankReply, ct);
-            if (lastUser.Contains("Which assistant should take it?"))
-                return Streamed(Judgement, ct);
-
-            SystemPrompts.Add(messages.FirstOrDefault(m => m.Role == LlmRole.System)?.Text ?? string.Empty);
-            Conversations.Add([.. messages]);
-            return Streamed(_responses.Count > 0 ? _responses.Dequeue() : "done", ct);
-        }
-
-        public Task<IReadOnlyList<string>> GetAvailableModelsAsync(CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<string>>(["m"]);
-    }
-
-    /// <summary>A reply the way a model sends it: a few characters at a time, so a fence can be cut anywhere.</summary>
-    private static async IAsyncEnumerable<LlmStreamEvent> Streamed(
-        string text, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
-    {
-        for (var i = 0; i < text.Length; i += 5)
-        {
-            ct.ThrowIfCancellationRequested();
-            await Task.Yield();
-            yield return new LlmTextDelta(text.Substring(i, Math.Min(5, text.Length - i)));
-        }
-    }
-
-    private sealed class FakeApprover : IAIResponseHandler
-    {
-        public bool BatchResult = true;
-        public bool PlanResult  = true;
-        public int  BatchRequests;
-        public int  PlanRequests;
-        public string? Final;
-        public string? LastExplanation;
-
-        /// <summary>Every draft shown, in order, and how each draft ended.</summary>
-        public List<string> Drafts { get; } = [];
-        public List<bool>   DraftEnds { get; } = [];
-
-        public bool ContextReleaseResult;
-        public List<IReadOnlyList<string>> ContextReleaseRequests { get; } = [];
-
-        public Task<bool> RequestContextReleaseAsync(IReadOnlyList<string> destinations, CancellationToken ct)
-        { ContextReleaseRequests.Add(destinations); return Task.FromResult(ContextReleaseResult); }
-
-        public void BeginResponse(string userText) { }
-        public Task<bool> RequestToolBatchApprovalAsync(string explanation, IReadOnlyList<ToolCall> batch, CancellationToken ct)
-        { BatchRequests++; LastExplanation = explanation; return Task.FromResult(BatchResult); }
-        public Task<bool> RequestPlanApprovalAsync(ClientPlan plan, CancellationToken ct)
-        { PlanRequests++; return Task.FromResult(PlanResult); }
-        public void ReportProgress(string message) { }
-        public void ShowReplyDraft(string draftMarkdown) => Drafts.Add(draftMarkdown);
-        public void EndReplyDraft(bool keep) => DraftEnds.Add(keep);
-        public void ShowFinal(string finalMarkdown) => Final = finalMarkdown;
-        public void Abort() { }
-    }
 
     private sealed class RecordingTool(string name, ToolSafety safety, bool parallelizable = false, bool exempt = false) : IClientTool
     {
@@ -244,18 +164,6 @@ public class AgentLoopTests
 
     private static AIService BuildService(ILlmProvider provider) => Configured(NewServiceOnAWiredRuntime(), provider);
 
-    /// <summary><paramref name="svc"/> answering through <paramref name="provider"/> for every ability a turn uses.</summary>
-    private static AIService Configured(AIService svc, ILlmProvider provider)
-    {
-        svc.Register("c1", provider);   // execution instances are keyed by column id
-        svc.LoadAbilityConfig(new AiConfig
-        {
-            Columns     = [new ProviderModelPair { Id = "c1", ProviderName = "fake", Model = "m" }],
-            Assignments = { ["GeneralIntelligence"] = AbilityChain.Of("c1"), ["Disambiguation"] = AbilityChain.Of("c1") }
-        });
-        return svc;
-    }
-
     /// <summary>A service whose Conversation and Disambiguation abilities are both served by
     /// <paramref name="chain"/>, in that order.</summary>
     private static AIService BuildChainService(params (string Id, ILlmProvider Provider)[] chain)
@@ -272,9 +180,6 @@ public class AgentLoopTests
         return svc;
     }
 
-    private static string ToolBlock(string tool, string args = "{}")
-        => $"```client_tool\n{{\"tool\":\"{tool}\",\"arguments\":{args}}}\n```";
-
     // ── Tests ──────────────────────────────────────────────────────────────
 
     [TestMethod]
@@ -282,7 +187,7 @@ public class AgentLoopTests
     {
         var tool     = new RecordingTool("get_x", ToolSafety.SafeOperation);
         var provider = new ScriptedLlmProvider([ToolBlock("get_x"), "All done."]);
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "do it", true, approver, default);
 
@@ -298,7 +203,7 @@ public class AgentLoopTests
     public async Task Answer_IsShownAsItIsWritten_ThenReplacedByTheFinal()
     {
         const string answer = "The build failed because the test project no longer compiles.";
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         await BuildService(new ScriptedLlmProvider([answer])).RunAgentAsync(new TestPage(), "why", true, approver, default);
 
@@ -321,7 +226,7 @@ public class AgentLoopTests
             Tools      = [new RecordingTool("end_voice_session", ToolSafety.SafeOperation)],
         };
 
-        await BuildService(provider).RunAgentAsync(new TestPage(pageTools), "What time is it?", true, new FakeApprover(), options);
+        await BuildService(provider).RunAgentAsync(new TestPage(pageTools), "What time is it?", true, new RecordingApprover(), options);
 
         var conversation = provider.Conversations.Single();
         CollectionAssert.AreEqual(new[] { LlmRole.System, LlmRole.User, LlmRole.Assistant, LlmRole.User }, conversation.Select(m => m.Role).ToArray());
@@ -339,7 +244,7 @@ public class AgentLoopTests
     {
         var tool     = new RecordingTool("get_x", ToolSafety.SafeOperation);
         var provider = new ScriptedLlmProvider(["Let me look at the file.\n" + ToolBlock("get_x"), "Found it."]);
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         await BuildService(provider).RunAgentAsync(new TestPage(tool), "look", true, approver, default);
 
@@ -355,7 +260,7 @@ public class AgentLoopTests
     {
         var tool     = new RecordingTool("write_x", ToolSafety.RequiresApproval);
         var provider = new ScriptedLlmProvider(["I'll write the file.\n" + ToolBlock("write_x"), "Written."]);
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         await BuildService(provider).RunAgentAsync(new TestPage(tool), "write", true, approver, default);
 
@@ -367,7 +272,7 @@ public class AgentLoopTests
     public async Task AMalformedBlock_TakesItsDraftAway_ForTheRetry()
     {
         var provider = new ScriptedLlmProvider(["Trying.\n```client_tool\n{not json\n```", "Answered."]);
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         await BuildService(provider).RunAgentAsync(new TestPage(), "go", true, approver, default);
 
@@ -384,7 +289,7 @@ public class AgentLoopTests
         var second = new ScriptedLlmProvider(["from the second"]);
 
         var res = await BuildChainService(("c1", first), ("c2", second))
-            .RunAgentAsync(new TestPage(), "q", true, new FakeApprover(), default);
+            .RunAgentAsync(new TestPage(), "q", true, new RecordingApprover(), default);
 
         Assert.AreEqual("from the second", res!.Text);
         Assert.AreEqual(0, first.Calls);
@@ -395,7 +300,7 @@ public class AgentLoopTests
     {
         var cloud    = new ScriptedLlmProvider(["from the cloud"]) { ProviderName = "Claude" };
         var local    = new ScriptedLlmProvider(["from here"]) { ProviderName = "Ollama", Residency = DataResidency.StaysOnMachine };
-        var approver = new FakeApprover { ContextReleaseResult = true };
+        var approver = new RecordingApprover { ContextReleaseResult = true };
 
         var res = await BuildChainService(("c1", cloud), ("c2", local))
             .RunAgentAsync(new RiskyPage(ContextSecurityRisk.High), "q", true, approver, default);
@@ -410,7 +315,7 @@ public class AgentLoopTests
     public async Task AHighRiskPage_OnAModelWhoseDataStaysHere_IsNotAskedAbout()
     {
         var local    = new ScriptedLlmProvider(["from here"]) { ProviderName = "Ollama", Residency = DataResidency.StaysOnMachine };
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         var res = await BuildChainService(("c1", local))
             .RunAgentAsync(new RiskyPage(ContextSecurityRisk.High), "q", true, approver, default);
@@ -423,7 +328,7 @@ public class AgentLoopTests
     public async Task AHighRiskPage_TheUserDoesNotSend_IsCancelled_AndNothingLeaves()
     {
         var cloud    = new ScriptedLlmProvider(["answer"]) { ProviderName = "Claude" };
-        var approver = new FakeApprover { ContextReleaseResult = false };
+        var approver = new RecordingApprover { ContextReleaseResult = false };
 
         var res = await BuildChainService(("c1", cloud))
             .RunAgentAsync(new RiskyPage(ContextSecurityRisk.High), "q", true, approver, default);
@@ -437,7 +342,7 @@ public class AgentLoopTests
     public async Task APageThatIsNotHighRisk_IsNeverAskedAbout()
     {
         var cloud    = new ScriptedLlmProvider(["answer"]) { ProviderName = "Claude" };
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         await BuildChainService(("c1", cloud))
             .RunAgentAsync(new RiskyPage(ContextSecurityRisk.Medium), "q", true, approver, default);
@@ -451,7 +356,7 @@ public class AgentLoopTests
     {
         var tool     = new RecordingTool("write_x", ToolSafety.RequiresApproval);
         var provider = new ScriptedLlmProvider([ToolBlock("write_x"), "Cancelled then."]);
-        var approver = new FakeApprover { BatchResult = false };
+        var approver = new RecordingApprover { BatchResult = false };
 
         var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "write", true, approver, default);
 
@@ -465,7 +370,7 @@ public class AgentLoopTests
     {
         var tool     = new RecordingTool("write_x", ToolSafety.RequiresApproval);
         var provider = new ScriptedLlmProvider([ToolBlock("write_x"), "Done."]);
-        var approver = new FakeApprover { BatchResult = true };
+        var approver = new RecordingApprover { BatchResult = true };
 
         await BuildService(provider).RunAgentAsync(new TestPage(tool), "write", true, approver, default);
 
@@ -479,7 +384,7 @@ public class AgentLoopTests
         var tool     = new RecordingTool("write_x", ToolSafety.RequiresApproval, parallelizable: true);
         var batch    = ToolBlock("write_x", "{\"name\":\"a\"}") + "\n" + ToolBlock("write_x", "{\"name\":\"b\"}");
         var provider = new ScriptedLlmProvider([batch, "Both done."]);
-        var approver = new FakeApprover { BatchResult = true };
+        var approver = new RecordingApprover { BatchResult = true };
 
         await BuildService(provider).RunAgentAsync(new TestPage(tool), "write both", true, approver, default);
 
@@ -493,7 +398,7 @@ public class AgentLoopTests
         // The model keeps emitting the SAME tool call → the loop guard stops it after a few repeats.
         var tool     = new RecordingTool("get_x", ToolSafety.SafeOperation);
         var provider = new ScriptedLlmProvider(Enumerable.Repeat(ToolBlock("get_x"), 50));
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "loop", true, approver, default);
 
@@ -508,7 +413,7 @@ public class AgentLoopTests
         // guard, bounded only by the overall step cap — not stopped after 2 like a normal tool.
         var tool     = new RecordingTool("scroll", ToolSafety.SafeOperation, exempt: true);
         var provider = new ScriptedLlmProvider(Enumerable.Repeat(ToolBlock("scroll"), 50));
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "scroll", true, approver, default);
 
@@ -522,7 +427,7 @@ public class AgentLoopTests
         // Distinct calls each step (so the repeat guard never fires) → the hard step cap stops it.
         var tool     = new RecordingTool("get_x", ToolSafety.SafeOperation);
         var provider = new ScriptedLlmProvider(Enumerable.Range(0, 50).Select(i => ToolBlock("get_x", $"{{\"i\":{i}}}")));
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "loop", true, approver, default);
 
@@ -538,7 +443,7 @@ public class AgentLoopTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "x", true, new FakeApprover(), cts.Token);
+        var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "x", true, new RecordingApprover(), cts.Token);
 
         Assert.IsNull(res);
         Assert.AreEqual(0, tool.Invocations);
@@ -550,7 +455,7 @@ public class AgentLoopTests
         var tool     = new RecordingTool("write_x", ToolSafety.RequiresApproval);
         var plan     = "```client_plan\n{\"title\":\"P\",\"steps\":[{\"title\":\"do\",\"tool\":\"write_x\"}]}\n```";
         var provider = new ScriptedLlmProvider([plan, ToolBlock("write_x"), "Finished."]);
-        var approver = new FakeApprover { PlanResult = true };
+        var approver = new RecordingApprover { PlanResult = true };
 
         var res = await BuildService(provider).RunAgentAsync(new TestPage(tool), "multi step", true, approver, default);
 
@@ -568,7 +473,7 @@ public class AgentLoopTests
                                  .ToArray();
         var provider = new ScriptedLlmProvider(["done"], rankReply: "1,2");
 
-        await BuildService(provider).RunAgentAsync(new TestPage(tools), "hi", true, new FakeApprover(), default);
+        await BuildService(provider).RunAgentAsync(new TestPage(tools), "hi", true, new RecordingApprover(), default);
 
         var sys = provider.SystemPrompts.Single();
         StringAssert.Contains(sys, "get_client_commands");
@@ -585,7 +490,7 @@ public class AgentLoopTests
                                  .ToArray();
         var provider = new ScriptedLlmProvider([ToolBlock("tool_1"), "done"], rankReply: "1,2");
 
-        await BuildService(provider).RunAgentAsync(new TestPage(tools), "hi", true, new FakeApprover(), default);
+        await BuildService(provider).RunAgentAsync(new TestPage(tools), "hi", true, new RecordingApprover(), default);
 
         Assert.AreEqual(2, provider.Conversations.Count);
         Assert.AreEqual(2, provider.Calls - provider.Conversations.Count, "one choice for the instruction, one once tool_1 was answered");
@@ -595,7 +500,7 @@ public class AgentLoopTests
     public async Task UnknownTool_IsReportedNotExecuted_AndLoopContinues()
     {
         var provider = new ScriptedLlmProvider([ToolBlock("does_not_exist"), "Recovered."]);
-        var approver = new FakeApprover();
+        var approver = new RecordingApprover();
 
         var res = await BuildService(provider).RunAgentAsync(new TestPage(), "x", true, approver, default);
 
@@ -614,7 +519,7 @@ public class AgentLoopTests
                                                        supportsImages: true);
 
         await BuildService(provider).RunAgentAsync(new TestPage(tool), "what's on the page?", true,
-                                                   new FakeApprover(), default);
+                                                   new RecordingApprover(), default);
 
         Assert.AreEqual(1, tool.Invocations);
         Assert.AreEqual(2, provider.Calls.Count);
@@ -633,7 +538,7 @@ public class AgentLoopTests
                                                        supportsImages: false);
 
         await BuildService(provider).RunAgentAsync(new TestPage(tool), "what's on the page?", true,
-                                                   new FakeApprover(), default);
+                                                   new RecordingApprover(), default);
 
         Assert.AreEqual(1, tool.Invocations, "the tool still runs — the model just can't see the result");
         Assert.IsNull(provider.Calls[1], "a text-only model must not be sent images");
@@ -650,7 +555,7 @@ public class AgentLoopTests
         var image = new DescribingImageProvider("A blue page titled WEBVIEW2 TEST PAGE.");
 
         await BuildServiceWithImageModel(conv, image)
-            .RunAgentAsync(new TestPage(tool), "what's on the page?", true, new FakeApprover(), default);
+            .RunAgentAsync(new TestPage(tool), "what's on the page?", true, new RecordingApprover(), default);
 
         // The image model saw the screenshot...
         Assert.AreEqual(1, image.Seen.Count);
@@ -669,7 +574,7 @@ public class AgentLoopTests
         var runtime  = TestRuntimes.Unstarted();
         var svc      = Configured(runtime.AiService, provider);
 
-        await svc.RunAgentAsync(new TestPage([]), "Open the AI chat.", true, new FakeApprover());
+        await svc.RunAgentAsync(new TestPage([]), "Open the AI chat.", true, new RecordingApprover());
         var pages = await new GetOpenablePagesTool(runtime, runtime.FeatureManager).InvokeAsync([], CancellationToken.None);
 
         var system = provider.Conversations.Single()[0].Text;

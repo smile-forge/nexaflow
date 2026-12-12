@@ -68,6 +68,14 @@ public sealed record ContentLanguage(
     public Func<Func<ContentStretch, ContentParse>>? Windowed { get; init; }
 
     /// <summary>
+    /// A parser for content read whole that reads its characters where they are held (<see cref="ContentStretch.Characters"/>), and, read
+    /// again after a change, only what the change reached — told what it was read as and where the change wrote
+    /// (<see cref="ContentStretch.ReadBefore"/>, <see cref="ContentStretch.WrittenSince"/>) — rather than handed a copy of every character
+    /// each time. Null for a language read from a copy (<see cref="Parser"/>).
+    /// </summary>
+    public Func<Func<ContentStretch, ContentParse>>? ReadsInPlace { get; init; }
+
+    /// <summary>
     /// Whether every line start of what it reads is somewhere its windowed parse can start, with nothing carried from before — text, code —
     /// so a long document in it is read where the reader is and skipped elsewhere (<see cref="ContentUnits.Skips"/>), rather than read from
     /// the start.
@@ -220,6 +228,12 @@ public sealed record ContentShowing(string Named, LayoutStyle Style, bool Writin
     /// the content it shows, shown as typed, and of content inside it, what its language says (<see cref="ContentLanguage.WrapsLines"/>).
     /// </summary>
     public bool WrapsLines { get; init; }
+
+    /// <summary>
+    /// What the stages of the document the content is in keep of their own work from one reading to the next (<see cref="StageMemory"/>) —
+    /// null where nothing keeps it, as for a document worked over in the background with nothing a host said.
+    /// </summary>
+    public StageMemory? Memory { get; init; }
 
     /// <summary><see cref="Shown"/> counted in this content's own source, or null where it is not inside it.</summary>
     public RawZone? Own(int length) =>

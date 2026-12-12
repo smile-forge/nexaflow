@@ -167,7 +167,8 @@ public class JourneyLaunchRulesTests
         new(@"^\[SecondLaunch\(SecondLaunchReason\.(OverTwoMinutes|SecondState),\s*""[^""]+""\)\]", RegexOptions.Compiled);
 
     /// <summary>
-    /// Where a file's tests belong: <c>Core</c> for the shell, <c>Features/&lt;Name&gt;</c> for a feature. The scaffolding around the
+    /// Where a file's tests belong: <c>Core</c> for the shell, <c>Features/&lt;Name&gt;</c> for a feature, and
+    /// <c>&lt;Suite&gt;/&lt;Area&gt;</c> for a journey of one of the four suites (<see cref="JourneySuite"/>). The scaffolding around the
     /// journeys, and the captures that photograph the app for the documentation, are not journeys.
     /// </summary>
     private static string? GroupOf(string relative)
@@ -177,6 +178,8 @@ public class JourneyLaunchRulesTests
         {
             "Core" => "Core",
             "Features" when parts.Length > 2 => $"Features/{parts[1]}",
+            // A journey suite's area: Mouse/Shell, Mouse/Viewers, Ux/Hex, ... — each launches the app once.
+            "Mouse" or "Keyboard" or "Ux" or "Ai" when parts.Length > 2 => $"{parts[0]}/{parts[1]}",
             _ => null,
         };
     }

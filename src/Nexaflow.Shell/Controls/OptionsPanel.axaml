@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              xmlns:vm="using:Nexaflow.Shell.ViewModels"
              x:Class="Nexaflow.Shell.Controls.OptionsPanel"
              x:DataType="vm:OptionsViewModel">
@@ -26,7 +27,7 @@
                 <!-- The section list is a journey's handle on the Options interior: each item is known by its section's name.
                      Every row is laid out, not only those on screen: the list is a short index of the panel, so a screen reader
                      or a journey reaches any section — Shell at the top as much as About at the foot — without scrolling to it. -->
-                <ListBox AutomationProperties.AutomationId="Options_SectionList" Classes="plain" Padding="8,4"
+                <ListBox AutomationProperties.AutomationId="Options_SectionList" Classes="plain" Padding="8,4" beh:ModalFocus.StartsHere="True"
                          ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>

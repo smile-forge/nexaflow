@@ -111,6 +111,48 @@ public class JsonAiToolTests
         Assert.AreEqual(_path, vm.GetSecurityContext());
     }
 
+    [TestMethod]
+    [CoversNode("json-ai-context")]
+    public async Task AFileNotReadYetIsNotReady_SoTheModelIsNeverToldItIsAScalar()
+    {
+        _path = Path.Combine(TestTemp.Root, $"jsonai_{Guid.NewGuid():N}.json");
+        File.WriteAllText(_path, Doc, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        var vm = new JsonViewModel(_path, VirtualFileSystem.Instance, new JsonPathEvaluator(), Substitute.For<IShellServices>());
+        var heard = new System.Collections.Generic.List<string?>();
+        vm.PropertyChanged += (_, e) => heard.Add(e.PropertyName);
+
+        Assert.IsFalse(vm.IsContextReady, "nothing has been read");
+
+        await vm.LoadAsync(CancellationToken.None);
+
+        Assert.IsTrue(vm.IsContextReady);
+        CollectionAssert.Contains(heard, nameof(JsonViewModel.IsContextReady), "the request waiting on the page is told when it is ready");
+    }
+
+    [TestMethod]
+    [CoversNode("json-ai-context")]
+    public async Task AFileThatCannotBeRead_IsReady_AndTheContextSaysSo()
+    {
+        var vm = await LoadedAsync("{ not json");
+
+        Assert.IsTrue(vm.IsContextReady, "a failed read releases the request rather than holding it for ever");
+        StringAssert.Contains(vm.GetContext(), "could not be read");
+        Assert.IsFalse(vm.GetContext().Contains("a scalar"));
+    }
+
+    [TestMethod]
+    [CoversNode("json-ai-context")]
+    public async Task TheContextOutlinesTheTopLevel_ByKey()
+    {
+        var vm = await LoadedAsync();
+
+        var ctx = vm.GetContext();
+
+        StringAssert.Contains(ctx, "Top level:");
+        StringAssert.Contains(ctx, "\"store\": {1}", "a key of the document, and what it holds shown by its size");
+        StringAssert.Contains(ctx, "\"count\": 2", "a key with its value");
+    }
+
     // ── Reading ───────────────────────────────────────────────────────────────
 
     [TestMethod]

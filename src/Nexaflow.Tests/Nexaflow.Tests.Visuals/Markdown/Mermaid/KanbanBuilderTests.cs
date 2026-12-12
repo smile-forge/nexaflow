@@ -99,6 +99,21 @@ public class KanbanBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
+    public void AColumnsHeadingIsItsTitleWithAirAboveAndBelow_RuledOffInsideIt() => UiThread.Run(() =>
+    {
+        var laid = Build("kanban\n  todo[Todo]\n    a[Card]");
+        var column = Pieces(laid, KanbanPiece.Column).Single();
+        var title = column.SelfAndDescendants().First(piece => piece.Kind == KanbanPiece.Title);
+        var lane = column.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.Shape).Marks.ToArray().OfType<GeometryMark>().ToList();
+        var heading = lane[1].Shape.Bounds;
+        var rule = lane[2];
+
+        Assert.AreEqual(title.Bounds.Height + (2 * 6) + 2, heading.Height, 0.5, "six above and below its title, over a rule two thick");
+        Assert.AreEqual(2, rule.Stroke!.Thickness, 0.01, "the rule two thick");
+        Assert.AreEqual(heading.Bottom, rule.Shape.Bounds.Top + 1, 0.5, "the rule inside the heading, along its foot");
+    });
+
+    [TestMethod]
     public void ACardsPriorityIsAChipBesideItsTicket_AndACardWithNoneIsStripedInItsColumnsColour() => UiThread.Run(() =>
     {
         var laid = Build(Board);

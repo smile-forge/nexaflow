@@ -216,9 +216,11 @@
         <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <DockPanel Margin="10,0" LastChildFill="False" VerticalAlignment="Center">
                 <TextBlock DockPanel.Dock="Left" Classes="status" Text="{loc:Str Logs.Status.LoadingHistory}" IsVisible="{Binding IsLoadingHead}"/>
-                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding LinesText}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding LinesText}"
+                           AutomationProperties.Name="{Binding LinesText}" AutomationProperties.AutomationId="Log_Lines"/>
                 <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding FileSizeText}"/>
-                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding ActiveParser.FormatDisplayName}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding ActiveParser.FormatDisplayName}"
+                           AutomationProperties.Name="{Binding ActiveParser.FormatDisplayName}" AutomationProperties.AutomationId="Log_Format"/>
                 <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding FilterText}"
                            Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsFilterActive}"/>
 

@@ -22,7 +22,7 @@ namespace Nexaflow.Markdown.Layout.Mermaid.Kanban;
 internal sealed class KanbanBuilder : ContentBuilder
 {
     private const double SectionWidth = 230;
-    private const double TitleSize = 14;
+    private const double TitleSize = 13;
     private const double CountSize = 12;
     private const double CardSize = 13;
     private const double ChipSize = 11;
@@ -32,13 +32,16 @@ internal sealed class KanbanBuilder : ContentBuilder
     private const double Margin = 8;
 
     /// <summary>The air above and below a column's heading, round a card's words, and beside them.</summary>
-    private const double HeadingPad = 8;
+    private const double HeadingPad = 6;
     private const double CardPad = 8;
     private const double Padding = 9;
 
     /// <summary>How wide a card's stripe is, and how round the lanes' and cards' corners.</summary>
     private const double Stripe = 4;
     private const double Corner = 5;
+
+    /// <summary>How thick the rule under a column's heading is: drawn inside the heading, along its foot.</summary>
+    private const double UnderRule = 2;
 
     /// <summary>The air inside a chip beside its words, between chips, and how round their corners.</summary>
     private const double ChipPad = 5;
@@ -131,7 +134,7 @@ internal sealed class KanbanBuilder : ContentBuilder
                                Ink.Written(config.ScaleLabel.GetValueOrDefault(Scale(index))) ?? text, width - (2 * Margin) - count.Width - Margin, 600);
             return (Title: title, Count: count);
         }).ToList();
-        var heading = headings.Max(said => Math.Max(said.Title.Sum(line => line.Height), said.Count.Height)) + (2 * HeadingPad);
+        var heading = headings.Max(said => Math.Max(said.Title.Sum(line => line.Height), said.Count.Height)) + (2 * HeadingPad) + UnderRule;
 
         var laid = new List<(Column Column, double Left, List<Laying> Cards)>();
         for (var index = 0; index < columns.Count; index++)
@@ -198,7 +201,7 @@ internal sealed class KanbanBuilder : ContentBuilder
             var (title, count) = headings[index];
 
             var said = DiagramWords.Placed(title, new LayoutRect(left + Margin, HeadingPad, width - (2 * Margin) - count.Width - Margin, title.Sum(line => line.Height)), KanbanPiece.Title, LayoutAlign.Left).ToList();
-            said.Add((count, new LayoutPoint(lane.Right - Margin - count.Width, (heading - count.Height) / 2), MermaidPiece.Words));
+            said.Add((count, new LayoutPoint(lane.Right - Margin - count.Width, (heading - UnderRule - count.Height) / 2), MermaidPiece.Words));
 
             build.Open(KanbanPiece.Column, column.Part, stops: LayoutStops.None);
             Lane(build, column.Part, lane, heading, accent, cards, said);
@@ -218,7 +221,8 @@ internal sealed class KanbanBuilder : ContentBuilder
     {
         var outline = build.Medium.Rectangle(lane, Corner, Corner);
         var top = build.Medium.Combine(outline, build.Medium.Rectangle(new LayoutRect(lane.Left, lane.Top, lane.Width, heading)), ShapeCombine.Intersect);
-        var rule = build.Medium.Line(new LayoutPoint(lane.Left, lane.Top + heading), new LayoutPoint(lane.Right, lane.Top + heading));
+        var foot = lane.Top + heading - (UnderRule / 2);
+        var rule = build.Medium.Line(new LayoutPoint(lane.Left, foot), new LayoutPoint(lane.Right, foot));
 
         var over = new List<LayoutShape>();
         foreach (var laying in cards) over.Add(build.Medium.Rectangle(laying.Bounds, Corner, Corner));
@@ -228,7 +232,7 @@ internal sealed class KanbanBuilder : ContentBuilder
         build.Open(MermaidPiece.Shape, part, stops: LayoutStops.None);
         build.Draw(DiagramMarks.Outlined(build.Medium, outline, DiagramInk.Faded(build.Medium, accent, LaneWash), null, 0));
         build.Draw(DiagramMarks.Outlined(build.Medium, top, DiagramInk.Faded(build.Medium, accent, HeadingWash), null, 0));
-        build.Draw(DiagramMarks.Outlined(build.Medium, rule, null, accent, 2));
+        build.Draw(DiagramMarks.Outlined(build.Medium, rule, null, accent, UnderRule));
         build.Occupies(stands);
         build.Close();
 

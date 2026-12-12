@@ -1,0 +1,1103 @@
+{
+  "branch": "claude/ai-integration-a5593a",
+  "nodes": {
+    "json-ai-act-read-json": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "ReadJson_ReturnsTheWholeLoadedDocument"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "ReadJson_GivesTheModelTheWholeDocument"
+          }
+        ]
+      }
+    },
+    "json-ai-act-query-json-path": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "QueryJsonPath_ReadsAValueAtAnyDepth"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "QueryJsonPath_APathThatMatchesNothingIsAnAnswer_NotAnError"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "QueryJsonPath_GivesTheModelTheValueAtAPath_AndSaysWhenThereIsNone"
+          }
+        ]
+      }
+    },
+    "json-ai-act-format-json": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "FormatJson_ReindentsAndLeavesTheDocumentDirty"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "FormatJson_ReindentsTheDocument_AndLeavesItUnsaved"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "FormatJson_LeavesThePageAsTheFormatButtonDoes"
+          }
+        ]
+      }
+    },
+    "json-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "TheContextDescribesTheRootShape_NotJustTheFileName"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "TheContextSaysWhichViewIsUp_AndWhatIsSelected"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "UnsavedChangesAreDeclared_SoTheModelKnowsDiskAndScreenDisagree"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "TheModelIsToldWhatTheFileIs_AndWhereTheUserIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "AFileNotReadYetIsNotReady_SoTheModelIsNeverToldItIsAScalar"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "AFileThatCannotBeRead_IsReady_AndTheContextSaysSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "TheContextOutlinesTheTopLevel_ByKey"
+          }
+        ]
+      }
+    },
+    "json-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonAiToolTests.cs",
+            "class": "JsonAiToolTests",
+            "method": "TheToolSurfaceIsExactlyWhatTheTreeSaysItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "SearchPage_GivesTheModelTheMatchesInTheFile_AndLeavesWhatTheUserSeesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "ShowSearchResults_NarrowsWhatTheUserSeesToTheMatchesTheModelKept"
+          }
+        ]
+      }
+    },
+    "pdf-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "Context_NamesTheDocumentAndSaysTheTextIsNotInIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "TheModelIsToldWhichDocumentIsOpen_WhereTheReaderIs_AndThatItsTextIsNotInTheRequest"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-get-info": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "GetInfo_ReportsTheDocumentsOwnDescription"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "GetInfo_TellsTheModelWhatTheDocumentSaysOfItself"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-outline": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "Outline_ListsEntriesWithTheirPages"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "Outline_TellsTheModelTheTableOfContents_WithThePagesItsEntriesStartOn"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-read-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "ReadText_ErrorsOnAPageThatDoesNotExist"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ReadText_GivesTheModelThePagesText_EachBehindItsMarker_AndMovesNothingOnScreen"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-find-text": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "FindText_ReportsThePageAPhraseIsOn"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "FindText_TellsTheModelWhichPageAPhraseIsOn"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-read-scans": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "ReadScans_ReadsThemWithPageReading_AndReadTextThenIncludesTheirText"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ReadScans_SaysSo_WhenTheDocumentHasNoScannedPage"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-list-images": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "ListImages_ReportsRepeatsWithoutReturningAnyBytes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ListImages_GivesTheModelTheInventory_NotThePictures"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-get-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "GetImage_ReturnsTheEmbeddedImage"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "GetImage_ShowsTheModelAnImageOfThePage_WhereTheModelSeesPictures"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-page-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "PageImage_ReadsAScannedPage_WithNoRendererWiredAtAll"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "PageImage_ShowsTheModelAScannedPageAsAPicture"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-view-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "ViewPage_MovesTheReader_AndRefusesAPageTheDocumentLacks"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ViewPage_TurnsTheReaderToThePage_AsTheModelIsToldFromThenOn"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ViewPage_LeavesTheReaderAsTheNextPageButtonDoes"
+          }
+        ]
+      }
+    },
+    "pdf-page-margins": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Pdf/PdfSheetChoicesTests.cs",
+            "class": "PdfSheetChoicesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfPagesPanelTests.cs",
+            "class": "PdfPagesPanelTests",
+            "method": "Margins_FindEachPagesContent_DrawWhereItWouldGo_AndAreSetAsOneEdit"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "SetMargins_StagesOneEdit_TheUserCanUndo"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-split-pages": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "SplitPages_CutsSheetsPrintedDoubleSided_TwoByTwo_IntoReadingOrder_AsOneEdit"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "SplitPages_CutsSheetsIntoPagesOfTheirOwn_AsOneEditTheUserCanUndo"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-merge-pages": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "MergePages_PrintsABookletHalfThePapersSize_TwoCopiesToAPaper_AndSaysHowToCutIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "MergePages_PutsPagesSeveralToASheet_AsOneEditTheUserCanUndo"
+          }
+        ]
+      }
+    },
+    "pdf-image-edit": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfImageEditTests.cs",
+            "class": "PdfImageEditTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "EditImage_OpensThePagesPictureInTheImageEditor_AndChangesNothingInTheDocument"
+          }
+        ]
+      }
+    },
+    "dicom-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "GetContext_WithholdsPatientIdentifiers"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "SecurityRisk_IsRaised_ForMedicalData"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "TheModelIsToldWhatTheScanIsAndWhichFrameIsUp_AndNeverWhoThePatientIs"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-list-contents": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "ListContentsTool_ListsSeries_WithoutPhi"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "ListContents_GivesTheModelTheSeries_WithTheImagesItCanShow"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-view-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "ViewImageTool_ValidatesIndex"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "ViewImage_ShowsTheImage_AndRefusesOneTheStudyLacks"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-current-info": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "ClientTools_ExposeTagAndNavigationSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "CurrentImageInfo_TellsTheModelWhatIsOnScreen"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-read-tags": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "ReadTagsTool_IsDeidentified_EvenThoughHideIsOff"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "ReadTags_GivesTheModelTheTagsOfTheImage_WithThePatientMasked"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-capture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "ClientTools_ExposeDeidentifiedSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "CaptureTool_AttachesTheFrameOnScreen_AsAPng"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "Capture_ShowsTheModelTheFrameOnScreen_WhereTheModelSeesPictures"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-next-frame": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "ClientTools_ExposeTagAndNavigationSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomSurfaceTests.cs",
+            "class": "DicomSurfaceTests",
+            "method": "SteppingFramesWrapsBothWays_BecauseACineSequenceIsALoop"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "NextFrameAndPrevFrame_StepTheFrame_AndTellTheModelWhereItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "SteppingAFrame_LeavesTheViewerAsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-prev-frame": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomViewModelAiTests.cs",
+            "class": "DicomViewModelAiTests",
+            "method": "ClientTools_ExposeTagAndNavigationSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Dicom/DicomSurfaceTests.cs",
+            "class": "DicomSurfaceTests",
+            "method": "SteppingFramesWrapsBothWays_BecauseACineSequenceIsALoop"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "NextFrameAndPrevFrame_StepTheFrame_AndTellTheModelWhereItIs"
+          }
+        ]
+      }
+    },
+    "images-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesAiTests.cs",
+            "class": "ImagesAiTests",
+            "method": "AiTools_InfoAndNavigation_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ImagesAgentTests.cs",
+            "class": "ImagesAgentTests",
+            "method": "TheModelIsToldWhichPictureIsUp_WhereItIsInTheSet_AndHowBigItIs"
+          }
+        ]
+      }
+    },
+    "images-ai-act-get-image-info": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesAiTests.cs",
+            "class": "ImagesAiTests",
+            "method": "AiTools_InfoAndNavigation_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ImagesAgentTests.cs",
+            "class": "ImagesAgentTests",
+            "method": "GetImageInfo_TellsTheModelWhatThePictureIs_AndWhereItIsInTheSet"
+          }
+        ]
+      }
+    },
+    "images-ai-act-capture-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageEditorTests.cs",
+            "class": "ImageEditorTests",
+            "method": "CaptureImage_HandsTheAssistantTheEditedPicture"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ImagesAgentTests.cs",
+            "class": "ImagesAgentTests",
+            "method": "CaptureImage_ShowsTheModelThePictureOnScreen_WhereTheModelSeesPictures"
+          }
+        ]
+      }
+    },
+    "images-ai-act-next-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesAiTests.cs",
+            "class": "ImagesAiTests",
+            "method": "AiTools_InfoAndNavigation_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ImagesAgentTests.cs",
+            "class": "ImagesAgentTests",
+            "method": "NextAndPreviousImage_MoveTheViewer_StopAtTheEnds_AndTellTheModelWhereItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ImagesAgentTests.cs",
+            "class": "ImagesAgentTests",
+            "method": "Stepping_LeavesTheViewerAsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "images-ai-act-previous-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesAiTests.cs",
+            "class": "ImagesAiTests",
+            "method": "AiTools_InfoAndNavigation_ThroughToolSurface"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ImagesAgentTests.cs",
+            "class": "ImagesAgentTests",
+            "method": "NextAndPreviousImage_MoveTheViewer_StopAtTheEnds_AndTellTheModelWhereItIs"
+          }
+        ]
+      }
+    },
+    "images-ai-act-read-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesAiTests.cs",
+            "class": "ImagesAiTests",
+            "method": "ReadPage_WherePageReadingCannotRun_SaysSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ImagesAgentTests.cs",
+            "class": "ImagesAgentTests",
+            "method": "ReadPage_SaysSoHonestly_WhereThisMachineCannotReadPages"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Scratchpad/ScratchpadViewModelTests.cs",
+            "class": "ScratchpadViewModelTests",
+            "method": "GetClientTools_ExposesReadOnlyNoteTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "TheModelIsToldHowManyNotesAreOnTheBoard_AndOfWhichColours"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-scratchpad-list-notes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Scratchpad/ScratchpadViewModelTests.cs",
+            "class": "ScratchpadViewModelTests",
+            "method": "GetClientTools_ExposesReadOnlyNoteTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "ListNotes_TellsTheModelWhatIsOnTheBoard_AndNarrowsToAColour"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-scratchpad-read-notes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Scratchpad/ScratchpadViewModelTests.cs",
+            "class": "ScratchpadViewModelTests",
+            "method": "GetClientTools_ExposesReadOnlyNoteTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "ReadNotes_GivesTheModelANotesWholeText_ByItsId"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-scratchpad-add-note": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Scratchpad/ScratchpadViewModelTests.cs",
+            "class": "ScratchpadViewModelTests",
+            "method": "GetClientTools_ExposesReadOnlyNoteTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "AddNote_PutsANoteOnTheBoard_WhichTheModelIsThenToldOf"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "AddingANote_PutsOneOnTheBoard_AsTheAddNoteButtonDoes"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Scratchpad/ScratchpadViewModelTests.cs",
+            "class": "ScratchpadViewModelTests",
+            "method": "GetClientTools_ExposesReadOnlyNoteTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "SearchPage_GivesTheModelTheNotesThatHoldAWord_AndLeavesWhatTheUserSeesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "ShowSearchResults_MarksTheNotesTheModelKept_OnTheBoard"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "GetContext_ThisPcMode_MentionsDrives"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "TheModelIsToldWhichFolderIsOpen_WhatIsInIt_AndWhatTheUserHasSelected"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-get-file-list": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "GetClientTools_ContainsGetFileList"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "GetFileList_ListsTheFolder_OrAFolderInIt"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-find-files-by-name": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "FindFilesByNameTool_MatchesPattern"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "FindFilesByName_FindsWhatMatches_AlsoInTheFoldersBelow"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-get-file-contents": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "GetFileContentsTool_ReadsText"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "GetFileContents_GivesTheModelTheLinesAsked"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-get-line-count": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "GetLineCountTool_CountsLines"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "GetLineCount_TellsTheModelHowLongAFileIs"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-get-file-stats": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "GetFileStatsTool_ReportsFileSizeAndType"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "GetFileStats_TellsTheModelWhatAFileOrFolderIs"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-create-text-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "CreateTextFileTool_WritesFileWithContent"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "CreateTextFile_WritesTheFile_AfterTheUserSaysYes_AndNotWhenTheyDoNot"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-create-directory": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "CreateDirectoryTool_CreatesFolderOnDisk"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "CreateDirectory_MakesTheFolder_AndTheListingFollows"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-copy-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "CopyFileTool_CopiesFileLeavingSource"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "CopyFile_PutsACopyInTheFolderAsked_AndLeavesTheOriginal"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-move-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "MoveFileTool_MovesFileOnDisk"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "MoveFile_TakesTheFileToTheFolderAsked_AndTheListingFollows"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-rename-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "RenameFileTool_RenamesFileOnDisk"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/LocationBrowsingTests.cs",
+            "class": "LocationBrowsingTests",
+            "method": "TheAssistantsRename_NamesTheFileExactlyAsAsked"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "RenameFile_GivesTheFileItsNewName_AndRefusesOneTaken"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-delete-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemViewModelTests.cs",
+            "class": "FileSystemViewModelTests",
+            "method": "DeleteFileTool_RemovesFileFromDisk"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/WslAssistantDeleteTests.cs",
+            "class": "WslAssistantDeleteTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/LocationBrowsingTests.cs",
+            "class": "LocationBrowsingTests",
+            "method": "TheAssistantsDelete_OnALocation_IsAskedForAsForGood_ThenDeletesThroughTheLocation"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "DeleteFile_AsksFirst_AndWhenTheUserSaysNoTheFileIsStillThere"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 50,
+  "touched_nodes": [
+    "dicom-ai-act-capture",
+    "dicom-ai-act-current-info",
+    "dicom-ai-act-list-contents",
+    "dicom-ai-act-next-frame",
+    "dicom-ai-act-prev-frame",
+    "dicom-ai-act-read-tags",
+    "dicom-ai-act-view-image",
+    "dicom-ai-context",
+    "images-ai-act-capture-image",
+    "images-ai-act-get-image-info",
+    "images-ai-act-next-image",
+    "images-ai-act-previous-image",
+    "images-ai-act-read-page",
+    "images-ai-context",
+    "json-ai-act",
+    "json-ai-act-format-json",
+    "json-ai-act-query-json-path",
+    "json-ai-act-read-json",
+    "json-ai-context",
+    "pdf-ai-act-find-text",
+    "pdf-ai-act-get-image",
+    "pdf-ai-act-get-info",
+    "pdf-ai-act-list-images",
+    "pdf-ai-act-merge-pages",
+    "pdf-ai-act-outline",
+    "pdf-ai-act-page-image",
+    "pdf-ai-act-read-scans",
+    "pdf-ai-act-read-text",
+    "pdf-ai-act-split-pages",
+    "pdf-ai-act-view-page",
+    "pdf-ai-context",
+    "pdf-image-edit",
+    "pdf-page-margins",
+    "scratchpad-ai-act",
+    "scratchpad-ai-act-scratchpad-add-note",
+    "scratchpad-ai-act-scratchpad-list-notes",
+    "scratchpad-ai-act-scratchpad-read-notes",
+    "scratchpad-ai-context",
+    "win-file-system-ai-act-copy-file",
+    "win-file-system-ai-act-create-directory",
+    "win-file-system-ai-act-create-text-file",
+    "win-file-system-ai-act-delete-file",
+    "win-file-system-ai-act-find-files-by-name",
+    "win-file-system-ai-act-get-file-contents",
+    "win-file-system-ai-act-get-file-list",
+    "win-file-system-ai-act-get-file-stats",
+    "win-file-system-ai-act-get-line-count",
+    "win-file-system-ai-act-move-file",
+    "win-file-system-ai-act-rename-file",
+    "win-file-system-ai-context"
+  ]
+}

@@ -12,7 +12,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
-using static Nexaflow.Tests.Core.UiTurns;
+using static Nexaflow.Tests.Runtimes.UiTurns;
 
 namespace Nexaflow.Tests.Core.Unit;
 

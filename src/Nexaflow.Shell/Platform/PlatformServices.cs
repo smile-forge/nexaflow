@@ -24,7 +24,8 @@ public sealed record PlatformServices(
     Func<Window, IWindowPlacement> Placement,
     Func<Window, IWindowCloak> Cloak,
     IUserIdleClock UserIdle,
-    IFontSmoothing FontSmoothing)
+    IFontSmoothing FontSmoothing,
+    IPointerPassThrough PointerPassThrough)
 {
     /// <summary>The implementations for the operating system this process runs on.</summary>
     public static PlatformServices ForThisMachine()

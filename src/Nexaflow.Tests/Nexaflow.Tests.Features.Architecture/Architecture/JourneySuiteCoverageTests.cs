@@ -24,9 +24,6 @@ public class JourneySuiteCoverageTests
 {
     private static readonly string Root = RepoRoot.Locate();
 
-    private static readonly string FileMap =
-        Path.Combine(Root, "src", "Nexaflow.Features", "Nexaflow.Features.WindowsFileSystem", "FileActions", "default-filemap.json");
-
     [TestMethod]
     public void Every_viewer_is_opened_by_the_mouse_journeys_or_still_to_cover() => AssertLedger(JourneySuite.Mouse, "viewer", ViewerKeys());
 
@@ -63,6 +60,14 @@ public class JourneySuiteCoverageTests
         Assert.IsTrue(SettingKeys().Count > 20, "the features' settings were not read");
     }
 
+    [TestMethod]
+    public void Every_experience_a_double_click_reaches_says_what_it_does()
+    {
+        var unplaced = BundledFileMap.Unplaced();
+        Assert.AreEqual(0, unplaced.Count,
+            "BundledFileMap.Outcomes says what a double-click on each experience does, for the journeys to see it done:\n  " + string.Join("\n  ", unplaced));
+    }
+
     private static void AssertFromTree(JourneySuite suite, string kind, Func<LiveProductTree, IReadOnlySet<string>> keys)
     {
         if (LiveProductTree.TryLoad() is not { } tree) return;   // the tree is gitignored: a dev-time guard, as ProductTreeCoverageTests is
@@ -77,21 +82,10 @@ public class JourneySuiteCoverageTests
 
     // ── Where the items come from ───────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Every extension the bundled filemap opens in a viewer by default — the route a double-click or Enter takes.</summary>
+    /// <summary>Every extension a double-click shows in the app, by the bundled filemap — not one it runs, installs or hands to
+    /// another app.</summary>
     private static IReadOnlySet<string> ViewerKeys()
-    {
-        using var map = JsonDocument.Parse(File.ReadAllText(FileMap));
-        var keys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var rule in map.RootElement.EnumerateArray())
-        {
-            if (rule.GetProperty("ExperienceId").GetString() == "/") continue;   // the fallback: no viewer of its own
-            foreach (var criterion in rule.GetProperty("Criteria").EnumerateArray())
-                if (criterion.GetProperty("Type").GetString() == "Extension"
-                    && criterion.GetProperty("Value").GetString() is { } value && value.StartsWith("*.", StringComparison.Ordinal))
-                    keys.Add("viewer:" + value[1..].ToLowerInvariant());
-        }
-        return keys;
-    }
+        => BundledFileMap.ShownExtensions().Select(extension => "viewer:" + extension).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Each area of the shell: the children of the tree's <c>core-ux</c>.</summary>
     private static IReadOnlySet<string> ShellKeys(LiveProductTree tree)

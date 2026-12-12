@@ -78,6 +78,14 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         // Arriving somewhere clears the pane's selection — which, already empty, says nothing — and what the place itself offers
         // ("New" among it) is owed at once either way.
         Model.Navigation.Arrived += () => OnSelectionChanged(Model.Pane.Selection);
+        // Read again where it stands, the place keeps what was chosen — the list says if a chosen row has gone — but what it offers, Paste
+        // among it, may have changed, so the strip is owed again.
+        Model.Navigation.ReadInPlace += () => OnSelectionChanged(Model.Pane.Selection);
+                Model.Navigation.Arrived += OnArrived;
+                Model.Listing.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(FilePaneListing.IsLoadingEntries)) OnPropertyChanged(nameof(IsContextReady));
+                };
 
         // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its viewlets
         // too — that first navigation is announced before any view exists.
@@ -267,6 +275,9 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     private IFileAction? _newTile;
     private IReadOnlyList<FilePaneItem> _pendingSelection = [];
 
+    /// <summary>The selection the action strip shows the actions of; behind <see cref="CurrentSelection"/> while they are worked out.</summary>
+    private IReadOnlyList<FilePaneItem>? _stripFor;
+
     // ── Shift state (forwarded from view key and pointer events) ──────────────
     [ObservableProperty] private bool _shiftHeld;
 
@@ -293,6 +304,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
             _selectionSettle.Stop();
             _stripOwed = false;
             FileActions.Clear();
+            _stripFor = selected;
             return;
         }
 
@@ -337,6 +349,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
             ? [_newTile ??= new FolderActionAdapter(new NewMenuAction(OpenCreateOverlay)), .. offered.Actions]
             : offered.Actions;
         ShowTiles(tiles, offered.Targets);
+        _stripFor = selected;
     }
 
     /// <summary>
@@ -447,13 +460,30 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
             : [];
 
     /// <summary>
-    /// Finds the action of type <typeparamref name="T"/> in the current action strip and executes it exactly as if the user clicked
-    /// the button, including flash animation and shift-force detection. Returns false when no such action is currently visible.
+    /// Runs the action of type <typeparamref name="T"/> on the selection as it is now. Where the strip shows that selection, through its
+    /// button, as a click on it would — the same paths, the flash. Where the strip is still being worked out for a selection just made, on
+    /// that selection as its menu offers the action, so a key pressed straight after choosing a file acts on that file, not on the one the
+    /// strip still shows, nor on nothing.
     /// </summary>
     public bool TryExecuteAction<T>() where T : class
     {
-        if (ActionOf<T>() is not { } vm || !vm.ExecuteCommand.CanExecute(null)) return false;
-        vm.ExecuteCommand.Execute(null);
+        var selection = CurrentSelection;
+        if (_stripFor is { } shownFor && shownFor.SequenceEqual(selection))
+        {
+            if (ActionOf<T>() is not { } shown || !shown.ExecuteCommand.CanExecute(null)) return false;
+            shown.ExecuteCommand.Execute(null);
+            return true;
+        }
+
+        if (Model.Actions.ForMenu(selection).FirstOrDefault(a => a is T || (a is FolderActionAdapter adapter && adapter.Inner is T)) is not { } action)
+            return false;
+
+        var run = new FileActionViewModel(action) { ShiftHeld = ShiftHeld };
+        run.UpdatePaths(Model.Actions.TargetsOf(selection));
+        run.ActionExecuted += Refresh;
+        run.ActionFailed   += _shell.ShowError;
+        if (!run.ExecuteCommand.CanExecute(null)) return false;
+        run.ExecuteCommand.Execute(null);
         return true;
     }
 
@@ -668,6 +698,21 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
     // ── IPageViewModel ────────────────────────────────────────────────────────
 
+    private bool _arrived;
+
+    /// <summary>The tab has opened its place: from then on whether its rows are all listed is what says the context is whole.</summary>
+    private void OnArrived()
+    {
+        _arrived = true;
+        OnPropertyChanged(nameof(IsContextReady));
+    }
+
+    /// <summary>
+    /// Whether the tab has listed what it tells the assistant of: it has opened a place and read it. Until then its context would say a
+    /// folder holds nothing, and the assistant holds a request until this is true.
+    /// </summary>
+    public bool IsContextReady => _arrived && !Model.Listing.IsLoadingEntries;
+
     public string GetContext() => Model.Assistance.GetContext();
     public IReadOnlyList<IClientTool> GetClientTools() => Model.Assistance.GetClientTools();
     public string? GetSecurityContext() => Model.Assistance.GetSecurityContext();
@@ -686,8 +731,15 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
     // ── IPasteTarget ──────────────────────────────────────────────────────────
 
-    /// <summary>Files pasted here land in the open folder, as the strip's Paste puts them there — while the strip offers it.</summary>
-    public IReadOnlyList<string> PasteKinds => ActionOf<PasteFiles>() is not null ? PasteFiles.PastedKinds : [];
+    /// <summary>
+    /// What a paste here takes — the files and file contents <see cref="PasteFiles"/> pastes — wherever the folder shown is one its menu
+    /// offers Paste in. Worked out from the folder, as the menu works it out, not from the strip: the strip is still being worked out for a
+    /// selection just made, and a paste pressed straight after Ctrl+C must not find the folder refusing it meanwhile.
+    /// </summary>
+    public IReadOnlyList<string> PasteKinds =>
+        Model.Actions.ForMenu([]).Any(a => a is PasteFiles || (a is FolderActionAdapter adapter && adapter.Inner is PasteFiles))
+            ? PasteFiles.PastedKinds
+            : [];
 
     public Task PasteAsync(IDragPayload pasted)
     {

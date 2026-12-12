@@ -9,14 +9,14 @@ using System.Threading.Tasks;
 namespace Nexaflow.Features.Web.FileActions
 {
     /// <summary>
-    /// Opens an HTML or Internet Shortcut (.url) file in a new HTMLView tab
-    /// rendered by WebView2.
+    /// Opens an HTML page — .html, .htm, XHTML or a server-side-include page, every kind the file map sends to <c>/text/html</c> — or an
+    /// Internet Shortcut (.url) in a new HTMLView tab rendered by WebView2.
     /// </summary>
     public class ShowHtmlAction : IFileAction, ICacheable
     {
         private static readonly HashSet<string> _exts = new(System.StringComparer.OrdinalIgnoreCase)
         {
-            ".html", ".htm", ".url"
+            ".html", ".htm", ".xhtml", ".shtml", ".url"
         };
 
         private readonly IShellServices _shellServices;

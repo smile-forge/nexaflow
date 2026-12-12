@@ -302,6 +302,18 @@ public class MsgEmailReaderTests
     }
 
     [TestMethod]
+    public void TheCorpusMessage_ReadsWhole()
+    {
+        using var file = File.OpenRead(TestSampleData.Path("email", "outlook.msg"));
+        var doc = new MsgEmailReader().Read(file, "outlook.msg");
+
+        Assert.AreEqual("Quarterly report", doc.Subject);
+        Assert.AreEqual("Alice Example <alice@example.com>", doc.From);
+        Assert.AreEqual("Bob Example <bob@example.com>", doc.To);
+        Assert.AreEqual("notes.txt", doc.Attachments.Single().DisplayName);
+    }
+
+    [TestMethod]
     public void WhatIsNotACompoundFileIsRefused()
     {
         Assert.ThrowsExactly<InvalidDataException>(() => ReadBytes(Encoding.ASCII.GetBytes("From: not a msg\r\n\r\nbody")));

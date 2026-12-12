@@ -31,6 +31,8 @@
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- The text surface both halves of the page are, its line numbers and the search's match strip. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+    <!-- IconGlyph: Save's and Print's icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
     <!-- The formats the sub-features supply, handed to the page's registration as handles that load each when first asked. -->
     <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
   </ItemGroup>

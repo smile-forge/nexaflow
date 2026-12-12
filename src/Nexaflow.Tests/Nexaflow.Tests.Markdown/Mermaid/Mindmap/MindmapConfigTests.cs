@@ -17,4 +17,13 @@ public class MindmapConfigTests
 
         Assert.AreEqual(("tidy-tree", 14d, 150d, "#ff0000", "#00ff00"), (config.Layout, config.Padding!.Value, config.MaxNodeWidth!.Value, config.Scale[1], config.RootFill));
     }
+
+    [TestMethod]
+    public void ABranchSweepsAsASpline_UnlessTheFrontMatterNamesAnotherCurve()
+    {
+        Assert.AreEqual(ConnectorCurve.Spline, MindmapConfig.Default.Connector, "a branch nothing is written for");
+        Assert.AreEqual(ConnectorCurve.Spline, MindmapConfig.Read("config:\n  theme: dark").Connector, "nor a curve named");
+        Assert.AreEqual(ConnectorCurve.Straight, MindmapConfig.Read("config:\n  mindmap:\n    curve: linear").Connector);
+        Assert.AreEqual(ConnectorCurve.Rounded, MindmapConfig.Read("config:\n  mindmap:\n    curve: rounded").Connector);
+    }
 }

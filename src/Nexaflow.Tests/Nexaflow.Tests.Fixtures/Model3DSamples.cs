@@ -28,6 +28,7 @@ internal sealed class Model3DSamples : ISampleSet
         SampleFile.Text("torus.obj", Torus()),
         SampleFile.Raw("cube.stl", BinaryCube()),
         SampleFile.Text("scene.gltf", Scene()),
+        SampleFile.Text("lit.gltf", LitAndAnimated()),
     ];
 
     /// <summary>The 8×8 checker the scene's quad is painted with: 4-pixel cells, orange (230, 120, 40) at the top-left, blue (40, 90, 200)
@@ -109,6 +110,54 @@ internal sealed class Model3DSamples : ISampleSet
               "accessors": [
                 { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [ 0, 0, 0 ], "max": [ 1, 1, 0 ] },
                 { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" }
+              ]
+            }
+            """.Replace("__BUFFER__", data);
+    }
+
+    /// <summary>
+    /// The triangle with what the viewer reads but does not draw: a point light (KHR_lights_punctual) on a node of its own, and a
+    /// one-second animation sliding the triangle along x — so the inspector has a light and an animation to name as not rendered.
+    /// </summary>
+    private static string LitAndAnimated()
+    {
+        var buffer = new byte[76];
+        Buffer.BlockCopy(new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, 0, buffer, 0, 36); // 3 × VEC3 positions
+        Buffer.BlockCopy(new ushort[] { 0, 1, 2 }, 0, buffer, 36, 6);                  // 3 × SCALAR indices, padded to 44
+        Buffer.BlockCopy(new float[] { 0, 1 }, 0, buffer, 44, 8);                      // 2 key times
+        Buffer.BlockCopy(new float[] { 0, 0, 0, 1, 0, 0 }, 0, buffer, 52, 24);         // 2 × VEC3 translations
+        var data = Convert.ToBase64String(buffer);
+
+        return
+            """
+            {
+              "asset": { "version": "2.0" },
+              "extensionsUsed": [ "KHR_lights_punctual" ],
+              "extensions": { "KHR_lights_punctual": { "lights": [ { "type": "point", "color": [ 1, 1, 1 ], "intensity": 1 } ] } },
+              "scene": 0,
+              "scenes": [ { "nodes": [ 0, 1 ] } ],
+              "nodes": [
+                { "mesh": 0 },
+                { "translation": [ 0, 0, 2 ], "extensions": { "KHR_lights_punctual": { "light": 0 } } }
+              ],
+              "meshes": [ { "primitives": [ { "attributes": { "POSITION": 0 }, "indices": 1, "material": 0 } ] } ],
+              "materials": [ { "name": "Lit", "pbrMetallicRoughness": { "baseColorFactor": [ 0.1, 0.5, 0.8, 1.0 ] } } ],
+              "animations": [ {
+                "channels": [ { "sampler": 0, "target": { "node": 0, "path": "translation" } } ],
+                "samplers": [ { "input": 2, "output": 3, "interpolation": "LINEAR" } ]
+              } ],
+              "buffers": [ { "byteLength": 76, "uri": "data:application/octet-stream;base64,__BUFFER__" } ],
+              "bufferViews": [
+                { "buffer": 0, "byteOffset": 0, "byteLength": 36, "target": 34962 },
+                { "buffer": 0, "byteOffset": 36, "byteLength": 6, "target": 34963 },
+                { "buffer": 0, "byteOffset": 44, "byteLength": 8 },
+                { "buffer": 0, "byteOffset": 52, "byteLength": 24 }
+              ],
+              "accessors": [
+                { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [ 0, 0, 0 ], "max": [ 1, 1, 0 ] },
+                { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" },
+                { "bufferView": 2, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [ 0 ], "max": [ 1 ] },
+                { "bufferView": 3, "componentType": 5126, "count": 2, "type": "VEC3" }
               ]
             }
             """.Replace("__BUFFER__", data);

@@ -20,6 +20,7 @@ internal sealed class BinarySamples : ISampleSet
         SampleFile.Raw("zeros.bin",      new byte[1024]),
         SampleFile.Raw("mixed.bin",      Mixed()),
         SampleFile.Raw("png_header.bin", PngHeader()),
+        SampleFile.Raw("records.dat",    PseudoRandom(2048)),
     ];
 
     /// <summary>Deterministic bytes from a fixed-seed LCG (no <c>Random</c> → reproducible).</summary>

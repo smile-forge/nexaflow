@@ -91,7 +91,11 @@ public partial class NexaGrid
         // One letter pressed again and again steps through the rows it begins, rather than spelling "ss".
         var stepping = word.Length > 1 && word.All(c => char.ToUpperInvariant(c) == char.ToUpperInvariant(word[0]));
         var sought = stepping ? word[..1] : word;
-        var from = (int)((Math.Max(0, _selection.Current.Row) + (sought.Length == 1 ? 1L : 0L)) % _rows.Count);
+        // A letter steps on past a row it already chose; a row the keyboard is merely on — the first, as the focus comes in — is
+        // looked at first.
+        var current = _selection.Current.Row;
+        var past = sought.Length == 1 && current >= 0 && _selection.IsRowSelected(current) ? 1L : 0L;
+        var from = (int)((Math.Max(0, current) + past) % _rows.Count);
 
         _finding?.Cancel();
         _finding = new CancellationTokenSource();

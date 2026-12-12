@@ -207,7 +207,8 @@ public partial class BreadcrumbBar : UserControl
             inner.Children.Add(chevron);
         }
 
-        var button = new Button { Classes = { "ribbon" }, Content = inner, Padding = new Thickness(6, 2) };
+        // No padding of its own: the separators' margins are all that part one crumb from the next.
+        var button = new Button { Classes = { "ribbon" }, Content = inner, Padding = new Thickness(0) };
         ToolTip.SetTip(button, display.ToolTip);
         // Null when the crumb names no location — the right-click then reaches the bar's own menu.
         button.ContextMenu = CopyPathMenu(display.CopyText);

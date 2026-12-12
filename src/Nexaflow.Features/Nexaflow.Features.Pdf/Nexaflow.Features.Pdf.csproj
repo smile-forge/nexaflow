@@ -49,6 +49,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
+    <!-- The agent suite, which opens the page as the app does and asks the agent loop to work on it. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Agent" />
   </ItemGroup>
 
 </Project>

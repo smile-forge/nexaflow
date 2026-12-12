@@ -16,7 +16,7 @@ public sealed class ZipArchiveHandler : IArchiveHandler
 {
     private static readonly HashSet<string> Extensions = new(System.StringComparer.OrdinalIgnoreCase)
     {
-        ".zip", ".jar", ".war", ".ear", ".apk", ".aar", ".kmz", ".epub",
+        ".zip", ".jar", ".war", ".ear", ".apk", ".aar", ".ipa", ".kmz", ".epub",
         ".odt", ".ods", ".odp", ".odg", ".docx", ".xlsx", ".pptx",
         ".nupkg", ".vsix", ".appx", ".xpi", ".whl", ".crx", ".mdz", ".ora",
     };
@@ -63,10 +63,15 @@ public sealed class ZipArchiveHandler : IArchiveHandler
         private readonly ZipArchive _zip;
         public ZipSession(Stream container)
         {
+            // A Chrome extension's zip starts past its header, and is read from there as the whole of it.
+            var zip = ChromeExtensionHeader.ZipOffset(container) is { } start
+                ? new StreamWindow(container, start, container.Length - start)
+                : container;
+
             // Each entry's own method, read from the central directory: the zip reader does not say it.
-            var methods = container.CanSeek ? ZipCentralDirectory.Methods(container) : null;
-            if (container.CanSeek) container.Position = 0;
-            _zip = new ZipArchive(container, ZipArchiveMode.Read, leaveOpen: false);
+            var methods = zip.CanSeek ? ZipCentralDirectory.Methods(zip) : null;
+            if (zip.CanSeek) zip.Position = 0;
+            _zip = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: false);
             Entries = _zip.Entries.Select(e => ToEntry(e, methods)).ToList();
         }
 

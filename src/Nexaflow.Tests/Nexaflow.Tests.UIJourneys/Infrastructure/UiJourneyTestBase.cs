@@ -640,4 +640,12 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         }
         return null;
     }
+
+    protected void ClickId(string automationId)
+    {
+        var element = WaitForId(automationId, 5);
+        Assert.IsNotNull(element, $"'{automationId}' is on screen to click");
+        element!.Click();
+        Wait.UntilInputIsProcessed();
+    }
 }

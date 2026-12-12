@@ -18,6 +18,7 @@ using Nexaflow.Shell.Platform;
 using Nexaflow.Shell.Services;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Shell.ViewModels;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
@@ -121,8 +122,15 @@ public partial class NexaWindow : Window
         // Escape closes what is open only when nothing below claimed it as it came back up — a filter emptying, a card backing out.
         AddHandler(KeyDownEvent, OnUnclaimedEscape, RoutingStrategies.Bubble);
 
+        // F6 and Shift+F6 go between the window's regions when nothing below claimed the key — a terminal's program keeps its F6.
+        AddHandler(KeyDownEvent, OnRegionKeys, RoutingStrategies.Bubble);
+
         // Ctrl+Tab focuses the AI input; plain Tab is left to focus navigation and to accepting an inline completion.
         AddHandler(KeyDownEvent, OnCtrlTab, RoutingStrategies.Tunnel);
+
+        // Ctrl+PageDown and Ctrl+PageUp go between tabs wherever the focus is, as a browser's do — taken on the way down, before a
+        // scroll viewer below reads them as a page's scroll.
+        AddHandler(KeyDownEvent, OnTabStepKeys, RoutingStrategies.Tunnel);
 
         // A pinned reply card is put away by a press anywhere but on it or the reply it shows.
         AddHandler(PointerPressedEvent, OnAnyPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -242,6 +250,24 @@ public partial class NexaWindow : Window
         if (e.Handled || e.Key != Key.Tab || !e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) || AiInput.IsKeyboardFocusWithin) return;
         AiInput.Focus();
         e.Handled = true;
+    }
+
+    private void OnTabStepKeys(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers != Avalonia.Input.KeyModifiers.Control || e.Key is not (Key.PageDown or Key.PageUp)) return;
+        var step = e.Key == Key.PageDown ? _vm.ShowNextTabCommand : _vm.ShowPreviousTabCommand;
+        step.Execute(null);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// F6 moves the focus to the window's next region — the ribbon, a pane's breadcrumb and tabs, the page or the parts it marks,
+    /// the AI bar — and Shift+F6 to the one before; not while an overlay holds the page, so the focus cannot slip out from under it.
+    /// </summary>
+    private void OnRegionKeys(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.F6 || (e.KeyModifiers & ~Avalonia.Input.KeyModifiers.Shift) != 0 || _vm.AnyOverlayCoversPage) return;
+        e.Handled = KeyboardRegion.MoveFocus(this, FocusManager?.GetFocusedElement(), backwards: e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift));
     }
 
     /// <summary>

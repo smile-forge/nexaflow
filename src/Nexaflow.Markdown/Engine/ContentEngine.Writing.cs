@@ -241,7 +241,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Where an edit is landing, for the language it lands in to make what it will of it.</summary>
-    internal Landing Landing => new(this.State, _laid, this.At) { WrittenIn = _named is null ? null : Language(_named) };
+    internal Landing Landing => new(this.State, _laid, this.At) { WrittenIn = _named is null ? null : Language(_named), Memories = this.MemoryOf };
 
     // ── Applying an edit ────────────────────────────────────────────────────
 
@@ -475,7 +475,7 @@ public sealed partial class ContentEngine
         if (_readOnly) return;
 
         var over = this.State.Select(start, length);
-        var written = Edited(EditKind.Typing, text, new Landing(over, _laid, this.At)) ?? over.Write(text);
+        var written = Edited(EditKind.Typing, text, new Landing(over, _laid, this.At) { Memories = this.MemoryOf }) ?? over.Write(text);
         var caret = this.State.Caret >= start + length ? this.State.Caret + text.Length - length : this.State.Caret;
 
         Apply(written.MoveCaretTo(caret), notify: true);

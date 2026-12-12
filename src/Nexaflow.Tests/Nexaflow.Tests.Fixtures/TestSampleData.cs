@@ -60,10 +60,17 @@ public static class TestSampleData
         new LogSamples(),
         new BinarySamples(),
         new ImageSamples(),
+        new ImageFormatSamples(),
         new ArchiveSamples(),
+        new ArchiveFormatSamples(),
+        new DiskImageSamples(),
         new Model3DSamples(),
+        new Model3DFormatSamples(),
+        new Model3DBinarySamples(),
         new AudioSamples(),
+        new AudioFormatSamples(),
         new VideoSamples(),
+        new VideoFormatSamples(),
         new FontSamples(),
         new SvgSamples(),
         new RtfSamples(),
@@ -96,6 +103,14 @@ public static class TestSampleData
         return set.Files
             .Select(f => System.IO.Path.Combine(Root, subDirectory, f.Name))
             .ToList();
+    }
+
+    /// <summary>The names of the files the set for <paramref name="subDirectory"/> holds — without generating the dataset to find them.</summary>
+    public static IReadOnlyList<string> FileNames(string subDirectory)
+    {
+        var set = Sets.FirstOrDefault(s => s.SubDirectory == subDirectory)
+            ?? throw new ArgumentException($"No sample set registered for '{subDirectory}'.", nameof(subDirectory));
+        return [.. set.Files.Select(f => f.Name)];
     }
 
     /// <summary>

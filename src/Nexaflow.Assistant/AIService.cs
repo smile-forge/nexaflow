@@ -430,6 +430,42 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         => RequestTriage.NeedsThoughtAsync(GetProvider(AiAbility.Disambiguation), request, history, ct);
 
     /// <summary>
+    /// The tools a page itself offers the model: its own, and the search a searchable page gets for declaring it. What the agent offers for
+    /// a page, and what a suite names as a page's tools, are this one answer.
+    /// </summary>
+    internal static List<IClientTool> PageToolsOf(IPageViewModel? page)
+    {
+        var tools = new List<IClientTool>(page?.GetClientTools() ?? []);
+
+        // A searchable page gets its search tools automatically — declaring ISearchable is the whole
+        // opt-in, so no feature has to remember to hand them out in GetClientTools.
+        if (page is ISearchable searchable)
+            tools.AddRange(new SearchClientTools(searchable).Tools);
+        return tools;
+    }
+
+    /// <summary>
+    /// The tools the workspace offers on every page, beside the page's own: the shell's (local time, open windows and tabs, the shell tools),
+    /// what the workspace can make — a picture, text read aloud, a clip — where it has a model for each now, or one of Nexaflow's own waiting
+    /// on its download, and what it can work through as a whole — a document summarised or translated — where its Documents row has a model now.
+    /// </summary>
+    internal List<IClientTool> WorkspaceTools(PathScope scope)
+    {
+        var tools = new List<IClientTool>(new ShellAi.ShellAiContext(_workspace, _features, _security).BuildTools(scope));
+
+        if (_workspace.ShellServices is { } shell)
+        {
+            var made = Generation.GeneratedFiles.For(shell, scope);
+            tools.AddRange(new Generation.GenerationTools(ImageGenerator, HighQualityImageGenerator, ImageEditor, TextToSpeech, VideoGenerator,
+                                                          HighQualityVideoGenerator, made, _framing, AllowsAdultContent, PictureCheck).Tools);
+            tools.AddRange(AwaitingMakingTools(made));
+        }
+
+        if (DocumentToolsFor(scope, _ => null) is { } documents) tools.AddRange(documents.Tools);
+        return tools;
+    }
+
+    /// <summary>
     /// The context and tools a run offers the model: the shell's (time, workspace, open tabs, its tools, the help the
     /// app ships) and the page's own, when <paramref name="includeContext"/>; nothing when not.
     /// </summary>
@@ -440,30 +476,12 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         var pageContext = page?.GetContext() ?? "No specific context.";
         // Every tool that takes a path is held to what the user has shown the assistant: the page's files and folders.
         var scope       = Agent.RunScope.Of(page, _workspace.Vfs);
-        var tools       = new List<IClientTool>(page?.GetClientTools() ?? []);
+        var tools       = PageToolsOf(page);
 
-        // A searchable page gets its search tools automatically — declaring ISearchable is the whole
-        // opt-in, so no feature has to remember to hand them out in GetClientTools.
-        if (page is ISearchable searchable)
-            tools.AddRange(new SearchClientTools(searchable).Tools);
-
-        // Fold in shell-level context + tools (local time, workspace, open windows/tabs, and the shell tools)
-        // alongside the active page's.
+        // Fold in shell-level context + tools (local time, workspace, open windows/tabs, and the shell tools, what the workspace
+        // can make and work through) alongside the active page's.
         var shellCtx = new ShellAi.ShellAiContext(_workspace, _features, _security);
-        tools.AddRange(shellCtx.BuildTools(scope));
-
-        // What the workspace can make — a picture, text read aloud, a clip — where it has a model for each now, or one of
-        // Nexaflow's own waiting on its download.
-        if (_workspace.ShellServices is { } shell)
-        {
-            var made = Generation.GeneratedFiles.For(shell, scope);
-            tools.AddRange(new Generation.GenerationTools(ImageGenerator, HighQualityImageGenerator, ImageEditor, TextToSpeech, VideoGenerator,
-                                                          HighQualityVideoGenerator, made, _framing, AllowsAdultContent, PictureCheck).Tools);
-            tools.AddRange(AwaitingMakingTools(made));
-        }
-
-        // What the workspace can work through as a whole — a document summarised or translated — where its Documents row has a model now.
-        if (DocumentToolsFor(scope, _ => null) is { } documents) tools.AddRange(documents.Tools);
+        tools.AddRange(WorkspaceTools(scope));
 
         // What the features offer on every page — the help the app ships among it. A model that was not trained on Nexaflow otherwise has to
         // guess at what a document can hold or what a page can do, and a guess reads exactly like knowing.

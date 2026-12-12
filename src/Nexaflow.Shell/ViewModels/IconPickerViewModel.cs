@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Icons;
+using Nexaflow.Interaction.Grid;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Shell.Controls;
@@ -103,6 +104,36 @@ public sealed partial class IconPickerViewModel : ObservableObject
         if (cell is null) return;
         Selected = cell.Entry.Icon;
         Picked?.Invoke(cell.Entry.Icon);
+    }
+
+    /// <summary>
+    /// Where a key moving through the grid goes from the cell at <paramref name="from"/>, by its place in <see cref="Cells"/>: the arrows a
+    /// cell or a row along, Page Up and Page Down <paramref name="rowsInView"/> rows, Home and End to the row's ends, Ctrl+Home and
+    /// Ctrl+End to the grid's. Up and Down stay put at the top and bottom rather than jump along the row.
+    /// </summary>
+    public int CellAlong(int from, GridMove move, int rowsInView)
+    {
+        if (_cells.Count == 0) return -1;
+        from = Math.Clamp(from, 0, _cells.Count - 1);
+        var width = Math.Max(1, Columns);
+        var page  = width * Math.Max(1, rowsInView);
+        var rowAt = from - from % width;
+
+        var to = move switch
+        {
+            GridMove.Left     => from - 1,
+            GridMove.Right    => from + 1,
+            GridMove.Up       => from - width >= 0 ? from - width : from,
+            GridMove.Down     => from + width < _cells.Count ? from + width : from,
+            GridMove.PageUp   => from - page >= 0 ? from - page : from % width,
+            GridMove.PageDown => from + page < _cells.Count ? from + page : _cells.Count - 1,
+            GridMove.RowStart => rowAt,
+            GridMove.RowEnd   => rowAt + width - 1,
+            GridMove.First    => 0,
+            GridMove.Last     => _cells.Count - 1,
+            _                 => from,
+        };
+        return Math.Clamp(to, 0, _cells.Count - 1);
     }
 
     private void Refresh()

@@ -56,7 +56,8 @@
              a scroll viewer templated into the list itself measures every row. -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                       SizeChanged="OnIconGridSizeChanged">
-            <ItemsControl x:Name="IconGrid" ItemsSource="{Binding Rows}">
+            <!-- One Tab stop; the arrows, Page Up/Down, Home and End move through it (OnIconGridKeyDown). -->
+            <ItemsControl x:Name="IconGrid" ItemsSource="{Binding Rows}" KeyboardNavigation.TabNavigation="Once">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>

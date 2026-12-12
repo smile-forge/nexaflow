@@ -56,6 +56,12 @@ public sealed class FilePaneNavigation : INotifyPropertyChanged
     /// <summary>Raised once the pane has arrived somewhere, or read where it is again: whatever was selected there is gone.</summary>
     public event Action? Arrived;
 
+    /// <summary>
+    /// The place the pane stands in read again where it stands — a refresh. No arrival: what was chosen in it stays chosen, wherever it
+    /// still is, and what the place offers is owed again.
+    /// </summary>
+    public event Action? ReadInPlace;
+
     /// <summary>The newest browse, done once the place is open and its listing on the way.</summary>
     public Task Browsing { get; private set; } = Task.CompletedTask;
 
@@ -146,7 +152,7 @@ public sealed class FilePaneNavigation : INotifyPropertyChanged
         {
             if (!_location.IsHome) _ = RefreshTreeAsync(_location.CurrentPath);
             _listing.ReadFolder(FilePaneRead.Refresh);
-            Arrived?.Invoke();
+            ReadInPlace?.Invoke();
         }
         finally
         {

@@ -111,13 +111,13 @@ public class FeatureTouchPointTests
     [TestMethod]
     public void Every_sample_set_either_maps_to_a_viewer_or_is_a_named_exemption()
     {
-        // Covered by their own feature's UI tests rather than the shared default-open sweep: code by
-        // CodeJourneyTests, notebook by NotebookJourneyTests, archive by
-        // CompressedJourneyTests. Each opens through an explicit ActionStrip action instead of the
-        // double-click default, so for these a ViewerMap row would be wrong rather than missing. Office has no
-        // viewer at all — a .docx opens in whatever app Windows associates with it — so its fixtures are read
-        // by OfficeTextExtractorTests instead of being opened.
-        string[] exempt = ["code", "notebook", "archive", "office"];
+        // Opened by double-click, but not all into one viewer — the code set's .html opens in the web view, and an archive opens in
+        // place, in the file pane, as does every one in archive-formats and disk-formats; image-formats holds pictures the viewer opens and layered documents
+        // the editor does — so a row naming one viewer for the set would be wrong. The Mouse suite's sweep opens each of their files as
+        // BundledFileMap says a double-click on it does, and ArchiveFormatSamplesTests, DiskImageSamplesTests and ImageFormatSamplesTests read each through the
+        // reader the app reads it with. Office has no viewer at all — a .docx opens in whatever app Windows associates with it — so its
+        // fixtures are read by OfficeTextExtractorTests instead of being opened.
+        string[] exempt = ["code", "notebook", "archive", "archive-formats", "disk-formats", "image-formats", "office"];
 
         var mapped = ViewerMap.BySet.Select(s => s.SubDir).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var unaccounted = TestSampleData.SetNames

@@ -539,6 +539,36 @@ public class FileSystemViewTests
         window.Close();
     });
 
+    [TestMethod]
+    [CoversNode("winfs-action-strip")]
+    public void AFileChosenBeforeARefresh_IsChosenAfterIt_InTheListThePageAndTheStripAlike() => HeadlessShell.RunAsync(async () =>
+    {
+        File.WriteAllText(Path.Combine(_scratch, "note.txt"), "a note");
+        var vm = Browse(_scratch);
+        var view = new FileSystemView(vm);
+        var window = Show(view);
+        var files = Named<NexaGrid>(view, "FileListView");
+        // The strip offers the place's New only while nothing is chosen; a chosen file's strip is its own.
+        bool StripIsForAFile() => vm.FileActions.Count > 0 && !vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: NewMenuAction });
+        await Pumped(window, () => !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 1, "the note to list");
+
+        files.SelectedItem = vm.Model.Listing.Entries.Single(e => e.Name == "note.txt");
+        await Pumped(window, () => vm.CurrentSelection.Count == 1 && StripIsForAFile(), "the note's actions");
+
+        // What a paste beside it does: a file appears, and the place is read again.
+        File.WriteAllText(Path.Combine(_scratch, "Copy of note.txt"), "a note");
+        vm.Model.Navigation.Refresh();
+        await Pumped(window, () => !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the copy to list");
+        await Task.Delay(400);   // past any settle window
+        Settle(window);
+
+        var inGrid = files.SelectedItems.OfType<FilePaneItem>().Select(e => e.Name).ToArray();
+        var inPage = vm.CurrentSelection.Select(e => e.Name).ToArray();
+        CollectionAssert.AreEqual(inGrid, inPage, $"the list shows [{string.Join(", ", inGrid)}] chosen, the page holds [{string.Join(", ", inPage)}]");
+        Assert.AreEqual(inPage.Length == 1, StripIsForAFile(), $"the strip is for what the page holds: {string.Join(", ", vm.FileActions.Select(t => t.DisplayName))}");
+        window.Close();
+    });
+
     // ── The reader's place ────────────────────────────────────────────────────
 
     /// <summary>A folder of <see cref="Photos"/> photos open in the browser, scrolled so <c>photo_0300</c> is on top.</summary>

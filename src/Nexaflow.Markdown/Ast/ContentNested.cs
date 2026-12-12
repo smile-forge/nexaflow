@@ -129,6 +129,9 @@ public static class ContentNested
         var cuts = space.Marks(from, to).Select(cut => (cut.At - from, cut.Mark)).ToList();
         if (cuts.Count == 0) return read;
 
+        // The marks go in against offsets throughout, which every piece then says counting from the top.
+        read = read.WithoutOrigins();
+
         var splice = new Splice(cuts, read.Offset ?? 0);
         var at = 0;
         var made = splice.Pieces(read, ref at);

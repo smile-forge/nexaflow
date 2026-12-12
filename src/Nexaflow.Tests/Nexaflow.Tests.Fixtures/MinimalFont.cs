@@ -26,6 +26,31 @@ internal static class MinimalFont
 
     public static byte[] BuildWoff() => Woff(BuildTables());
 
+    /// <summary>
+    /// The font as the one face of a TrueType Collection: a <c>ttcf</c> header naming where the face's table directory starts, then
+    /// the same tables — each table's offset counted from the collection's start, as a collection's are.
+    /// </summary>
+    public static byte[] BuildTtc()
+    {
+        var font = BuildTtf();
+        const int header = 16;   // tag, version 1.0, one font, its offset
+        var ttc = new byte[header + font.Length];
+        WriteTag(ttc, 0, "ttcf");
+        WriteU32(ttc, 4, 0x00010000);
+        WriteU32(ttc, 8, 1);
+        WriteU32(ttc, 12, header);
+        font.CopyTo(ttc, header);
+
+        var tables = (font[4] << 8) | font[5];
+        for (var i = 0; i < tables; i++)
+        {
+            var at = header + 12 + (16 * i) + 8;
+            var offset = ((uint)ttc[at] << 24) | ((uint)ttc[at + 1] << 16) | ((uint)ttc[at + 2] << 8) | ttc[at + 3];
+            WriteU32(ttc, at, offset + header);
+        }
+        return ttc;
+    }
+
     private sealed record Table(string Tag, byte[] Data);
 
     /// <summary>The ten tables in ascending-tag order (the order an sfnt directory requires).</summary>

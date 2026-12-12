@@ -29,6 +29,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.IO" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Core" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Runtimes" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Agent" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
   </ItemGroup>
 

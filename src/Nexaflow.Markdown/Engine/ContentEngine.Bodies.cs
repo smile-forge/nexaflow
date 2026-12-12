@@ -25,8 +25,15 @@ public sealed partial class ContentEngine
     /// <summary>Each body's stretch of the document, as a document of its own: made the first time it is laid, and kept as long as the body is.</summary>
     private readonly ConditionalWeakTable<ContentBody, ContentDocument> _stretches = new();
 
-    /// <summary>Which reading each tree laid is the root of (<see cref="Keeping.Address"/>), so a carry knows the content it was picked up in.</summary>
-    private readonly ConditionalWeakTable<ContentNode, object> _readings = new();
+    /// <summary>
+    /// What each tree laid is the root of, by the tree: which reading (<see cref="Keeping.Address"/>), so a carry knows the content it was
+    /// picked up in, and what that reading's stages keep of their own work, which an edit landing in it is handed. One entry for both, since
+    /// every entry is a handle the collector walks.
+    /// </summary>
+    private readonly ConditionalWeakTable<ContentNode, RootLaid> _readings = new();
+
+    /// <summary>What a tree laid is the root of: its reading, and what that reading's stages keep of their work — none for one laid whole inside another.</summary>
+    private sealed record RootLaid(object Address, StageMemory? Memory);
 
     /// <summary>The window over each body read a stretch at a time, kept against the body through every version of it (<see cref="ContentBody.Continuity"/>).</summary>
     private readonly ConditionalWeakTable<object, ContentWindow> _bodies = new();
@@ -42,9 +49,7 @@ public sealed partial class ContentEngine
     {
         if (_whole is not { } whole || !ReferenceEquals(whole.Language, language))
         {
-            if (!_parses.TryGetValue(language, out var parse)) _parses[language] = parse = language.Parser();
-
-            var reads = ReadingWhole(parse);
+            var reads = this.WholeReading(language, _parses);
             whole = new ContentWindow(language, document, new ContentUnits(named ?? string.Empty).WithSyntax(SyntaxFor(language, document)).ReadOn(reads, document, int.MaxValue), reads)
             {
                 Length = int.MaxValue,
@@ -74,6 +79,18 @@ public sealed partial class ContentEngine
     private static Func<ContentStretch, ContentParse> ReadingWhole(Func<string, ContentParse> parse) => stretch => parse(stretch.Window);
 
     /// <summary>
+    /// How <paramref name="language"/>'s content is read whole: in place where the language reads so, else from a copy of its characters by
+    /// the parser kept in <paramref name="parses"/>.
+    /// </summary>
+    private Func<ContentStretch, ContentParse> WholeReading(ContentLanguage language, Dictionary<ContentLanguage, Func<string, ContentParse>> parses)
+    {
+        if (language.ReadsInPlace is { } inPlace) return inPlace();
+
+        if (!parses.TryGetValue(language, out var parse)) parses[language] = parse = language.Parser();
+        return ReadingWhole(parse);
+    }
+
+    /// <summary>
     /// How a body <paramref name="length"/> characters long written in <paramref name="language"/> is read: a stretch at a time, where it
     /// is long enough and its language reads that way, and otherwise whole.
     /// </summary>
@@ -81,9 +98,7 @@ public sealed partial class ContentEngine
     {
         if (language.Windowed is { } windowed && length >= WindowedFrom) return new(windowed(), StretchLength, language.Bounds, language.Syntax);
 
-        if (!_nestedParses.TryGetValue(language, out var parse)) _nestedParses[language] = parse = language.Parser();
-
-        return new(ReadingWhole(parse), int.MaxValue, language.Bounds, language.Syntax);
+        return new(this.WholeReading(language, _nestedParses), int.MaxValue, language.Bounds, language.Syntax);
     }
 
     /// <summary>
@@ -303,7 +318,10 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>The reading <paramref name="root"/> was laid as the root of (<see cref="Keeping.Address"/>) — or the tree itself, where it was laid as none.</summary>
-    private object ReadingOf(ContentNode root) => _readings.TryGetValue(root, out var address) ? address : root;
+    private object ReadingOf(ContentNode root) => _readings.TryGetValue(root, out var laid) ? laid.Address : root;
+
+    /// <summary>What the stages of the reading <paramref name="root"/> is the root of keep of their own work, or null for one nothing laid.</summary>
+    private StageMemory? MemoryOf(ContentNode root) => _readings.TryGetValue(root, out var laid) ? laid.Memory : null;
 
     /// <summary>
     /// A reading the bodies written inside it are kept in: the content's own, or a body's. Each is found from where its holder starts,

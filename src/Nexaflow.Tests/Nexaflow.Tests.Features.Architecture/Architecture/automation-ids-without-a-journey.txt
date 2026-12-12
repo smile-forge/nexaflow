@@ -103,9 +103,7 @@ Projects_Refresh
 Video_Subtitles
 
 # src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.axaml
-Video_BigPlay
 # Scene-strip thumbnails are built from decoded keyframes, which the undecodable corpus clip never yields.
-Video_Keyframe
 
 
 # src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.axaml
@@ -125,7 +123,6 @@ WindowsApps_RemoveFromList
 
 
 # src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml
-Editor_ChangeBanner
 Editor_ReadOnlyBanner
 Editor_ReadOnlyIndicator
 Editor_UnsavedIndicator
@@ -188,8 +185,6 @@ ProcessDetail_ReloadHandles
 # offers its last session) and takes its action; its dismiss and the inbox rows wait for one that raises an
 # event to dismiss. (The shell confirmation left this list when the Projects journey began deleting through it.)
 Notif_ItemAction
-Notif_Dismiss
-Toast_Dismiss
 # Shown only while a request is already in flight and another is typed behind it, which needs a configured
 # provider to produce the first one.
 AiBar_Queue

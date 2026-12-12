@@ -1,5 +1,7 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
@@ -83,6 +85,30 @@ public class NavigationTests
         Assert.IsTrue(second.IsFocused);
         Assert.AreSame(bridged.NodeOf(second), Com.Through<IRawElementProviderFragmentRoot>(bridged.Bridge.Root).GetFocus());
         Assert.AreEqual(true, Com.Through<IRawElementProviderSimple>(bridged.NodeOf(second)).GetPropertyValue((int)UiaProperty.HasKeyboardFocus));
+    });
+
+    /// <summary>
+    /// UI Automation asks the window what has the focus while a menu it opened is up: the menu's item, not the window itself. Headless,
+    /// the menu is shown in the window's overlay; on Windows it is a popup window that never takes the focus from its owner, a path the
+    /// keyboard journeys prove (<c>KeyboardShellJourneyTests</c>).
+    /// </summary>
+    [TestMethod]
+    public void Focus_InAMenuTheWindowOpened_IsTheMenusItem() => AvaloniaSession.Run(() =>
+    {
+        var item = new MenuItem { Header = "Split right" };
+        var opener = new Button { Content = "tab", ContextMenu = new ContextMenu { Items = { item, new MenuItem { Header = "Close" } } } };
+        using var bridged = Bridged.Themed(opener);
+
+        opener.ContextMenu.Open(opener);
+        bridged.Settle();
+        item.Focus(NavigationMethod.Directional);
+        bridged.Settle();
+
+        Assert.IsTrue(item.IsFocused, "the menu's first item has the focus");
+        var focused = Com.Through<IRawElementProviderFragmentRoot>(bridged.Bridge.Root).GetFocus();
+        Assert.IsNotNull(focused, "the window answers with the focus in its menu");
+        Assert.AreEqual("Split right", Com.Through<IRawElementProviderSimple>(focused).GetPropertyValue((int)UiaProperty.Name));
+        opener.ContextMenu.Close();
     });
 
     [TestMethod]

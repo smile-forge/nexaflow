@@ -120,13 +120,20 @@ public abstract class FileSystemUiTestBase : UITestBase
         return condition();
     }
 
-    /// <summary>Clicks <paramref name="name"/>'s row in the file list, scrolled into view — the selection a page acts on.</summary>
+    /// <summary>
+    /// <paramref name="name"/>'s row in the file list, scrolled into view, made the selection a page acts on: clicked, unless it is the
+    /// selection already — the one selected row clicked again lets the selection go, as the file pane means it to.
+    /// </summary>
     protected bool SelectInFileList(string name, int seconds = 30)
     {
-        var row = FindInFileList(name, seconds);
-        if (row is null) return false;
+        var cell = FindInFileList(name, seconds);
+        if (cell is null) return false;
 
-        row.Click();
+        var row = cell;
+        while (row is not null && row.ControlType != FlaUI.Core.Definitions.ControlType.DataItem) row = row.Parent;
+        if (row?.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true) return true;
+
+        cell.Click();
         Wait.UntilInputIsProcessed();
         return true;
     }

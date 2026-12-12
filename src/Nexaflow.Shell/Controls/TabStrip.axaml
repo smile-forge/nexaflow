@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+                          xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              x:Class="Nexaflow.Shell.Controls.TabStrip">
     <!-- One row of tabs; the overflow button overlays the right edge, so the room the tabs have never changes as it comes and goes.
          The transparent background makes the empty strip hit-testable, so a right-click there opens the strip's own menu. -->
@@ -16,7 +17,7 @@
         <Popup x:Name="OverflowPopup" PlacementTarget="{Binding #OverflowBtn}" Placement="BottomEdgeAlignedRight"
                IsLightDismissEnabled="True" ShouldUseOverlayLayer="True">
             <Border Classes="popup" Padding="6" MinWidth="180">
-                <StackPanel x:Name="OverflowList"/>
+                <StackPanel x:Name="OverflowList" beh:ArrowKeyBar.IsEnabled="True" beh:ArrowKeyBar.OpenedFrom="{Binding #OverflowBtn}"/>
             </Border>
         </Popup>
     </Grid>

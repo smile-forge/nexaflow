@@ -6,6 +6,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Export;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Engine.Editing;
 
@@ -54,6 +55,12 @@ public sealed record ContentEdit(EditKind Kind, string Text, Landing Landing, La
     /// what was pasted is only words.
     /// </summary>
     public Lazy<ExportDocument>? PastedAsShown { get; init; }
+
+    /// <summary>
+    /// What the stages of the reading the edit lands in keep of their own work (<see cref="StageMemory"/>), for the edit handling to forget
+    /// what the edit changes beyond the piece it writes in — null where nothing keeps it.
+    /// </summary>
+    public StageMemory? Memory { get; init; }
 }
 
 /// <summary>

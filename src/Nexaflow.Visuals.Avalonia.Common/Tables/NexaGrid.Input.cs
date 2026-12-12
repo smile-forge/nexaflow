@@ -405,7 +405,18 @@ public partial class NexaGrid
     {
         base.OnGotFocus(e);
         // Focus given the grid itself goes on to where the keyboard is in it.
-        if (ReferenceEquals(e.Source, this)) Dispatcher.UIThread.Post(FocusCurrent, DispatcherPriority.Input);
+        if (ReferenceEquals(e.Source, this)) Dispatcher.UIThread.Post(TakeFocusAtCurrent, DispatcherPriority.Input);
+    }
+
+    /// <summary>
+    /// The focus come into the grid goes to the row the keyboard is on — the first, when it is on none yet — so a keyboard that
+    /// arrives can see where it is, as Explorer's list shows its first row: current, not selected.
+    /// </summary>
+    private void TakeFocusAtCurrent()
+    {
+        if (_selection.Current.Row < 0 && _rows.Count > 0 && IsKeyboardFocusWithin && _editing is null)
+            _selection.MoveCurrent(new GridCell(0, 0));
+        FocusCurrent();
     }
 
     // ── Opening a row ──────────────────────────────────────────────────────

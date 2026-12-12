@@ -82,6 +82,23 @@ public class DiagramConnectorTests
     }
 
     [TestMethod]
+    public void ASplineWithNoHeads_SweepsInsideItsCorners_HoweverShortTheRunsAtItsEnds() => UiThread.Run(() =>
+    {
+        // A mind map's branch to a child close beside its parent: across a little, down a long way, across a little — nothing at either end.
+        var (first, second) = (new LayoutPoint(15, 0), new LayoutPoint(15, 100));
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
+        build.Open("page");
+        DiagramConnector.Draw(build, "Edge", new TestPart(0, 3), [new LayoutPoint(0, 0), first, second, new LayoutPoint(30, 100)],
+                              new DiagramStroke(Brushes.Black.Ink()), end: DiagramHead.None, curve: ConnectorCurve.Spline);
+        build.Close();
+
+        var along = Flattened(build.Seal().Root.SelfAndDescendants().Single(piece => piece.Kind == "Edge"));
+        var nearest = along.Select(at => Math.Min((new LayoutPoint(at.X, at.Y) - first).Length, (new LayoutPoint(at.X, at.Y) - second).Length)).Min();
+
+        Assert.IsTrue(nearest > 5, $"it sweeps well inside each corner rather than rounding it {nearest:0.0} off, as a short run into a head would be");
+    });
+
+    [TestMethod]
     public void TheLineStopsWhereAHollowHeadStarts() => UiThread.Run(() =>
     {
         foreach (var head in new[] { DiagramHead.Triangle, DiagramHead.HollowDiamond, DiagramHead.Circle })

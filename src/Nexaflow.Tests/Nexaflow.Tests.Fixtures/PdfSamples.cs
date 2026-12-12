@@ -106,7 +106,7 @@ public sealed class PdfSamples : ISampleSet
     /// One page of Helvetica text, plus a title and a filled-in form field that appear nowhere in that text —
     /// so a test can tell "found the body" from "found the metadata".
     /// </summary>
-    private static byte[] BuildTextDocument()
+    internal static byte[] BuildTextDocument()
     {
         var pdf = new PdfBuilder();
 

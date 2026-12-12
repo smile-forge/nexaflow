@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Nexaflow.Markdown.Ast;
 
 /// <summary>
@@ -76,13 +78,18 @@ public sealed class OutlineUnit : IContentWidth
     {
         var entries = new List<OutlineEntry>();
         var shown = 0;
+        var at = start;
 
         for (var block = 0; block < parts.Count; block++)
         {
             var part = parts[block];
+            var stands = part.Offset ?? at;
+            at = stands + part.Width;
             if (part.IsDerived) continue;
 
-            if (promoted) Marked(part, part, block, shown, start, entries);
+            if (promoted)
+                foreach (var (into, mark, heads) in MarksOf(part, stands))
+                    entries.Add(new OutlineEntry(stands + into - start, block, shown, mark.Rank, mark.Called, mark.Title, heads));
             if (part.Role != Roles.Trivia) shown++;
         }
 
@@ -113,14 +120,34 @@ public sealed class OutlineUnit : IContentWidth
     /// <summary>Every name each entry tried, the one it settled on last: a change to who holds any of them can change its name.</summary>
     internal string[]?[] Tried { get; }
 
-    /// <summary>Gathers the pieces under <paramref name="node"/> that a stage promoted, each held by the unit's part <paramref name="block"/>.</summary>
-    private static void Marked(ContentNode node, ContentNode part, int block, int before, int start, List<OutlineEntry> entries)
-    {
-        if (OutlineMark.Of(node) is { } mark && node.Offset is { } at)
-            entries.Add(new OutlineEntry(at - start, block, before, mark.Rank, mark.Called, mark.Title, ReferenceEquals(node, part)));
+    /// <summary>
+    /// The outline marks in <paramref name="part"/> and under it, standing at <paramref name="stands"/>, each with how far into it it stands —
+    /// read once for an origin and kept with it, since an origin read as it was is the same object (§2 of the content pipeline): any other
+    /// part is made again whenever what is written before it moves, so its marks are read where it stands, keeping nothing for it.
+    /// </summary>
+    private static IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)> MarksOf(ContentNode part, int stands) =>
+        part.IsOrigin ? KeptMarks.GetValue(part, static block => Found(block, 0, 0)) : Found(part, stands, 0);
 
-        foreach (var child in node.Children)
-            if (!child.IsDerived && !child.IsLeaf) Marked(child, part, block, before, start, entries);
+    /// <summary>Each part's outline marks, by the part, as <see cref="MarksOf"/> reads them.</summary>
+    private static readonly ConditionalWeakTable<ContentNode, IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)>> KeptMarks = new();
+
+    /// <summary>
+    /// Every outline mark in <paramref name="part"/> and under it, standing at <paramref name="stands"/>, its offset counted from
+    /// <paramref name="shift"/> — each with how far past <paramref name="stands"/> it stands, and whether it is the part's own.
+    /// </summary>
+    private static IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)> Found(ContentNode part, int stands, int shift)
+    {
+        List<(int Into, OutlineMark Mark, bool Heads)>? found = null;
+        Walk(part, stands, shift);
+        return found ?? (IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)>)[];
+
+        void Walk(ContentNode node, int at, int counted)
+        {
+            if (OutlineMark.Of(node) is { } mark) (found ??= []).Add((at - stands, mark, ReferenceEquals(node, part)));
+
+            foreach (var (child, begins, inner) in node.PartsPlaced(at, counted))
+                if (!child.IsDerived && !child.IsLeaf) Walk(child, begins, inner);
+        }
     }
 }
 
@@ -172,7 +199,7 @@ public sealed class ContentOutline
     public static ContentOutline Of(ContentNode tree)
     {
         var outline = new ContentOutline();
-        outline.Replaced(0, 0, [OutlineUnit.Of(tree.Children, tree.Width, tree.Offset ?? 0)]);
+        outline.Replaced(0, 0, [OutlineUnit.Of(tree.Children, tree.Width, tree.IsOrigin ? 0 : tree.Offset ?? 0)]);
 
         return outline;
     }

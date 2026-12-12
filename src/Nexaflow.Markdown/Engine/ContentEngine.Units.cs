@@ -170,7 +170,7 @@ public sealed partial class ContentEngine
         {
             var tree = Bound(language, unit.Tree);
             var targets = new LinkTargets(window.Targets);
-            var own = showing with { At = start, Targets = targets, Syntax = showing.Syntax is { } read ? (read.Syntax, start) : null };
+            var own = showing with { At = start, Targets = targets, Syntax = showing.Syntax is { } read ? (read.Syntax, start) : null, Memory = window.Memory };
 
             var stages = language.Stages(tree, own).OfType<IAstStage>()
                                  .Select(stage => stage is ISlowStage slow ? Staging(language, window.ListedIn.Stretch(start, unit.Width), slow) : stage)
@@ -378,7 +378,7 @@ public sealed partial class ContentEngine
             var (unit, start) = window.Listed[index];
             var staged = window.Staged[unit.Tree];
             var reading = PlacedIn(window, staged, start);
-            _readings.AddOrUpdate(reading.Root.Node, holding.Address);
+            _readings.AddOrUpdate(reading.Root.Node, new RootLaid(holding.Address, window.Memory));
 
             var asking = (_asking, _askingLays, _askingIn);
             (_asking, _askingLays, _askingIn) = (unit.Tree, true, window);
@@ -386,7 +386,7 @@ public sealed partial class ContentEngine
             try
             {
                 Func<ContentPart, LayoutFold>? folds = window.Placing is null ? Folding : null;
-                var made = Builder(language, reading, Building(window, showing), standingAs, holding, folds, reaches).Lay(room);
+                var made = Builder(language, reading, Building(window, showing) with { Memory = window.Memory }, standingAs, holding, folds, reaches).Lay(room);
 
                 staged.Laid = new LaidUnit(made, Where(window, start), reading.Root, room, readOnly, this.Folds(window, start, unit.Width), _slidVersion);
                 staged.LaidStale = false;

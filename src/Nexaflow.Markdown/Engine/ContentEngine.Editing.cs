@@ -88,7 +88,7 @@ public sealed partial class ContentEngine
     {
         var (piece, part, root) = Reached(landing, from);
 
-        return new ContentEdit(kind, text, landing, piece, part, root);
+        return new ContentEdit(kind, text, landing, piece, part, root) { Memory = landing.Memories?.Invoke(root.Node) };
     }
 
     /// <summary>

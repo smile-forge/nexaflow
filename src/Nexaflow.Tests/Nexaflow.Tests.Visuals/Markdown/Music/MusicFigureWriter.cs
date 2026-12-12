@@ -63,13 +63,14 @@ public class MusicFigureWriter
             var host = new Border
             {
                 Background = Ground,
-                Padding = new Thickness(18),
-                Width = 760,
-                Child = Drawn(Reel),
+                Padding = new Thickness(Margin),
+                Width = Room + (2 * Margin),
+                // Drawn stages the block on its own; the figure is the host, staged with the block inside it.
+                Child = VisualsSession.Unstaged(Drawn(Reel)),
             };
 
             VisualsSession.Staged(host);
-            host.Measure(new Size(760, double.PositiveInfinity));
+            host.Measure(new Size(host.Width, double.PositiveInfinity));
             host.Arrange(new Rect(host.DesiredSize));
             host.UpdateLayout();
 
@@ -79,6 +80,15 @@ public class MusicFigureWriter
         });
     }
 
+    /// <summary>
+    /// The page the tune is laid on: wide enough that each line of the reel stays one system, its words spaced apart — a score takes
+    /// four fifths of its page, and four bars with their words do not fit in four fifths of a narrower one.
+    /// </summary>
+    private const double Room = 924;
+
+    /// <summary>The dark paper around the page.</summary>
+    private const double Margin = 18;
+
     /// <summary>The dark theme's paper, the same near-black the other dark figures are drawn on.</summary>
     private static readonly IBrush Ground = new ImmutableSolidColorBrush(Color.FromRgb(0x0E, 0x11, 0x16));
 
@@ -86,7 +96,7 @@ public class MusicFigureWriter
     private static NexaTextSurface Drawn(string source)
     {
         var block = Alone.Engraved(MusicDialect.Abc, source, AvaloniaStyles.Dark);
-        block.Measure(new Size(720, double.PositiveInfinity));
+        block.Measure(new Size(Room, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
         return block;
     }
