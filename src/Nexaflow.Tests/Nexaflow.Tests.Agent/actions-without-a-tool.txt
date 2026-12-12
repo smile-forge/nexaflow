@@ -1530,6 +1530,7 @@ action:WindowsSearch/SearchView  unreviewed
 action:WindowsSearch/VerificationBanner  unreviewed
 action:WindowsSearch/VerificationBannerText  unreviewed
 action:Writing/Writing_Editor  unreviewed
+action:Writing/Writing_Formatting  unreviewed
 action:Writing/Writing_Outline  unreviewed
 action:Writing/Writing_OutlineEmpty  unreviewed
 action:Writing/Writing_SourceBox  unreviewed
