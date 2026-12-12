@@ -44,6 +44,12 @@ public interface IWritingFormat
     /// <summary>What carries the files a document shows or links to when it is saved somewhere else, or null where it names none.</summary>
     IWritingAttachments? Attachments => null;
 
+    /// <summary>
+    /// What writes a document as another of its file types reads it, where its file types hold the same document written two ways — OpenDocument's
+    /// package and its flat file — or null where every one of them holds it alike.
+    /// </summary>
+    IWritingRespelling? Respelling => null;
+
     /// <summary>The views it can be shown in. The page offers a switch between them only where there is more than one.</summary>
     WritingViews Views { get; }
 

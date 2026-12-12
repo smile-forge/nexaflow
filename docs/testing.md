@@ -286,7 +286,7 @@ All under `src/Nexaflow.Tests/`:
 | `Nexaflow.Tests.EngineContract` | `net10.0`, MSTest exe | The content engine's public contract, proved from outside it: content shown, typed and pasted into, scrolled, searched and painted through nothing but what `Nexaflow.Markdown` makes public, on a headless medium of its own (`HeadlessMedium`) — the face a text control in any toolkit is built on. Nothing grants it the engine's internals, and nothing may: a test here that needs one has found a hole in the contract, mended in the contract | `Nexaflow.Markdown`, `Nexaflow.Tests.Fixtures` — **nothing else**, and no internals |
 | `Nexaflow.Tests.Providers` | MSTest exe | Provider clients — network-free provider surface, config round-trips, `PromptComposer`, `LlmAttachment`, Aria wire protocol | the provider projects, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.AiHost` | `net10.0-windows`, MSTest exe | The AI host — its pipe protocol, the client's lifecycle and watchdogs against a host faked in-process, and the real `Nexaflow.AiHost.exe`, copied into `AiHost\` beside the tests as it sits beside the app | `AiHost.Contracts`, `AiHost.Client`, the host exe (`HelperFolder`), `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Fixtures` | `net10.0` class library | **Generates the sample dataset**, plus `UiFixtures` (the material the journeys open), `ViewerMap`, [`TestTemp`](#files-a-test-writes-testtemp) (where every test's files go), and how the built app is found and started for a journey (`BuiltOutput`, `AppLaunchRecipe`). Not a test project — no MSTest, no `[TestClass]` | nothing (deliberately dependency-free) |
+| `Nexaflow.Tests.Fixtures` | `net10.0` class library | **Generates the sample dataset**, plus `UiFixtures` (the material the journeys open), `ViewerMap`, [`TestTemp`](#files-a-test-writes-testtemp) (where every test's files go), [`TestAppData`](#what-the-app-itself-writes-testappdata) (where a test host's configuration, drafts and cache go), and how the built app is found and started for a journey (`BuiltOutput`, `AppLaunchRecipe`). Not a test project — no MSTest, no `[TestClass]` | nothing (deliberately dependency-free) |
 
 **TeX's own layout rules are tested in `Nexaflow.Tests.Visuals`, under `Markdown/Latex/Typesetting/`** — where an
 integral's limits go, which face a letter comes from, how far a sized delimiter grows — measured on what the builder
@@ -480,6 +480,13 @@ To run it locally against your own Release build:
 ./tools/ci/Invoke-UnitTests.ps1 -Suites ([ordered]@{ 'Nexaflow.Tests.IO' = 'net10.0-windows' }) -ResultsDirectory "$env:TEMP\test-results"
 ```
 
+### What the app itself writes (`TestAppData`)
+
+A test never touches the user's own drafts, cache or configuration. Every test host is set apart as it loads:
+`src/Nexaflow.Tests/Directory.Build.targets` compiles `TestHost/TestHostIsolation.cs` into each project that references the
+MSTest runner, and its module initializer points `NEXAFLOW_CONFIG_DIR` at a folder of the host's own (`TestAppData`). A suite
+arranges nothing, and `TestHostIsolationRulesTests` refuses test code that moves the variable.
+
 ### Files a test writes (`TestTemp`)
 
 A test never writes into the machine's `%TEMP%` itself. `TestTemp` (`Nexaflow.Tests.Fixtures`) gives each test host one
@@ -651,7 +658,7 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
 
 ### Reference corpora and snapshots (opt-in, never in CI)
 
-Four tests compare rendered output against material that is deliberately **not** in the repository, and
+Five tests compare rendered output against material that is deliberately **not** in the repository, and
 are `Assert.Inconclusive` until an environment variable points them at it. They show up as skips in every
 normal run, which is intended.
 
@@ -661,6 +668,8 @@ normal run, which is intended.
 | `NEXAFLOW_LATEX_PICTURES` | `LatexPictureSweepTests` | A LaTeX corpus. |
 | `NEXAFLOW_DIAGRAM_SNAPSHOTS` | `DiagramSnapshotTests` | *Our own* previous render of every diagram in the sample corpus. |
 | `NEXAFLOW_PSD_CORPUS` | `PhotoshopCorpusTests` | Every `.psd` / `.psb` under the folder: each read, drawn and compared with the merged image Photoshop saved, then written back, read again and compared layer for layer. |
+| `NEXAFLOW_ODT_CORPUS` | `OdtCorpusFidelityTests` | Every `.odt` under `documents\odt\`, laid into its pages, its first page held against LibreOffice's (`renders\libreoffice\odt\<id>.p1.png` and `.p1.pdf`): the words each sets on it, the words it draws anywhere, and how alike the two pages' ink is. Writes `odt-fidelity\` beside the corpus — `documents.csv`, `summary.txt`, `index.html` and every first page, ours beside theirs; `NEXAFLOW_ODT_CORPUS_ONLY` takes ids, `NEXAFLOW_ODT_CORPUS_TREES=1` writes each first sheet's tree and both readings of its words. |
+| `NEXAFLOW_ODT_CORPUS` | `OdtCorpusRoundTripTests` | Every `.odt` under `documents\odt\` saved again as the Writing page saves it — unchanged, with a word typed into its first paragraph, and through a flat document and back — and held against the package it was opened from: every entry back as it was, every word still said, every picture still there. Fails on anything lost; notes what the original itself broke. With `NEXAFLOW_ODT_ROUNDTRIP_SOFFICE` naming `soffice`, LibreOffice opens every edited save too, in a profile of its own, and must read the word typed. Writes `odt-roundtrip\` beside the corpus — `documents.csv`, `summary.txt`. |
 
 `PhotoshopCorpusTests` logs each file as it finishes — its size, outcome and how long each step took — to
 `NEXAFLOW_PSD_CORPUS_LOG` (default: the test's own temp folder), and writes the full report beside it as a `.tsv`.

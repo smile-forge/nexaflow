@@ -66,54 +66,76 @@ public class ProjectOperations : IProjectTools
     }
 
     /// <summary>
-    /// Tolerant, read-only load of a <c>.project</c> at an absolute folder path. Always returns a v2
-    /// model — a legacy file is mapped forward in memory (see <see cref="ProjectMigration"/>) WITHOUT
-    /// writing, so browsing an old project is safe; only an explicit save/upgrade persists the migration.
+    /// Read-only load of the <c>.project</c> in an absolute folder path. Always returns a v2 model — a legacy file is mapped
+    /// forward in memory (see <see cref="ProjectMigration"/>) WITHOUT writing, so browsing an old project is safe; only an explicit
+    /// save/upgrade persists the migration. A folder with no file, or an empty one, is a project with nothing in it yet.
     /// </summary>
+    /// <exception cref="ProjectFileException">The file holds something that cannot be read, or cannot be opened.</exception>
     public static ProjectInfo LoadProjectFile(string projectDir, string? fallbackName = null)
     {
         var name = fallbackName ?? Path.GetFileName(projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         var filePath = Path.Combine(projectDir, ".project");
         if (!File.Exists(filePath)) return new ProjectInfo { Name = name };
-        return ParseTolerant(File.ReadAllText(filePath), name);
-    }
 
-    private static ProjectInfo ParseTolerant(string json, string fallbackName)
-    {
-        JsonObject? node;
-        try { node = JsonNode.Parse(json) as JsonObject; }
-        catch { return new ProjectInfo { Name = fallbackName }; }
-        if (node is null) return new ProjectInfo { Name = fallbackName };
-
-        if (SchemaVersionOf(node) >= 2)
+        try
         {
-            try { return JsonSerializer.Deserialize<ProjectInfo>(json, _jsonReadOptions) ?? new ProjectInfo { Name = fallbackName }; }
-            catch { return new ProjectInfo { Name = fallbackName }; }
+            var json = File.ReadAllText(filePath);
+            return string.IsNullOrWhiteSpace(json) ? new ProjectInfo { Name = name } : Parse(json, name);
         }
-        return ProjectMigration.FromLegacy(node, fallbackName);
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+                                      or ArgumentException)   // a name written twice in one object
+        {
+            throw new ProjectFileException(filePath, ex.Message, ex);
+        }
     }
 
+    private static ProjectInfo Parse(string json, string fallbackName)
+    {
+        if (JsonNode.Parse(json) is not JsonObject node) throw new InvalidDataException("it does not hold a project.");
+        if (SchemaVersionOf(node) < 2) return ProjectMigration.FromLegacy(node, fallbackName);
+
+        var info = JsonSerializer.Deserialize<ProjectInfo>(json, _jsonReadOptions)
+                   ?? throw new InvalidDataException("it does not hold a project.");
+        info.CompletionCriteria ??= [];   // a list written as null holds nothing, as do null entries in one
+        info.Backlog            ??= [];
+        info.CompletionCriteria.RemoveAll(criterion => criterion is null);
+        info.Backlog.RemoveAll(item => item is null);
+        return info;
+    }
+
+    /// <summary>The file's schema version — 1 when it names none, as files from before there were versions do.</summary>
     private static int SchemaVersionOf(JsonObject node)
     {
         foreach (var kv in node)
-            if (string.Equals(kv.Key, "schemaVersion", StringComparison.OrdinalIgnoreCase))
-            {
-                try { return kv.Value?.GetValue<int>() ?? 1; }
-                catch { return 1; }
-            }
+            if (string.Equals(kv.Key, "schemaVersion", StringComparison.OrdinalIgnoreCase) && kv.Value is { } written)
+                return written is JsonValue value && value.TryGetValue(out int version)
+                    ? version
+                    : throw new InvalidDataException("its schema version is not a whole number.");
         return 1;
     }
 
+    /// <summary>
+    /// Writes the project as the current schema version (the only place a migration is persisted). Every caller has read the file
+    /// first, which fails for one that cannot be read, so such a file is never written over. The new contents go to a file beside
+    /// it that then takes its place whole: a write cut short leaves the old file.
+    /// </summary>
     private void SaveProject(string folderName, ProjectInfo project)
-        => SaveProjectAt(Path.Combine(_rootPath, folderName), project);
-
-    /// <summary>Writes the project as the current schema version (the only place a migration is persisted).</summary>
-    public static void SaveProjectAt(string projectDir, ProjectInfo project)
     {
         project.SchemaVersion = ProjectInfo.CurrentSchemaVersion;
         project.LastUpdate    = DateTime.UtcNow;
-        Directory.CreateDirectory(projectDir);
-        File.WriteAllText(Path.Combine(projectDir, ".project"), JsonSerializer.Serialize(project, _jsonWriteOptions));
+
+        var path    = ProjectFilePath(folderName);
+        var written = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(written, JsonSerializer.Serialize(project, _jsonWriteOptions));
+            if (File.Exists(path)) File.Replace(written, path, destinationBackupFileName: null);
+            else File.Move(written, path);
+        }
+        finally
+        {
+            File.Delete(written);   // nothing to delete once it has taken the file's place
+        }
     }
 
     /// <summary>Persists a legacy project forward as v2 (re-saving the in-memory migration). No-op shape
@@ -203,17 +225,11 @@ public class ProjectOperations : IProjectTools
     }
 
     public List<object> GetProjectList()
-        => [.. Directory.GetDirectories(_rootPath)
-            .Select(dir =>
-            {
-                var folder = Path.GetFileName(dir)!;
-                var project = LoadProject(folder);
-                return (object)new { Id = folder, project.Name };
-            })];
+        => [.. GetProjectListTyped().Select(project => (object)new { Id = project.Folder, project.Name })];
 
     /// <summary>
     /// Every project under the root as its list shows it, each project's file read once. A project whose file cannot be read
-    /// is still listed, named after its folder, so one locked or unreadable file never empties the whole bucket.
+    /// is still listed, named after its folder and saying so, and never empties the rest of the bucket.
     /// </summary>
     public IReadOnlyList<ProjectSummary> GetProjectSummaries()
     {
@@ -223,10 +239,8 @@ public class ProjectOperations : IProjectTools
         foreach (var dir in Directory.GetDirectories(_rootPath))
         {
             var folder = Path.GetFileName(dir);
-            ProjectInfo info;
-            try { info = LoadProjectFile(dir, folder); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { info = new ProjectInfo { Name = folder }; }
-            summaries.Add(ProjectSummary.Of(this, folder, info));
+            try { summaries.Add(ProjectSummary.Of(this, folder, LoadProjectFile(dir, folder))); }
+            catch (ProjectFileException ex) { summaries.Add(ProjectSummary.Unreadable(this, folder, ex.Reason)); }
         }
         return summaries;
     }

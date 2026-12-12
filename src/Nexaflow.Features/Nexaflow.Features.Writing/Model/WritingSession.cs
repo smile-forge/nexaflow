@@ -167,33 +167,60 @@ public sealed class WritingSession : IDisposable
 
     /// <summary>
     /// Writes <paramref name="text"/> to <paramref name="target"/> and makes the document that file: packed, as a package, the files it names
-    /// in it; or written beside them, carried there by the format. What it held is let go of, and the new file held where the old one was.
-    /// The names of files the document names that could not be found. Nothing changes where the write throws.
+    /// in it; or written beside them, carried there by the format. A file type that holds the document written another way — a flat
+    /// OpenDocument saved as a package — has it written as that file reads it, and the document is that text from then on. What it held is let
+    /// go of, and the new file held where the old one was. Nothing changes where the write throws.
     /// </summary>
-    public async Task<IReadOnlyList<string>> WriteAsAsync(string text, string target, CancellationToken ct = default)
+    public async Task<WritingSavedAs> WriteAsAsync(string text, string target, CancellationToken ct = default)
     {
         var held = IsHeld;
+        var packs = Format.Package?.Names(target) == true;
+        var folder = Folder;
+        string? respelled = null;
+        string? unpacked = null;
         IReadOnlyList<string> missing;
 
-        if (Format.Package is { } package && package.Names(target))
+        try
         {
-            missing = await package.PackAsync(_vfs, text, Folder ?? FolderOf(target) ?? string.Empty, target, ct);
-        }
-        else
-        {
-            var to = FolderOf(target);
-            missing = Folder is { } from && to is not null && Format.Attachments is { } attachments
-                ? await attachments.CarryAsync(_vfs, text, from, to, ct)
-                : [];
+            if (Format.Respelling is { } respelling && !respelling.Alike(Path, target))
+            {
+                // Written into a working copy of its own, for a package — as one read is unpacked — else beside the new file.
+                var into = packs ? unpacked = DraftLocation.NewFolder() : FolderOf(target) ?? string.Empty;
+                text = respelled = await respelling.RespellAsync(_vfs, text, Path, folder, target, into, ct);
+                if (packs) folder = into;
+            }
 
-            await WriteFileAsync(target, Spelled(text), ct);
-            Folder = to;
+            if (packs)
+            {
+                missing = await Format.Package!.PackAsync(_vfs, text, folder ?? FolderOf(target) ?? string.Empty, target, ct);
+            }
+            else
+            {
+                var to = FolderOf(target);
+                missing = Folder is { } from && to is not null && Format.Attachments is { } attachments
+                    ? await attachments.CarryAsync(_vfs, text, from, to, ct)
+                    : [];
+
+                await WriteFileAsync(target, Spelled(text), ct);
+                Folder = to;
+            }
+        }
+        catch when (unpacked is not null)
+        {
+            Discard(unpacked);
+            throw;
+        }
+
+        if (unpacked is not null)
+        {
+            Release();
+            _unpacked = Folder = unpacked;
         }
 
         LetGo();
         Path = target;
         await RestampAsync(held, ct);
-        return missing;
+        return new WritingSavedAs(missing, respelled is null ? null : Ended(respelled));
     }
 
     /// <summary>Lets go of the hold, and of the folder a package was unpacked in.</summary>
@@ -280,14 +307,20 @@ public sealed class WritingSession : IDisposable
         if (hold) Hold();
     }
 
-    /// <summary>Lets go of the folder a package was unpacked in.</summary>
-    [LocalDiskOnly("the folder a package was unpacked into, a draft folder of the app's own")]
+    /// <summary>Lets go of the folder a package was unpacked in, if it was.</summary>
     private void Release()
     {
         if (_unpacked is not { } unpacked) return;
 
         _unpacked = null;
-        try { Directory.Delete(unpacked, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        Discard(unpacked);
+    }
+
+    /// <summary>Deletes a working copy of the app's own, whatever it holds; one that will not go is left for the temp folder's clean-up.</summary>
+    [LocalDiskOnly("the folder a package was unpacked into, a draft folder of the app's own")]
+    private static void Discard(string folder)
+    {
+        try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>The folder <paramref name="path"/> is in, or null for a path named without one.</summary>
@@ -295,6 +328,10 @@ public sealed class WritingSession : IDisposable
         System.IO.Path.GetDirectoryName(path.StartsWith("::", StringComparison.Ordinal) || !System.IO.Path.IsPathFullyQualified(path) ? path : System.IO.Path.GetFullPath(path))
             is { Length: > 0 } folder ? folder : null;
 }
+
+/// <summary>What saving a document as another file did: the files it names that could not be found, and — where that file type holds it written
+/// another way — the text the document is from then on.</summary>
+public sealed record WritingSavedAs(IReadOnlyList<string> Missing, string? Text);
 
 /// <summary>A file too long for a page to lay out, which is read as text instead.</summary>
 public sealed class WritingTooLongException(string path, long characters)

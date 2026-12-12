@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compiles a language's hyphenation patterns, as tex-hyphen publishes them, into the image Nexaflow.Markdown embeds and reads in
+       place — run by that project's build (CompileHyphenationPatterns in Nexaflow.Markdown.csproj), never shipped or referenced. It
+       compiles the image's own source from Nexaflow.Markdown, so what is written and what is read never disagree. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Nexaflow.HyphenationCompiler</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- Directory.Build.props makes x64 the platform, which places the output; the IL stays AnyCPU so whatever machine builds runs it. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Nexaflow.Markdown\Hyphenation\HyphenationImage.cs" Link="HyphenationImage.cs" />
+  </ItemGroup>
+
+</Project>

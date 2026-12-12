@@ -16,9 +16,14 @@ public sealed class ProjectSummaryItem(ProjectSummary summary)
     public string DescriptionPreview => Summary.DescriptionPreview;
     public string DetailMarkdown     => Summary.DetailMarkdown;
 
-    /// <summary>The backlog count under the row's name: "No backlog items", or how many.</summary>
-    public string CountsText => Summary.BacklogCount == 0
-        ? Str.Get("Projects.Backlog.None")
+    public bool IsUnreadable => Summary.ReadFailure is not null;
+
+    /// <summary>What the summary pane says of a project whose file cannot be read.</summary>
+    public string ReadFailureText => Summary.ReadFailure is { } why ? Str.Format("Projects.File.UnreadableFormat", why) : string.Empty;
+
+    /// <summary>The backlog count under the row's name — "No backlog items", or how many — or that the file cannot be read.</summary>
+    public string CountsText => IsUnreadable ? Str.Get("Projects.File.Unreadable")
+        : Summary.BacklogCount == 0 ? Str.Get("Projects.Backlog.None")
         : Str.Format("Projects.List.BacklogCountFormat", Summary.BacklogCount);
 
     /// <summary>When the project was last written, as the summary pane shows it.</summary>

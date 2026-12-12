@@ -1157,6 +1157,104 @@ document's own (§8). What a page draws, which image stands where, is the page a
 through that thread for a page asked for by number, and the screen's own page for one pressed. What the pages are, drawing nothing —
 how many, where each is written, how large each is shown, what each is drawn from — is its object index's (`PdfPageFacts`).
 
+### OpenDocument text
+
+**An OpenDocument is read as the XML it is written as**: a package's styles part, its content part, then its settings part, as
+the Writing page hands it over (`OdtPackage`, which parts them again to save), or a flat document whole. The settings come last so
+the parts written in stand where they did, and say how the document is shown (`OdtSettings`): whether its tracked changes are. `OdtParser` reads XML and nothing else — every element, attribute,
+run of text, reference, comment and instruction a piece standing where it was read from, the character a reference spells hung
+beneath it — and reads the whole document as one unit. A document's parts, each part's sections and its text's blocks are origins saying no
+offset, so a block a change moves along is the very block it was; after a change the parser reads again, from the characters where they
+are held (`ContentStretch.ReadBefore`), only the innermost element standing round the change — or the stretch of an element's parts the
+change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was. What every stage made of
+an origin is kept in one record, by the piece the parser read it as (`OdtKept`, `OdtElementNode.AsRead`, `StageMemory`), each stage's with
+the very piece it was handed and what else it turns on: the namespaces in force, the sheet, the notes counted before it, where the outline's
+count stood. Its stages say what the XML means, each in the language's own nodes
+(`OdtElementNode`, `OdtDocumentNode`): what each name is by the namespace its prefix is bound to (`ResolveNames`); how every
+paragraph, span, table, row, cell, section, note and frame is set, down its styles' parents to its family's default, each part's
+automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a paragraph's spaces it draws (`ReadSpaces`); the label
+each list and the outline give a paragraph and where it stands (`NumberLists`); which headings the outline holds
+(`PromoteHeadings`); which pictures the host finds (`FindPictures`); and which changes are tracked (`ReadChanges`) — drawn,
+insertions underlined and deletions struck through, where its settings show changes, and left as the text they make where they do not.
+
+**Pages are the builder's.** `OdtBuilder` breaks every paragraph into lines and every table into rows, each a slice as tall as
+measuring its words and its faces says, then fills pages with the slices in order — each page its layout's size and margins, mirrored
+on left-hand pages where the layout says, its header and footer laid for that page, its body in its columns, the footnotes its lines
+cite at its foot — and marks each page a sheet of its own for paper. The document is read as one unit whose windowed parse never
+stops short (`OdtParser.Windowed`), so its pages follow one another and the engine still asks for only what the reader reaches: a
+slice's tree is set only when a page it lands on is, the pages the reader does not reach stand as their paper, and what was set is
+said as the stretches of source those pages were drawn from (`Laid.Reached`). A page number written in the text says the page it
+lands on, since it is set as that page is laid. Each block of the text is kept as the slices it was laid as, by the very block
+(`StageMemory`), with what laying it turns on — its room and its notes' room, the sheet, the settings, the pictures and changes the
+document holds, the style — and handed to the pages again as copies standing where it now stands (`OdtMove`): a slice's tree is laid at
+most once, and put down by a mount that finds every part it names where that part now stands, under a top standing for nothing, and passed over
+where it stands nowhere near the screen. Once a laying has put its pages down, a kept slice whose tree it did not make lets go of what measured
+it and holds its heights alone; a later laying reaching it lays its block again from the block as it now reads. A block showing the page it lands on, or laid with trouble, is laid every time. So a keystroke lays the block it was
+typed in, and the pages are filled again from heights.
+
+**Frames and shapes are the builder's too.** A frame holding the same thing several ways — an object, then a picture standing for
+it — is drawn as the first it can be. A shape's `draw:transform` is drawn through its matrix, each operation in the order written
+(an office suite turns a shape about its corner, then moves it), ODF's counter-clockwise radians the page's clockwise degrees. A
+shape neither filled nor outlined draws no mark, since a geometry mark with neither is drawn in the text's ink. A picture behind a
+box (`style:background-image`) is tiled at its own size, stretched, or set once where its position says, clipped to the box — a
+page's to what stands inside its margins unless its layout says `draw:background-size="full"`. A form's control is a shape too
+(`draw:control`): `ResolveStyles` finds the control it names among the document's `office:forms` and hangs what it shows on the
+shape's look (`OdtControl` — a field's words, a box ticked, a radio chosen, a list's choices), and the builder draws it filled in.
+
+**Styles rank as a word processor ranks them.** Two names that set the same thing — a colour of its own, `fo:color`, and the window's,
+`style:use-window-font-color` — are one property when styles inherit: the nearer one said wins (`OdtProperties.Over`). A link sets
+what it holds in its own character style, or the document's Internet link style, or navy underlined where there is none; a span inside
+it sets its own formatting over the link's style, and the link's style over the character style the span names (`SpanInLink`). A
+shape's gradient (`draw:gradient`, named from `office:styles`) is laid as the medium's linear or radial ink — an axial one its start
+colour along the middle — and its shadow is its outline moved and drawn first. Words turned in their line (`style:text-rotation-angle`,
+ninety or two hundred and seventy degrees) are set as a box of their own as long as they are, the line grown to hold it.
+
+**Hyphenation is the document engine's, for any language that sets lines.** `Nexaflow.Markdown/Hyphenation` holds Liang's patterns
+for each language carried (tex-hyphen's American and British English, French and reformed German; `HyphenationLanguages` maps a
+language and country to them) and the words its writers hyphenate by hand. The build compiles each language's text into an image
+(`HyphenationImage`: a tree of letters numbered breadth first, the points pooled, the hand-hyphenated words sorted — flat arrays, written
+by `Nexaflow.HyphenationCompiler`, which compiles the same source) and embeds it; the first time a word in that language asks, the image
+is read in place where the assembly is mapped, as spans over its bytes, so a language costs nothing to load and holds no memory of its
+own. `Hyphenator.For(language, country)` answers where a word may break. The ODT builder asks it when a word will not fit its line and the run says `fo:hyphenate` — after a hard
+hyphen or a soft one first, whatever it says — keeping the fewest letters either side, the paragraph's ladder, and LibreOffice's
+no-capitals and shortest-word rules; the break furthest along that fits with its hyphen is found by halving, and the hyphen is drawn at
+the line's end, counted in its last word's width, written nowhere.
+
+**A table is laid as LibreOffice's Writer lays one.** Each row is a slice of the flow, its cells laid at their columns' widths. A
+cell holding nothing holds the empty paragraph a word processor gives it, a line in the usual paragraph's look; a row written to
+repeat (`table:number-rows-repeated`) is laid once, as Writer reads a text document's table; a covered cell takes no column of its
+own, the cell spanning it holding its place; a row as tall as it says cuts off what its cells hold past it; and a word wider than
+its cell goes on a letter at a time. A row that does not fit what is left of its page is parted (`OdtSlice.Parting`): each cell's
+lines as far as fit, the row drawn down to the page's foot, and the rest a row of its own on the next page under the table's
+repeated rows — unless it is a heading row, kept together, as tall as it says, or held to its neighbours by a cell covering rows.
+
+**Lists and fields are set as LibreOffice sets them.** A list naming the outline style is numbered by it; an item's later paragraph,
+and a list's header, stands where the item's words do; a paragraph whose own automatic style says its indents is set by them over
+its list's; a label's number padded with noughts where its format writes them (`OdtNumberFormat`, shared by lists and notes); and
+a label followed by a tab with no stop of the list's own goes on to the paragraph's next. A placeholder keeps its room and prints
+nothing; a Word form's field written as a mark shows its drop-down's chosen entry or its check box's box; and a note whose citation
+is written empty is cited by its number, counted through the document as its notes' configuration writes it.
+
+**Values are written by their data styles.** A cell or a form's control holding a value apart from its words — `office:value-type`
+and its value, or a control's `form:current-value` — shows it as its data style writes it (`OdtDataStyles`: the `number:` number,
+currency, percentage, date, time and boolean styles, part by part). A cell shows its `office:string-value` in place of its
+paragraphs, and a typed value only where its paragraphs say nothing.
+
+**A StarView metafile is laid like anything else.** LibreOffice keeps an `.svm` picture standing for each chart, formula or other
+object it embeds. `StarViewReader` (`Layout/StarView/`) reads one into its actions — every action says how long it is, so one not drawn
+is passed over whole — and `StarViewLaying` plays them into marks through the medium, keeping VCL's drawing state: line, fill and text
+colours, font, text alignment, map mode, clip, and what each push keeps until its pop. `StarViewPictures.Laid` gives the tree and its
+size; the surface paints it when a document names such a picture (`PictureDecoding`), twice as fine as the page and said to be that dense. Its paragraphs are
+set by its own line setter, since ODF's paragraph model is its own: mixed runs, alignment and justification, tab stops of every
+kind with their leaders, line heights, borders, drop capitals and frames the lines run round. What it draws is read as its words
+(`IDrawnWords`), never its XML, so it is searched and copied as a reader reads it. An edit (`OdtEdits`) writes words where they are
+drawn, spelled as ODF spells them (`OdtSpelling`), and leaves every tag and style as it was written — but for a table cell holding a value apart from
+its words, a number or a string it shows in their place, which gives that value up and becomes a cell of the words written in it, so what is
+typed is what any office suite shows. Words go only where a reader's words stand (`OdtDrawn.Writing`): in a paragraph, or in a span, a
+link, a stretch of metadata or a ruby's base in one. At the edge of anything else a paragraph holds — a field, whose words its application
+writes again; a note, a frame or a shape — they are written beside it, and further in, nowhere. An empty paragraph written shut,
+`<text:p …/>`, holds one place, where its tag shuts: the builder lays its caret there, and an edit there opens the tag to write in it.
+
 ### Word documents (DOCX)
 
 **A Word document is held as text too: its package's parts, each behind a line naming it.** `DocxPackage` (IO.Documents)

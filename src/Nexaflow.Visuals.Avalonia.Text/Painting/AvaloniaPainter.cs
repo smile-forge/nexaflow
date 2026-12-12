@@ -436,6 +436,9 @@ public static class AvaloniaPainter
         {
             if (IntoDrawing && source is Bitmap bitmap)
                 dc.FillRectangle(Fillings.GetValue(bitmap, static held => new ImageBrush(held) { Stretch = Stretch.Fill }.ToImmutable()), bounds);
+            else if (source is Bitmap whole)
+                // The whole of it, at whatever pixel density it was made: the rectangle a bitmap is drawn from is counted in its pixels.
+                dc.DrawImage(whole, new Rect(0, 0, whole.PixelSize.Width, whole.PixelSize.Height), bounds);
             else
                 dc.DrawImage(source, bounds);
         }

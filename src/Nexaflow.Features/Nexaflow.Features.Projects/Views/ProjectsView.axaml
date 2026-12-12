@@ -152,6 +152,13 @@
                         </StackPanel>
                     </Grid>
 
+                    <Panel DockPanel.Dock="Top" DataContext="{Binding SelectedProject}">
+                        <Border x:DataType="vm:ProjectSummaryItem" IsVisible="{Binding IsUnreadable}" Margin="32,0,32,8"
+                                Background="{DynamicResource WarningBrush}" Padding="16,10">
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource OnAccentBrush}" Text="{Binding ReadFailureText}"/>
+                        </Border>
+                    </Panel>
+
                     <!-- the ways out of it -->
                     <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="32,12,32,28">
                         <Button Classes="lead" Margin="0,0,10,6" Command="{Binding OpenProjectCommand}" CommandParameter="{Binding SelectedProject}"
