@@ -137,6 +137,19 @@ public class SearchClientToolsTests
     }
 
     [TestMethod]
+    public async Task ShowTool_TakesAnIdTheSearchHitTwice()
+    {
+        var page = new Page { Result = SearchOutcome.Found([new SearchHit("n", "by name", ""), new SearchHit("n", "by a line of it", "")]) };
+        var (_, search, show) = Pair(page);
+
+        await search.InvokeAsync(new JsonObject { ["query"] = "alpha" }, default);
+        var result = await show.InvokeAsync(new JsonObject { ["ids"] = new JsonArray("n") }, default);
+
+        Assert.IsTrue(result.Success);
+        Assert.AreEqual("n", page.Shown!.Single().Id);
+    }
+
+    [TestMethod]
     public async Task ShowTool_AcceptsACommaSeparatedList()
     {
         var page = new Page();

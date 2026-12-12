@@ -95,9 +95,13 @@ internal sealed class SoundFeed : IDisposable
     /// <summary>The ring frame the taker takes next.</summary>
     public long Taken => _taken;
 
+    /// <summary>The taker has jumped to the newest seek asked for, so what it has taken is of the sound where it now stands. The
+    /// taker's thread only.</summary>
+    public bool CaughtUp => !SeekPending && Mark.Generation == _takenGeneration;
+
     /// <summary>Frames ready to take: none while a seek is pending or answered but not yet jumped to, for what is there is for the
     /// old position.</summary>
-    public int Available => SeekPending || Mark.Generation != _takenGeneration ? 0 : (int)(Volatile.Read(ref _written) - _taken);
+    public int Available => CaughtUp ? (int)(Volatile.Read(ref _written) - _taken) : 0;
 
     /// <summary>The sound was taken to its end — or to where it failed — in the generation the taker last jumped to.</summary>
     public bool Ended

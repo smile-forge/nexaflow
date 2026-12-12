@@ -122,6 +122,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
         Buffer.EnsureWindow(TopRow, VisibleRowCount);
         InvalidateView?.Invoke();
         RevealPending();
+        OnPropertyChanged(nameof(IsContextReady));
     }
 
     // ── Read failures ─────────────────────────────────────────────────────────
@@ -655,6 +656,9 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
           + "Use read_bytes to read any byte range as hex+ASCII (including beyond the visible window), "
           + "or find_bytes to locate a hex/text pattern.";
     }
+
+    /// <summary>False until the file is opened — or found unreadable — so the model is never told of a buffer nothing is in yet.</summary>
+    public bool IsContextReady => _bufferLoaded;
 
     public string? GetSecurityContext() => string.IsNullOrEmpty(FilePath) ? null : FilePath;
 

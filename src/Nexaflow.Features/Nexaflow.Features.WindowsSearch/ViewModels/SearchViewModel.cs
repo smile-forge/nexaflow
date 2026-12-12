@@ -14,6 +14,7 @@ using System.Text.Json.Nodes;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsSearch.Models;
 using Nexaflow.FilePane;
+using System.Text;
 
 namespace Nexaflow.Features.WindowsSearch.ViewModels;
 
@@ -159,11 +160,18 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         VerificationPlanner.OriginPrefix(_lastOrigin, _lastReturned, _lastTruncated);
 
     public SearchViewModel(string query, string root, IReadOnlyList<string> drives, IShellServices shellServices)
+        : this(query, root, drives, shellServices, new WindowsIndex())
+    {
+    }
+
+    /// <param name="index">The index the page asks — this machine's, unless a test says what it holds.</param>
+    internal SearchViewModel(string query, string root, IReadOnlyList<string> drives, IShellServices shellServices, ISearchIndex index)
     {
         _searchQuery   = query;
         _searchRoot    = root;
         _scope         = new SearchScope(root, drives);
         _shellServices = shellServices;
+        _index         = index;
     }
 
     /// <summary>
@@ -181,14 +189,18 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     [RelayCommand]
     private async Task RunSearch(CancellationToken ct) => await RunSearchAsync(ct);
 
-    public async Task RunSearchAsync(CancellationToken externalCt)
+    /// <summary>Runs the query the page shows.</summary>
+    public Task RunSearchAsync(CancellationToken externalCt) => SearchShownQueryAsync(externalCt);
+
+    /// <summary>Runs the query the page shows, and says why nothing was searched — or null when something was.</summary>
+    private async Task<string?> SearchShownQueryAsync(CancellationToken externalCt)
     {
         _firstSearchRun = true;
 
         if (string.IsNullOrWhiteSpace(SearchQuery) || !_scope.CanSearch)
         {
             StatusText = Str.Get("WindowsSearch.Status.EnterTerm");
-            return;
+            return _scope.CanSearch ? StatusText : Str.Get("WindowsSearch.Query.NoScope");
         }
 
         // The query may arrive in the AI bar's syntax — "/pattern/" from a browser handoff, say — so it is
@@ -197,7 +209,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         if (!request.TryValidate(out var invalid))
         {
             ShowQueryProblem(Str.Format("WindowsSearch.Query.InvalidPatternFormat", invalid));
-            return;
+            return VerificationBanner;
         }
 
         // Anything beyond a single plain term needs the post-filter to apply the real query afterwards;
@@ -210,7 +222,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         {
             // Nothing to ask the index. Saying so beats an empty list the user reads as "no such files".
             ShowQueryProblem(UnseedableNote(request.Text));
-            return;
+            return VerificationBanner;
         }
 
         // Once the scan is this location's answer, a re-run is a re-scan. Going back to the index would
@@ -218,12 +230,12 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         if (_scanChosen && _scope.CanScan)
         {
             await RunScanAsync();
-            return;
+            return null;
         }
 
         _baseQuery  = parsed.RawInput;
         _lastParsed = parsed;
-        await ExecuteSearch(_lastParsed, externalCt);
+        return await ExecuteSearch(_lastParsed, externalCt);
     }
 
     /// <summary>
@@ -697,7 +709,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         // Coverage is a question about ONE location. Across drives there is no single answer, so the
         // reader is not asked and the wording falls back to what the search itself did.
         var coverage = _scope.HasRoot
-            ? _coverage.Coverage(SearchRoot)
+            ? _index.Coverage(SearchRoot)
             : IndexCoverageKind.Unknown;
 
         var plan = VerificationPlanner.ForCoverage(coverage, Results.Count > 0);
@@ -726,8 +738,9 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         return true;
     }
 
-    private async Task ExecuteSearch(ParsedQuery parsed, CancellationToken externalCt)
+    private async Task<string?> ExecuteSearch(ParsedQuery parsed, CancellationToken externalCt)
     {
+        string? failure = null;
         _cts?.Cancel();
 
         // A new query supersedes a scan of the old one. Left running, its callbacks would keep appending
@@ -764,13 +777,13 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
                 // by accident. The origin is taken from the result, not assumed: an indexer that is down
                 // returns empty from every drive, and calling that "the index searched" hides the one
                 // fact that would let the user do something about it.
-                var across  = await WindowsSearchService.SearchAcrossWithOriginAsync(parsed, _scope.Drives, ct, fetch);
+                var across  = await _index.SearchAcrossAsync(parsed, _scope.Drives, ct, fetch);
                 entries     = across.Entries;
                 _lastOrigin = across.Origin;
             }
             else
             {
-                var found   = await WindowsSearchService.SearchWithOriginAsync(parsed, SearchRoot, ct, fetch);
+                var found   = await _index.SearchAsync(parsed, SearchRoot, ct, fetch);
                 entries     = found.Entries;
                 _lastOrigin = found.Origin;
             }
@@ -807,14 +820,17 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
             // CompleteSweep have the last word on the banner.
             if (_postFilter is not null && Candidates.Count > 0) BeginVerification();
             else ApplyCoverageBanner();
+
+            if (_lastOrigin == SearchOrigin.IndexUnavailable && entries.Count == 0)
+                failure = Str.Get("WindowsSearch.Status.ServiceUnavailable");
         }
         catch (OperationCanceledException)
         {
-            StatusText = Str.Get("WindowsSearch.Status.Cancelled");
+            StatusText = failure = Str.Get("WindowsSearch.Status.Cancelled");
         }
         catch (OleDbException ex)
         {
-            StatusText  = Str.Get("WindowsSearch.Status.ServiceUnavailable");
+            StatusText  = failure = Str.Get("WindowsSearch.Status.ServiceUnavailable");
             ResultCount = 0;
             Debug.WriteLine($"[WindowsSearch] OleDbException: {ex.Message}");
 
@@ -829,7 +845,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         }
         catch (Exception ex)
         {
-            StatusText  = Str.Format("WindowsSearch.Status.ErrorFormat", ex.Message);
+            StatusText  = failure = Str.Format("WindowsSearch.Status.ErrorFormat", ex.Message);
             ResultCount = 0;
         }
         finally
@@ -845,6 +861,8 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
                 VerificationBanner = string.Empty;
             }
         }
+
+        return failure;
     }
 
     /// <summary>
@@ -918,13 +936,23 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
     // ── IPageViewModel ────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Not while the index is being asked, nor before the query the tab opened with has been run: the count told would be of
+    /// nothing. A folder scan, which can take minutes, is not waited for — the context says it is running.
+    /// </summary>
+    public bool IsContextReady => IsScanning || (!IsSearching && (_firstSearchRun || !HasQueryToRun));
+
+    private bool HasQueryToRun => !string.IsNullOrWhiteSpace(SearchQuery) && _scope.CanSearch;
+
     public string GetContext()
     {
         // A This-PC search has an empty SearchRoot but searches every drive — keying "performed" off the
         // query (not the root) so a cross-drive search with results is not reported as "no search".
         if (string.IsNullOrWhiteSpace(SearchQuery))
             return "Search tab: no search performed yet.";
-        return $"Search tab: '{SearchQuery}' in {_scope.Description}. {ResultCount} result(s).";
+        var said = $"Search tab: '{SearchQuery}' in {_scope.Description}. {ResultCount} result(s).";
+        if (IsScanning) said += " A folder scan is still running.";
+        return IsBannerShown ? $"{said} {VerificationBanner}" : said;
     }
 
     /// <summary>The search scope — its root path (or a This-PC sentinel) — so two pinned Search tabs on
@@ -943,18 +971,19 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
             "phrases (\"annual report\"), file globs matched against the name and the text (*.xml, " +
             "report*), regular expressions between slashes (/ma(ths|gic)/), and Advanced Query Syntax " +
             "property constraints (kind:document, size:>1mb, author:john, modified:last week) — anything " +
-            "Explorer's search box accepts.",
+            "Explorer's search box accepts. The results are listed on the page and answered to you.",
             [new ClientToolParameter("query", "The search query to run.")],
             ToolSafety.SafeOperation,
-            (arguments, ct) =>
+            async (arguments, ct) =>
             {
                 var query = arguments["query"]?.GetValue<string>();
                 if (string.IsNullOrWhiteSpace(query))
-                    return Task.FromResult(ToolResult.Error("No query provided."));
+                    return ToolResult.Error("No query provided.");
 
                 SearchQuery = query;
-                _ = RunSearchAsync(CancellationToken.None);
-                return Task.FromResult(ToolResult.Ok($"searching for {query}", $"Started search for '{query}'."));
+                return await SearchShownQueryAsync(ct) is { } why
+                    ? ToolResult.Error($"nothing searched for {query}", why)
+                    : ToolResult.Ok($"searched for {query}", Listed(query));
             }),
 
         new DelegateClientTool(
@@ -987,10 +1016,31 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
                         "This search covers several drives, so there is no single location to report on. " +
                         "Name a folder to explain."));
 
-                var report = IndexCoverageReport.For(path, _coverage.Coverage(path), _coverage.RulesFor(path));
+                var report = IndexCoverageReport.For(path, _index.Coverage(path), _index.RulesFor(path));
                 return Task.FromResult(ToolResult.Ok(report.Summary, report.Detail));
             })
     ];
+
+    /// <summary>The most rows the search tool answers with.</summary>
+    private const int ListedCap = 50;
+
+    /// <summary>What the page lists for <paramref name="query"/>, as the assistant's search tool answers it.</summary>
+    private string Listed(string query)
+    {
+        var found = Results.Where(row => row.State != SearchHitState.Rejected).ToList();
+        if (found.Count == 0)
+            return IsOfferingScan
+                ? $"The index has nothing for '{query}'. The page offers the user a scan of the folder, which reads every file."
+                : $"No files matched '{query}'.";
+
+        var listed = new StringBuilder($"{found.Count} result(s) for '{query}':\n");
+        foreach (var row in found.Take(ListedCap))
+            listed.Append(row.FilePath)
+                  .Append(row.State == SearchHitState.Candidate ? " — might match; its contents are still being checked" : "")
+                  .Append('\n');
+        if (found.Count > ListedCap) listed.Append($"… and {found.Count - ListedCap} more, which search_page reaches.");
+        return listed.ToString();
+    }
 
     // ── ISearchable ───────────────────────────────────────────────────────────
 
@@ -999,9 +1049,9 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     /// index will actually enforce.</summary>
     private readonly AqsTranslator _aqs = new();
 
-    /// <summary>Reads how much of this location the indexer covers, so an empty result can be reported as
-    /// what it actually means rather than as "not found".</summary>
-    private readonly IndexCoverageReader _coverage = new();
+    /// <summary>The index the page asks. Its coverage says how much of a location is indexed, so an empty result can be
+    /// reported as what it actually means rather than as "not found".</summary>
+    private readonly ISearchIndex _index;
 
     /// <summary>This page searches files, so filename globs and index property constraints both mean
     /// something here.</summary>
@@ -1056,7 +1106,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         if (display && ScanOwnsTheResults)
         {
             await RefineByRescan(request);
-            return SearchOutcome.None();
+            return OutcomeOfListed();
         }
 
         // Narrowing nothing yields nothing. Answering with the same empty list would look like the query
@@ -1080,18 +1130,21 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
         if (!display)
         {
-            // Agent-side read: query the index directly, leaving the visible result list alone. An index
-            // that errors or isn't running is "no matches" for the caller — the same treatment the visible
-            // path gives it — not an exception escaping into the agent loop.
-            IReadOnlyList<SearchResultEntry> entries;
+            // Agent-side read: query the index directly, leaving the visible result list alone. An index that errors or
+            // isn't running could not be searched, which is told apart from finding nothing — as the page's banner does.
+            SearchResults read;
             try
             {
-                entries = _scope.IsAcrossDrives
-                    ? await WindowsSearchService.SearchAcrossAsync(merged, _scope.Drives, ct)
-                    : await WindowsSearchService.SearchAsync(merged, SearchRoot, ct);
+                read = _scope.IsAcrossDrives
+                    ? await _index.SearchAcrossAsync(merged, _scope.Drives, ct)
+                    : await _index.SearchAsync(merged, SearchRoot, ct);
             }
             catch (OperationCanceledException) { throw; }
-            catch { entries = []; }
+            catch (Exception ex) { return SearchOutcome.Unsupported(Str.Format("WindowsSearch.Status.ErrorFormat", ex.Message)); }
+
+            var entries = read.Entries;
+            if (read.Origin == SearchOrigin.IndexUnavailable && entries.Count == 0)
+                return SearchOutcome.Unsupported(Str.Get("WindowsSearch.Status.ServiceUnavailable"));
 
             if (!QueryRefinement.NeedsPostFilter(request))
                 return entries.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(HitsFor(entries));
@@ -1115,10 +1168,12 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
         // The page shows its own results and its own banner, so nothing goes back to the chat — a non-null
         // message here pops the AI response overlay open on top of the search the user just ran.
-        return ResultCount == 0
-            ? SearchOutcome.None()
-            : SearchOutcome.Found(HitsFor(Results), ResultCount);
+        return OutcomeOfListed();
     }
+
+    /// <summary>What the page lists now, as a search that showed its results answers.</summary>
+    private SearchOutcome OutcomeOfListed()
+        => ResultCount == 0 ? SearchOutcome.None() : SearchOutcome.Found(HitsFor(Results), ResultCount);
 
     /// <summary>Narrows the visible rows to the agent's chosen files, keyed by full path.</summary>
     public Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
@@ -1175,7 +1230,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         _scanCts   = null;
 
         _aqs.Dispose();
-        _coverage.Dispose();
+        _index.Dispose();
         _resultRows?.Dispose();
     }
 }

@@ -143,8 +143,15 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
 
     /// <summary>The picture edited; null on the start screen.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStarting), nameof(IsEditing), nameof(CurrentFileName))]
+    [NotifyPropertyChangedFor(nameof(IsStarting), nameof(IsEditing), nameof(CurrentFileName), nameof(IsContextReady))]
     private string? _currentPath;
+
+    /// <summary>The path whose kind — a photo, or a layered picture — has been worked out.</summary>
+    private string? _kindReadOf;
+
+    /// <summary>The start screen; or a picture whose kind is known and whose pixels are decoded, or cannot be.</summary>
+    public bool IsContextReady => CurrentPath is null
+        || (_kindReadOf == CurrentPath && (CurrentDocument is not null || CurrentSession?.Proxy is not null || Stage.LoadFailed));
 
     /// <summary>The picture's file name; empty on the start screen.</summary>
     public string CurrentFileName => CurrentPath is { } path ? _editing.FileSystem.GetDisplayName(path) : string.Empty;
@@ -274,6 +281,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
 
     private void OnStagePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(PictureStage.LoadFailed)) OnPropertyChanged(nameof(IsContextReady));
         if (e.PropertyName is not { } name || !RaisedStageProperties.Contains(name)) return;
         OnPropertyChanged(name);
         if (name == nameof(PictureStage.IsLayered)) OnPropertyChanged(nameof(LayersPanelShown));
@@ -315,6 +323,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         CloseDocument();
         var previous = _session;
         _session = new ImageEditSession(path, _editing);
+        _kindReadOf = null;
         CurrentPath = path;
         Stage.Show(_session);
         previous?.Dispose();
@@ -355,6 +364,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         if (CurrentDocument is null || ReferenceEquals(rendering, EditTarget?.Rendering)) Editor.OnSessionChanged();
         if (CurrentDocument is not null) Layers.RedrawThumbnails();
         Depth.OnRecipeChanged();   // the depth may be what was decoded: the strip and the focus wait for it
+        OnPropertyChanged(nameof(IsContextReady));
     }
 
     private void NotifyHistory()
@@ -447,11 +457,25 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
     [RelayCommand(CanExecute = nameof(HasSession))]
     private async Task PasteAsLayer() => await PasteAsync(await _shell.Clipboard.ReadAsync(PastedKinds));
 
+    /// <summary>A layered picture's layers read and shown over the photo, and the picture's kind then known either way.</summary>
+    private async Task OpenLayeredAsync(string path)
+    {
+        try { await ShowLayersAsync(path); }
+        finally
+        {
+            if (CurrentPath == path)
+            {
+                _kindReadOf = path;
+                OnPropertyChanged(nameof(IsContextReady));
+            }
+        }
+    }
+
     /// <summary>
     /// The layered picture at <paramref name="path"/> opened for editing over its merged image — on its saved look where it holds a
     /// layer no reader can draw. Nothing where it is not one, or where the tab moved on while it was read.
     /// </summary>
-    private async Task OpenLayeredAsync(string path)
+    private async Task ShowLayersAsync(string path)
     {
         if (CurrentDocument is { } open && string.Equals(open.Path, path, StringComparison.OrdinalIgnoreCase)) return;
         if (await _editing.LayeredFormatOfAsync(path) is not { } format) return;
@@ -733,6 +757,8 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
     public string GetContext()
     {
         if (IsStarting) return "Artist: no picture open yet — the start screen, where a blank canvas is set up, a picture drawn into one, or a picture opened.";
+        if (CurrentDocument is null && CurrentSession?.Proxy is null && Stage.LoadFailed)
+            return $"Artist: '{CurrentFileName}' could not be read as a picture, so there is nothing to edit.";
         var kind = CurrentDocument is { } document ? $"a layered picture of {document.Picture.All.Count()} layer(s)" : "a photo";
         return $"Artist, editing '{CurrentFileName}' — {kind}{(IsEdited ? ", with edits" : "")}, the {ArtistTools.ToolName(Editor.Tool)} tool out. "
              + "Call describe_picture for its whole state, and capture_image to see it.";

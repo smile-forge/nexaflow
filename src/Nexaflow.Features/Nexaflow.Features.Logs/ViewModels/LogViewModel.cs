@@ -98,6 +98,15 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable, IPageV
     /// <summary>The first read of the log, started the first time the page is shown.</summary>
     private Task? _firstRead;
 
+    /// <summary>Whether a read of the log has come to an end, whatever it came to.</summary>
+    private bool _read;
+
+    /// <summary>Why the log could not be read, or null: what the assistant is told in place of the log's lines.</summary>
+    private string? _loadFailure;
+
+    /// <summary>Not before the log has been read once: its length, format and times would be told as nothing.</summary>
+    public bool IsContextReady => _read || string.IsNullOrEmpty(FilePath);
+
     // ── Monitoring ────────────────────────────────────────────────────────────
 
     [ObservableProperty] private bool _isMonitoring    = true;
@@ -164,7 +173,13 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable, IPageV
             _loadCts = new CancellationTokenSource();
             var loading = _loadCts.Token;
 
-            if (await _log.OpenAsync(_encodingChosen ? SelectedEncoding.Encoding : null, ct) is not { } opened) return;
+        if (await _log.OpenAsync(_encodingChosen ? SelectedEncoding.Encoding : null, ct) is not { } opened)
+            {
+                if (!_disposed) _loadFailure = "there is no file at that path.";
+                return;
+            }
+
+            _loadFailure = null;
 
             FileSizeText = SizeFormatter.FormatBytes(opened.Size);
             Opened(opened.Encoding, opened.Head);
@@ -174,8 +189,14 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable, IPageV
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
+            _loadFailure = ex.Message;
             _log.ShowFailure(Str.Format("Logs.Document.LoadFailedFormat", ex.Message));
             Opened(Encoding.UTF8, []);
+        }
+        finally
+        {
+            _read = true;
+            OnPropertyChanged(nameof(IsContextReady));
         }
     }
 

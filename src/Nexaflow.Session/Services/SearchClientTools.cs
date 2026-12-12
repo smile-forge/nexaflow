@@ -106,7 +106,8 @@ public sealed class SearchClientTools(ISearchable page)
             return ToolResult.Error("No ids given", "The 'ids' argument is required — use ids from search_page.");
 
         // Resolve against the last search so the page gets its own hit objects back, not model-authored ones.
-        var known    = _lastHits.ToDictionary(h => h.Id, StringComparer.Ordinal);
+        // An id names a thing, and a page may hit one more than once (a graph node by name and by a line of it): one of them stands for it.
+        var known    = _lastHits.DistinctBy(h => h.Id, StringComparer.Ordinal).ToDictionary(h => h.Id, StringComparer.Ordinal);
         var resolved = ids.Where(known.ContainsKey).Select(id => known[id]).ToList();
         if (resolved.Count == 0)
             return ToolResult.Error(

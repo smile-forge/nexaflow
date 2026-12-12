@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
+using Nexaflow.Features.ProductManager.Model;
 using Nexaflow.Features.ProductManager.Services;
 using Nexaflow.Localization;
 using Nexaflow.Search;
@@ -42,17 +43,23 @@ public sealed partial class ProductSearchViewModel : ISearchable
         if (display)
         {
             Query = request.Text.Trim();
-            var shown = await RunAndShowAsync(request, ct);
+            var outcome = await RunAndShowAsync(request, ct);
             CurrentSearchTerm = SearchSyntax.Format(request);
             SearchMatchCount  = Results.Count;
             IsSearchActive    = true;      // a zero-match search is still a result the reader should see
-            return Outcome(shown);
+            return outcome;
         }
 
         // Not displaying: the same passes, without touching the page the reader is looking at.
         var found = await Task.Run(() => _search.Run(request, ct), ct).ConfigureAwait(false);
-        return Outcome(Rows(found));
+        return OutcomeOf(found, Rows(found));
     }
+
+    /// <summary>A search of a graph that is not there says so, rather than that it matched nothing.</summary>
+    private static SearchOutcome OutcomeOf(GraphSearchResult found, IReadOnlyCollection<ProductSearchRow> rows)
+        => found.Failure == GraphSearchFailure.NoGraph
+            ? SearchOutcome.None(Str.Get("ProductManager.Search.Outcome.NoGraph"))
+            : Outcome(rows);
 
     private static SearchOutcome Outcome(IReadOnlyCollection<ProductSearchRow> rows) =>
         rows.Count == 0

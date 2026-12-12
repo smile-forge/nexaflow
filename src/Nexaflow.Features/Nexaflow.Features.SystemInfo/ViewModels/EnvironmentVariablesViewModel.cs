@@ -20,7 +20,7 @@ namespace Nexaflow.Features.SystemInfo.ViewModels;
 public sealed partial class EnvironmentVariablesViewModel : ObservableObject, IPageViewModel, IDisposable
 {
     private readonly IShellServices _shell;
-    private readonly EnvVarsCollector _collector;
+    private readonly IEnvVarsCollector _collector;
     private readonly IUserEnvVarWriter _userWriter;
     private readonly CancellationTokenSource _cts = new();
     private EnvVarsBundle? _bundle;
@@ -94,7 +94,7 @@ public sealed partial class EnvironmentVariablesViewModel : ObservableObject, IP
 
     public EnvironmentVariablesViewModel(IShellServices shell) : this(shell, new EnvVarsCollector(), new UserEnvVarWriter()) { }
 
-    public EnvironmentVariablesViewModel(IShellServices shell, EnvVarsCollector collector, IUserEnvVarWriter userWriter)
+    public EnvironmentVariablesViewModel(IShellServices shell, IEnvVarsCollector collector, IUserEnvVarWriter userWriter)
     {
         _shell = shell;
         _collector = collector;
@@ -133,6 +133,7 @@ public sealed partial class EnvironmentVariablesViewModel : ObservableObject, IP
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
             if (ok && task.Result is { } bundle) Load(bundle);
+            else if (_bundle is null) _contextText = "Environment variables: they could not be read.";
             IsLoading = false;
         }, _cts.Token);
     }

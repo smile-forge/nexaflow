@@ -12,8 +12,11 @@ namespace Nexaflow.Features.Help;
 /// </summary>
 internal sealed class MarkdownSyntaxTools(IHelpPages pages) : IStandingClientTools
 {
-    /// <summary>The help pages that document what Markdown can hold: the Markdown feature's own.</summary>
-    private const string Pages = "Nexaflow.Features.Markdown/";
+    /// <summary>Whether a help page documents what Markdown can hold: of the Writing feature's pages, Markdown's own and those
+    /// of its diagrams.</summary>
+    private static bool DocumentsMarkdown(HelpTopic page) =>
+        page.LogicalName.StartsWith("Nexaflow.Features.Writing/", StringComparison.Ordinal)
+        && (page.Topic.StartsWith("Markdown", StringComparison.Ordinal) || page.Topic.StartsWith("Diagrams", StringComparison.Ordinal));
 
     public IReadOnlyList<IClientTool> Tools =>
     [
@@ -37,7 +40,7 @@ internal sealed class MarkdownSyntaxTools(IHelpPages pages) : IStandingClientToo
 
     private IEnumerable<(HelpTopic Page, IReadOnlyList<Section> Sections)> Documented()
         => pages.Topics
-                  .Where(t => t.LogicalName.StartsWith(Pages, StringComparison.Ordinal))
+                  .Where(DocumentsMarkdown)
                   .Select(t => (t, Sections(pages.Source(t) ?? "")));
 
     private Task<ToolResult> ListAsync(JsonObject args, CancellationToken ct)

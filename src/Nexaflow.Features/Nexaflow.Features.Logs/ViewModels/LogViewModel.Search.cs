@@ -67,6 +67,9 @@ public sealed partial class LogViewModel : ISearchable
 
     private async Task<SearchOutcome> RunSearchAsync(SearchRequest request, bool display, CancellationToken ct)
     {
+        if (_loadFailure is { } why)
+            return SearchOutcome.Unsupported($"'{FileName}' could not be read: {why}");
+
         if (!TextSearchMatcher.TryCreate(request, out _, out var error))
             return SearchOutcome.Unsupported(error);
 

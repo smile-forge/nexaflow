@@ -335,13 +335,26 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     /// the file may be on a location, where reading it is a round trip nothing should wait for.</summary>
     public Task Loaded { get; }
 
+    /// <summary>The file has been read into the page, or refused: until then the assistant has nothing to be told.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))]
+    private bool _isDocumentRead;
+
+    public bool IsContextReady => IsDocumentRead;
+
+    private async Task LoadAsync()
+    {
+        try { await OpenFileAsync(); }
+        finally { IsDocumentRead = true; }
+    }
+
     /// <summary>
     /// Reads the document in (<see cref="WritingSession.ReadAsync"/>), then watches the file. A file that cannot be read says why, and leaves the
     /// page empty, clean and read-only. A document with no file of the reader's behind it yet — a new one, or a draft made for them in the app's
     /// own temp folder, which what made it may still be writing — opens being edited, and holds nothing: there is nothing on disk to keep safe
     /// from a stray keystroke.
     /// </summary>
-    private async Task LoadAsync()
+    private async Task OpenFileAsync()
     {
         var folder = DocumentFolder;
         string? text;

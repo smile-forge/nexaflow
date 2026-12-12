@@ -192,6 +192,9 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         return [.. rows.OrderByDescending(v => v.IsDefault).ThenBy(v => v.RawName, StringComparer.OrdinalIgnoreCase)];
     }
 
+    /// <summary>Whether there is a key at <paramref name="subPath"/> that can be read.</summary>
+    internal bool CanReadKey(string subPath) => RegistryKeyReader.Values(new RegistryKeyPath(CurrentRoot, subPath)) is not null;
+
     public RegistryValueKind? GetValueKind(string name) => RegistryKeyReader.ValueKind(Current, name);
 
     public void Refresh()

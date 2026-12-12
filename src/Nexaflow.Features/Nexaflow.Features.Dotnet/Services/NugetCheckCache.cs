@@ -19,7 +19,8 @@ public static class NugetCheckCache
     private static readonly TimeSpan MaxAge = TimeSpan.FromHours(24);
     private static readonly object _gate = new();
 
-    private static readonly string CacheFile = Path.Combine(CacheLocation.Root, "nuget-outdated.json");
+    /// <summary>Where the results are kept; a test keeps its own.</summary>
+    internal static string CacheFile { get; set; } = Path.Combine(CacheLocation.Root, "nuget-outdated.json");
 
     private sealed record Entry(DateTimeOffset CheckedUtc, List<NugetUpdateChecker.PackageUpdate> Updates);
 

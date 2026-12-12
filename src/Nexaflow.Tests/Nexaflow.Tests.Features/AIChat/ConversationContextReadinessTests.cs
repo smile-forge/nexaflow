@@ -133,4 +133,26 @@ public class ConversationContextReadinessTests
         Assert.IsTrue(convo.IsContextReady);
         Assert.IsTrue(raised);
     });
+
+    [TestMethod]
+    public void IsContextReady_WhileASavedConversationIsStillRead_False() => Sta(() =>
+    {
+        var read = new TaskCompletionSource<IEnumerable<ConversationRecord>>();
+        var ai = Substitute.For<IAIService>();
+        ai.LoadConversationsAsync().Returns(read.Task);
+        var convo = new ConversationViewModel(ai, Substitute.For<IShellServices>(), Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
+        var raised = 0;
+        convo.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ConversationViewModel.IsContextReady)) raised++;
+        };
+
+        var loading = convo.LoadAsync("a-conversation");
+
+        Assert.IsFalse(convo.IsContextReady, "what it would tell the model is still being read");
+        read.SetResult([]);
+        loading.GetAwaiter().GetResult();
+        Assert.IsTrue(convo.IsContextReady);
+        Assert.AreEqual(2, raised, "a send held for it is told when to go");
+    });
 }
