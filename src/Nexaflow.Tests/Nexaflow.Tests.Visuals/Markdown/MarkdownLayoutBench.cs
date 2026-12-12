@@ -29,6 +29,7 @@ using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Nexaflow.Markdown.Odt;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -47,6 +48,10 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 /// can win back. Then each step on its own: the reading of its blocks and words, each stage the document is read by, the builder
 /// (and within it, what the nested languages cost and what is markdown's own), and painting what was laid. Across the
 /// corpus it totals every nested language, every stage of each language's own pipeline, and every kind of block.
+/// </para>
+/// <para>
+/// Rich text and OpenDocument text go through the same steps, each in totals of its own — their samples, and one long document of
+/// each written as a word processor writes one — so the markdown totals still compare with every run taken before either was measured.
 /// </para>
 /// <para>
 /// And what reading a long document costs once it is open — scrolling, pointing, dragging and picking everything out, on a
@@ -100,6 +105,14 @@ public partial class MarkdownLayoutBench
 
         rich.Add(Document($"generated-{LongRichText}-paragraphs.rtf", RichText(LongRichText), RtfParser.Language, style, inputs, languages, stages, kinds));
 
+        // OpenDocument text, through the same steps and in totals of its own: the sample document, and one as long as the long rich
+        // text, written as a word processor writes one — laid as the pages it prints on.
+        var odt = new List<Dictionary<string, object>>
+        {
+            Document("sample.odt", OdtTexts.Document, OdtParser.Language, style, inputs, languages, stages, kinds),
+            Document($"generated-{LongRichText}-paragraphs.odt", OpenText(LongRichText), OdtParser.Language, style, inputs, languages, stages, kinds),
+        };
+
         var run = new Dictionary<string, object>
         {
             ["label"] = Environment.GetEnvironmentVariable("NEXAFLOW_BENCH_LABEL") ?? "",
@@ -114,9 +127,10 @@ public partial class MarkdownLayoutBench
             ["when"] = DateTimeOffset.Now.ToString("o"),
             ["runs"] = Runs,
             ["room"] = Room,
-            ["documents"] = (List<Dictionary<string, object>>)[.. rows, .. rich],
+            ["documents"] = (List<Dictionary<string, object>>)[.. rows, .. rich, .. odt],
             ["totals"] = Totals(rows),
             ["rtfTotals"] = Totals(rich),
+            ["odtTotals"] = Totals(odt),
             ["languages"] = Listed(languages),
             ["languageStages"] = Listed(stages),
             ["blockKinds"] = Listed(kinds),
@@ -149,7 +163,7 @@ public partial class MarkdownLayoutBench
         // so nothing laid before is the answer.
         var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
         content.Lay(language, EditState.For(text), style, Room, false);
-        var middle = Middle(text);
+        var middle = Middle(text, language);
         var typed = 0;
         var (edit, editKb) = Cost(() => content.Lay(language, EditState.For(text.Insert(middle, new string('x', ++typed))), style, Room, false));
 
@@ -324,11 +338,16 @@ public partial class MarkdownLayoutBench
         return tree;
     }
 
-    /// <summary>The middle of the document, moved to the start of a word so what is typed lands in text rather than in markup.</summary>
-    private static int Middle(string text)
+    /// <summary>
+    /// Where a character typed into the middle of <paramref name="text"/> goes: the start of the word nearest before its middle — in a document
+    /// written as XML, a word of its text, never a place inside a tag.
+    /// </summary>
+    private static int Middle(string text, string? language = null)
     {
+        var xml = language == OdtParser.Language;
         var at = text.Length / 2;
-        while (at > 0 && !char.IsWhiteSpace(text[at - 1])) at--;
+
+        while (at > 0 && (!char.IsWhiteSpace(text[at - 1]) || (xml && text.LastIndexOf('<', at - 1) > text.LastIndexOf('>', at - 1)))) at--;
         return at;
     }
 
@@ -419,6 +438,45 @@ public partial class MarkdownLayoutBench
         }
 
         return text.Append('}').ToString();
+    }
+
+    /// <summary>
+    /// The long rich text's twin in OpenDocument: the sample's styles, and the same paragraphs — a bold heading before each, and words in it set
+    /// italic, bold or in a colour by spans — in a content part, as a word processor writes one. The same every run, so runs compare.
+    /// </summary>
+    private static string OpenText(int paragraphs)
+    {
+        string[] words = ["lorem", "ipsum", "dolor", "sit", "amet", "consectetur", "adipiscing", "elit", "sed", "do", "eiusmod",
+                          "tempor", "incididunt", "labore", "magna", "aliqua"];
+
+        var text = new StringBuilder(OdtTexts.Styles).Append('\n')
+            .Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" ")
+            .Append("xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" ")
+            .Append("xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" office:version=\"1.3\"><office:automatic-styles>")
+            .Append("<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties fo:font-weight=\"bold\"/></style:style>")
+            .Append("<style:style style:name=\"T2\" style:family=\"text\"><style:text-properties fo:color=\"#000080\"/></style:style>")
+            .Append("</office:automatic-styles><office:body><office:text>\n");
+        var next = 0;
+
+        for (var at = 1; at <= paragraphs; at++)
+        {
+            text.Append("<text:p text:style-name=\"Text_20_body\"><text:span text:style-name=\"T1\">Paragraph ").Append(at).Append("</text:span></text:p>\n")
+                .Append("<text:p text:style-name=\"Text_20_body\">");
+
+            for (var word = 0; word < 60; word++)
+            {
+                var said = words[next++ % words.Length];
+
+                text.Append(word % 11 == 3 ? "<text:span text:style-name=\"Emphasis\">" + said + "</text:span>"
+                          : word % 13 == 5 ? "<text:span text:style-name=\"T1\">" + said + "</text:span>"
+                          : word % 17 == 7 ? "<text:span text:style-name=\"T2\">" + said + "</text:span>"
+                          : said).Append(' ');
+            }
+
+            text.Append("</text:p>\n");
+        }
+
+        return text.Append("</office:text></office:body></office:document-content>").ToString();
     }
 
     private static Dictionary<string, object> Totals(List<Dictionary<string, object>> rows)
