@@ -75,6 +75,7 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoaded))]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))]
     private bool _isLoading = true;
 
     [ObservableProperty] private string? _loadError;

@@ -54,6 +54,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, IPageViewMode
     [NotifyPropertyChangedFor(nameof(IsContextReady))]
     private bool _hasData;
 
+    /// <summary>The one read a page not yet on screen takes came back with nothing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))]
+    private bool _snapshotFailed;
+
     public ProcessesViewModel(IShellServices shell) : this(shell, new LiveProcessSource()) { }
 
     public ProcessesViewModel(IShellServices shell, IProcessSource source)
@@ -76,7 +81,9 @@ public sealed partial class ProcessesViewModel : ObservableObject, IPageViewMode
         var task = new LoadProcessSnapshotTask(_source);
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
-            if (ok && !HasData && task.Result is { } snap) ApplySnapshot(snap);
+            if (HasData) return;
+            if (ok && task.Result is { } snap) ApplySnapshot(snap);
+            else SnapshotFailed = true;
         });
     }
 
@@ -304,37 +311,41 @@ public sealed partial class ProcessesViewModel : ObservableObject, IPageViewMode
     internal ProcessRowViewModel? FindByNameOrPid(string query)
     {
         var q = query.Trim();
-        if (int.TryParse(q, out var pid) && _rowsByPid.TryGetValue(pid, out var byPid)) return byPid;
+        var isId = int.TryParse(q, out var pid);
+        if (isId && _rowsByPid.TryGetValue(pid, out var byPid)) return byPid;
+        // A number is an id: part of a name would let an id that has gone act on some other process.
         return _rowsByPid.Values.FirstOrDefault(r => r.Name.Equals(q, StringComparison.OrdinalIgnoreCase))
             ?? _rowsByPid.Values.FirstOrDefault(r =>
-                   r.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                   (!isId && r.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
                    $"{q}.exe".Equals(r.Name, StringComparison.OrdinalIgnoreCase));
     }
 
     internal ProcessDetail? ReadDetail(int pid) => _source.ReadDetail(pid);
 
-    internal async Task<string> KillByToolAsync(int pid, bool tree)
+    internal async Task<ProcessActionOutcome> KillByToolAsync(int pid, bool tree)
     {
         var name = FindByPid(pid)?.Name ?? $"PID {pid}";
-        var msg = await ProcessActions.KillAsync(_shell, pid, name, tree);
+        var outcome = await ProcessActions.KillAsync(_shell, pid, name, tree);
         TriggerRefresh();
-        return msg;
+        return outcome;
     }
 
-    internal async Task<string> SetPriorityByToolAsync(int pid, string priority)
+    internal async Task<ProcessActionOutcome> SetPriorityByToolAsync(int pid, string priority)
     {
         var name = FindByPid(pid)?.Name ?? $"PID {pid}";
-        var msg = await ProcessActions.SetPriorityAsync(_shell, pid, name, priority);
+        var outcome = await ProcessActions.SetPriorityAsync(_shell, pid, name, priority);
         TriggerRefresh();
-        return msg;
+        return outcome;
     }
 
     // ── IPageViewModel ─────────────────────────────────────────────────────────────────────────────
 
     public string GetContext() =>
-        HasData ? ProcessWords.ListContext(_tree, SystemCpuPercent, MemoryLoadPercent) : "Running processes: still gathering…";
+        HasData        ? ProcessWords.ListContext(_tree, SystemCpuPercent, MemoryLoadPercent)
+        : SnapshotFailed ? "Running processes: they could not be read."
+        :                  "Running processes: still gathering…";
 
-    public bool IsContextReady => HasData;
+    public bool IsContextReady => HasData || SnapshotFailed;
 
     public IReadOnlyList<IClientTool> GetClientTools() => ProcessTools.For(this);
 

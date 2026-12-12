@@ -28,6 +28,11 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
     private IReadOnlyList<InstalledAppItem> _apps = [];
     private AppNameFilter _filter = AppNameFilter.None;
 
+    /// <summary>The last scan came back with nothing to show for it, so an empty list is not a machine with no apps.</summary>
+    private bool _scanFailed;
+
+    private const string ScanFailedText = "Installed applications: the scan failed, so none are listed.";
+
     /// <summary>Set while a search writes what it searched for into the box, so the box's change is not taken as typing.</summary>
     private bool _showingSearch;
 
@@ -114,6 +119,7 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
             // Runs on the UI thread (ShellServices marshals the callback).
+            _scanFailed = !ok;
             if (ok) Populate(task.Result);
             IsLoading = false;
             if (ok) StartSizePass();   // pass 2 runs in the background once the list is visible
@@ -329,7 +335,9 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
 
     // ── IPageViewModel ───────────────────────────────────────────────────────
     public string GetContext() =>
-        InstalledAppsReport.Context(SelectedApps.Select(a => a.App).ToList(), AllApps(), IsLoading);
+        _scanFailed && _apps.Count == 0
+            ? ScanFailedText
+            : InstalledAppsReport.Context(SelectedApps.Select(a => a.App).ToList(), AllApps(), IsLoading);
 
     /// <summary>Ready once pass 1 (the app list) has loaded; the background size pass enriches rows but
     /// isn't context-blocking. Tied to IsLoading so a failed scan still releases the send.</summary>
@@ -373,6 +381,7 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
 
     private ToolResult ListInstalledApplications()
     {
+        if (_scanFailed && _apps.Count == 0) return ToolResult.Error("The scan failed", ScanFailedText);
         if (_apps.Count == 0) return ToolResult.Ok("No applications", "No installed applications found.");
         return ToolResult.Ok($"{_apps.Count} applications", InstalledAppsReport.Names(AllApps()));
     }

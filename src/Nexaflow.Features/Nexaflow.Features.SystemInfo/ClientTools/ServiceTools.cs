@@ -158,7 +158,10 @@ public static class ServiceTools
             if (string.IsNullOrWhiteSpace(name)) return ToolResult.Error("No service name provided.");
             if (string.IsNullOrWhiteSpace(mode)) return ToolResult.Error("No start mode provided.");
             if (vm.Find(name) is not { } row) return ToolResult.Error($"Service '{name}' not found.");
-            return FromElevated(await vm.SetStartModeAsync(row, mode));
+            // The bridge takes the four as they are spelled: anything else is refused before the person is asked to elevate.
+            if (StartModeOption.Offered.FirstOrDefault(o => o.Mode.Equals(mode.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } offered)
+                return ToolResult.Error($"Unknown start mode '{mode}': one of {string.Join(", ", StartModeOption.Offered.Select(o => o.Mode))}.");
+            return FromElevated(await vm.SetStartModeAsync(row, offered.Mode));
         }
     }
 }

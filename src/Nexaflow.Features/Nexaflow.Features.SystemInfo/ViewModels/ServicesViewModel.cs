@@ -19,7 +19,7 @@ namespace Nexaflow.Features.SystemInfo.ViewModels;
 public sealed partial class ServicesViewModel : ObservableObject, IPageViewModel, IDisposable
 {
     private readonly IShellServices _shell;
-    private readonly ServicesCollector _collector;
+    private readonly IServicesCollector _collector;
     private readonly ServiceList _list = new();
     private readonly CancellationTokenSource _cts = new();
 
@@ -43,7 +43,7 @@ public sealed partial class ServicesViewModel : ObservableObject, IPageViewModel
 
     public ServicesViewModel(IShellServices shell) : this(shell, new ServicesCollector()) { }
 
-    public ServicesViewModel(IShellServices shell, ServicesCollector collector)
+    public ServicesViewModel(IShellServices shell, IServicesCollector collector)
     {
         _shell = shell;
         _collector = collector;
@@ -69,6 +69,7 @@ public sealed partial class ServicesViewModel : ObservableObject, IPageViewModel
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
             if (ok && task.Result is { } rows) Load(rows);
+            else if (_list.All.Count == 0) _contextText = "Windows services: they could not be read.";
             IsLoading = false;
         }, _cts.Token);
     }

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Processes.Models;
 
+using Nexaflow.Features.Processes.Services;
 using Nexaflow.Features.Processes.ViewModels;
 
 namespace Nexaflow.Features.Processes.ClientTools;
@@ -192,8 +193,7 @@ internal static class ProcessTools
     {
         if (Resolve(vm, args) is not { } row) return NotFound(args);
         bool tree = ToolArgs.Bool(args, "tree");
-        var msg = await vm.KillByToolAsync(row.Pid, tree);
-        return ToolResult.Ok(msg);
+        return ActionResult(await vm.KillByToolAsync(row.Pid, tree));
     }
 
     private static async Task<ToolResult> SetPriority(ProcessesViewModel vm, JsonObject args)
@@ -202,9 +202,12 @@ internal static class ProcessTools
         var priority = ToolArgs.Str(args, "priority");
         if (string.IsNullOrWhiteSpace(priority))
             return ToolResult.Error("No priority", "The 'priority' argument is required.");
-        var msg = await vm.SetPriorityByToolAsync(row.Pid, priority);
-        return ToolResult.Ok(msg);
+        return ActionResult(await vm.SetPriorityByToolAsync(row.Pid, priority));
     }
+
+    /// <summary>An action that was not done is answered as an error, so the model does not take it for done.</summary>
+    private static ToolResult ActionResult(ProcessActionOutcome outcome) =>
+        outcome.Done ? ToolResult.Ok(outcome.Message) : ToolResult.Error(outcome.Message);
 
     // ── Helpers ─────────────────────────────────────────────────────────────────
     private static ProcessRowViewModel? Resolve(ProcessesViewModel vm, JsonObject args)

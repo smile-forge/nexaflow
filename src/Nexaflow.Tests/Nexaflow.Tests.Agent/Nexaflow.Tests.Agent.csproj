@@ -50,5 +50,11 @@
 
   <!-- The same Languages\ folder the app gets, so the pages read the packs that actually ship. -->
   <Import Project="..\..\Nexaflow.Languages\LanguagePacks.Deploy.targets" />
+  <ItemGroup>
+    <!-- The doubles the features' own suites drive these pages with: a process source, and a USB machine with its tools. -->
+    <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\Processes\FakeProcessSource.cs" Link="Doubles\FakeProcessSource.cs" />
+    <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\UsbProbe\UsbProbeSamples.cs" Link="Doubles\UsbProbeSamples.cs" />
+    <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\UsbProbe\UsbToolFakes.cs" Link="Doubles\UsbToolFakes.cs" />
+  </ItemGroup>
 
 </Project>

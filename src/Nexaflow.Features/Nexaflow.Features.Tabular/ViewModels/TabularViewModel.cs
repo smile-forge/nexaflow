@@ -93,7 +93,8 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     [ObservableProperty] private int     _estimatedRowCount;
     [ObservableProperty] private bool    _isCountingRows;
     [ObservableProperty] private bool    _isSmallMode;
-    [ObservableProperty] private bool    _isLoading = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContextReady))] private bool    _isLoading = true;
 
     /// <summary>The row at the top of the view — where the view stands, or was last asked to go.</summary>
     [ObservableProperty] private int     _focalRow;
@@ -209,15 +210,17 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             ? $"\nActive filter on: {string.Join(", ", activeFilters)} — {ShownRowCount} row(s) pass it{(IsFiltering ? " so far" : string.Empty)}."
             : "\nNo column filter is active.");
 
-        // Which rows are currently loaded in the viewport window.
-        if (Window.Count > 0)
-            sb.Append($"\nVisible rows {Window[0].AbsoluteIndex + 1}–{Window[^1].AbsoluteIndex + 1} of {TotalRowCount}.");
+        // Which rows are on screen: the window read reaches above and below them.
+        var inView = Window.Where(r => _shown.PositionOf(r.AbsoluteIndex) is var place && place >= _viewFirst && place <= _viewLast).ToList();
+        if (inView.Count == 0) inView = [.. Window];
+        if (inView.Count > 0)
+            sb.Append($"\nVisible rows {inView[0].AbsoluteIndex + 1}–{inView[^1].AbsoluteIndex + 1} of {TotalRowCount}.");
 
         // A small peek at the data; read_rows (below) is the way to read any range in full.
         var selected = SelectedRowCount > 0;
         var sampleRows = selected
             ? Window.Where(r => IsRowSelected(r.AbsoluteIndex)).Take(20).ToList()
-            : Window.Take(5).ToList();
+            : inView.Take(5).ToList();
         if (sampleRows.Count > 0)
         {
             sb.Append($"\n{(selected ? "Selected" : "First visible")} rows:");
@@ -232,6 +235,9 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
         sb.Append("\nUse read_rows to read the actual cell values for any range of rows.");
         return sb.ToString();
     }
+
+    /// <summary>False while the file is first read and its shape worked out, so the model is never told of a table with nothing in it yet.</summary>
+    public bool IsContextReady => !IsLoading || string.IsNullOrEmpty(FilePath);
 
     /// <summary>The most rows the context preview shows.</summary>
     private const int PreviewRowCount = 8;

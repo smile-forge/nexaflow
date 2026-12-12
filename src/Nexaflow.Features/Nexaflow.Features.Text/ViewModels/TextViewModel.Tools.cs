@@ -31,9 +31,15 @@ public sealed partial class TextViewModel
     /// </summary>
     internal async Task<string> ToolFindAsync(string query, bool regex, bool caseSensitive, int max, CancellationToken ct)
     {
-        await await _shell.RunOnUiAsync(() => Task.FromResult(regex ? SearchRegexAsync(query, ct) : SearchConventionalAsync(query, ct)));
-
+        // The page shows the very search read below — its case rule too — so what is marked is what the model is told of.
         var request = new SearchRequest(query, IsRegex: regex, MatchCase: caseSensitive);
+        var shown = await await _shell.RunOnUiAsync(() =>
+        {
+            SetSuppressed(() => MatchCase = caseSensitive);
+            return Task.FromResult(SearchAsync(request, display: true, ct));
+        });
+        if (shown.Failed) return shown.Message ?? "That search could not be run.";
+
         var found = await await _shell.RunOnUiAsync(() => Task.FromResult(_find.ReadAsync(FindRequests.Query(request), max, ct)));
 
         if (found.Count == 0) return "No matches.";
@@ -61,7 +67,9 @@ public sealed partial class TextViewModel
 
     internal async Task SaveFromToolAsync()
     {
+        // Awaited through to the write, so what is said next is the save's outcome: a task with no result would bind to the Action
+        // overload, which only asks for the save.
         if (SaveCommand.CanExecute(null))
-            await _shell.RunOnUiAsync(() => SaveCommand.ExecuteAsync(null));
+            await _shell.RunOnUiAsync(async () => { await SaveCommand.ExecuteAsync(null); return true; });
     }
 }

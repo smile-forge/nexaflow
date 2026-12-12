@@ -62,7 +62,7 @@ public sealed class VideoPlayer : IDisposable
     public long DurationMs => _media?.Duration ?? 0;
 
     /// <summary>The playback position, in milliseconds.</summary>
-    public long TimeMs => Guard(() => _mp?.Time ?? 0);
+    public long TimeMs => Guard(() => _mp is { IsSeekable: false } && _pendingSeekMs is { } asked ? asked : _mp?.Time ?? 0);
 
     public bool IsPlaying => Guard(() => _mp?.IsPlaying ?? false);
 
@@ -144,8 +144,16 @@ public sealed class VideoPlayer : IDisposable
     public void SeekTo(long milliseconds, bool fast) => Act(mp =>
     {
         var duration = DurationMs;
-        if (duration <= 0 || !mp.IsSeekable) return;
-        mp.SetTime(Math.Clamp(milliseconds, 0, duration), fast);
+        if (duration <= 0) return;
+
+        var target = Math.Clamp(milliseconds, 0, duration);
+        if (mp.IsSeekable) mp.SetTime(target, fast);
+        else
+        {
+            // Nothing is playing yet, so there is no input to move: the place is kept for when there is, and is where the video stands till then.
+            _pendingSeekMs = target;
+            TimeChanged?.Invoke(target);
+        }
     });
 
     /// <summary>Goes to <paramref name="milliseconds"/> precisely. A stream not yet started is started and taken there once its first

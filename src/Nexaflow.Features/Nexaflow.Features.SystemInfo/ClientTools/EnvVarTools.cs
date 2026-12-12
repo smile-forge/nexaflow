@@ -24,6 +24,16 @@ public static class EnvVarTools
         }
     }
 
+    /// <summary>The scope a write is for: the user's when none is named, and none at all for a word that names neither —
+    /// a change is never made somewhere the request did not say.</summary>
+    private static bool TryWriteScope(JsonObject arguments, out EnvScope scope, out string error)
+    {
+        var named = ToolArgs.Str(arguments, "scope", "target");
+        var known = TryScope(named, out scope);
+        error = known || string.IsNullOrWhiteSpace(named) ? "" : $"Unknown scope '{named}': say user or machine.";
+        return error.Length == 0;
+    }
+
     private static IEnumerable<EnvScope> ScopesFor(string? s) =>
         TryScope(s, out var scope) ? [scope] : [EnvScope.User, EnvScope.Machine];
 
@@ -115,7 +125,7 @@ public static class EnvVarTools
             var value = ToolArgs.Str(arguments, "value") ?? "";
             if (string.IsNullOrWhiteSpace(name)) return ToolResult.Error("No variable name provided.");
 
-            TryScope(ToolArgs.Str(arguments, "scope", "target"), out var scope);
+            if (!TryWriteScope(arguments, out var scope, out var unknown)) return ToolResult.Error(unknown);
             var ok = await vm.SetVariableAsync(scope, name, value);
             return ok
                 ? ToolResult.Ok($"Set {scope} variable {name}.")
@@ -140,7 +150,7 @@ public static class EnvVarTools
             var name = ToolArgs.Str(arguments, "name", "variable");
             if (string.IsNullOrWhiteSpace(name)) return ToolResult.Error("No variable name provided.");
 
-            TryScope(ToolArgs.Str(arguments, "scope", "target"), out var scope);
+            if (!TryWriteScope(arguments, out var scope, out var unknown)) return ToolResult.Error(unknown);
             var ok = await vm.DeleteVariableAsync(scope, name);
             return ok
                 ? ToolResult.Ok($"Deleted {scope} variable {name}.")

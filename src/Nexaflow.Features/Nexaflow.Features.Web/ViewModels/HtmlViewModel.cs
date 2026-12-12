@@ -27,6 +27,7 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     private const double ToolCaptureEdge = 1200;
 
     private readonly IShellServices _shell;
+    private bool _resolved;
 
     /// <summary>The address the browser goes to first — <c>about:blank</c> until <see cref="Loaded"/> has worked it out.</summary>
     public Uri NavigationUri { get; private set; } = WebAddresses.Blank;
@@ -97,8 +98,16 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
 
     private async Task ResolveAsync(string filePath, IVirtualFileSystem files)
     {
-        NavigationUri = await WebAddresses.ResolveAsync(filePath, files);
-        CurrentUrl    = NavigationUri.ToString();
+        try
+        {
+            NavigationUri = await WebAddresses.ResolveAsync(filePath, files);
+            CurrentUrl    = NavigationUri.ToString();
+        }
+        finally
+        {
+            _resolved = true;
+            OnPropertyChanged(nameof(IsContextReady));
+        }
     }
 
     // ── The browser ──────────────────────────────────────────────────────
@@ -225,6 +234,9 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     }
 
     // ── IPageViewModel ────────────────────────────────────────────────────
+
+    /// <summary>False until the address the tab was opened on is worked out — or found unworkable — so the model is never told of a page with none.</summary>
+    public bool IsContextReady => _resolved;
 
     public string GetContext()
     {

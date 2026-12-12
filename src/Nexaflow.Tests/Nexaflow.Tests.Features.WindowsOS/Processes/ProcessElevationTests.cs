@@ -83,7 +83,9 @@ public class ProcessElevationTests
     {
         var shell = Shell();
 
-        var message = ProcessActions.Outcome(shell, ElevatedResult.Declined(), "notepad was not terminated");
+        var (done, message) = ProcessActions.Outcome(shell, ElevatedResult.Declined(), "notepad was not terminated");
+
+        Assert.IsFalse(done, "what was declined was not done");
 
         StringAssert.Contains(message, "declined");
         StringAssert.Contains(message, "notepad was not terminated",
@@ -96,10 +98,11 @@ public class ProcessElevationTests
     {
         var shell = Shell();
 
-        var message = ProcessActions.Outcome(shell,
+        var (done, message) = ProcessActions.Outcome(shell,
             ElevatedResult.Fail(ElevatedErrorKind.Unexpected, "The bridge could not open the process."),
             "notepad was not terminated");
 
+        Assert.IsFalse(done);
         Assert.AreEqual("The bridge could not open the process.", message);
         shell.Received().ShowError("The bridge could not open the process.");
     }
@@ -111,7 +114,9 @@ public class ProcessElevationTests
         var ok = ElevatedResult.FromOperations(
             [ElevatedOperationResult.Ok(ElevatedOps.ProcessKill, "Terminated notepad (PID 42).")]);
 
-        var message = ProcessActions.Outcome(shell, ok, "notepad was not terminated");
+        var (done, message) = ProcessActions.Outcome(shell, ok, "notepad was not terminated");
+
+        Assert.IsTrue(done);
 
         StringAssert.Contains(message, "Terminated notepad");
         shell.DidNotReceiveWithAnyArgs().ShowError(default!);
@@ -126,7 +131,9 @@ public class ProcessElevationTests
 
         // A PID that cannot be running: Process.GetProcessById throws ArgumentException, which is "gone",
         // not "denied" — prompting for admin here would be pure noise.
-        var message = await ProcessActions.KillAsync(shell, pid: -1, name: "ghost.exe", tree: false);
+        var (done, message) = await ProcessActions.KillAsync(shell, pid: -1, name: "ghost.exe", tree: false);
+
+        Assert.IsFalse(done);
 
         StringAssert.Contains(message, "no longer running");
         await shell.DidNotReceiveWithAnyArgs().RunElevatedAsync(default!, default);
@@ -137,9 +144,10 @@ public class ProcessElevationTests
     {
         var shell = Shell();
 
-        var message = await ProcessActions.SetPriorityAsync(shell, pid: -1, name: "ghost.exe",
+        var (done, message) = await ProcessActions.SetPriorityAsync(shell, pid: -1, name: "ghost.exe",
                                                             priority: "Turbo");
 
+        Assert.IsFalse(done);
         StringAssert.Contains(message, "Unknown priority class");
         await shell.DidNotReceiveWithAnyArgs().RunElevatedAsync(default!, default);
     }
@@ -149,9 +157,10 @@ public class ProcessElevationTests
     {
         var shell = Shell();
 
-        var message = await ProcessActions.SetPriorityAsync(shell, pid: -1, name: "ghost.exe",
+        var (done, message) = await ProcessActions.SetPriorityAsync(shell, pid: -1, name: "ghost.exe",
                                                             priority: "High");
 
+        Assert.IsFalse(done);
         StringAssert.Contains(message, "no longer running");
         await shell.DidNotReceiveWithAnyArgs().RunElevatedAsync(default!, default);
     }
