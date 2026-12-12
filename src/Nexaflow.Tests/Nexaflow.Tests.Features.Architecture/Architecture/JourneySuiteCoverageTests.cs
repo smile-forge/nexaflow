@@ -14,9 +14,10 @@ namespace Nexaflow.Tests.Features.Architecture;
 /// Each UI journey suite against everything it must cover (<see cref="JourneySuiteLedger"/>): what a journey covers is named by
 /// <c>[JourneyCovers]</c>, and what none covers yet is listed in the suite's <c>still-to-cover.txt</c>, a list that only shrinks.
 /// The items come from where they are defined — the viewers from the bundled filemap, the settings from every feature's config,
-/// and the shell's areas, each feature's behaviours and its AI tools from the live product tree, which is gitignored: those hold
-/// where the tree is (a developer's checkout, or a worktree of it), and say nothing in CI. The pages a user opens without a file
-/// are the feature manager's to name, so their keys are held in Tests.Core (<c>JourneySuitePageCoverageTests</c>).
+/// and the shell's areas and each feature's behaviours from the live product tree, which is gitignored: those hold where the tree
+/// is (a developer's checkout, or a worktree of it), and say nothing in CI. The pages a user opens without a file are the feature
+/// manager's to name, so their keys are held in Tests.Core (<c>JourneySuitePageCoverageTests</c>); the AI suite's tools are proved by
+/// an agent test as well as a journey, so theirs are held in Tests.Agent (<c>AgentCoverageTests</c>).
 /// </summary>
 [TestClass]
 [NoCoverage("architecture guard")]
@@ -41,9 +42,6 @@ public class JourneySuiteCoverageTests
 
     [TestMethod]
     public void Every_setting_is_checked_by_the_ux_journeys_or_still_to_cover() => AssertLedger(JourneySuite.Ux, "config", SettingKeys());
-
-    [TestMethod]
-    public void Every_ai_tool_is_used_by_a_local_model_in_the_ai_journeys_or_still_to_cover() => AssertFromTree(JourneySuite.Ai, "ai", AiToolKeys);
 
     [TestMethod]
     public void What_is_left_to_unit_tests_names_the_test_proving_it()
@@ -100,14 +98,6 @@ public class JourneySuiteCoverageTests
         var shell = tree.ChildrenOf("core-ux").SelectMany(tree.ChildrenOf);
         return features.Concat(shell).Select(id => "node:" + id).ToHashSet(StringComparer.Ordinal);
     }
-
-    /// <summary>Each tool a feature offers a model: the leaves under its <c>…-ai-act</c> node.</summary>
-    private static IReadOnlySet<string> AiToolKeys(LiveProductTree tree)
-        => tree.ChildrenOf("features")
-               .SelectMany(feature => tree.DescendantsOf(feature).Where(id => id.EndsWith("-ai-act", StringComparison.Ordinal)))
-               .SelectMany(tree.LeavesUnder)
-               .Select(id => "ai:" + id)
-               .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Every setting a feature saves: each public, settable property its configs declare and write to disk.</summary>
     private static IReadOnlySet<string> SettingKeys()

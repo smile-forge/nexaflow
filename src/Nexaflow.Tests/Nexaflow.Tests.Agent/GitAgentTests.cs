@@ -54,6 +54,7 @@ public class GitAgentTests
 
     [TestMethod]
     [AgentCovers(Viewlet + "git_diff")]
+    [AgentCovers("ai:git-ai-act-git-diff-refs")]
     [CoversNode("git-ai-act-git-diff")]
     public void Diff_GivesWhatIsNotYetCommitted_OnlyWhatIsStaged_OrWhatCameBetweenTwoPoints() => On(async (page, _) =>
     {
