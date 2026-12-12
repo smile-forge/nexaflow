@@ -37,6 +37,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtKept.cs",
           "class": "OdtKept"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtChildren.cs",
+          "class": "OdtChildren"
         }
       ],
       "concerns": {

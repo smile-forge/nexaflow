@@ -259,7 +259,7 @@ internal sealed class ResolveStyles(StageMemory? memory = null) : IAstStage
                 var made = Node(child, part, text, inline);
                 if (ReferenceEquals(made, child)) continue;
 
-                worked ??= [.. element.Children];
+                worked ??= OdtChildren.Copied(element.Children);
                 worked[at] = made;
             }
 

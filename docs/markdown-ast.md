@@ -1166,9 +1166,10 @@ run of text, reference, comment and instruction a piece standing where it was re
 beneath it — and reads the whole document as one unit. A document's parts, each part's sections and its text's blocks are origins saying no
 offset, so a block a change moves along is the very block it was; after a change the parser reads again, from the characters where they
 are held (`ContentStretch.ReadBefore`), only the innermost element standing round the change — or the stretch of an element's parts the
-change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was. Each stage keeps what
-it made of an origin by that very piece (`OdtKept`, `StageMemory`), with what else it turns on: the namespaces in force, the sheet, the notes
-counted before it, where the outline's count stood. Its stages say what the XML means, each in the language's own nodes
+change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was. What every stage made of
+an origin is kept in one record, by the piece the parser read it as (`OdtKept`, `OdtElementNode.AsRead`, `StageMemory`), each stage's with
+the very piece it was handed and what else it turns on: the namespaces in force, the sheet, the notes counted before it, where the outline's
+count stood. Its stages say what the XML means, each in the language's own nodes
 (`OdtElementNode`, `OdtDocumentNode`): what each name is by the namespace its prefix is bound to (`ResolveNames`); how every
 paragraph, span, table, row, cell, section, note and frame is set, down its styles' parents to its family's default, each part's
 automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a paragraph's spaces it draws (`ReadSpaces`); the label
@@ -1187,7 +1188,8 @@ lands on, since it is set as that page is laid. Each block of the text is kept a
 (`StageMemory`), with what laying it turns on — its room and its notes' room, the sheet, the settings, the pictures and changes the
 document holds, the style — and handed to the pages again as copies standing where it now stands (`OdtMove`): a slice's tree is laid at
 most once, and put down by a mount that finds every part it names where that part now stands, under a top standing for nothing, and passed over
-where it stands nowhere near the screen. A block showing the page it lands on, or laid with trouble, is laid every time. So a keystroke lays the block it was
+where it stands nowhere near the screen. Once a laying has put its pages down, a kept slice whose tree it did not make lets go of what measured
+it and holds its heights alone; a later laying reaching it lays its block again from the block as it now reads. A block showing the page it lands on, or laid with trouble, is laid every time. So a keystroke lays the block it was
 typed in, and the pages are filled again from heights.
 
 **Frames and shapes are the builder's too.** A frame holding the same thing several ways — an object, then a picture standing for

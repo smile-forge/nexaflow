@@ -11,17 +11,24 @@ namespace Nexaflow.Markdown.Odt.Stages;
 /// </summary>
 internal sealed partial class OdtElementNode : ContentNode
 {
-    private OdtElementNode(ContentNode written, OdtName name, FrozenDictionary<OdtName, string> attributes, object? worked)
+    private OdtElementNode(ContentNode written, OdtName name, FrozenDictionary<OdtName, string> attributes, object? worked, ContentNode asRead)
         : base(written)
     {
         Name = name;
         Attributes = attributes;
         Worked = worked;
+        AsRead = asRead;
     }
 
-    /// <summary>The element <paramref name="written"/> is, named as its namespaces say.</summary>
-    public static OdtElementNode Of(ContentNode written, OdtName name, FrozenDictionary<OdtName, string> attributes) =>
-        new(written, name, attributes, null);
+    /// <summary>The element <paramref name="written"/> is, named as its namespaces say — <paramref name="asRead"/> the piece the parser read it as.</summary>
+    public static OdtElementNode Of(ContentNode written, OdtName name, FrozenDictionary<OdtName, string> attributes, ContentNode asRead) =>
+        new(written, name, attributes, null, asRead);
+
+    /// <summary>
+    /// The piece the parser read it as, before any stage worked it out — the same through every stage after, so what each made of an origin of
+    /// the document is kept together, by the piece it was read as (<see cref="OdtKept"/>).
+    /// </summary>
+    public ContentNode AsRead { get; }
 
     /// <summary>What it is named: its namespace and its local name, whatever prefix the writer used.</summary>
     public OdtName Name { get; }
@@ -39,10 +46,10 @@ internal sealed partial class OdtElementNode : ContentNode
     public bool Is(OdtName name) => Name == name;
 
     /// <summary>The same element, with what a stage worked out about it.</summary>
-    public OdtElementNode Working(object? worked) => new(this, Name, Attributes, worked);
+    public OdtElementNode Working(object? worked) => new(this, Name, Attributes, worked, AsRead);
 
-    /// <summary>A rewrite of it keeps what it is named, says and was worked out to be.</summary>
-    protected override ContentNode Reshaped(ContentNode shape) => new OdtElementNode(shape, Name, Attributes, Worked);
+    /// <summary>A rewrite of it keeps what it is named, says and was worked out to be, and the piece it was read as.</summary>
+    protected override ContentNode Reshaped(ContentNode shape) => new OdtElementNode(shape, Name, Attributes, Worked, AsRead);
 
     /// <summary>The opening tag — never anything drawn.</summary>
     public ContentNode? Opening => Children.FirstOrDefault(child => !child.IsDerived) is { Kind: OdtKinds.Tag, Role: Roles.Open } tag ? tag : null;

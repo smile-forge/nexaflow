@@ -91,6 +91,37 @@ public class OdtKeptLayingTests
         }
     });
 
+    [TestMethod]
+    public void APageReachedOnlyAfterAChange_IsLaidFromTheBlocksAsTheyNowStand_AsAFreshEngineLaysIt() => UiThread.Run(() =>
+    {
+        var style = AvaloniaStyles.Dark;
+        var engine = Shown(Sample, style, top: 0);
+
+        // Written in at the top while only the first page is laid: every block kept below it held its heights alone, and moved along.
+        var at = Sample.IndexOf("Opening words", StringComparison.Ordinal);
+        engine.EditedDocument!.Write(ContentChange.Write(at, 0, "Written before. "));
+        engine.Relay();
+
+        var changed = Sample.Insert(at, "Written before. ");
+        var bottom = engine.Laid.Height - 900;
+        engine.View.OnScreen = new LayoutRect(0, bottom, Room, 800);
+        engine.Relay();
+
+        Same(Shown(changed, style, bottom).Laid, engine.Laid, "the last pages, reached only after the change");
+    });
+
+    /// <summary>An engine showing <paramref name="text"/> as a page does, with the screen <paramref name="top"/> down it.</summary>
+    private static ContentEngine Shown(string text, LayoutStyle style, double top)
+    {
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(style) { Language = OdtParser.Language });
+        engine.Fit(Room);
+        engine.View.OnScreen = new LayoutRect(0, top, Room, 800);
+        engine.Relay();
+        return engine;
+    }
+
     private static Laid Afresh(string text, LayoutStyle style) =>
         new ContentEngine(AvaloniaMedium.OnThisThread, style).Lay(OdtParser.Language, EditState.For(text), style, Room, false);
 

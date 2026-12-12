@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using System.Runtime.InteropServices;
 using Nexaflow.Markdown.Ast;
 
 namespace Nexaflow.Markdown.Odt;
@@ -33,6 +34,32 @@ internal sealed class OdtReading
     /// <summary>Where the origin what is being read counts from starts, in this reading's characters: the part, section or block it is in.</summary>
     private int _base;
 
+    /// <summary>
+    /// Lists to gather a piece's parts in, handed back once the piece is made: what an element holds is gathered into one and held as an array of
+    /// exactly as many parts, so a reading neither grows a list for every piece nor holds one's spare room.
+    /// </summary>
+    private readonly Stack<List<ContentNode>> _spare = new();
+
+    /// <summary>An empty list to gather parts in.</summary>
+    private List<ContentNode> Rent() => _spare.TryPop(out var list) ? list : new List<ContentNode>(8);
+
+    /// <summary>A list to gather parts in, holding <paramref name="first"/>.</summary>
+    private List<ContentNode> Rented(ContentNode first)
+    {
+        var list = Rent();
+        list.Add(first);
+        return list;
+    }
+
+    /// <summary>What <paramref name="gathered"/> holds, as exactly as many parts — the list handed back for the next piece.</summary>
+    private ContentNode[] Made(List<ContentNode> gathered)
+    {
+        var parts = gathered.Count == 0 ? [] : CollectionsMarshal.AsSpan(gathered).ToArray();
+        gathered.Clear();
+        _spare.Push(gathered);
+        return parts;
+    }
+
     /// <summary>A reading of a whole document.</summary>
     public OdtReading(string source) : this(source, [], 0) { }
 
@@ -50,7 +77,7 @@ internal sealed class OdtReading
     /// <summary>The document, read whole.</summary>
     public ContentNode Read()
     {
-        var parts = new List<ContentNode>();
+        var parts = Rent();
         Content(parts);
 
         // A closing tag that closes nothing open is read as itself and the reading goes on past it, so the content never stops short.
@@ -60,7 +87,7 @@ internal sealed class OdtReading
             Content(parts);
         }
 
-        return new BlockNode(OdtParser.Language, parts, offset: _source.Length > 0 ? 0 : null);
+        return new BlockNode(OdtParser.Language, Made(parts), offset: _source.Length > 0 ? 0 : null);
     }
 
     /// <summary>
@@ -72,7 +99,7 @@ internal sealed class OdtReading
     public static IReadOnlyList<ContentNode>? Again(string source, IReadOnlyList<string> around, int frame)
     {
         var reading = new OdtReading(source, around, frame);
-        var parts = new List<ContentNode>();
+        var parts = reading.Rent();
         reading.Content(parts);
 
         if (reading._at != source.Length) return null;
@@ -80,7 +107,7 @@ internal sealed class OdtReading
         foreach (var part in parts)
             if (part.Kind == OdtKinds.Element && !Closed(part)) return null;
 
-        return parts;
+        return reading.Made(parts);
     }
 
     /// <summary>Whether <paramref name="element"/> ends where its own tag closes it — or is one tag that closes itself — rather than where what holds it does.</summary>
@@ -264,7 +291,7 @@ internal sealed class OdtReading
         if (origin) _base = start;
 
         var (open, name, empty, closed) = OpeningTag();
-        var parts = new List<ContentNode> { open };
+        var parts = Rented(open);
 
         if (!empty && closed)
         {
@@ -284,7 +311,7 @@ internal sealed class OdtReading
         }
 
         _base = frame;
-        return origin ? ContentNode.OriginBranch(OdtKinds.Element, parts) : ContentNode.Branch(OdtKinds.Element, parts, Roles.Element, At(start));
+        return origin ? ContentNode.OriginBranch(OdtKinds.Element, Made(parts)) : ContentNode.Branch(OdtKinds.Element, Made(parts), Roles.Element, At(start));
     }
 
     /// <summary>
@@ -294,7 +321,7 @@ internal sealed class OdtReading
     private (ContentNode Tag, string Name, bool Empty, bool Closed) OpeningTag()
     {
         var start = _at;
-        var parts = new List<ContentNode> { Mark(1, Roles.Open) };
+        var parts = Rented(Mark(1, Roles.Open));
 
         var name = Name();
         parts.Add(ContentNode.Leaf(OdtKinds.Name, name, Roles.Name, offset: At(_at - name.Length)));
@@ -308,14 +335,14 @@ internal sealed class OdtReading
             {
                 if (space is not null) parts.Add(space);
                 parts.Add(Mark(2, Roles.Close));
-                return (ContentNode.Branch(OdtKinds.Tag, parts, Roles.Open, At(start)), name, true, true);
+                return (ContentNode.Branch(OdtKinds.Tag, Made(parts), Roles.Open, At(start)), name, true, true);
             }
 
             if (_at < _source.Length && _source[_at] == '>')
             {
                 if (space is not null) parts.Add(space);
                 parts.Add(Mark(1, Roles.Close));
-                return (ContentNode.Branch(OdtKinds.Tag, parts, Roles.Open, At(start)), name, false, true);
+                return (ContentNode.Branch(OdtKinds.Tag, Made(parts), Roles.Open, At(start)), name, false, true);
             }
 
             if (_at < _source.Length && IsNameStart(_source[_at]))
@@ -333,7 +360,7 @@ internal sealed class OdtReading
             _at++;
         }
 
-        var tag = ContentNode.Branch(OdtKinds.Tag, parts, Roles.Open, At(start)).Saying($"<{name} is never finished.");
+        var tag = ContentNode.Branch(OdtKinds.Tag, Made(parts), Roles.Open, At(start)).Saying($"<{name} is never finished.");
         return (tag, name, false, false);
     }
 
@@ -341,7 +368,7 @@ internal sealed class OdtReading
     private ContentNode Attribute(ContentNode? before, int beforeStart)
     {
         var start = before is not null ? beforeStart : _at;
-        var parts = new List<ContentNode>();
+        var parts = Rent();
         if (before is not null) parts.Add(before);
 
         var name = Name();
@@ -350,33 +377,33 @@ internal sealed class OdtReading
         if (Space() is { } gap) parts.Add(gap);
 
         if (_at >= _source.Length || _source[_at] != '=')
-            return ContentNode.Branch(OdtKinds.Attribute, parts, Roles.Element, At(start)).Saying($"{name} has no value.");
+            return ContentNode.Branch(OdtKinds.Attribute, Made(parts), Roles.Element, At(start)).Saying($"{name} has no value.");
 
         parts.Add(Mark(1, Roles.Separator));
         if (Space() is { } after) parts.Add(after);
 
         if (_at >= _source.Length || _source[_at] is not ('"' or '\''))
-            return ContentNode.Branch(OdtKinds.Attribute, parts, Roles.Element, At(start)).Saying($"{name}'s value is not in quotes.");
+            return ContentNode.Branch(OdtKinds.Attribute, Made(parts), Roles.Element, At(start)).Saying($"{name}'s value is not in quotes.");
 
         var quote = _source[_at];
         parts.Add(Mark(1, Roles.Open));
 
-        var value = new List<ContentNode>();
+        var value = Rent();
         var valueStart = _at;
         Characters(value, quote);
-        parts.Add(ContentNode.Branch(OdtKinds.Value, value, Roles.Body, At(valueStart)));
+        parts.Add(ContentNode.Branch(OdtKinds.Value, Made(value), Roles.Body, At(valueStart)));
 
         if (_at < _source.Length) parts.Add(Mark(1, Roles.Close));
-        else return ContentNode.Branch(OdtKinds.Attribute, parts, Roles.Element, At(start)).Saying($"{name}'s value is never closed.");
+        else return ContentNode.Branch(OdtKinds.Attribute, Made(parts), Roles.Element, At(start)).Saying($"{name}'s value is never closed.");
 
-        return ContentNode.Branch(OdtKinds.Attribute, parts, Roles.Element, At(start));
+        return ContentNode.Branch(OdtKinds.Attribute, Made(parts), Roles.Element, At(start));
     }
 
     /// <summary>The closing tag at <c>&lt;/</c>.</summary>
     private ContentNode ClosingTag()
     {
         var start = _at;
-        var parts = new List<ContentNode> { Mark(2, Roles.Open) };
+        var parts = Rented(Mark(2, Roles.Open));
 
         var name = Name();
         parts.Add(ContentNode.Leaf(OdtKinds.Name, name, Roles.Name, offset: At(_at - name.Length)));
@@ -386,10 +413,10 @@ internal sealed class OdtReading
         if (_at < _source.Length && _source[_at] == '>')
         {
             parts.Add(Mark(1, Roles.Close));
-            return ContentNode.Branch(OdtKinds.Tag, parts, Roles.Close, At(start));
+            return ContentNode.Branch(OdtKinds.Tag, Made(parts), Roles.Close, At(start));
         }
 
-        return ContentNode.Branch(OdtKinds.Tag, parts, Roles.Close, At(start)).Saying($"</{name} is never finished.");
+        return ContentNode.Branch(OdtKinds.Tag, Made(parts), Roles.Close, At(start)).Saying($"</{name} is never finished.");
     }
 
     /// <summary>A closing tag that closes nothing open — read as itself, so the reading goes on.</summary>

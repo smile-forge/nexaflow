@@ -24,7 +24,8 @@ public sealed partial class OdtBuilder
     /// <summary>
     /// <paramref name="part"/> laid <paramref name="width"/> wide as the slices the pages are filled with — a block of the text kept from one laying to
     /// the next (<see cref="Memory"/>), by the very block it is: laid again only where it is no longer the block it was, or what laying it turns on
-    /// has changed, and else handed to the pages again as the slices it was laid as, standing where it now stands, with the endnotes it holds.
+    /// has changed, and else handed to the pages again as the slices it was laid as, standing where it now stands, with the endnotes it holds. A kept
+    /// slice whose tree no laying made has let go of its measuring, and is laid again from the block as it now reads where a page asks for it.
     /// A block that shows the page it lands on, or that could not be laid without trouble, is laid every time.
     /// </summary>
     private List<OdtSlice> Block(ContentPart part, double width)
@@ -34,6 +35,10 @@ public sealed partial class OdtBuilder
         var basis = new Laying(width, _noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
         if (OdtKept.Recalled<LaidBlock>(Memory, typeof(OdtBuilder), part.Node, basis) is { } kept)
         {
+            var again = new Lazy<(List<OdtSlice> Slices, List<OdtSlice> Endnotes)>(() => Relaid(part, width, basis.NoteWidth));
+            kept.LaidAgainBy(() => again.Value, part);
+            _touched.Add(kept);
+
             var move = new OdtMove(kept.Part, part);
             _endnotes.AddRange(kept.Endnotes.ConvertAll(note => note.MovedTo(move)));
             return kept.Slices.ConvertAll(slice => slice.MovedTo(move));
@@ -44,7 +49,9 @@ public sealed partial class OdtBuilder
         if (_trouble.Count != trouble || _paged != paged) return slices;
 
         var laid = new LaidBlock(part, slices, _endnotes.GetRange(endnotes, _endnotes.Count - endnotes));
+        laid.Kept();
         OdtKept.Keep(Memory, typeof(OdtBuilder), part.Node, basis, laid);
+        _touched.Add(laid);
 
         // The pages are handed copies, so what they make of a slice — its breaks taken, its parting — is never made of the one kept.
         _endnotes.RemoveRange(endnotes, _endnotes.Count - endnotes);
@@ -52,8 +59,62 @@ public sealed partial class OdtBuilder
         return slices.ConvertAll(slice => slice.MovedTo(null));
     }
 
+    /// <summary>
+    /// <paramref name="part"/> laid afresh, its notes <paramref name="noteWidth"/> wide, for the slices of a kept laying that let go of their measuring:
+    /// the same slices, since the block reads as it did — and what laying it says to the document, its endnotes and its trouble, taken back, since the
+    /// kept laying said it already.
+    /// </summary>
+    private (List<OdtSlice> Slices, List<OdtSlice> Endnotes) Relaid(ContentPart part, double width, double noteWidth)
+    {
+        var (trouble, endnotes, paged, notes) = (_trouble.Count, _endnotes.Count, _paged, _noteWidth);
+        _noteWidth = noteWidth;
+
+        var slices = Afresh(part, width);
+        var held = _endnotes.GetRange(endnotes, _endnotes.Count - endnotes);
+
+        _endnotes.RemoveRange(endnotes, held.Count);
+        _trouble.RemoveRange(trouble, _trouble.Count - trouble);
+        (_paged, _noteWidth) = (paged, notes);
+
+        return (slices, held);
+    }
+
+    /// <summary>The blocks kept from one laying to the next that this laying laid or handed to its pages: each lets go of what it did not lay once the pages are put down.</summary>
+    private readonly List<LaidBlock> _touched = [];
+
     /// <summary>What a block of the text was laid as: the block as it read then, its slices, and the endnotes it holds.</summary>
-    private sealed record LaidBlock(ContentPart Part, List<OdtSlice> Slices, List<OdtSlice> Endnotes);
+    private sealed record LaidBlock(ContentPart Part, List<OdtSlice> Slices, List<OdtSlice> Endnotes)
+    {
+        /// <summary>Says every slice of it is laid from <see cref="Part"/>.</summary>
+        public void Kept()
+        {
+            foreach (var slice in Slices) slice.Kept(Part);
+            foreach (var note in Endnotes) note.Kept(Part);
+        }
+
+        /// <summary>Lets every slice of it whose tree was not laid go of its measuring (<see cref="OdtSlice.LetGo"/>).</summary>
+        public void LetGo()
+        {
+            foreach (var slice in Slices) slice.LetGo();
+            foreach (var note in Endnotes) note.LetGo();
+        }
+
+        /// <summary>Lays every slice of it that let go of its measuring as the same slice of <paramref name="again"/>, the block laid again from <paramref name="now"/>.</summary>
+        public void LaidAgainBy(Func<(List<OdtSlice> Slices, List<OdtSlice> Endnotes)> again, ContentPart now)
+        {
+            for (var at = 0; at < Slices.Count; at++)
+            {
+                var slice = at;
+                Slices[slice].LaidAgainBy(() => again().Slices[slice], now);
+            }
+
+            for (var at = 0; at < Endnotes.Count; at++)
+            {
+                var note = at;
+                Endnotes[note].LaidAgainBy(() => again().Endnotes[note], now);
+            }
+        }
+    }
 
     /// <summary>
     /// What laying a block of the text turns on besides the block: the room it is laid in and the room its footnotes are, how big a point is laid,

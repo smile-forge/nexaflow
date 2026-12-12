@@ -51,7 +51,12 @@ public sealed partial class OdtBuilder(ContentReading reading, EditState state, 
             return document.Roots.Any() ? AsSource("This is not an OpenDocument text: it holds no office:text.") : null;
 
         var pages = Paginate(document);
-        return Emit(pages);
+        var laid = Emit(pages);
+
+        // What was kept and not laid holds its heights alone from here, not what measured them.
+        foreach (var block in _touched) block.LetGo();
+
+        return laid;
     }
 
     /// <summary>How the source of a document that will not lay out is set.</summary>

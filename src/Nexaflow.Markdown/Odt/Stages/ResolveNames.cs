@@ -27,7 +27,7 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
             var part = parts[at];
             if (part.Kind != OdtKinds.Element || part is OdtElementNode || part.IsDerived) continue;
 
-            named ??= [.. parts];
+            named ??= OdtChildren.Copied(parts);
             named[at] = Named(part, scope);
         }
 
@@ -74,7 +74,7 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
         var held = Within(element.Children, scope);
 
         return OdtElementNode.Of(ReferenceEquals(held, element.Children) ? element : element.With(held), scope.ResolveElement(tagName),
-                                 attributes.ToFrozenDictionary());
+                                 attributes.ToFrozenDictionary(), element);
     }
 
     /// <summary>What an attribute's value reads as: its characters, each reference as the character it spells, its white space as spaces.</summary>

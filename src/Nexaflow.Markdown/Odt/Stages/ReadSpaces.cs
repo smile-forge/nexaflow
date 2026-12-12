@@ -62,7 +62,7 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
             var rebuilt = each(child);
             if (ReferenceEquals(rebuilt, child)) continue;
 
-            made ??= [.. node.Children];
+            made ??= OdtChildren.Copied(node.Children);
             made[at] = rebuilt;
         }
 
@@ -72,13 +72,20 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
     /// <summary>One paragraph's characters read in order, and what each run of them is cut into.</summary>
     private sealed class Reading
     {
-        private readonly Dictionary<ContentNode, List<ContentNode>> _cut = new(ReferenceEqualityComparer.Instance);
+        /// <summary>
+        /// Every run read, in the order it was read, with what it was cut into — handed out in the same order as the paragraph is rebuilt
+        /// (<see cref="Rebuild"/>), which meets the runs as reading them did.
+        /// </summary>
+        private readonly List<(ContentNode Run, List<ContentNode> Pieces)> _cuts = [];
+
+        /// <summary>How many of the runs cut the rebuilding has put in place.</summary>
+        private int _placed;
 
         /// <summary>Whether what was drawn last is a space — or nothing has been drawn yet — so white space now draws nothing.</summary>
         private bool _afterSpace = true;
 
-        /// <summary>The last space drawn and nothing drawn after it: the run it was cut from, and where among that run's pieces.</summary>
-        private (ContentNode Run, int Piece)? _trailing;
+        /// <summary>The last space drawn and nothing drawn after it: which run read it was cut from, and where among that run's pieces.</summary>
+        private (int Cut, int Piece)? _trailing;
 
         public void Read(ContentNode node)
         {
@@ -125,6 +132,7 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
             var start = run.Offset;
             var pieces = new List<ContentNode>();
             var words = -1;
+            var cut = _cuts.Count;
 
             for (var at = 0; at < text.Length;)
             {
@@ -154,14 +162,14 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
 
                 var draws = !_afterSpace;
                 pieces.Add(ContentNode.Leaf(OdtKinds.Gap, text[at..end], draws ? Roles.Element : Roles.Silent, offset: start + at));
-                if (draws) _trailing = (run, pieces.Count - 1);
+                if (draws) _trailing = (cut, pieces.Count - 1);
 
                 _afterSpace = true;
                 at = end;
             }
 
             Flush(text.Length, trailingSpace: false);
-            _cut[run] = pieces;
+            _cuts.Add((run, pieces));
 
             // The words before here, as one piece — and, where they end in the space written after them, that space as the one trailing.
             void Flush(int to, bool trailingSpace)
@@ -169,7 +177,7 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
                 if (words < 0) return;
 
                 pieces.Add(ContentNode.Leaf(OdtKinds.Words, text[words..to], Roles.Element, offset: start + words));
-                _trailing = trailingSpace ? (run, pieces.Count - 1) : null;
+                _trailing = trailingSpace ? (cut, pieces.Count - 1) : null;
                 words = -1;
             }
         }
@@ -181,7 +189,7 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
         {
             if (_trailing is not { } trailing) return;
 
-            var pieces = _cut[trailing.Run];
+            var pieces = _cuts[trailing.Cut].Pieces;
             var last = pieces[trailing.Piece];
 
             if (last.Kind == OdtKinds.Gap)
@@ -198,7 +206,10 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
             if (text.Length == 1) pieces.RemoveAt(trailing.Piece);
         }
 
-        /// <summary><paramref name="node"/> with each run read in it standing as the pieces it was cut into — and its own flows read on their own.</summary>
+        /// <summary>
+        /// <paramref name="node"/> with each run read in it standing as the pieces it was cut into — and its own flows read on their own. Walks what reading
+        /// walked, in the same order, so the runs it meets are the runs read, one after another.
+        /// </summary>
         public ContentNode Rebuild(ContentNode node)
         {
             List<ContentNode>? made = null;
@@ -206,24 +217,30 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
             for (var at = 0; at < node.Children.Count; at++)
             {
                 var child = node.Children[at];
+                IReadOnlyList<ContentNode>? cut = null;
+                var rebuilt = child;
 
-                if (_cut.TryGetValue(child, out var pieces))
+                if (child.IsDerived || child.Kind == OdtKinds.Tag) { }
+                else if (child is OdtElementNode element)
                 {
-                    made ??= [.. node.Children.Take(at)];
-                    made.AddRange(pieces);
-                    continue;
+                    if (Apart(element)) rebuilt = Held(child);
+                    else if (!(element.Is(Text.S) || element.Is(Text.Tab) || element.Is(Text.LineBreak))) rebuilt = Rebuild(child);
+                }
+                else if (child.Kind == OdtKinds.Text && _placed < _cuts.Count && ReferenceEquals(_cuts[_placed].Run, child))
+                {
+                    cut = _cuts[_placed++].Pieces;
                 }
 
-                var rebuilt = child is OdtElementNode element && Apart(element) ? Held(child)
-                    : child.IsDerived || child.IsLeaf ? child
-                    : Rebuild(child);
-
-                if (made is not null) made.Add(rebuilt);
-                else if (!ReferenceEquals(rebuilt, child))
+                if (made is null && (cut is not null || !ReferenceEquals(rebuilt, child)))
                 {
-                    made = [.. node.Children.Take(at)];
-                    made.Add(rebuilt);
+                    made = new List<ContentNode>(node.Children.Count + (cut?.Count ?? 0));
+                    for (var before = 0; before < at; before++) made.Add(node.Children[before]);
                 }
+
+                if (made is null) continue;
+
+                if (cut is not null) made.AddRange(cut);
+                else made.Add(rebuilt);
             }
 
             return made is null ? node : node.With(made);

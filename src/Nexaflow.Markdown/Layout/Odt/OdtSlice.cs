@@ -25,6 +25,15 @@ internal sealed class OdtSlice
     private LayoutTree? _mountable;
     private LayoutTree? _tree;
 
+    /// <summary>
+    /// The block its tree is laid as part of, as that block read when the tree was laid — what a mount finds the tree's parts again from — or null
+    /// for a slice of a block nothing keeps from one laying to the next.
+    /// </summary>
+    private ContentPart? _laidFrom;
+
+    /// <summary>Whether it holds no tree and nothing to lay one with: a slice kept from a laying that let go of what would have laid it.</summary>
+    private bool Unlaid => _tree is null && _mountable is null && _lay is null;
+
     /// <summary>A slice laid already.</summary>
     public OdtSlice(LayoutTree tree, double height)
     {
@@ -169,6 +178,77 @@ internal sealed class OdtSlice
         Parting = Parting is { } parting ? room => parting(room) is { } parts ? (parts.Head.MovedTo(move), parts.Tail.MovedTo(move)) : null : null,
     };
 
-    /// <summary>Puts its tree down in <paramref name="into"/> at <paramref name="at"/>, as one piece: restated for where what it was laid from now stands, where it moved.</summary>
-    public void PutDown(LayoutBuilder into, LayoutPoint at) => into.Mount(Move is { } move ? new LayoutMount(Mountable, move.From, move.Now) : new LayoutMount(Mountable), at);
+    /// <summary>
+    /// Puts its tree down in <paramref name="into"/> at <paramref name="at"/>, as one piece: restated, where it was laid from an earlier reading of its
+    /// block, for where that block now stands.
+    /// </summary>
+    public void PutDown(LayoutBuilder into, LayoutPoint at)
+    {
+        // Laid first: a slice laid again says it was laid from the block as it reads now.
+        var mountable = Mountable;
+        var from = (_laidAs ?? this)._laidFrom;
+        var now = Move?.Now;
+
+        into.Mount(from is not null && now is not null && !ReferenceEquals(from, now) ? new LayoutMount(mountable, from, now) : new LayoutMount(mountable), at);
+    }
+
+    /// <summary>Says it, and everything it carries, is laid from <paramref name="block"/>: a slice of a block kept from one laying to the next.</summary>
+    public void Kept(ContentPart block)
+    {
+        _laidFrom = block;
+        Each(slice => slice.Kept(block));
+    }
+
+    /// <summary>
+    /// Lets go of what would lay its tree, and of everything that holds — the runs measured, the parts they name — where its tree was not laid: a slice
+    /// kept from one laying to the next holds its heights, and its tree once laid, and nothing more.
+    /// </summary>
+    public void LetGo()
+    {
+        if (_laidAs is not null) return;
+        if (_tree is null && _mountable is null) _lay = null;
+
+        Each(slice => slice.LetGo());
+    }
+
+    /// <summary>
+    /// Laid, where it let go of what would lay it, as <paramref name="again"/> lays the same slice of its block laid again from <paramref name="now"/> —
+    /// the block as it reads now, which reads as it did — and so with everything it carries.
+    /// </summary>
+    public void LaidAgainBy(Func<OdtSlice> again, ContentPart now)
+    {
+        if (_laidAs is not null) return;
+
+        if (Unlaid)
+        {
+            _lay = () => again().Tree;
+            _laidFrom = now;
+        }
+
+        for (var at = 0; at < (Notes?.Count ?? 0); at++)
+        {
+            var note = at;
+            Notes![note].LaidAgainBy(() => again().Notes![note], now);
+        }
+
+        for (var at = 0; at < (Columns?.Slices.Count ?? 0); at++)
+        {
+            var column = at;
+            Columns!.Slices[column].LaidAgainBy(() => again().Columns!.Slices[column], now);
+        }
+
+        for (var at = 0; at < (Repeats?.Count ?? 0); at++)
+        {
+            var row = at;
+            Repeats![row].LaidAgainBy(() => again().Repeats![row], now);
+        }
+    }
+
+    /// <summary>Does <paramref name="each"/> to every slice it carries: its notes, its columns' slices, the rows it repeats.</summary>
+    private void Each(Action<OdtSlice> each)
+    {
+        Notes?.ForEach(each);
+        Columns?.Slices.ForEach(each);
+        Repeats?.ForEach(each);
+    }
 }

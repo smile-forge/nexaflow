@@ -8,22 +8,71 @@ namespace Nexaflow.Markdown.Odt.Stages;
 /// (<see cref="OdtReading"/>) — kept where the document keeps that work from one reading to the next (<see cref="StageMemory"/>): an origin
 /// the parser hands back as the same object, worked over with what it was worked over with before, is what it came to before. So a keystroke
 /// works over the block it was typed in, and every other block is found again.
+///
+/// <para>
+/// <strong>One record for each origin.</strong> What every stage and the builder made of an origin is kept together, by the piece the parser
+/// read it as (<see cref="OdtElementNode.AsRead"/>): a block costs the memory one entry for all of it, and each stage finds its own work there
+/// by what it is and by the very piece it was handed.
+/// </para>
 /// </summary>
 internal static class OdtKept
 {
     /// <summary>
     /// What <paramref name="by"/> made of <paramref name="piece"/> where <paramref name="basis"/> — what else that turns on, compared by value — is
-    /// what it was; or null where nothing was kept for it, or what was kept was made with something else.
+    /// what it was; or null where nothing was kept for it, or what was kept was made of another piece or with something else.
     /// </summary>
     public static T? Recalled<T>(StageMemory? memory, Type by, ContentNode piece, object? basis) where T : class =>
-        memory?.Recalled<Made>(by, piece) is { } kept && Equals(kept.Basis, basis) ? kept.What as T : null;
+        memory?.Recalled<OdtKeptWork>(typeof(OdtKept), AsRead(piece)) is { } work && work.By(by) is { } made
+        && ReferenceEquals(made.From, piece) && Equals(made.Basis, basis)
+            ? made.What as T
+            : null;
 
     /// <summary>Keeps <paramref name="made"/> as what <paramref name="by"/> made of <paramref name="piece"/> with <paramref name="basis"/>.</summary>
-    public static void Keep(StageMemory? memory, Type by, ContentNode piece, object? basis, object made) =>
-        memory?.Keep(by, piece, new Made(basis, made));
+    public static void Keep(StageMemory? memory, Type by, ContentNode piece, object? basis, object made)
+    {
+        if (memory is null) return;
 
-    /// <summary>What was made, and what else it was made with.</summary>
-    private sealed record Made(object? Basis, object What);
+        var read = AsRead(piece);
+        if (memory.Recalled<OdtKeptWork>(typeof(OdtKept), read) is not { } work) memory.Keep(typeof(OdtKept), read, work = new OdtKeptWork());
+
+        work.Keep(by, new OdtKeptMade(piece, basis, made));
+    }
+
+    /// <summary>The piece <paramref name="piece"/> was read as: what everything made of it is kept by.</summary>
+    private static ContentNode AsRead(ContentNode piece) => piece is OdtElementNode element ? element.AsRead : piece;
+}
+
+/// <summary>What one stage or the builder made of an origin: the piece it was handed, what else it turned on, and what it made.</summary>
+internal sealed record OdtKeptMade(ContentNode From, object? Basis, object What);
+
+/// <summary>What every stage and the builder made of one origin of the document, each by what made it.</summary>
+internal sealed class OdtKeptWork
+{
+    private (Type By, OdtKeptMade Made)[] _made = new (Type, OdtKeptMade)[8];
+    private int _count;
+
+    /// <summary>What <paramref name="by"/> made last, or null where it made nothing yet.</summary>
+    public OdtKeptMade? By(Type by)
+    {
+        for (var at = 0; at < _count; at++)
+            if (_made[at].By == by) return _made[at].Made;
+
+        return null;
+    }
+
+    /// <summary>Keeps <paramref name="made"/> as what <paramref name="by"/> made, in the place of what it made before.</summary>
+    public void Keep(Type by, OdtKeptMade made)
+    {
+        for (var at = 0; at < _count; at++)
+            if (_made[at].By == by)
+            {
+                _made[at] = (by, made);
+                return;
+            }
+
+        if (_count == _made.Length) Array.Resize(ref _made, _count * 2);
+        _made[_count++] = (by, made);
+    }
 }
 
 /// <summary>
