@@ -55,6 +55,21 @@ public class SoundPlaybackTests
     }
 
     [TestMethod]
+    public void ASeek_IsNotUndoneByThePlaybackThread_WhileItIsAtWork()
+    {
+        using var playback = Open(Silence(seconds: 5));
+
+        for (var turn = 0; turn < 3000; turn++)
+        {
+            var sought = TimeSpan.FromSeconds(1 + turn % 3);
+            playback.Volume = turn % 2 * 0.001f;   // wakes the playback thread, which then says where it stands
+            playback.Seek(sought);
+            Thread.SpinWait(turn % 400);           // long enough, on some turns, for the thread to speak over the seek
+            Assert.AreEqual(sought.TotalSeconds, playback.Position.TotalSeconds, 1e-3, $"turn {turn}: the seek was overwritten");
+        }
+    }
+
+    [TestMethod]
     public async Task WhatWasHeard_IsInTheTap()
     {
         using var playback = Open(Silence(seconds: 2), tapped: true);
