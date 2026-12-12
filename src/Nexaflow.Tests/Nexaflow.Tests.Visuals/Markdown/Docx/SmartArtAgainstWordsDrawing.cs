@@ -25,10 +25,12 @@ using Nexaflow.Visuals.Avalonia.Text.Painting;
 namespace Nexaflow.Tests.Visuals.Markdown.Docx;
 
 /// <summary>
-/// Each diagram — SmartArt — of the documents NEXAFLOW_SMARTART_WORD names (paths, semicolon-separated) laid as we lay it, beside the drawing Word
-/// saved of it in the package (`word/diagrams/drawingN.xml`): every shape we draw, by the layout node it is, its preset and its box, and every
-/// shape Word drew, with its words — written to `smartart-word.txt` in the temporary folder. Word's saved drawing is the oracle a layout is
-/// held to; it is read here and nowhere else. Laid with every text taken to fit, so what is compared is what the layout places — or, where\n/// NEXAFLOW_SMARTART_WORD_FIT=1, with its text fitted as painting fits it; NEXAFLOW_SMARTART_WORD_ALL=1 lists every shape, drawn or not, with\n/// every value its constraints set.
+/// Each diagram — SmartArt — of the documents <c>NEXAFLOW_SMARTART_WORD</c> names (paths, semicolon-separated) laid as we lay it, beside the
+/// drawing Word saved of it in the package (<c>word/diagrams/drawingN.xml</c>): every shape we draw, by the layout node it is, its preset and its
+/// box, and every shape Word drew, with its words — written to <c>smartart-word.txt</c> in the temporary folder. Word's saved drawing is the
+/// oracle a layout is held to; it is read here and nowhere else. Laid with every text taken to fit, so what is compared is what the layout
+/// places — or, where <c>NEXAFLOW_SMARTART_WORD_FIT=1</c>, with its text fitted as painting fits it; <c>NEXAFLOW_SMARTART_WORD_ALL=1</c> lists
+/// every shape, drawn or not, with every value its constraints set.
 /// </summary>
 [TestClass]
 [NoCoverage("opt-in comparison of SmartArt layouts with the drawing Word saved of each, over documents named by an environment variable")]
