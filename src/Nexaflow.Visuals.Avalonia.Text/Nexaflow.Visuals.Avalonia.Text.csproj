@@ -7,8 +7,7 @@
     language pack.
   -->
   <PropertyGroup>
-    <!-- Windows: a metafile in a document is played by GDI, and a sheet is printed by the Windows spooler. -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -18,47 +18,47 @@
     project needing a newer package than the app ships fails the build, because the app's copy is the one that loads.
   -->
   <ItemGroup>
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.AIChat\Nexaflow.Features.AIChat.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.AIChat\Nexaflow.Features.AIChat.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Audio\Nexaflow.Features.Audio.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Code\Nexaflow.Features.Code.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed\Nexaflow.Features.Compressed.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Code\Nexaflow.Features.Code.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed\Nexaflow.Features.Compressed.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed.Modern\Nexaflow.Features.Compressed.Modern.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed.SecureZip\Nexaflow.Features.Compressed.SecureZip.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed.SharpCompress\Nexaflow.Features.Compressed.SharpCompress.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Console\Nexaflow.Features.Console.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Conversion\Nexaflow.Features.Conversion.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Dicom\Nexaflow.Features.Dicom.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Dotnet\Nexaflow.Features.Dotnet.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Email\Nexaflow.Features.Email.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Conversion\Nexaflow.Features.Conversion.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Dicom\Nexaflow.Features.Dicom.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Dotnet\Nexaflow.Features.Dotnet.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Email\Nexaflow.Features.Email.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Executable\Nexaflow.Features.Executable.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Font\Nexaflow.Features.Font.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Git\Nexaflow.Features.Git.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Hdf5\Nexaflow.Features.Hdf5.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Help\Nexaflow.Features.Help.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Hex\Nexaflow.Features.Hex.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Git\Nexaflow.Features.Git.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Hdf5\Nexaflow.Features.Hdf5.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Help\Nexaflow.Features.Help.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Hex\Nexaflow.Features.Hex.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Images\Nexaflow.Features.Images.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Json\Nexaflow.Features.Json.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Logs\Nexaflow.Features.Logs.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Model3D\Nexaflow.Features.Model3D.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Actions\Nexaflow.Features.Network.Actions.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Json\Nexaflow.Features.Json.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Logs\Nexaflow.Features.Logs.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Model3D\Nexaflow.Features.Model3D.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Actions\Nexaflow.Features.Network.Actions.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Ssdp\Nexaflow.Features.Network.Ssdp.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Notebook\Nexaflow.Features.Notebook.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Office\Nexaflow.Features.Office.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Ssdp\Nexaflow.Features.Network.Ssdp.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Notebook\Nexaflow.Features.Notebook.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Office\Nexaflow.Features.Office.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.OneDrive\Nexaflow.Features.OneDrive.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Pdf\Nexaflow.Features.Pdf.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.PortableDevices\Nexaflow.Features.PortableDevices.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Processes\Nexaflow.Features.Processes.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.ProductManager\Nexaflow.Features.ProductManager.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Projects\Nexaflow.Features.Projects.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Scratchpad\Nexaflow.Features.Scratchpad.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Serial\Nexaflow.Features.Serial.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Solver\Nexaflow.Features.Solver.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Svg\Nexaflow.Features.Svg.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.ProductManager\Nexaflow.Features.ProductManager.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Projects\Nexaflow.Features.Projects.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Scratchpad\Nexaflow.Features.Scratchpad.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Serial\Nexaflow.Features.Serial.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Solver\Nexaflow.Features.Solver.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Svg\Nexaflow.Features.Svg.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Tabular\Nexaflow.Features.Tabular.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Text\Nexaflow.Features.Text.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Tabular\Nexaflow.Features.Tabular.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Text\Nexaflow.Features.Text.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe\Nexaflow.Features.UsbProbe.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.AudioTools\Nexaflow.Features.UsbProbe.AudioTools.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.HidTools\Nexaflow.Features.UsbProbe.HidTools.csproj" Os="windows" />
@@ -73,21 +73,21 @@
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.WindowsFileSystem\Nexaflow.Features.WindowsFileSystem.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.WindowsRegistry\Nexaflow.Features.WindowsRegistry.csproj" Os="windows" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.WindowsSearch\Nexaflow.Features.WindowsSearch.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing\Nexaflow.Features.Writing.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Docx\Nexaflow.Features.Writing.Docx.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Markdown\Nexaflow.Features.Writing.Markdown.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Odt\Nexaflow.Features.Writing.Odt.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Rtf\Nexaflow.Features.Writing.Rtf.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing\Nexaflow.Features.Writing.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Docx\Nexaflow.Features.Writing.Docx.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Markdown\Nexaflow.Features.Writing.Markdown.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Odt\Nexaflow.Features.Writing.Odt.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Rtf\Nexaflow.Features.Writing.Rtf.csproj" />
     <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Wsl\Nexaflow.Features.Wsl.csproj" Os="windows" />
   </ItemGroup>
 
   <ItemGroup>
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Aria\Nexaflow.Providers.Aria.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Claude\Nexaflow.Providers.Claude.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Gemini\Nexaflow.Providers.Gemini.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Ollama\Nexaflow.Providers.Ollama.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.OpenAI\Nexaflow.Providers.OpenAI.csproj" Os="windows" />
-    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.XAI\Nexaflow.Providers.XAI.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Aria\Nexaflow.Providers.Aria.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Claude\Nexaflow.Providers.Claude.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Gemini\Nexaflow.Providers.Gemini.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Ollama\Nexaflow.Providers.Ollama.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.OpenAI\Nexaflow.Providers.OpenAI.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.XAI\Nexaflow.Providers.XAI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

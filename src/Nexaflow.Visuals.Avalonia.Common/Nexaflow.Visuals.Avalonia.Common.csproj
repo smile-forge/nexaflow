@@ -6,8 +6,7 @@
     the input are Avalonia's. Its words are the Common area's table, shipped in the language pack.
   -->
   <PropertyGroup>
-    <!-- Windows: a drop's file contents and the screen eyedropper are asked of Windows itself. -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

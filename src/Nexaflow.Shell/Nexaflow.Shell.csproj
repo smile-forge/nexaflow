@@ -7,8 +7,7 @@
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- The session's own floor (Nexaflow.Host targets the Win10 SDK moniker). -->
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

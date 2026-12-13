@@ -7,8 +7,7 @@
     caches); only the drawing is Avalonia's.
   -->
   <PropertyGroup>
-    <!-- Windows: the shell's pictures and a cloud file's sync state are Windows' to draw and tell (IO.Common's shell caches). -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

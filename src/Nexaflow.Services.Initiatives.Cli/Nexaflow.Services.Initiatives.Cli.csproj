@@ -19,7 +19,8 @@
     <RootNamespace>Nexaflow.Services.Initiatives.Cli</RootNamespace>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Published for the machine's own runtime (tools/publish-graph-cli.ps1, the installer), so it is restored for it. -->
+    <RuntimeIdentifiers>$(NexaflowRuntime)</RuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup>

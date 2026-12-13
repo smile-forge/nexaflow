@@ -11,7 +11,7 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 
 | Step | Required | What |
 |------|----------|------|
-| Create project | yes | `net10.0-windows` class library over `Nexaflow.Visuals.Avalonia.Common`, reference `Features.Common` |
+| Create project | yes | `net10.0` class library over `Nexaflow.Visuals.Avalonia.Common`, reference `Features.Common` — `net10.0-windows` only for a feature that is Windows' own, listed in `windows-targets.txt` |
 | `IPageRegistration` | yes | Factory that produces a `Page` (expose `static string StaticPageKind`) |
 | `IPageViewModel` on your ViewModel | yes | What the page is: `GetContext`, `GetClientTools`, `GetContextObject`, `GetContextGrant`, `Reinitialize` |
 | `[ViewFor(typeof(YourViewModel))]` on your view | yes | The view that draws it, with one constructor taking the view-model |
@@ -35,11 +35,15 @@ product-folder skill); the docs deliberately don't keep a feature inventory anyw
 
 ## Project setup
 
-A `net10.0-windows` class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
+A `net10.0` class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
 `Nexaflow.IO.Common` shared libs when needed), its views `.axaml` over `Nexaflow.Visuals.Avalonia.Common`, marked with that
 library's `[ViewFor]`. List it in `src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets` and give it
 `<RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>`, so the DLL ships and `FeatureManager`
-reflection-discovers it at startup; a feature that draws nothing — a converter, a codec backend — uses no UI toolkit and
+reflection-discovers it at startup. It builds for every operating system: what only an OS answers reaches it through an
+`IShellServices` or `IO.Common` interface. A feature that is Windows' own — the registry, a USB device — targets
+`net10.0-windows`, is listed in `src/Nexaflow.Tests/Nexaflow.Tests.Features.Architecture/Architecture/windows-targets.txt`
+(`WindowsTargetRatchetTests`) and in the plugin list with `Os="windows"`, and an app built for another OS never ships it. A
+feature that draws nothing — a converter, a codec backend — uses no UI toolkit and
 ships the same way. A feature names no Avalonia package of
 its own: Avalonia, and its XAML compiler, come through `Nexaflow.Visuals.Avalonia.Common`, at the one `$(AvaloniaVersion)` that
 `Directory.Build.props` sets for every Avalonia project. The app never references a feature: each listed project is built for the

@@ -8,7 +8,7 @@
     IWritingFormat; the page, the file's handling and the assistant's tools are Writing's, the same for every format.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

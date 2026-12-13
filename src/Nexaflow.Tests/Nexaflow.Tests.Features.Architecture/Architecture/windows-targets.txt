@@ -1,0 +1,40 @@
+# Production projects under src/ that target Windows (WindowsTargetRatchetTests). Every other one targets plain net10.0 and builds
+# for every operating system. This list only shrinks: a project leaves it when its Windows calls sit behind a seam - an interface in
+# Nexaflow.IO.Common implemented in Nexaflow.IO.Native, or the app's Shell/Platform/ - and it targets net10.0; then delete its line.
+
+# Windows' own: what they are is Windows'.
+Nexaflow.Features.OneDrive
+Nexaflow.Features.PortableDevices
+Nexaflow.Features.SystemInfo
+Nexaflow.Features.UsbProbe
+Nexaflow.Features.UsbProbe.AudioTools
+Nexaflow.Features.UsbProbe.HidTools
+Nexaflow.Features.UsbProbe.PortableTools
+Nexaflow.Features.UsbProbe.RawTools
+Nexaflow.Features.UsbProbe.SerialLink
+Nexaflow.Features.UsbProbe.StorageTools
+Nexaflow.Features.VirtualDisk
+Nexaflow.Features.WindowsApps
+Nexaflow.Features.WindowsRegistry
+Nexaflow.Features.WindowsSearch
+Nexaflow.Features.Wsl
+Nexaflow.IO.Location.Wpd
+Nexaflow.IO.Location.Wsl
+Nexaflow.IO.Usb
+Nexaflow.PrivilegeBridge
+
+# Awaiting their port: what they do is not Windows', but their Windows calls are still their own.
+Nexaflow.AiHost
+Nexaflow.AiHost.Sample
+Nexaflow.Features.Audio
+Nexaflow.Features.Console
+Nexaflow.Features.Executable
+Nexaflow.Features.Font
+Nexaflow.Features.Images
+Nexaflow.Features.Network.Arp
+Nexaflow.Features.Pdf
+Nexaflow.Features.Processes
+Nexaflow.Features.Video
+Nexaflow.Features.Web
+Nexaflow.Features.WindowsFileSystem
+Nexaflow.IO.Terminal
