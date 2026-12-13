@@ -1289,11 +1289,12 @@ whether it holds up on input nobody here wrote: ten thousand tunes (`NEXAFLOW_AB
 (`NEXAFLOW_SMILES_CORPUS`), LaTeX against its own renderings. A corpus is read as bytes and never re-encoded — mojibake
 included, because R6 has to survive it.
 
-`AbcPictureSweepTests` holds our page against the engraving each tune ships with, and the number means something only
-because of how it is measured: every page is also scored against a *different* tune's picture, since two pages of music
-share most of their ink by being music; ours is given the reference's width and drawn at the staff size measured off
-the reference's own empty stave; both are cropped to their ink; detail is compared at the scale where two engravers
-still agree; and results are bucketed by how much music there is, because short pages all look alike.
+`AbcPictureSweepTests`, run only when `NEXAFLOW_ABC_CORPUS` is set, holds our page against the engraving each tune
+ships with, and the number means something only because of how it is measured: every page is also scored against a
+*different* tune's picture, since two pages of music share most of their ink by being music; ours is given the
+reference's width and drawn at the staff size measured off the reference's own empty stave; both are cropped to their
+ink; detail is compared at the scale where two engravers still agree; and results are bucketed by how much music there
+is, because short pages all look alike.
 
 Markdown is held to the specifications it reads — CommonMark's and each extension's, copied in as test data
 (`Tests.Markdown/Prose/Corpus/Specs`) — through the HTML it is written out as: every example is laid out, walked and

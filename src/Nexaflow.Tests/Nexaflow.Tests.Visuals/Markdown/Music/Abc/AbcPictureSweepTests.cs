@@ -66,7 +66,8 @@ namespace Nexaflow.Tests.Visuals.Markdown.Music.Abc;
 /// meaning <em>we drew it differently</em> from one meaning <em>we broke it differently</em>.
 /// </para>
 /// <para>
-/// Opt-in and local. <c>NEXAFLOW_ABC_CORPUS</c> points at the corpus; everything written goes beside it
+/// Opt-in and local: unless <c>NEXAFLOW_ABC_CORPUS</c> points at the corpus, both tests are inconclusive —
+/// scoring holds the suite's one UI thread for minutes. Everything written goes beside the corpus
 /// rather than into the repository. <c>NEXAFLOW_ABC_SWEEP</c> sets how many tunes to take
 /// (<c>all</c> for the lot); a few hundred is enough to move a mean and quick enough to run while working.
 /// </para>
@@ -76,8 +77,6 @@ namespace Nexaflow.Tests.Visuals.Markdown.Music.Abc;
 [NoCoverage("opt-in sweep over an external corpus of engraved tunes")]
 public class AbcPictureSweepTests
 {
-    private const string DefaultCorpus = @"D:\Datasets\abcmusic\zenoob";
-
     /// <summary>How many tunes a run takes when nothing says otherwise.</summary>
     private const int DefaultSample = 400;
 
@@ -504,8 +503,7 @@ public class AbcPictureSweepTests
     private static Tunes? Corpus()
     {
         var root = Environment.GetEnvironmentVariable("NEXAFLOW_ABC_CORPUS");
-        if (string.IsNullOrWhiteSpace(root)) root = DefaultCorpus;
-        if (!Directory.Exists(root)) return null;
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return null;
 
         var pairs = new List<(string, string)>();
 
