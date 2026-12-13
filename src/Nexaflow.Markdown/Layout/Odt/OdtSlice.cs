@@ -144,6 +144,18 @@ internal sealed class OdtSlice
     public bool Repeated { get; set; }
 
     /// <summary>
+    /// Which of the text's blocks the pages placed it for, by where that block comes among them (<see cref="OdtPage.FilledFrom"/>) — what a page
+    /// taken as it was for a later reading finds the block it stands for there by; -1 until it is handed to the pages.
+    /// </summary>
+    public int PlacedFor { get; set; } = -1;
+
+    /// <summary>Whether it is a slice of a block kept from one laying to the next, so a later reading can put it down again as it was laid.</summary>
+    public bool OfKeptBlock => (_laidAs ?? this)._laidFrom is not null;
+
+    /// <summary>The slice every copy of this one is a copy of — itself, for one laid as itself.</summary>
+    public OdtSlice Original => _laidAs ?? this;
+
+    /// <summary>
     /// How it is parted where it does not fit what is left of its page or column — given the room left, as much of it as fits there and the rest
     /// to go on after — or null where it is never parted: a table's row that may break across pages, as LibreOffice lets one by default. The
     /// parting answers null where nothing of it fits the room, or all of it does.
@@ -190,6 +202,20 @@ internal sealed class OdtSlice
         var now = Move?.Now;
 
         into.Mount(from is not null && now is not null && !ReferenceEquals(from, now) ? new LayoutMount(mountable, from, now) : new LayoutMount(mountable), at);
+    }
+
+    /// <summary>
+    /// Puts its tree down in <paramref name="into"/> at <paramref name="at"/> for a later reading than the one its page was filled from: each part
+    /// it names found in <paramref name="now"/>, the block it stands for as that reading has it — from the block its tree was laid from, or, for a
+    /// tree laid for the reading its page was filled from, <paramref name="filledFor"/>, the block as that reading had it.
+    /// </summary>
+    public void PutDown(LayoutBuilder into, LayoutPoint at, ContentPart filledFor, ContentPart now)
+    {
+        // Laid first: a slice laid again says it was laid from the block as it reads now.
+        var mountable = Mountable;
+        var from = (_laidAs ?? this)._laidFrom ?? filledFor;
+
+        into.Mount(ReferenceEquals(from, now) ? new LayoutMount(mountable) : new LayoutMount(mountable, from, now), at);
     }
 
     /// <summary>Says it, and everything it carries, is laid from <paramref name="block"/>: a slice of a block kept from one laying to the next.</summary>

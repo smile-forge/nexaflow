@@ -1,4 +1,5 @@
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Odt.Stages;
 
 namespace Nexaflow.Markdown.Layout.Odt;
@@ -10,13 +11,40 @@ public sealed partial class OdtBuilder
 
     // ── Filling the pages ───────────────────────────────────────────────────
 
-    /// <summary>The document's text laid into slices, a block at a time at the width of the page it starts on, and the slices into pages.</summary>
+    /// <summary>
+    /// The document's text laid into slices, a block at a time at the width of the page it starts on, and the slices into pages — filled again
+    /// only from a page an edit can reach, where the last filling of the document is kept (<see cref="KeptFilling"/>), and taking that filling's
+    /// pages after the edit as they were once a page starts as one of them did.
+    /// </summary>
     private List<OdtPage> Paginate(OdtDocumentNode document)
     {
         var text = TextPart()!;
-        var filling = new Filling(this, document.Sheet);
+        var basis = new FillingBasis(K, IsReadOnly, document.Sheet, document.Settings, Pictures, Changes, Style, Medium);
+        var kept = Memory?.Recalled<KeptFilling>(typeof(Filling));
 
-        return filling.Fill([.. Elements(text)], () => _endnotes);
+        var filled = new Filling(this, document.Sheet, kept is not null && kept.Basis.Equals(basis) ? kept : null)
+            .Fill([.. Elements(text)], () => _endnotes, basis);
+
+        Memory?.Keep(typeof(Filling), filled);
+        _pagesFilled = filled;
+        return filled.Pages;
+    }
+
+    /// <summary>The filling this laying's pages came to.</summary>
+    private KeptFilling? _pagesFilled;
+
+    /// <summary>The blocks on pages taken from an earlier filling recalled already, each once.</summary>
+    private readonly HashSet<int> _rearmed = [];
+
+    /// <summary>
+    /// Block <paramref name="block"/>, which stands on a page taken from an earlier filling, recalled as it is kept: each slice of it that let go of
+    /// its measuring laid again from the block as this reading has it, where the page asks for it.
+    /// </summary>
+    private void Rearmed(int block)
+    {
+        if (_pagesFilled is not { } filled || !_rearmed.Add(block)) return;
+
+        RecalledBlock(filled.Blocks[block], filled.Width[block], filled.NoteWidth[block]);
     }
 
     /// <summary>A slice standing for nothing but a break before what follows.</summary>
@@ -61,8 +89,12 @@ public sealed partial class OdtBuilder
         return areas;
     }
 
-    /// <summary>One filling of pages with slices, a slice at a time.</summary>
-    private sealed class Filling(OdtBuilder builder, OdtStyleSheet sheet)
+    /// <summary>
+    /// One filling of pages with slices, a slice at a time — going on from the last filling of the document where it is kept (<see cref="KeptFilling"/>):
+    /// its pages before the first an edit can reach taken as they were, the pages filled again from there, and its pages after the edit taken as they
+    /// were from the first page that starts as one of them did.
+    /// </summary>
+    private sealed class Filling(OdtBuilder builder, OdtStyleSheet sheet, KeptFilling? kept)
     {
         private readonly List<OdtPage> _pages = [];
         private OdtPage _page = null!;
@@ -73,53 +105,227 @@ public sealed partial class OdtBuilder
         /// <summary>What has been placed in the column being filled, which a slice that cannot be parted from it takes onwards with it.</summary>
         private readonly List<int> _inColumn = [];
 
+        /// <summary>The text's blocks, in order.</summary>
+        private IReadOnlyList<ContentPart> _blocks = [];
+
+        /// <summary>Which block is being handed to the pages, and its slices as they were handed — what says whether a page starts clean.</summary>
+        private int _ordinal = -1;
+        private List<OdtSlice> _current = [];
+
+        /// <summary>For each block: the page its last slice stands on, how many endnotes were gathered before it, and the room it and its notes were laid in.</summary>
+        private int[] _lastPage = [];
+        private int[] _endnotesBefore = [];
+        private double[] _width = [];
+        private double[] _noteWidth = [];
+
+        /// <summary>Whether a frame anchored to a page by its number was placed, which moves after the filling to the page it names.</summary>
+        private bool _anchored;
+
+        /// <summary>
+        /// What the kept filling says of this one: the last of this filling's blocks the edit reached, how many places further on the blocks after it
+        /// stand, how far along the source, and the kept pages each start of a block after the edit is first in — or nothing, where it keeps none.
+        /// </summary>
+        private int _changedTo = int.MaxValue;
+        private int _along;
+        private int _by;
+        private Dictionary<(int Block, int Slice), int>? _keptStarts;
+
+        /// <summary>The kept page this filling took the pages from, where it took them.</summary>
+        private int? _joined;
+
         /// <summary>
         /// The pages <paramref name="blocks"/> fill: each block's breaks taken before it is laid, so it is laid at the width of the column it
         /// starts in, and its slices placed in turn — then <paramref name="last"/>, the endnotes gathered while laying them, on a page of their own.
         /// </summary>
-        public List<OdtPage> Fill(IReadOnlyList<ContentPart> blocks, Func<List<OdtSlice>> last)
+        public KeptFilling Fill(IReadOnlyList<ContentPart> blocks, Func<List<OdtSlice>> last, FillingBasis basis)
         {
-            Begin(sheet.FirstMaster, 1);
+            _blocks = blocks;
+            (_lastPage, _endnotesBefore, _width, _noteWidth) = (new int[blocks.Count], new int[blocks.Count], new double[blocks.Count], new double[blocks.Count]);
+            Array.Fill(_lastPage, -1);
 
             var waiting = new LinkedList<OdtSlice>();
+            var (from, slice) = Resumed();
 
-            foreach (var block in blocks)
+            if (slice > 0)
             {
-                var (master, number, broken) = builder.Leading(block);
-                Broken(master, number, broken);
-
-                builder._noteWidth = _areas[^1].X + _areas[^1].Width - _areas[0].X;
-
-                var slices = builder.Block(block, _areas[_column].Width);
-
-                // What breaks before the block was taken before it was laid.
-                if (slices.Count > 0) (slices[0].Master, slices[0].PageNumber, slices[0].BreakBefore) = (null, null, OdtBreak.None);
-
-                foreach (var slice in slices) waiting.AddLast(slice);
-                Drain(waiting);
+                Resume(from, slice, waiting);
+                from++;
             }
 
-            if (last() is { Count: > 0 } notes)
-            {
-                Broken(null, null, OdtBreak.Page);
-                foreach (var note in notes) waiting.AddLast(note);
-                Drain(waiting);
-            }
+            for (var at = from; at < blocks.Count && _joined is null; at++) Lay(at, waiting);
 
-            // A frame anchored to a page by its number goes on that page, wherever its anchor landed.
-            foreach (var page in _pages)
-                foreach (var drift in page.Floats.Where(drift => drift.Page is { } number && number != page.Number).ToList())
+            if (_joined is null)
+            {
+                if (last() is { Count: > 0 } notes)
                 {
-                    page.Floats.Remove(drift);
-                    if (_pages.FirstOrDefault(other => other.Number == drift.Page) is { } own) own.Floats.Add(drift);
+                    Broken(null, null, OdtBreak.Page);
+                    _ordinal = -1;
+                    foreach (var note in notes) waiting.AddLast(note);
+                    Drain(waiting);
                 }
 
-            return _pages;
+                // A frame anchored to a page by its number goes on that page, wherever its anchor landed.
+                if (_anchored)
+                    foreach (var page in _pages)
+                        foreach (var drift in page.Floats.Where(drift => drift.Page is { } number && number != page.Number).ToList())
+                        {
+                            page.Floats.Remove(drift);
+                            if (_pages.FirstOrDefault(other => other.Number == drift.Page) is { } own) own.Floats.Add(drift);
+                        }
+            }
+
+            var endnotes = builder._endnotes.ConvertAll(note => (Note: note, Block: note.PlacedFor));
+            if (_joined is { } joined && kept is not null) endnotes.AddRange(kept.Endnotes.Skip(builder._endnotes.Count).Select(held => (held.Note, held.Block + _along)));
+
+            return new KeptFilling
+            {
+                Pages = _pages,
+                Blocks = blocks,
+                LastPage = _lastPage,
+                EndnotesBefore = _endnotesBefore,
+                Width = _width,
+                NoteWidth = _noteWidth,
+                Endnotes = endnotes,
+                Basis = basis,
+                Settled = builder._trouble.Count == 0 && !_anchored && endnotes.TrueForAll(held => held.Note.OfKeptBlock),
+            };
+        }
+
+        /// <summary>
+        /// Where filling begins — a block, and which of its slices — having taken the kept filling's pages before the first page an edit can reach as
+        /// they were: the page holding the last slice of the last block before the edit, or the nearest page before it that starts clean, as long as
+        /// every page before it holds only what a later reading can put down again. Where there is no such page, or nothing is kept, the first block,
+        /// on a first page of its own.
+        /// </summary>
+        private (int Block, int Slice) Resumed()
+        {
+            if (kept is not { Settled: true } || kept.Pages.Count == 0)
+            {
+                Begin(sheet.FirstMaster, 1);
+                return (0, 0);
+            }
+
+            var (was, now) = (kept.Blocks, _blocks);
+
+            // The blocks the edit left as they were, before it and after it: the very blocks they were.
+            var same = 0;
+            while (same < was.Count && same < now.Count && ReferenceEquals(was[same].Node, now[same].Node)) same++;
+
+            var tail = 0;
+            while (tail < was.Count - same && tail < now.Count - same && ReferenceEquals(was[^(tail + 1)].Node, now[^(tail + 1)].Node)) tail++;
+
+            (_changedTo, _along) = (now.Count - tail - 1, now.Count - was.Count);
+            _by = tail > 0 ? now[^1].Start - was[^1].Start : 0;
+
+            if (tail > 0) _keptStarts = Starts(was.Count - tail);
+
+            // The page holding the end of the last block before the edit — what the edit can change no page before.
+            var reach = -1;
+            for (var block = same - 1; block >= 0 && reach < 0; block--) reach = kept.LastPage[block];
+
+            var whole = 0;
+            while (whole < kept.Pages.Count && kept.Pages[whole].WholeKept) whole++;
+
+            var page = Math.Min(reach, whole);
+            while (page > 0 && kept.Pages[page].StartNow is null) page--;
+
+            if (page <= 0)
+            {
+                Begin(sheet.FirstMaster, 1);
+                return (0, 0);
+            }
+
+            for (var at = 0; at < page; at++) _pages.Add(kept.Pages[at].ForReading(now, 0, 0));
+            _page = _pages[^1];
+
+            var (from, slice) = kept.Pages[page].StartNow!.Value;
+            Array.Copy(kept.LastPage, _lastPage, from);
+            Array.Copy(kept.EndnotesBefore, _endnotesBefore, from);
+            Array.Copy(kept.Width, _width, from);
+            Array.Copy(kept.NoteWidth, _noteWidth, from);
+
+            // The endnotes the blocks before it gathered, put down for this reading.
+            foreach (var (note, block) in kept.Endnotes.Take(kept.EndnotesBefore[from]))
+            {
+                var again = note.MovedTo(new OdtMove(was[block], now[block]));
+                again.PlacedFor = block;
+                builder._endnotes.Add(again);
+            }
+
+            Begin(kept.Pages[page].Master, kept.Pages[page].Number);
+            return (from, slice);
+        }
+
+        /// <summary>
+        /// The kept pages a page of this filling can take over from: each starting clean with a block the edit left as it was — at or after
+        /// <paramref name="untouched"/> in the kept filling's blocks — every page from it on holding only what can be put down again; each by its
+        /// start, its block counted in this filling's blocks.
+        /// </summary>
+        private Dictionary<(int Block, int Slice), int> Starts(int untouched)
+        {
+            var starts = new Dictionary<(int Block, int Slice), int>();
+
+            for (var at = kept!.Pages.Count - 1; at >= 0 && kept.Pages[at].WholeKept; at--)
+                if (kept.Pages[at].StartNow is { } start && start.Block >= untouched) starts[(start.Block + _along, start.Slice)] = at;
+
+            return starts;
+        }
+
+        /// <summary>Block <paramref name="at"/>, its breaks taken and laid at the width of where it lands, handed to the pages.</summary>
+        private void Lay(int at, LinkedList<OdtSlice> waiting)
+        {
+            var block = _blocks[at];
+            var (master, number, broken) = builder.Leading(block);
+            Broken(master, number, broken);
+
+            builder._noteWidth = _areas[^1].X + _areas[^1].Width - _areas[0].X;
+
+            var slices = Laid(at, _areas[_column].Width, builder._noteWidth);
+
+            // What breaks before the block was taken before it was laid.
+            if (slices.Count > 0) (slices[0].Master, slices[0].PageNumber, slices[0].BreakBefore) = (null, null, OdtBreak.None);
+
+            Handed(at, slices, 0, waiting);
+        }
+
+        /// <summary>
+        /// Block <paramref name="at"/> handed to the pages again from its slice <paramref name="slice"/> on, which a kept page started with — laid as the
+        /// kept filling laid it, since everything before it was placed as it was.
+        /// </summary>
+        private void Resume(int at, int slice, LinkedList<OdtSlice> waiting)
+        {
+            builder._noteWidth = kept!.NoteWidth[at];
+            Handed(at, Laid(at, kept.Width[at], kept.NoteWidth[at]), slice, waiting);
+        }
+
+        /// <summary>Block <paramref name="at"/> laid <paramref name="width"/> wide, its notes <paramref name="noteWidth"/>: its slices, and what it gathered said to be its.</summary>
+        private List<OdtSlice> Laid(int at, double width, double noteWidth)
+        {
+            (_endnotesBefore[at], _width[at], _noteWidth[at]) = (builder._endnotes.Count, width, noteWidth);
+
+            var slices = builder.Block(_blocks[at], width);
+            for (var note = _endnotesBefore[at]; note < builder._endnotes.Count; note++) builder._endnotes[note].PlacedFor = at;
+
+            return slices;
+        }
+
+        /// <summary>Block <paramref name="at"/>'s <paramref name="slices"/> from <paramref name="from"/> on, handed to the pages as placed for it.</summary>
+        private void Handed(int at, List<OdtSlice> slices, int from, LinkedList<OdtSlice> waiting)
+        {
+            (_ordinal, _current) = (at, slices);
+
+            for (var index = from; index < slices.Count; index++)
+            {
+                slices[index].PlacedFor = at;
+                waiting.AddLast(slices[index]);
+            }
+
+            Drain(waiting);
         }
 
         private void Drain(LinkedList<OdtSlice> waiting)
         {
-            while (waiting.First is { } next)
+            while (_joined is null && waiting.First is { } next)
             {
                 waiting.RemoveFirst();
                 Place(next.Value, waiting);
@@ -148,7 +354,7 @@ public sealed partial class OdtBuilder
 
                         foreach (var slice in carried) Put(slice, _areas[_column].X + slice.X, _y);
                     }
-                    }
+                }
                 else
                 {
                     NextPage(master, number);
@@ -167,7 +373,7 @@ public sealed partial class OdtBuilder
             var look = (master?.Page ?? OdtPageLook.Usual).Facing(left: number % 2 == 0);
             var first = _pages.Count == 0 || _page.Master != master;
 
-            _page = new OdtPage(master, look, number, first);
+            _page = new OdtPage(master, look, number, first, _blocks);
             _pages.Add(_page);
 
             _areas = builder.Areas(look);
@@ -244,6 +450,7 @@ public sealed partial class OdtBuilder
             // its table's repeated rows.
             if (!fits && slice.Parting?.Invoke(Room - notes - rule - _y - before) is { } parts)
             {
+                parts.Head.PlacedFor = parts.Tail.PlacedFor = slice.PlacedFor;
                 Put(parts.Head, _areas[_column].X + parts.Head.X, _y + before);
                 _y += before + parts.Head.Height;
 
@@ -277,11 +484,71 @@ public sealed partial class OdtBuilder
                 return;
             }
 
+            // The first slice on a page says how the page starts — and, past the edit, a page starting as a kept one did takes every page from there.
+            if (_page.Placed.Count == 0 && _column == 0 && Joins(slice, waiting)) return;
+
             Put(slice, _areas[_column].X + slice.X, _y + before);
             _y += before + slice.Height + slice.After;
 
             if (slice.BreakAfter == OdtBreak.Page) NextPage();
             else if (slice.BreakAfter == OdtBreak.Column) NextArea();
+        }
+
+        /// <summary>
+        /// Says how the page just begun starts, <paramref name="slice"/> first on it and <paramref name="waiting"/> after — and, where it starts clean
+        /// with a block the edit left as it was, on the number and master page a kept page started on, the same way, with the same endnotes gathered
+        /// before it, takes that kept page and every page after it, as they were, in its place: nothing after it can come out otherwise.
+        /// </summary>
+        private bool Joins(OdtSlice slice, LinkedList<OdtSlice> waiting)
+        {
+            _page.Start = Clean(slice, waiting);
+
+            if (_page.Start is not { } start || start.Block <= _changedTo || _keptStarts is null || !_keptStarts.TryGetValue(start, out var index)) return false;
+
+            var page = kept!.Pages[index];
+            if (page.Number != _page.Number || page.Master != _page.Master || page.First != _page.First) return false;
+
+            // The endnotes gathered up to the end of this block, the same as the kept filling gathered — else its last pages say otherwise.
+            var block = start.Block - _along;
+            var gathered = block + 1 < kept.Blocks.Count ? kept.EndnotesBefore[block + 1] : kept.Endnotes.Count;
+            if (gathered != builder._endnotes.Count) return false;
+
+            for (var at = 0; at < gathered; at++)
+                if (!ReferenceEquals(builder._endnotes[at].Original, kept.Endnotes[at].Note.Original)) return false;
+
+            _pages.RemoveAt(_pages.Count - 1);
+            var shift = _pages.Count - index;
+
+            for (var at = index; at < kept.Pages.Count; at++) _pages.Add(kept.Pages[at].ForReading(_blocks, _along, _by));
+            _page = _pages[^1];
+
+            for (var at = start.Block; at < _blocks.Count; at++)
+            {
+                var was = at - _along;
+                _lastPage[at] = kept.LastPage[was] < 0 ? -1 : kept.LastPage[was] + shift;
+                if (at > start.Block) (_endnotesBefore[at], _width[at], _noteWidth[at]) = (kept.EndnotesBefore[was], kept.Width[was], kept.NoteWidth[was]);
+            }
+
+            _joined = index;
+            return true;
+        }
+
+        /// <summary>
+        /// How a page starts with <paramref name="slice"/>, <paramref name="waiting"/> after it: the block being handed to the pages and which of its
+        /// slices, where the rest of that block's slices are all that waits — or null where anything else is carried onto the page.
+        /// </summary>
+        private (int Block, int Slice)? Clean(OdtSlice slice, LinkedList<OdtSlice> waiting)
+        {
+            if (slice.PlacedFor != _ordinal || _ordinal < 0) return null;
+
+            var index = _current.IndexOf(slice);
+            if (index < 0 || waiting.Count != _current.Count - index - 1) return null;
+
+            var at = index + 1;
+            foreach (var next in waiting)
+                if (!ReferenceEquals(next, _current[at++])) return null;
+
+            return (_ordinal, index);
         }
 
         /// <summary>A table's row opening a page it ran onto has the table's repeated rows put before it.</summary>
@@ -294,6 +561,7 @@ public sealed partial class OdtBuilder
                 var again = heading[at].Again();
                 again.Repeated = true;
                 again.KeepWithNext = true;
+                again.PlacedFor = next.PlacedFor;
                 waiting.AddFirst(again);
             }
         }
@@ -303,12 +571,24 @@ public sealed partial class OdtBuilder
             _page.Placed.Add((slice, x, y));
             _inColumn.Add(_page.Placed.Count - 1);
 
-            if (slice.Notes is { } notes) _page.Notes.AddRange(notes);
+            if (slice.PlacedFor >= 0) _lastPage[slice.PlacedFor] = _pages.Count - 1;
+            if (slice.PlacedFor < 0 || !slice.OfKeptBlock) _page.WholeKept = false;
+
+            if (slice.Notes is { } notes)
+                foreach (var note in notes)
+                {
+                    note.PlacedFor = slice.PlacedFor;
+                    _page.Notes.Add(note);
+                }
+
             if (slice.Floats is { } floats)
                 foreach (var drift in floats)
-                    _page.Floats.Add(drift.OnPage ? drift
-                        : drift.Margin ? drift with { X = (_page.Look.Width * builder.K) + PageMargin, Y = drift.Y + y }
-                        : drift with { X = drift.X + x, Y = drift.Y + y });
+                {
+                    _anchored |= drift.Page is not null;
+                    _page.Floats.Add(drift.OnPage ? drift with { PlacedFor = slice.PlacedFor }
+                        : drift.Margin ? drift with { X = (_page.Look.Width * builder.K) + PageMargin, Y = drift.Y + y, PlacedFor = slice.PlacedFor }
+                        : drift with { X = drift.X + x, Y = drift.Y + y, PlacedFor = slice.PlacedFor });
+                }
         }
 
         private void Unplace(int index, OdtSlice slice)
@@ -352,6 +632,7 @@ public sealed partial class OdtBuilder
                         if (placed > 0 && y + before + next.Height - top > stops) break;
 
                         queue.Dequeue();
+                        next.PlacedFor = slice.PlacedFor;
                         Put(next, areas[column].X + next.X, y + before);
                         y += before + next.Height + next.After;
                         placed++;
@@ -369,6 +650,45 @@ public sealed partial class OdtBuilder
 
             _y += slice.After;
         }
+    }
+
+    /// <summary>
+    /// What a filling of the pages turns on besides the text's blocks — how big a point is laid, whether it is only read, the sheet, the document's
+    /// settings, the pictures and changes it finds, the style and the medium — compared by value: a filling kept is gone on from only where these are
+    /// what they were.
+    /// </summary>
+    private sealed record FillingBasis(double K, bool ReadOnly, OdtStyleSheet Sheet, OdtSettings Settings, OdtKeptEntries<LayoutPicture> Pictures,
+                                       OdtKeptEntries<OdtChange> Changes, LayoutStyle Style, ILayoutMedium Medium);
+
+    /// <summary>
+    /// One filling of a document's pages, kept with the document for the next (<see cref="StageMemory"/>): the pages, the blocks of the text they
+    /// were filled from, and for each block the page its last slice stands on, how many endnotes were gathered before it and the room it and its
+    /// notes were laid in — so the next filling goes on from the first page an edit can reach.
+    /// </summary>
+    private sealed class KeptFilling
+    {
+        public required List<OdtPage> Pages { get; init; }
+
+        public required IReadOnlyList<ContentPart> Blocks { get; init; }
+
+        public required int[] LastPage { get; init; }
+
+        public required int[] EndnotesBefore { get; init; }
+
+        public required double[] Width { get; init; }
+
+        public required double[] NoteWidth { get; init; }
+
+        /// <summary>The endnotes the text's blocks gathered, in order, each with the block that cited it.</summary>
+        public required List<(OdtSlice Note, int Block)> Endnotes { get; init; }
+
+        public required FillingBasis Basis { get; init; }
+
+        /// <summary>
+        /// Whether a later filling may go on from it: nothing in it said something was wrong, no frame was anchored to a page by its number, and
+        /// every endnote is of a block kept from one laying to the next.
+        /// </summary>
+        public required bool Settled { get; init; }
     }
 
     // ── Headers and footers ─────────────────────────────────────────────────
@@ -453,7 +773,10 @@ public sealed partial class OdtBuilder
 
             if (laid)
             {
-                foreach (var drift in page.Floats.Where(drift => drift.Behind)) Floated(into, drift);
+            // A page taken from an earlier filling holds slices that may have let go of their measuring since: its blocks recalled lay them again.
+            if (!page.FilledHere)
+                foreach (var block in page.BlocksOn()) Rearmed(block);
+                foreach (var drift in page.Floats.Where(drift => drift.Behind)) page.PutDown(drift, into);
 
                 Region(into, page, pages.Count, header: true);
 
@@ -461,7 +784,7 @@ public sealed partial class OdtBuilder
                 _fields = (page.Number, pages.Count);
 
                 into.Open(OdtPieceKinds.Body, stops: LayoutStops.None);
-                foreach (var (slice, x, y) in page.Placed) slice.PutDown(into, new LayoutPoint(x, y));
+                foreach (var (slice, x, y) in page.Placed) page.PutDown(slice, into, new LayoutPoint(x, y));
                 Separated(into, page);
                 into.Close();
 
@@ -469,7 +792,7 @@ public sealed partial class OdtBuilder
                 _fields = null;
                 Region(into, page, pages.Count, header: false);
 
-                foreach (var drift in page.Floats.Where(drift => !drift.Behind)) Floated(into, drift);
+                foreach (var drift in page.Floats.Where(drift => !drift.Behind)) page.PutDown(drift, into);
 
                 if (asked is not null && Stretch(page, placed!.GetValueOrDefault(index)) is { } stretch) stretches.Add(stretch);
             }
@@ -526,7 +849,7 @@ public sealed partial class OdtBuilder
         int? start = null, end = null;
 
         foreach (var (slice, _, _) in page.Placed)
-            if (slice.Source is { } source)
+            if (page.SourceOf(slice) is { } source)
             {
                 start = Math.Min(start ?? source.Start, source.Start);
                 end = Math.Max(end ?? source.End, source.End);
@@ -682,12 +1005,10 @@ public sealed partial class OdtBuilder
 
         foreach (var note in page.Notes)
         {
-            note.PutDown(into, new LayoutPoint(note.X, y));
+            page.PutDown(note, into, new LayoutPoint(note.X, y));
             y += note.Height;
         }
 
         into.Close();
     }
-
-    private static void Floated(LayoutBuilder into, OdtFloat drift) => drift.PutDown(into);
 }

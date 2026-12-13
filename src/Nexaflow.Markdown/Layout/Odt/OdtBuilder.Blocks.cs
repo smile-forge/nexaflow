@@ -32,13 +32,8 @@ public sealed partial class OdtBuilder
     {
         if (!part.Node.IsOrigin || Memory is null) return Afresh(part, width);
 
-        var basis = new Laying(width, _noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
-        if (OdtKept.Recalled<LaidBlock>(Memory, typeof(OdtBuilder), part.Node, basis) is { } kept)
+        if (RecalledBlock(part, width, _noteWidth) is { } kept)
         {
-            var again = new Lazy<(List<OdtSlice> Slices, List<OdtSlice> Endnotes)>(() => Relaid(part, width, basis.NoteWidth));
-            kept.LaidAgainBy(() => again.Value, part);
-            _touched.Add(kept);
-
             var move = new OdtMove(kept.Part, part);
             _endnotes.AddRange(kept.Endnotes.ConvertAll(note => note.MovedTo(move)));
             return kept.Slices.ConvertAll(slice => slice.MovedTo(move));
@@ -48,6 +43,7 @@ public sealed partial class OdtBuilder
         var slices = Afresh(part, width);
         if (_trouble.Count != trouble || _paged != paged) return slices;
 
+        var basis = new Laying(width, _noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
         var laid = new LaidBlock(part, slices, _endnotes.GetRange(endnotes, _endnotes.Count - endnotes));
         laid.Kept();
         OdtKept.Keep(Memory, typeof(OdtBuilder), part.Node, basis, laid);
@@ -57,6 +53,23 @@ public sealed partial class OdtBuilder
         _endnotes.RemoveRange(endnotes, _endnotes.Count - endnotes);
         _endnotes.AddRange(laid.Endnotes.ConvertAll(note => note.MovedTo(null)));
         return slices.ConvertAll(slice => slice.MovedTo(null));
+    }
+
+    /// <summary>
+    /// What <paramref name="part"/> was laid as <paramref name="width"/> wide, its notes <paramref name="noteWidth"/>, where that is kept — every slice
+    /// of it that let go of its measuring laid again from <paramref name="part"/>, the block as this reading has it, where a page asks for it — or null
+    /// where nothing is kept for it.
+    /// </summary>
+    private LaidBlock? RecalledBlock(ContentPart part, double width, double noteWidth)
+    {
+        var basis = new Laying(width, noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
+        if (OdtKept.Recalled<LaidBlock>(Memory, typeof(OdtBuilder), part.Node, basis) is not { } kept) return null;
+
+        var again = new Lazy<(List<OdtSlice> Slices, List<OdtSlice> Endnotes)>(() => Relaid(part, width, noteWidth));
+        kept.LaidAgainBy(() => again.Value, part);
+        _touched.Add(kept);
+
+        return kept;
     }
 
     /// <summary>

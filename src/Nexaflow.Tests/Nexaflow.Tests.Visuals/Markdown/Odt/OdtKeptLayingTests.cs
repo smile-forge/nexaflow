@@ -32,9 +32,9 @@ public class OdtKeptLayingTests
     /// A document long enough to run over several pages, holding what is counted through it — footnotes, an endnote, lists, headings — a table,
     /// an automatic style, and a page's number written in its text.
     /// </summary>
-    private static readonly string Sample = Document();
+    private static readonly string Sample = Document(showsItsPage: true);
 
-    private static string Document()
+    private static string Document(bool showsItsPage, int paragraphs = 60)
     {
         var text = new StringBuilder(OdtTexts.Styles).Append('\n')
             .Append($"<office:document-content {Namespaces}><office:automatic-styles>")
@@ -45,10 +45,10 @@ public class OdtKeptLayingTests
             .Append("<text:list><text:list-item><text:p>Apples</text:p></text:list-item><text:list-item><text:p>Pears</text:p></text:list-item></text:list>")
             .Append("<table:table><table:table-column/><table:table-row><table:table-cell><text:p>In a cell<text:note text:note-class=\"endnote\"><text:note-citation/><text:note-body><text:p>End</text:p></text:note-body></text:note></text:p></table:table-cell></table:table-row></table:table>");
 
-        for (var at = 1; at <= 60; at++)
+        for (var at = 1; at <= paragraphs; at++)
         {
             text.Append("<text:p>Paragraph ").Append(at).Append(" with <text:span text:style-name=\"T1\">bold</text:span> words that run on long enough to wrap onto a second line of the page.");
-            if (at == 30) text.Append(" This stands on page <text:page-number text:select-page=\"current\">1</text:page-number>.");
+            if (at == 30 && showsItsPage) text.Append(" This stands on page <text:page-number text:select-page=\"current\">1</text:page-number>.");
             if (at % 20 == 0) text.Append("<text:note text:note-class=\"footnote\"><text:note-citation/><text:note-body><text:p>Note ").Append(at).Append("</text:p></text:note-body></text:note>");
             text.Append("</text:p>");
         }
@@ -91,6 +91,38 @@ public class OdtKeptLayingTests
         }
     });
 
+    /// <summary>
+    /// The same changes, and letters typed one at a time, in a document no page of which shows its number — so a filling goes on from the page a
+    /// change reaches and takes the pages after it as they were, wherever a page starts as one did — laid as a fresh engine lays them.
+    /// </summary>
+    [TestMethod]
+    public void EveryChangeInTurn_WherePagesAreTakenAsTheyWere_IsTheDocumentLaidAfresh() => UiThread.Run(() =>
+    {
+        var style = AvaloniaStyles.Dark;
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
+        var text = Document(showsItsPage: false, paragraphs: 200);
+
+        Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), "the document as first laid");
+
+        (string What, Func<string, string> Change)[] typing =
+        [
+            ("a letter typed into paragraph 40", text => text.Replace("Paragraph 40 with", "Paragraph 40 xwith")),
+            ("another after it", text => text.Replace("Paragraph 40 xwith", "Paragraph 40 xywith")),
+            ("one taken back", text => text.Replace("Paragraph 40 xywith", "Paragraph 40 xwith")),
+            ("a word typed into paragraph 55", text => text.Replace("Paragraph 55 with", "Paragraph 55 indeed with")),
+            ("a letter typed into the first heading", text => text.Replace("First heading", "First headings")),
+        ];
+
+        foreach (var (what, change) in Changes.Concat(typing))
+        {
+            var changed = change(text);
+            Assert.AreNotEqual(text, changed, $"{what} changes nothing: the sample no longer holds what it changes");
+            text = changed;
+
+            Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), what);
+        }
+    });
+
     [TestMethod]
     public void APageReachedOnlyAfterAChange_IsLaidFromTheBlocksAsTheyNowStand_AsAFreshEngineLaysIt() => UiThread.Run(() =>
     {
@@ -108,6 +140,41 @@ public class OdtKeptLayingTests
         engine.Relay();
 
         Same(Shown(changed, style, bottom).Laid, engine.Laid, "the last pages, reached only after the change");
+    });
+
+    /// <summary>
+    /// Pages taken as they were from an earlier filling — before a change, after it, and with nothing changed at all — laid only once the reader
+    /// reaches them, every slice on them that let go of its measuring laid again: as a fresh engine lays the same document shown there.
+    /// </summary>
+    [TestMethod]
+    public void APageTakenAsItWas_ReachedOnlyLater_IsLaidAsAFreshEngineLaysIt() => UiThread.Run(() =>
+    {
+        var style = AvaloniaStyles.Dark;
+        // Long enough that a screen reaches only a few of its pages, so the pages laid before the reader got to them let go of what measured them.
+        var text = Document(showsItsPage: false, paragraphs: 400);
+        var engine = Shown(text, style, top: 0);
+
+        // Scrolled to the middle with nothing changed: every page before and after it taken as the first laying filled it.
+        var middle = engine.Laid.Height / 2;
+        engine.View.OnScreen = new LayoutRect(0, middle, Room, 800);
+        engine.Relay();
+        Same(Shown(text, style, middle).Laid, engine.Laid, "the middle pages, reached with nothing changed");
+
+        // Written in near the top while the middle is shown, then the last pages reached.
+        var at = text.IndexOf("Paragraph 3 with", StringComparison.Ordinal);
+        engine.EditedDocument!.Write(ContentChange.Write(at, 0, "Written before. "));
+        engine.Relay();
+        text = text.Insert(at, "Written before. ");
+
+        var bottom = engine.Laid.Height - 900;
+        engine.View.OnScreen = new LayoutRect(0, bottom, Room, 800);
+        engine.Relay();
+        Same(Shown(text, style, bottom).Laid, engine.Laid, "the last pages, reached only after the change");
+
+        // And back to the top, whose pages were filled before the change and taken as they were.
+        engine.View.OnScreen = new LayoutRect(0, 0, Room, 800);
+        engine.Relay();
+        Same(Shown(text, style, 0).Laid, engine.Laid, "the first pages, reached again after the change");
     });
 
     /// <summary>An engine showing <paramref name="text"/> as a page does, with the screen <paramref name="top"/> down it.</summary>
