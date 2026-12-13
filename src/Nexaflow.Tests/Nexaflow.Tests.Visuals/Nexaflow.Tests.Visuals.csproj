@@ -9,6 +9,9 @@
     <Nullable>enable</Nullable>
     <EnableMSTestRunner>true</EnableMSTestRunner>
     <OutputType>Exe</OutputType>
+    <!-- Every test of a parallel run lays text and draws it, allocating as it goes: a heap to a core, so that
+         collecting is not the one thing they all wait on. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

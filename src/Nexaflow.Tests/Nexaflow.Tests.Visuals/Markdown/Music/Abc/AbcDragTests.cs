@@ -31,7 +31,6 @@ namespace Nexaflow.Tests.Visuals.Markdown.Music.Abc;
 [TestClass]
 [TestCategory("UI")]
 [CoversNode("abc-layout")]
-[DoNotParallelize]
 public class AbcDragTests
 {
     /// <summary>
