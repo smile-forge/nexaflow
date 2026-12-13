@@ -79,7 +79,7 @@ internal sealed partial class RtfReading
     private void Tab(int start, int length)
     {
         Decoded();
-        _line.Add(new Inline(ContentNode.Leaf(MarkdownKinds.Tab, _source.Substring(start, length), Roles.Element, offset: start),
+        _line.Add(new Inline(ContentNode.Leaf(MarkdownKinds.Tab, _source.Substring(start, length), Roles.Element, offset: start - _frame),
                              Drawn: true, Look(), _group.Link));
     }
 
@@ -102,7 +102,7 @@ internal sealed partial class RtfReading
     /// <summary>Bytes written as themselves, each a character of the font's code page.</summary>
     private void Coded(int start, int length)
     {
-        Coding(ContentNode.Leaf(RtfKinds.Data, _source.Substring(start, length), Roles.Element, offset: start));
+        Coding(ContentNode.Leaf(RtfKinds.Data, _source.Substring(start, length), Roles.Element, offset: start - _frame));
 
         foreach (var c in _source.AsSpan(start, length)) _bytes.Add((byte)c);
     }
@@ -180,7 +180,7 @@ internal sealed partial class RtfReading
                 Tabled(within);
 
                 if (within > 0) CellAt(within).Blocks.Add(paragraph);
-                else _blocks.Add(paragraph);
+                else Finished(paragraph);
 
                 break;
             }
@@ -206,7 +206,7 @@ internal sealed partial class RtfReading
                 Tabled(depth);
 
                 var table = _tables[depth - 1];
-                var row = table.Row ?? new RtfRowBuild();
+                var row = table.Row ?? new RtfRowBuild { Start = _frame };
 
                 if (row.Cell is { } open) row.Cells.Add(open);
 
@@ -217,6 +217,9 @@ internal sealed partial class RtfReading
 
                 table.Rows.Add(row);
                 table.Row = null;
+
+                // A table among the document's blocks is its rows, each an origin: what follows one is read counting from where it ends.
+                if (depth == 1) _frame = token.End;
 
                 break;
             }
@@ -325,14 +328,14 @@ internal sealed partial class RtfReading
     private void Tabled(int depth)
     {
         while (_tables.Count > depth) Close();
-        while (_tables.Count < depth) _tables.Add(new RtfTableBuild());
+        while (_tables.Count < depth) _tables.Add(new RtfTableBuild { Start = _frame });
     }
 
     /// <summary>The cell being written at <paramref name="depth"/>, begun where none is.</summary>
     private RtfCellBuild CellAt(int depth)
     {
         var table = _tables[depth - 1];
-        table.Row ??= new RtfRowBuild();
+        table.Row ??= new RtfRowBuild { Start = _frame };
 
         return table.Row.Cell ??= new RtfCellBuild();
     }
@@ -352,7 +355,7 @@ internal sealed partial class RtfReading
 
         if (table.Rows.Count == 0) return;
 
-        var node = table.Built();
+        var node = table.Built(origin: _tables.Count == 0);
 
         if (_tables.Count == 0) _blocks.Add(node);
         else CellAt(_tables.Count).Blocks.Add(node);
@@ -366,7 +369,7 @@ internal sealed partial class RtfReading
         Unfinished();
         Tabled(0);
 
-        if (_line.Count > 0) _blocks.Add(Between([.. _line.Select(piece => piece.Node)]));
+        if (_line.Count > 0) Finished(Between([.. _line.Select(piece => piece.Node)]));
 
         _line.Clear();
     }
@@ -384,7 +387,7 @@ internal sealed partial class RtfReading
         Tabled(within);
 
         if (within > 0) CellAt(within).Blocks.Add(paragraph);
-        else _blocks.Add(paragraph);
+        else Finished(paragraph);
 
         _line.Clear();
         _lines++;
@@ -403,13 +406,32 @@ internal sealed partial class RtfReading
         var mark = Leaf(token, RtfKinds.Control, Roles.Name);
         List<ContentNode> parts = [.. _line.Select(piece => piece.Node), mark];
 
-        _blocks.Add(ContentNode.Branch(MarkdownKinds.Page, parts, Roles.Element, Begins(parts)));
+        Finished(ContentNode.Branch(MarkdownKinds.Page, parts, Roles.Element, Begins(parts)));
 
         _line.Clear();
         _lines++;
     }
 
     // ── Making nodes ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// <paramref name="read"/>, read counting from where the block being read starts, put among the document's blocks as an origin saying no
+    /// offset — so a reading moved along by a change before it hands it back as the very block it was — and the block read next counted from where
+    /// it ends. One read from further back, as a paragraph after a table's row left open is, counts from where it starts first.
+    /// </summary>
+    private void Finished(ContentNode read)
+    {
+        var start = read.Offset ?? 0;
+
+        if (start == 0) _blocks.Add(ContentNode.OriginBranch(read.Kind, read.Children, read.Role));
+        else
+        {
+            var origin = read.AsOrigin();
+            _blocks.Add(origin.With(origin.Children, null));
+        }
+
+        _frame += start + read.Width;
+    }
 
     /// <summary>Machinery standing between blocks: trivia, which nothing draws.</summary>
     private static ContentNode Between(List<ContentNode> pieces) =>

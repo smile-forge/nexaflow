@@ -30,7 +30,8 @@ public static class RtfParser
 
     /// <summary>
     /// A parse for one document, which hands back what it read last time while the document is the same — so laying it out
-    /// again, as a page does whenever its room changes, reads none of it again and keeps every picture it already decoded.
+    /// again, as a page does whenever its room changes, reads none of it again and keeps every picture it already decoded — and,
+    /// once it has changed, reads again only from the nearest block before the change, saying which blocks it read again.
     /// </summary>
     public static Func<string, ContentParse> Parsing()
     {
@@ -39,12 +40,35 @@ public static class RtfParser
 
         return source =>
         {
-            if (read is not null && string.Equals(source, last, StringComparison.Ordinal)) return read;
+            if (read is not null && last is not null)
+            {
+                if (string.Equals(source, last, StringComparison.Ordinal)) return read with { Change = new SyntaxChange(read.Tree, []) };
+
+                var (head, tail) = Alike(last, source);
+                var written = (head, last.Length - tail, source.Length - last.Length);
+                last = source;
+
+                return read = RtfReading.Again(source, null, read.Tree, written, int.MaxValue, ends: true)
+                              ?? new RtfReading(source, keeping: true).Read();
+            }
 
             last = source;
 
-            return read = ContentParse.Of(Parse(source));
+            return read = new RtfReading(source, keeping: true).Read();
         };
+    }
+
+    /// <summary>How many characters <paramref name="before"/> and <paramref name="now"/> begin with alike, and how many after those they end with alike.</summary>
+    private static (int Head, int Tail) Alike(string before, string now)
+    {
+        var shortest = Math.Min(before.Length, now.Length);
+        var head = 0;
+        while (head < shortest && before[head] == now[head]) head++;
+
+        var tail = 0;
+        while (tail < shortest - head && before[before.Length - 1 - tail] == now[now.Length - 1 - tail]) tail++;
+
+        return (head, tail);
     }
 
     /// <summary><paramref name="source"/> — the document's bytes, one character to each — as the blocks it is drawn as.</summary>
@@ -53,10 +77,14 @@ public static class RtfParser
     /// <summary>
     /// A parse for one large document read a stretch at a time (<see cref="ContentStretch"/>): each stretch read on from where the
     /// one before it stopped, in what that one stopped in, and stopped at the end of the first paragraph past its length that
-    /// leaves nothing open but the groups round the text — so the stretches together read exactly as the whole document does.
+    /// leaves nothing open but the groups round the text — so the stretches together read exactly as the whole document does. A
+    /// stretch read again after a change is read again only from the nearest block before the change (<see cref="ContentStretch.ReadBefore"/>).
     /// </summary>
     public static Func<ContentStretch, ContentParse> Windowed() =>
-        stretch => new RtfReading(stretch.Window, 0, stretch.Resume as RtfResume).Read(stretch.SoftMaxLength, stretch.Ends);
+        stretch => stretch.ReadBefore is { } before && stretch.WrittenSince is { } written
+                   && RtfReading.Again(stretch.Window, stretch.Resume as RtfResume, before, written, stretch.SoftMaxLength, stretch.Ends) is { } again
+            ? again
+            : new RtfReading(stretch.Window, 0, stretch.Resume as RtfResume, keeping: true).Read(stretch.SoftMaxLength, stretch.Ends);
 
     /// <summary>
     /// The words of an RTF document as plain text — what a reader of it reads, for whatever wants its words without drawing

@@ -886,8 +886,13 @@ it read again, never on a guess about what an edit touched:
   before (`StageMemory.Staged`): it works over only what the change reached and says in turn what it changed, or hands on
   none where it cannot say — a count carried on otherwise, a note numbered again — and every stage after it works its tree
   over whole. The builder is told it with the reading (`ContentReading.Change`). An OpenDocument's stages follow it down to the
-  text's blocks and work each block it reached over whole (`OdtFollowing`). `DocxRereadingTests` holds what a parse says against
-  what it read, and `DocxKeptStagesTests` and `OdtKeptStagesTests` every stage's following against its tree worked over from nothing.
+  text's blocks and work each block it reached over whole (`OdtFollowing`). RTF is formatting as a state rather than a structure, so
+  its reader keeps, for each block it reads, what a reading starting there starts from — wherever nothing but the groups round the
+  text is open — and each block is an origin its pieces count from: read again, it starts at the nearest such block before the
+  change, joins on to what it read before once it stands past the change where a block it read starts in the same state, and says
+  which blocks it read again (`RtfReading.Again`). `DocxRereadingTests`, `OdtRereadingTests` and `RtfRereadingTests` hold what a
+  parse says against what it read, and `DocxKeptStagesTests` and `OdtKeptStagesTests` every stage's following against its tree
+  worked over from nothing.
 - **A Word document lays only what a change reached, and pours its pages again only from where it landed.** A table is laid
   as its rows (`DocxTableLaid`): a row written in is laid again in the columns the table has, every other row kept, and the
   paging puts the rows down one by one. A block kept is put down as it was laid, and what it names is found in the reading

@@ -107,4 +107,10 @@ public sealed class WithLinks(Func<string, string, LinkLook?>? asked) : IAstStag
 
         return MarkdownLinks.Goes(node) ?? node.Print();
     }
+
+    /// <summary>
+    /// The links of <paramref name="tree"/> as the host says they look — and, where no host is asked, the tree as it was handed over, what changed
+    /// in it told on as it was told.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => asked is null ? new StagedTree(tree, change) : new StagedTree(this.Run(tree), null);
 }
