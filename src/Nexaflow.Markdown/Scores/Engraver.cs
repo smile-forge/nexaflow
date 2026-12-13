@@ -56,7 +56,7 @@ internal abstract partial class Engraver
     /// anything wrong in it is put right in its source: shown as written, each wrong part marked and why.
     /// </summary>
     internal static List<ContentPart> Troubled(Tune tune) =>
-        [.. tune.Reading.Root.SelfAndDescendants().Where(part => part.Trouble is not null && part.Length > 0 && !part.Derived)];
+        [.. tune.Reading.Root.PartsInTrouble().Where(part => part.Length > 0 && !part.Derived)];
     // ── What there is to draw ───────────────────────────────────────────────
 
     /// <summary>One event, read off the tree and not yet placed.</summary>

@@ -18,7 +18,7 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
 
     public ContentNode Run(ContentNode tree) => tree.With(Within(tree.Children, Scope.Outermost));
 
-    private IReadOnlyList<ContentNode> Within(IReadOnlyList<ContentNode> parts, Scope scope)
+    private ContentList<ContentNode> Within(ContentList<ContentNode> parts, Scope scope)
     {
         ContentNode[]? named = null;
 
@@ -31,7 +31,7 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
             named[at] = Named(part, scope);
         }
 
-        return named ?? parts;
+        return named is null ? parts : named;
     }
 
     /// <summary>
@@ -73,7 +73,7 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
         var tagName = tag?.Part(Roles.Name)?.Text ?? string.Empty;
         var held = Within(element.Children, scope);
 
-        return OdtElementNode.Of(ReferenceEquals(held, element.Children) ? element : element.With(held), scope.ResolveElement(tagName),
+        return OdtElementNode.Of(held.SameArrayAs(element.Children) ? element : element.With(held), scope.ResolveElement(tagName),
                                  attributes.ToFrozenDictionary(), element);
     }
 

@@ -313,7 +313,7 @@ public sealed class MarkdownParser : ITranspile
     /// </para>
     /// </summary>
     /// <param name="at">Where <paramref name="text"/>'s first character stands in the document holding it.</param>
-    internal static ContentNode Checked(string kind, IReadOnlyList<ContentNode> parts, string text, string role, int at)
+    internal static ContentNode Checked(string kind, ContentList<ContentNode> parts, string text, string role, int at)
     {
         var node = ContentNode.Branch(kind, parts, role, at);
 

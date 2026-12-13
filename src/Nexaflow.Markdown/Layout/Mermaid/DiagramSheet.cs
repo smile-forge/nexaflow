@@ -167,7 +167,7 @@ internal sealed class DiagramSheet(EditState state, LayoutStyle style, ILayoutMe
     public Laid Laid(MermaidBlock block, LayoutBuilder diagram, LayoutSize body,
                              (ContentPart? Part, string? Says, bool AsWritten) title, LayoutInk? titleInk = null, double? titleSize = null)
     {
-        var troubled = ContentNested.OwnParts(block.Reading.Root).Where(part => part.Trouble is not null && !part.Derived).ToList();
+        var troubled = block.Reading.Root.PartsInTrouble().Where(part => !part.Derived).ToList();
 
         // A diagram with nothing to draw is shown as it is written, with what was wrong and what could not be drawn marked in
         // it — or, where nothing says why, every line it could make nothing of.

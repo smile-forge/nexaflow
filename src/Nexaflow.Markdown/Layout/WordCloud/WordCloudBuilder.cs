@@ -43,7 +43,7 @@ public sealed class WordCloudBuilder(ContentReading reading, EditState state, La
     {
         // A cloud is only read where it is drawn, so what its stages found wrong — a setting given something it cannot take, a line that
         // is no word, a block with nothing in it — is put right in its source: shown as written, each part at fault marked and why.
-        var troubled = Reading.Root.SelfAndDescendants().Where(part => part.Trouble is not null && !part.Derived)
+        var troubled = Reading.Root.PartsInTrouble().Where(part => !part.Derived)
                               .Select(part => (part, part.Trouble!)).ToList();
         if (troubled.Count > 0 || Reading.Root.Node is not WordCloudBlockNode block) return AsSource(troubled);
 

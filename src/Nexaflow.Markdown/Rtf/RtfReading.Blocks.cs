@@ -422,12 +422,20 @@ internal sealed partial class RtfReading
     /// <summary>Where the first of <paramref name="pieces"/> that says so begins.</summary>
     internal static int? Begins(IReadOnlyList<ContentNode> pieces)
     {
-        foreach (var piece in pieces)
-        {
-            if (piece.IsDerived) continue;
-            if (piece.Offset is { } offset) return offset;
-            if (Begins(piece.Children) is { } inner) return inner;
-        }
+        for (var at = 0; at < pieces.Count; at++)
+            if (Begun(pieces[at]) is { } offset) return offset;
+
+        return null;
+    }
+
+    /// <summary>Where <paramref name="piece"/> begins: its own offset, or the first said by what it holds — null where nothing says.</summary>
+    private static int? Begun(ContentNode piece)
+    {
+        if (piece.IsDerived) return null;
+        if (piece.Offset is { } offset) return offset;
+
+        foreach (var child in piece.Children)
+            if (Begun(child) is { } inner) return inner;
 
         return null;
     }

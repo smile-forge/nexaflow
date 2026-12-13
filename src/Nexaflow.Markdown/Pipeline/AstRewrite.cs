@@ -119,7 +119,7 @@ public static class AstRewrite
             if (rebuilt is not null) rebuilt[at] = seen;
         }
 
-        IReadOnlyList<ContentNode> now = rebuilt ?? children;
+        var now = rebuilt is null ? children : rebuilt;
 
         // What an earlier stage hung on THIS node is not among the children being regrouped: it explains
         // the node, so sweeping it into one of the groups made out of the node's contents would move an
@@ -128,11 +128,11 @@ public static class AstRewrite
         for (var at = 0; at < now.Count; at++)
             if (now[at].Role == Roles.Derived) facts++;
 
-        var contents = facts == 0 ? now : [.. now.Where(child => child.Role != Roles.Derived)];
+        IReadOnlyList<ContentNode> contents = facts == 0 ? now : [.. now.Where(child => child.Role != Roles.Derived)];
 
         var regrouped = regroup(node, contents);
         if (regrouped is not null)
-            return node.With(facts == 0 ? regrouped : [.. regrouped, .. now.Where(child => child.Role == Roles.Derived)]);
+            return node.With(facts == 0 ? [.. regrouped] : [.. regrouped, .. now.Where(child => child.Role == Roles.Derived)]);
 
         return rebuilt is null ? node : node.With(rebuilt);
     }

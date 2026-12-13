@@ -109,7 +109,7 @@ public sealed class ContentPart : ISourcePart
     /// </summary>
     public int Order { get; }
 
-    public IReadOnlyList<ContentPart> Children => this.ChildParts();
+    public ContentList<ContentPart> Children => this.ChildParts();
 
     public string Role => this.Node.Role;
 
@@ -242,6 +242,30 @@ public sealed class ContentPart : ISourcePart
 
             var parts = part.ChildParts();
             for (var at = parts.Length - 1; at >= 0; at--) waiting.Push(parts[at]);
+        }
+    }
+
+    /// <summary>
+    /// Itself and every part under it that has something wrong to say (<see cref="Trouble"/>), in the order <see cref="SelfAndDescendants"/>
+    /// gives them — found by asking the pieces (<see cref="ContentNode.HoldsTrouble"/>), so parts are made only on the way down to one that says
+    /// something. What is wrong is rare, and a long reading holds a great many parts.
+    /// </summary>
+    public IEnumerable<ContentPart> PartsInTrouble()
+    {
+        if (!this.Node.HoldsTrouble) yield break;
+
+        var waiting = new Stack<ContentPart>();
+        waiting.Push(this);
+
+        while (waiting.Count > 0)
+        {
+            var part = waiting.Pop();
+            if (part.Node.Trouble is not null) yield return part;
+
+            var nodes = part.Node.Children;
+            var parts = part.ChildParts();
+            for (var at = parts.Length - 1; at >= 0; at--)
+                if (nodes[at].HoldsTrouble) waiting.Push(parts[at]);
         }
     }
 

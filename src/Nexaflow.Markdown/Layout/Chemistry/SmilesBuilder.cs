@@ -56,7 +56,7 @@ public sealed class SmilesBuilder(ContentReading reading, EditState state, Layou
 
         // A molecule is only ever read where it is drawn — nothing in a structure is typed into — so anything wrong in the block, and
         // any entry that makes no molecule at all, is put right in its source: shown as written, each such part marked.
-        var troubled = Reading.Root.SelfAndDescendants().Where(part => part.Trouble is not null && !part.Derived).ToList();
+        var troubled = Reading.Root.PartsInTrouble().Where(part => !part.Derived).ToList();
         IReadOnlyList<(ContentPart Part, string Reason)> blamed =
         [
             .. troubled.Select(part => (part, part.Trouble!)),

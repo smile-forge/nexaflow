@@ -799,10 +799,7 @@ public sealed partial class MarkdownBuilder : ContentBuilder
     private static ContentPart Body(ContentPart part) => part.Part(Roles.Body) ?? part;
 
     private IReadOnlyList<LayoutDiagnostic> Trouble() =>
-        [.. ContentNested.OwnParts(Reading.Root)
-            .Where(part => part.Node.Trouble is not null)
-            .Select(part => LayoutDiagnostic.Of(part, part.Node.Trouble!)),
-         .. _borrowed];
+        [.. Reading.Root.PartsInTrouble().Select(part => LayoutDiagnostic.Of(part, part.Node.Trouble!)), .. _borrowed];
 
     private readonly List<LayoutDiagnostic> _borrowed = [];
 }

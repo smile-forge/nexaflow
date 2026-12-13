@@ -244,12 +244,6 @@ public static class ContentNested
         var (from, length) = Own(body);
         return from <= start && end <= from + length;
     }
-
-    /// <summary>
-    /// <paramref name="root"/> and every part under it — none of what is written in another language inside it, which is held as
-    /// its characters and answers for itself once it is laid out.
-    /// </summary>
-    public static IEnumerable<ContentPart> OwnParts(ContentPart root) => root.SelfAndDescendants();
 }
 
 /// <summary>What a parser hands back: the tree, a block in the language it read (<see cref="BlockNode"/>).</summary>
