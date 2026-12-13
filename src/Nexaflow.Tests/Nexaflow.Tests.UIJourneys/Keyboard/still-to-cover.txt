@@ -11,6 +11,7 @@ shell:crash-log          internal: nothing on screen to press
 shell:feature-startup    internal: nothing on screen to press
 shell:safety-log         an Options switch and a file; the UX suite's Options journey reaches the switch
 shell:shell-session      internal: nothing on screen to press
+shell:shipped-beside-app    internal: nothing on screen to press
 shell:shell-ui-timers    internal: nothing on screen to press
 
 # viewer

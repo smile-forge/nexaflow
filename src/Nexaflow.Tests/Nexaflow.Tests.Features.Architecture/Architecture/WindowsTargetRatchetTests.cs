@@ -15,7 +15,7 @@ namespace Nexaflow.Tests.Features.Architecture;
 /// its line is deleted.
 /// </summary>
 [TestClass]
-[NoCoverage("whole-repo architecture guard; maps to no single product node")]
+[CoversNode("shipped-beside-app")]
 public class WindowsTargetRatchetTests
 {
     /// <summary>A target framework naming Windows — <c>net10.0-windows</c>, with or without an SDK version.</summary>
