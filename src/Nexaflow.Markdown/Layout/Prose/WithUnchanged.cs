@@ -35,8 +35,14 @@ public sealed class WithUnchanged : IAstStage
     /// <summary>The kind of the part the document's blocks are hung on under.</summary>
     public const string Kind = "markdown-unchanged";
 
-    /// <summary>Every block of the readings leaving, by the shape of what it says, with what its layout was kept in.</summary>
+    /// <summary>Every block of the readings leaving, by the shape of what it says, with what its layout was kept in — once listed (<see cref="Listed"/>).</summary>
     private readonly Dictionary<int, List<(ContentNode Block, LaidBlock Laid)>> _leaving = [];
+
+    /// <summary>
+    /// The blocks of the readings leaving not listed by their shape yet: listed only when a block that is none of them asks to be matched by what it
+    /// says (<see cref="Taken"/>), so a reading whose blocks are all found by themselves, or said to be written in, hashes none of what left.
+    /// </summary>
+    private readonly List<(ContentNode Block, LaidBlock Laid)> _unlisted = [];
 
     /// <summary>
     /// Every block of the readings leaving, by the block itself, with what its layout was kept in: a block handed back as the very block it was
@@ -88,16 +94,31 @@ public sealed class WithUnchanged : IAstStage
     /// <summary>The tree it was handed last and what it made of it — what the change it is told next was made from, and what it says its own was.</summary>
     private (ContentNode Read, ContentNode Made)? _last;
 
-    /// <summary>Takes <paramref name="kept"/>, taken by its block, out of the blocks handed over by shape, so it is given out once.</summary>
+    /// <summary>Takes <paramref name="kept"/>, taken by its block, out of the blocks handed over by shape, so it is given out once — where it was listed.</summary>
     private void Unlisted(LaidBlock kept)
     {
-        var alike = _leaving[kept.Shape];
+        if (!kept.HasShape || !_leaving.TryGetValue(kept.Shape, out var alike)) return;
+
         for (var at = 0; at < alike.Count; at++)
             if (ReferenceEquals(alike[at].Laid, kept))
             {
                 alike.RemoveAt(at);
                 return;
             }
+    }
+
+    /// <summary>Lists by shape every block handed over and not yet listed that is still to be had — none taken by itself since.</summary>
+    private void Listed()
+    {
+        foreach (var (block, laid) in _unlisted)
+        {
+            if (!_handed.TryGetValue(block, out var still) || !ReferenceEquals(still, laid)) continue;
+
+            if (!_leaving.TryGetValue(laid.Shape, out var alike)) _leaving[laid.Shape] = alike = [];
+            alike.Add((block, laid));
+        }
+
+        _unlisted.Clear();
     }
 
     /// <summary>
@@ -113,8 +134,7 @@ public sealed class WithUnchanged : IAstStage
             var block = tree.Children[at];
             if (block.IsDerived || block.Role == Roles.Trivia || laid.For(at) is not { } kept) continue;
 
-            if (!_leaving.TryGetValue(kept.Shape, out var alike)) _leaving[kept.Shape] = alike = [];
-            alike.Add((block, kept));
+            _unlisted.Add((block, kept));
             _handed.TryAdd(block, kept);
         }
     }
@@ -126,6 +146,7 @@ public sealed class WithUnchanged : IAstStage
     public void Forget()
     {
         _leaving.Clear();
+        _unlisted.Clear();
         _handed.Clear();
     }
 
@@ -163,6 +184,7 @@ public sealed class WithUnchanged : IAstStage
     /// <summary>What a reading leaving kept for a block written as this one is and reading as it does — each given out once.</summary>
     private LaidBlock? Taken(int written, ContentNode block)
     {
+        if (_unlisted.Count > 0) this.Listed();
         if (!_leaving.TryGetValue(written, out var alike)) return null;
 
         for (var at = 0; at < alike.Count; at++)

@@ -96,6 +96,13 @@ internal static class DocxFloating
         Anchored(tree, at, into, []);
     }
 
+    /// <summary>The same, of the tree <paramref name="mount"/> puts down — each part said as it stands now through the mount, a row laid from a reading before.</summary>
+    public static void Anchored(LayoutMount mount, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into)
+    {
+        if (!HoldsAnchors(mount.Tree)) return;
+        Anchored(mount.Tree, at, into, [mount]);
+    }
+
     /// <summary>
     /// The same, each part a piece names said as it stands now through every mount walked through on the way down (<paramref name="through"/>),
     /// innermost first, as a piece's part is (<see cref="LayoutPiece.Part"/>) — so a drawing in a block put down again lazily is anchored where its
@@ -132,7 +139,7 @@ internal static class DocxFloating
     /// Whether <paramref name="tree"/> anchors a drawing anywhere, through every tree it puts down — worked out once for a tree, which never changes,
     /// and kept with it for as long as it lives.
     /// </summary>
-    private static bool HoldsAnchors(LayoutTree tree)
+    internal static bool HoldsAnchors(LayoutTree tree)
     {
         if (Anchoring.TryGetValue(tree, out var known)) return ReferenceEquals(known, Anchors);
 

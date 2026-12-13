@@ -6,6 +6,7 @@ using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Layout.Docx;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 
@@ -72,6 +73,59 @@ public class DocxKeptLayingTests
                 Same(fresh, typed, $"letter {letter + 1} typed in {what}");
             }
         }
+    });
+
+    [TestMethod]
+    public void InALongTable_ALetterTypedInOneRow_LaysThatRow_AndEveryOtherRowIsTheRowItWasLaidAs() => UiThread.Run(() =>
+    {
+        var rows = string.Concat(Enumerable.Range(0, 60).Select(row => $"<w:tr><w:tc><w:p><w:r><w:t>Row {row}</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Beside {row}</w:t></w:r></w:p></w:tc></w:tr>"));
+        var document = DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true)
+                       + $"<w:document {Namespaces}><w:body><w:tbl><w:tblGrid><w:gridCol w:w=\"4000\"/><w:gridCol w:w=\"4000\"/></w:tblGrid>{rows}</w:tbl>"
+                       + "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\"/></w:sectPr>"
+                       + "</w:body></w:document>";
+
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var state = EditState.For(document);
+        var before = Rows(engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false));
+
+        for (var letter = 0; letter < 3; letter++)
+        {
+            state = state.MoveCaretTo(state.Document.IndexOf("Row 30") + "Row 30".Length).Write("x");
+            var typed = engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false);
+            var fresh = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(state.Document), AvaloniaStyles.Light, 1000, false);
+            Same(fresh, typed, $"letter {letter + 1} typed in the row");
+
+            var after = Rows(typed);
+            Assert.AreEqual(before.Count, after.Count, "as many rows as before");
+            for (var row = 0; row < after.Count; row++)
+                if (row == 30) Assert.AreNotSame(before[row], after[row], "the row written in is laid again");
+                else Assert.AreSame(before[row], after[row], $"row {row}, not written in, is the very row it was laid as");
+
+            before = after;
+        }
+
+        // The trees of a table's rows, in order, as the pages put them down.
+        static List<LayoutTree> Rows(Laid laid) =>
+            [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == DocxPieceKinds.Row && piece.IsMountRoot).Select(piece => piece.Tree!)];
+    });
+
+    [TestMethod]
+    public void ARowPutIn_OrTakenOut_IsLaidAsTheDocumentLaidFromNothing() => UiThread.Run(() =>
+    {
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var state = EditState.For(Sample);
+        engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false);
+
+        var row = "<w:tr><w:tc><w:p><w:r><w:t>Put in</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Beside it</w:t></w:r></w:p></w:tc></w:tr>";
+        var at = state.Document.IndexOf("<w:tr><w:tc><w:p><w:r><w:t>Cell three");
+
+        state = state.MoveCaretTo(at).Write(row);
+        Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(state.Document), AvaloniaStyles.Light, 1000, false),
+             engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false), "a row put in");
+
+        state = state.Select(at, at + row.Length).Write(string.Empty);
+        Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(state.Document), AvaloniaStyles.Light, 1000, false),
+             engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false), "the row taken out again");
     });
 
     private static void Same(Laid expected, Laid actual, string what)

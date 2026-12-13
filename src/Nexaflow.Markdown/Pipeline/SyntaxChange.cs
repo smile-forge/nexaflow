@@ -35,8 +35,9 @@ public sealed record SyntaxChange(ContentNode Before, IReadOnlyList<ChildChange>
     public static int Was(IReadOnlyList<ChildChange> changes, int now)
     {
         var grown = 0;
-        foreach (var change in changes)
+        for (var at = 0; at < changes.Count; at++)
         {
+            var change = changes[at];
             if (now < change.At) break;
             if (now < change.At + change.Inserted) return change.Within is null ? -1 : now - grown;
 
@@ -52,8 +53,9 @@ public sealed record SyntaxChange(ContentNode Before, IReadOnlyList<ChildChange>
     /// </summary>
     public static ChildChange? At(IReadOnlyList<ChildChange> changes, int now)
     {
-        foreach (var change in changes)
+        for (var at = 0; at < changes.Count; at++)
         {
+            var change = changes[at];
             if (now < change.At) break;
             if (now < change.At + change.Inserted) return change;
         }
@@ -86,10 +88,20 @@ public sealed record SyntaxChange(ContentNode Before, IReadOnlyList<ChildChange>
         if (made.Count != was.Count) return null;
 
         var followed = new ContentNode[now.Count];
+        var (next, grown) = (0, 0);
+
+        // The children and the changes walked together: each change passed once, as the children reach it.
         for (var at = 0; at < now.Count; at++)
         {
-            var stood = Was(changes, at);
-            var within = At(changes, at)?.Within;
+            while (next < changes.Count && at >= changes[next].At + changes[next].Inserted)
+            {
+                grown += changes[next].Inserted - changes[next].Removed;
+                next++;
+            }
+
+            var reached = next < changes.Count && at >= changes[next].At ? changes[next] : (ChildChange?)null;
+            var stood = reached is { Within: null } ? -1 : at - grown;
+            var within = reached?.Within;
 
             if (stood >= 0 && within is null && ReferenceEquals(now[at], was[stood]))
             {

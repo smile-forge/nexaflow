@@ -3,6 +3,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
@@ -42,16 +43,18 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
 
         var head = -1;
         var tail = -1;
-        for (var at = 0; at < root.Children.Count; at++)
+        // The body's head and tail found among the nodes: a part is made only for what is laid now, or put together on a page a reader reaches.
+        var nodes = root.Node.Children;
+        for (var at = 0; at < nodes.Count; at++)
         {
-            if (root.Children[at].Node is DocxBodyHead) head = at;
-            else if (root.Children[at].Node is DocxBodyTail) tail = at;
+            if (nodes[at] is DocxBodyHead) head = at;
+            else if (nodes[at] is DocxBodyTail) tail = at;
         }
 
         if (head < 0 || tail < head) return AsSource(Style.Says("Text.Docx.NoBody"));
 
-        var main = ((DocxBodyHead)root.Children[head].Node).Story;
-        var sections = Sections(root, head, tail, ((DocxBodyTail)root.Children[tail].Node).Section, main, laying);
+        var main = ((DocxBodyHead)nodes[head]).Story;
+        var sections = Sections(root, head, tail, ((DocxBodyTail)nodes[tail]).Section, main, laying);
 
         // Pages are poured with each header's page number standing for the count of pages it cannot know yet, and their headers and
         // footers set again once the counts are known.
@@ -76,7 +79,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
             if (page.Footer is { } footer && headers.Laid(page, false, sections, place) is { } below) page.Footer = (below.Tree, footer.At);
         }
 
-        var paper = Background(root.Children[head].Node as DocxBodyHead, facts, types);
+        var paper = Background(nodes[head] as DocxBodyHead, facts, types);
         return Composed(root, pages, paper, objects, types, seen) with { Reached = reached };
     }
 
@@ -101,13 +104,18 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     /// <summary>A page is drawn at its own size, whatever room it lands in.</summary>
     protected override double Within(double room) => double.PositiveInfinity;
 
-    /// <summary>The body's blocks, each laid at its section's column's width, gathered into the sections they end.</summary>
+    /// <summary>
+    /// The body's blocks, each laid at its section's column's width, gathered into the sections they end — read as nodes, and a block kept from the
+    /// laying before put down as it was laid: only the blocks laid now are found as parts of the reading.
+    /// </summary>
     private List<DocxFlowSection> Sections(ContentPart root, int head, int tail, DocxSection last, string main, DocxBlockLaying laying)
     {
+        var nodes = root.Node.Children;
+
         // Which section each block is in is said by the paragraph ending it, so the sections are found before anything is laid.
         var ends = new List<(int Upto, DocxSection Section)>();
         for (var at = head + 1; at < tail; at++)
-            if (root.Children[at].Node is DocxParagraph { Section: { } ending }) ends.Add((at, ending));
+            if (nodes[at] is DocxParagraph { Section: { } ending }) ends.Add((at, ending));
         ends.Add((tail - 1, last));
 
         var kept = LaidBlocks.Of(root);
@@ -121,12 +129,30 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
 
             for (var at = from; at <= upto; at++)
             {
-                var part = root.Children[at];
-                if (part.Derived || part.Role == Roles.Trivia || part.Node is not DocxElement) continue;
+                var node = nodes[at];
+                if (node.IsDerived || node.Role == Roles.Trivia || node is not DocxElement) continue;
 
-                if (Kept(kept?.For(at), part, width) is { } again) blocks.Add(again);
-                else if (laying.Lay(part, main, width) is { } laid)
+                // A table is laid as its rows, kept by the table — followed from how the table it stands for was laid, where only its rows changed.
+                if (node is DocxTable table)
                 {
+                    if (laying.TableKept(table, width, null) is { } same)
+                    {
+                        blocks.Add(new DocxFlowBlock(root, at, root, null, same.Height) { Table = same });
+                        continue;
+                    }
+
+                    var (was, within) = this.Changed(at);
+                    var rows = laying.TableLaid(root.ChildAt(at), table, main, width, null, was, within);
+                    blocks.Add(new DocxFlowBlock(root, at, root, null, rows.Height) { Table = rows });
+                    continue;
+                }
+
+                if (Kept(kept?.For(at), root, at, width) is { } again) blocks.Add(again);
+                else
+                {
+                    var part = root.ChildAt(at);
+                    if (laying.Lay(part, main, width) is not { } laid) continue;
+
                     blocks.Add(new DocxFlowBlock(part, laid.Tree, laid.Height));
                     if (kept?.For(at) is { } slot) slot.Last = new KeptLaying(part, laid.Tree, laid.Height, width, [], width, IsReadOnly);
                 }
@@ -140,15 +166,27 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     }
 
     /// <summary>
-    /// A block as it was laid last time, where it reads as it did and is laid at the same width — put down again from how it was first laid, its
-    /// own pieces naming what they stand for now and everything they hold found only when asked after. The block it is handed for reads exactly as
-    /// the one it was laid from (<see cref="WithUnchanged"/>), whether it is that very block or one read again as it was.
+    /// What the document's part at <paramref name="at"/> stood for in the reading laid before, and what changed within it — where this reading says it was
+    /// made from that one and only that changed in the part; nothing otherwise.
     /// </summary>
-    private DocxFlowBlock? Kept(LaidBlock? slot, ContentPart part, double width)
+    private (ContentNode? Was, IReadOnlyList<ChildChange>? Within) Changed(int at)
+    {
+        if (Reading.Change is not { } change || SyntaxChange.At(change.Children, at)?.Within is not { } within) return (null, null);
+
+        var stood = SyntaxChange.Was(change.Children, at);
+        return stood < 0 ? (null, null) : (change.Before.Children[stood], within);
+    }
+
+    /// <summary>
+    /// The block at <paramref name="at"/> in <paramref name="root"/> as it was laid last time, where it reads as it did and is laid at the same width:
+    /// put down as it was laid, each part its tree names found in the block as it now reads only when a page holding it is put together. The block reads
+    /// exactly as the one it was laid from (<see cref="WithUnchanged"/>), whether it is that very block or one read again as it was.
+    /// </summary>
+    private DocxFlowBlock? Kept(LaidBlock? slot, ContentPart root, int at, double width)
     {
         if (slot?.Last is not { } last || last.Room != width || last.IsReadOnly != IsReadOnly) return null;
 
-        return last.Placed(part) is { } placed ? new DocxFlowBlock(part, placed.Tree, last.Height) : null;
+        return new DocxFlowBlock(root, at, last.Part, last.Tree, last.Height);
     }
 
     /// <summary>The colour of the paper: white, or the document's background where its settings say to draw it.</summary>
@@ -220,7 +258,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
                 objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
 
             if (page.Header is { } header) build.Mount(new LayoutMount(header.Tree), header.At);
-            foreach (var (mount, at) in page.Body) build.Mount(mount, at);
+            foreach (var placed in page.Body) build.Mount(placed.Mount(), placed.At);
             if (page.Footer is { } footer) build.Mount(new LayoutMount(footer.Tree), footer.At);
 
             // The lines' numbers, in the document's line-number style, each ending where its section says.
@@ -316,7 +354,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
                 held.Add((Math.Min(from.Start, to.Start), Math.Max(from.End(), to.End())));
         }
 
-        if (page.Body.Count > 0) Add(page.Body[0].Mount, page.Body[^1].Mount);
+        if (page.Body.Count > 0) Add(page.Body[0].Mount(), page.Body[^1].Mount());
         if (page.Header is { } header) Add(new LayoutMount(header.Tree), new LayoutMount(header.Tree));
         if (page.Footer is { } footer) Add(new LayoutMount(footer.Tree), new LayoutMount(footer.Tree));
         foreach (var (tree, _, _) in page.Notes) Add(new LayoutMount(tree), new LayoutMount(tree));
@@ -388,13 +426,7 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
     {
         if (_stories.TryGetValue(name, out var known)) return known;
 
-        ContentPart? part = null;
-        foreach (var child in root.Children)
-            if (DocxParts.NameOf(child.Node) is { } named && string.Equals(named, name, StringComparison.OrdinalIgnoreCase))
-            {
-                part = child;
-                break;
-            }
+        var part = DocxParts.Named(root, name);
 
         var story = part?.Children.FirstOrDefault(child => child.Node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "hdr" or "ftr" });
         var dynamic = story is not null && story.Node.SelfAndDescendants().Any(node => node is DocxRun { Field.Field.Dynamic: true });

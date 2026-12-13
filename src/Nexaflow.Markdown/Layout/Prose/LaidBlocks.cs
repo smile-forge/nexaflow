@@ -31,13 +31,20 @@ internal sealed class LaidBlocks
     /// <summary>Says the block that is the document's part <paramref name="at"/> carries <paramref name="laid"/>.</summary>
     public void Add(int at, LaidBlock laid) => _blocks[at] = laid;
 
-    /// <summary>What a document's reading says about its blocks, or null where nothing kept anything.</summary>
-    public static LaidBlocks? Of(ContentPart root) =>
-        root.Children.Where(child => child.Kind == WithUnchanged.Kind)
-            .SelectMany(child => child.Children)
-            .Select(child => child.Node.Held)
-            .OfType<LaidBlocks>()
-            .FirstOrDefault();
+    /// <summary>What a document's reading says about its blocks, or null where nothing kept anything — found among the nodes, from the last, where it is hung.</summary>
+    public static LaidBlocks? Of(ContentPart root)
+    {
+        var children = root.Node.Children;
+        for (var at = children.Count - 1; at >= 0; at--)
+        {
+            if (children[at].Kind != WithUnchanged.Kind) continue;
+
+            foreach (var held in children[at].Children)
+                if (held.Held is LaidBlocks laid) return laid;
+        }
+
+        return null;
+    }
 }
 
 /// <summary>
@@ -70,6 +77,9 @@ internal sealed class LaidBlock
             return shape;
         }
     }
+
+    /// <summary>Whether what its block says has been hashed yet (<see cref="Shape"/>).</summary>
+    public bool HasShape => _shape is not null;
 
     /// <summary>The layout this block was last given, or null where it has not been laid — or was laid as it was written.</summary>
     public KeptLaying? Last { get; set; }

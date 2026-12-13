@@ -6,6 +6,27 @@ using Nexaflow.Markdown.Pipeline;
 namespace Nexaflow.Markdown.Layout.Docx;
 
 /// <summary>
+/// A table as laid: the widths of its grid's columns, the narrowest each can be set where it fits them to what they hold, where it stands across its
+/// room and how wide it is, its rows one under another and how tall it is altogether — laid for a reader who can or cannot write in it — and whether
+/// every row stands among the table's own children, held by nothing inside it.
+/// </summary>
+internal sealed record DocxTableLaid(double[] Columns, double[] Least, double X0, double TableWidth, IReadOnlyList<DocxRowLaid> Rows, double Height, bool ReadOnly, bool Direct);
+
+/// <summary>
+/// One row of a table as laid: where it stands among the table's own children (-1 for one held by something inside the table), the row as the reading
+/// it was laid from had it and the table holding it there, its cells, how tall it is, and the row drawn — each part it names found again in the row as
+/// it now reads only when it is put down (<see cref="MountIn"/>).
+/// </summary>
+internal sealed record DocxRowLaid(int At, ContentPart Part, ContentPart LaidIn, IReadOnlyList<DocxBlockLaying.LaidCell> Cells, double Height, LayoutTree Tree)
+{
+    /// <summary>The row drawn, put down in <paramref name="table"/> — the table as it now reads — its parts found again there when asked after.</summary>
+    public LayoutMount MountIn(ContentPart table) =>
+        ReferenceEquals(this.LaidIn, table) ? new LayoutMount(this.Tree)
+        : this.At >= 0 ? new LayoutMount(this.Tree, this.Part, table.ChildAt(this.At))
+        : new LayoutMount(this.Tree, this.LaidIn, table);
+}
+
+/// <summary>
 /// Lays one block of a document — a paragraph or a table — at a width, as a tree that holds what a page puts down: a paragraph's lines,
 /// each mounted where it stands in the paragraph; a table's rows, each mounted where it stands in the table, its cells' borders, shading and
 /// lines inside it. Where a page puts each line or row is the paging's (<see cref="DocxPaging"/>); this lays what goes where.
@@ -187,7 +208,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     /// A cell as laid before its row's height is known: where it stands, how tall what it holds is, and what it holds — kept by the cell
     /// (<see cref="Kept"/>) or laid for this table alone (<see cref="Laid"/>).
     /// </summary>
-    private sealed record LaidCell(ContentPart Part, DocxCell Node, double X, double Width, double Height, int Row, int Down, KeptLaying? Kept, LayoutTree? Laid)
+    internal sealed record LaidCell(ContentPart Part, DocxCell Node, double X, double Width, double Height, int Row, int Down, KeptLaying? Kept, LayoutTree? Laid)
     {
         /// <summary>What it holds, to put down in its row: the tree it was laid as, each part it names found in the cell as it now reads when asked after.</summary>
         public LayoutMount Content() => Kept is { } kept
@@ -236,8 +257,68 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
 
     private (LayoutTree, double) Table(ContentPart part, DocxTable node, string inPart, double room, DocxPlace? place)
     {
+        var laid = this.TableLaid(part, node, inPart, room, place);
+        return (Drawn(part, laid, room), laid.Height);
+    }
+
+    /// <summary>
+    /// <paramref name="part"/>, a table, laid <paramref name="room"/> wide as its rows: kept by the table where the document keeps its builder's work,
+    /// so the very table is found as it was laid; and where it stands for <paramref name="was"/> changed only within its rows as <paramref name="within"/>
+    /// says, followed from how that was laid (<see cref="Followed"/>) — each row written in laid again, every other as it was. Laid whole otherwise.
+    /// </summary>
+    public DocxTableLaid TableLaid(ContentPart part, DocxTable node, string inPart, double room, DocxPlace? place,
+                                   ContentNode? was = null, IReadOnlyList<ChildChange>? within = null)
+    {
+        var layings = memory?.Recalled<TableLayings>(typeof(TableLayings), node);
+        if (layings is not null && layings.Laid.TryGetValue((room, place), out var same) && same.ReadOnly == readOnly) return same;
+
+        var laid = (was is not null && within is not null ? this.Followed(part, node, was, within, inPart, room, place) : null)
+                   ?? this.Whole(part, node, inPart, room, place);
+
+        if (memory is not null)
+        {
+            if (layings is null) memory.Keep(typeof(TableLayings), node, layings = new TableLayings());
+            layings.Laid[(room, place)] = laid;
+        }
+
+        return laid;
+    }
+
+    /// <summary><paramref name="node"/> as it was laid last at <paramref name="room"/> and <paramref name="place"/> — the very table, kept by it — or null.</summary>
+    public DocxTableLaid? TableKept(DocxTable node, double room, DocxPlace? place) =>
+        memory?.Recalled<TableLayings>(typeof(TableLayings), node) is { } layings && layings.Laid.TryGetValue((room, place), out var same) && same.ReadOnly == readOnly
+            ? same
+            : null;
+
+    /// <summary>What a table was laid as, at each room and place it was laid at: kept by the table itself.</summary>
+    private sealed class TableLayings
+    {
+        public Dictionary<(double Room, DocxPlace? Place), DocxTableLaid> Laid { get; } = [];
+    }
+
+    /// <summary>The table laid as its rows, drawn as one tree: each row put down under the one before, for the reading <paramref name="part"/> is in.</summary>
+    private LayoutTree Drawn(ContentPart part, DocxTableLaid laid, double room)
+    {
+        var build = new LayoutBuilder(Medium);
+        build.Open(DocxPieceKinds.Table, part, stops: LayoutStops.None);
+
+        var y = 0.0;
+        foreach (var row in laid.Rows)
+        {
+            build.Mount(row.MountIn(part), new LayoutPoint(0, y));
+            y += row.Height;
+        }
+
+        build.Covers(new LayoutRect(0, 0, room, y));
+        build.Close();
+        return build.Seal();
+    }
+
+    /// <summary>The table laid from nothing: its columns fitted, every cell laid — or found as kept by the cell — and every row drawn or found as kept by the row.</summary>
+    private DocxTableLaid Whole(ContentPart part, DocxTable node, string inPart, double room, DocxPlace? place)
+    {
         var look = node.Look;
-        var columns = Columns(part, node, room, inPart);
+        var (columns, least) = Columns(part, node, room, inPart);
         var tableWidth = columns.Sum();
 
         var indent = look.Indent?.Within(room) is { } written ? DocxUnits.Dip(written) : 0;
@@ -251,10 +332,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         };
         if (rightToLeft) x0 = room - tableWidth - x0;
 
-        // Where each grid column begins, from the table's leading edge.
-        var begins = new double[columns.Length + 1];
-        for (var column = 0; column < columns.Length; column++) begins[column + 1] = begins[column] + columns[column];
-
+        var begins = Begins(columns);
         var rows = part.Children.SelectMany(Rows).ToList();
         var cells = new List<List<LaidCell>>(rows.Count);
 
@@ -264,12 +342,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
             foreach (var cell in rows[r].Children.SelectMany(Cells))
             {
                 if (cell.Node is not DocxCell cellNode || cellNode.Down == 0) continue;
-
-                var before = begins[Math.Min(cellNode.Column, columns.Length)];
-                var width = begins[Math.Min(cellNode.Column + cellNode.Span, columns.Length)] - begins[Math.Min(cellNode.Column, columns.Length)];
-                var x = x0 + (rightToLeft ? tableWidth - before - width : before);
-                var (start, end) = Margins(cellNode);
-                laid.Add(Cell(cell, cellNode, x, width, Math.Max(width - start - end, 4), r, inPart, place));
+                laid.Add(this.Placed(cell, cellNode, begins, x0, tableWidth, rightToLeft, r, inPart, place));
             }
 
             cells.Add(laid);
@@ -277,16 +350,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
 
         // How tall each row is: as tall as its tallest cell — merged cells shared over the rows they reach — and as its height says.
         var heights = new double[rows.Count];
-        for (var r = 0; r < rows.Count; r++)
-        {
-            var row = (DocxRow)rows[r].Node;
-            var tallest = 0.0;
-            foreach (var cell in cells[r])
-            if (cell.Down == 1) tallest = Math.Max(tallest, cell.Height + Vertical(cell.Node));
-            var asked = DocxUnits.Dip(row.Look.Height ?? 0);
-            heights[r] = row.Look.HeightRule == "exact" && asked > 0 ? asked : Math.Max(tallest, asked);
-            if (heights[r] <= 0) heights[r] = DocxUnits.Dip(types.Facts.Styles.RunDefaults.Size ?? DocxTypesetting.UsualSize) * 1.2;
-        }
+        for (var r = 0; r < rows.Count; r++) heights[r] = this.Tall((DocxRow)rows[r].Node, cells[r]);
 
         for (var r = 0; r < rows.Count; r++)
             foreach (var cell in cells[r].Where(cell => cell.Down > 1))
@@ -297,19 +361,170 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
                 if (needed > spanned) heights[reach - 1] += needed - spanned;
             }
 
-        var build = new LayoutBuilder(Medium);
-        build.Open(DocxPieceKinds.Table, part, stops: LayoutStops.None);
-
-        var y = 0.0;
+        var laidRows = new DocxRowLaid[rows.Count];
+        var direct = true;
         for (var r = 0; r < rows.Count; r++)
         {
-            build.Mount(RowAt(rows[r], cells, heights, r, columns, x0, tableWidth, place), new LayoutPoint(0, y));
-            y += heights[r];
+            var (tree, from) = this.RowAt(rows[r], cells, heights, r, columns, x0, tableWidth, place);
+            var at = ReferenceEquals(rows[r].Parent, part) ? rows[r].Order : -1;
+            direct &= at >= 0;
+            laidRows[r] = new DocxRowLaid(at, from, TableHolding(from), cells[r], heights[r], tree);
         }
 
-        build.Covers(new LayoutRect(0, 0, room, y));
-        build.Close();
-        return (build.Seal(), y);
+        return new DocxTableLaid(columns, least, x0, tableWidth, laidRows, heights.Sum(), readOnly, direct);
+    }
+
+    /// <summary>Where each grid column begins from the table's leading edge, and where the last ends.</summary>
+    private static double[] Begins(double[] columns)
+    {
+        var begins = new double[columns.Length + 1];
+        for (var column = 0; column < columns.Length; column++) begins[column + 1] = begins[column] + columns[column];
+        return begins;
+    }
+
+    /// <summary><paramref name="cell"/> laid where its grid columns stand, its content found as kept by the cell where it can be.</summary>
+    private LaidCell Placed(ContentPart cell, DocxCell node, double[] begins, double x0, double tableWidth, bool rightToLeft, int row, string inPart, DocxPlace? place)
+    {
+        var columns = begins.Length - 1;
+        var before = begins[Math.Min(node.Column, columns)];
+        var width = begins[Math.Min(node.Column + node.Span, columns)] - before;
+        var x = x0 + (rightToLeft ? tableWidth - before - width : before);
+        var (start, end) = Margins(node);
+        return this.Cell(cell, node, x, width, Math.Max(width - start - end, 4), row, inPart, place);
+    }
+
+    /// <summary>How tall a row is from its own cells: its tallest that reaches no row below, and what its height says.</summary>
+    private double Tall(DocxRow row, IReadOnlyList<LaidCell> cells)
+    {
+        var tallest = 0.0;
+        foreach (var cell in cells)
+            if (cell.Down == 1) tallest = Math.Max(tallest, cell.Height + Vertical(cell.Node));
+
+        var asked = DocxUnits.Dip(row.Look.Height ?? 0);
+        var tall = row.Look.HeightRule == "exact" && asked > 0 ? asked : Math.Max(tallest, asked);
+        return tall > 0 ? tall : DocxUnits.Dip(types.Facts.Styles.RunDefaults.Size ?? DocxTypesetting.UsualSize) * 1.2;
+    }
+
+    /// <summary>The part of the table holding <paramref name="row"/>, in the reading the row is in.</summary>
+    private static ContentPart TableHolding(ContentPart row)
+    {
+        var holder = row.Parent;
+        while (holder is not null && holder.Node is not DocxTable) holder = holder.Parent;
+        return holder ?? row;
+    }
+
+    /// <summary>
+    /// <paramref name="part"/>, a table standing for <paramref name="was"/> changed only within rows standing among its own children as
+    /// <paramref name="within"/> says, laid from how <paramref name="was"/> was laid at the same room: each such row laid again in the columns the
+    /// table was laid in, and every other row as it was laid — the rows after one that grew standing lower by as much. Null where it cannot be
+    /// followed: it was not laid at that room, what it says of itself changed, a row held by something inside it, put in or taken out, a cell of
+    /// a row written in standing elsewhere in the grid than it did or merged with a row above or below, a column it would now fit otherwise, or
+    /// a row's borders that the row below draws against changed.
+    /// </summary>
+    private DocxTableLaid? Followed(ContentPart part, DocxTable node, ContentNode was, IReadOnlyList<ChildChange> within, string inPart, double room, DocxPlace? place)
+    {
+        if (memory?.Recalled<TableLayings>(typeof(TableLayings), was) is not { } layings || !layings.Laid.TryGetValue((room, place), out var before)
+            || !before.Direct || before.ReadOnly != readOnly || was is not DocxTable stood || !Equals(stood.Look, node.Look) || !stood.Grid.SequenceEqual(node.Grid))
+            return null;
+
+        var fits = node.Look.Layout != "fixed";
+        var rightToLeft = node.Look.RightToLeft == true;
+        var begins = Begins(before.Columns);
+        var rows = before.Rows.ToArray();
+        var height = before.Height;
+
+        foreach (var change in within)
+        {
+            if (change.Within is null || RowStanding(rows, change.At) is not { } r) return null;
+            if (part.ChildAt(change.At) is not { Node: DocxRow rowNode } row) return null;
+
+            var cells = new List<LaidCell>(rows[r].Cells.Count);
+            foreach (var cell in row.Children)
+            {
+                if (cell.Node is DocxElement { Local: "sdt" or "customXml" }) return null;
+                if (cell.Node is not DocxCell held) continue;
+
+                // Where it stands in the grid, merged with none, as the cell that stood there did — and as wide as its column lets it be.
+                if (cells.Count >= rows[r].Cells.Count || rows[r].Cells[cells.Count] is not { } then || held.Down != 1 || then.Down != 1
+                    || held.Column != then.Node.Column || held.Span != then.Node.Span || !Equals(held.Look.Borders, then.Node.Look.Borders)) return null;
+
+                var laid = this.Placed(cell, held, begins, before.X0, before.TableWidth, rightToLeft, r, inPart, place);
+                if (fits && held.Span == 1 && !this.FitsAsBefore(cell, held, then, before.Least, inPart)) return null;
+
+                cells.Add(laid);
+            }
+
+            if (cells.Count != rows[r].Cells.Count) return null;
+
+            var tall = this.Tall(rowNode, cells);
+            rows[r] = rows[r] with { At = change.At, Part = row, LaidIn = part, Cells = cells, Height = tall };
+            rows[r] = rows[r] with { Tree = this.Row(row, cells, new RowHeights(rows), r, new RowCells(rows), before.X0, before.TableWidth) };
+            height += tall - before.Rows[r].Height;
+        }
+
+        return before with { Rows = rows, Height = height };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cell"/>, standing where <paramref name="was"/> stood, leaves its column fitted as the column was: its widest word no
+    /// wider than the narrowest the column can be, and, where the cell that stood there was what set that, no narrower either.
+    /// </summary>
+    private bool FitsAsBefore(ContentPart cell, DocxCell node, LaidCell was, double[] least, string inPart)
+    {
+        if (node.Column >= least.Length) return true;
+
+        var (start, end) = Margins(node);
+        var now = this.NarrowestKept(cell, node, inPart) + start + end;
+        if (now > least[node.Column] + 0.01) return false;
+
+        var (wasStart, wasEnd) = Margins(was.Node);
+        var then = (memory?.Recalled<CellLayings>(typeof(CellLayings), was.Node)?.Narrowest ?? double.PositiveInfinity) + wasStart + wasEnd;
+        return !(then >= least[node.Column] - 0.01 && now < then - 0.01);
+    }
+
+    /// <summary>Where the row standing at <paramref name="at"/> among its table's children comes among <paramref name="rows"/>, or null where none stands there.</summary>
+    private static int? RowStanding(DocxRowLaid[] rows, int at)
+    {
+        var (low, high) = (0, rows.Length - 1);
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (rows[middle].At == at) return middle;
+            if (rows[middle].At < at) low = middle + 1;
+            else high = middle - 1;
+        }
+
+        return null;
+    }
+
+    /// <summary>The cells of each of a table's rows as laid, read from the rows: what a row's borders are drawn against.</summary>
+    private sealed class RowCells(IReadOnlyList<DocxRowLaid> rows) : IReadOnlyList<IReadOnlyList<LaidCell>>
+    {
+        public IReadOnlyList<LaidCell> this[int index] => rows[index].Cells;
+
+        public int Count => rows.Count;
+
+        public IEnumerator<IReadOnlyList<LaidCell>> GetEnumerator()
+        {
+            foreach (var row in rows) yield return row.Cells;
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => this.GetEnumerator();
+    }
+
+    /// <summary>How tall each of a table's rows is as laid, read from the rows.</summary>
+    private sealed class RowHeights(IReadOnlyList<DocxRowLaid> rows) : IReadOnlyList<double>
+    {
+        public double this[int index] => rows[index].Height;
+
+        public int Count => rows.Count;
+
+        public IEnumerator<double> GetEnumerator()
+        {
+            foreach (var row in rows) yield return row.Height;
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => this.GetEnumerator();
     }
 
     /// <summary>
@@ -334,13 +549,12 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
 
     /// <summary>
     /// Row <paramref name="r"/>, to put down in its table: the tree it was laid as where it stands as it stood — the same row, its cells holding what
-    /// they held, set the same way among the same neighbours (<see cref="RowShape"/>) — each part it names found in the row as it now reads only when
-    /// asked after; else laid again, and kept by the row.
+    /// they held, set the same way among the same neighbours (<see cref="RowShape"/>) — with the row it was laid from; else laid again, and kept by the row.
     /// </summary>
-    private LayoutMount RowAt(ContentPart row, List<List<LaidCell>> all, double[] heights, int r, double[] columns, double x0, double tableWidth, DocxPlace? place)
+    private (LayoutTree Tree, ContentPart From) RowAt(ContentPart row, List<List<LaidCell>> all, double[] heights, int r, double[] columns, double x0, double tableWidth, DocxPlace? place)
     {
         var cells = all[r];
-        if (memory is null) return new LayoutMount(Row(row, cells, heights, r, all, x0, tableWidth));
+        if (memory is null) return (Row(row, cells, heights, r, all, x0, tableWidth), row);
 
         var reach = 1;
         foreach (var cell in cells) reach = Math.Max(reach, cell.Down);
@@ -356,13 +570,12 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         var shape = new RowShape(columns, x0, tableWidth, heights[r..Math.Min(heights.Length, r + reach)], r == 0, Math.Min(heights.Length - r, reach + 1),
                                  above, holds, place, readOnly, types.Facts);
 
-        if (memory.Recalled<RowLaying>(typeof(RowLaying), row.Node) is { } kept && kept.Shape.Same(shape))
-            return ReferenceEquals(kept.Part, row) ? new LayoutMount(kept.Tree) : new LayoutMount(kept.Tree, kept.Part, row);
+        if (memory.Recalled<RowLaying>(typeof(RowLaying), row.Node) is { } kept && kept.Shape.Same(shape)) return (kept.Tree, kept.Part);
 
         var tree = Row(row, cells, heights, r, all, x0, tableWidth);
         memory.Keep(typeof(RowLaying), row.Node, new RowLaying(row, tree, shape));
 
-        return new LayoutMount(tree);
+        return (tree, row);
     }
 
     /// <summary>The rows of a table, through whatever holds them.</summary>
@@ -382,7 +595,8 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     };
 
     /// <summary>The widths of the table's grid's columns, in device-independent pixels: as its grid says, brought within the room where it is wider and not fixed.</summary>
-    private double[] Columns(ContentPart part, DocxTable node, double room, string inPart)
+    /// <summary>The widths of the table's grid's columns, and the narrowest each can be where the table fits them to what they hold — none, fixed.</summary>
+    private (double[] Columns, double[] Least) Columns(ContentPart part, DocxTable node, double room, string inPart)
     {
         var grid = node.Grid.Select(DocxUnits.Dip).ToArray();
         var count = Math.Max(grid.Length, Widest(part.Node));
@@ -419,7 +633,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         if (node.Look.Width is { Kind: "pct" } percent && percent.Within(room) is { } wanted && Math.Abs(wanted - total) > 1 && total > 0)
             grid = [.. grid.Select(column => column * wanted / total)];
 
-        return grid;
+        return (grid, least);
     }
 
     /// <summary>
@@ -568,7 +782,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         return (build.Seal(), y);
     }
 
-    private LayoutTree Row(ContentPart row, List<LaidCell> cells, double[] heights, int r, List<List<LaidCell>> all, double x0, double tableWidth)
+    private LayoutTree Row(ContentPart row, IReadOnlyList<LaidCell> cells, IReadOnlyList<double> heights, int r, IReadOnlyList<IReadOnlyList<LaidCell>> all, double x0, double tableWidth)
     {
         var height = heights[r];
         var build = new LayoutBuilder(Medium);
@@ -577,8 +791,9 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
 
         foreach (var cell in cells)
         {
-            var reach = Math.Min(heights.Length, r + cell.Down);
-            var tall = heights[r..reach].Sum();
+            var reach = Math.Min(heights.Count, r + cell.Down);
+            var tall = 0.0;
+            for (var spanned = r; spanned < reach; spanned++) tall += heights[spanned];
             // The cell's start margin stands on its leading edge: on its right in a table set right to left.
             var (start, end) = Margins(cell.Node);
             var inset = cell.Node.Table.RightToLeft == true ? end : start;
@@ -599,7 +814,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
             if (DocxColours.Shaded(cell.Node.Look.Shade ?? cell.Node.Table.Shade, types.Facts.Theme, 0xFF000000) is { } fill)
                 build.Draw(new WashMark(box, types.Ink(fill)));
 
-            Edges(build, cell, all, r, heights.Length, x0, tableWidth, box);
+            Edges(build, cell, all, r, heights.Count, x0, tableWidth, box);
 
             build.Mount(cell.Content(), new LayoutPoint(inset, top + down));
             build.Covers(box);
@@ -614,7 +829,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     /// A cell's borders: its own where it writes them, else its table's — the outer border on the table's edges, the inside one between cells —
     /// each drawn on the cell's edge; where two cells share an edge, the one starting the other's side draws it.
     /// </summary>
-    private void Edges(LayoutBuilder build, LaidCell cell, List<List<LaidCell>> all, int r, int rows, double x0, double tableWidth, LayoutRect box)
+    private void Edges(LayoutBuilder build, LaidCell cell, IReadOnlyList<IReadOnlyList<LaidCell>> all, int r, int rows, double x0, double tableWidth, LayoutRect box)
     {
         var table = cell.Node.Table;
         var own = cell.Node.Look.Borders;
@@ -645,7 +860,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         Border(build, cell.Node.Look.DiagonalUp, new LayoutPoint(0, box.Height), new LayoutPoint(box.Width, 0));
     }
 
-    private static LaidCell? Neighbour(List<List<LaidCell>> all, int row, double x, double width)
+    private static LaidCell? Neighbour(IReadOnlyList<IReadOnlyList<LaidCell>> all, int row, double x, double width)
     {
         for (var r = row; r >= 0; r--)
             foreach (var cell in all[r])
@@ -655,7 +870,7 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     }
 
     /// <summary>The cell before <paramref name="cell"/> in its row: the nearest on its leading side — its left, or its right set right to left.</summary>
-    private static LaidCell? Before(List<LaidCell> row, LaidCell cell, bool rightToLeft) => rightToLeft
+    private static LaidCell? Before(IReadOnlyList<LaidCell> row, LaidCell cell, bool rightToLeft) => rightToLeft
         ? row.LastOrDefault(other => other.X >= cell.X + cell.Width - 0.5)
         : row.LastOrDefault(other => other.X + other.Width <= cell.X + 0.5);
 

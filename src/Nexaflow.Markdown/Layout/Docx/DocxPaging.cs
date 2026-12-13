@@ -3,8 +3,127 @@ using Nexaflow.Markdown.Docx;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
-/// <summary>A block of a section laid at its column's width: the paragraph or table it is, and its tree (<see cref="DocxBlockLaying"/>).</summary>
-internal sealed record DocxFlowBlock(ContentPart Part, LayoutTree Tree, double Height);
+/// <summary>
+/// A block of a section laid at its column's width: the paragraph or table it is, and its tree (<see cref="DocxBlockLaying"/>) — or, for a table,
+/// its rows as laid (<see cref="Table"/>), which the paging puts down one by one and nothing draws as one tree.
+///
+/// <para>
+/// <strong>A block kept is put down as it was laid.</strong> Its tree names the parts of the reading it was laid from (<see cref="LaidFrom"/>);
+/// where the block stands in the reading now is made only when something asks (<see cref="Part"/>) — a page a reader reaches, put together — so
+/// a keystroke makes nothing for the blocks of a long body it did not reach.
+/// </para>
+/// </summary>
+internal sealed class DocxFlowBlock
+{
+    private readonly ContentPart? _holder;
+    private readonly int _at;
+    private ContentPart? _part;
+
+    /// <summary>A block laid now from <paramref name="part"/>.</summary>
+    public DocxFlowBlock(ContentPart part, LayoutTree? tree, double height)
+    {
+        _part = part;
+        this.Node = part.Node;
+        this.LaidFrom = part;
+        this.Tree = tree;
+        this.Height = height;
+    }
+
+    /// <summary>
+    /// The block standing at <paramref name="at"/> in <paramref name="holder"/> as it now reads, laid as <paramref name="tree"/> from
+    /// <paramref name="laidFrom"/> — the same block, as a reading before read it.
+    /// </summary>
+    public DocxFlowBlock(ContentPart holder, int at, ContentPart laidFrom, LayoutTree? tree, double height)
+    {
+        _holder = holder;
+        _at = at;
+        this.Node = holder.Node.Children[at];
+        this.LaidFrom = laidFrom;
+        this.Tree = tree;
+        this.Height = height;
+    }
+
+    /// <summary>What the block is.</summary>
+    public ContentNode Node { get; }
+
+    /// <summary>The block as it now reads — made the first time it is asked for.</summary>
+    public ContentPart Part => _part ??= _holder!.ChildAt(_at);
+
+    /// <summary>The block as the reading its tree was laid from had it.</summary>
+    public ContentPart LaidFrom { get; }
+
+    /// <summary>Its tree as laid — none for a table, laid as its rows.</summary>
+    public LayoutTree? Tree { get; }
+
+    public double Height { get; }
+
+    /// <summary>The table it is, laid as its rows — null for any other block.</summary>
+    public DocxTableLaid? Table { get; init; }
+
+    /// <summary><paramref name="mount"/>, one of the trees its tree puts down, put down for the block as it now reads.</summary>
+    public LayoutMount Restated(LayoutMount mount) => ReferenceEquals(this.LaidFrom, this.Part) ? mount : new LayoutMount(mount, this.LaidFrom, this.Part);
+
+    /// <summary>Its whole tree, mounted for the block as it now reads.</summary>
+    public LayoutMount Mounted() => ReferenceEquals(this.LaidFrom, this.Part) ? new LayoutMount(this.Tree!) : new LayoutMount(this.Tree!, this.LaidFrom, this.Part);
+}
+
+/// <summary>
+/// Something put down in a page's body, and where: a tree mounted as it is; a line of a block, a table's row, or a whole block, as laid — each mounted
+/// for the reading the page is put together from only when it is asked for (<see cref="Mount"/>), so a page no reader reaches makes nothing for what
+/// it holds.
+/// </summary>
+internal readonly record struct DocxPlaced
+{
+    private readonly LayoutMount? _mount;
+    private readonly DocxRowLaid? _row;
+    private readonly DocxFlowBlock? _block;
+
+    /// <summary><paramref name="mount"/>, standing for what it names as it is, put down at <paramref name="at"/>.</summary>
+    public DocxPlaced(LayoutMount mount, LayoutPoint at)
+    {
+        _mount = mount;
+        this.At = at;
+    }
+
+    /// <summary><paramref name="line"/>, a tree <paramref name="block"/>'s tree puts down, put down at <paramref name="at"/>.</summary>
+    public DocxPlaced(LayoutMount line, DocxFlowBlock block, LayoutPoint at)
+    {
+        _mount = line;
+        _block = block;
+        this.At = at;
+    }
+
+    /// <summary><paramref name="row"/> of <paramref name="table"/> put down at <paramref name="at"/>.</summary>
+    public DocxPlaced(DocxRowLaid row, DocxFlowBlock table, LayoutPoint at)
+    {
+        _row = row;
+        _block = table;
+        this.At = at;
+    }
+
+    /// <summary><paramref name="block"/>'s whole tree put down at <paramref name="at"/>.</summary>
+    public DocxPlaced(DocxFlowBlock block, LayoutPoint at)
+    {
+        _block = block;
+        this.At = at;
+    }
+
+    /// <summary>Where it is put down on the page.</summary>
+    public LayoutPoint At { get; init; }
+
+    /// <summary>How tall it is.</summary>
+    public double Height => _row?.Height ?? this.Tree.Piece(0).Box.Height;
+
+    /// <summary>The tree put down, as it was laid — its parts those of the reading it was laid from.</summary>
+    public LayoutTree Tree => _row?.Tree ?? _mount?.Tree ?? _block!.Tree!;
+
+    /// <summary>The tree mounted for the reading the page is put together from, finding each part it names as that reading has it.</summary>
+    public LayoutMount Mount() =>
+        _row is not null ? _row.MountIn(_block!.Part)
+        : _mount is null ? _block!.Mounted()
+        : _block is null ? _mount
+        : _block.Restated(_mount);
+    }
 
 /// <summary>A section of a document and the blocks it holds.</summary>
 internal sealed record DocxFlowSection(DocxSection Section, IReadOnlyList<DocxFlowBlock> Blocks);
@@ -28,8 +147,8 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
 
     public double Height => DocxUnits.Dip(Section.Height);
 
-    /// <summary>What its body holds: each tree, and where it is put down on the page.</summary>
-    public List<(LayoutMount Mount, LayoutPoint At)> Body { get; } = [];
+    /// <summary>What its body holds: each tree or table's row, and where it is put down on the page.</summary>
+    public List<DocxPlaced> Body { get; } = [];
 
     /// <summary>The footnotes its body's text refers to, under their separator, each laid at its column's width, one under another from <see cref="Bottom"/>.</summary>
     public List<(LayoutTree Tree, double Height, double X)> Notes { get; } = [];
@@ -232,7 +351,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
             var block = section.Blocks[at];
             var below = at + 1 < section.Blocks.Count ? section.Blocks[at + 1] : null;
 
-            switch (block.Part.Node)
+            switch (block.Node)
             {
                 case DocxParagraph paragraph:
                     Paragraph(block, paragraph, above, below);
@@ -275,9 +394,9 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     private void Paragraph(DocxFlowBlock block, DocxParagraph paragraph, DocxParagraph? above, DocxFlowBlock? below)
     {
         var look = paragraph.Look;
-        var lines = DocxBlockLaying.Lines(block.Tree);
+        var lines = DocxBlockLaying.Lines(block.Tree!);
         var before = Before(paragraph, above, first: false);
-        var after = After(paragraph, below?.Part.Node as DocxParagraph);
+        var after = After(paragraph, below?.Node as DocxParagraph);
 
         if (look.PageBreakBefore == true && !AtTop) Next();
         if (_natural && AtTop) before = 0;
@@ -326,9 +445,10 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 top = _y;
             }
 
-            _page!.Body.Add((line, new LayoutPoint(ColumnX, _y)));
+            var placed = new DocxPlaced(line, block, new LayoutPoint(ColumnX, _y));
+            _page!.Body.Add(placed);
             Numbered(look, line.Tree);
-            Anchors(line.Tree, top);
+            Anchors(placed, top);
             Noted(line.Tree);
             _y += height;
             _natural = false;
@@ -372,14 +492,13 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                             new LayoutPoint(ColumnX - DocxUnits.Dip(numbering.Distance), _y + DocxBlockLaying.Baseline(line))));
     }
 
-    /// <summary>
-    /// Notes each drawing anchored in <paramref name="tree"/>, just put down at the column's start and the filling's height, for its page to
-    /// place — <paramref name="paragraphTop"/> being where the paragraph holding it starts on the page.
-    /// </summary>
-    private void Anchors(LayoutTree tree, double paragraphTop)
+    /// <summary>The drawings anchored in <paramref name="placed"/>, each where its anchor lands on the page — found through its mount, only where it anchors any.</summary>
+    private void Anchors(DocxPlaced placed, double paragraphTop)
     {
+        if (!DocxFloating.HoldsAnchors(placed.Tree)) return;
+
         _anchored.Clear();
-        DocxFloating.Anchored(tree, new LayoutPoint(ColumnX, _y), _anchored);
+        DocxFloating.Anchored(placed.Mount(), new LayoutPoint(ColumnX, _y), _anchored);
 
         foreach (var (part, drawing, line, x) in _anchored)
             _page!.Anchors.Add(new DocxAnchorAt(part, drawing, line.Y, paragraphTop, x, ColumnX, ColumnWidth, story));
@@ -427,14 +546,14 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     }
 
     /// <summary>
-    /// The ids of the footnotes <paramref name="tree"/> refers to, through every tree it puts down, in order — gathered into one list for every
-    /// line, read before the next is asked for.
+    /// The ids of the footnotes <paramref name="tree"/> refers to, through every tree it puts down, in order — found once for a tree, which never changes,
+    /// and kept with it for as long as it lives, so a row or a line kept from one laying to the next is not walked again for them.
     /// </summary>
-    private List<string> Footnotes(LayoutTree tree)
+    private static string[] Footnotes(LayoutTree tree) => FootnotesHeld.GetValue(tree, static held =>
     {
-        _footnotes.Clear();
-        Footnoted(tree, _footnotes);
-        return _footnotes;
+        var into = new List<string>();
+        Footnoted(held, into);
+        return into.Count == 0 ? [] : [.. into];
 
         static void Footnoted(LayoutTree tree, List<string> into)
         {
@@ -449,32 +568,32 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 if (tree.PartOf(piece)?.TreePart()?.Node is DocxNoteMark { Endnote: false, InNote: false } mark) into.Add(mark.Id);
             }
         }
-    }
+    });
 
-    private readonly List<string> _footnotes = [];
+    /// <summary>The footnotes each tree refers to, kept by the tree.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LayoutTree, string[]> FootnotesHeld = new();
 
     /// <summary>Takes back the last <paramref name="count"/> lines put down on the page.</summary>
     private void Unplace(int count)
     {
         for (var taken = 0; taken < count && _page!.Body.Count > 0; taken++)
         {
-            var (mount, _) = _page.Body[^1];
+            var placed = _page.Body[^1];
             _page.Body.RemoveAt(_page.Body.Count - 1);
-            _y -= mount.Tree.Piece(0).Box.Height;
+            _y -= placed.Height;
         }
     }
 
     /// <summary>How tall the first thing of <paramref name="block"/> is — its first line, or its first row — with the space above it.</summary>
     private static double FirstOf(DocxFlowBlock block)
     {
-        if (block.Part.Node is DocxParagraph paragraph)
+        if (block.Node is DocxParagraph paragraph)
         {
-            var lines = DocxBlockLaying.Lines(block.Tree);
+            var lines = DocxBlockLaying.Lines(block.Tree!);
             return Before(paragraph, null, first: false) + (lines.Count > 0 ? lines[0].Height : 0);
         }
 
-        for (var at = 0; at < block.Tree.Count; at++)
-            if (block.Tree.MountOf(at) is { } row) return row.Tree.Piece(0).Box.Height;
+        if (block.Table is { } table) return table.Rows.Count > 0 ? table.Rows[0].Height : 0;
 
         return block.Height;
     }
@@ -483,21 +602,11 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     {
         Close();
 
-        var rows = new List<(LayoutMount Row, double Height, bool Header, bool CantSplit)>();
-        var index = 0;
-        for (var at = 0; at < block.Tree.Count; at++)
-        {
-            if (block.Tree.MountOf(at) is not { } row) continue;
-
-            var node = row.Tree.PartOf(0)?.TreePart()?.Node as DocxRow;
-            rows.Add((row, row.Tree.Piece(0).Box.Height, index < table.HeaderRows, node?.Look.CantSplit == true));
-            index++;
-        }
-
+        var rows = block.Table!.Rows;
         for (var at = 0; at < rows.Count; at++)
         {
-            var (row, height, _, _) = rows[at];
-            if (height + Noting(row.Tree) > Room && !AtTop)
+            var row = rows[at];
+            if (row.Height + Noting(row.Tree) > Room && !AtTop)
             {
                 Next();
 
@@ -505,16 +614,16 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 if (at >= table.HeaderRows)
                     for (var header = 0; header < table.HeaderRows && header < rows.Count; header++)
                     {
-                        var copy = new LayoutMount(Unparted(rows[header].Row.Tree));
-                        _page!.Body.Add((copy, new LayoutPoint(ColumnX, _y)));
+                        _page!.Body.Add(new DocxPlaced(new LayoutMount(Heading(rows[header].Tree)), new LayoutPoint(ColumnX, _y)));
                         _y += rows[header].Height;
                     }
             }
 
-            _page!.Body.Add((row, new LayoutPoint(ColumnX, _y)));
-            Anchors(row.Tree, _y);
+            var placed = new DocxPlaced(row, block, new LayoutPoint(ColumnX, _y));
+            _page!.Body.Add(placed);
+            Anchors(placed, _y);
             Noted(row.Tree);
-            _y += height;
+            _y += row.Height;
             _natural = false;
         }
     }
@@ -528,13 +637,22 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         return tree.Parted(new ISourcePart?[tree.Count], mounts);
     }
 
+    /// <summary>
+    /// A heading row's copy, standing for nothing written (<see cref="Unparted"/>) — made once for the row's tree, which never changes, and kept with it,
+    /// so every page a long table runs onto, laid again for every key, puts down the one copy.
+    /// </summary>
+    private static LayoutTree Heading(LayoutTree row) => Headings.GetValue(row, Unparted);
+
+    /// <summary>Each heading row's copy, kept by the row's tree.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LayoutTree, LayoutTree> Headings = new();
+
     /// <summary>A block put down whole where it falls — what holds several blocks of its own.</summary>
     private void Whole(DocxFlowBlock block)
     {
         Close();
         if (block.Height > Room && !AtTop) Next();
 
-        _page!.Body.Add((new LayoutMount(block.Tree), new LayoutPoint(ColumnX, _y)));
+        _page!.Body.Add(new DocxPlaced(block, new LayoutPoint(ColumnX, _y)));
         _y += block.Height;
         _natural = false;
     }
@@ -629,12 +747,12 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     {
         if (page.Section.VerticalAlign is not ("center" or "bottom") || page.Body.Count == 0) return;
 
-        var reached = page.Body.Max(placed => placed.At.Y + placed.Mount.Tree.Piece(0).Box.Height);
+        var reached = page.Body.Max(placed => placed.At.Y + placed.Height);
         var free = page.Bottom - reached;
         if (free <= 0) return;
 
         var by = page.Section.VerticalAlign == "center" ? free / 2 : free;
         for (var at = 0; at < page.Body.Count; at++)
-            page.Body[at] = (page.Body[at].Mount, new LayoutPoint(page.Body[at].At.X, page.Body[at].At.Y + by));
+            page.Body[at] = page.Body[at] with { At = new LayoutPoint(page.Body[at].At.X, page.Body[at].At.Y + by) };
     }
 }

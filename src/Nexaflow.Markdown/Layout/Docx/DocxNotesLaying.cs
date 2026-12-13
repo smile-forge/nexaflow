@@ -110,7 +110,14 @@ internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlo
     private void Laid(ContentPart note, string part, double width, List<DocxFlowBlock> blocks)
     {
         foreach (var paragraph in note.Children)
-            if (laying.Lay(paragraph, part, width) is { } laid)
-                blocks.Add(new DocxFlowBlock(paragraph, laid.Tree, laid.Height));
+        {
+            // A table is laid as its rows, which the paging puts down one by one.
+            if (paragraph.Node is DocxTable table)
+            {
+                var rows = laying.TableLaid(paragraph, table, part, width, null);
+                blocks.Add(new DocxFlowBlock(paragraph, null, rows.Height) { Table = rows });
+            }
+            else if (laying.Lay(paragraph, part, width) is { } laid) blocks.Add(new DocxFlowBlock(paragraph, laid.Tree, laid.Height));
+        }
     }
 }
