@@ -9,6 +9,18 @@
     <Platform Condition="'$(Platform)' == ''">x64</Platform>
   </PropertyGroup>
 
+  <!-- The runtime the app is built for: the building machine's (win-x64, linux-x64, osx-x64), or another named for a cross-build
+       with -p:NexaflowRuntime=<rid>. NexaflowOs is its operating system as SupportedOSPlatform names one. The app builds for it, and
+       so does every project shipped beside it (src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets). -->
+  <PropertyGroup>
+    <NexaflowRuntime Condition="'$(NexaflowRuntime)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">win-x64</NexaflowRuntime>
+    <NexaflowRuntime Condition="'$(NexaflowRuntime)' == '' And $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</NexaflowRuntime>
+    <NexaflowRuntime Condition="'$(NexaflowRuntime)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">osx-x64</NexaflowRuntime>
+    <NexaflowOs Condition="$(NexaflowRuntime.StartsWith('win-'))">windows</NexaflowOs>
+    <NexaflowOs Condition="$(NexaflowRuntime.StartsWith('linux-'))">linux</NexaflowOs>
+    <NexaflowOs Condition="$(NexaflowRuntime.StartsWith('osx-'))">macos</NexaflowOs>
+  </PropertyGroup>
+
   <!-- MVVMTK0045: the MVVM Toolkit warns that a field-based [ObservableProperty] generates code that isn't
        AOT-compatible "in WinRT scenarios (UWP XAML / WinUI 3)" and suggests a partial property instead. Nexaflow
        is an unpackaged desktop app that never produces WinRT components or AOT-compiles via CsWinRT, so the concern
@@ -25,6 +37,13 @@
        XAML compiler, from Nexaflow.Visuals.Avalonia.Common, and the app it ships in carries the same. -->
   <PropertyGroup>
     <AvaloniaVersion>12.2.1</AvaloniaVersion>
+  </PropertyGroup>
+
+  <!-- The one SkiaSharp the app ships, newer than the one Avalonia names, which Avalonia draws with as well: the app references it,
+       and so does every project that draws with SkiaSharp itself, so one native Skia ships and no feature needs a newer one than
+       the app carries (Nexaflow.Plugins.Deploy.targets refuses that). -->
+  <PropertyGroup>
+    <SkiaSharpVersion>4.159.0</SkiaSharpVersion>
   </PropertyGroup>
 
 </Project>

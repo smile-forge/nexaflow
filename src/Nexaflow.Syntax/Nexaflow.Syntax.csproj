@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+
   </PropertyGroup>
 
   <!-- The .NET bindings come from our fork by ProjectReference (the standard external/ rule), NOT from the

@@ -6,6 +6,7 @@
        IO.Terminal beside IO.Common - the one other assembly the architecture rule lets a backend reach. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>

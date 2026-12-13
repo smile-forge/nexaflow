@@ -3,13 +3,13 @@
   <!--
     The app's side of the AI host: starts Nexaflow.AiHost on demand, binds it to a kill-on-close job of its own, speaks the
     contracts over a pipe only this user can open, and restarts it when it dies or stops answering. One per app;
-    the client provider takes it by injection. Windows-only for the pipe's access control.
+    the client provider takes it by injection.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>false</UseWPF>
+
 
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>

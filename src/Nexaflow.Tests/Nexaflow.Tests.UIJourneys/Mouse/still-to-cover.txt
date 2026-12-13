@@ -14,6 +14,7 @@ shell:crash-log          internal: nothing on screen to click
 shell:keyboard-bars      the arrows along the ribbon and the tabs: the keyboard suite's; a mouse clicks what it wants
 shell:keyboard-regions   F6 between the window's parts: the keyboard suite's; a mouse goes straight to a part
 shell:feature-startup    internal: nothing on screen to click
+shell:shipped-beside-app    internal: nothing on screen to click
 shell:safety-log         an Options switch and a file; the UX suite's Options journey reaches the switch
 shell:shell-session      internal: nothing on screen to click
 shell:shell-ui-timers    internal: nothing on screen to click

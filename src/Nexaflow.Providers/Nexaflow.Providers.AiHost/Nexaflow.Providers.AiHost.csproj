@@ -6,7 +6,7 @@
     the host's requests. The models it offers are the AI host's catalog's (Nexaflow.AiHost.Catalog), seen as Nexaflow's kinds.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
