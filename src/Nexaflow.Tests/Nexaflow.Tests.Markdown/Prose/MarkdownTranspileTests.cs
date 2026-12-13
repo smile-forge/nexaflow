@@ -201,7 +201,7 @@ public class MarkdownTranspileTests
     // ── What the fixtures mean ──────────────────────────────────────────────
 
     private static ContentPart Read(string source) =>
-        ContentPart.Of(new MarkdownBlocks().Read(MarkdownParser.Read(source), source));
+        ContentPart.Of(MarkdownParser.Parsing()(source).Tree);
 
     /// <summary>
     /// The smallest piece of the document holding where <paramref name="said"/> is written — found by where it stands

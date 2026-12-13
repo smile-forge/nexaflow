@@ -48,6 +48,25 @@ public sealed record SyntaxChange(ContentNode Before, IReadOnlyList<ChildChange>
     }
 
     /// <summary>
+    /// Where the child that stood at <paramref name="was"/> among a node's children before <paramref name="changes"/> — the node's changes —
+    /// stands now, or -1 where a run the changes made again took its place.
+    /// </summary>
+    public static int Standing(IReadOnlyList<ChildChange> changes, int was)
+    {
+        var grown = 0;
+        for (var at = 0; at < changes.Count; at++)
+        {
+            var start = changes[at].At - grown;
+            if (was < start) break;
+            if (was < start + changes[at].Removed) return -1;
+
+            grown += changes[at].Inserted - changes[at].Removed;
+        }
+
+        return was + grown;
+    }
+
+    /// <summary>
     /// The change, if any, that reaches the child standing at <paramref name="now"/> among a node's children: a run made again holding it,
     /// or a change within it.
     /// </summary>

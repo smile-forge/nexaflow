@@ -275,6 +275,14 @@ public class ContentNode
         new(kind, role, string.Empty, null, children, offset, null, null, origin: true);
 
     /// <summary>
+    /// Characters that are an origin (<see cref="IsOrigin"/>) saying no place of their own: following the piece before them wherever that stands,
+    /// and the very piece they were wherever a move takes them, as a piece made of parts that is an origin is. For what stands between pieces
+    /// that are origins saying none, so a move leaves every one of them as it was.
+    /// </summary>
+    public static ContentNode OriginLeaf(string kind, string text, string role = Roles.Element) =>
+        new(kind, role, text, null, default, null, null, null, origin: true);
+
+    /// <summary>
     /// A stretch shown as the characters it is written with rather than read, and what is wrong with it
     /// if anything is.
     /// <para>
@@ -493,6 +501,19 @@ public class ContentNode
 
         var at = 0;
         return this.Matches(text, ref at) && at == text.Length;
+    }
+
+    /// <summary>
+    /// Whether this tree prints as the characters of <paramref name="text"/> from <paramref name="start"/> to <paramref name="end"/> — answered as
+    /// <see cref="Prints(string)"/> answers, without copying them out of it.
+    /// </summary>
+    public bool Prints(string text, int start, int end)
+    {
+        var last = int.MinValue;
+        if (!this.InOrder(ref last)) return this.Print().AsSpan().SequenceEqual(text.AsSpan(start, end - start));
+
+        var at = start;
+        return this.Matches(text, ref at) && at == end;
     }
 
     /// <summary>

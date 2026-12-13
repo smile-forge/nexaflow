@@ -34,24 +34,33 @@ public static class MarkdownAttachments
     public static IReadOnlyList<(int At, string Written)> Addresses(string markdown)
     {
         var found = new List<(int At, string Written)>();
-        foreach (var node in MarkdownParser.Worked(markdown).SelfAndDescendants())
+        Gathered(ContentPart.Of(MarkdownParser.Worked(markdown)), markdown, found);
+        return found;
+    }
+
+    /// <summary>
+    /// Every address written in <paramref name="part"/> and what it holds, where the document puts it, into <paramref name="found"/> — none
+    /// from what another language reads, a diagram or a formula, whose addresses are its own.
+    /// </summary>
+    private static void Gathered(ContentPart part, string markdown, List<(int At, string Written)> found)
+    {
+        if (part.Derived || part.Node is BlockNode { Language: not MarkdownParser.Language }) return;
+
+        if (part.Kind is Kinds.Link or MarkdownKinds.Image)
         {
-            if (node.Kind is Kinds.Link or MarkdownKinds.Image)
+            foreach (var child in part.Children)
             {
-                foreach (var part in node.Children)
-                {
-                    if (part is not { Role: Roles.Destination, IsDerived: false, Offset: { } at } || part.Text is not { Length: > 0 } written) continue;
-                    // Only an address standing in the document where it says: a diagram's own reading counts from its block.
-                    if (at + written.Length > markdown.Length || string.CompareOrdinal(markdown, at, written, 0, written.Length) != 0) continue;
-                    found.Add((at, written));
-                }
-            }
-            else if (node.Kind == MarkdownKinds.Reference && Defined(node) is { } definition)
-            {
-                found.Add(definition);
+                if (child is not { Role: Roles.Destination, Derived: false } || child.Text is not { Length: > 0 } written) continue;
+                var at = child.Start;
+                if (at + written.Length <= markdown.Length && string.CompareOrdinal(markdown, at, written, 0, written.Length) == 0) found.Add((at, written));
             }
         }
-        return found;
+        else if (part.Kind == MarkdownKinds.Reference && Defined(part) is { } definition)
+        {
+            found.Add(definition);
+        }
+
+        foreach (var child in part.Children) Gathered(child, markdown, found);
     }
 
     /// <summary>The files <paramref name="markdown"/> names beside itself, each once (<see cref="Find"/>).</summary>
@@ -60,9 +69,9 @@ public static class MarkdownAttachments
 
     /// <summary>Where a link's definition — <c>[name]: address</c> — writes its address: the definition is read whole, so
     /// the address is found in its own characters.</summary>
-    private static (int At, string Written)? Defined(ContentNode reference)
+    private static (int At, string Written)? Defined(ContentPart reference)
     {
-        if (reference.Part(Roles.Body) is not { Offset: { } start, Text: { Length: > 0 } text }) return null;
+        if (reference.Part(Roles.Body) is not { Text: { Length: > 0 } text } body) return null;
         int i = text.IndexOf("]:", StringComparison.Ordinal);
         if (i < 0) return null;
         for (i += 2; i < text.Length && char.IsWhiteSpace(text[i]); i++) { }
@@ -70,7 +79,7 @@ public static class MarkdownAttachments
         int from = text[i] == '<' ? i + 1 : i;
         int to = text[i] == '<' ? text.IndexOf('>', from) : from;
         if (text[i] != '<') while (to < text.Length && !char.IsWhiteSpace(text[to])) to++;
-        return to > from ? (start + from, text[from..to]) : null;
+        return to > from ? (body.Start + from, text[from..to]) : null;
     }
 
     /// <summary>The path an address names under the document's folder, or null where it names nothing there.</summary>

@@ -112,20 +112,25 @@ internal sealed class Cut
     public string Between(int from, int to) => _source[from..Math.Clamp(to, from, _to)];
 
     /// <summary>Whatever has been passed over since the last piece, kept where it was written — what of it is this reading's.</summary>
-    public void Gap(List<ContentNode> parts, int stop)
+    /// <param name="alone">
+    /// Whether what is kept stands alone, an origin saying no place of its own (<see cref="ContentNode.OriginLeaf"/>), as what lies between a
+    /// document's own blocks does — each of them an origin saying none.
+    /// </param>
+    public void Gap(List<ContentNode> parts, int stop, bool alone = false)
     {
         if (stop <= this.At) return;
 
         if (_owned is null)
         {
-            parts.Add(this.Take(stop, Roles.Trivia));
+            parts.Add(this.Take(stop, Roles.Trivia, alone: alone));
             return;
         }
 
         foreach (var (from, to) in this.Stretches(this.At, stop))
         {
             var text = _source[from..to];
-            parts.Add(ContentNode.Leaf(text.AsSpan().IsWhiteSpace() ? Kinds.Space : Kinds.Token, text, Roles.Trivia, offset: _stands + from));
+            var kind = text.AsSpan().IsWhiteSpace() ? Kinds.Space : Kinds.Token;
+            parts.Add(alone ? ContentNode.OriginLeaf(kind, text, Roles.Trivia) : ContentNode.Leaf(kind, text, Roles.Trivia, offset: _stands + from));
         }
 
         this.At = Math.Min(stop, _to);
@@ -165,15 +170,16 @@ internal sealed class Cut
     }
 
     /// <summary>
-    /// The source up to <paramref name="stop"/>, as a piece saying where it was cut from. Space is space and
-    /// everything else is a mark, unless the caller knows better.
+    /// The source up to <paramref name="stop"/>, as a piece saying where it was cut from — or, standing <paramref name="alone"/>, an origin saying
+    /// no place of its own (<see cref="ContentNode.OriginLeaf"/>). Space is space and everything else is a mark, unless the caller knows better.
     /// </summary>
-    public ContentNode Take(int stop, string role, string? kind = null)
+    public ContentNode Take(int stop, string role, string? kind = null, bool alone = false)
     {
         var at = this.Here;
         var text = this.Text(stop);
+        var said = kind ?? (text.AsSpan().IsWhiteSpace() ? Kinds.Space : Kinds.Token);
 
-        return ContentNode.Leaf(kind ?? (text.AsSpan().IsWhiteSpace() ? Kinds.Space : Kinds.Token), text, role, offset: at);
+        return alone ? ContentNode.OriginLeaf(said, text, role) : ContentNode.Leaf(said, text, role, offset: at);
     }
 
     /// <summary>

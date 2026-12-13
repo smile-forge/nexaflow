@@ -252,8 +252,7 @@ public sealed class ContentUnits
 
         var (unit, start) = _units[_units.IndexAt(at)];
 
-        if (HolderAt(unit.Tree, at - start, language) is not { } holder
-            || holder.Children.FirstOrDefault(child => child.Kind == Kinds.Nested) is not { Offset: { } offset } held) return null;
+        if (HeldAt(unit.Tree, at - start, language) is not var (held, offset)) return null;
 
         var body = ContentBody.Read(language, ContentSpace.Of(characters, start + offset, held), offset - (at - start), held.Width, reader);
         return (this.Holding(at, body), body);
@@ -490,9 +489,7 @@ public sealed class ContentUnits
     private static ContentBody? Carried(ContentBody body, ContentNode tree, int local, int was, int now, int from, int to, int by,
                                         IContentCharacters edited)
     {
-        if (HolderAt(tree, local, body.Language) is not { } holder
-            || holder.Children.FirstOrDefault(child => child.Kind == Kinds.Nested) is not { Offset: { } offset } held
-            || offset - local != body.Lead) return null;
+        if (HeldAt(tree, local, body.Language) is not var (held, offset) || offset - local != body.Lead) return null;
 
         var (begins, ends) = (was + body.Lead, was + body.Lead + body.Width);
         var touched = from == to ? begins <= from && from < ends : from < ends && to > begins;
@@ -510,25 +507,35 @@ public sealed class ContentUnits
         return body.Edited(start, Math.Max(start, end), space.Length - own.Length, space, body.Lead, held.Width);
     }
 
-    /// <summary>The piece of <paramref name="node"/> starting at <paramref name="at"/> that holds a body written in <paramref name="language"/>, or null.</summary>
-    private static ContentNode? HolderAt(ContentNode node, int at, string language) => HolderAt(node, at, language, node.Offset ?? 0, 0);
+    /// <summary>
+    /// The body held by the piece of <paramref name="node"/> starting at <paramref name="at"/> that holds one written in <paramref name="language"/>,
+    /// and where that body starts in <paramref name="node"/>'s characters — or null where no piece starting there holds one.
+    /// </summary>
+    private static (ContentNode Held, int Start)? HeldAt(ContentNode node, int at, string language) => HeldAt(node, at, language, node.Offset ?? 0, 0);
 
     /// <summary>
-    /// What holds a body written in <paramref name="language"/> starting at <paramref name="at"/> in <paramref name="node"/> or under it —
-    /// <paramref name="node"/> standing at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>.
+    /// The body held by what holds one written in <paramref name="language"/> starting at <paramref name="at"/> in <paramref name="node"/> or under it,
+    /// and where that body starts — <paramref name="node"/> standing at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>.
     /// </summary>
-    private static ContentNode? HolderAt(ContentNode node, int at, string language, int stands, int shift)
+    private static (ContentNode Held, int Start)? HeldAt(ContentNode node, int at, string language, int stands, int shift)
     {
         if (node.IsDerived) return null;
 
-        if (node.Offset is not null)
+        if (node.Offset is not null || node.IsOrigin)
         {
             if (at < stands || at >= stands + node.Width) return null;
-            if (stands == at && ContentNested.Language(node) == language) return node;
+
+            if (stands == at && ContentNested.Language(node) == language)
+            {
+                foreach (var (child, begins, _) in node.PartsPlaced(stands, shift))
+                    if (child.Kind == Kinds.Nested) return (child, begins);
+
+                return null;
+            }
         }
 
         foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
-            if (HolderAt(child, at, language, begins, counted) is { } found) return found;
+            if (HeldAt(child, at, language, begins, counted) is { } found) return found;
 
         return null;
     }
@@ -636,7 +643,7 @@ public sealed class ContentUnits
     /// </summary>
     private static bool Holding(ContentNode node, int low, int high, List<(ContentNode Node, int Start, int Shift)> path, int stands, int shift)
     {
-        if (node.IsDerived || node.Offset is null || low < stands || high > stands + node.Width) return false;
+        if (node.IsDerived || (node.Offset is null && !node.IsOrigin) || low < stands || high > stands + node.Width) return false;
 
         path.Add((node, stands, shift));
         if (node.Kind == Kinds.Nested) return true;

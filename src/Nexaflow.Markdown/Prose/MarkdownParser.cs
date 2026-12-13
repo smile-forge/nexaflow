@@ -35,20 +35,39 @@ public sealed class MarkdownParser : ITranspile
     {
     }
     /// <summary>
-    /// A parse for one document, read again and again as it is written: what it read of a block last time is what it hands back
-    /// for the same block this time, so a keystroke reads the block it was typed in rather than every block there is. One per
-    /// document — what it keeps is that document's blocks. What it hands back says where every piece written in another
-    /// language is.
+    /// A parse for one document, read again and again as it is written: what it read last time is handed back while the document is the
+    /// same, and once it has changed only the blocks from the nearest one before the change a reading can start at are read again, joined
+    /// on to what it read before where the document reads on as it did — and a block written exactly as one read before is handed back as
+    /// that one was read (<see cref="MarkdownReading"/>). One per document — what it keeps is that document's blocks. What it hands back
+    /// says where every piece written in another language is.
     /// </summary>
     public static Func<string, ContentParse> Parsing()
     {
-        var blocks = new MarkdownBlocks();
-        return source => ContentParse.Of(blocks.Read(Read(source), source));
+        var reading = new MarkdownReading();
+        string? last = null;
+        ContentParse? read = null;
+
+        return source =>
+        {
+            if (read is not null && last is not null)
+            {
+                if (string.Equals(source, last, StringComparison.Ordinal)) return read with { Change = new SyntaxChange(read.Tree, []) };
+
+                var written = ContentStretch.Written(last, source);
+                last = source;
+
+                return read = reading.Again(source, source.Length, string.Empty, document: true, read.Tree, written, soft: null, ends: true)
+                              ?? reading.Read(source, source.Length, string.Empty, document: true, soft: null, ends: true);
+            }
+
+            last = source;
+            return read = reading.Read(source, source.Length, string.Empty, document: true, soft: null, ends: true);
+        };
     }
 
     /// <summary>
     /// A parse for one large document read a stretch at a time (<see cref="ContentStretch"/>), reading each stretch as the whole
-    /// document would read it.
+    /// document would read it — and a stretch read again after a change from the nearest block before the change (<see cref="MarkdownReading"/>).
     ///
     /// <para>
     /// A stretch is read on past its length to the first line a block starts on with nothing but the document open, and stops
@@ -58,52 +77,13 @@ public sealed class MarkdownParser : ITranspile
     /// that block's line — the indentation that says what column the next stretch starts at.
     /// </para>
     /// </summary>
-    public static Func<ContentStretch, ContentParse> Windowed()
-    {
-        var blocks = new MarkdownBlocks();
-        return stretch => Stretched(stretch, blocks);
-    }
+    public static Func<ContentStretch, ContentParse> Windowed() => new MarkdownReading().Stretched;
 
     /// <summary>
     /// What a document says about a fence when something is written inside it (<see cref="IBodyBounds"/>): that it still ends where
     /// it did unless a line touched would close it — so writing in a long fence reads nothing of the document again.
     /// </summary>
     public static IBodyBounds Bounds => MarkdownFenceBounds.Instance;
-
-    private static ContentParse Stretched(ContentStretch stretch, MarkdownBlocks blocks)
-    {
-        // A window short of the end of the reading may end part-way through a line, which says nothing yet about the line it is
-        // the start of: only the lines it holds whole are read, and where it holds none there is nothing to read until it is longer.
-        var source = stretch.Window;
-
-        if (!stretch.Ends)
-        {
-            var whole = source.LastIndexOf('\n') + 1;
-            if (whole == 0) return new ContentParse(new BlockNode(Language, [])) { NeedsMore = true };
-
-            source = source[..whole];
-        }
-
-        // What stands in front of the block a stretch starts with on its line: what the stretch before stopped in.
-        var indent = stretch.Resume as string ?? string.Empty;
-        var lines = MarkdownLines.After(indent, source);
-        var scanned = MarkdownScanner.Scan(lines, document: stretch.From == 0, Math.Max(stretch.SoftMaxLength, 1), out var stopped);
-
-        // Read to the end of the window with something still open, or with nothing yet past which a block could start: what comes
-        // next is still to be seen.
-        if (stopped is null && !stretch.Ends) return new ContentParse(new BlockNode(Language, [])) { NeedsMore = true };
-
-        var end = stopped ?? source.Length;
-        var read = new Cut(source, 0, end);
-        var parts = new List<ContentNode>();
-
-        Split(scanned.Children, parts, read);
-        read.Gap(parts, end);
-
-        var tree = new BlockNode(Language, Checked(Kinds.Block, parts, source[..end], Roles.Element, 0).Children, offset: 0);
-
-        return new ContentParse(blocks.Read(tree, source, indent)) { Stopped = stopped, Resume = stopped is { } at ? source[(source.LastIndexOf('\n', at - 1) + 1)..at] : null };
-    }
 
     /// <summary>The word naming what a document is written in — what its root says it is (<see cref="BlockNode"/>).</summary>
     public const string Language = "markdown";
@@ -207,35 +187,50 @@ public sealed class MarkdownParser : ITranspile
     /// blocks is.
     /// </para>
     /// </summary>
-    internal static void Split(IReadOnlyList<ScannedBlock> blocks, List<ContentNode> parts, Cut read)
+    /// <param name="alone">
+    /// Whether they are the document's own blocks: each an origin its pieces count from, saying no place of its own, and what stands
+    /// between two of them following the piece before it — so a block is the same wherever it stands (<see cref="MarkdownReading"/>).
+    /// </param>
+    internal static void Split(IReadOnlyList<ScannedBlock> blocks, List<ContentNode> parts, Cut read, bool alone = false)
     {
         var written = blocks.Where(block => !block.Defines).ToList();
 
         for (var at = 0; at < written.Count; at++)
-            One(written[at], parts, read, at + 1 < written.Count ? written[at + 1].Start : null);
+            One(written[at], parts, read, at + 1 < written.Count ? written[at + 1].Start : null, alone);
     }
 
-    /// <summary>One block, with whatever was written in front of it — to the end of the line it stops on, and no further than the next begins.</summary>
-    private static void One(ScannedBlock block, List<ContentNode> parts, Cut read, int? next)
+    /// <summary>
+    /// One block, with whatever was written in front of it — to the end of the line it stops on, and no further than the next begins —
+    /// standing <paramref name="alone"/> where it is one of the document's own (<see cref="Split"/>).
+    /// </summary>
+    private static void One(ScannedBlock block, List<ContentNode> parts, Cut read, int? next, bool alone)
     {
         var from = Math.Clamp(block.Start, read.At, read.Length);
         var to = read.Closing(block.End, from);
         if (next is { } ceiling && ceiling > from && ceiling < to) to = ceiling;
         if (to == from) return;
 
-        read.Gap(parts, from);
+        read.Gap(parts, from, alone);
 
         // A block of a reading that owns only slices of its lines — what a grid table's cell holds — is read where it stands:
         // its characters are slices too, which a body held as one stretch of source for its reader later cannot be. And so is
         // a definition: under the definition before it, a ':' line with no term of its own is one, which on its own it is not.
         if (read.Sliced || block.Kind == ScannedKind.DefinitionItem)
         {
-            parts.Add(Built(block, read, to));
+            var built = Built(block, read, to);
+            parts.Add(alone ? Alone(built) : built);
             return;
         }
 
         // Where it stands is asked for before the characters are taken, which is what moves the cut along.
-        parts.Add(Block(block, read.Here, read.Text(to), from));
+        parts.Add(Block(block, alone ? 0 : read.Here, read.Text(to), from, alone));
+    }
+
+    /// <summary>A block read where it stands made one of the document's own: an origin its pieces count from, saying no place of its own.</summary>
+    private static ContentNode Alone(ContentNode built)
+    {
+        var origin = built.AsOrigin();
+        return origin.With(origin.Children, null);
     }
 
     /// <summary>
@@ -325,19 +320,21 @@ public sealed class MarkdownParser : ITranspile
     /// out of the body here, because what is inside is a different language with a different grammar, and
     /// reading it is its own parser's business — which happens a pass later, in <see cref="MarkdownBlocks"/>.
     /// </summary>
+    /// <param name="at">Where <paramref name="source"/> stands — nought, for a block standing <paramref name="alone"/>, which its pieces count from.</param>
     /// <param name="origin">Where <paramref name="source"/>'s first character stands in what the scan read, which the lines it found are counted from.</param>
-    private static ContentNode Block(ScannedBlock block, int at, string source, int origin)
+    /// <param name="alone">Whether it is one of the document's own blocks: an origin saying no place of its own (<see cref="Split"/>).</param>
+    private static ContentNode Block(ScannedBlock block, int at, string source, int origin, bool alone)
     {
         // A maths block is a fence, and reads the same way: a delimiter, a body in another language, a delimiter. What
         // differs is only that nobody writes the language after the fence, because the $$ is what says it.
-        if (block is ScannedFence { Kind: ScannedKind.Fence or ScannedKind.Maths } fence) return Fenced(fence, at, source, origin);
+        if (block is ScannedFence { Kind: ScannedKind.Fence or ScannedKind.Maths } fence) return Fenced(fence, at, source, origin, alone);
 
         // Code and markup are held as their lines, past the marks a container put in front of each: those are the container's.
         var body = block.Kind is ScannedKind.IndentedCode or ScannedKind.Html
             ? Lined(Kinds.Verbatim, source, at, 0, source.Length, [.. block.Lines.Select(line => Math.Max(line.From - origin, 0))])
             : ContentNode.Leaf(Kinds.Verbatim, source, Roles.Body, offset: at);
 
-        var read = ContentNode.Branch(Kind(block), [body], offset: at);
+        var read = alone ? ContentNode.OriginBranch(Kind(block), [body]) : ContentNode.Branch(Kind(block), [body], offset: at);
 
         // How deep a heading is, which the scan counted as it read the hashes or saw which character underlined it.
         if (block is ScannedHeading ranked)
@@ -351,10 +348,12 @@ public sealed class MarkdownParser : ITranspile
     /// fence line, the lines written in that language (<see cref="Kinds.Nested"/>, unread) with whatever a container put in front
     /// of each between them, and the closing fence.
     /// </summary>
-    private static ContentNode Fenced(ScannedFence fence, int at, string source, int origin)
+    private static ContentNode Fenced(ScannedFence fence, int at, string source, int origin, bool alone)
     {
         if (source.Length == 0 || source[0] != fence.Mark)
-            return ContentNode.Branch(MarkdownKinds.Code, [ContentNode.Leaf(Kinds.Verbatim, source, Roles.Body, offset: at)], offset: at);
+            return alone
+                ? ContentNode.OriginBranch(MarkdownKinds.Code, [ContentNode.Leaf(Kinds.Verbatim, source, Roles.Body, offset: at)])
+                : ContentNode.Branch(MarkdownKinds.Code, [ContentNode.Leaf(Kinds.Verbatim, source, Roles.Body, offset: at)], offset: at);
 
         var line = source.IndexOf('\n');
         var body = line < 0 ? source.Length : line + 1;
@@ -376,8 +375,8 @@ public sealed class MarkdownParser : ITranspile
 
         if (source.Length > shut) parts.Add(ContentNode.Leaf(Kinds.Token, source[shut..], Roles.Close, offset: at + shut));
 
-        return language.Length > 0
-            ? new BlockNode(language, parts, offset: at)
+        return language.Length > 0 ? new BlockNode(language, parts, offset: alone ? null : at, origin: alone)
+            : alone ? ContentNode.OriginBranch(MarkdownKinds.Code, parts)
             : ContentNode.Branch(MarkdownKinds.Code, parts, offset: at);
     }
 

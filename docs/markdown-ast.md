@@ -862,10 +862,16 @@ The document read as blocks is its units: what asks for the block at a place ask
 where nothing has laid it. What spares a unit laid again is reuse inside it, keyed on identity and on what the parser says
 it read again, never on a guess about what an edit touched:
 
-- **A block written as it was is read as it was.** The engine keeps a parse per document (`MarkdownParser.Parsing`)
-  that hands back every block written exactly as last time beside the same definitions as the very block it handed out
-  then, finished, so a keystroke reads and walks only the block it was typed in. `RereadingTests` holds such a reading
-  to the same document read from nothing.
+- **A block written as it was is read as it was.** Every block of a markdown reading is an origin its pieces count from,
+  saying no place of its own, and so is what stands between blocks, so a block stands for itself wherever it now stands. The
+  reader keeps, for each block a reading could start at, what stands in front of it on its line (`MarkdownRead`). Read again
+  after a change (`MarkdownReading.Again`) — by the parse the engine keeps per document (`MarkdownParser.Parsing`) or a unit
+  told what it was read as — it starts at the nearest such block before the line the change starts on, joins on to what it
+  read before once it stands past the change where a block it read starts the same way, and says which blocks it read again.
+  A block it reads again written exactly as last time beside the same definitions is the very block it handed out then,
+  finished (`MarkdownBlocks`), and the change names only the pieces that now say something else — so a keystroke reads and
+  walks only the block it was typed in. `MarkdownRereadingTests` and `RereadingTests` hold such a reading to the same
+  document read from nothing.
 - **A block that reads as it did is laid as it was.** `WithUnchanged` says which of a unit's blocks are one a unit it
   replaced had — handed over as those units leave (`Leaving`) — the same characters *and* everything worked out about
   them, so a paragraph whose link was defined again elsewhere is not the same. What the builder laid for such a block
@@ -890,9 +896,13 @@ it read again, never on a guess about what an edit touched:
   its reader keeps, for each block it reads, what a reading starting there starts from — wherever nothing but the groups round the
   text is open — and each block is an origin its pieces count from: read again, it starts at the nearest such block before the
   change, joins on to what it read before once it stands past the change where a block it read starts in the same state, and says
-  which blocks it read again (`RtfReading.Again`). `DocxRereadingTests`, `OdtRereadingTests` and `RtfRereadingTests` hold what a
-  parse says against what it read, and `DocxKeptStagesTests` and `OdtKeptStagesTests` every stage's following against its tree
-  worked over from nothing.
+  which blocks it read again (`RtfReading.Again`). Markdown's stages follow it block by block: what the document defines
+  (`WithTargets`), the links by name and abbreviations read by it (`WithReferences`), the headings (`WithOutline`) and the pictures
+  found (`WithImages`) are worked out again only for the blocks it reached, and every name or picture a block kept asked about is
+  asked again — so whoever keeps what the stages made knows still what it turns on — and where one is answered otherwise, the tree is
+  worked over whole. `DocxRereadingTests`, `OdtRereadingTests`, `RtfRereadingTests` and `MarkdownRereadingTests` hold what a parse
+  says against what it read, and `DocxKeptStagesTests`, `OdtKeptStagesTests` and `MarkdownRereadingTests` every stage's following
+  against its tree worked over from nothing.
 - **A Word document lays only what a change reached, and pours its pages again only from where it landed.** A table is laid
   as its rows (`DocxTableLaid`): a row written in is laid again in the columns the table has, every other row kept, and the
   paging puts the rows down one by one. A block kept is put down as it was laid, and what it names is found in the reading

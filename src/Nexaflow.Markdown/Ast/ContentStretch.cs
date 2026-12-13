@@ -66,6 +66,22 @@ public sealed class ContentStretch(IContentCharacters characters, int from, int 
     /// many characters longer it left them — null where the stretch is read for the first time.
     /// </summary>
     public (int From, int To, int By)? WrittenSince { get; init; }
+
+    /// <summary>
+    /// Where <paramref name="now"/> was written over from <paramref name="before"/>, as <see cref="WrittenSince"/> says it: from the first character
+    /// the two differ at, to where the characters both end with start in <paramref name="before"/>, and how much longer <paramref name="now"/> is —
+    /// for a parse handed the whole of a document again, which is told nothing of what changed in it.
+    /// </summary>
+    public static (int From, int To, int By) Written(string before, string now)
+    {
+        var head = before.AsSpan().CommonPrefixLength(now);
+        var shortest = Math.Min(before.Length, now.Length);
+
+        var tail = 0;
+        while (tail < shortest - head && before[before.Length - 1 - tail] == now[now.Length - 1 - tail]) tail++;
+
+        return (head, before.Length - tail, now.Length - before.Length);
+    }
 }
 
 /// <summary>

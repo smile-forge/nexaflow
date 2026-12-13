@@ -44,8 +44,7 @@ public static class RtfParser
             {
                 if (string.Equals(source, last, StringComparison.Ordinal)) return read with { Change = new SyntaxChange(read.Tree, []) };
 
-                var (head, tail) = Alike(last, source);
-                var written = (head, last.Length - tail, source.Length - last.Length);
+                var written = ContentStretch.Written(last, source);
                 last = source;
 
                 return read = RtfReading.Again(source, null, read.Tree, written, int.MaxValue, ends: true)
@@ -56,19 +55,6 @@ public static class RtfParser
 
             return read = new RtfReading(source, keeping: true).Read();
         };
-    }
-
-    /// <summary>How many characters <paramref name="before"/> and <paramref name="now"/> begin with alike, and how many after those they end with alike.</summary>
-    private static (int Head, int Tail) Alike(string before, string now)
-    {
-        var shortest = Math.Min(before.Length, now.Length);
-        var head = 0;
-        while (head < shortest && before[head] == now[head]) head++;
-
-        var tail = 0;
-        while (tail < shortest - head && before[before.Length - 1 - tail] == now[now.Length - 1 - tail]) tail++;
-
-        return (head, tail);
     }
 
     /// <summary><paramref name="source"/> — the document's bytes, one character to each — as the blocks it is drawn as.</summary>

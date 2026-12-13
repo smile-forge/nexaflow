@@ -62,7 +62,7 @@ public class WindowedReadingTests
         var units = Read(Source, RtfParser.Language, RtfParser.Windowed, 1);
 
         Assert.IsTrue(units.Count >= 4, $"Read in {units.Count} unit(s).");
-        Assert.IsTrue(units.Tree(ContentDocument.Of(Source)).Same(RtfParser.Parse(Source)));
+        Assert.IsTrue(units.Tree(ContentDocument.Of(Source)).ReadsAsWhole(RtfParser.Parse(Source)));
 
         // Every unit but the last stops just past a paragraph mark, and the space that ends the word.
         foreach (var (unit, start) in units.From(0).SkipLast(1))
@@ -80,7 +80,7 @@ public class WindowedReadingTests
         var after = Source.IndexOf(@"\pard after", StringComparison.Ordinal);
 
         Assert.IsFalse(units.From(0).Any(placed => placed.Start > table && placed.Start <= after), "A unit stopped inside the table.");
-        Assert.IsTrue(units.Tree(ContentDocument.Of(Source)).Same(RtfParser.Parse(Source)));
+        Assert.IsTrue(units.Tree(ContentDocument.Of(Source)).ReadsAsWhole(RtfParser.Parse(Source)));
     }
 
     [TestMethod]
@@ -95,7 +95,7 @@ public class WindowedReadingTests
         Assert.IsTrue(fence.Length > 4096 * 2, "the fence runs past the first window and the one twice as long");
         Assert.IsFalse(units.From(0).Any(placed => placed.Start > fenced && placed.Start < fenced + fence.Length),
                        "A unit stopped inside the fence.");
-        Assert.IsTrue(units.Tree(ContentDocument.Of(source)).Same(MarkdownParser.Parsing()(source).Tree));
+        Assert.IsTrue(units.Tree(ContentDocument.Of(source)).ReadsAsWhole(MarkdownParser.Parsing()(source).Tree));
     }
 
     [TestMethod]
@@ -110,7 +110,7 @@ public class WindowedReadingTests
 
         Assert.IsTrue(rows.Length > 4096 * 2, "the table runs past the first window and the one twice as long");
         Assert.IsFalse(units.From(0).Any(placed => placed.Start > table && placed.Start <= after), "A unit stopped inside the table.");
-        Assert.IsTrue(units.Tree(ContentDocument.Of(source)).Same(RtfParser.Parse(source)));
+        Assert.IsTrue(units.Tree(ContentDocument.Of(source)).ReadsAsWhole(RtfParser.Parse(source)));
     }
 
     [TestMethod]
@@ -203,7 +203,7 @@ public class WindowedReadingTests
         Assert.IsTrue(kept > 0, "Nothing before the change was kept.");
         Assert.IsTrue(read <= 3, $"{read} units were read again.");
         Assert.AreEqual(rewritten.Count - read, same, "every unit not read again is the very unit it was, nothing in it moved");
-        Assert.IsTrue(rewritten.Tree(edited).Same(MarkdownParser.Parsing()(edited.ToString()).Tree));
+        Assert.IsTrue(rewritten.Tree(edited).ReadsAsWhole(MarkdownParser.Parsing()(edited.ToString()).Tree));
     }
 
     [TestMethod]
@@ -221,14 +221,14 @@ public class WindowedReadingTests
 
         Assert.IsTrue(kept > fenced, "the fence's unit is kept, not read again");
         Assert.AreSame(units[fenced].Unit, rewritten[fenced].Unit);
-        Assert.IsTrue(rewritten.Tree(typed).Same(MarkdownParser.Parsing()(typed.ToString()).Tree));
+        Assert.IsTrue(rewritten.Tree(typed).ReadsAsWhole(MarkdownParser.Parsing()(typed.ToString()).Tree));
 
         // An underline on the first line after a paragraph makes it a heading: the unit before is read again.
         var opening = source.IndexOf("After the fence", StringComparison.Ordinal);
         var underlined = ContentDocument.Of(source.Insert(opening, "===\n"));
         var (heading, _, _) = units.Edited(opening, opening, 4, underlined, parse, 64);
 
-        Assert.IsTrue(heading.Tree(underlined).Same(MarkdownParser.Parsing()(underlined.ToString()).Tree));
+        Assert.IsTrue(heading.Tree(underlined).ReadsAsWhole(MarkdownParser.Parsing()(underlined.ToString()).Tree));
     }
 
     [TestMethod]
@@ -242,7 +242,7 @@ public class WindowedReadingTests
         var body = unit.Tree.SelfAndDescendants().Single(node => node.Kind == Kinds.Nested);
 
         Assert.IsTrue(body.Stands, "the fence's body stands for the document's characters");
-        Assert.IsTrue(units.Tree(ContentDocument.Of(source)).Same(MarkdownParser.Parsing()(source).Tree));
+        Assert.IsTrue(units.Tree(ContentDocument.Of(source)).ReadsAsWhole(MarkdownParser.Parsing()(source).Tree));
     }
 
     [TestMethod]
@@ -280,7 +280,7 @@ public class WindowedReadingTests
 
             Assert.AreEqual(0, read, $"writing {written.Replace("\n", "\\n")} inside the fence reads nothing again");
             Assert.AreEqual(units.Count, grown.Count);
-            Assert.IsTrue(grown.Tree(now).Same(MarkdownParser.Parsing()(now.ToString()).Tree), $"writing {written.Replace("\n", "\\n")} inside the fence");
+            Assert.IsTrue(grown.Tree(now).ReadsAsWhole(MarkdownParser.Parsing()(now.ToString()).Tree), $"writing {written.Replace("\n", "\\n")} inside the fence");
         }
 
         // A line of fence marks closes it early: what comes after is read again, as markdown.
@@ -290,7 +290,7 @@ public class WindowedReadingTests
 
         Assert.IsTrue(again > 0, "a closing fence typed inside reads the fence's unit again");
         while (!closed.Done) closed = closed.ReadOn(parse, closing, 64);
-        Assert.IsTrue(closed.Tree(closing).Same(MarkdownParser.Parsing()(closing.ToString()).Tree));
+        Assert.IsTrue(closed.Tree(closing).ReadsAsWhole(MarkdownParser.Parsing()(closing.ToString()).Tree));
     }
 
     [TestMethod]
@@ -309,7 +309,7 @@ public class WindowedReadingTests
             while (!rewritten.Done) rewritten = rewritten.ReadOn(parse, now, 64);
 
             Assert.AreEqual(readsAgain, read > 0, $"writing {written.Replace("\n", "\\n")} inside a quoted fence");
-            Assert.IsTrue(rewritten.Tree(now).Same(MarkdownParser.Parsing()(now.ToString()).Tree), $"writing {written.Replace("\n", "\\n")} inside a quoted fence");
+            Assert.IsTrue(rewritten.Tree(now).ReadsAsWhole(MarkdownParser.Parsing()(now.ToString()).Tree), $"writing {written.Replace("\n", "\\n")} inside a quoted fence");
         }
     }
 
@@ -341,7 +341,7 @@ public class WindowedReadingTests
                     while (!written.Done) written = written.ReadOn(reader.Parse, now, 64);
 
                     var whole = MarkdownParser.Parsing()(edit).Tree;
-                    Assert.IsTrue(written.Tree(now).Same(whole), $"{said}: {Diverged(whole, written.Tree(now))}");
+                    Assert.IsTrue(written.Tree(now).ReadsAsWhole(whole), $"{said}: {Diverged(whole, written.Tree(now))}");
 
                     // Every body carried reads as its own characters read whole, all the way down; and with what was let go read afresh,
                     // the readings are those of the written document read from nothing.
@@ -406,9 +406,9 @@ public class WindowedReadingTests
 
     /// <summary>Where every holder of a markdown body in <paramref name="units"/> starts.</summary>
     private static IEnumerable<int> Holders(ContentUnits units) =>
-        units.From(0).SelectMany(unit => unit.Unit.Tree.SelfAndDescendants()
-                                             .Where(node => !node.IsDerived && node.Offset is not null && ContentNested.Language(node) == MarkdownParser.Language)
-                                             .Select(node => unit.Start + node.Offset!.Value))
+        units.From(0).SelectMany(unit => ContentPart.Of(unit.Unit.Tree).SelfAndDescendants()
+                                             .Where(part => !part.Derived && ContentNested.Language(part.Node) == MarkdownParser.Language)
+                                             .Select(part => unit.Start + part.Start))
                      .ToList();
 
     /// <summary>
@@ -420,16 +420,16 @@ public class WindowedReadingTests
         foreach (var (unit, start) in units.From(0))
             foreach (var (at, body) in unit.Bodies)
             {
-                var holder = unit.Tree.SelfAndDescendants().Single(node => node.Offset == at && ContentNested.Language(node) == body.Language);
+                var holder = ContentPart.Of(unit.Tree).SelfAndDescendants().Single(part => !part.Derived && part.Start == at && ContentNested.Language(part.Node) == body.Language);
                 var held = holder.Children.Single(child => child.Kind == Kinds.Nested);
-                var own = ContentNested.Own(held);
+                var own = ContentNested.Own(held.Node);
 
-                Assert.AreEqual(held.Offset - at, body.Lead, $"{said}: the body at {start + at} starts where its holder says");
-                Assert.AreEqual(held.Width, body.Width, $"{said}: the body at {start + at} is as long as its holder says");
+                Assert.AreEqual(held.Start - at, body.Lead, $"{said}: the body at {start + at} starts where its holder says");
+                Assert.AreEqual(held.Length, body.Width, $"{said}: the body at {start + at} is as long as its holder says");
                 Assert.AreEqual(own, body.Space.Slice(0, body.Space.Length), $"{said}: the body at {start + at} holds its holder's characters");
 
                 var whole = MarkdownParser.Parsing()(own).Tree;
-                Assert.IsTrue(body.Tree.Same(whole), $"{said}: the body at {start + at}: {Diverged(whole, body.Tree)}");
+                Assert.IsTrue(body.Tree.ReadsAsWhole(whole), $"{said}: the body at {start + at}: {Diverged(whole, body.Tree)}");
 
                 Carried(body.Units, body.Space, said);
             }
@@ -478,7 +478,7 @@ public class WindowedReadingTests
             var tree = Read(source, language, windowed, length).Tree(ContentDocument.Of(source));
 
             Assert.AreEqual(source, tree.Print(), $"{name} read {length} at a time does not print as itself.");
-            Assert.IsTrue(tree.Same(expected), $"{name} read {length} at a time: {Diverged(expected, tree)}");
+            Assert.IsTrue(tree.ReadsAsWhole(expected), $"{name} read {length} at a time: {Diverged(expected, tree)}");
         }
     }
 
@@ -507,7 +507,7 @@ public class WindowedReadingTests
             var tree = units.Tree(now);
 
             Assert.AreEqual(edit, tree.Print(), $"{name}, edit {step}, does not print as itself.");
-            Assert.IsTrue(tree.Same(whole(edit)), $"{name}, edit {step}: {Diverged(whole(edit), tree)}");
+            Assert.IsTrue(tree.ReadsAsWhole(whole(edit)), $"{name}, edit {step}: {Diverged(whole(edit), tree)}");
 
             document = now;
         }
@@ -533,8 +533,9 @@ public class WindowedReadingTests
     {
         var here = $"{path}/{want.Kind}";
 
-        if (want.Kind != got.Kind || want.Role != got.Role || want.Text != got.Text || want.Offset != got.Offset
-            || want.Trouble != got.Trouble || want.GetType() != got.GetType())
+        // A reading's root is of whatever type its language reads a whole reading as; one stitched from units is not, and is held to the rest.
+        if (want.Kind != got.Kind || want.Role != got.Role || want.Text != got.Text || want.Offset != got.Offset || want.IsOrigin != got.IsOrigin
+            || want.Trouble != got.Trouble || (path.Length > 0 && want.GetType() != got.GetType()))
             return $"{here}: wanted {Said(want)}, got {Said(got)}";
 
         for (var at = 0; at < Math.Min(want.Children.Count, got.Children.Count); at++)
@@ -552,4 +553,25 @@ public class WindowedReadingTests
 
     private static string Shortened(string text) =>
         (text.Length > 60 ? text[..60] + "…" : text).Replace("\n", "\\n").Replace("\r", "\\r");
+}
+
+/// <summary>How a reading stitched from units is held against the same characters read whole.</summary>
+internal static class StitchedReadings
+{
+    /// <summary>
+    /// Whether <paramref name="stitched"/>, a reading stitched from units, reads as <paramref name="whole"/>: the same pieces standing the same way
+    /// under a root saying the same — of whatever type a language reads a whole reading as, which a reading stitched from units is not.
+    /// </summary>
+    public static bool ReadsAsWhole(this ContentNode stitched, ContentNode whole)
+    {
+        if (ReferenceEquals(stitched, whole)) return true;
+
+        if (stitched.Kind != whole.Kind || stitched.Role != whole.Role || stitched.Offset != whole.Offset || stitched.IsOrigin != whole.IsOrigin
+            || stitched.Trouble != whole.Trouble || stitched.Children.Count != whole.Children.Count) return false;
+
+        for (var at = 0; at < stitched.Children.Count; at++)
+            if (!stitched.Children[at].Same(whole.Children[at])) return false;
+
+        return true;
+    }
 }

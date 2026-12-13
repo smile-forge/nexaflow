@@ -146,11 +146,11 @@ public class MarkdownTargetsTests
         var targets = new LinkTargets();
         var tree = Worked(Source, targets);
 
-        var written = tree.SelfAndDescendants().Where(node => node is { Kind: MarkdownKinds.Reference, Role: Roles.Trivia }).ToList();
+        var written = ContentPart.Of(tree).SelfAndDescendants().Where(part => part is { Kind: MarkdownKinds.Reference, Role: Roles.Trivia }).ToList();
 
-        CollectionAssert.AreEqual(new[] { "[b]: /b\n", "[a]: /a\n", "[A]: /second\n" }, written.Select(node => node.Print()).ToArray());
-        CollectionAssert.AreEqual(new int?[] { Source.IndexOf("[b]"), Source.IndexOf("[a]"), Source.IndexOf("[A]") },
-                                  written.Select(node => node.Offset).ToArray());
+        CollectionAssert.AreEqual(new[] { "[b]: /b\n", "[a]: /a\n", "[A]: /second\n" }, written.Select(part => part.Print()).ToArray());
+        CollectionAssert.AreEqual(new[] { Source.IndexOf("[b]"), Source.IndexOf("[a]"), Source.IndexOf("[A]") },
+                                  written.Select(part => part.Start).ToArray());
         Assert.AreEqual("/a", targets.Named(MarkdownKinds.Reference, WithTargets.Label("a"))?.Meaning);
     }
 

@@ -148,13 +148,13 @@ internal static class Shipped
         Stages: static (_, show) =>
         [
             // First, because what a link by name means is written anywhere in the document, and the links after ask for it.
-            new WithTargets(show.Targets),
-            new WithReferences(show.Targets),
+            new WithTargets(show.Targets, show.Memory),
+            new WithReferences(show.Targets, show.Memory),
 
             // Every heading promoted into the outline, which its sections and the names its headings answer to are read from.
-            new WithOutline(),
+            new WithOutline(show.Memory),
 
-            new WithImages(show.Inputs.Pictures),
+            new WithImages(show.Inputs.Pictures, show.Memory),
             new WithLinks(show.Inputs.Links),
 
             // Last of what is read, because a block is only the same as it was when everything worked out about it is too.

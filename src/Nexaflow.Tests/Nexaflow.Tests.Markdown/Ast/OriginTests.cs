@@ -32,7 +32,7 @@ public class OriginTests
                                       $"{what}: every piece is placed where it stood");
             AssertPartsStandAlike(ContentPart.Of(read), ContentPart.Of(originated), what);
 
-            AssertCountedFromTheTop(read, originated.WithoutOrigins(), what);
+            AssertCountedFromTheTop(read.WithoutOrigins(), originated.WithoutOrigins(), what);
         }
     }
 

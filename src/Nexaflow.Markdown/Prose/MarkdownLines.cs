@@ -22,17 +22,21 @@ internal sealed class MarkdownLines
     private readonly List<int>? _marks;
     private readonly int _width;
 
+    /// <summary>Where the characters the lines are cut from end, for lines that read no further than part of them.</summary>
+    private readonly int _to;
+
     /// <summary>Where the first line not yet read starts.</summary>
     private int _next;
 
     private bool _read;
 
-    private MarkdownLines(string text, int from, List<int>? marks, int width)
+    private MarkdownLines(string text, int from, List<int>? marks, int width, int to)
     {
         this.Text = text;
         _next = from;
         _marks = marks;
         _width = width;
+        _to = to;
     }
 
     /// <summary>The characters the lines are cut from.</summary>
@@ -60,20 +64,21 @@ internal sealed class MarkdownLines
             for (var at = text.LastIndexOf('\n', from - 1) + 1; at < from; at++)
                 width = text[at] == '\t' ? (width / TabStop + 1) * TabStop : width + 1;
 
-        return new MarkdownLines(text, from, marks, width);
+        return new MarkdownLines(text, from, marks, width, text.Length);
     }
 
     /// <summary>
-    /// <paramref name="text"/> as lines, the first of them starting part-way along its line, after <paramref name="indent"/> — at the
-    /// column that reaches — and every line after it starting its own: what a stretch of a document read from where a block starts,
-    /// with nothing open round it, is read as.
+    /// <paramref name="text"/> from <paramref name="from"/> to <paramref name="to"/> as lines, the first of them starting part-way along its line,
+    /// after <paramref name="indent"/> — at the column that reaches — and every line after it starting its own: what a stretch of a document read
+    /// from where a block starts, with nothing open round it, is read as. Only to <paramref name="to"/>, or the end of the text where it says
+    /// none, so a stretch of what a longer text holds is read without being copied out of it.
     /// </summary>
-    public static MarkdownLines After(string indent, string text)
+    public static MarkdownLines After(string indent, string text, int from = 0, int? to = null)
     {
         var width = 0;
         foreach (var character in indent) width = character == '\t' ? (width / TabStop + 1) * TabStop : width + 1;
 
-        return new MarkdownLines(text, 0, null, width);
+        return new MarkdownLines(text, from, null, width, to ?? text.Length);
     }
 
     /// <summary>
@@ -83,7 +88,7 @@ internal sealed class MarkdownLines
     /// </summary>
     public static MarkdownLines Over(string text, IReadOnlyList<(int From, int To)> stretches)
     {
-        var lines = new MarkdownLines(text, 0, null, 0) { _read = true };
+        var lines = new MarkdownLines(text, 0, null, 0, text.Length) { _read = true };
 
         for (var at = 0; at < stretches.Count; at++)
         {
@@ -106,9 +111,9 @@ internal sealed class MarkdownLines
     private void ReadLine()
     {
         var at = _next;
-        var feed = this.Text.IndexOf('\n', at);
-        var next = feed < 0 ? this.Text.Length : feed + 1;
-        var end = feed < 0 ? this.Text.Length : feed > at && this.Text[feed - 1] == '\r' ? feed - 1 : feed;
+        var feed = this.Text.IndexOf('\n', at, _to - at);
+        var next = feed < 0 ? _to : feed + 1;
+        var end = feed < 0 ? _to : feed > at && this.Text[feed - 1] == '\r' ? feed - 1 : feed;
 
         _lines.Add(_lines.Count == 0 ? new MarkdownLine(at, at, _width, end, next) : Past(this.Text, at, end, next, _marks));
 

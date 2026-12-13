@@ -4,6 +4,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Rtf;
+using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Markdown.Rtf;
 
@@ -13,6 +14,7 @@ namespace Nexaflow.Tests.Markdown.Rtf;
 /// every block the change did not reach is the very block it was.
 /// </summary>
 [TestClass]
+[CoversNode("rtf-drawing")]
 public class RtfRereadingTests
 {
     private const string Sample =
