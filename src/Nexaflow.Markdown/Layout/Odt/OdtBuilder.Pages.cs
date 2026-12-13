@@ -776,6 +776,7 @@ public sealed partial class OdtBuilder
             // A page taken from an earlier filling holds slices that may have let go of their measuring since: its blocks recalled lay them again.
             if (!page.FilledHere)
                 foreach (var block in page.BlocksOn()) Rearmed(block);
+
                 foreach (var drift in page.Floats.Where(drift => drift.Behind)) page.PutDown(drift, into);
 
                 Region(into, page, pages.Count, header: true);

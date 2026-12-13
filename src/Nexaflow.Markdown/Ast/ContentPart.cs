@@ -14,10 +14,14 @@ namespace Nexaflow.Markdown.Ast;
 public sealed class ContentPart : ISourcePart
 {
     /// <summary>
-    /// Its parts, made the first time anything asks for them (<see cref="ChildParts"/>): a reading is made for every unit worked over or
-    /// laid, and most of what it holds — the words of every line a keystroke did not touch — nothing ever asks about.
+    /// Its parts, each made the first time anything asks for it (<see cref="ChildAt"/>), or all of them when anything asks for them all
+    /// (<see cref="ChildParts"/>): a reading is made for every unit worked over or laid, and most of what it holds — the words of every line a
+    /// keystroke did not touch, every block a kept layout is not walked down through — nothing ever asks about.
     /// </summary>
-    private ContentPart[]? _children;
+    private ContentPart?[]? _children;
+
+    /// <summary>Where each of its parts begins, worked out in one walk the first time one part alone is asked for.</summary>
+    private int[]? _starts;
 
     /// <summary>How far along the source the offsets of the origin holding it count from, which its own offset is placed by.</summary>
     private readonly int _shift;
@@ -53,25 +57,74 @@ public sealed class ContentPart : ISourcePart
     /// <summary>Its parts, each placed after the one before — made once, on first asking, whichever thread asks.</summary>
     private ContentPart[] ChildParts()
     {
+        var slots = this.Slots();
+
+        if (this._starts is null)
+        {
+            // All of them at once, made in the one walk that finds where each begins.
+            var node = this.Node;
+            var (at, shift) = (this.Start, this.ChildShift);
+
+            for (var index = 0; index < slots.Length; index++)
+            {
+                var child = node.Children[index];
+                if (slots[index] is null) Interlocked.CompareExchange(ref slots[index], new ContentPart(child, at, this, this._derived, shift, index), null);
+                if (this._derived is null) at = (child.Offset is { } begins ? begins + shift : at) + child.Width;
+            }
+        }
+        else
+        {
+            for (var index = 0; index < slots.Length; index++)
+                if (slots[index] is null) this.ChildAt(index);
+        }
+
+        return slots!;
+    }
+
+    /// <summary>
+    /// Its part at <paramref name="index"/>, made alone: the way down to one part — a kept layout finding what it was drawn from in the reading
+    /// as it now stands — makes that part and no other of its parent's.
+    /// </summary>
+    public ContentPart ChildAt(int index)
+    {
+        var slots = this.Slots();
+        if (slots[index] is { } made) return made;
+
+        var part = new ContentPart(this.Node.Children[index], this.Starts()[index], this, this._derived, this.ChildShift, index);
+        return Interlocked.CompareExchange(ref slots[index], part, null) ?? part;
+    }
+
+    /// <summary>How many parts it holds.</summary>
+    public int ChildCount => this.Node.Children.Count;
+
+    private ContentPart?[] Slots()
+    {
         if (this._children is { } made) return made;
 
+        var count = this.Node.Children.Count;
+        return Interlocked.CompareExchange(ref this._children, count == 0 ? [] : new ContentPart?[count], null) ?? this._children;
+    }
+
+    private int[] Starts()
+    {
+        if (this._starts is { } made) return made;
+
         var node = this.Node;
-        var parts = node.Children.Count == 0 ? [] : new ContentPart[node.Children.Count];
-        var at = this.Start;
+        var starts = new int[node.Children.Count];
+        var (at, shift) = (this.Start, this.ChildShift);
 
-        // What is inside an origin counts from where it stands; what is inside anything else, from where the origin holding it does.
-        var shift = node.IsOrigin && this._derived is null ? this.Start : this._shift;
-
-        for (var index = 0; index < parts.Length; index++)
+        for (var index = 0; index < starts.Length; index++)
         {
             var child = node.Children[index];
-
-            parts[index] = new ContentPart(child, at, this, this._derived, shift, index);
+            starts[index] = at;
             if (this._derived is null) at = (child.Offset is { } begins ? begins + shift : at) + child.Width;
         }
 
-        return Interlocked.CompareExchange(ref this._children, parts, null) ?? parts;
+        return Interlocked.CompareExchange(ref this._starts, starts, null) ?? starts;
     }
+
+    /// <summary>What the offsets of its parts count from: where it stands, for an origin; where the origin holding it does, for anything else.</summary>
+    private int ChildShift => this.Node.IsOrigin && this._derived is null ? this.Start : this._shift;
 
     /// <summary>
     /// The whole tree, positioned — <paramref name="at"/> being where its first character stands in the source that
@@ -155,8 +208,17 @@ public sealed class ContentPart : ISourcePart
     /// of these is pointing at it.
     /// </para>
     /// </summary>
-    public bool IsWrapper =>
-        this.ChildParts().Any(child => child.Role is Roles.Open or Roles.Close or Roles.Separator);
+    public bool IsWrapper
+    {
+        get
+        {
+            // Asked of the nodes: a part's role is its node's, so nothing is made to answer.
+            foreach (var child in this.Node.Children)
+                if (child.Role is Roles.Open or Roles.Close or Roles.Separator) return true;
+
+            return false;
+        }
+    }
 
     /// <summary>
     /// What is written inside it, without its punctuation — the same span for anything that is not a
@@ -173,20 +235,21 @@ public sealed class ContentPart : ISourcePart
     {
         get
         {
-            var children = this.ChildParts();
-            if (!this.IsWrapper || children.Length == 0) return this.Span;
+            var count = this.ChildCount;
+            if (count == 0 || !this.IsWrapper) return this.Span;
 
             var from = this.Start;
             var to = this.End;
 
             // What a stage or a parser hangs on a part prints as nothing and stands nowhere, so it is no delimiter.
             var first = 0;
-            var last = children.Length - 1;
-            while (first < last && children[first].Derived) first++;
-            while (last > first && children[last].Derived) last--;
+            var last = count - 1;
+            while (first < last && this.ChildAt(first).Derived) first++;
+            while (last > first && this.ChildAt(last).Derived) last--;
 
-            if (children[first].Role == Roles.Open) from = children[first].End;
-            if (children[last].Role is Roles.Close or Roles.Separator) to = children[last].Start;
+            // Only the parts at either end are made: what lies between them is not asked about.
+            if (this.ChildAt(first) is { Role: Roles.Open } opening) from = opening.End;
+            if (this.ChildAt(last) is { Role: Roles.Close or Roles.Separator } closing) to = closing.Start;
 
             return from <= to ? (from, to - from) : this.Span;
         }
@@ -262,10 +325,10 @@ public sealed class ContentPart : ISourcePart
             var part = waiting.Pop();
             if (part.Node.Trouble is not null) yield return part;
 
+            // Only the parts holding trouble are made: the rest of a long reading is never asked about.
             var nodes = part.Node.Children;
-            var parts = part.ChildParts();
-            for (var at = parts.Length - 1; at >= 0; at--)
-                if (nodes[at].HoldsTrouble) waiting.Push(parts[at]);
+            for (var at = nodes.Count - 1; at >= 0; at--)
+            if (nodes[at].HoldsTrouble) waiting.Push(part.ChildAt(at));
         }
     }
 

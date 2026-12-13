@@ -823,16 +823,20 @@ public sealed partial class ContentEngine
         /// <summary>Whether something its stages read into it, which its characters do not say, has changed since — so it is worked over again.</summary>
         public bool Stale { get; set; }
 
-        private (int Start, ContentDocument Document, ContentReading Reading)? _placed;
+        private (int Start, ContentReading Reading)? _placed;
 
-        /// <summary>A reading of it standing at <paramref name="start"/> in <paramref name="document"/> — made once for each place, and kept while it stands there.</summary>
+        /// <summary>
+        /// A reading of it standing at <paramref name="start"/> in <paramref name="document"/> — made once, and kept while it stands there. The unit is
+        /// its tree, which prints as the characters it was read from, so they are the same characters whatever else the document now holds: a
+        /// keystroke elsewhere keeps its reading, parts and all, and one before it moves the reading along without cutting the characters out again.
+        /// </summary>
         public ContentReading Placed(int start, ContentDocument document)
         {
-            if (_placed is { } placed && placed.Start == start && ReferenceEquals(placed.Document, document)) return placed.Reading;
+            if (_placed is { } placed && placed.Start == start) return placed.Reading;
 
             // A reading's document is the characters it prints as: the unit's own stretch of the document, as a body's reading is its body's.
-            var reading = ContentReading.Of(this.Tree, start, document.Stretch(start, this.Width));
-            _placed = (start, document, reading);
+            var reading = ContentReading.Of(this.Tree, start, _placed?.Reading.Document ?? document.Stretch(start, this.Width));
+            _placed = (start, reading);
 
             return reading;
         }

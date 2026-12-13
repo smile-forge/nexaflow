@@ -177,6 +177,30 @@ public class OdtKeptLayingTests
         Same(Shown(text, style, 0).Laid, engine.Laid, "the first pages, reached again after the change");
     });
 
+    [TestMethod]
+    public void ThePagesPlaces_PutTogetherFromTheTreesTheyPutDown_AreThePlacesEveryPieceDeclares() => UiThread.Run(() =>
+    {
+        var style = AvaloniaStyles.Dark;
+        // Every page puts its header down before its body, though the header's words stand first in the source, and its footnotes after the
+        // lines citing them: what the pages put down is out of the source's order, and the header on each page stands for the same words.
+        var text = Document(showsItsPage: true, paragraphs: 200);
+        var engine = Shown(text, style, top: 0);
+
+        foreach (var top in new[] { 0, engine.Laid.Height / 2, engine.Laid.Height - 900 })
+        {
+            engine.View.OnScreen = new LayoutRect(0, top, Room, 800);
+            engine.Relay();
+
+            var pages = engine.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == OdtPieceKinds.Pages).Tree!;
+            Assert.IsInstanceOfType<MountedList<CaretPlace>>(pages.Places, $"at {top:0}: put together from the trees put down, not gathered from every piece");
+
+            CollectionAssert.AreEqual(LayoutQuery.PlacesIn(pages.Root).Select(place => (place.Offset, place.Trailing)).ToList(),
+                                      pages.Places.Select(place => (place.Offset, place.Trailing)).ToList(), $"at {top:0}: caret places");
+            CollectionAssert.AreEqual(LayoutQuery.PlacesIn(engine.Laid.Root).Select(place => (place.Offset, place.Trailing)).ToList(),
+                                      engine.Laid.Places.Select(place => (place.Offset, place.Trailing)).ToList(), $"at {top:0}: the page's caret places");
+        }
+    });
+
     /// <summary>An engine showing <paramref name="text"/> as a page does, with the screen <paramref name="top"/> down it.</summary>
     private static ContentEngine Shown(string text, LayoutStyle style, double top)
     {

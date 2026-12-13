@@ -112,13 +112,16 @@ public sealed class LayoutKept
 {
     private (LayoutInk Ink, WeakReference<object> Picture)[] _kept = [];
 
-    /// <summary>The picture painted with <paramref name="ink"/>, recorded by <paramref name="record"/> where none is held.</summary>
-    public TPicture For<TPicture>(LayoutInk ink, Func<TPicture> record) where TPicture : class
+    /// <summary>
+    /// The picture painted with <paramref name="ink"/>, recorded by <paramref name="record"/> from <paramref name="state"/> where none is held —
+    /// the state handed in, so a painter asking for a kept picture at every piece it passes makes nothing to ask with.
+    /// </summary>
+    public TPicture For<TState, TPicture>(LayoutInk ink, TState state, Func<TState, TPicture> record) where TPicture : class
     {
         foreach (var (kept, picture) in _kept)
             if (ReferenceEquals(kept, ink) && picture.TryGetTarget(out var held) && held is TPicture known) return known;
 
-        var recorded = record();
+        var recorded = record(state);
         var keeping = (ink, new WeakReference<object>(recorded));
         _kept = _kept.Length < 4 ? [.. _kept, keeping] : [keeping];
 

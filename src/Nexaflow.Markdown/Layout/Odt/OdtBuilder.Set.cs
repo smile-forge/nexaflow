@@ -111,7 +111,9 @@ public sealed partial class OdtBuilder
         Placed(groups, line, look, last, origin);
 
         var into = new LayoutBuilder(Medium);
-        into.Open(OdtPieceKinds.Line, paragraph, stops: LayoutStops.None);
+        // A line keeps the picture it is painted as, as a block of prose does: a slice kept from one laying to the next is the same tree, so a keystroke
+        // repaints the lines it laid and draws the rest as they were recorded, rather than every letter on the screen again.
+        into.Open(OdtPieceKinds.Line, paragraph, stops: LayoutStops.None, paints: new LayoutPaint(Kept: new LayoutKept()));
 
         Boxed(into, look.Box, indent, width - right, gap, whole - gap, first, last);
 

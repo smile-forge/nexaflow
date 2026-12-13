@@ -44,7 +44,8 @@ public sealed class LayoutBuilder
         _marks = new(room);
     }
 
-    private const int Fewest = 32;
+    /// <summary>The room a builder starts with when it is not told how many pieces it will hold: a line or a margin, which most of those are.</summary>
+    private const int Fewest = 4;
 
     /// <summary>What the layout is made in — what anything placing a piece of its own asks for a turn or an outline.</summary>
     public ILayoutMedium Medium => _medium;

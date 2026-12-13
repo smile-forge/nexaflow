@@ -304,7 +304,7 @@ public static class AvaloniaPainter
             {
                 if (washes && (near is not { } painted || painted.IntersectsWith(box)))
                     {
-                        var picture = kept.For(foreground, () => Record(piece));
+                        var picture = kept.For(foreground, (Walk: this, Piece: piece), static held => held.Walk.Record(held.Piece));
                         Holding?.Hold(picture);
                         Recorded(picture, offset);
                     }

@@ -176,6 +176,10 @@ public sealed class LayoutTree
         ?? this.Among<CaretPlace>(this.OwnPlaces, static tree => tree.Places,
                                   static (_, within) => place => new CaretPlace(Lifted(place.Against, within), place.Trailing),
                                   static place => place.Offset,
+                                  // As a list gathered from every piece orders them: by where they stand, a place after a piece before one before the next, the deeper first.
+                                  static (a, b) => a.Offset != b.Offset ? a.Offset.CompareTo(b.Offset)
+                                  : a.Trailing != b.Trailing ? (a.Trailing ? -1 : 1)
+                                  : b.Against.Depth.CompareTo(a.Against.Depth),
                                   static (before, place) => before.Offset == place.Offset && LayoutQuery.Drawn(before, place))
         ?? LayoutQuery.PlacesIn(Root);
 
@@ -184,7 +188,7 @@ public sealed class LayoutTree
         this.Mounted<int>(static tree => tree.Stops, static (mount, _) => offset => offset + mount.Shift, static (before, offset) => before == offset,
                           static root => root.Stands() && root.Stops.HasFlag(LayoutStops.Before) ? new(root.Sits().Start, offset => offset == root.Sits().Start) : null,
                           static root => root.Stands() && root.Stops.HasFlag(LayoutStops.After) ? (true, root.Sits().End) : default)
-        ?? this.Among<int>(Stopped(this.OwnPlaces), static tree => tree.Stops, static (mount, _) => offset => offset + mount.Shift, static offset => offset,
+        ?? this.Among<int>(Stopped(this.OwnPlaces), static tree => tree.Stops, static (mount, _) => offset => offset + mount.Shift, static offset => offset, static (a, b) => a.CompareTo(b),
                            static (before, offset) => before == offset)
         ?? Stopped(this.Places);
 
@@ -244,17 +248,26 @@ public sealed class LayoutTree
     /// <summary>
     /// What a tree that puts trees down among pieces of its own says of itself, put together from what its own pieces say (<paramref name="own"/>)
     /// and what each tree it puts down says — kept with that tree, seen where it is put down — one after another by where in the source
-    /// each stands. Null where it puts none down, or where something of its own stands among what a tree it puts down stands for, so the
-    /// two cannot be put one after the other.
+    /// each stands, not where in this tree it is put down: a page puts its header down before its body and its notes after the lines citing
+    /// them, whatever their words' places in the source. Trees standing over the same stretch — a header put down on every page, a note inside
+    /// the line citing it — are one run, their items in the order <paramref name="order"/> gives, as a list gathered from every piece puts them.
+    /// Null where it puts none down, or where something of its own stands among what a tree it puts down stands for.
     /// </summary>
     private IReadOnlyList<T>? Among<T>(IReadOnlyList<T> own, Func<LayoutTree, IReadOnlyList<T>> mounted, Func<LayoutMount, LayoutMounted, Func<T, T>> seen,
-                                       Func<T, int> offset, Func<T, T, bool> same)
+                                       Func<T, int> offset, Comparison<T> order, Func<T, T, bool> same)
     {
         if (_mounts is not { Count: > 0 }) return null;
 
-        var parts = new List<(IReadOnlyList<T> Own, Func<T, T> Seen)>(_mounts.Count * 2 + 1);
-        var pieces = new List<int>(_mounts.Count * 2 + 1);
-        var (next, reached) = (0, int.MinValue);
+        // Where in the source each tree put down stands, from its first stop to its last.
+        var standing = new List<(int From, int To, int At)>(_mounts.Count);
+        foreach (var (at, mount) in _mounts)
+            if (mount.Tree.Stops is { Count: > 0 } stops) standing.Add((stops[0] + mount.Shift, stops[^1] + mount.Shift, at));
+
+        standing.Sort(static (a, b) => a.From != b.From ? a.From.CompareTo(b.From) : a.At.CompareTo(b.At));
+
+        var parts = new List<(IReadOnlyList<T> Own, Func<T, T> Seen)>(standing.Count * 2 + 1);
+        var pieces = new List<int>(standing.Count * 2 + 1);
+        var next = 0;
 
         void Owned(int to)
         {
@@ -262,31 +275,65 @@ public sealed class LayoutTree
             while (next < own.Count && offset(own[next]) <= to) run.Add(own[next++]);
             if (run.Count > 0)
             {
-            parts.Add((run, static item => item));
-            pieces.Add(-1);
+                parts.Add((run, static item => item));
+                pieces.Add(-1);
             }
         }
 
-        foreach (var at in _mounts.Keys.Order())
+        for (var first = 0; first < standing.Count;)
         {
-            var mount = _mounts[at];
-            if (mount.Tree.Stops is not { Count: > 0 } stops) continue;
-
-            // Where in the source the tree put down stands, from its first stop to its last: what is the holder's own before it goes first.
-            var (from, to) = (stops[0] + mount.Shift, stops[^1] + mount.Shift);
-            if (from < reached) return null;
+            var (from, to, at) = standing[first];
+            var end = first + 1;
+            while (end < standing.Count && standing[end].From < to) to = Math.Max(to, standing[end++].To);
 
             Owned(from);
             if (next < own.Count && offset(own[next]) < to) return null;
 
-            parts.Add((mounted(mount.Tree), seen(mount, new LayoutMounted(this, at, null))));
-            pieces.Add(at);
-            reached = to;
+            if (end == first + 1)
+            {
+                var mount = _mounts[at];
+                parts.Add((mounted(mount.Tree), seen(mount, new LayoutMounted(this, at, null))));
+                pieces.Add(at);
+            }
+            else
+            {
+                parts.Add((Interleaved(standing.GetRange(first, end - first), mounted, seen, order, same), static item => item));
+                pieces.Add(-1);
+            }
+
+            first = end;
         }
 
         Owned(int.MaxValue);
 
         return new MountedList<T>(parts, same, pieces);
+    }
+
+    /// <summary>
+    /// What the trees put down at <paramref name="trees"/> say, standing over the same stretch of the source, as one list: each item seen where its
+    /// tree is put down, in the order <paramref name="order"/> gives — those it cannot tell apart in the order the trees are put down — and an item
+    /// the same as the one before it left out.
+    /// </summary>
+    private List<T> Interleaved<T>(List<(int From, int To, int At)> trees, Func<LayoutTree, IReadOnlyList<T>> mounted,
+                                   Func<LayoutMount, LayoutMounted, Func<T, T>> seen, Comparison<T> order, Func<T, T, bool> same)
+    {
+        trees.Sort(static (a, b) => a.At.CompareTo(b.At));
+
+        var items = new List<(T Item, int Walked)>();
+        foreach (var (_, _, at) in trees)
+        {
+            var mount = _mounts![at];
+            var (own, lift) = (mounted(mount.Tree), seen(mount, new LayoutMounted(this, at, null)));
+            for (var item = 0; item < own.Count; item++) items.Add((lift(own[item]), items.Count));
+        }
+
+        items.Sort((a, b) => order(a.Item, b.Item) is var by and not 0 ? by : a.Walked.CompareTo(b.Walked));
+
+        var interleaved = new List<T>(items.Count);
+        foreach (var (item, _) in items)
+            if (interleaved.Count == 0 || !same(interleaved[^1], item)) interleaved.Add(item);
+
+        return interleaved;
     }
 
     /// <summary><paramref name="piece"/>, of a tree put down at <paramref name="outer"/>, seen from outside it — through every mount it was already seen through, and that one.</summary>

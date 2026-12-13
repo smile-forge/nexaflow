@@ -247,7 +247,7 @@ public sealed partial class OdtBuilder
                            double[] heights, IReadOnlyList<OdtRowLook> looks, double wide)
     {
         var into = new LayoutBuilder(Medium);
-        into.Open(OdtPieceKinds.Row, row.Part, stops: LayoutStops.None);
+        into.Open(OdtPieceKinds.Row, row.Part, stops: LayoutStops.None, paints: new LayoutPaint(Kept: new LayoutKept()));
 
         if (row.Look.Background is { } wash) into.Draw(new WashMark(new LayoutRect(0, 0, wide, heights[at]), Ink(wash)));
 

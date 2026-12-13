@@ -61,20 +61,8 @@ public sealed partial class MarkdownBuilder : ContentBuilder
         return new Laid(into.Seal(), Math.Max(_reach, 1), Math.Max(_y, 1), Trouble()) { Ends = _ends };
     }
 
-    /// <summary>
-    /// About how many pieces the document will come to: what its kept blocks came to last time, and a little over for the block typed
-    /// in — so the document's lists are made once at about the size they end up rather than grown to it.
-    /// </summary>
-    private int Expected()
-    {
-        if (LaidBlocks.Of(Reading.Root) is not { } laid) return 0;
-
-        var pieces = 1;
-        for (var at = 0; at < Reading.Root.Children.Count; at++)
-            if (!Reading.Root.Children[at].Derived && laid.For(at)?.Last is { } last) pieces += last.Tree.Count;
-
-        return pieces + (pieces / 8);
-    }
+    /// <summary>The pieces the document's own builder holds: the document's piece and one for each block, which holds what the block was laid as.</summary>
+    private int Expected() => Reading.Root.Children.Count + 1;
 
     // ── Blocks ──────────────────────────────────────────────────────────────
 
