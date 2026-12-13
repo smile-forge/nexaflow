@@ -128,7 +128,59 @@ public class DocxKeptLayingTests
              engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false), "the row taken out again");
     });
 
-    private static void Same(Laid expected, Laid actual, string what)
+    [TestMethod]
+    public void PagesPouredAgainFromWhereALetterLands_AreThePagesPouredFromNothing() => UiThread.Run(() =>
+    {
+        // Many pages: paragraphs of every length, headings kept with what follows them, and a long table whose heading row heads every page it runs onto.
+        var body = new System.Text.StringBuilder();
+        for (var paragraph = 0; paragraph < 90; paragraph++)
+        {
+            if (paragraph % 9 == 0) body.Append($"<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:t>Heading {paragraph}</w:t></w:r></w:p>");
+            body.Append($"<w:p><w:r><w:t xml:space=\"preserve\">Paragraph {paragraph} {string.Concat(Enumerable.Repeat("words that wrap ", paragraph % 7 * 4))}end</w:t></w:r></w:p>");
+        }
+
+        body.Append("<w:tbl><w:tblGrid><w:gridCol w:w=\"4000\"/><w:gridCol w:w=\"4000\"/></w:tblGrid>");
+        body.Append("<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:p><w:r><w:t>Head one</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Head two</w:t></w:r></w:p></w:tc></w:tr>");
+        for (var row = 0; row < 120; row++)
+            body.Append($"<w:tr><w:tc><w:p><w:r><w:t>Cell {row}</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Beside {row}</w:t></w:r></w:p></w:tc></w:tr>");
+        body.Append("</w:tbl><w:p><w:r><w:t>After the table</w:t></w:r></w:p>");
+
+        var document = DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true)
+                       + $"<w:document {Namespaces}><w:body>{body}"
+                       + "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\"/></w:sectPr>"
+                       + "</w:body></w:document>";
+
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var state = EditState.For(document);
+        engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false);
+
+        var typings = new (string What, string After, string Typed)[]
+        {
+            ("a paragraph grown by a line, every page after it poured on", "Paragraph 40 ", string.Concat(Enumerable.Repeat("more words ", 12))),
+            ("a letter in a paragraph on a later page", "Paragraph 70", "x"),
+            ("a letter in the heading kept with what follows", "Heading 45", "x"),
+            ("a letter in a row of the long table", "Cell 60", "x"),
+            ("a row grown by a line", "Cell 90", " " + string.Concat(Enumerable.Repeat("long cell text ", 20))),
+        };
+
+        foreach (var (what, after, typed) in typings)
+        {
+            state = state.MoveCaretTo(state.Document.IndexOf(after) + after.Length).Write(typed);
+            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(state.Document), AvaloniaStyles.Light, 1000, false),
+                 engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false), what);
+        }
+
+        // And taken back again, a letter at a time, so what grew shrinks.
+        var grown = state.Document.IndexOf("Paragraph 40 ") + "Paragraph 40 ".Length;
+        for (var letter = 0; letter < 30; letter++)
+        {
+            state = state.Select(grown, grown + 1).Write(string.Empty);
+            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(state.Document), AvaloniaStyles.Light, 1000, false),
+                 engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false), $"letter {letter + 1} taken back from the grown paragraph");
+        }
+    });
+
+    internal static void Same(Laid expected, Laid actual, string what)
     {
         Assert.AreEqual(expected.Size, actual.Size, $"{what}: size");
 

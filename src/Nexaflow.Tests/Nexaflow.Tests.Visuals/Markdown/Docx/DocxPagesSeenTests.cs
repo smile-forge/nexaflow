@@ -44,6 +44,40 @@ public class DocxPagesSeenTests
     });
 
     [TestMethod]
+    public void LettersTypedOnAFarPage_AreLaidThere_AndEveryOtherPageComesTogetherWhereTheReaderGoes() => UiThread.Run(() =>
+    {
+        MarkdownEditorHarness.Engine(Long, shown =>
+        {
+            int At(string words) => shown.Current.Document.IndexOf(words);
+            bool Laid(string words) => shown.Laid.Root.WordsAt(At(words) + 1).Exists;
+            int Sheets() => shown.Laid.Root.SelfAndDescendants().Count(piece => piece.Kind == DocxPieceKinds.Page);
+
+            MarkdownEditorHarness.PlaceCaret(shown, At("Page9 line3") + "Page9 line3".Length);
+            MarkdownEditorHarness.Pump();
+            foreach (var letter in "xyz")
+            {
+                MarkdownEditorHarness.Type(shown, letter.ToString());
+                MarkdownEditorHarness.Pump();
+            }
+
+            Assert.IsTrue(Laid("Page9 line3xyz"), "the letters typed are laid where they were typed");
+            Assert.AreEqual(At("Page9 line3xyz") + "Page9 line3xyz".Length, shown.Engine.Editor.Caret, "the caret stands after them");
+            Assert.AreEqual(Pages, Sheets(), "every page stands where it stood");
+
+            MarkdownEditorHarness.PlaceCaret(shown, At("Page3 line2") + 2);
+            MarkdownEditorHarness.Pump();
+            Assert.IsTrue(Laid("Page3 line2"), "a page before the one typed on comes together where the caret goes to it");
+
+            MarkdownEditorHarness.Type(shown, "w");
+            MarkdownEditorHarness.Pump();
+            MarkdownEditorHarness.PlaceCaret(shown, At("Page9 line3xyz") + 2);
+            MarkdownEditorHarness.Pump();
+            Assert.IsTrue(Laid("Page9 line3xyz"), "and the page typed on before, kept through a letter typed before it, comes together as it reads now");
+            Assert.AreEqual(At("Page9 line3xyz") + 2, shown.Engine.Editor.Caret, "the caret standing where it was put");
+        }, language: "docx");
+    });
+
+    [TestMethod]
     public void APictureOfALongDocument_IsEveryPagePutTogether() => UiThread.Run(() =>
     {
         MarkdownEditorHarness.Engine(Long, shown =>

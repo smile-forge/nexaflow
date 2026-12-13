@@ -8,7 +8,7 @@ namespace Nexaflow.Markdown.Layout.Docx;
 /// A document's notes as its pages put them down: each footnote laid at the width of the column its mark stands in, the separator Word draws
 /// above them, and the endnotes, which follow the document's text as paragraphs of their own.
 /// </summary>
-internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlockLaying laying)
+internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlockLaying laying, Func<ContentPart, DocxBlockAt>? where = null)
 {
     private readonly Dictionary<(string Id, double Width), (LayoutTree Tree, double Height)?> _laid = [];
 
@@ -39,6 +39,19 @@ internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlo
     /// <summary>The separator above a page's footnotes, as the document writes it — its footnote of that type — laid <paramref name="width"/> wide.</summary>
     public (LayoutTree Tree, double Height)? Separator(double width) =>
         Separating("footnote") is ({ } note, var part) ? laying.Stacked(note, part, width, null) : null;
+
+    /// <summary>Where the footnote <paramref name="id"/> — none, the separator above a page's footnotes — stands in the reading, or null: found once for each.</summary>
+    public (int Start, int End)? Span(string? id)
+    {
+        var key = id ?? string.Empty;
+        if (_spans.TryGetValue(key, out var known)) return known;
+
+        var note = id is null ? Separating("footnote").Note : Note("footnote", id).Note;
+        return _spans[key] = note is null ? null : (note.Start, note.End);
+    }
+
+    /// <summary>Where each footnote asked after stands, by its id — the separator by none.</summary>
+    private readonly Dictionary<string, (int Start, int End)?> _spans = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The note of <paramref name="kind"/> — <c>footnote</c>, <c>endnote</c> — the document writes as the separator drawn above its notes of
@@ -106,18 +119,23 @@ internal sealed class DocxNotesLaying(ContentPart root, DocxFacts facts, DocxBlo
         foreach (var child in node.Children) Endnoted(child, into, top: false);
     }
 
-    /// <summary>Each paragraph of <paramref name="note"/>, in <paramref name="part"/>, laid <paramref name="width"/> wide onto <paramref name="blocks"/>.</summary>
+    /// <summary>
+    /// Each paragraph of <paramref name="note"/>, in <paramref name="part"/>, laid <paramref name="width"/> wide onto <paramref name="blocks"/> — each standing
+    /// where <paramref name="where"/> keeps it, so a page kept from a pouring before finds it as the reading now has it.
+    /// </summary>
     private void Laid(ContentPart note, string part, double width, List<DocxFlowBlock> blocks)
     {
         foreach (var paragraph in note.Children)
         {
+            var at = where?.Invoke(paragraph) ?? new DocxBlockAt().Is(paragraph);
+
             // A table is laid as its rows, which the paging puts down one by one.
             if (paragraph.Node is DocxTable table)
             {
                 var rows = laying.TableLaid(paragraph, table, part, width, null);
-                blocks.Add(new DocxFlowBlock(paragraph, null, rows.Height) { Table = rows });
+                blocks.Add(new DocxFlowBlock(at, table, paragraph, null, rows.Height) { Table = rows });
             }
-            else if (laying.Lay(paragraph, part, width) is { } laid) blocks.Add(new DocxFlowBlock(paragraph, laid.Tree, laid.Height));
+            else if (laying.Lay(paragraph, part, width) is { } laid) blocks.Add(new DocxFlowBlock(at, paragraph.Node, paragraph, laid.Tree, laid.Height));
         }
     }
 }

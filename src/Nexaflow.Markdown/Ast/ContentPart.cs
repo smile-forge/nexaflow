@@ -98,6 +98,19 @@ public sealed class ContentPart : ISourcePart
     public int ChildCount => this.Node.Children.Count;
 
     /// <summary>
+    /// Where its part at <paramref name="index"/> begins and how many characters it stands for — worked out as the part itself works them out, from where
+    /// each begins, without making it.
+    /// </summary>
+    public (int Start, int Length) ChildSpan(int index)
+    {
+        var child = this.Node.Children[index];
+        var stood = child.Offset is { } begins ? begins + this.ChildShift : (int?)null;
+        var inherited = stood is not null ? null : this._derived ?? (child.Role is Roles.Derived or Roles.Supplied ? this.Start : (int?)null);
+
+        return (stood ?? inherited ?? this.Starts()[index], inherited is null ? child.Width : 0);
+    }
+
+    /// <summary>
     /// Where the first and the last of its parts reaching into <paramref name="from"/>…<paramref name="to"/> stand among them — found by where each
     /// begins, in halves, making none of them — an empty range, the last before the first, where none does.
     /// </summary>

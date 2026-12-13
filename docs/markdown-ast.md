@@ -229,8 +229,10 @@ screen as it moves is brought only as far as it needs. A builder that cannot lay
 of what it reads lays all of it, as every builder but those laying line by line does. A line of code is coloured
 and cut in one pass (`CodeParser.InLines`), and one said and coloured as a line the reading was cut into before is that
 line again (`CodeLinePool`), moved along where it now stands — so colours landing for a unit make only the lines they
-changed, and a block is hashed once: a block handed back as the very block it was is taken as itself, and the hash of every other
-goes with what was laid for it (`LaidBlock.Shape`), so nothing beside the reading is kept for a block.
+changed, and a block is hashed only where it is to be matched by what it says: a block handed back as the very block it was is
+taken as itself, one the change says was written in is laid afresh without being hashed, and the blocks of a reading leaving are
+listed by their hashes only when a block asks to be matched; the hash goes with what was laid for it (`LaidBlock.Shape`), so
+nothing beside the reading is kept for a block.
 
 **Text shown as typed** — a page's source beside the page, under `ContentLanguages.AsTyped` — is plain text (`Shipped.Text`). Its
 reading holds the characters as written, cut for the stretches laid into lines, each its words and the spaces between them
@@ -857,8 +859,8 @@ What one unit says reaches the others through the engine, never by one unit read
   with it.
 
 The document read as blocks is its units: what asks for the block at a place asks the unit holding it, worked over then
-where nothing has laid it. What spares a unit laid again is reuse inside it, keyed on identity, never on a guess about
-what an edit touched:
+where nothing has laid it. What spares a unit laid again is reuse inside it, keyed on identity and on what the parser says
+it read again, never on a guess about what an edit touched:
 
 - **A block written as it was is read as it was.** The engine keeps a parse per document (`MarkdownParser.Parsing`)
   that hands back every block written exactly as last time beside the same definitions as the very block it handed out
@@ -877,6 +879,22 @@ what an edit touched:
   count carried in from the pieces before it, the facts the document's other parts say — and finds it again when the parser hands back
   the same piece (§2, origins); the edit handling forgets what an edit reaches beyond the piece it writes in. What a stage keeps goes
   with the piece it was made from, and a stage that asks to keep nothing costs nothing.
+- **What changed is told, where what made the tree can say** (`SyntaxChange`). A parser that read again only what a change
+  reached says which runs of which node's children it made again, by the way down to them, and what the change is in its
+  language's own words (`ChildChange.Kind` — the docx parser's `DocxChange.Characters`, only characters between tags
+  written). Each stage is told it with the tree (`IAstStage.Run(tree, change)`) and follows it from what it made of the tree
+  before (`StageMemory.Staged`): it works over only what the change reached and says in turn what it changed, or hands on
+  none where it cannot say — a count carried on otherwise, a note numbered again — and every stage after it works its tree
+  over whole. The builder is told it with the reading (`ContentReading.Change`). `DocxRereadingTests` holds what a parse says
+  against what it read, and `DocxKeptStagesTests` every stage's following against its tree worked over from nothing.
+- **A Word document lays only what a change reached, and pours its pages again only from where it landed.** A table is laid
+  as its rows (`DocxTableLaid`): a row written in is laid again in the columns the table has, every other row kept, and the
+  paging puts the rows down one by one. A block kept is put down as it was laid, and what it names is found in the reading
+  as it now is only on a page a reader reaches (`DocxPlaced`, `DocxBlockAt`). The pouring is kept (`DocxPoured`): the pages
+  before the one holding what stands just before the first thing poured otherwise are taken as they were, and the pages after
+  it from the first page that starts as one of them did, after everything poured otherwise. `DocxKeptLayingTests` holds a
+  document typed in to the same document laid from nothing, and `DocxKeptLayingCorpusTests` real documents
+  (`NEXAFLOW_DOCX_TYPED`).
 - **Slow work is never waited on** — see [§8](#8-the-engine).
 
 ## 12. Adding a language
