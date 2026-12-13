@@ -19,6 +19,34 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
     public ContentNode Run(ContentNode tree) => Rebuilt(tree);
 
     /// <summary>
+    /// What <paramref name="tree"/>'s paragraphs read as, told <paramref name="change"/> since the tree read last: what that read as, but down what the change
+    /// reached above the text's blocks, and every block it reached read afresh.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(ReadSpaces), tree, change, this.Run, (was, made) =>
+            this.Followed(tree, was, made, change!.Children, -1) is { } spaced ? new StagedTree(spaced, OdtFollowing.Told(change, made)) : null);
+
+    /// <summary>
+    /// <paramref name="node"/>, standing <paramref name="depth"/> deep, read as <paramref name="made"/> was of <paramref name="was"/> but where
+    /// <paramref name="changes"/> say what it holds changed: what holds the text's blocks followed into, and every other piece the change reached read afresh.
+    /// </summary>
+    private ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> changes, int depth)
+    {
+        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, changes, (_, child, stood, kept, within) =>
+            child.IsDerived || child.IsLeaf ? child
+            : within is not null && stood is not null && kept is not null && OdtReading.AboveBlocks(depth + 1) && !(child is OdtElementNode paragraph && (paragraph.Is(Text.P) || paragraph.Is(Text.H)))
+                ? this.Followed(child, stood, kept, within, depth + 1)
+                : this.Rebuilt(child));
+
+        if (children is null) return null;
+
+        var spaced = SyntaxChange.Remade(node, children);
+        if (node.IsOrigin) OdtKept.Keep(memory, typeof(ReadSpaces), node, null, spaced);
+        return spaced;
+    }
+
+    /// <summary>
     /// <paramref name="node"/> with every paragraph in it read, each paragraph reading its own spaces — an origin of the document kept from one
     /// reading to the next while it is the very piece it was.
     /// </summary>

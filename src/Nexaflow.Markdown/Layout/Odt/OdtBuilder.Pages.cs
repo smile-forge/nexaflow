@@ -23,7 +23,7 @@ public sealed partial class OdtBuilder
         var kept = Memory?.Recalled<KeptFilling>(typeof(Filling));
 
         var filled = new Filling(this, document.Sheet, kept is not null && kept.Basis.Equals(basis) ? kept : null)
-            .Fill([.. Elements(text)], () => _endnotes, basis);
+            .Fill(new OdtBlocks(text), () => _endnotes, basis);
 
         Memory?.Keep(typeof(Filling), filled);
         _pagesFilled = filled;
@@ -106,7 +106,7 @@ public sealed partial class OdtBuilder
         private readonly List<int> _inColumn = [];
 
         /// <summary>The text's blocks, in order.</summary>
-        private IReadOnlyList<ContentPart> _blocks = [];
+        private OdtBlocks _blocks = null!;
 
         /// <summary>Which block is being handed to the pages, and its slices as they were handed — what says whether a page starts clean.</summary>
         private int _ordinal = -1;
@@ -137,7 +137,7 @@ public sealed partial class OdtBuilder
         /// The pages <paramref name="blocks"/> fill: each block's breaks taken before it is laid, so it is laid at the width of the column it
         /// starts in, and its slices placed in turn — then <paramref name="last"/>, the endnotes gathered while laying them, on a page of their own.
         /// </summary>
-        public KeptFilling Fill(IReadOnlyList<ContentPart> blocks, Func<List<OdtSlice>> last, FillingBasis basis)
+        public KeptFilling Fill(OdtBlocks blocks, Func<List<OdtSlice>> last, FillingBasis basis)
         {
             _blocks = blocks;
             (_lastPage, _endnotesBefore, _width, _noteWidth) = (new int[blocks.Count], new int[blocks.Count], new double[blocks.Count], new double[blocks.Count]);
@@ -209,10 +209,10 @@ public sealed partial class OdtBuilder
 
             // The blocks the edit left as they were, before it and after it: the very blocks they were.
             var same = 0;
-            while (same < was.Count && same < now.Count && ReferenceEquals(was[same].Node, now[same].Node)) same++;
+            while (same < was.Count && same < now.Count && ReferenceEquals(was.Node(same), now.Node(same))) same++;
 
             var tail = 0;
-            while (tail < was.Count - same && tail < now.Count - same && ReferenceEquals(was[^(tail + 1)].Node, now[^(tail + 1)].Node)) tail++;
+            while (tail < was.Count - same && tail < now.Count - same && ReferenceEquals(was.Node(was.Count - 1 - tail), now.Node(now.Count - 1 - tail))) tail++;
 
             (_changedTo, _along) = (now.Count - tail - 1, now.Count - was.Count);
             _by = tail > 0 ? now[^1].Start - was[^1].Start : 0;
@@ -669,7 +669,7 @@ public sealed partial class OdtBuilder
     {
         public required List<OdtPage> Pages { get; init; }
 
-        public required IReadOnlyList<ContentPart> Blocks { get; init; }
+        public required OdtBlocks Blocks { get; init; }
 
         public required int[] LastPage { get; init; }
 
@@ -827,14 +827,7 @@ public sealed partial class OdtBuilder
 
         foreach (var place in asked.Places)
         {
-            var on = pages.Count - 1;
-
-            for (var index = 0; index < pages.Count; index++)
-                if (Stretch(pages[index], null) is { } stretch && stretch.End >= place)
-                {
-                    on = index;
-                    break;
-                }
+            var on = PageReaching(pages, place);
 
             if (on < 0) continue;
             if (!placed.TryGetValue(on, out var held)) placed[on] = held = [];
@@ -842,6 +835,33 @@ public sealed partial class OdtBuilder
         }
 
         return placed;
+    }
+
+    /// <summary>
+    /// The first of <paramref name="pages"/> whose slices reach <paramref name="place"/> or past it — the last page where none does, -1 where there are
+    /// none — found by halves: the body's slices are placed in the order they are written, so where each page's stretch ends only grows from one page
+    /// to the next, and a page standing for no source ends where the nearest before it that does ends.
+    /// </summary>
+    private static int PageReaching(List<OdtPage> pages, int place)
+    {
+        var (low, high) = (0, pages.Count);
+
+        while (low < high)
+        {
+            var middle = (low + high) >>> 1;
+            if (EndsBefore(middle)) low = middle + 1;
+            else high = middle;
+        }
+
+        return low < pages.Count ? low : pages.Count - 1;
+
+        bool EndsBefore(int index)
+        {
+            for (var at = index; at >= 0; at--)
+                if (Stretch(pages[at], null) is { } stretch) return stretch.End < place;
+
+            return true;
+        }
     }
 
     /// <summary>The stretch of source a page's body is drawn from, reaching the places laid with it — or null for a page drawn from none.</summary>

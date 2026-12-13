@@ -51,12 +51,19 @@ public class OdtKeptStagesTests
         ("the two joined again", text => text.Replace("A </text:p><text:p><text:span", "A <text:span")),
         ("the automatic style every bold word is set in changed", text => text.Replace("fo:font-weight=\"bold\"", "fo:font-style=\"italic\"")),
         ("a letter typed into the last words", text => text.Replace("Last ", "Lastly ")),
+        ("a letter typed into a list's item", text => text.Replace("Apples", "Applesx")),
+        ("a letter typed into a note", text => text.Replace("<text:p>One</text:p>", "<text:p>Ones</text:p>")),
+        ("a letter typed into a heading", text => text.Replace("Second heading", "Second headings")),
+        ("a letter typed into a table's cell", text => text.Replace("In a cell", "In a cellx")),
+        ("an item taken out of the first list", text => text.Replace("<text:list-item><text:p>Pears</text:p></text:list-item>", string.Empty)),
+        ("a heading put in before the second", text => text.Replace("<text:h text:outline-level=\"2\">", "<text:h text:outline-level=\"1\">Put in</text:h><text:h text:outline-level=\"2\">")),
+        ("a note taken out", text => text.Replace("word<text:note text:note-class=\"footnote\"><text:note-citation/><text:note-body><text:p>Two</text:p></text:note-body></text:note>", "word")),
     ];
 
     private static IAstStage[] Stages(StageMemory? memory) =>
     [
         new ResolveNames(memory), new ResolveStyles(memory), new ReadSpaces(memory), new NumberLists(memory), new PromoteHeadings(memory),
-        new FindPictures(null, memory), new ReadChanges(),
+        new FindPictures(null, memory), new ReadChanges(memory),
     ];
 
     private static ContentNode Worked(ContentNode read, StageMemory? memory) => new AstPipeline(Stages(memory)).Run(read);
@@ -78,6 +85,51 @@ public class OdtKeptStagesTests
 
             Assert.AreEqual(Shape(Worked(OdtParser.Parse(text), null)), Shape(Worked(parse(text).Tree, memory)), what);
         }
+    }
+
+    [TestMethod]
+    public void EveryChangeInTurn_EachStageToldWhatChanged_IsTheDocumentWorkedOverFromNothing()
+    {
+        var parse = OdtParser.Parsing();
+        var memory = new StageMemory();
+        var text = Sample;
+
+        Told(parse(text), memory);
+
+        foreach (var (what, change) in Changes)
+        {
+            text = change(text);
+            var told = Told(parse(text), memory);
+
+            // A letter typed changes what every stage made only in the block it was typed in, so each says so to the next, down to the builder.
+            if (what.StartsWith("a letter typed", StringComparison.Ordinal)) Assert.IsNotNull(told.Change, $"{what}: what changed is told through every stage");
+
+            Assert.AreEqual(text, told.Tree.Print(), $"{what}: prints as written");
+            Assert.AreEqual(Shape(Worked(OdtParser.Parse(text), null)), Shape(told.Tree), what);
+        }
+    }
+
+    [TestMethod]
+    public void ABlockAfterALetterTyped_EachStageToldWhatChanged_IsTheBlockItWas()
+    {
+        var parse = OdtParser.Parsing();
+        var memory = new StageMemory();
+
+        var before = Blocks(Told(parse(Sample), memory).Tree);
+        var after = Blocks(Told(parse(Sample.Replace("Opening words", "Opening wordsxyz")), memory).Tree);
+
+        Assert.AreEqual(before.Count, after.Count);
+        for (var at = 0; at < before.Count; at++)
+            if (at == 1) Assert.AreNotSame(before[at], after[at], "the block written in is worked over again");
+            else Assert.AreSame(before[at], after[at], $"block {at}, its notes and lists counted from what they were, is the block it was");
+    }
+
+    /// <summary>What the stages make of what a parse read, each told what the one before it changed — as the engine runs them.</summary>
+    private static StagedTree Told(ContentParse read, StageMemory memory)
+    {
+        var staged = new StagedTree(read.Tree, read.Change);
+        foreach (var stage in Stages(memory)) staged = stage.Run(staged.Tree, staged.Change);
+        return staged;
     }
 
     [TestMethod]

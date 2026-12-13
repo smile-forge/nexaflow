@@ -35,6 +35,27 @@ internal sealed class NumberLists(StageMemory? memory = null) : IAstStage
         return document.With(parts);
     }
 
+    /// <summary>
+    /// What <paramref name="tree"/> is numbered as, told <paramref name="change"/> since the tree numbered last: what that was numbered as, but down what the
+    /// change reached that holds the text's blocks, and every block it reached numbered afresh from the counts what it replaced was numbered from — or the
+    /// whole numbered, where what the change made leaves the counts otherwise than what it replaced did.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(NumberLists), tree, change, this.Run, (was, made) =>
+        {
+            if (tree is not OdtDocumentNode document || was is not OdtDocumentNode before || !ReferenceEquals(document.Sheet, before.Sheet)) return null;
+
+            var counting = new Counting(document.Sheet, memory);
+            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, stood, kept, within) =>
+                part is not OdtElementNode root ? part
+                : within is not null && stood is OdtElementNode read && kept is OdtElementNode numbered
+                    ? counting.Followed(root, read, numbered, within, OdtDocumentNode.PartOf(root), 0)
+                    : null);
+
+            return parts is null ? null : new StagedTree(document.With(parts), OdtFollowing.Told(change, made));
+        });
+
     /// <summary>The counters of one list as it runs through the document: a number and whether it has begun, at each level.</summary>
     private sealed class Counters
     {
@@ -86,11 +107,49 @@ internal sealed class NumberLists(StageMemory? memory = null) : IAstStage
         public override int GetHashCode() => At.Length;
     }
 
-    /// <summary>What a heading of the document's was numbered with: the sheet, its part, and where the outline stood before it.</summary>
-    private sealed record Outlining(OdtStyleSheet Sheet, OdtPart Part, CountersState Before);
+    /// <summary>
+    /// Where every count stands at one place in the document — each list carried on by its id and by its style, the list numbered last, and the outline —
+    /// as a value: what an origin holding something numbered is numbered from and leaves, compared by what it says, a list's counters shared between an id
+    /// and a style shared still. Ids and styles stand in the order they were first counted, so two walks of the same document say them alike.
+    /// </summary>
+    private sealed class CountingState(string[] ids, string[] styles, int[] holding, CountersState[] counters, CountersState outline) : IEquatable<CountingState>
+    {
+        /// <summary>Every list id carried on, in the order first counted.</summary>
+        public string[] Ids { get; } = ids;
 
-    /// <summary>What a heading was numbered as, and where the outline stood once it was.</summary>
-    private sealed record Outlined(OdtElementNode Made, CountersState After);
+        /// <summary>Every list style a list was last numbered in, in the order first counted.</summary>
+        public string[] Styles { get; } = styles;
+
+        /// <summary>Which of <see cref="Counters"/> each id, then each style, then the list numbered last holds — -1 for none.</summary>
+        public int[] Holding { get; } = holding;
+
+        /// <summary>Where each list's levels stand.</summary>
+        public CountersState[] Counters { get; } = counters;
+
+        /// <summary>Where the outline's levels stand.</summary>
+        public CountersState Outline { get; } = outline;
+
+        public bool Equals(CountingState? other)
+        {
+            if (other is null || !Ids.AsSpan().SequenceEqual(other.Ids) || !Styles.AsSpan().SequenceEqual(other.Styles)) return false;
+            if (!Holding.AsSpan().SequenceEqual(other.Holding) || Counters.Length != other.Counters.Length || !Outline.Equals(other.Outline)) return false;
+
+            for (var at = 0; at < Counters.Length; at++)
+                if (!Counters[at].Equals(other.Counters[at])) return false;
+
+            return true;
+        }
+
+        public override bool Equals(object? obj) => Equals(obj as CountingState);
+
+        public override int GetHashCode() => Holding.Length;
+    }
+
+    /// <summary>What an origin holding something numbered was numbered from: the sheet, its part, and where every count stood before it.</summary>
+    private sealed record NumberedFrom(OdtStyleSheet Sheet, OdtPart Part, CountingState Before);
+
+    /// <summary>What an origin holding something numbered was numbered as, and where every count stood once it was.</summary>
+    private sealed record NumberedAs(OdtElementNode Made, CountingState After);
 
     /// <summary>Where an element stands among lists: the list's counters, its style and the level of the items in it.</summary>
     private sealed record Within(Counters Counters, string? Style, int Level, OdtPart Part);
@@ -102,61 +161,197 @@ internal sealed class NumberLists(StageMemory? memory = null) : IAstStage
         private Counters? _lastList;
         private readonly Counters _outline = new();
 
-        public OdtElementNode Walk(OdtElementNode element, OdtPart part, Within? list)
-        {
-            // An origin holding nothing this numbers is passed by unwalked, what it holds touching no count — known once for the very piece it is.
-            if (element.IsOrigin && list is null && memory is not null)
-            {
-                if (OdtKept.Recalled<OdtElementNode>(memory, typeof(NumberLists), element, null) is { } unnumbered) return unnumbered;
+        public OdtElementNode Walk(OdtElementNode element, OdtPart part, Within? list) =>
+            element.IsOrigin && list is null && memory is not null ? this.Kept(element, part) : this.Walked(element, part, list);
 
-                if (!Numbers(element))
-                {
-                    OdtKept.Keep(memory, typeof(NumberLists), element, null, element);
-                    return element;
-                }
-            }
-
-            if (element.Is(Text.H) && list is null) return element.IsOrigin && memory is not null ? KeptOutlined(element, part) : Outlined(element, part);
-
-            var made = element.Is(Text.List) ? Listed(element, part, list)
-                : element.Is(Text.NumberedParagraph) ? Numbered(element, part)
-                : Children(element, child => Walk(child, part, list));
-
-            return element.IsOrigin && list is null && memory is not null ? Settled(element, made) : made;
-        }
+        /// <summary>What <paramref name="element"/> is numbered as, standing in <paramref name="list"/> or in none: what it holds walked, each label said.</summary>
+        private OdtElementNode Walked(OdtElementNode element, OdtPart part, Within? list) =>
+            element.Is(Text.H) && list is null ? this.Outlined(element, part)
+            : element.Is(Text.List) ? this.Listed(element, part, list)
+            : element.Is(Text.NumberedParagraph) ? this.Numbered(element, part)
+            : Children(element, child => this.Walk(child, part, list));
 
         /// <summary>
-        /// A heading of the document's numbered by the outline — kept while it is the very heading it was and the outline stands where it stood before
-        /// it, the outline then put where numbering it left it.
+        /// <paramref name="element"/>, an origin of the document standing in no list, numbered — kept from one reading to the next: one holding nothing this
+        /// numbers known once for the very piece it is; one that does numbered again only where the counts carried into it are not those it was numbered from,
+        /// the counts then put where numbering it left them. What it comes to is what it came to last time, the very object, where it is numbered just as it
+        /// was: so whatever was kept of it after this stage is found again.
         /// </summary>
-        private OdtElementNode KeptOutlined(OdtElementNode heading, OdtPart part)
+        private OdtElementNode Kept(OdtElementNode element, OdtPart part)
         {
-            var basis = new Outlining(sheet, part, _outline.State);
-            if (OdtKept.Recalled<Outlined>(memory, typeof(NumberLists), heading, basis) is { } kept)
+            var said = OdtKept.Last(memory, typeof(NumberLists), element);
+            if (said?.What is OdtElementNode unnumbered) return unnumbered;
+
+            if (said is null && !this.Numbers(element))
             {
-                _outline.Restore(kept.After);
+                OdtKept.Keep(memory, typeof(NumberLists), element, null, element);
+                return element;
+            }
+
+            var from = new NumberedFrom(sheet, part, this.State);
+            if (said is { What: NumberedAs kept } && from.Equals(said.Basis))
+            {
+                this.Restore(kept.After);
                 return kept.Made;
             }
 
-            var made = Outlined(heading, part);
-            OdtKept.Keep(memory, typeof(NumberLists), heading, basis, new Outlined(made, _outline.State));
+            var made = this.Walked(element, part, null);
+            if (said?.What is NumberedAs before && Alike(made, before.Made)) made = before.Made;
+
+            OdtKept.Keep(memory, typeof(NumberLists), element, from, new NumberedAs(made, this.State));
             return made;
         }
 
         /// <summary>
-        /// What an origin holding a list came to, numbered afresh from the counts carried into it — or what it came to last time, the very object,
-        /// where it is numbered just as it was: so whatever was kept of it after this stage is found again.
+        /// <paramref name="element"/>, standing <paramref name="depth"/> deep in no list, numbered as <paramref name="kept"/> was of <paramref name="stood"/> but
+        /// where <paramref name="within"/> says what it holds changed — followed into where it holds the text's blocks, and every piece the change made again
+        /// numbered afresh: a run of pieces put in numbered on from where every count stood before the first piece it took away that numbers anything, so long
+        /// as it leaves them where the last of those left them, and needs no count where neither it nor what it took away numbers anything. Null where that
+        /// cannot be said.
         /// </summary>
-        private OdtElementNode Settled(OdtElementNode element, OdtElementNode made)
+        public OdtElementNode? Followed(OdtElementNode element, OdtElementNode stood, OdtElementNode kept, IReadOnlyList<ChildChange> within, OdtPart part, int depth)
         {
-            if (OdtKept.Recalled<Numbering>(memory, typeof(NumberLists), element, null) is { } kept && Alike(made, kept.Made)) return kept.Made;
+            if (element.Is(Text.List) || element.Is(Text.NumberedParagraph) || element.Is(Text.H)) return null;
+            if (this.Spanned(stood.Children, within) is not { } spans) return null;
 
-            OdtKept.Keep(memory, typeof(NumberLists), element, null, new Numbering(made));
-            return made;
+            // Where every count stands after the last piece put in by each run that numbers anything.
+            var left = new CountingState?[within.Count];
+
+            var held = SyntaxChange.Followed(element.Children, stood.Children, kept.Children, within, (at, child, was, made, inner) =>
+            {
+                if (child is not OdtElementNode node) return child;
+
+                if (inner is not null && was is OdtElementNode read && made is OdtElementNode numbered && OdtReading.AboveBlocks(depth + 1))
+                    return this.Followed(node, read, numbered, inner, part, depth + 1);
+
+                if (was is not null) return this.Again(node, (OdtElementNode)was, part);
+                if (!this.Numbers(node)) return this.Walk(node, part, null);
+
+                // Put in by a run made again, numbering something: counted on from where the counts stood before what the run took away.
+                var run = 0;
+                while (at >= within[run].At + within[run].Inserted) run++;
+                if (spans[run] is not { } span) return null;
+
+                this.Restore(left[run] ?? span.Before);
+                var put = this.Walk(node, part, null);
+                left[run] = this.State;
+                return put;
+            });
+
+            // Each run made again leaves every count where what it took away left them, so every piece after it is numbered as it was.
+            for (var run = 0; held is not null && run < within.Count; run++)
+                if (spans[run] is { } span && !(left[run] ?? span.Before).Equals(span.After)) held = null;
+
+            return held is null ? null : (OdtElementNode)SyntaxChange.Remade(element, held);
         }
 
-        /// <summary>What an origin holding a list was numbered as last.</summary>
-        private sealed record Numbering(OdtElementNode Made);
+        /// <summary>
+        /// For each run <paramref name="within"/> makes again among <paramref name="was"/>, where every count stood before the first piece it took away that
+        /// numbers anything and after the last — null for a run taking away nothing that does; and null altogether where such a piece was not kept to say.
+        /// </summary>
+        private (CountingState Before, CountingState After)?[]? Spanned(IReadOnlyList<ContentNode> was, IReadOnlyList<ChildChange> within)
+        {
+            var spans = new (CountingState Before, CountingState After)?[within.Count];
+            var grown = 0;
+
+            for (var run = 0; run < within.Count; run++)
+            {
+                var change = within[run];
+                var from = change.At - grown;
+                grown += change.Inserted - change.Removed;
+                if (change.Within is not null) continue;
+
+                for (var at = from; at < from + change.Removed; at++)
+                {
+                    if (was[at] is not OdtElementNode taken || !this.Counts(taken)) continue;
+                    if (OdtKept.Last(memory, typeof(NumberLists), taken) is not { Basis: NumberedFrom numbered, What: NumberedAs left }) return null;
+
+                    spans[run] = (spans[run]?.Before ?? numbered.Before, left.After);
+                }
+            }
+
+            return spans;
+        }
+
+        /// <summary>
+        /// <paramref name="node"/>, standing in no list where <paramref name="was"/> stood, numbered: walked with no count where neither numbers anything;
+        /// numbered from the counts <paramref name="was"/>, an origin, was numbered from where both do, so long as it leaves them where that left them; and null
+        /// otherwise.
+        /// </summary>
+        private OdtElementNode? Again(OdtElementNode node, OdtElementNode was, OdtPart part)
+        {
+            var numbers = this.Numbers(node);
+            if (!numbers && !this.Counts(was)) return this.Walk(node, part, null);
+
+            if (!numbers || !node.IsOrigin || OdtKept.Last(memory, typeof(NumberLists), was) is not { Basis: NumberedFrom from, What: NumberedAs left }) return null;
+
+            this.Restore(from.Before);
+            var made = this.Walk(node, part, null);
+            return this.State.Equals(left.After) ? made : null;
+        }
+
+        /// <summary>Whether <paramref name="read"/>, as numbered last time, numbers anything — by what was kept of it, where it is an origin kept, else by what it holds.</summary>
+        private bool Counts(OdtElementNode read) =>
+            read.IsOrigin && OdtKept.Last(memory, typeof(NumberLists), read) is { } said ? said.What is NumberedAs : this.Numbers(read);
+
+        /// <summary>Where every count stands now (<see cref="CountingState"/>).</summary>
+        private CountingState State
+        {
+            get
+            {
+                var index = new Dictionary<Counters, int>();
+                var counters = new List<CountersState>();
+                var holding = new int[_byId.Count + _lastByStyle.Count + 1];
+                var (ids, styles) = (new string[_byId.Count], new string[_lastByStyle.Count]);
+                var (at, held) = (0, 0);
+
+                foreach (var (id, counting) in _byId)
+                {
+                    ids[at++] = id;
+                    holding[held++] = Of(counting);
+                }
+
+                at = 0;
+                foreach (var (style, counting) in _lastByStyle)
+                {
+                    styles[at++] = style;
+                    holding[held++] = Of(counting);
+                }
+
+                holding[held] = _lastList is null ? -1 : Of(_lastList);
+                return new CountingState(ids, styles, holding, [.. counters], _outline.State);
+
+                int Of(Counters counting)
+                {
+                    if (index.TryGetValue(counting, out var known)) return known;
+
+                    index[counting] = counters.Count;
+                    counters.Add(counting.State);
+                    return counters.Count - 1;
+                }
+            }
+        }
+
+        /// <summary>Every count put back where <paramref name="state"/> says: each list's counters made again, shared as they were.</summary>
+        private void Restore(CountingState state)
+        {
+            var counters = Array.ConvertAll(state.Counters, said =>
+            {
+                var made = new Counters();
+                made.Restore(said);
+                return made;
+            });
+
+            _byId.Clear();
+            _lastByStyle.Clear();
+
+            var held = 0;
+            foreach (var id in state.Ids) _byId[id] = counters[state.Holding[held++]];
+            foreach (var style in state.Styles) _lastByStyle[style] = counters[state.Holding[held++]];
+
+            _lastList = state.Holding[held] < 0 ? null : counters[state.Holding[held]];
+            _outline.Restore(state.Outline);
+        }
 
         /// <summary>Whether <paramref name="made"/> is <paramref name="kept"/> over again: the same pieces, every element set and numbered the same.</summary>
         private static bool Alike(ContentNode made, ContentNode kept)
@@ -172,13 +367,16 @@ internal sealed class NumberLists(StageMemory? memory = null) : IAstStage
             return true;
         }
 
-        /// <summary>Whether <paramref name="element"/> is, or holds, something this numbers: a list, a numbered paragraph or a heading.</summary>
-        private static bool Numbers(OdtElementNode element)
+        /// <summary>
+        /// Whether <paramref name="element"/> is, or holds, something this numbers: a list, a numbered paragraph or a heading — an origin it holds numbered
+        /// last time answering by what it was numbered as.
+        /// </summary>
+        private bool Numbers(OdtElementNode element)
         {
             if (element.Is(Text.List) || element.Is(Text.NumberedParagraph) || element.Is(Text.H)) return true;
 
             foreach (var child in element.Children)
-                if (child is OdtElementNode held && !held.IsDerived && Numbers(held)) return true;
+                if (child is OdtElementNode held && !held.IsDerived && this.Counts(held)) return true;
 
             return false;
         }

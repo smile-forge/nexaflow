@@ -135,6 +135,12 @@ internal sealed class OdtReading
     /// </summary>
     private static bool Origin(int depth) => depth is Part or Section or Block;
 
+    /// <summary>
+    /// Whether an element standing inside <paramref name="depth"/> others stands above the text's blocks — a part, a part's section, the text — holding
+    /// them rather than standing among them or inside one: what a stage told of a change follows it down through, working out afresh only the blocks it reached.
+    /// </summary>
+    internal static bool AboveBlocks(int depth) => depth < Block;
+
     /// <summary>How deep a part of the document stands: at its top.</summary>
     private const int Part = 0;
 

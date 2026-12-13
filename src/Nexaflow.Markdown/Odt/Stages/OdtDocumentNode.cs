@@ -24,10 +24,13 @@ internal sealed class OdtDocumentNode : BlockNode
         Settings = settings;
     }
 
-    /// <summary>The document <paramref name="written"/> is, with the styles it declares and what its settings say.</summary>
-    public static OdtDocumentNode Of(BlockNode written, OdtStyleSheet sheet) =>
+    /// <summary>
+    /// The document <paramref name="written"/> is, with the styles it declares and what its settings say — <paramref name="settings"/>, where what they say
+    /// is known already.
+    /// </summary>
+    public static OdtDocumentNode Of(BlockNode written, OdtStyleSheet sheet, OdtSettings? settings = null) =>
         new(written, sheet, ImmutableDictionary<string, LayoutPicture>.Empty, ImmutableDictionary<string, OdtChange>.Empty,
-            OdtSettings.Of(written.Children.OfType<OdtElementNode>()));
+            settings ?? OdtSettings.Of(written.Children.OfType<OdtElementNode>()));
 
     /// <summary>Every style the document declares.</summary>
     public OdtStyleSheet Sheet { get; }

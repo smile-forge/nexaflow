@@ -38,6 +38,10 @@ internal static class OdtKept
         work.Keep(by, new OdtKeptMade(piece, basis, made));
     }
 
+    /// <summary>What <paramref name="by"/> made of <paramref name="piece"/> last, with what that turned on — or null where nothing was kept of that very piece.</summary>
+    public static OdtKeptMade? Last(StageMemory? memory, Type by, ContentNode piece) =>
+        memory?.Recalled<OdtKeptWork>(typeof(OdtKept), AsRead(piece)) is { } work && work.By(by) is { } made && ReferenceEquals(made.From, piece) ? made : null;
+
     /// <summary>The piece <paramref name="piece"/> was read as: what everything made of it is kept by.</summary>
     private static ContentNode AsRead(ContentNode piece) => piece is OdtElementNode element ? element.AsRead : piece;
 }

@@ -27,7 +27,7 @@ public static class OdtParser
 
     /// <summary>
     /// A parse for one document, which reads again only what a change reached — every other piece handed back as it was read, moved along where
-    /// the change came before it.
+    /// the change came before it — telling what it read again (<see cref="ContentParse.Change"/>).
     /// </summary>
     public static Func<string, ContentParse> Parsing()
     {
@@ -38,12 +38,14 @@ public static class OdtParser
         {
             if (read is not null && last is not null)
             {
-                if (string.Equals(source, last, StringComparison.Ordinal)) return ContentParse.Of(read);
+                if (string.Equals(source, last, StringComparison.Ordinal)) return ContentParse.Of(read) with { Change = new SyntaxChange(read, []) };
 
-                read = Reread(read, last, source);
+                var again = Reread(read, last, source);
+                (read, last) = (again.Tree, source);
+                return again;
             }
-            else read = Parse(source);
 
+            read = Parse(source);
             last = source;
             return ContentParse.Of(read);
         };
@@ -53,7 +55,7 @@ public static class OdtParser
     public static ContentNode Parse(string? source) => new OdtReading(source ?? string.Empty).Read();
 
     /// <summary>The document read from <paramref name="before"/> read again as <paramref name="now"/>, what changed between them found by comparing them.</summary>
-    private static ContentNode Reread(ContentNode read, string before, string now)
+    private static ContentParse Reread(ContentNode read, string before, string now)
     {
         var shortest = Math.Min(before.Length, now.Length);
         var head = 0;
@@ -69,20 +71,23 @@ public static class OdtParser
     /// The document <paramref name="read"/> was read as, read again once the characters it read from <paramref name="changedFrom"/> up to
     /// <paramref name="changedTo"/> were written over, leaving <paramref name="now"/> <paramref name="by"/> characters longer: only the innermost
     /// stretch of parts the change reached read again, from the characters where they are held, every other piece kept as it was and what follows
-    /// moved along — or all of it read again where no stretch short of the whole reads on its own as it would where it stands.
+    /// moved along — told with what changed, the parts down to that stretch (<see cref="SyntaxChange"/>), so the stages and the builder work from
+    /// there; or all of it read again, nothing told, where no stretch short of the whole reads on its own as it would where it stands.
     /// </summary>
-    private static ContentNode Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now) =>
-        Within(read, 0, 0, 0, [], changedFrom, changedTo, by, now) is { } parts ? read.With(parts) : Parse(now.Slice(0, now.Length));
+    private static ContentParse Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now) =>
+        Within(read, 0, 0, 0, [], changedFrom, changedTo, by, now) is { } within
+            ? new ContentParse(read.With(within.Parts)) { Change = new SyntaxChange(read, [within.Change]) }
+            : ContentParse.Of(Parse(now.Slice(0, now.Length)));
 
     /// <summary>
-    /// The parts of <paramref name="node"/> once the change was written into it: the one part standing wholly round the change, where one does, with
-    /// the change written into it in turn; else the stretch of its parts the change reached, read again on its own — or null where that stretch
-    /// does not read on its own as it would where it stands, so what holds <paramref name="node"/> must read it again. <paramref name="node"/>
-    /// stands at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>, inside the elements named by <paramref name="open"/>,
-    /// in the origin starting at <paramref name="frame"/>. A part moved along that is an origin is the part it was.
+    /// The parts of <paramref name="node"/> once the change was written into it, and what changed among them: the one part standing wholly round the
+    /// change, where one does, with the change written into it in turn; else the stretch of its parts the change reached, read again on its own — or
+    /// null where that stretch does not read on its own as it would where it stands, so what holds <paramref name="node"/> must read it again.
+    /// <paramref name="node"/> stands at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>, inside the elements named by
+    /// <paramref name="open"/>, in the origin starting at <paramref name="frame"/>. A part moved along that is an origin is the part it was.
     /// </summary>
-    private static List<ContentNode>? Within(ContentNode node, int stands, int shift, int frame, List<string> open, int changedFrom, int changedTo, int by,
-                                             IContentCharacters now)
+    private static (ContentNode[] Parts, ChildChange Change)? Within(ContentNode node, int stands, int shift, int frame, List<string> open, int changedFrom,
+                                                                         int changedTo, int by, IContentCharacters now)
     {
         var children = node.Children;
         var within = node.IsOrigin ? stands : frame;
@@ -103,7 +108,7 @@ public static class OdtParser
                 var inner = Within(child, start, counted, within, open, changedFrom, changedTo, by, now);
                 open.RemoveAt(open.Count - 1);
 
-                if (inner is not null) return Spliced(children, index, index, [child.With(inner)], by);
+                if (inner is { } held) return (Spliced(children, index, index, [child.With(held.Parts)], by), ChildChange.Inside(index, [held.Change]));
 
                 (first, last, from, to) = (index, index, start, end);
                 break;
@@ -117,7 +122,7 @@ public static class OdtParser
             }
         }
 
-    if (first < 0) return null;
+        if (first < 0) return null;
 
         // Characters standing either side of the stretch run on into what is read again, as they would in a reading of the whole.
         while (first > 0 && children[first - 1].Kind == OdtKinds.Text) from -= children[--first].Width;
@@ -128,17 +133,17 @@ public static class OdtParser
             if (children[at].Kind == OdtKinds.Tag) return null;
 
         var again = OdtReading.Again(now.Slice(from, to + by - from), open, within - from);
-        return again is null ? null : Spliced(children, first, last, again, by);
+        return again is null ? null : (Spliced(children, first, last, again, by), ChildChange.Spliced(first, last - first + 1, again.Count));
     }
 
     /// <summary><paramref name="children"/> with those from <paramref name="first"/> to <paramref name="last"/> put in the place of <paramref name="read"/>, every one after moved along <paramref name="by"/>.</summary>
-    private static List<ContentNode> Spliced(IReadOnlyList<ContentNode> children, int first, int last, IReadOnlyList<ContentNode> read, int by)
+    private static ContentNode[] Spliced(IReadOnlyList<ContentNode> children, int first, int last, IReadOnlyList<ContentNode> read, int by)
     {
-        var kept = new List<ContentNode>(children.Count - (last - first + 1) + read.Count);
+        var kept = new ContentNode[children.Count - (last - first + 1) + read.Count];
 
-        for (var before = 0; before < first; before++) kept.Add(children[before]);
-        kept.AddRange(read);
-        for (var after = last + 1; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
+        for (var before = 0; before < first; before++) kept[before] = children[before];
+        for (var at = 0; at < read.Count; at++) kept[first + at] = read[at];
+        for (var after = last + 1; after < children.Count; after++) kept[after - last - 1 + first + read.Count] = children[after].FurtherOn(by);
 
         return kept;
     }
@@ -165,7 +170,7 @@ public static class OdtParser
         !stretch.Ends || stretch.From != 0
             ? new ContentParse(new BlockNode(Language, [])) { NeedsMore = true }
             : stretch is { ReadBefore: { } before, WrittenSince: { } written }
-                ? ContentParse.Of(Reread(before, written.From, written.To, written.By, stretch.Characters))
+                ? Reread(before, written.From, written.To, written.By, stretch.Characters)
                 : ContentParse.Of(Parse(stretch.Window));
 }
 

@@ -103,13 +103,12 @@ internal static class OdtDrawn
         for (var part = root; ;)
         {
             ContentPart? inner = null;
-            var children = part.Children;
 
             // Only a child standing over the offset can hold it — one ending before it or starting after it cannot — so the search starts at the
-            // first reaching it and stops past it, never reading the tags of the rest.
-            for (var at = FirstPartReaching(children, offset); at < children.Count && children[at].Start <= offset; at++)
+            // first reaching it and stops past it, never reading the tags of the rest, nor making their parts.
+            for (var at = FirstPartReaching(part, offset); at < part.ChildCount && part.ChildSpan(at).Start <= offset; at++)
             {
-                var child = children[at];
+                var child = part.ChildAt(at);
                 if (child.Derived || child.Node is not OdtElementNode) continue;
 
                 var (open, close) = Tags(child);
@@ -145,16 +144,20 @@ internal static class OdtDrawn
     /// <summary>An element's opening and closing tags, as parts.</summary>
     public static (ContentPart? Open, ContentPart? Close) Tags(ContentPart element)
     {
+        // Its opening tag is the first it holds, its closing tag the last: each looked for from its own end, so an element holding thousands of
+        // others — the text, a long list — makes parts for its tags and none of what stands between them.
+        var held = element.Node.Children;
         ContentPart? open = null, close = null;
 
-        foreach (var child in element.Children)
-        {
-            if (child.Derived || child.Kind != OdtKinds.Tag) continue;
-            if (child.Role == Roles.Open && open is null) open = child;
-            else if (child.Role == Roles.Close) close = child;
-        }
+        for (var at = 0; at < held.Count && open is null; at++)
+            if (Tag(held[at], Roles.Open) && element.ChildAt(at) is { Derived: false } part) open = part;
+
+        for (var at = held.Count - 1; at >= 0 && close is null; at--)
+            if (Tag(held[at], Roles.Close) && element.ChildAt(at) is { Derived: false } part) close = part;
 
         return (open, close);
+
+        static bool Tag(ContentNode node, string role) => !node.IsDerived && node.Kind == OdtKinds.Tag && node.Role == role;
     }
 
     /// <summary>The <c>/&gt;</c> <paramref name="element"/> is written shut with — <c>&lt;text:p …/&gt;</c> — or null where it closes with a tag of its own.</summary>
@@ -275,11 +278,9 @@ internal static class OdtDrawn
     /// </summary>
     private static IEnumerable<ContentPart> ParagraphsOnward(ContentPart holder, int offset)
     {
-        var children = holder.Children;
-
-        for (var at = FirstPartReaching(children, offset); at < children.Count; at++)
+        for (var at = FirstPartReaching(holder, offset); at < holder.ChildCount; at++)
         {
-            var child = children[at];
+            var child = holder.ChildAt(at);
             if (child.Derived || child.Node is not OdtElementNode element) continue;
 
             if (IsParagraph(child))
@@ -304,17 +305,16 @@ internal static class OdtDrawn
 
         for (var holder = root; holder is not null;)
         {
-            var children = holder.Children;
-            var reaching = FirstPartReaching(children, offset);
+            var reaching = FirstPartReaching(holder, offset);
 
             for (var at = reaching - 1; at >= 0; at--)
-                if (LastParagraphIn(children[at]) is { } before)
+                if (LastParagraphIn(holder.ChildAt(at)) is { } before)
                 {
                     found = before;
                     break;
                 }
 
-            holder = reaching < children.Count && children[reaching] is { Derived: false, Node: OdtElementNode element } next
+            holder = reaching < holder.ChildCount && holder.ChildAt(reaching) is { Derived: false, Node: OdtElementNode element } next
                      && !IsParagraph(next) && !HoldsNoText(element)
                 ? next
                 : null;
@@ -330,25 +330,26 @@ internal static class OdtDrawn
         if (IsParagraph(part)) return part;
         if (HoldsNoText(element)) return null;
 
-        var children = part.Children;
-        for (var at = children.Count - 1; at >= 0; at--)
-            if (LastParagraphIn(children[at]) is { } found) return found;
+        for (var at = part.ChildCount - 1; at >= 0; at--)
+            if (LastParagraphIn(part.ChildAt(at)) is { } found) return found;
 
         return null;
     }
 
     /// <summary>
-    /// The first of <paramref name="children"/> ending at or after <paramref name="offset"/> — <paramref name="children"/>.Count where none does —
-    /// found by halves: a part's children stand one after another in the order written, so where they end only grows.
+    /// The first of <paramref name="holder"/>'s parts ending at or after <paramref name="offset"/> — its count where none does — found by halves from
+    /// where each stands (<see cref="ContentPart.ChildSpan"/>), making none of them: a part's children stand one after another in the order written,
+    /// so where they end only grows.
     /// </summary>
-    private static int FirstPartReaching(IReadOnlyList<ContentPart> children, int offset)
+    private static int FirstPartReaching(ContentPart holder, int offset)
     {
-        var (low, high) = (0, children.Count);
+        var (low, high) = (0, holder.ChildCount);
 
         while (low < high)
         {
             var middle = (low + high) >>> 1;
-            if (children[middle].End < offset) low = middle + 1;
+            var (start, length) = holder.ChildSpan(middle);
+            if (start + length < offset) low = middle + 1;
             else high = middle;
         }
 
@@ -483,16 +484,14 @@ internal static class OdtDrawn
     /// <summary>Whether nothing but white space stands between <paramref name="ending"/> and <paramref name="beginning"/> in <paramref name="holder"/>.</summary>
     private static bool Quiet(ContentPart holder, ContentPart ending, ContentPart beginning)
     {
-        var between = false;
+        // Both are among what it holds, so only what stands between them by where they come is read — never the rest of a holder of thousands.
+        if (!ReferenceEquals(ending.Parent, holder) || !ReferenceEquals(beginning.Parent, holder)) return false;
+        if (beginning.Order < ending.Order) return true;
 
-        foreach (var child in holder.Children)
-        {
-            if (child == ending) { between = true; continue; }
-            if (child == beginning) return true;
-            if (between && !child.Derived && !Blank(child)) return false;
-        }
+        for (var at = ending.Order + 1; at < beginning.Order; at++)
+            if (holder.ChildAt(at) is { Derived: false } child && !Blank(child)) return false;
 
-        return false;
+        return true;
     }
 
     private static bool Blank(ContentPart part) => part.Kind == OdtKinds.Text && string.IsNullOrWhiteSpace(part.Text);

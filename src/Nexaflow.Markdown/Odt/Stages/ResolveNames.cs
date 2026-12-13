@@ -18,6 +18,56 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
 
     public ContentNode Run(ContentNode tree) => tree.With(Within(tree.Children, Scope.Outermost));
 
+    /// <summary>
+    /// What <paramref name="tree"/> is named as, told <paramref name="change"/> since the tree named last: what that was named as, but down what the change
+    /// reached above the text's blocks, and whatever it made again there named afresh — each by the namespaces in force where it stands.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(ResolveNames), tree, change, this.Run, (was, made) =>
+            this.Followed(tree.Children, was.Children, made.Children, change!.Children, Scope.Outermost, 0) is { } parts
+                ? new StagedTree(tree.With(parts), OdtFollowing.Told(change, made))
+                : null);
+
+    /// <summary>
+    /// <paramref name="parts"/>, standing <paramref name="depth"/> deep in <paramref name="scope"/>, named as they were — <paramref name="made"/> of
+    /// <paramref name="was"/> — but where <paramref name="changes"/> say they changed: what holds the text's blocks followed into, and anything else
+    /// the change reached named afresh.
+    /// </summary>
+    private ContentNode[]? Followed(IReadOnlyList<ContentNode> parts, IReadOnlyList<ContentNode> was, IReadOnlyList<ContentNode> made,
+                                    IReadOnlyList<ChildChange> changes, Scope scope, int depth) =>
+        SyntaxChange.Followed(parts, was, made, changes, (_, part, stood, named, within) =>
+            part.Kind != OdtKinds.Element || part is OdtElementNode || part.IsDerived ? part
+            : within is not null && stood is not null && named is OdtElementNode kept && OdtReading.AboveBlocks(depth) ? this.Followed(part, stood, kept, within, scope, depth)
+            : this.Named(part, scope));
+
+    /// <summary>
+    /// <paramref name="element"/>, standing <paramref name="depth"/> deep inside <paramref name="outer"/>, named as <paramref name="named"/> was of
+    /// <paramref name="stood"/> but for what <paramref name="within"/> says changed among what it holds — its own tag, and so what it declares, the same.
+    /// </summary>
+    private OdtElementNode? Followed(ContentNode element, ContentNode stood, OdtElementNode named, IReadOnlyList<ChildChange> within, Scope outer, int depth)
+    {
+        var scope = outer.Declaring(Written(element));
+        if (this.Followed(element.Children, stood.Children, named.Children, within, scope, depth + 1) is not { } held) return null;
+
+        var made = OdtElementNode.Of(SyntaxChange.Remade(element, held), named.Name, named.Attributes, element);
+        if (element.IsOrigin) OdtKept.Keep(memory, typeof(ResolveNames), element, outer.Said, made);
+        return made;
+    }
+
+    /// <summary>Every attribute <paramref name="element"/>'s opening tag writes: its name as written, and what its value reads as.</summary>
+    private static List<(string Name, string Value)> Written(ContentNode element)
+    {
+        var written = new List<(string Name, string Value)>();
+
+        if (element.Children.Count > 0 && element.Children[0] is { Kind: OdtKinds.Tag } tag)
+            foreach (var attribute in tag.Children)
+                if (attribute.Kind == OdtKinds.Attribute && attribute.Part(Roles.Name) is { } name)
+                    written.Add((name.Text, Read(attribute.Part(Roles.Body))));
+
+        return written;
+    }
+
     private ContentList<ContentNode> Within(ContentList<ContentNode> parts, Scope scope)
     {
         ContentNode[]? named = null;
@@ -52,13 +102,7 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
     private OdtElementNode Resolved(ContentNode element, Scope outer)
     {
         var tag = element.Children.Count > 0 && element.Children[0].Kind == OdtKinds.Tag ? element.Children[0] : null;
-        var written = new List<(string Name, string Value)>();
-
-        if (tag is not null)
-            foreach (var attribute in tag.Children)
-                if (attribute.Kind == OdtKinds.Attribute && attribute.Part(Roles.Name) is { } name)
-                    written.Add((name.Text, Read(attribute.Part(Roles.Body))));
-
+        var written = Written(element);
         var scope = outer.Declaring(written);
         var attributes = new Dictionary<OdtName, string>();
 

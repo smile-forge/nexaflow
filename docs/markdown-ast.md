@@ -885,8 +885,9 @@ it read again, never on a guess about what an edit touched:
   written). Each stage is told it with the tree (`IAstStage.Run(tree, change)`) and follows it from what it made of the tree
   before (`StageMemory.Staged`): it works over only what the change reached and says in turn what it changed, or hands on
   none where it cannot say — a count carried on otherwise, a note numbered again — and every stage after it works its tree
-  over whole. The builder is told it with the reading (`ContentReading.Change`). `DocxRereadingTests` holds what a parse says
-  against what it read, and `DocxKeptStagesTests` every stage's following against its tree worked over from nothing.
+  over whole. The builder is told it with the reading (`ContentReading.Change`). An OpenDocument's stages follow it down to the
+  text's blocks and work each block it reached over whole (`OdtFollowing`). `DocxRereadingTests` holds what a parse says against
+  what it read, and `DocxKeptStagesTests` and `OdtKeptStagesTests` every stage's following against its tree worked over from nothing.
 - **A Word document lays only what a change reached, and pours its pages again only from where it landed.** A table is laid
   as its rows (`DocxTableLaid`): a row written in is laid again in the columns the table has, every other row kept, and the
   paging puts the rows down one by one. A block kept is put down as it was laid, and what it names is found in the reading
@@ -1184,10 +1185,16 @@ run of text, reference, comment and instruction a piece standing where it was re
 beneath it — and reads the whole document as one unit. A document's parts, each part's sections and its text's blocks are origins saying no
 offset, so a block a change moves along is the very block it was; after a change the parser reads again, from the characters where they
 are held (`ContentStretch.ReadBefore`), only the innermost element standing round the change — or the stretch of an element's parts the
-change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was. What every stage made of
-an origin is kept in one record, by the piece the parser read it as (`OdtKept`, `OdtElementNode.AsRead`, `StageMemory`), each stage's with
-the very piece it was handed and what else it turns on: the namespaces in force, the sheet, the notes counted before it, where the outline's
-count stood. Its stages say what the XML means, each in the language's own nodes
+change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was, saying which it read
+again by the way down to them (`SyntaxChange`). Each stage follows that down the parts, sections and text that hold the blocks
+(`OdtReading.AboveBlocks`), takes every block the change left as what it made of it before, and works each block it reached over whole —
+so it says the change on cut to blocks (`OdtFollowing.Told`), and a stage after it does the same. What every stage made of an origin is
+kept in one record, by the piece the parser read it as (`OdtKept`, `OdtElementNode.AsRead`, `StageMemory`), each stage's with the very
+piece it was handed and what else it turns on: the namespaces in force, the sheet, the notes counted before it, where every list's and the
+outline's count stood before and after it. A block worked over again starts from where the counts stood before the block it stands for
+and must leave them where that block left them, and the pictures a change reaches must be the pictures it took away; where that cannot be
+said the stage works its tree over whole, each block it reaches still taken from its record where its record says the same. Its stages
+say what the XML means, each in the language's own nodes
 (`OdtElementNode`, `OdtDocumentNode`): what each name is by the namespace its prefix is bound to (`ResolveNames`); how every
 paragraph, span, table, row, cell, section, note and frame is set, down its styles' parents to its family's default, each part's
 automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a paragraph's spaces it draws (`ReadSpaces`); the label
@@ -1208,7 +1215,10 @@ document holds, the style — and handed to the pages again as copies standing w
 most once, and put down by a mount that finds every part it names where that part now stands, under a top standing for nothing, and passed over
 where it stands nowhere near the screen. Once a laying has put its pages down, a kept slice whose tree it did not make lets go of what measured
 it and holds its heights alone; a later laying reaching it lays its block again from the block as it now reads. A block showing the page it lands on, or laid with trouble, is laid every time. So a keystroke lays the block it was
-typed in, and the pages are filled again from heights.
+typed in, and the pages are filled again from heights — the pages before the first block it reached taken as they were, and those after
+the last as soon as a page starts clean on a block it left (`Filling.Resumed`). The text's blocks are its parts made only as a page or
+an edit asks for one (`OdtBlocks`), and an edit finds where it writes by halves, down the parts standing over it (`OdtDrawn.Path`), so a
+keystroke in a document of thousands of blocks makes parts for the few it reaches.
 
 **Frames and shapes are the builder's too.** A frame holding the same thing several ways — an object, then a picture standing for
 it — is drawn as the first it can be. A shape's `draw:transform` is drawn through its matrix, each operation in the order written

@@ -279,7 +279,7 @@ internal static class Shipped
             new Nexaflow.Markdown.Odt.Stages.NumberLists(show.Memory),
             new Nexaflow.Markdown.Odt.Stages.PromoteHeadings(show.Memory),
             new Nexaflow.Markdown.Odt.Stages.FindPictures(show.Inputs.Pictures, show.Memory),
-            new Nexaflow.Markdown.Odt.Stages.ReadChanges(),
+            new Nexaflow.Markdown.Odt.Stages.ReadChanges(show.Memory),
         ],
     Builder: ContentLayouts.Odt)
         {

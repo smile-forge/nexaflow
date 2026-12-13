@@ -21,6 +21,44 @@ internal sealed class PromoteHeadings(StageMemory? memory = null) : IOutlineStag
     public ContentNode Run(ContentNode tree) => Promoted(tree);
 
     /// <summary>
+    /// What <paramref name="tree"/> is with its headings promoted, told <paramref name="change"/> since the tree promoted last: what that came to, but down
+    /// what the change reached that holds the text's blocks, and every block it reached promoted afresh.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(PromoteHeadings), tree, change, this.Run, (was, made) =>
+            this.Followed(tree, was, made, change!.Children, -1) is { } promoted ? new StagedTree(promoted, OdtFollowing.Told(change, made)) : null);
+
+    /// <summary>
+    /// <paramref name="node"/>, standing <paramref name="depth"/> deep, as <paramref name="made"/> was promoted of <paramref name="was"/> but where
+    /// <paramref name="changes"/> say what it holds changed: what holds the text's blocks followed into, and every other piece the change reached promoted afresh.
+    /// </summary>
+    private ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> changes, int depth)
+    {
+        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, changes, (_, child, stood, kept, within) =>
+            child.IsDerived || child.IsLeaf ? child
+            : within is not null && stood is not null && kept is not null && OdtReading.AboveBlocks(depth + 1) && Walked(child)
+              && !(child is OdtElementNode heading && heading.Is(Text.H))
+                ? this.Followed(child, stood, kept, within, depth + 1)
+                : this.Promoted(child));
+
+        if (children is null) return null;
+
+        var promoted = SyntaxChange.Remade(node, children);
+        if (node.IsOrigin) OdtKept.Keep(memory, typeof(PromoteHeadings), node, null, promoted);
+        return promoted;
+    }
+
+    /// <summary>
+    /// Whether promoting walks into what <paramref name="node"/> holds: what a heading in is no heading of the document's — a note, a comment, a frame or a
+    /// shape, the styles — is passed by.
+    /// </summary>
+    private static bool Walked(ContentNode node) =>
+        node is not OdtElementNode element
+        || !(element.Is(Text.Note) || element.Is(Office.Annotation) || Shaped(element.Name)
+             || element.Is(Office.MasterStyles) || element.Is(Office.Styles) || element.Is(Office.AutomaticStyles));
+
+    /// <summary>
     /// <paramref name="node"/> with every heading of the document's in it promoted into the outline — an origin of the document kept from one
     /// reading to the next while it is the very piece it was.
     /// </summary>
@@ -48,8 +86,7 @@ internal sealed class PromoteHeadings(StageMemory? memory = null) : IOutlineStag
         }
 
         // A heading inside a note, a frame or a comment is no heading of the document's.
-        if (node is OdtElementNode apart && (apart.Is(Text.Note) || apart.Is(Office.Annotation) || Shaped(apart.Name))) return node;
-        if (node is OdtElementNode styles && (styles.Is(Office.MasterStyles) || styles.Is(Office.Styles) || styles.Is(Office.AutomaticStyles))) return node;
+        if (!Walked(node)) return node;
 
         ContentNode[]? made = null;
 
@@ -151,13 +188,109 @@ internal sealed class FindPictures(Func<string, LayoutPicture?>? find, StageMemo
         var named = new HashSet<string>(StringComparer.Ordinal);
         var embedded = Gathered(document, named);
 
+        var pictured = (embedded as OdtDocumentNode ?? document).Picturing(this.Found(named));
+        memory?.Keep(typeof(PicturesNamed), pictured, new PicturesNamed(named));
+        return pictured;
+    }
+
+    /// <summary>
+    /// What <paramref name="tree"/>'s pictures are, told <paramref name="change"/> since the tree last pictured: what that came to, but down what the change
+    /// reached that holds the text's blocks, every block it reached read afresh, and the same pictures named found as the host finds them now — or all of it
+    /// read again, where what the change made names other pictures than what it replaced did.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(FindPictures), tree, change, this.Run, (was, made) =>
+        {
+            if (made is not OdtDocumentNode before || memory.Recalled<PicturesNamed>(typeof(PicturesNamed), made) is not { } named) return null;
+
+            var (gone, come) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+            if (this.Followed(tree, was, made, change!.Children, -1, gone, come) is not OdtDocumentNode followed || !gone.SetEquals(come)) return null;
+
+            var found = this.Found(named.Names);
+            var pictured = followed.Picturing(Alike(found, before.Pictures) ? before.Pictures : found);
+            memory.Keep(typeof(PicturesNamed), pictured, named);
+            return new StagedTree(pictured, OdtFollowing.Told(change, made));
+        });
+
+    /// <summary>Every picture of <paramref name="named"/> the host finds, by its name.</summary>
+    private ImmutableDictionary<string, LayoutPicture> Found(IEnumerable<string> named)
+    {
         var found = ImmutableDictionary.CreateBuilder<string, LayoutPicture>(StringComparer.Ordinal);
         if (find is not null)
             foreach (var name in named)
                 if (find(name) is { } picture) found[name] = picture;
 
-        return (embedded as OdtDocumentNode ?? document).Picturing(found.ToImmutable());
+        return found.ToImmutable();
     }
+
+    /// <summary>Whether <paramref name="found"/> holds what <paramref name="before"/> held, each picture the same.</summary>
+    private static bool Alike(ImmutableDictionary<string, LayoutPicture> found, ImmutableDictionary<string, LayoutPicture> before)
+    {
+        if (found.Count != before.Count) return false;
+
+        foreach (var (name, picture) in found)
+            if (!before.TryGetValue(name, out var held) || !EqualityComparer<LayoutPicture>.Default.Equals(picture, held)) return false;
+
+        return true;
+    }
+
+    /// <summary>Every picture a pictured document names, found or not: what its next reading finds again.</summary>
+    private sealed record PicturesNamed(IReadOnlyCollection<string> Names);
+
+    /// <summary>
+    /// <paramref name="node"/>, standing <paramref name="depth"/> deep, as <paramref name="made"/> came of <paramref name="was"/> but where
+    /// <paramref name="changes"/> say what it holds changed: what holds the text's blocks followed into, and every other piece the change reached read afresh —
+    /// the pictures what it took away named gathered into <paramref name="gone"/>, and those what it put in their place names into <paramref name="come"/>.
+    /// </summary>
+    private ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> changes, int depth, HashSet<string> gone,
+                                  HashSet<string> come)
+    {
+        var grown = 0;
+        for (var run = 0; run < changes.Count; run++)
+        {
+            var change = changes[run];
+            if (change.Within is null)
+                for (var taken = change.At - grown; taken < change.At - grown + change.Removed; taken++) this.Names(was.Children[taken], gone);
+
+            grown += change.Inserted - change.Removed;
+        }
+
+        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, changes, (_, child, stood, kept, within) =>
+        {
+            if (child.IsDerived || child.IsLeaf) return child;
+
+            if (within is not null && stood is not null && kept is not null && OdtReading.AboveBlocks(depth + 1))
+                return this.Followed(child, stood, kept, within, depth + 1, gone, come);
+
+            if (stood is not null) this.Names(stood, gone);
+            return this.Gathered(child, come);
+        });
+
+        return children is null ? null : SyntaxChange.Remade(node, children);
+    }
+
+    /// <summary>Gathers into <paramref name="names"/> every picture <paramref name="node"/>, as read last time, names — as kept of it, where it is an origin kept.</summary>
+    private void Names(ContentNode node, HashSet<string> names)
+    {
+        if (node.IsDerived || node.IsLeaf) return;
+
+        if (node.IsOrigin && OdtKept.Last(memory, typeof(FindPictures), node)?.What is Pictured kept)
+        {
+            names.UnionWith(kept.Names);
+            return;
+        }
+
+        if (Named(node) is { } href) names.Add(href);
+        foreach (var child in node.Children) this.Names(child, names);
+    }
+
+    /// <summary>Where the picture <paramref name="node"/> names is found — a frame's image, a picture bullet, a picture behind something — or null where it names none.</summary>
+    private static string? Named(ContentNode node) =>
+        node is OdtElementNode element && element[Xlink.Href] is { Length: > 0 } href
+        && (element.Is(Draw.Image) || element.Is(Style.BackgroundImage) || element.Is(Text.ListLevelStyleImage) || element.Name.Local == "fill-image")
+            ? href
+            : null;
 
     /// <summary>
     /// <paramref name="node"/> with every image written into it as its bytes read into the picture it is, and every picture it names by where it
@@ -183,9 +316,7 @@ internal sealed class FindPictures(Func<string, LayoutPicture?>? find, StageMemo
 
     private ContentNode Gathering(ContentNode node, HashSet<string> named)
     {
-        if (node is OdtElementNode element && element[Xlink.Href] is { Length: > 0 } href
-            && (element.Is(Draw.Image) || element.Is(Style.BackgroundImage) || element.Is(Text.ListLevelStyleImage) || element.Name.Local == "fill-image"))
-            named.Add(href);
+        if (Named(node) is { } href) named.Add(href);
 
         if (node is OdtElementNode image && image.Is(Draw.Image) && image.Worked is null && image.Element(Office.BinaryData) is { } data)
             return Read(data) is { } picture ? image.Working(picture) : image;
@@ -237,7 +368,7 @@ internal sealed class FindPictures(Func<string, LayoutPicture?>? find, StageMemo
 }
 
 /// <summary>Reads the changes the document tracks — what each is, who made it and when, and what a deletion took — kept on the document by id.</summary>
-internal sealed class ReadChanges : IAstStage
+internal sealed class ReadChanges(StageMemory? memory = null) : IAstStage
 {
     public string Name => "odt-changes";
 
@@ -269,5 +400,62 @@ internal sealed class ReadChanges : IAstStage
         }
 
         return document.Changing(changes.ToImmutable());
+    }
+
+    /// <summary>
+    /// What <paramref name="tree"/>'s tracked changes are, told <paramref name="change"/> since the tree read last: those read then, where the change neither
+    /// wrote in the changes the document tracks nor took away or put in anything holding them.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(ReadChanges), tree, change, this.Run, (was, made) =>
+            tree is OdtDocumentNode document && made is OdtDocumentNode read && !Reaches(tree, was, change!.Children)
+                ? new StagedTree(document.Changing(read.Changes), OdtFollowing.Told(change, made))
+                : null);
+
+    /// <summary>
+    /// Whether <paramref name="changes"/> among <paramref name="node"/>'s children since <paramref name="was"/> reach the changes the document tracks:
+    /// written inside them, or taking away or putting in something holding them.
+    /// </summary>
+    private static bool Reaches(ContentNode node, ContentNode was, IReadOnlyList<ChildChange> changes)
+    {
+        var grown = 0;
+
+        for (var run = 0; run < changes.Count; run++)
+        {
+            var change = changes[run];
+
+            if (change.Within is { } within)
+            {
+                var child = node.Children[change.At];
+                if (Tracks(child) || Reaches(child, was.Children[change.At - grown], within)) return true;
+            }
+            else
+            {
+                for (var put = change.At; put < change.At + change.Inserted; put++)
+                    if (HoldsTracked(node.Children[put])) return true;
+
+                for (var taken = change.At - grown; taken < change.At - grown + change.Removed; taken++)
+                    if (HoldsTracked(was.Children[taken])) return true;
+            }
+
+            grown += change.Inserted - change.Removed;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="node"/> is the changes a document tracks.</summary>
+    private static bool Tracks(ContentNode node) => node is OdtElementNode element && element.Is(Text.TrackedChanges);
+
+    /// <summary>Whether <paramref name="node"/> is, or holds, the changes a document tracks.</summary>
+    private static bool HoldsTracked(ContentNode node)
+    {
+        if (Tracks(node)) return true;
+
+        foreach (var child in node.Children)
+            if (!child.IsLeaf && HoldsTracked(child)) return true;
+
+        return false;
     }
 }

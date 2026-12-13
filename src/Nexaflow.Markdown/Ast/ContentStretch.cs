@@ -111,7 +111,7 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
 
     /// <summary>
     /// What the parser changed in the tree the unit was read as before to make <see cref="Tree"/>, where it could say — null where it read the
-    /// unit whole, or the tree is not the one it read.
+    /// unit whole, or the tree is not the one it read with only the pieces it read again standing for their characters.
     /// </summary>
     public Pipeline.SyntaxChange? Change { get; init; }
 
@@ -198,12 +198,14 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
             if (read.Stopped is null && !ends)
                 throw new InvalidOperationException($"A windowed parse read to the end of a window short of the end, from {from}, and neither stopped nor said it needs more.");
 
-            // Read as one unit, a reading is held as it was read; read a unit at a time, what a body holds stands for its characters.
-            var tree = softMaxLength == int.MaxValue ? read.Tree : Standing(read.Tree, characters, from);
+            // Read as one unit, a reading is held as it was read; read a unit at a time, what a body holds stands for its characters — only in
+            // what the parser says it read again, where it says, since every other piece is one the unit was read as before, standing already.
+            var told = read.Change is { } said && rereading is { } again && ReferenceEquals(said.Before, again.ReadBefore) ? said : null;
+            var tree = softMaxLength == int.MaxValue ? read.Tree : Standing(read.Tree, characters, from, told?.Children);
 
             return new ContentUnit(read.Stopped ?? length, begun, read.Resume, read.Stopped is null, tree)
             {
-                Change = ReferenceEquals(tree, read.Tree) ? read.Change : null,
+                Change = told is not null || ReferenceEquals(tree, read.Tree) ? read.Change : null,
             };
         }
     }
@@ -213,16 +215,18 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
     /// them: each leaf the parser made in the body role (<see cref="Roles.Body"/>) — a body another reading reads (<see cref="Kinds.Nested"/>),
     /// code read as written, a block's characters held as they were written. The unit was read from <paramref name="from"/>, and its offsets
     /// are its own. A language's own node, and a leaf with something to say, carry more than their characters and are kept as they were
-    /// made. The characters are the version the unit was read from, which a unit kept through later changes still reads exactly as.
+    /// made. The characters are the version the unit was read from, which a unit kept through later changes still reads exactly as. Told
+    /// <paramref name="changed"/>, what the parser changed among the root's children, only the pieces it names are walked.
     /// </summary>
-    private static ContentNode Standing(ContentNode node, IContentCharacters characters, int from) =>
-        Standing(node, characters, from, node.Offset ?? 0, 0);
+    private static ContentNode Standing(ContentNode node, IContentCharacters characters, int from, IReadOnlyList<Pipeline.ChildChange>? changed) =>
+        Standing(node, characters, from, node.Offset ?? 0, 0, changed);
 
     /// <summary>
     /// <paramref name="node"/>, standing at <paramref name="stands"/> in the unit and its offset counted from <paramref name="shift"/>, with
-    /// every body in it standing for its characters (<see cref="Standing(ContentNode, IContentCharacters, int)"/>).
+    /// every body in it standing for its characters (<see cref="Standing(ContentNode, IContentCharacters, int, IReadOnlyList{Pipeline.ChildChange})"/>)
+    /// — every body, or, told <paramref name="changed"/> among its children, those in the children it names, the walk ending past the last.
     /// </summary>
-    private static ContentNode Standing(ContentNode node, IContentCharacters characters, int from, int stands, int shift)
+    private static ContentNode Standing(ContentNode node, IContentCharacters characters, int from, int stands, int shift, IReadOnlyList<Pipeline.ChildChange>? changed)
     {
         if (node.IsLeaf)
             return node.Role == Roles.Body && !node.IsDerived && !node.Stands && node.Offset is { } at
@@ -230,12 +234,17 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
                 ? ContentNode.Leaf(node.Kind, characters, from + stands, node.Width, node.Role, at)
                 : node;
 
+        var end = changed is null ? int.MaxValue : changed.Count == 0 ? 0 : changed[^1].At + changed[^1].Inserted;
         ContentNode[]? made = null;
         var index = 0;
 
         foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
         {
-            var now = Standing(child, characters, from, begins, counted);
+            if (index >= end) break;
+
+            var now = changed is null ? Standing(child, characters, from, begins, counted, null)
+                : Pipeline.SyntaxChange.At(changed, index) is { } reached ? Standing(child, characters, from, begins, counted, reached.Within)
+                : child;
 
             if (made is null && !ReferenceEquals(now, child))
             {
@@ -246,6 +255,9 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
             if (made is not null) made[index] = now;
             index++;
         }
+
+        if (made is not null)
+            for (var rest = index; rest < made.Length; rest++) made[rest] = node.Children[rest];
 
         return made is null ? node : node.With(made);
     }
