@@ -8,7 +8,7 @@ namespace Nexaflow.Features.SystemInfo.Services;
 /// Reads the Windows service list (and single-row refreshes) from WMI <c>Win32_Service</c>. Pure and
 /// read-only — no elevation; mutations go through the privilege bridge. Synchronous: call off the UI thread.
 /// </summary>
-public sealed class ServicesCollector
+public sealed class ServicesCollector : IServicesCollector
 {
     public IReadOnlyList<ServiceRow> Collect()
     {

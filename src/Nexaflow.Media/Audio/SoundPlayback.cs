@@ -44,6 +44,9 @@ public sealed class SoundPlayback : IDisposable
     /// <summary>The sound's frame the listener has heard to, and the ring frame it is at.</summary>
     private long _heardFrame, _heardRing;
 
+    /// <summary>Held while a seek is asked for and while the listener's place is said, so that neither speaks over the other.</summary>
+    private readonly Lock _heardGate = new();
+
     /// <exception cref="COMException">There are no speakers to play to.</exception>
     public SoundPlayback(ISoundSource sound, bool loop = false, bool tapped = false)
     {
@@ -117,8 +120,11 @@ public sealed class SoundPlayback : IDisposable
         long frame = (long)Math.Round(Math.Max(0, position.TotalSeconds) * _feed.SampleRate);
         if (_feed.Frames > 0) frame = Math.Min(frame, _feed.Frames);
         _ended = false;
-        _feed.RequestSeek(frame);
-        Volatile.Write(ref _heardFrame, frame);
+        lock (_heardGate)
+        {
+            _feed.RequestSeek(frame);
+            Volatile.Write(ref _heardFrame, frame);
+        }
         Wake();
     }
 
@@ -234,7 +240,7 @@ public sealed class SoundPlayback : IDisposable
             device.Stop();
             _playing = false;
             _ended = true;
-            Volatile.Write(ref _heardFrame, _feed.SourceFrameAt(_feed.Taken));
+            PublishHeard(_feed.Taken);
             if (_feed.Failure is { } failure) Failed?.Invoke(failure);
             else Ended?.Invoke();
         }
@@ -245,7 +251,18 @@ public sealed class SoundPlayback : IDisposable
     {
         long ring = Math.Min(device.RingAtStart + device.PlayedFrames, _feed.Taken);
         Volatile.Write(ref _heardRing, ring);
-        Volatile.Write(ref _heardFrame, _feed.SourceFrameAt(ring));
+        PublishHeard(ring);
+    }
+
+    /// <summary>Says where the listener is, from what was taken up to ring frame <paramref name="ring"/> — unless a seek has been asked
+    /// for that the ring has not caught up with, for then <see cref="Seek"/> has said it.</summary>
+    private void PublishHeard(long ring)
+    {
+        // Under the gate no seek arrives between asking the feed and reading its mark, which would map an old ring frame to the new place.
+        lock (_heardGate)
+        {
+            if (_feed.CaughtUp) Volatile.Write(ref _heardFrame, _feed.SourceFrameAt(ring));
+        }
     }
 
     /// <summary>

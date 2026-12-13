@@ -170,7 +170,7 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
             (_, _) =>
             {
                 if (!IsEnabled)
-                    return Task.FromResult(ToolResult.Ok("disabled", "The Projects feature is disabled for this workspace."));
+                    return Task.FromResult(ToolResult.Error("The Projects feature is disabled for this workspace."));
                 if (Projects.Count == 0)
                     return Task.FromResult(ToolResult.Ok("no projects", $"No projects in the {SelectedBucket} bucket."));
 

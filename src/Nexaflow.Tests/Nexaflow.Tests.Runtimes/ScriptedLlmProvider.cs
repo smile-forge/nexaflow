@@ -34,6 +34,8 @@ internal sealed class ScriptedLlmProvider(IEnumerable<string> responses, string 
         /// <summary>Whether this model sees pictures, which a tool whose answer is a picture needs of the model that reads it.</summary>
         public bool SupportsImages { get; set; }
 
+        public bool SupportsAudio { get; set; }
+
     /// <summary>Which model this one, judging, sends a request to.</summary>
     public string Judgement { get; init; } = "large";
 

@@ -51,6 +51,7 @@ public sealed partial class SystemInfoViewModel : ObservableObject, IPageViewMod
         {
             // Marshalled to the UI thread by ShellServices.
             if (ok && task.Result is { } snapshot) Populate(snapshot, task.LocalAi);
+            else if (Sections.Count == 0) _contextText = "System information: it could not be read.";
             IsLoading = false;
         });
     }

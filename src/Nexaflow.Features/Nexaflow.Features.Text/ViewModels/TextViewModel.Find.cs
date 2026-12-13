@@ -52,6 +52,9 @@ public sealed partial class TextViewModel
     /// <summary>How long typing in the find box pauses before what it holds is searched for.</summary>
     private static readonly TimeSpan FindPause = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>The search last read for the assistant without being shown, until it is.</summary>
+    private SearchRequest? _readUnshown;
+
     private bool _suppressFindRun;   // guards the live re-run when the engine sets FindText/UseRegex back
     private CancellationTokenSource? _findDebounceCts;
 
@@ -158,6 +161,8 @@ public sealed partial class TextViewModel
         if (!TextSearchMatcher.TryCreate(request, out _, out var error))
             return SearchOutcome.Unsupported(error);
 
+        _readUnshown = display ? null : request;
+
         if (!display)
         {
             // Agent-side read: scan without touching the marks, the minimap or the find bar.
@@ -165,20 +170,24 @@ public sealed partial class TextViewModel
             return found.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(Hits(found.First), found.Count);
         }
 
-        // Inject the query into the find bar so it lights up exactly what the bar would, and turn on the
-        // toggle that reproduces it — regex for a regex, wildcards for anything else (so the box stays
-        // aligned when re-run).
+        await ShowSearchAsync(request, ct);
+
+        return SearchMatchCount == 0
+            ? SearchOutcome.None()
+            : SearchOutcome.Found(Hits(_find.Firsts(SearchHitCap)), SearchMatchCount);
+    }
+
+    /// <summary>Shows <paramref name="request"/> as the find bar would run it: in the box, with the toggle that reproduces it — regex
+    /// for a regex, wildcards for anything else, so the box stays aligned when re-run — and marked on the page.</summary>
+    private Task ShowSearchAsync(SearchRequest request, CancellationToken ct)
+    {
         var single = request.Terms.Count == 1 ? request.Terms[0] : null;
         if (single is { Kind: SearchTermKind.Regex })
             SurfaceSearchInBar(single.Value, wildcards: false, regex: true);
         else
             SurfaceSearchInBar(SearchSyntax.Format(request), wildcards: true, regex: false);
 
-        await RunSearchAsync(request, ct);
-
-        return SearchMatchCount == 0
-            ? SearchOutcome.None()
-            : SearchOutcome.Found(Hits(_find.Firsts(SearchHitCap)), SearchMatchCount);
+        return RunSearchAsync(request, ct);
     }
 
     /// <summary>Lines found as hits, each previewed from what is written on it.</summary>
@@ -189,8 +198,17 @@ public sealed partial class TextViewModel
     /// Narrows the match set to the agent's chosen lines — the minimap, match count, the marks on the page and next/previous navigation all
     /// follow it.
     /// </summary>
-    public Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct) =>
-        Task.FromResult(_find.Narrow(hits.Select(h => long.TryParse(h.Id, out var l) ? l : -1)));
+    public async Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
+    {
+        // Hits of a search that was read without being shown: it is shown first, so the lines kept have their matches marked.
+        if (_readUnshown is { } read)
+        {
+            _readUnshown = null;
+            await ShowSearchAsync(read, ct);
+        }
+
+        return _find.Narrow(hits.Select(h => long.TryParse(h.Id, out var l) ? l : -1));
+    }
 
     private IReadOnlyList<double> MarksFor(IReadOnlyList<long> lines)
     {

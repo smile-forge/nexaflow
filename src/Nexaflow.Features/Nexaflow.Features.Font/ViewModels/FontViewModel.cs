@@ -21,6 +21,7 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
 {
     private readonly IShellServices _shell;
     private readonly InstalledFonts _installed;
+    private bool _read;
     private readonly FontFileReader _reader = new();
 
     /// <summary>The runtime's file system the font files are read through — on disk, in an archive or on a location.</summary>
@@ -59,7 +60,15 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
 
     private async Task LoadAllAsync(IReadOnlyList<string> paths)
     {
-        foreach (var p in paths) await LoadFontsFromFileAsync(p, preselect: SelectedFont is null);
+        try
+        {
+            foreach (var p in paths) await LoadFontsFromFileAsync(p, preselect: SelectedFont is null);
+        }
+        finally
+        {
+            _read = true;
+            OnPropertyChanged(nameof(IsContextReady));
+        }
     }
 
     /// <summary>The selection's faces are read (an installed family's, the first time) and its representative face picked.</summary>
@@ -177,6 +186,9 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
     }
 
     // ── IPageViewModel ───────────────────────────────────────────────────────
+
+    /// <summary>False until the files the page opened on are read, so the model is never told of a compare list still filling.</summary>
+    public bool IsContextReady => _read;
 
     public string GetContext()
     {

@@ -24,7 +24,6 @@ namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 /// </summary>
 [TestClass]
 [TestCategory("Desktop")]
-[DoNotParallelize]
 [CoversNode("mermaid-diagram-kit")]
 public class DiagramEscapingTests
 {

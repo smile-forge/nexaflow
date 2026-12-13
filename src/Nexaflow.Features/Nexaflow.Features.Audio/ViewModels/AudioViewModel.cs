@@ -355,11 +355,34 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
     // ── Loading the current track's metadata / waveform / lyrics ─────────────
 
+    /// <summary>The track whose tags have been read, which is what the assistant is told of it.</summary>
+    private string? _tagsReadFor;
+
+    public bool IsContextReady => CurrentPath is null || _tagsReadFor == CurrentPath;
+
     private async Task LoadCurrentAsync()
     {
         if (CurrentPath is not { } path) return;
 
         int token = ++_loadToken;
+        try
+        {
+            await ShowTrackAsync(path, token);
+        }
+        finally
+        {
+            // A load another has taken over from leaves the answer to that one.
+            if (token == _loadToken)
+            {
+                _tagsReadFor = path;
+                OnPropertyChanged(nameof(IsContextReady));
+            }
+        }
+    }
+
+    /// <summary>What <paramref name="path"/> holds put on the page, for as long as <paramref name="token"/> is the newest load.</summary>
+    private async Task ShowTrackAsync(string path, int token)
+    {
         FileName = _files.DisplayNameOf(path);
         Title = FileName;
         Artist = string.Empty;

@@ -48,6 +48,9 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     /// <summary>Condensing is under way: the next request waits for it rather than replaying what is being condensed.</summary>
     private bool _condensing;
 
+    /// <summary>How many reads of a saved conversation are under way.</summary>
+    private int _reads;
+
     [ObservableProperty] private ConversationRecord? _conversation;
     [ObservableProperty] private string _title = Str.Get("AIChat.Conversation.Title");
 
@@ -225,8 +228,22 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
             _ = LoadAsync(id);
     }
 
-    /// <summary>Loads a persisted conversation by id and pulls the model context window.</summary>
+    /// <summary>Loads a persisted conversation by id and pulls the model context window. The page is not ready to be asked about
+    /// until it has: what it would tell the model is the conversation that is still being read.</summary>
     public async Task LoadAsync(string conversationId)
+    {
+        _reads++;
+        OnPropertyChanged(nameof(IsContextReady));
+        try { await ReadSavedAsync(conversationId); }
+        finally
+        {
+            _reads--;
+            OnPropertyChanged(nameof(IsContextReady));
+        }
+    }
+
+    /// <summary>The saved conversation read into the page, its pinned pages rebuilt and the model's context window asked for.</summary>
+    private async Task ReadSavedAsync(string conversationId)
     {
         var all = await _aiService.LoadConversationsAsync();
         var rec = all.FirstOrDefault(c => c.Id == conversationId);
@@ -1052,10 +1069,10 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
 
     /// <summary>Ready only when every pinned context item is ready — a page still gathering its data
     /// (e.g. SystemInfo's background scan) holds the whole conversation's send — and this session's older
-    /// messages are not being condensed (<see cref="CondenseIfOutgrownAsync"/>). Re-evaluated whenever a
+    /// messages are not being condensed (<see cref="CondenseIfOutgrownAsync"/>), and no saved conversation is still being read. Re-evaluated whenever a
     /// pinned page changes (risk subscription), the set of items changes, or condensing starts or ends.</summary>
     public bool IsContextReady =>
-        !_condensing && ContextItems.All(c => c.Page.ViewModel?.IsContextReady ?? true);
+        !_condensing && _reads == 0 && ContextItems.All(c => c.Page.ViewModel?.IsContextReady ?? true);
 
     /// <summary>The context handed to the AI on every call — see <see cref="ConversationPrompt"/>.</summary>
     public string GetContext()

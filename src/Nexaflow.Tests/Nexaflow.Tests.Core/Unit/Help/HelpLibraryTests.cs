@@ -18,7 +18,7 @@ public class HelpLibraryTests
     {
         using var help = new HelpFixture();
 
-        CollectionAssert.AreEqual(new[] { "Markdown", "Text" }, help.Library.Topics.Select(t => t.Topic).ToList());
+        CollectionAssert.AreEqual(new[] { "Markdown", "Text", "Writing" }, help.Library.Topics.Select(t => t.Topic).ToList());
         Assert.AreEqual("Text viewer", help.Library.Find("text")!.Title, "topics match page kinds case-insensitively");
         Assert.AreEqual("Nexaflow.Features.Text/help", help.Library.Find("Text")!.Folder);
     }

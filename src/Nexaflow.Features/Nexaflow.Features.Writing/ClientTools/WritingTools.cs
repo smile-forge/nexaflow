@@ -109,7 +109,7 @@ internal static class WritingTools
         ToolSafety.SafeOperation,
         async (args, ct) =>
         {
-            var query = ToolArgs.Str(args, "query", "q", "text");
+            var query = ToolArgs.Raw(args, "query", "q", "text");
             if (string.IsNullOrEmpty(query)) return ToolResult.Error("No query provided.");
 
             var regex = ToolArgs.Bool(args, "regex");
@@ -220,8 +220,12 @@ internal static class WritingTools
         ToolSafety.RequiresApproval,
         async (_, _) =>
         {
-            var saved = await vm.SaveFromToolAsync();
-            return ToolResult.Ok(saved ? "saved" : "nothing to save", saved ? "Saved the file." : "There are no unsaved edits.");
+            if (!await vm.SaveFromToolAsync()) return ToolResult.Ok("nothing to save", "There are no unsaved edits.");
+
+            // A save that failed leaves the edits unsaved.
+            return vm.IsDirty
+                ? ToolResult.Error("save failed", "The save did not complete: the file may be read-only or in use by another program.")
+                : ToolResult.Ok("saved", "Saved the file.");
         },
         parallelizable: false);
 
@@ -251,14 +255,15 @@ internal static class WritingTools
     /// <summary>What is found from <paramref name="first"/> to <paramref name="last"/> replaced, through the page.</summary>
     private static async Task<ToolResult> ReplaceAsync(WritingViewModel vm, System.Text.Json.Nodes.JsonObject args, int first, int last)
     {
-        var find = ToolArgs.Str(args, "find", "pattern", "search");
+        // Raw, not Str: the spaces round what is found and what is written are part of it.
+        var find = ToolArgs.Raw(args, "find", "pattern", "search");
         if (string.IsNullOrEmpty(find)) return ToolResult.Error("No 'find' provided.");
 
         var regex = ToolArgs.Bool(args, "regex");
         if (Pattern(find, regex, ToolArgs.Bool(args, "case_sensitive")) is not { } pattern) return ToolResult.Error($"'{find}' is not a regular expression that can be read.");
 
         // Without regex the replacement is the words themselves: a $ in it is a $.
-        var replace = ToolArgs.Str(args, "replace", "replacement", "to") ?? string.Empty;
+        var replace = ToolArgs.Raw(args, "replace", "replacement", "to") ?? string.Empty;
         if (!regex) replace = replace.Replace("$", "$$", StringComparison.Ordinal);
 
         var count = 0;

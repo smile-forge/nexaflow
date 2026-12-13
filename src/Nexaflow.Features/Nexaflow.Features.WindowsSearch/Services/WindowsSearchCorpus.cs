@@ -22,6 +22,13 @@ public sealed class WindowsSearchCorpus : IFileCorpusSearch
     private const int MaxCandidates       = 5000;
 
     private readonly AqsTranslator _aqs = new();
+    private readonly ISearchIndex  _index;
+
+    /// <summary>Over this machine's index.</summary>
+    public WindowsSearchCorpus() : this(new WindowsIndex()) { }
+
+    /// <param name="index">The index the rows are asked of — the Search page's own seam to it.</param>
+    internal WindowsSearchCorpus(ISearchIndex index) => _index = index;
 
     /// <summary>Property constraints, because this backend is the index that can enforce them.</summary>
     public IReadOnlyList<ISearchTermRecognizer> TermRecognizers => [new AqsTermRecognizer(_aqs)];
@@ -48,11 +55,11 @@ public sealed class WindowsSearchCorpus : IFileCorpusSearch
 
         try
         {
-            var entries = drives.Count > 0 && string.IsNullOrEmpty(root)
-                ? await WindowsSearchService.SearchAcrossAsync(parsed, drives, ct)
-                : await WindowsSearchService.SearchAsync(parsed, root, ct);
+            var found = drives.Count > 0 && string.IsNullOrEmpty(root)
+                ? await _index.SearchAcrossAsync(parsed, drives, ct, want)
+                : await _index.SearchAsync(parsed, root, ct, want);
 
-            var rows = entries.Take(want).ToList();
+            var rows = found.Entries.Take(want).ToList();
 
             // A literal query was fully evaluated by the index — every row is proven.
             if (!postFiltered)

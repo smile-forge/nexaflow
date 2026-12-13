@@ -109,12 +109,12 @@ internal static class TextEditorTools
             async (args, ct) =>
             {
                 if (!await vm.Shell.RunOnUiAsync(() => vm.EnsureEditingAsync())) return ToolResult.Error("Another program is writing this file, so it can't be edited now.");
-                var find = ToolArgs.Str(args, "find", "pattern", "search");
+                var find = ToolArgs.Raw(args, "find", "pattern", "search");
                 if (string.IsNullOrEmpty(find)) return ToolResult.Error("No 'find' provided.");
                 
                 int start = ToolArgs.Int(args, "start_line", 1);
                 int end   = ToolArgs.Int(args, "end_line", vm.LineCount);
-                var repl  = ToolArgs.Str(args, "replace", "replacement", "to") ?? string.Empty;
+                var repl  = ToolArgs.Raw(args, "replace", "replacement", "to") ?? string.Empty;
                 int n = await vm.ApplyAiReplaceAsync(find, repl, ToolArgs.Bool(args, "regex"),
                     ToolArgs.Bool(args, "case_sensitive"), start - 1, end - 1, ct);
                 return ToolResult.Ok($"replaced {n} in lines {start}–{end}", $"Replaced {n} occurrence(s). Unsaved — call save_file to persist.");
@@ -134,10 +134,10 @@ internal static class TextEditorTools
             async (args, ct) =>
             {
                 if (!await vm.Shell.RunOnUiAsync(() => vm.EnsureEditingAsync())) return ToolResult.Error("Another program is writing this file, so it can't be edited now.");
-                var find = ToolArgs.Str(args, "find", "pattern", "search");
+                var find = ToolArgs.Raw(args, "find", "pattern", "search");
                 if (string.IsNullOrEmpty(find)) return ToolResult.Error("No 'find' provided.");
                 
-                var repl = ToolArgs.Str(args, "replace", "replacement", "to") ?? string.Empty;
+                var repl = ToolArgs.Raw(args, "replace", "replacement", "to") ?? string.Empty;
                 long toLine = vm.TotalLines;
                 int n = await vm.ApplyAiReplaceAsync(find, repl, ToolArgs.Bool(args, "regex"),
                     ToolArgs.Bool(args, "case_sensitive"), 0, toLine, ct);
@@ -154,7 +154,9 @@ internal static class TextEditorTools
             {
                 if (!vm.IsDirty) return ToolResult.Ok("nothing to save", "There are no unsaved edits.");
                 await vm.SaveFromToolAsync();
-                return ToolResult.Ok("saved", $"Saved the file.");
+                return vm.IsDirty
+                    ? ToolResult.Error("save failed", "The save did not complete; the file may be read-only or in use.")
+                    : ToolResult.Ok("saved", "Saved the file.");
             },
             parallelizable: false),
     ];

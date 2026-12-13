@@ -48,6 +48,12 @@ public sealed partial class WslShellViewModel
     /// </summary>
     public async Task<ToolResult> RunCommandCaptureAsync(string command, CancellationToken ct)
     {
+        if (_session.HasEnded)
+        {
+            var notRun = TerminalAssistantText.NotRun(command);
+            return ToolResult.Error(notRun.Summary, notRun.ModelText);
+        }
+
         var outcome = await _runner.RunAsync(command, ct);
         var report  = TerminalAssistantText.Reported(outcome);
         return outcome.IsHandedOff

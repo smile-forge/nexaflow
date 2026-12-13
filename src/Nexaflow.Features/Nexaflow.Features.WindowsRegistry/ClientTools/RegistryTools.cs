@@ -27,8 +27,11 @@ internal sealed class RegistryListSubkeysTool(RegistryViewModel vm) : IClientToo
         if (!vm.TryResolveDown(ToolArgs.Str(arguments, "path"), out var subPath, out var error))
             return Task.FromResult(ToolResult.Error(error));
 
-        var names = vm.ReadSubKeys(subPath);
         var label = new RegistryKeyPath(vm.CurrentRoot, subPath).FullPath;
+        if (!vm.CanReadKey(subPath))
+            return Task.FromResult(ToolResult.Error($"There is no readable key at '{label}'."));
+
+        var names = vm.ReadSubKeys(subPath);
         if (names.Count == 0)
             return Task.FromResult(ToolResult.Ok($"{label}: no subkeys", $"'{label}' has no subkeys."));
 
@@ -57,6 +60,8 @@ internal sealed class RegistryGetValuesTool(RegistryViewModel vm) : IClientTool
             return ToolResult.Error(error);
 
         var label = new RegistryKeyPath(vm.CurrentRoot, subPath).FullPath;
+        // A key that is not there has no values to show, and the view is not moved to it.
+        if (!vm.CanReadKey(subPath)) return ToolResult.Error($"There is no readable key at '{label}'.");
         var values = vm.ReadValues(subPath);
 
         // Move the view to the inspected key so the user sees what the model is reading.
@@ -116,19 +121,23 @@ internal static class RegistryWriteHelper
         var typeToken = ToolArgs.Str(arguments, "type");
         var rawValue = ToolArgs.Str(arguments, "value") ?? "";
 
+        // A change is to a value that is there and an insert is of one that is not. The default value is every key's, set or
+        // unset.
+        var existing = vm.GetValueKind(name);
+        if (mustExist && existing is null && name.Length > 0)
+            return ToolResult.Error($"Value '{name}' does not exist; use registry_insert_value with a type.");
+        if (!mustExist && existing is not null)
+            return ToolResult.Error($"Value '{name}' already exists; use registry_set_value to change it.");
+
         RegistryValueKind kind;
         if (!string.IsNullOrWhiteSpace(typeToken))
         {
-            if (!Enum.TryParse(typeToken, ignoreCase: true, out kind))
+            if (!Enum.TryParse(typeToken, ignoreCase: true, out kind) || !Enum.IsDefined(kind)
+                || kind is RegistryValueKind.None or RegistryValueKind.Unknown)
                 return ToolResult.Error($"Unknown value type '{typeToken}'.");
         }
         else
-        {
-            var existing = vm.GetValueKind(name);
-            if (mustExist && existing is null)
-                return ToolResult.Error($"Value '{name}' does not exist; use registry_insert_value with a type.");
             kind = existing ?? RegistryValueKind.String;
-        }
 
         string wire;
         try { wire = RegistryValueCodec.ParseUserInput(rawValue, kind); }

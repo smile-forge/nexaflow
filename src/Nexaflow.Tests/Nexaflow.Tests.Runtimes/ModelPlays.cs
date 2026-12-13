@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
 
 using Nexaflow.Assistant;
+using Nexaflow.Features.Common;
 using Nexaflow.Providers.Common;
+using Nexaflow.Session.AI;
 
 namespace Nexaflow.Tests.Runtimes;
 
@@ -48,15 +50,26 @@ internal static class ModelPlays
 /// <summary>An <see cref="AIService"/> as the suites configure one to answer through a model.</summary>
 internal static class AgentServices
 {
-    /// <summary><paramref name="svc"/> answering through <paramref name="provider"/> for every ability a turn uses.</summary>
-    public static AIService Configured(AIService svc, ILlmProvider provider)
+    /// <summary>
+    /// <paramref name="svc"/> answering through <paramref name="provider"/> for every ability a turn uses, and with a model in
+    /// each of the workspace's other <paramref name="rows"/> — a picture maker, a voice — for the tools those rows offer.
+    /// </summary>
+    public static AIService Configured(AIService svc, ILlmProvider provider, params (AiAbility Ability, IAiProvider Model)[] rows)
     {
         svc.Register("c1", provider);   // execution instances are keyed by column id
-        svc.LoadAbilityConfig(new AiConfig
+        var config = new AiConfig
         {
             Columns     = [new ProviderModelPair { Id = "c1", ProviderName = "fake", Model = "m" }],
             Assignments = { ["GeneralIntelligence"] = AbilityChain.Of("c1"), ["Disambiguation"] = AbilityChain.Of("c1") }
-        });
+        };
+        foreach (var (ability, model) in rows)
+        {
+            var column = $"row-{ability}";
+            svc.Register(column, model);
+            config.Columns.Add(new ProviderModelPair { Id = column, ProviderName = "fake", Model = ability.ToString() });
+            config.Assignments[ability.ToString()] = AbilityChain.Of(column);
+        }
+        svc.LoadAbilityConfig(config);
         return svc;
     }
 }

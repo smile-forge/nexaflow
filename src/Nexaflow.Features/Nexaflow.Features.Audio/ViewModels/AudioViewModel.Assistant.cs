@@ -173,6 +173,7 @@ public sealed partial class AudioViewModel
         if (CurrentPath is null)
             return ToolResult.Error("no track", "No track is loaded, so there is nothing to control.");
 
+        var starts = verb == "play" || (verb == "toggle" && !IsPlaying);
         await _shell.RunOnUiAsync(async () =>
         {
             switch (verb)
@@ -184,6 +185,10 @@ public sealed partial class AudioViewModel
             }
             return true;
         });
+
+        // A start that did not take — the track would not load, or there is nothing to play it through — is not a pause.
+        if (starts && !IsPlaying)
+            return ToolResult.Error("couldn't play", $"\"{ResolvedName()}\" could not be started; the page shows why.");
 
         var state = IsPlaying ? "playing" : verb == "stop" ? "stopped" : "paused";
         return ToolResult.Ok(state, $"Playback {state} — \"{ResolvedName()}\" at {PositionText} / {DurationText}.");

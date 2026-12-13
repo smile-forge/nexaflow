@@ -9,23 +9,30 @@ namespace Nexaflow.Tests.Fixtures;
 /// </summary>
 public sealed class LiveProductTree
 {
-    private readonly Dictionary<string, (string Title, IReadOnlyList<string> Children)> _nodes;
+    private readonly Dictionary<string, (string Title, IReadOnlyList<string> Children, IReadOnlyList<string> Assemblies)> _nodes;
 
-    private LiveProductTree(Dictionary<string, (string, IReadOnlyList<string>)> nodes) => _nodes = nodes;
+    private LiveProductTree(Dictionary<string, (string, IReadOnlyList<string>, IReadOnlyList<string>)> nodes) => _nodes = nodes;
 
     /// <summary>The tree, or null where there is none.</summary>
     public static LiveProductTree? TryLoad()
     {
         if (Locate() is not { } path) return null;
         using var document = JsonDocument.Parse(File.ReadAllText(path));
-        var nodes = new Dictionary<string, (string, IReadOnlyList<string>)>(StringComparer.Ordinal);
+        var nodes = new Dictionary<string, (string, IReadOnlyList<string>, IReadOnlyList<string>)>(StringComparer.Ordinal);
         foreach (var node in document.RootElement.GetProperty("nodes").EnumerateObject())
         {
             var title = node.Value.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
             IReadOnlyList<string> children = node.Value.TryGetProperty("children", out var c) && c.ValueKind == JsonValueKind.Array
                 ? [.. c.EnumerateArray().Select(child => child.GetString()).OfType<string>()]
                 : [];
-            nodes[node.Name] = (title, children);
+            IReadOnlyList<string> assemblies = node.Value.TryGetProperty("snaplinks", out var s) && s.ValueKind == JsonValueKind.Array
+                ? [.. s.EnumerateArray()
+                       .Select(link => link.TryGetProperty("doc", out var d) ? d.GetString() : null)
+                       .OfType<string>()
+                       .Where(doc => doc.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+                       .Select(doc => Path.GetFileNameWithoutExtension(doc.Replace('\\', '/')))]
+                : [];
+            nodes[node.Name] = (title, children, assemblies);
         }
         return new LiveProductTree(nodes);
     }
@@ -38,6 +45,9 @@ public sealed class LiveProductTree
 
     /// <summary>The node's children, in the tree's order; none for a node the tree lacks.</summary>
     public IReadOnlyList<string> ChildrenOf(string id) => _nodes.TryGetValue(id, out var node) ? [.. node.Children.Where(Has)] : [];
+
+    /// <summary>The assemblies the node links: the name of each project file among its snaplinks — a feature's node links its own.</summary>
+    public IReadOnlyList<string> AssembliesOf(string id) => _nodes.TryGetValue(id, out var node) ? node.Assemblies : [];
 
     /// <summary>The leaves under <paramref name="id"/>, or the node itself when it has no children.</summary>
     public IEnumerable<string> LeavesUnder(string id)

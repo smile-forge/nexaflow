@@ -87,7 +87,7 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
     [ObservableProperty] private IVideoFrames? _frames;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowBigPlayButton), nameof(ShowPoster))]
+    [NotifyPropertyChangedFor(nameof(ShowBigPlayButton), nameof(ShowPoster), nameof(IsContextReady))]
     private bool _isLoaded;
 
     [ObservableProperty] private bool _isLoading = true;
@@ -133,7 +133,7 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
     private byte[]? _posterPicture;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowBigPlayButton), nameof(ShowPoster))]
+    [NotifyPropertyChangedFor(nameof(ShowBigPlayButton), nameof(ShowPoster), nameof(IsContextReady))]
     private bool _hasError;
 
     [ObservableProperty] private string _errorMessage = string.Empty;
@@ -161,6 +161,9 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
     public bool ShowSceneStrip => IsSceneStripVisible && HasKeyframes;
 
     // ── Lifecycle ───────────────────────────────────────────────────────────
+
+    /// <summary>The file has been opened and its facts read, or it could not be: until then the assistant has nothing to be told.</summary>
+    public bool IsContextReady => IsLoaded || HasError;
 
     /// <summary>Opens the engine and parses the media off the UI thread (so opening a tab never blocks — a "Loading…" placeholder
     /// shows until ready), then starts sampling the scene strip. Idempotent.</summary>
@@ -473,7 +476,7 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
                 if (raw is null || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var secs))
                     return ToolResult.Error("Provide 'seconds' as a number.");
                 await SeekToSecondsAsync(secs).ConfigureAwait(true);
-                var label = Format((long)(Math.Max(0, secs) * 1000));
+                var label = Format((long)(PositionSeconds * 1000)); // where the video now stands, which is its end where more was asked for
                 return ToolResult.Ok($"sought to {label}", $"Moved playback to {label}.");
             }),
     ];

@@ -13,7 +13,9 @@ namespace Nexaflow.Tests.Agent;
 /// <item><c>context:&lt;PageKind&gt;</c> — for every page the feature manager can open: what the model is told of it.</item>
 /// <item><c>open:&lt;PageKind&gt;</c> — for every page: the suites can open it (<see cref="PageSamples"/>), which is how its tools are known.</item>
 /// <item><c>tool:&lt;PageKind&gt;/&lt;tool&gt;</c> — for every tool an opened page offers the model, the search a searchable page gets included.</item>
-/// <item><c>open:viewlet:&lt;Type&gt;</c> — for every viewlet that gives the model a surface of its own.</item>
+/// <item><c>open:viewlet:&lt;Type&gt;</c> — for every viewlet that gives the model a surface of its own, by its view-model: the suites can
+/// show it over a folder (<see cref="PageSamples.Viewlets"/>).</item>
+/// <item><c>tool:viewlet:&lt;Type&gt;/&lt;tool&gt;</c> — for every tool a shown viewlet adds to the file pane.</item>
 /// <item><c>tool:standing/&lt;tool&gt;</c> — for every tool the features offer on every page.</item>
 /// <item><c>tool:shell/&lt;tool&gt;</c> — for every tool the workspace offers on every page: the shell's, what it can make, what it can work through.</item>
 /// <item><c>action:&lt;Owner&gt;/&lt;AutomationId&gt;</c> — for every id the views declare (<see cref="AutomationIdInventory"/>), the owner the feature or library
@@ -22,11 +24,25 @@ namespace Nexaflow.Tests.Agent;
 /// </summary>
 internal static class AgentCoverageKeys
 {
-    /// <summary>The page kinds' keys, and the tools of every page the suites can open. Opens pages: on the suite's UI thread.</summary>
-    public static async Task<IReadOnlySet<string>> OfPagesAsync()
+    /// <summary>
+    /// The page kinds' keys, and the tools of every page the suites can open, each tool's key with the assembly that offers it — the
+    /// page's feature, the viewlet's, the standing tools' source's. Opens pages: on the suite's UI thread, once a run.
+    /// </summary>
+    public static async Task<AgentToolInventory> OfPagesAsync() => _inventory ??= await InventoryAsync();
+
+    private static AgentToolInventory? _inventory;
+
+    private static async Task<AgentToolInventory> InventoryAsync()
     {
-        var runtime = TestRuntimes.Unstarted();
-        var keys    = new HashSet<string>(StringComparer.Ordinal);
+        var runtime    = TestRuntimes.Unstarted();
+        var keys       = new HashSet<string>(StringComparer.Ordinal);
+        var assemblies = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        void Offered(string key, object owner)
+        {
+            keys.Add(key);
+            assemblies[key] = owner.GetType().Assembly.GetName().Name!;
+        }
 
         foreach (var (kind, _) in runtime.FeatureManager.GetPageCatalog(runtime))
         {
@@ -37,20 +53,31 @@ internal static class AgentCoverageKeys
         foreach (var sample in PageSamples.All)
         {
             using var page = await OpenedPage.OpenAsync(sample);
-            foreach (var tool in page.Tools) keys.Add($"tool:{sample.PageKind}/{tool.Name}");
+            foreach (var tool in page.Tools) Offered($"tool:{sample.PageKind}/{tool.Name}", page.ViewModel);
+        }
+
+        foreach (var sample in PageSamples.Viewlets)
+        {
+            using var page = await OpenedPage.OpenAsync(sample);
+            var viewlet = page.Viewlet(sample.Viewlet!);
+            foreach (var tool in viewlet.GetClientTools()) Offered($"tool:viewlet:{sample.Viewlet}/{tool.Name}", viewlet);
         }
 
         foreach (var viewlet in runtime.FeatureManager.Catalog.TypesImplementing<IViewletAiSurface>())
             keys.Add("open:viewlet:" + viewlet.Name);
-        foreach (var tool in runtime.FeatureManager.GetStandingClientTools(runtime))
-            keys.Add("tool:standing/" + tool.Name);
+        var standing = runtime.FeatureManager.Catalog.TypesImplementing<IStandingClientTools>();
+        foreach (var source in runtime.FeatureManager.Injector.Instantiate<IStandingClientTools>(standing, runtime))
+            foreach (var tool in source.Tools) Offered("tool:standing/" + tool.Name, source);
         foreach (var tool in OfferedOnEveryPage())
-            keys.Add("tool:shell/" + tool.Name);
-        return keys;
+            Offered("tool:shell/" + tool.Name, tool);
+        return new AgentToolInventory(keys, assemblies);
     }
 
-    /// <summary>The pages the suites can open: what needs no test to say it is covered.</summary>
-    public static IReadOnlySet<string> Opened() => PageSamples.All.Select(sample => "open:" + sample.PageKind).ToHashSet(StringComparer.Ordinal);
+    /// <summary>The pages the suites can open, and the viewlets: what needs no test to say it is covered.</summary>
+    public static IReadOnlySet<string> Opened() =>
+        PageSamples.All.Select(sample => "open:" + sample.PageKind)
+                   .Concat(PageSamples.Viewlets.Select(sample => "open:viewlet:" + sample.Viewlet))
+                   .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Every id the views declare (<see cref="AutomationIdInventory"/>, the inventory the journeys' guard holds its list against), as
@@ -89,3 +116,9 @@ internal static class AgentCoverageKeys
     }
 
 }
+
+/// <summary>
+/// Every key the agent tests must cover that <see cref="AgentCoverageKeys.OfPagesAsync"/> makes, and for each <c>tool:</c> key the
+/// assembly that offers the tool — what ties a proved tool to the feature the product tree names it under.
+/// </summary>
+internal sealed record AgentToolInventory(IReadOnlySet<string> Keys, IReadOnlyDictionary<string, string> ToolAssemblies);

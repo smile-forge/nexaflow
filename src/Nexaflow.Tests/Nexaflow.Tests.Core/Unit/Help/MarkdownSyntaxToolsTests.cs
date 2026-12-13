@@ -8,7 +8,7 @@ namespace Nexaflow.Tests.Core.Unit;
 
 /// <summary>
 /// What the assistant's Markdown can draw and how to write each, as the assistant asks for it — read from the
-/// Markdown feature's help, one section a kind of content, so it is told exactly what the user reads.
+/// Markdown help, one section a kind of content, so it is told exactly what the user reads.
 /// </summary>
 [TestClass]
 [CoversNode("help-ai-tools")]
@@ -23,6 +23,7 @@ public class MarkdownSyntaxToolsTests
 
         StringAssert.Contains(result.ModelText, "Markdown: Pie chart, Math");
         Assert.IsFalse(result.ModelText.Contains("Searching"), "the Text viewer's help is not about what Markdown draws");
+        Assert.IsFalse(result.ModelText.Contains("Saving"), "nor is the Writing page's own");
     }
 
     [TestMethod]

@@ -202,7 +202,7 @@ each run against the Avalonia app:
 | Mouse | `Mouse/` | Works with the mouse and their eyes: every viewer opens the right page for its files, every page that opens without a file opens, and the shell's areas — tabs, panes, the ribbon and its editor, Options, workspaces, messages — are used, and nothing crashes |
 | Keyboard | `Keyboard/` | Never touches the mouse: the same items, reached by keys alone, and nothing crashes |
 | UX correctness | `Ux/` | Does what each feature offers through its UI, menus included, and gets what it says: content made is checked, not only made, and a setting changed changes what it governs. What a unit test proves whole is not done again |
-| AI correctness | `Ai/` | Asks the app's AI bar, on a local model (`NEXAFLOW_TEST_STORE`), for what each feature offers a model, and the tool is used — read from the run's transcript (`NEXAFLOW_AI_TRANSCRIPTS`) and the page's state |
+| AI correctness | `Ai/` | Asks the app's AI bar, on a local model (`NEXAFLOW_TEST_STORE`), for what each feature offers a model, and the tool is used — read from the run's transcript (`NEXAFLOW_AI_TRANSCRIPTS`) and the page's state. A tool [the agent suite](#the-agent-suite) proves needs no AI journey |
 
 What each suite must cover is a set of keys, `kind:name`, taken from where the items are defined: `viewer:.pdf` for each
 extension the bundled `default-filemap.json` opens by default, `page:<PageKind>` for each page of the ribbon catalog (opened
@@ -215,14 +215,18 @@ names nothing. The UX suite's `left-to-unit-tests.txt` holds what a unit test al
 
 `JourneySuiteCoverageTests` (Architecture) holds the viewers and settings everywhere, and the tree's items where the live tree is
 (`LiveProductTree`, which follows a worktree to its main checkout; `.product/` is gitignored, so CI says nothing of them).
-`JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name.
+`JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name. The AI suite's `ai:` keys
+are held by `AgentCoverageTests` (Tests.Agent), since an agent test proves them as well as a journey: a tool's own node — titled
+with the tool's name — is proved when an agent test covers the tool of that name offered by an assembly the feature's node links,
+and a facet beneath one when an agent test that exercises it names it, `[AgentCovers("ai:<leaf>")]`.
 
 ### The agent suite
 
 The AI journeys cannot make a model's answers consistent, and most of what a page offers a model is the page's own code, so what a
 page tells a model and what its tools do is proved without one: `Nexaflow.Tests.Agent` opens a page as the app does —
 through the feature manager from its registration, drawn by the view the catalog marks for it and shown in a headless window, which is
-when a page reads what it shows (`OpenedPage`, over the `PageSample` of `PageSamples`: a file of the shared sample corpus; the page says
+when a page reads what it shows (`OpenedPage`, over the `PageSample` of `PageSamples`: a file of the shared sample corpus, or a folder,
+repository (`GitFixture`), .NET project (`DotnetFixture`) or product (`ProductFixture`) the test makes under its own temp folder; the page says
 it has read it with `IPageViewModel.IsContextReady`, which the assistant waits on before it sends a request) — and asks
 the agent loop the app runs (`AIService`) to work on it, answered by a scripted model (`ScriptedLlmProvider`; `ModelPlays` writes the
 parts: call these tools, or decide each step from what the last call answered). A scripted model picks the tool it is about to call
@@ -235,12 +239,19 @@ when asked which the step needs, so a call it makes is one it was offered. What 
 - **tools** — each tool a page offers (`AIService.PageToolsOf`: its own, and the search a searchable page gets) is called by the model
   and does what it says, read from the page's state and from what the model is told the call answered;
 - **parity** — where a user can do the same by pressing a button, the tool leaves the page as the button — found by its
-  AutomationId in the page's own view — does.
+    AutomationId in the page's own view — does.
+
+  A tool that is not a page's own is reached the same way, through the loop on an open page: a viewlet's on the file pane over a folder it
+  shows over (`PageSamples.Viewlets`), and the window's own in a window that draws nothing (`AgentTest.Windowed`), with a model put in the
+  workspace's other rows (`OpenedPage.Rows`) where a tool needs one. Nothing a test does leaves the machine or the temp folder: the
+  models are the test's, a repository's remote is a folder, a project's packages come from a folder, and every tool that saves is told
+  where.
 
 What each page must have proved is a set of keys made from the code (`AgentCoverageKeys`): `context:<PageKind>` and `open:<PageKind>`
 for each page the feature manager offers, `tool:<PageKind>/<tool>` for each tool an opened page offers, `open:viewlet:<Type>` for each
-viewlet surface, `tool:standing/<tool>` for each tool offered on every page, `tool:shell/<tool>` for each the workspace offers on every
-page (the shell's, what it can make, what it can work through), and `action:<Owner>/<AutomationId>` for each id the views declare
+viewlet surface and `tool:viewlet:<Type>/<tool>` for each tool it adds, `tool:standing/<tool>` for each tool offered on every page,
+`tool:shell/<tool>` for each the workspace offers on every page (the shell's, what it can make, what it can work through), and
+`action:<Owner>/<AutomationId>` for each id the views declare
 (`AutomationIdInventory`, the one inventory the journeys' `AutomationIdJourneyCoverageTests` also holds its list against). A test names
 what it proves with `[AgentCovers("<key>")]`; what none proves yet is in `still-to-cover.txt` of the project,
 and the ids that no tool does for the model what they do for the user are in `actions-without-a-tool.txt` — `gap` (it should have one),
