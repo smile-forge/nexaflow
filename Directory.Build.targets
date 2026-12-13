@@ -147,4 +147,28 @@
     </ItemGroup>
   </Target>
 
+  <!-- What a project listed in src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets brings beside the app, read from the build it has
+       already made, so nothing compiles again: its publish list - after BeforeBuild, where some packages add their files, and
+       ResolveReferences, which finds what its project and assembly references bring - each file by its full path with the project
+       that brought it, and the operating systems and runtime the project builds for, which the app checks against its listing. A
+       version on a platform ("windows10.0.19041") is dropped: the listing names the operating system.
+       Its managed assemblies carry PostprocessAssembly, as the SDK marks the app's own references (_ComputeAssembliesToPostprocessOnPublish),
+       so the app's publish precompiles them (ReadyToRun) with its own; a file added to a publish list from outside is otherwise left as IL. -->
+  <Target Name="NexaflowShippedFiles" DependsOnTargets="BeforeBuild;ResolveReferences;ComputeResolvedFilesToPublishList;_ComputeAssembliesToPostprocessOnPublish"
+          Returns="@(_NexaflowShippedFile)">
+    <ItemGroup>
+      <_NexaflowDeclaredOs Include="$(TargetPlatformIdentifier)" Condition="'$(TargetPlatformIdentifier)' != ''" />
+      <_NexaflowDeclaredOs Include="@(AssemblyAttribute->WithMetadataValue('Identity', 'System.Runtime.Versioning.SupportedOSPlatformAttribute')->'%(_Parameter1)')" />
+      <_NexaflowDeclaredOsName Include="$([System.Text.RegularExpressions.Regex]::Replace('%(_NexaflowDeclaredOs.Identity)', '[0-9.]+$', '').ToLowerInvariant())" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_NexaflowDeclaredOsList>@(_NexaflowDeclaredOsName->Distinct(), ',')</_NexaflowDeclaredOsList>
+    </PropertyGroup>
+    <ItemGroup>
+      <_NexaflowShippedFile Include="@(ResolvedFileToPublish->'%(FullPath)')"
+                            Condition="!$([System.String]::Copy('%(Filename)%(Extension)').EndsWith('.deps.json'))"
+                            ShippedBy="$(MSBuildProjectName)" ShippedFor="$(_NexaflowDeclaredOsList)" ShippedRuntime="$(RuntimeIdentifier)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

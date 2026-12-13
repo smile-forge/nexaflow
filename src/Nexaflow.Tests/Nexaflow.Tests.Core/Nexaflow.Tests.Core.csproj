@@ -33,13 +33,25 @@
         <!-- What the session's suites build it with: its workspace runtimes, the UI thread they run on, the scripted model. -->
         <ProjectReference Include="..\Nexaflow.Tests.Runtimes\Nexaflow.Tests.Runtimes.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Location.Memory\Nexaflow.IO.Location.Memory.csproj" />
-    <!-- The app, whose platform the session is built over here as it is there, and the features it ships, which land beside these
-         tests so a guard over every feature (the help pages' page kinds) sees them. -->
+    <!-- The app, whose platform the session is built over here as it is there. -->
     <ProjectReference Include="..\..\Nexaflow.Shell\Nexaflow.Shell.csproj" />
 
     <!-- Author-time coverage-declaration checks (NXCOV001/2). The tree feeds id-validity; absent on a
          clean checkout (gitignored), where the analyzer degrades to the presence check only. -->
     <ProjectReference Include="..\..\Nexaflow.Analyzers\Nexaflow.Analyzers.Coverage\Nexaflow.Analyzers.Coverage.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The features and location backend whose types these tests name, compiled against here; the app ships them by listing them, not by referencing them. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Nexaflow.Features\Nexaflow.Features.Console\Nexaflow.Features.Console.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Features\Nexaflow.Features.Conversion\Nexaflow.Features.Conversion.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Features\Nexaflow.Features.Help\Nexaflow.Features.Help.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Features\Nexaflow.Features.Projects\Nexaflow.Features.Projects.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Features\Nexaflow.Features.WindowsFileSystem\Nexaflow.Features.WindowsFileSystem.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Features\Nexaflow.Features.Wsl\Nexaflow.Features.Wsl.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.IO.Location.Wsl\Nexaflow.IO.Location.Wsl.csproj" />
+    <!-- The network probes' contract, whose plug-ins the subfeature catalog's tests list. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Network\Nexaflow.IO.Network.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="Exists('..\..\..\.product\tree.json')">
@@ -71,5 +83,9 @@
 
   <!-- The same Languages\ folder the app gets, so the localization tests read the packs that actually ship. -->
   <Import Project="..\..\Nexaflow.Languages\LanguagePacks.Deploy.targets" />
+
+  <!-- What the app ships beside it, beside these tests too, so a guard over every feature (the help pages' page kinds) and the
+       catalog's own tests see what the app's catalog finds. -->
+  <Import Project="..\TestHost\ShippedBesideTests.targets" />
 
 </Project>

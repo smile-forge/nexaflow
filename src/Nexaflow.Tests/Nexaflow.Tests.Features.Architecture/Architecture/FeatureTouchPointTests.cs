@@ -12,10 +12,9 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Features.Architecture;
 
 /// <summary>
-/// Turns the silent steps of "add a feature" into red tests. Forgetting the ProjectReference in
-/// Core (the DLL never ships, discovery never sees it) or in this test project (tests can't see
-/// it), or the file-type mapping for a new viewer, produces a green build and a broken feature —
-/// these assertions make the build say what was missed.
+/// Turns the silent steps of "add a feature" into red tests. Forgetting its line in the app's plugin list (the DLL never ships,
+/// discovery never sees it), its ProjectReference in a test suite (tests can't see it), or the file-type mapping for a new
+/// viewer, produces a green build and a broken feature — these assertions make the build say what was missed.
 /// </summary>
 [TestClass]
 [NoCoverage("architecture guard")]
@@ -42,19 +41,29 @@ public class FeatureTouchPointTests
                 .Select(m => m.Groups[1].Value)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Feature project names the app lists as shipped beside it, in <c>src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets</c>.</summary>
+    private static HashSet<string> ShippedFeatures()
+        => Regex.Matches(File.ReadAllText(Path.Combine(Root, "src", "Nexaflow.Shell", "Nexaflow.Plugins.Deploy.targets")),
+                         @"<ShippedPlugin\s+Include=""[^""]*[\\/](Nexaflow\.Features\.[^\\/""]+)\.csproj""")
+                .Select(m => m.Groups[1].Value)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
-    /// A feature ships with the app: a ProjectReference from Nexaflow.Shell is what lands its DLL beside the exe, where the catalog
-    /// finds it — without one the feature silently never loads.
+    /// A feature ships with the app: its ShippedPlugin line in src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets is what lands its DLL
+    /// beside the exe, where the catalog finds it — without one the feature silently never loads. Features.Common is not shipped that
+    /// way: it is the contracts the app itself compiles against.
     /// </summary>
     [TestMethod]
     public void Every_feature_project_ships_with_the_app()
     {
-        var shipped = ReferencedFeatures(Path.Combine(Root, "src", "Nexaflow.Shell", "Nexaflow.Shell.csproj"));
-        var missing = FeatureProjectDirs().Where(d => !shipped.Contains(d)).ToList();
+        var shipped = ShippedFeatures();
+        var missing = FeatureProjectDirs()
+            .Where(d => !string.Equals(d, "Nexaflow.Features.Common", StringComparison.OrdinalIgnoreCase) && !shipped.Contains(d))
+            .ToList();
 
         Assert.AreEqual(0, missing.Count,
-            "Feature DLLs ship (and are discovered) only through a ProjectReference from Nexaflow.Shell.csproj — without one the " +
-            $"feature silently never loads. Missing: {string.Join(", ", missing)}");
+            "Feature DLLs ship (and are discovered) only through a ShippedPlugin line in src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets " +
+            $"— without one the feature silently never loads. Missing: {string.Join(", ", missing)}");
     }
 
     [TestMethod]

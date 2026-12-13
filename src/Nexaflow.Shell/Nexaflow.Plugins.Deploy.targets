@@ -1,0 +1,261 @@
+<Project>
+  <!--
+    What the app ships beside its exe and never compiles against: the features, the providers and the location backends. Each is
+    found there by name and loaded by the session's catalogs (FeatureCatalog, ProviderManager, the location registry). Imported
+    by the app, and by the suites that run the app's session with everything it ships beside them.
+
+    A project is listed here, never referenced by the app: a reference would make the app take the project's framework, so one
+    feature built for an OS would pin the app to that OS. Os names the one operating system a project is built for, and none means
+    every one. The build checks it against the project's own declaration (its target framework's platform, or its
+    SupportedOSPlatform attributes), and an entry for another OS than the app's is not built at all. A listed project builds for
+    the app's runtime (<RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>), so one build of it serves both the solution and
+    the app, and its packages' native libraries resolve for the app's machine.
+
+    What each brings is its publish list - its own assembly, its packages' assemblies and native libraries for that runtime, its
+    content - asked of the instance that built it, so nothing compiles twice, and merged beside the exe: in $(OutDir) after a
+    build, in the publish folder (which the installer harvests) after a publish. Where several bring the same file it ships once:
+    the app's own copy wins, and among the listed projects the newest package version does, as one restore would choose. A listed
+    project needing a newer package than the app ships fails the build, because the app's copy is the one that loads.
+  -->
+  <ItemGroup>
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.AIChat\Nexaflow.Features.AIChat.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Audio\Nexaflow.Features.Audio.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Code\Nexaflow.Features.Code.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed\Nexaflow.Features.Compressed.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed.Modern\Nexaflow.Features.Compressed.Modern.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed.SecureZip\Nexaflow.Features.Compressed.SecureZip.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Compressed.SharpCompress\Nexaflow.Features.Compressed.SharpCompress.csproj" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Console\Nexaflow.Features.Console.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Conversion\Nexaflow.Features.Conversion.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Dicom\Nexaflow.Features.Dicom.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Dotnet\Nexaflow.Features.Dotnet.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Email\Nexaflow.Features.Email.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Executable\Nexaflow.Features.Executable.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Font\Nexaflow.Features.Font.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Git\Nexaflow.Features.Git.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Hdf5\Nexaflow.Features.Hdf5.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Help\Nexaflow.Features.Help.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Hex\Nexaflow.Features.Hex.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Images\Nexaflow.Features.Images.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Json\Nexaflow.Features.Json.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Logs\Nexaflow.Features.Logs.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Model3D\Nexaflow.Features.Model3D.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Actions\Nexaflow.Features.Network.Actions.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Network.Ssdp\Nexaflow.Features.Network.Ssdp.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Notebook\Nexaflow.Features.Notebook.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Office\Nexaflow.Features.Office.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.OneDrive\Nexaflow.Features.OneDrive.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Pdf\Nexaflow.Features.Pdf.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.PortableDevices\Nexaflow.Features.PortableDevices.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Processes\Nexaflow.Features.Processes.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.ProductManager\Nexaflow.Features.ProductManager.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Projects\Nexaflow.Features.Projects.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Scratchpad\Nexaflow.Features.Scratchpad.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Serial\Nexaflow.Features.Serial.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Solver\Nexaflow.Features.Solver.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Svg\Nexaflow.Features.Svg.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Tabular\Nexaflow.Features.Tabular.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Text\Nexaflow.Features.Text.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe\Nexaflow.Features.UsbProbe.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.AudioTools\Nexaflow.Features.UsbProbe.AudioTools.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.HidTools\Nexaflow.Features.UsbProbe.HidTools.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.PortableTools\Nexaflow.Features.UsbProbe.PortableTools.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.RawTools\Nexaflow.Features.UsbProbe.RawTools.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.SerialLink\Nexaflow.Features.UsbProbe.SerialLink.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.UsbProbe.StorageTools\Nexaflow.Features.UsbProbe.StorageTools.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Video\Nexaflow.Features.Video.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.VirtualDisk\Nexaflow.Features.VirtualDisk.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Web\Nexaflow.Features.Web.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.WindowsApps\Nexaflow.Features.WindowsApps.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.WindowsFileSystem\Nexaflow.Features.WindowsFileSystem.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.WindowsRegistry\Nexaflow.Features.WindowsRegistry.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.WindowsSearch\Nexaflow.Features.WindowsSearch.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing\Nexaflow.Features.Writing.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Docx\Nexaflow.Features.Writing.Docx.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Markdown\Nexaflow.Features.Writing.Markdown.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Odt\Nexaflow.Features.Writing.Odt.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Writing.Rtf\Nexaflow.Features.Writing.Rtf.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Features\Nexaflow.Features.Wsl\Nexaflow.Features.Wsl.csproj" Os="windows" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Aria\Nexaflow.Providers.Aria.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Claude\Nexaflow.Providers.Claude.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Gemini\Nexaflow.Providers.Gemini.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.Ollama\Nexaflow.Providers.Ollama.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.OpenAI\Nexaflow.Providers.OpenAI.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.Providers\Nexaflow.Providers.XAI\Nexaflow.Providers.XAI.csproj" Os="windows" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.IO.Location.Wpd\Nexaflow.IO.Location.Wpd.csproj" Os="windows" />
+    <ShippedPlugin Include="$(MSBuildThisFileDirectory)..\Nexaflow.IO.Location.Wsl\Nexaflow.IO.Location.Wsl.csproj" Os="windows" />
+  </ItemGroup>
+
+  <!-- The entries for this OS, referenced for restore and build order only: nothing compiles against them. -->
+  <ItemGroup>
+    <_ShippedPluginHere Include="@(ShippedPlugin)" Exclude="@(ShippedPlugin->HasMetadata('Os'))" />
+    <_ShippedPluginHere Include="@(ShippedPlugin->WithMetadataValue('Os', '$(NexaflowOs)'))" />
+    <ProjectReference Include="@(_ShippedPluginHere)" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true"
+                      ShippedBesideApp="true" />
+  </ItemGroup>
+
+  <UsingTask TaskName="MergeShippedPluginFiles" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Plugins ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <AppFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <PluginFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Runtime ParameterType="System.String" Required="true" />
+      <Merged ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="Microsoft.Build.Framework" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+string Norm(string path) => path.Replace('/', '\\').TrimStart('\\');
+
+// Where a file of the app's lands: its publish path, or where a build copies it.
+string AppKey(ITaskItem file) => file.GetMetadata("RelativePath") is { Length: > 0 } relative
+    ? Norm(relative)
+    : Norm(file.GetMetadata("DestinationSubDirectory") + file.GetMetadata("Filename") + file.GetMetadata("Extension"));
+
+// A NuGet version's order: its numbers, then a release above any of its prereleases, whose dot-separated parts compare as
+// numbers where both are numbers and otherwise ordinally.
+int CompareVersions(string a, string b)
+{
+    string[] Split(string v, out string pre)
+    {
+        var core = v.Split('+')[0];
+        var dash = core.IndexOf('-');
+        pre = dash < 0 ? "" : core.Substring(dash + 1);
+        return (dash < 0 ? core : core.Substring(0, dash)).Split('.');
+    }
+    var x = Split(a, out var xPre);
+    var y = Split(b, out var yPre);
+    for (var i = 0; i < Math.Max(x.Length, y.Length); i++)
+    {
+        var c = (i < x.Length ? long.Parse(x[i]) : 0).CompareTo(i < y.Length ? long.Parse(y[i]) : 0);
+        if (c != 0) return c;
+    }
+    if (xPre.Length == 0 || yPre.Length == 0) return yPre.Length.CompareTo(xPre.Length);
+    var xp = xPre.Split('.');
+    var yp = yPre.Split('.');
+    for (var i = 0; i < Math.Min(xp.Length, yp.Length); i++)
+    {
+        var xNumber = long.TryParse(xp[i], out var xn);
+        var yNumber = long.TryParse(yp[i], out var yn);
+        var c = xNumber && yNumber ? xn.CompareTo(yn)
+              : xNumber ? -1
+              : yNumber ? 1
+              : string.CompareOrdinal(xp[i], yp[i]);
+        if (c != 0) return c;
+    }
+    return xp.Length.CompareTo(yp.Length);
+}
+
+var firstOf = new Dictionary<string, ITaskItem>(StringComparer.OrdinalIgnoreCase);
+foreach (var file in PluginFiles)
+    if (!firstOf.ContainsKey(file.GetMetadata("ShippedBy"))) firstOf[file.GetMetadata("ShippedBy")] = file;
+
+foreach (var plugin in Plugins)
+{
+    var name = Path.GetFileNameWithoutExtension(plugin.ItemSpec);
+    if (!firstOf.TryGetValue(name, out var any))
+    {
+        Log.LogError(name + " is listed to ship beside the app but brought no file to ship.");
+        continue;
+    }
+    var listed = plugin.GetMetadata("Os");
+    var declared = any.GetMetadata("ShippedFor");
+    if (declared.Contains(","))
+        Log.LogError(name + " declares it runs on " + declared + ": a project listed to ship beside the app runs on one operating system or on every one.");
+    else if (!string.Equals(listed, declared, StringComparison.OrdinalIgnoreCase))
+        Log.LogError(declared.Length == 0
+            ? name + " is listed for " + listed + " only, but declares no operating system, so it runs on every one: remove its Os."
+            : name + " declares it runs on " + declared + ", but is listed for " + (listed.Length == 0 ? "every operating system" : listed) + ": set its Os=\"" + declared + "\".");
+    var runtime = any.GetMetadata("ShippedRuntime");
+    if (!string.Equals(runtime, Runtime, StringComparison.OrdinalIgnoreCase))
+        Log.LogError(name + " builds for runtime '" + runtime + "', not the app's '" + Runtime + "': give it <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>.");
+}
+
+var app = new Dictionary<string, ITaskItem>(StringComparer.OrdinalIgnoreCase);
+foreach (var file in AppFiles) app[AppKey(file)] = file;
+
+var chosen = new Dictionary<string, ITaskItem>(StringComparer.OrdinalIgnoreCase);
+foreach (var file in PluginFiles)
+{
+    var key = Norm(file.GetMetadata("RelativePath"));
+    if (key.Length == 0) continue;
+    var version = file.GetMetadata("NuGetPackageVersion");
+    var package = file.GetMetadata("NuGetPackageId");
+
+    if (app.TryGetValue(key, out var shipped))
+    {
+        var shippedVersion = shipped.GetMetadata("NuGetPackageVersion");
+        if (version.Length > 0 && shippedVersion.Length > 0 && CompareVersions(version, shippedVersion) > 0)
+            Log.LogError(file.GetMetadata("ShippedBy") + " needs " + package + " " + version + " for " + key + ", but the app ships "
+                       + shipped.GetMetadata("NuGetPackageId") + " " + shippedVersion + ", the copy that loads: raise the app's to " + version + ".");
+        continue;
+    }
+
+    if (!chosen.TryGetValue(key, out var other)) { chosen[key] = file; continue; }
+    if (string.Equals(Path.GetFullPath(other.ItemSpec), Path.GetFullPath(file.ItemSpec), StringComparison.OrdinalIgnoreCase)) continue;
+
+    var otherVersion = other.GetMetadata("NuGetPackageVersion");
+    if (version.Length > 0 && otherVersion.Length > 0 && string.Equals(package, other.GetMetadata("NuGetPackageId"), StringComparison.OrdinalIgnoreCase))
+    {
+        if (CompareVersions(version, otherVersion) > 0) chosen[key] = file;
+        continue;
+    }
+    Log.LogError(key + " is brought by both " + other.GetMetadata("ShippedBy") + " (" + other.ItemSpec + ") and "
+               + file.GetMetadata("ShippedBy") + " (" + file.ItemSpec + "), different files with no package version to choose between.");
+}
+
+Merged = chosen.Values.ToArray();
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- What ships beside the app: each listed project's publish list, checked against its listing and merged with the app's own.
+       Each is asked with exactly the global properties its reference built it with - as ResolveProjectReferences passes them, read
+       from the same resolved references (MSBuild names them _MSBuildProjectReferenceExistent) - so the answer comes from that very
+       build: nothing is evaluated or compiled a second time, and what only a build finds, a reference's symbols and docs, is there. -->
+  <Target Name="ResolveShippedPluginFiles" DependsOnTargets="ResolveReferences">
+    <Error Condition="'$(NexaflowOs)' == ''" Text="No operating system is known for runtime '$(NexaflowRuntime)', so which projects ship beside the app cannot be chosen (Directory.Build.props)." />
+    <ItemGroup>
+      <_ShippedPluginReference Include="@(_MSBuildProjectReferenceExistent->WithMetadataValue('ShippedBesideApp', 'true'))" />
+    </ItemGroup>
+    <MSBuild Projects="@(_ShippedPluginReference)" Targets="NexaflowShippedFiles" BuildInParallel="$(BuildInParallel)"
+             Properties="%(_ShippedPluginReference.SetConfiguration); %(_ShippedPluginReference.SetPlatform); %(_ShippedPluginReference.SetTargetFramework)"
+             RemoveProperties="%(_ShippedPluginReference.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ShippedPluginFile" />
+    </MSBuild>
+    <ItemGroup>
+      <_ShippedAppFile Include="@(ReferenceCopyLocalPaths);@(IntermediateAssembly)" />
+    </ItemGroup>
+    <MergeShippedPluginFiles Plugins="@(_ShippedPluginReference)" AppFiles="@(_ShippedAppFile)" PluginFiles="@(_ShippedPluginFile)" Runtime="$(NexaflowRuntime)">
+      <Output TaskParameter="Merged" ItemName="_ShippedPluginMerged" />
+    </MergeShippedPluginFiles>
+  </Target>
+
+  <!-- The projects shipped beside the app for its runtime, for a check made outside its build: the installer's, that its payload
+       holds each one's assembly and no other's. -->
+  <Target Name="ShippedPluginProjects" Returns="@(_ShippedPluginHere)" />
+
+  <Target Name="CopyShippedPlugins" AfterTargets="Build" DependsOnTargets="ResolveShippedPluginFiles">
+    <Copy SourceFiles="@(_ShippedPluginMerged)" DestinationFiles="@(_ShippedPluginMerged->'$(OutDir)%(RelativePath)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- A publish carries them as a build copies them. -->
+  <Target Name="PublishShippedPlugins" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolveShippedPluginFiles">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_ShippedPluginMerged)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

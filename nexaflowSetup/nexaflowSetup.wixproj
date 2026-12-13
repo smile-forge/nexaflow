@@ -257,16 +257,21 @@
 
     <!--
       Same completeness check for the feature assemblies: every feature the app ships must have produced a DLL in the
-      payload, and no other may be there. The features it ships are the ones Nexaflow.Shell references — the ones whose
-      views are Avalonia's — so the expected set is read from its project file. Catches a feature (or one of the
-      Compressed backends) silently dropping out of the harvest — the same class of bug as the missing Gemini provider —
-      and a stale DLL of one the app no longer ships.
+      payload, and no other may be there. The features it ships are the ones it references itself - the contracts it
+      compiles against, Features.Common, read from its project file - and the ones it lists for its runtime
+      (src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets), asked of the app with the properties its publish was given.
+      Catches a feature (or one of the Compressed backends) silently dropping out of the harvest — the same class of bug
+      as the missing Gemini provider — and a stale DLL of one the app no longer ships.
     -->
     <XmlPeek XmlInputPath="$(_AppCsproj)" Query="/Project/ItemGroup/ProjectReference/@Include">
       <Output TaskParameter="Result" ItemName="_AppReference" />
     </XmlPeek>
+    <MSBuild Projects="$(_AppCsproj)" Targets="ShippedPluginProjects"
+             Properties="$(_PayloadBuildProperties)" RemoveProperties="$(_PayloadContextProperties)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ShippedPluginProject" />
+    </MSBuild>
     <ItemGroup>
-      <_ShippedFeatureRef Include="@(_AppReference)"
+      <_ShippedFeatureRef Include="@(_AppReference);@(_ShippedPluginProject)"
           Condition="$([System.String]::Copy('%(Filename)').StartsWith('Nexaflow.Features.'))" />
       <_ExpectedFeature Include="@(_ShippedFeatureRef->'%(Filename)')" />
       <_HarvestedFeatureDll Include="@(_AppFile)"
@@ -277,11 +282,11 @@
     </ItemGroup>
 
     <Error Condition="'@(_ExpectedFeature)' == ''"
-           Text="Read no feature references from $(_AppCsproj), so the payload's features cannot be checked." />
+           Text="$(_AppCsproj) lists no feature to ship beside it (Nexaflow.Plugins.Deploy.targets), so the payload's features cannot be checked." />
     <Error Condition="'@(_MissingFeature)' != ''"
-           Text="Installer payload is incomplete: Nexaflow.Shell references @(_ExpectedFeature->Count()) feature(s), but no DLL of @(_MissingFeature, ', ') is in $(_AppOutDir). A feature stopped reaching the app's publish through its reference." />
+           Text="Installer payload is incomplete: Nexaflow.Shell ships @(_ExpectedFeature->Count()) feature(s), but no DLL of @(_MissingFeature, ', ') is in $(_AppOutDir). A feature stopped reaching the app's publish through its listing in Nexaflow.Plugins.Deploy.targets." />
     <Error Condition="'@(_UnshippedFeature)' != ''"
-           Text="Installer payload holds feature DLL(s) Nexaflow.Shell does not reference: @(_UnshippedFeature, ', '), in $(_AppOutDir). Something other than Nexaflow.Shell's references carries it into the publish." />
+           Text="Installer payload holds feature DLL(s) Nexaflow.Shell does not ship: @(_UnshippedFeature, ', '), in $(_AppOutDir). Something other than its listing in Nexaflow.Plugins.Deploy.targets carries it into the publish." />
 
     <!--
       Same completeness check for the language packs: every Nexaflow.Language.* project must have landed in the
@@ -299,10 +304,10 @@
 
     <!--
       Completeness guard, held while the app ships the Video feature: the libVLC native runtime
-      (VideoLAN.LibVLC.Windows, via Nexaflow.Features.Video) ships under libvlc\win-x64\. The package drops it into the
-      Video project's output but it does NOT flow through ProjectReference into the app's output, so the app that ships
-      Video copies it in explicitly (a CopyLibVlc target). If it ever goes missing the Video tab ships with no engine and
-      playback fails — make that a hard error, like the provider guard.
+      (VideoLAN.LibVLC.Windows, via Nexaflow.Features.Video) ships under libvlc\win-x64\. It is the package's content in
+      the Video project, so it reaches the app's publish through Video's own publish list, merged beside the app with
+      everything else Video brings. If it ever goes missing the Video tab ships with no engine and playback fails — make
+      that a hard error, like the provider guard.
     -->
     <ItemGroup>
       <_ShipsVideo Include="@(_ExpectedFeature)" Condition="'%(Identity)' == 'Nexaflow.Features.Video'" />
@@ -310,7 +315,7 @@
     </ItemGroup>
 
     <Error Condition="'@(_ShipsVideo)' != '' and '@(_HarvestedLibVlc->Count())' == '0'"
-           Text="Installer payload is incomplete: the libVLC native runtime (libvlc.dll under libvlc\win-x64\) is missing from $(_AppOutDir), so video playback would not work. The app's CopyLibVlc target should copy it from the Video project's output into the app's output — clean/rebuild Nexaflow.Shell, then rebuild the installer." />
+           Text="Installer payload is incomplete: the libVLC native runtime (libvlc.dll under libvlc\win-x64\) is missing from $(_AppOutDir), so video playback would not work. It reaches the app through the Video project's publish list, merged by Nexaflow.Plugins.Deploy.targets — check that the package still adds it there (Video's csproj prunes it), then rebuild the installer." />
 
     <!--
       Completeness guard: Skia's native libraries — libSkiaSharp, which Avalonia draws every window with (and the image
