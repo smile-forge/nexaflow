@@ -24,11 +24,12 @@ public sealed class ContentReading
     /// The version of the document the tree was read from, where the caller has it: the tree prints as exactly that, so printing it
     /// again only makes a second copy of a document.
     /// </param>
-    public static ContentReading Of(ContentNode tree, int at = 0, ContentDocument? document = null)
+    /// <param name="change">What changed in the tree read before to make <paramref name="tree"/>, where that can be said (<see cref="Change"/>).</param>
+    public static ContentReading Of(ContentNode tree, int at = 0, ContentDocument? document = null, Pipeline.SyntaxChange? change = null)
     {
         System.Diagnostics.Debug.Assert(document is null || document.HoldsExactly(tree.Print()), "the tree prints as the document it was read from");
 
-        return new(document ?? ContentDocument.Of(tree.Print()), ContentPart.Of(tree, at));
+        return new(document ?? ContentDocument.Of(tree.Print()), ContentPart.Of(tree, at)) { Change = change };
     }
 
     /// <summary>The version of the document this was read from.</summary>
@@ -36,6 +37,12 @@ public sealed class ContentReading
 
     /// <summary>The whole of it.</summary>
     public ContentPart Root { get; }
+
+    /// <summary>
+    /// What changed in the tree read before it to make this one's (<see cref="Pipeline.SyntaxChange.Before"/>), where everything that read it
+    /// could say — for a builder to lay only what the change reached. Null where it cannot be said.
+    /// </summary>
+    public Pipeline.SyntaxChange? Change { get; private init; }
 
     /// <summary>
     /// Every part written exactly at <paramref name="start"/> for <paramref name="length"/> characters,

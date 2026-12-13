@@ -50,6 +50,55 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
     {
         if (tree is not DocxDocument document) return tree;
 
+        if (this.Numbered(document) is not { } numbered) return tree;
+
+        var parts = document.Children;
+        ContentNode[]? made = null;
+        for (var at = 0; at < parts.Count; at++)
+        {
+            var part = parts[at];
+            var marked = DocxKeeping.Part(memory, typeof(DocxNotes), part, numbered.Numbers, () => this.Marking(part, numbered.Drawn));
+            if (ReferenceEquals(marked, parts[at])) continue;
+
+            made ??= [.. parts];
+            made[at] = marked;
+        }
+
+        var result = made is null ? tree : document.With(made);
+        memory?.Keep(typeof(NotesDrawn), result, numbered);
+        return result;
+    }
+
+    /// <summary>
+    /// The document with every note mark drawn, told what changed in it since the document marked last: each part the change reached followed down
+    /// to the blocks it reached, and every other as it was marked — while every block the change reached refers to the very notes it did, so every
+    /// note is numbered as it was.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxNotes), tree, change, this.Run, (was, made) =>
+        {
+            if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts) || !this.ReferAlike(document, was, change!.Children)) return null;
+            if (memory.Recalled<NotesDrawn>(typeof(NotesDrawn), made) is not { } numbered) return ReferenceEquals(made, was) ? new StagedTree(tree, change.From(made)) : null;
+
+            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change.Children, (_, part, stood, _, within) =>
+                DocxKeeping.Followed(memory, typeof(DocxNotes), part, stood, within, numbered.Numbers,
+                    marked => AstRewrite.Each(part, stood!, marked, within!, node => Marked(node, numbered.Drawn), block => this.RecalledMarks(block, numbered.Drawn),
+                                              (block, made) => this.KeepMarks(block, made, numbered.Drawn)),
+                    () => this.Marking(part, numbered.Drawn)));
+            if (parts is null) return null;
+
+            var now = document.With(parts);
+            memory.Keep(typeof(NotesDrawn), now, numbered);
+            return new StagedTree(now, change.From(made));
+        });
+    }
+
+    /// <summary>What every note the body refers to is drawn as — numbered in the order it refers to them — or null where it refers to none.</summary>
+    private NotesDrawn? Numbered(DocxDocument document)
+    {
         var settings = document.Facts.Settings;
         var drawn = new Dictionary<(bool Endnote, string Id), string>();
         var counted = (Footnote: settings.FootnoteStart, Endnote: settings.EndnoteStart);
@@ -59,39 +108,66 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
         if (DocxParts.Find(document, document.Facts.Main) is { } main) this.ReferencesIn(main, referred);
 
         foreach (var (endnote, id, custom) in referred)
+        {
+            if (drawn.ContainsKey((endnote, id))) continue;
+
+            if (custom)
             {
-                if (drawn.ContainsKey((endnote, id))) continue;
-
-                if (custom)
-                {
-                    drawn[(endnote, id)] = string.Empty;
-                    continue;
-                }
-
-                var number = endnote ? counted.Endnote++ : counted.Footnote++;
-                drawn[(endnote, id)] = DocxNumbering.Written(number, endnote ? settings.EndnoteFormat : settings.FootnoteFormat);
+                drawn[(endnote, id)] = string.Empty;
+                continue;
             }
 
-        if (drawn.Count == 0) return tree;
-
-        // What every note is drawn as: a part whose marks were drawn from the same is what it was.
-        var numbers = DocxKeptEntries.Of(drawn.Select(pair => new KeyValuePair<string, object?>($"{pair.Key.Item1}|{pair.Key.Item2}", pair.Value)));
-
-        var parts = document.Children;
-        ContentNode[]? made = null;
-        for (var at = 0; at < parts.Count; at++)
-        {
-            var part = parts[at];
-            var marked = DocxKeeping.Part(memory, typeof(DocxNotes), part, numbers,
-                                          () => AstRewrite.Each(part, node => Marked(node, drawn), block => this.RecalledMarks(block, drawn),
-                                                                (block, made) => this.KeepMarks(block, made, drawn)));
-            if (ReferenceEquals(marked, parts[at])) continue;
-
-            made ??= [.. parts];
-            made[at] = marked;
+            var number = endnote ? counted.Endnote++ : counted.Footnote++;
+            drawn[(endnote, id)] = DocxNumbering.Written(number, endnote ? settings.EndnoteFormat : settings.FootnoteFormat);
         }
 
-        return made is null ? tree : document.With(made);
+        if (drawn.Count == 0) return null;
+
+        // What every note is drawn as: a part whose marks were drawn from the same is what it was.
+        return new NotesDrawn(drawn, DocxKeptEntries.Of(drawn.Select(pair => new KeyValuePair<string, object?>($"{pair.Key.Item1}|{pair.Key.Item2}", pair.Value))));
+    }
+
+    /// <summary><paramref name="part"/> with every note mark in it drawn as <paramref name="drawn"/> says, each block kept with what its marks were drawn as.</summary>
+    private ContentNode Marking(ContentNode part, Dictionary<(bool, string), string> drawn) =>
+        AstRewrite.Each(part, node => Marked(node, drawn), block => this.RecalledMarks(block, drawn), (block, made) => this.KeepMarks(block, made, drawn));
+
+    /// <summary>What every note is drawn as, and the same said so it can be held against what a part was marked from.</summary>
+    private sealed record NotesDrawn(Dictionary<(bool, string), string> Drawn, DocxKeptEntries Numbers);
+
+    /// <summary>
+    /// Whether what <paramref name="node"/> holds — standing for <paramref name="was"/> changed as <paramref name="changes"/> says — refers to the very
+    /// notes, in order, that what <paramref name="was"/> held did: found following the change down to what it made again, each block on the way
+    /// keeping what it refers to as the block it stands for did.
+    /// </summary>
+    private bool ReferAlike(ContentNode node, ContentNode was, IReadOnlyList<ChildChange> changes)
+    {
+        var grown = 0;
+        foreach (var change in changes)
+        {
+            var stood = change.At - grown;
+            grown += change.Inserted - change.Removed;
+
+            // Characters written between tags refer to no note.
+            if (change.Kind is DocxChange.Characters) continue;
+
+            if (change.Within is null)
+            {
+                var now = new List<(bool Endnote, string Id, bool Custom)>();
+                var then = new List<(bool Endnote, string Id, bool Custom)>();
+                for (var at = change.At; at < change.At + change.Inserted; at++) this.ReferencesIn(node.Children[at], now);
+                for (var at = stood; at < stood + change.Removed; at++) this.ReferencesIn(was.Children[at], then);
+                if (!now.SequenceEqual(then)) return false;
+                continue;
+            }
+
+            var child = node.Children[change.At];
+            var before = was.Children[stood];
+            if (!this.ReferAlike(child, before, change.Within)) return false;
+
+            if (child.IsOrigin && memory?.Recalled<NotesReferred>(typeof(NotesReferred), before) is { } referred) memory.Keep(typeof(NotesReferred), child, referred);
+        }
+
+        return true;
     }
 
     /// <summary>

@@ -88,6 +88,37 @@ public static class AstRewrite
     }
 
     /// <summary>
+    /// What <see cref="Each(ContentNode, Func{ContentNode, ContentNode}, Func{ContentNode, ContentNode?}, Action{ContentNode, ContentNode})"/> makes
+    /// of <paramref name="now"/>, told <paramref name="changes"/> among its children since it was <paramref name="was"/>, of which it made
+    /// <paramref name="madeOf"/>: a child the change did not reach is what was made of it, and only the rest are rewritten — an origin changed
+    /// within followed down in turn, and kept by <paramref name="made"/> as there. Null where it cannot be followed: where <paramref name="of"/>
+    /// made the piece something else, whose children need not stand where the piece's did.
+    /// </summary>
+    public static ContentNode? Each(ContentNode now, ContentNode was, ContentNode madeOf, IReadOnlyList<ChildChange> changes, Func<ContentNode, ContentNode> of,
+                                    Func<ContentNode, ContentNode?> recalled, Action<ContentNode, ContentNode> made)
+    {
+        if (madeOf.GetType() != was.GetType()) return null;
+
+        var children = SyntaxChange.Followed(now.Children, was.Children, madeOf.Children, changes, (_, child, before, beforeMade, within) =>
+        {
+            if (within is not null && before is not null && beforeMade is not null && Each(child, before, beforeMade, within, of, recalled, made) is { } followed)
+            {
+                if (child.IsOrigin && !child.IsLeaf) made(child, followed);
+                return followed;
+            }
+
+            if (!child.IsOrigin || child.IsLeaf) return Each(child, of, recalled, made);
+            if (recalled(child) is { } kept) return kept;
+
+            var again = Each(child, of, recalled, made);
+            made(child, again);
+            return again;
+        });
+
+        return children is null ? null : of(SyntaxChange.Remade(now, children));
+    }
+
+    /// <summary>
     /// The same tree with every piece's children handed to <paramref name="regroup"/>, which returns the
     /// children it wants in their place, or null to leave them alone. Depth first, so a regrouping sees
     /// the groups made beneath it.

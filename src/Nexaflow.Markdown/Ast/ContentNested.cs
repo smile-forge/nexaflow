@@ -268,4 +268,10 @@ public sealed record ContentParse(ContentNode Tree)
     /// yet, short of the end of the reading — what it read is to be thrown away, and the stretch read again from a longer window.
     /// </summary>
     public bool NeedsMore { get; init; }
+
+    /// <summary>
+    /// What the parser changed in the tree it read before to make this one, where it read again only what a change reached and can say
+    /// where — null where it read the whole of it, or cannot say.
+    /// </summary>
+    public Pipeline.SyntaxChange? Change { get; init; }
 }

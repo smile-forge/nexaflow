@@ -44,13 +44,32 @@ internal sealed class LaidBlocks
 /// What one block was laid as, carried from one reading to the next for as long as the block reads the same. Filled by
 /// the builder that lays it: the reading only says which block carries which.
 /// </summary>
-internal sealed class LaidBlock(int shape)
+internal sealed class LaidBlock
 {
+    private int? _shape;
+    private ContentNode? _block;
+
+    /// <summary>One for a block saying what <paramref name="shape"/> hashes.</summary>
+    public LaidBlock(int shape) => _shape = shape;
+
+    /// <summary>One for <paramref name="block"/>, what it says hashed only when asked — when the reading holding it leaves, if ever.</summary>
+    public LaidBlock(ContentNode block) => _block = block;
+
     /// <summary>
     /// What its block says, hashed (<see cref="WithUnchanged"/>): only a block saying the same takes it over, so it stays true of every block
     /// it is carried to, and a block handed over is matched by it without being walked again.
     /// </summary>
-    public int Shape { get; } = shape;
+    public int Shape
+    {
+        get
+        {
+            if (_shape is { } shape) return shape;
+
+            _shape = shape = WithUnchanged.Shaped(_block!);
+            _block = null;
+            return shape;
+        }
+    }
 
     /// <summary>The layout this block was last given, or null where it has not been laid — or was laid as it was written.</summary>
     public KeptLaying? Last { get; set; }

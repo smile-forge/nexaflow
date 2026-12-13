@@ -97,6 +97,35 @@ public sealed class ContentPart : ISourcePart
     /// <summary>How many parts it holds.</summary>
     public int ChildCount => this.Node.Children.Count;
 
+    /// <summary>
+    /// Where the first and the last of its parts reaching into <paramref name="from"/>…<paramref name="to"/> stand among them — found by where each
+    /// begins, in halves, making none of them — an empty range, the last before the first, where none does.
+    /// </summary>
+    public (int First, int Last) Reaching(int from, int to)
+    {
+        var starts = this.Starts();
+        var children = this.Node.Children;
+
+        var (low, high) = (0, starts.Length);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (starts[middle] + children[middle].Width < from) low = middle + 1;
+            else high = middle;
+        }
+
+        var first = low;
+        high = starts.Length;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (starts[middle] <= to) low = middle + 1;
+            else high = middle;
+        }
+
+        return (first, low - 1);
+    }
+
     private ContentPart?[] Slots()
     {
         if (this._children is { } made) return made;

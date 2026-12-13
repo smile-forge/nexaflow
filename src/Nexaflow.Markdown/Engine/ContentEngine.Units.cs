@@ -176,12 +176,14 @@ public sealed partial class ContentEngine
                                  .Select(stage => stage is ISlowStage slow ? Staging(language, window.ListedIn.Stretch(start, unit.Width), slow) : stage)
                                  .ToList();
 
-            var worked = stages.Count == 0 ? tree : new AstPipeline(stages).Run(tree);
+            // What the parser says it changed holds for the tree it read, and so for what the stages are handed where nothing bound it otherwise.
+            var told = ReferenceEquals(tree, unit.Tree) ? unit.Change : null;
+            var worked = stages.Count == 0 ? new StagedTree(tree, told) : new AstPipeline(stages).Run(tree, told);
 
-            this.Said(unit.Tree, new UnitFacts(OutlineUnit.Of(worked.Children, unit.Width, promoted: stages.Any(stage => stage is IOutlineStage)),
+            this.Said(unit.Tree, new UnitFacts(OutlineUnit.Of(worked.Tree.Children, unit.Width, promoted: stages.Any(stage => stage is IOutlineStage)),
                                                targets.Reported, targets.Defined));
 
-            return new StagedUnit(unit.Tree, worked, unit.Width, this.KeyFor(showing, start, unit.Width), targets, window.Defined);
+            return new StagedUnit(unit.Tree, worked.Tree, unit.Width, this.KeyFor(showing, start, unit.Width), targets, window.Defined) { Change = worked.Change };
         }
         finally
         {
@@ -803,6 +805,9 @@ public sealed partial class ContentEngine
         /// <summary>How many characters it stands for.</summary>
         public int Width { get; } = width;
 
+        /// <summary>What changed in the tree staged before it to make <see cref="Tree"/>, where every stage could say — what its first reading is told.</summary>
+        public SyntaxChange? Change { get; init; }
+
         public StagingKey Key { get; } = key;
 
         /// <summary>What it defines, and every question its stages asked of the document's.</summary>
@@ -835,7 +840,9 @@ public sealed partial class ContentEngine
             if (_placed is { } placed && placed.Start == start) return placed.Reading;
 
             // A reading's document is the characters it prints as: the unit's own stretch of the document, as a body's reading is its body's.
-            var reading = ContentReading.Of(this.Tree, start, _placed?.Reading.Document ?? document.Stretch(start, this.Width));
+            // Its first reading is told what changed since the tree staged before it; one placed again stands for the same tree, nothing changed.
+            var change = _placed is null ? this.Change : new SyntaxChange(this.Tree, []);
+            var reading = ContentReading.Of(this.Tree, start, _placed?.Reading.Document ?? document.Stretch(start, this.Width), change);
             _placed = (start, reading);
 
             return reading;

@@ -85,7 +85,7 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
     /// <summary>Its tree where it was last placed, and where that was.</summary>
     private Placing? _placed;
 
-    /// <summary>A copy, with nothing placed yet: a copy may hold another tree.</summary>
+    /// <summary>A copy, with nothing placed yet and no change told: a copy may hold another tree.</summary>
     private ContentUnit(ContentUnit original)
     {
         this.Width = original.Width;
@@ -108,6 +108,12 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
     /// reading that can start at any line start (<see cref="ContentUnits.Skips"/>) leaves between the stretches it read where the reader was.
     /// </summary>
     public bool Skipped { get; init; }
+
+    /// <summary>
+    /// What the parser changed in the tree the unit was read as before to make <see cref="Tree"/>, where it could say — null where it read the
+    /// unit whole, or the tree is not the one it read.
+    /// </summary>
+    public Pipeline.SyntaxChange? Change { get; init; }
 
     /// <summary>A stretch of <paramref name="width"/> characters not read, reaching the end of the reading where <paramref name="last"/> says.</summary>
     public static ContentUnit Skipping(int width, bool last) =>
@@ -195,7 +201,10 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
             // Read as one unit, a reading is held as it was read; read a unit at a time, what a body holds stands for its characters.
             var tree = softMaxLength == int.MaxValue ? read.Tree : Standing(read.Tree, characters, from);
 
-            return new ContentUnit(read.Stopped ?? length, begun, read.Resume, read.Stopped is null, tree);
+            return new ContentUnit(read.Stopped ?? length, begun, read.Resume, read.Stopped is null, tree)
+            {
+                Change = ReferenceEquals(tree, read.Tree) ? read.Change : null,
+            };
         }
     }
 

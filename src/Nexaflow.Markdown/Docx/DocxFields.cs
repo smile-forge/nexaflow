@@ -161,16 +161,26 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
         var uses = new Dictionary<DocxRun, DocxFieldUse>(ReferenceEqualityComparer.Instance);
         var recalled = new Dictionary<ContentNode, ContentNode>(ReferenceEqualityComparer.Instance);
         var whole = new Dictionary<ContentNode, (int Before, int After)>(ReferenceEqualityComparer.Instance);
-        this.Read(part, uses, recalled, whole);
+        this.Read(part, uses, recalled, whole, 0);
 
+        return this.Rewritten(part, uses, recalled, whole);
+    }
+
+    /// <summary>
+    /// <paramref name="holder"/> with each run read as a field's carrying what it is to the field (<paramref name="uses"/>) — every block found again
+    /// as it was kept (<paramref name="recalled"/>), and every block read whole kept with the counts it was read between (<paramref name="whole"/>).
+    /// </summary>
+    private ContentNode Rewritten(ContentNode holder, Dictionary<DocxRun, DocxFieldUse> uses, Dictionary<ContentNode, ContentNode> recalled,
+                                  Dictionary<ContentNode, (int Before, int After)> whole)
+    {
         if (uses.Count == 0 && AsTheyWere(recalled))
         {
-            // Nothing in the story is a field's: every block read whole is kept as itself.
+            // Nothing in it is a field's: every block read whole is kept as itself.
             foreach (var (block, (before, after)) in whole) memory?.Keep(typeof(DocxFields), block, new FieldsAs(before, after, block));
-            return part;
+            return holder;
         }
 
-        return AstRewrite.Each(part,
+        return AstRewrite.Each(holder,
             node => node is DocxRun run && uses.TryGetValue(run, out var use) ? run.InField(use) : node,
             block => recalled.TryGetValue(block, out var kept) ? kept : Spanned(block, uses),
             (block, fields) =>
@@ -178,6 +188,118 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
                 if (whole.TryGetValue(block, out var counted)) memory?.Keep(typeof(DocxFields), block, new FieldsAs(counted.Before, counted.After, fields));
                 else if (memory is not null && block.IsOrigin) memory.Keep(typeof(DocxFields), block, new FieldsIn(RolesIn(block, uses), fields));
             });
+    }
+
+    /// <summary>
+    /// The document with every field's runs read, told what changed in it since the document read last: each block the change reached read again on
+    /// its own, from the count of fields it was read from — or followed down to the rows inside it the change reached — and every other as it was.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxFields), tree, change, this.Run, (was, made) =>
+            SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, stood, _, within) =>
+                DocxKeeping.Followed(memory, typeof(DocxFields), part, stood, within, null,
+                    fielded => this.FollowedHolder(part, stood!, fielded, within!), () => this.Fielded(part))) is { } parts
+                ? new StagedTree(document.With(parts), change.From(made))
+                : null);
+    }
+
+    /// <summary>
+    /// What <see cref="Fielded"/> makes of <paramref name="node"/>, which holds blocks and stands for <paramref name="was"/> changed only within as
+    /// <paramref name="within"/> says, followed from <paramref name="made"/>: each block the change reached followed (<see cref="FollowedBlock"/>), and
+    /// every other as it was. Null where following cannot say what the change reaches.
+    /// </summary>
+    private ContentNode? FollowedHolder(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within)
+    {
+
+        if (made.GetType() != node.GetType()) return null;
+
+        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
+            inside is null || before is null || beforeMade is null ? (child.Kind == DocxKinds.Element ? null : child)
+            : child.IsOrigin ? this.FollowedBlock(child, before, beforeMade, inside)
+            : this.FollowedHolder(child, before, beforeMade, inside));
+
+        return children is null ? null : SyntaxChange.Remade(node, children);
+    }
+
+    /// <summary>
+    /// What <see cref="Fielded"/> makes of <paramref name="block"/>, which stands for <paramref name="was"/> changed only within as
+    /// <paramref name="within"/> says, followed from <paramref name="made"/>: down to the blocks inside it the change reached, where it reached only
+    /// those — the rows of a table — else read again on its own from the count of fields it was read from. Null where it no longer reads on its own as
+    /// it did: a field runs into it or out of it, or it holds another count of fields.
+    /// </summary>
+    private ContentNode? FollowedBlock(ContentNode block, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within)
+    {
+    if (memory is null) return null;
+
+
+        // Characters written in a run's text change no field: every run stands in the field it stood in, as it was made.
+        if (InText(block, within) && Written(block, was, made, within) is { } written)
+        {
+            if (memory.Recalled<FieldsAs>(typeof(DocxFields), was) is { } readWhole) memory.Keep(typeof(DocxFields), block, readWhole with { Made = written });
+            else if (memory.Recalled<FieldsIn>(typeof(DocxFields), was) is { } spanned) memory.Keep(typeof(DocxFields), block, spanned with { Made = written });
+
+            return written;
+        }
+
+        if (memory.Recalled<FieldsAs>(typeof(DocxFields), was) is not { } kept) return null;
+
+        var inner = made.GetType() == block.GetType();
+        foreach (var change in within) inner &= change.Within is not null && block.Children[change.At].IsOrigin;
+
+        if (inner && SyntaxChange.Followed(block.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
+                inside is not null && before is not null && beforeMade is not null ? this.FollowedBlock(child, before, beforeMade, inside)
+                : child.Kind == DocxKinds.Element ? null : child) is { } children)
+        {
+            var followed = SyntaxChange.Remade(block, children);
+            memory.Keep(typeof(DocxFields), block, new FieldsAs(kept.Before, kept.After, followed));
+            return followed;
+        }
+
+        // Read again on its own, from the count it was read from: it is the same to the fields round it where it leaves the count as it did, with none open.
+        var uses = new Dictionary<DocxRun, DocxFieldUse>(ReferenceEqualityComparer.Instance);
+        var recalled = new Dictionary<ContentNode, ContentNode>(ReferenceEqualityComparer.Instance);
+        var whole = new Dictionary<ContentNode, (int Before, int After)>(ReferenceEqualityComparer.Instance);
+        var (count, open) = this.Read(block, uses, recalled, whole, kept.Before);
+        if (open || count != kept.After) return null;
+
+        var again = this.Rewritten(block, uses, recalled, whole);
+        memory.Keep(typeof(DocxFields), block, new FieldsAs(kept.Before, kept.After, again));
+        return again;
+    }
+
+    /// <summary>Whether all that changed in <paramref name="node"/>, as <paramref name="within"/> says, is characters written inside a run's text (<c>w:t</c>).</summary>
+    private static bool InText(ContentNode node, IReadOnlyList<ChildChange> within)
+    {
+        foreach (var change in within)
+        {
+            if (change.Within is { } inner)
+            {
+                if (!InText(node.Children[change.At], inner)) return false;
+            }
+            else if (change.Kind is not DocxChange.Characters || node is not DocxElement { Space: DocxSpaces.W, Local: "t" }) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// <paramref name="node"/>, where only characters in its runs' text changed since <paramref name="was"/>, as it was made — <paramref name="made"/> —
+    /// with each run the change reached standing in the field the run it stands for stood in.
+    /// </summary>
+    private static ContentNode? Written(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within)
+    {
+
+        if (node is DocxRun run) return made is DocxRun { Field: { } use } ? run.InField(use) : run;
+        if (made.GetType() != node.GetType()) return null;
+
+        // A child standing for one that was — written in, or made again by a stage before as what it was — stands in the fields that one did.
+        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
+            before is not null && beforeMade is not null ? Written(child, before, beforeMade, inside ?? []) : child.Kind == DocxKinds.Element ? null : child);
+
+        return children is null ? null : SyntaxChange.Remade(node, children);
     }
 
     /// <summary>
@@ -219,10 +341,15 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
         public bool Separated { get; set; }
     }
 
-    private void Read(ContentNode part, Dictionary<DocxRun, DocxFieldUse> uses, Dictionary<ContentNode, ContentNode> recalled, Dictionary<ContentNode, (int Before, int After)> whole)
+    /// <summary>
+    /// Reads <paramref name="part"/>'s fields, counting from <paramref name="count"/> fields before it: what each run is to its field, into
+    /// <paramref name="uses"/>; each block found again as kept, into <paramref name="recalled"/>; each block read whole, with the counts it was read
+    /// between, into <paramref name="whole"/>. Hands back the count it leaves, and whether a field it opened was left open.
+    /// </summary>
+    private (int Count, bool Open) Read(ContentNode part, Dictionary<DocxRun, DocxFieldUse> uses, Dictionary<ContentNode, ContentNode> recalled,
+                                        Dictionary<ContentNode, (int Before, int After)> whole, int count)
     {
         var open = new Stack<Open>();
-        var count = 0;
 
         // A block of a body no field runs into or out of is read whole: what its fields come to turns on it alone and on how many fields
         // stood before it, so one kept for the same count is taken as it was, and one read now is kept.
@@ -338,8 +465,11 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
         }
 
         Walk(part);
+        var left = (count, open.Count > 0);
 
         // A field never ended reads as far as the story goes.
         while (open.TryPop(out var unended)) Close(unended);
+
+        return left;
     }
 }

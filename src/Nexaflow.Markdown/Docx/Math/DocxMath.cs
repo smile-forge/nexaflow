@@ -41,7 +41,7 @@ internal sealed class DocxMath(StageMemory? memory = null) : IAstStage
         if (tree is not DocxDocument document) return tree;
 
         var facts = document.Facts;
-        var settings = DocxMathSettings.Of(DocxParts.Root(DocxParts.Find(document, facts.Related("settings")))?.Child(DocxSpaces.M, "mathPr"));
+        var settings = SettingsOf(document);
         var parts = document.Children;
         ContentNode[]? made = null;
 
@@ -58,6 +58,68 @@ internal sealed class DocxMath(StageMemory? memory = null) : IAstStage
         }
 
         return made is null ? tree : document.With(made);
+    }
+
+    /// <summary>How the document says its formulas are set: its settings' math properties.</summary>
+    private static DocxMathSettings SettingsOf(DocxDocument document) =>
+        DocxMathSettings.Of(DocxParts.Root(DocxParts.Find(document, document.Facts.Related("settings")))?.Child(DocxSpaces.M, "mathPr"));
+
+    /// <summary>
+    /// The document with every formula worked over, told what changed in it since the document it worked over last: each story the change reached
+    /// followed down to the blocks it reached, and every other as it was — while its facts and settings are what they were.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxMath), tree, change, this.Run, (was, made) =>
+        {
+            if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts)) return null;
+
+            var facts = document.Facts;
+            var settings = SettingsOf(document);
+            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, stood, _, within) =>
+            {
+                if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) return part;
+
+                var place = new Place(facts, settings, null, memory);
+                return DocxKeeping.Followed(memory, typeof(DocxMath), part, stood, within, (facts, settings),
+                                            worked => Followed(part, stood!, worked, within!, place), () => Walked(part, place));
+            });
+
+            return parts is null ? null : new StagedTree(document.With(parts), change.From(made));
+        });
+    }
+
+    /// <summary>
+    /// What <see cref="Walked"/> makes of <paramref name="node"/>, which stands for <paramref name="was"/> changed only among what it holds as
+    /// <paramref name="within"/> says, followed from <paramref name="made"/>: down through what holds formulas, each block it reaches kept again
+    /// — or null at a formula, worked over again whole.
+    /// </summary>
+    private static ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within, Place place)
+    {
+        switch (node)
+        {
+            case DocxElement { Ignored: true } or DocxMathNode or DocxElement { Space: DocxSpaces.M, Local: "oMathPara" or "oMath" }:
+                return null;
+
+            case DocxParagraph paragraph:
+                place = place with { ParagraphStyle = paragraph.Look.Style };
+                break;
+        }
+
+        if (made.GetType() != node.GetType() || place.Memory is not { } memory) return null;
+
+        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
+        {
+            if (inside is null || before is null || beforeMade is null || Followed(child, before, beforeMade, inside, place) is not { } again)
+                return child.IsOrigin ? Kept(child, place, memory) : Walked(child, place);
+
+            if (child.IsOrigin) memory.Keep(typeof(DocxMath), child, new WorkedAs(place, again));
+            return again;
+        });
+
+        return children is null ? null : SyntaxChange.Remade(node, children);
     }
 
     private static ContentNode Walked(ContentNode node, Place place) => node switch

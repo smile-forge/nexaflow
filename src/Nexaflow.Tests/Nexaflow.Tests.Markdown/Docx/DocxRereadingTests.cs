@@ -2,6 +2,7 @@ using System.Text;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Markdown.Docx;
@@ -52,15 +53,17 @@ public class DocxRereadingTests
             foreach (var typed in new[] { "x", "<", "</w:p>" })
             {
                 var after = Sample.Insert(at, typed);
-                var again = read(Again(after, before, at, at, typed.Length)).Tree;
-                Assert.AreEqual(Shape(DocxParser.Parse(after)), Shape(again), $"'{typed}' typed at {at}, read in place");
+                var again = read(Again(after, before, at, at, typed.Length));
+                Assert.AreEqual(Shape(DocxParser.Parse(after)), Shape(again.Tree), $"'{typed}' typed at {at}, read in place");
+                Told(before, again, $"'{typed}' typed at {at}, read in place");
             }
 
             if (at == Sample.Length) continue;
 
             var taken = Sample.Remove(at, 1);
-            var without = read(Again(taken, before, at, at + 1, -1)).Tree;
-            Assert.AreEqual(Shape(DocxParser.Parse(taken)), Shape(without), $"the letter at {at} taken away, read in place");
+            var without = read(Again(taken, before, at, at + 1, -1));
+            Assert.AreEqual(Shape(DocxParser.Parse(taken)), Shape(without.Tree), $"the letter at {at} taken away, read in place");
+            Told(before, without, $"the letter at {at} taken away, read in place");
         }
     }
 
@@ -129,12 +132,116 @@ public class DocxRereadingTests
     private static void Same(string before, string after, string what)
     {
         var parse = DocxParser.Parsing();
-        parse(before);
-        var reread = parse(after).Tree;
+        var was = parse(before).Tree;
+        var reread = parse(after);
 
-        Assert.AreEqual(after, reread.Print(), what);
-        Assert.AreEqual(Shape(DocxParser.Parse(after)), Shape(reread), what);
+        Assert.AreEqual(after, reread.Tree.Print(), what);
+        Assert.AreEqual(Shape(DocxParser.Parse(after)), Shape(reread.Tree), what);
+        Told(was, reread, what);
     }
+
+    /// <summary>
+    /// What a parse read again says it changed is what changed: every child it names nothing of is the child that stood there before — the very
+    /// node, or one moved along that prints as it did — every run it says it made again leaves as many children as it says, and a run it says
+    /// only characters were written in held and holds only characters.
+    /// </summary>
+    private static void Told(ContentNode before, ContentParse read, string what)
+    {
+        if (read.Change is not { } change) return;
+
+        Assert.AreSame(before, change.Before, $"{what}: told of the tree read before");
+        Within(before, read.Tree, change.Children);
+
+        void Within(ContentNode was, ContentNode now, IReadOnlyList<ChildChange> changes)
+        {
+            Assert.AreEqual(was.Children.Count + changes.Sum(made => made.Inserted - made.Removed), now.Children.Count, $"{what}: as many children as told");
+
+            var grown = 0;
+            foreach (var made in changes)
+            {
+                if (made.Kind is DocxChange.Characters)
+                {
+                    for (var at = 0; at < made.Removed; at++) Assert.IsTrue(Characters(was.Children[made.At - grown + at]), $"{what}: only characters were written over");
+                    for (var at = 0; at < made.Inserted; at++) Assert.IsTrue(Characters(now.Children[made.At + at]), $"{what}: only characters were written");
+                }
+
+                grown += made.Inserted - made.Removed;
+            }
+
+            for (var at = 0; at < now.Children.Count; at++)
+            {
+                var reached = SyntaxChange.At(changes, at);
+                if (reached is { Within: null }) continue;
+
+                var old = was.Children[SyntaxChange.Was(changes, at)];
+                if (reached is { Within: { } inner }) Within(old, now.Children[at], inner);
+                else if (!ReferenceEquals(old, now.Children[at])) Assert.AreEqual(old.Print(), now.Children[at].Print(), $"{what}: a child the change did not reach is what it was");
+            }
+        }
+
+        static bool Characters(ContentNode node) => node.Kind is DocxKinds.Text or DocxKinds.Reference or DocxKinds.CData;
+    }
+
+    private static readonly string Rows =
+        DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true)
+        + $"<w:document {Namespaces}><w:body><w:tbl>"
+        + "<w:tr><w:tc><w:p><w:r><w:t>One</w:t></w:r></w:p></w:tc></w:tr>"
+        + "<w:tr><w:tc><w:p><w:r><w:t>Two</w:t></w:r></w:p></w:tc></w:tr>"
+        + "<w:tr><w:tc><w:p><w:r><w:t>Three</w:t></w:r></w:p></w:tc></w:tr>"
+        + "</w:tbl></w:body></w:document>";
+
+    [TestMethod]
+    public void ALetterTypedInACell_IsToldAsCharactersWrittenThere_AndTheOtherRowsAreTheRowsTheyWere()
+    {
+        var parse = DocxParser.Parsing();
+        var before = parse(Rows).Tree;
+        var read = parse(Rows.Insert(Rows.IndexOf("Two", StringComparison.Ordinal), "x"));
+
+        Told(before, read, "a letter typed in a cell");
+        var deepest = Deepest(read.Change!.Children);
+        Assert.AreEqual(DocxChange.Characters, deepest.Kind, "only characters were written");
+        Assert.AreSame(Table(before).Children[1], Table(read.Tree).Children[1], "the row above is the row it was");
+        Assert.AreSame(Table(before).Children[3], Table(read.Tree).Children[3], "and so is the row below");
+    }
+
+    [TestMethod]
+    public void ARowPutInBetweenTwo_IsToldAsOneRowInsertedInTheTable()
+    {
+        // Read in place, as the editor reads it: told where the row was written, which comparing the two texts could not say — the row put in
+        // starts as the one after it does.
+        var parse = DocxParser.InPlace();
+        var before = parse(Whole(Rows)).Tree;
+        var row = "<w:tr><w:tc><w:p><w:r><w:t>Between</w:t></w:r></w:p></w:tc></w:tr>";
+        var at = Rows.IndexOf("<w:tr><w:tc><w:p><w:r><w:t>Two", StringComparison.Ordinal);
+        var read = parse(Again(Rows.Insert(at, row), before, at, at, row.Length));
+
+        Told(before, read, "a row put in");
+        Assert.AreEqual(new ChildChange(2, 0, 1), Deepest(read.Change!.Children), "one row inserted, at the table's third child — its start tag the first");
+    }
+
+    [TestMethod]
+    public void ARowTakenAway_IsToldAsOneRowRemovedFromTheTable()
+    {
+        var parse = DocxParser.InPlace();
+        var before = parse(Whole(Rows)).Tree;
+        var row = "<w:tr><w:tc><w:p><w:r><w:t>Two</w:t></w:r></w:p></w:tc></w:tr>";
+        var at = Rows.IndexOf(row, StringComparison.Ordinal);
+        var read = parse(Again(Rows.Remove(at, row.Length), before, at, at + row.Length, -row.Length));
+
+        Told(before, read, "a row taken away");
+        Assert.AreEqual(new ChildChange(2, 1, 0), Deepest(read.Change!.Children), "one row removed");
+    }
+
+    /// <summary>The innermost change told: followed down through each child changed within.</summary>
+    private static ChildChange Deepest(IReadOnlyList<ChildChange> changes)
+    {
+        var change = changes.Single();
+        return change.Within is { } inner ? Deepest(inner) : change;
+    }
+
+    /// <summary>The one table of a document.</summary>
+    private static ContentNode Table(ContentNode tree) =>
+        tree.SelfAndDescendants().First(node => node.Kind == DocxKinds.Element && node.Print().StartsWith("<w:tbl>", StringComparison.Ordinal));
 
     /// <summary>What a reading says about every piece of it: its kind, role, where it stands, how wide it is, what is wrong with it, a leaf's text.</summary>
     private static string Shape(ContentNode tree)

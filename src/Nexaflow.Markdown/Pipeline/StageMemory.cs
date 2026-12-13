@@ -55,4 +55,29 @@ public sealed class StageMemory
         _kept.TryRemove(stage, out _);
         _whole.TryRemove(stage, out _);
     }
+
+    /// <summary>What <paramref name="stage"/> made of the whole of <paramref name="tree"/> — the tree it handed on — or null where it kept none.</summary>
+    public ContentNode? Made(object stage, ContentNode tree) => Recalled<MadeOf>((stage, Whole), tree)?.Tree;
+
+    /// <summary>
+    /// What a stage makes of <paramref name="tree"/>, told <paramref name="change"/>: followed by <paramref name="follow"/> from what it made of the tree
+    /// the change was made from — handed that tree and what it made of it — where it kept that and <paramref name="follow"/> can say; made whole by
+    /// <paramref name="whole"/> otherwise, with no change to tell. Kept either way, for the next tree it is handed.
+    /// </summary>
+    public StagedTree Staged(object stage, ContentNode tree, SyntaxChange? change, Func<ContentNode, ContentNode> whole,
+                             Func<ContentNode, ContentNode, StagedTree?> follow)
+    {
+        var staged = change is not null && this.Made(stage, change.Before) is { } before && follow(change.Before, before) is { } followed
+            ? followed
+            : new StagedTree(whole(tree), null);
+
+        this.Keep((stage, Whole), tree, new MadeOf(staged.Tree));
+        return staged;
+    }
+
+    /// <summary>What a stage's work on the whole tree is kept under, beside what it keeps of each piece.</summary>
+    private static readonly object Whole = new();
+
+    /// <summary>What a stage made of a whole tree.</summary>
+    private sealed record MadeOf(ContentNode Tree);
 }

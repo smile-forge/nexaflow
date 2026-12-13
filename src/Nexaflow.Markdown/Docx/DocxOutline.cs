@@ -9,7 +9,7 @@ namespace Nexaflow.Markdown.Docx;
 /// (Word's headings are level one to nine; body text has none) marked with its rank, what its words call it, and those words — so the
 /// Writing page lists them, and a deep link finds them.
 /// </summary>
-internal sealed class DocxOutline : IOutlineStage
+internal sealed class DocxOutline(StageMemory? memory = null) : IOutlineStage
 {
     public static DocxOutline Instance { get; } = new();
 
@@ -28,18 +28,52 @@ internal sealed class DocxOutline : IOutlineStage
             var block = blocks[at];
             if (block is DocxBodyHead) { inBody = true; continue; }
             if (block is DocxBodyTail) break;
-            if (!inBody || block is not DocxParagraph { Look.OutlineLevel: >= 0 and <= 8 } paragraph || OutlineMark.Of(block) is not null) continue;
+            if (!inBody) continue;
 
-            var said = new StringBuilder();
-            DocxWords.Said(paragraph, said);
-            var title = string.Join(' ', said.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-            if (title.Length == 0) continue;
+            var outlined = Outlined(block);
+            if (ReferenceEquals(outlined, block)) continue;
 
             made ??= [.. blocks];
-            made[at] = block.Holding(Kinds.Outline, Roles.Derived, new OutlineMark(paragraph.Look.OutlineLevel!.Value + 1, Called(title), title));
+            made[at] = outlined;
         }
 
         return made is null ? tree : document.With(made);
+    }
+
+    /// <summary>
+    /// The document with its headings promoted, told what changed in it since the document promoted last: each block of the body the change reached
+    /// promoted again, and every other as it was.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxOutline), tree, change, this.Run, (was, made) =>
+        {
+            var (head, tail) = (-1, document.Children.Count);
+            for (var at = 0; at < document.Children.Count; at++)
+            {
+                if (document.Children[at] is DocxBodyHead) head = at;
+                else if (document.Children[at] is DocxBodyTail) { tail = at; break; }
+            }
+
+            return SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (at, block, _, _, _) =>
+                head >= 0 && at > head && at < tail ? Outlined(block) : block) is { } blocks
+                ? new StagedTree(SyntaxChange.Remade(document, blocks), change.From(made))
+                : null;
+        });
+    }
+
+    /// <summary><paramref name="block"/> promoted into the outline where it is a heading — a paragraph with a level saying words — else as it is.</summary>
+    private static ContentNode Outlined(ContentNode block)
+    {
+        if (block is not DocxParagraph { Look.OutlineLevel: >= 0 and <= 8 } paragraph || OutlineMark.Of(block) is not null) return block;
+
+        var said = new StringBuilder();
+        DocxWords.Said(paragraph, said);
+        var title = string.Join(' ', said.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        return title.Length == 0 ? block : block.Holding(Kinds.Outline, Roles.Derived, new OutlineMark(paragraph.Look.OutlineLevel!.Value + 1, Called(title), title));
     }
 
     /// <summary>What a heading's words call it: its letters and digits lower-cased, its spaces hyphens — or <c>section</c> where that is nothing.</summary>

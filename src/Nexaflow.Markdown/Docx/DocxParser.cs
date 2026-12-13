@@ -33,7 +33,7 @@ public static class DocxParser
 
     /// <summary>
     /// A parse for one document, which reads again only the parts a change reached — every other part handed back as it was read, moved
-    /// along where the change came before it.
+    /// along where the change came before it — and says what it read again (<see cref="ContentParse.Change"/>).
     /// </summary>
     public static Func<string, ContentParse> Parsing()
     {
@@ -44,12 +44,14 @@ public static class DocxParser
         {
             if (read is not null && last is not null)
             {
-                if (string.Equals(source, last, StringComparison.Ordinal)) return ContentParse.Of(read);
+                if (string.Equals(source, last, StringComparison.Ordinal)) return ContentParse.Of(read) with { Change = new SyntaxChange(read, []) };
 
-                read = Reread(read, last, source);
+                var again = Reread(read, last, source);
+                (read, last) = (again.Tree, source);
+                return again;
             }
-            else read = Parse(source);
 
+            read = Parse(source);
             last = source;
             return ContentParse.Of(read);
         };
@@ -57,18 +59,19 @@ public static class DocxParser
 
     /// <summary>
     /// A package read where its characters are held (<see cref="ContentLanguage.ReadsInPlace"/>): read whole the first time, and read again
-    /// after a change only where the change reached, from what it was read as and where the change wrote — never a copy of every character.
+    /// after a change only where the change reached, from what it was read as and where the change wrote — never a copy of every character —
+    /// saying what it read again.
     /// </summary>
     public static Func<ContentStretch, ContentParse> InPlace() => static stretch =>
         stretch is { From: 0, ReadBefore: { } before, WrittenSince: { } written }
-            ? ContentParse.Of(Reread(before, written.From, written.To, written.By, stretch.Characters))
+            ? Reread(before, written.From, written.To, written.By, stretch.Characters)
             : ContentParse.Of(Parse(stretch.Window));
 
     /// <summary><paramref name="source"/> — a package as its text — as the parts it holds.</summary>
     public static ContentNode Parse(string? source) => new DocxReading(source ?? string.Empty).Package();
 
     /// <summary>The package read from <paramref name="before"/> read again as <paramref name="now"/>, what changed between them found by comparing them.</summary>
-    private static ContentNode Reread(ContentNode read, string before, string now)
+    private static ContentParse Reread(ContentNode read, string before, string now)
     {
         var shortest = Math.Min(before.Length, now.Length);
         var head = 0;
@@ -83,12 +86,13 @@ public static class DocxParser
     /// <summary>
     /// The package <paramref name="read"/> was read as, read again once the characters it read from <paramref name="changedFrom"/> up to
     /// <paramref name="changedTo"/> were written over, leaving <paramref name="now"/> <paramref name="by"/> characters longer — reading only
-    /// what the change reached, from the characters where they are held.
+    /// what the change reached, from the characters where they are held — and what it read again, where it read less than the whole.
     /// </summary>
-    private static ContentNode Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now)
+    private static ContentParse Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now)
     {
         // A change inside one element is read again in that element alone: everything before it kept as it was read, everything after moved along.
-        if (Inside(read, 0, 0, 0, 0, changedFrom, changedTo, by, now) is { } within) return new BlockNode(Language, within, DocxKinds.Package, offset: 0);
+        if (Inside(read, 0, 0, 0, 0, changedFrom, changedTo, by, now) is { } within)
+            return ContentParse.Of(new BlockNode(Language, within.Children, DocxKinds.Package, offset: 0)) with { Change = new SyntaxChange(read, [within.Change]) };
 
         var parts = read.Children;
         var kept = new List<ContentNode>(parts.Count);
@@ -117,7 +121,7 @@ public static class DocxParser
         }
 
         var rereadTo = afterStart + by;
-        if (rereadTo < rereadFrom) return Parse(now.Slice(0, now.Length));
+        if (rereadTo < rereadFrom) return ContentParse.Of(Parse(now.Slice(0, now.Length)));
 
         // The parts the change reached, read from their own characters, every offset counted from where they stand.
         var middle = new DocxReading(now.Slice(rereadFrom, rereadTo - rereadFrom), 0, rereadTo - rereadFrom, 0, -rereadFrom).Parts(first: rereadFrom == 0);
@@ -125,19 +129,21 @@ public static class DocxParser
 
         for (var later = after; later < parts.Count; later++) kept.Add(parts[later].FurtherOn(by));
 
-        return new BlockNode(Language, kept, DocxKinds.Package, offset: 0);
+        return ContentParse.Of(new BlockNode(Language, kept, DocxKinds.Package, offset: 0))
+            with { Change = new SyntaxChange(read, [ChildChange.Spliced(index, after - index, middle.Count)]) };
     }
 
     /// <summary>
     /// The children of <paramref name="node"/> once the characters it read from <paramref name="changedFrom"/> up to
-    /// <paramref name="changedTo"/> were written over, leaving the reading <paramref name="by"/> characters longer — the innermost element
-    /// standing wholly round the change read again on its own from <paramref name="now"/>, and what follows it moved along — or null where no
-    /// element of it stands wholly round the change, or the one that does does not read cleanly alone (<see cref="DocxReading.Element"/>).
+    /// <paramref name="changedTo"/> were written over, leaving the reading <paramref name="by"/> characters longer, and what changed among them
+    /// — the innermost element standing wholly round the change read again on its own from <paramref name="now"/>, or, inside it, the run of
+    /// what it holds the change reached, and what follows moved along — or null where no element of it stands wholly round the change, or
+    /// what was read again does not read cleanly alone (<see cref="DocxReading.Element"/>, <see cref="DocxReading.Content"/>).
     /// <paramref name="node"/> stands at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>; the elements it holds
     /// stand <paramref name="depth"/> inside their part's root, in the origin starting at <paramref name="frame"/>. A block moved along is the
     /// same block: it is an origin following the piece before it.
     /// </summary>
-    private static List<ContentNode>? Inside(ContentNode node, int stands, int shift, int depth, int frame, int changedFrom, int changedTo, int by, IContentCharacters now)
+    private static (List<ContentNode> Children, ChildChange Change)? Inside(ContentNode node, int stands, int shift, int depth, int frame, int changedFrom, int changedTo, int by, IContentCharacters now)
     {
         var children = node.Children;
         var within = node.IsOrigin ? stands : frame;
@@ -152,21 +158,94 @@ public static class DocxParser
             if (start >= changedFrom || changedTo >= end) continue;
 
             var deeper = child.Kind == DocxKinds.Part ? 0 : depth + 1;
-            var again = Inside(child, start, counted, deeper, within, changedFrom, changedTo, by, now) is { } inner
-                ? child.With(inner)
-                : child.Kind == DocxKinds.Element
-                    ? new DocxReading(now.Slice(start, end + by - start), 0, end + by - start, depth, within - start, Holder(node)).Element()
-                    : null;
-            if (again is null) return null;
+            if (Inside(child, start, counted, deeper, within, changedFrom, changedTo, by, now) is { } inner)
+                return (Moved(children, index, 1, [child.With(inner.Children)], by), ChildChange.Inside(index, [inner.Change]));
 
-            var kept = new List<ContentNode>(children.Count);
-            for (var before = 0; before < index; before++) kept.Add(children[before]);
-            kept.Add(again);
-            for (var after = index + 1; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
-            return kept;
+            var again = child.Kind == DocxKinds.Element
+                ? new DocxReading(now.Slice(start, end + by - start), 0, end + by - start, depth, within - start, Holder(node)).Element()
+                : null;
+
+            return again is null ? null : (Moved(children, index, 1, [again], by), ChildChange.Spliced(index, 1, 1));
         }
 
-        return null;
+        return node.Kind == DocxKinds.Element ? Among(node, stands, shift, depth, within, changedFrom, changedTo, by, now) : null;
+    }
+
+    /// <summary>
+    /// The children of the element <paramref name="node"/>, no one of which stands wholly round the change, once it was written: the run of them
+    /// it reached — with the characters either side, which read as one with what it wrote — read again on their own, and what changed among
+    /// them; or null where that run takes in a tag of the element's own, or does not read cleanly alone. The rest as <see cref="Inside"/> says.
+    /// </summary>
+    private static (List<ContentNode> Children, ChildChange Change)? Among(ContentNode node, int stands, int shift, int depth, int within, int changedFrom, int changedTo, int by, IContentCharacters now)
+    {
+        var children = node.Children;
+        var (first, last, runStart, runEnd, index) = (-1, -1, 0, 0, -1);
+
+        // The children the change reached — or, where it only wrote between two of them, the place between them.
+        foreach (var (child, start, _) in node.PartsPlaced(stands, shift))
+        {
+            index++;
+            var end = start + child.Width;
+
+            if (start < changedTo && end > changedFrom)
+            {
+                if (first < 0) (first, runStart) = (index, start);
+                (last, runEnd) = (index, end);
+                continue;
+            }
+
+            if (first >= 0) break;
+            if (changedFrom == changedTo && start == changedFrom)
+            {
+                (first, last, runStart, runEnd) = (index, index - 1, start, start);
+                break;
+            }
+        }
+
+        if (first < 0) return null;
+
+        // Characters beside the run read as one with characters it writes, as they would in the whole of it.
+        if (first > 0 && IsCharacters(children[first - 1]))
+        {
+            first--;
+            runStart -= children[first].Width;
+        }
+
+        if (last + 1 < children.Count && IsCharacters(children[last + 1]))
+        {
+            last++;
+            runEnd += children[last].Width;
+        }
+
+        // The element's own tags are what it is: a change reaching one reads the element again whole.
+        if (first == 0 || (last == children.Count - 1 && children[last] is { Kind: DocxKinds.Tag, Role: Roles.Close })) return null;
+
+        var length = runEnd + by - runStart;
+        var read = new DocxReading(now.Slice(runStart, length), 0, length, depth, within - runStart, Holder(node)).Content();
+        if (read is null) return null;
+
+        var removed = last - first + 1;
+        var characters = true;
+        for (var at = first; at <= last; at++) characters &= IsCharacters(children[at]);
+        foreach (var made in read) characters &= IsCharacters(made);
+
+        return (Moved(children, first, removed, read, by), ChildChange.Spliced(first, removed, read.Count, characters ? DocxChange.Characters : null));
+    }
+
+    /// <summary>Whether <paramref name="node"/> is characters between tags — written, by reference, or as they are.</summary>
+    private static bool IsCharacters(ContentNode node) => node.Kind is DocxKinds.Text or DocxKinds.Reference or DocxKinds.CData;
+
+    /// <summary>
+    /// <paramref name="children"/> with the <paramref name="removed"/> standing at <paramref name="at"/> replaced by <paramref name="made"/>:
+    /// those before them as they were, those after them moved along <paramref name="by"/>.
+    /// </summary>
+    private static List<ContentNode> Moved(IReadOnlyList<ContentNode> children, int at, int removed, IReadOnlyList<ContentNode> made, int by)
+    {
+        var kept = new List<ContentNode>(children.Count - removed + made.Count);
+        for (var before = 0; before < at; before++) kept.Add(children[before]);
+        kept.AddRange(made);
+        for (var after = at + removed; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
+        return kept;
     }
 
     /// <summary>The name of <paramref name="node"/> as its start tag writes it, where it is an element — what an element read again inside it is held by.</summary>
@@ -218,4 +297,14 @@ public static class DocxKinds
 
     /// <summary>A processing instruction, or a document type — what a reader of the markup reads past.</summary>
     public const string Instruction = "docx-instruction";
+}
+
+/// <summary>
+/// What a change to a document's tree is, as its parser says it (<see cref="ChildChange.Kind"/>) — what the run it names being made again
+/// does not say by itself.
+/// </summary>
+internal enum DocxChange
+{
+    /// <summary>Only characters between tags were written: no tag, and so nothing any element says of itself, changed.</summary>
+    Characters,
 }

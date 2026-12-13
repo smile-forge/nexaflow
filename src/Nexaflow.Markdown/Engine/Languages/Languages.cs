@@ -224,7 +224,7 @@ internal static class Shipped
             new DocxBlocks(show.Memory),
 
             // Every heading of the body promoted into the outline, which the page's outline and deep links are read from.
-            DocxOutline.Instance,
+            new DocxOutline(show.Memory),
 
             // Last of what is read, because a block is only the same as it was when everything worked out about it is too.
             show.Unchanged,

@@ -103,7 +103,9 @@ internal static class DocxDrawn
                 continue;
             }
 
-            for (var at = part.Children.Count - 1; at >= 0; at--) waiting.Push(part.Children[at]);
+            // Only the parts reaching the stretch are made and gone down through: a long table's other rows are passed over unmade.
+            var (first, last) = part.Reaching(from, to);
+            for (var at = last; at >= first; at--) waiting.Push(part.ChildAt(at));
         }
     }
 

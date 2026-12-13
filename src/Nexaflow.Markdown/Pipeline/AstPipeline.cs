@@ -57,7 +57,13 @@ public sealed class AstPipeline
     /// before a reader met it.
     /// </para>
     /// </summary>
-    public ContentNode Run(ContentNode tree)
+    public ContentNode Run(ContentNode tree) => this.Run(tree, null).Tree;
+
+    /// <summary>
+    /// Runs every stage, in order, each told what changed in what it is handed where the stage before could say, and hands back what they
+    /// made of the tree and what changed in it — null where some stage could not say.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
     {
     #if DEBUG
         var source = tree.Print();
@@ -65,7 +71,7 @@ public sealed class AstPipeline
         foreach (var stage in this._stages)
         {
             var block = tree as BlockNode;
-            tree = stage.Run(tree);
+            (tree, change) = stage.Run(tree, change);
 
             // A stage may put a node of its language's own type in the root's place, and it is still the block it was: the
             // language is on the root, and whatever stands in the tree finds it there.
@@ -79,7 +85,7 @@ public sealed class AstPipeline
     #endif
         }
 
-        return tree;
+        return new StagedTree(tree, change);
     }
 }
 

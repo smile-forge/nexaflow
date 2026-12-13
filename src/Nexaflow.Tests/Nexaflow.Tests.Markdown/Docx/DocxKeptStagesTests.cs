@@ -44,7 +44,8 @@ public class DocxKeptStagesTests
     private static IAstStage[] Stages(StageMemory? memory) =>
     [
         new DocxNaming(memory), new DocxReadPackage(memory), new DocxFormatting(memory), new DocxDrawings(null, memory),
-        new DocxFields(memory), new DocxNotes(memory), new DocxMath(memory), new DocxBlocks(memory),
+        new Nexaflow.Markdown.Docx.Charts.DocxCharts(memory), new Nexaflow.Markdown.Docx.Diagrams.DocxDiagrams(memory),
+        new DocxFields(memory), new DocxNotes(memory), new DocxMath(memory), new DocxBlocks(memory), new DocxOutline(memory),
     ];
 
     [TestMethod]
@@ -68,13 +69,18 @@ public class DocxKeptStagesTests
             ("the field taken out", now => now.Replace("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>", string.Empty)),
         };
 
-        Worked(parse(text).Tree, memory);
+        Told(parse(text), memory);
 
         foreach (var (what, change) in changes)
         {
             text = change(text);
-            var kept = Worked(parse(text).Tree, memory);
+            var told = Told(parse(text), memory);
+            var kept = told.Tree;
             var fresh = Worked(DocxParser.Parse(text), null);
+
+            // A letter typed changes what every stage made only where it was typed, so each says so to the next, down to the builder.
+            if (what.StartsWith("a letter typed", StringComparison.Ordinal))
+                Assert.IsNotNull(told.Change, $"{what}: what changed is told through every stage");
 
             Assert.AreEqual(text, kept.Print(), $"{what}: prints as written");
             Assert.IsTrue(fresh.Same(kept), $"{what}: the same tree as worked over from nothing");
@@ -89,8 +95,8 @@ public class DocxKeptStagesTests
         var memory = new StageMemory();
         var parse = DocxParser.Parsing();
 
-        var before = Worked(parse(Sample).Tree, memory);
-        var after = Worked(parse(Sample.Replace("Between", "Betweens")).Tree, memory);
+        var before = Told(parse(Sample), memory).Tree;
+        var after = Told(parse(Sample.Replace("Between", "Betweens")), memory).Tree;
 
         var last = Paragraph(before, "Last");
         Assert.AreSame(last, Paragraph(after, "Last"), "a block after the change, reached by nothing it changed, is the very block it was");
@@ -109,7 +115,7 @@ public class DocxKeptStagesTests
             $"<w:tr><w:tc><w:p>{Item}<w:r><w:t>Row{row}</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Beside{row}</w:t></w:r><w:r><w:footnoteReference w:id=\"{row + 1}\"/></w:r></w:p></w:tc></w:tr>"));
         var text = Package($"<w:tbl><w:tblPr><w:tblStyle w:val=\"Grid\"/></w:tblPr>{rows}</w:tbl><w:p><w:r><w:t>After</w:t></w:r></w:p>");
 
-        var before = Worked(parse(text).Tree, memory);
+        var before = Told(parse(text), memory).Tree;
         // A change to the lists' counts works over every block after it again, as it does in a body: only the others leave the last cell as it was.
         foreach (var (what, change, counts) in new (string What, Func<string, string> Change, bool Counts)[]
                  {
@@ -119,7 +125,7 @@ public class DocxKeptStagesTests
                  })
         {
             text = change(text);
-            var kept = Worked(parse(text).Tree, memory);
+            var kept = Told(parse(text), memory).Tree;
             var fresh = Worked(DocxParser.Parse(text), null);
 
             Assert.AreEqual(text, kept.Print(), $"{what}: prints as written");
@@ -147,8 +153,8 @@ public class DocxKeptStagesTests
         var memory = new StageMemory();
         var parse = DocxParser.Parsing();
 
-        var before = Worked(parse(Sample).Tree, memory);
-        var after = Worked(parse(Sample.Replace($"<w:p>{Item}<w:r><w:t>Two", "<w:p><w:r><w:t>Two")).Tree, memory);
+        var before = Told(parse(Sample), memory).Tree;
+        var after = Told(parse(Sample.Replace($"<w:p>{Item}<w:r><w:t>Two", "<w:p><w:r><w:t>Two")), memory).Tree;
 
         Assert.AreEqual("3.", Label(before, "Three"));
         Assert.AreEqual("2.", Label(after, "Three"), "the counts before it changed, so it is counted again");
@@ -160,8 +166,8 @@ public class DocxKeptStagesTests
         var memory = new StageMemory();
         var parse = DocxParser.Parsing();
 
-        var before = Worked(parse(Sample).Tree, memory);
-        var after = Worked(parse(Sample.Replace("<w:t>One</w:t></w:r>", "<w:t>One</w:t></w:r><w:r><w:footnoteReference w:id=\"3\"/></w:r>")).Tree, memory);
+        var before = Told(parse(Sample), memory).Tree;
+        var after = Told(parse(Sample.Replace("<w:t>One</w:t></w:r>", "<w:t>One</w:t></w:r><w:r><w:footnoteReference w:id=\"3\"/></w:r>")), memory).Tree;
 
         Assert.AreEqual("2", Mark(before, "Last"));
         Assert.AreEqual("3", Mark(after, "Last"), "a note referred to before it, so it is numbered again");
@@ -174,6 +180,14 @@ public class DocxKeptStagesTests
     {
         foreach (var stage in Stages(memory)) tree = stage.Run(tree);
         return tree;
+    }
+
+    /// <summary>What the stages make of what a parse read, each told what the one before it changed — as the engine runs them.</summary>
+    private static StagedTree Told(ContentParse read, StageMemory? memory)
+    {
+        var staged = new StagedTree(read.Tree, read.Change);
+        foreach (var stage in Stages(memory)) staged = stage.Run(staged.Tree, staged.Change);
+        return staged;
     }
 
     private static ContentNode Paragraph(ContentNode tree, string words) =>

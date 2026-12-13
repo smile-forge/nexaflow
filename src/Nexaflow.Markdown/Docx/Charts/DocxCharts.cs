@@ -102,6 +102,58 @@ internal sealed class DocxCharts(StageMemory? memory = null) : IAstStage
         return document.With(made);
     }
 
+    /// <summary>
+    /// The document with its charts read and every drawing of one carrying what it is drawn from, told what changed in it since the document read
+    /// last: a chart part the change reached read again, a part holding drawings followed down to the blocks it reached, and every other as it was
+    /// — while the facts are the ones they were and every chart is written as it was.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxCharts), tree, change, this.Run, (was, made) =>
+        {
+            if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts)) return null;
+
+            // Every chart part as it was read where it is the part it was, and read again where the change reached it.
+            // A chart written in is a chart read again, not one changed only where the change says: what draws it follows nothing.
+            var typed = SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, _, _, within) =>
+                DocxParts.NameOf(part) is { } name && Charted(document, part, name) is { } read ? within is null ? read.Part : null : part);
+            if (typed is null) return null;
+
+            var charts = ChartsIn(typed);
+            if (charts.Count == 0) return ReferenceEquals(made, was) ? new StagedTree(tree, change.From(made)) : null;
+
+            var drawnFrom = DocxKeptEntries.Of(charts.Select(pair => new KeyValuePair<string, object?>(pair.Key, pair.Value)));
+            if (!drawnFrom.Equals(DocxKeptEntries.Of(ChartsIn(made.Children).Select(pair => new KeyValuePair<string, object?>(pair.Key, pair.Value))))) return null;
+
+            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change.Children, (at, part, stood, _, within) =>
+            {
+                if (typed[at].Kind != DocxKinds.Part || DocxParts.Root(typed[at]) is DocxChartSpace) return typed[at];
+
+                return DocxKeeping.Followed(memory, typeof(DocxCharts), part, stood, within, drawnFrom,
+                    carried => AstRewrite.Each(part, stood!, carried, within!, node => Carried(node, charts),
+                        block => DocxKeeping.Recalled(memory, typeof(DocxCharts), block, drawnFrom),
+                        (block, made) => DocxKeeping.Keep(memory, typeof(DocxCharts), block, drawnFrom, made)),
+                    () => AstRewrite.Each(part, node => Carried(node, charts),
+                        block => DocxKeeping.Recalled(memory, typeof(DocxCharts), block, drawnFrom),
+                        (block, made) => DocxKeeping.Keep(memory, typeof(DocxCharts), block, drawnFrom, made)));
+            });
+
+            return parts is null ? null : new StagedTree(document.With(parts), change.From(made));
+        });
+    }
+
+    /// <summary>What each chart among <paramref name="parts"/> was written as, by the part's name.</summary>
+    private static Dictionary<string, DocxChartWritten> ChartsIn(IReadOnlyList<ContentNode> parts)
+    {
+        var charts = new Dictionary<string, DocxChartWritten>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in parts)
+            if (DocxParts.Root(part) is DocxChartSpace space && DocxParts.NameOf(part) is { } name) charts[name] = space.Written;
+
+        return charts;
+    }
+
     /// <summary><paramref name="node"/> carrying what its chart is drawn from, where it is a drawing of one of <paramref name="charts"/> carrying nothing yet.</summary>
     private static ContentNode Carried(ContentNode node, Dictionary<string, DocxChartWritten> charts) =>
         node is DocxDrawing { Graphic: DrawingChart chart } drawing && charts.TryGetValue(chart.Part, out var written) && !Carries(drawing)

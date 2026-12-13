@@ -251,6 +251,23 @@ internal sealed class DocxNaming(StageMemory? memory = null) : IAstStage
         return named is null ? tree : package.With(named);
     }
 
+    /// <summary>
+    /// The package named, told what changed in it since the package it named last: each part the change reached followed down from what was made of
+    /// the part it stands for, and every other part as it was named.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not BlockNode package) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxNaming), tree, change, this.Run, (was, made) =>
+            SyntaxChange.Followed(package.Children, was.Children, made.Children, change!.Children, (_, part, before, beforeMade, within) =>
+                part.Kind != DocxKinds.Part ? part
+                : (within is not null && before is not null && beforeMade is not null ? this.Followed(part, before, beforeMade, within, Scope.Root, ignored: false) : null)
+                  ?? this.Named(part, Scope.Root, ignored: false)) is { } parts
+                ? new StagedTree(package.With(parts), change.From(made))
+                : null);
+    }
+
     /// <summary>The prefixes bound where an element stands, innermost first.</summary>
     private sealed class Scope(Scope? outer, Dictionary<string, string>? bound)
     {
@@ -312,14 +329,7 @@ internal sealed class DocxNaming(StageMemory? memory = null) : IAstStage
         var tag = node.Children[0].Text;
         var attributes = DocxMarkup.AttributesOf(tag);
 
-        Dictionary<string, string>? bound = null;
-        foreach (var (name, value) in attributes)
-        {
-            if (name == "xmlns") (bound ??= [])[string.Empty] = DocxSpaces.Of(value);
-            else if (name.StartsWith("xmlns:", StringComparison.Ordinal)) (bound ??= [])[name[6..]] = DocxSpaces.Of(value);
-        }
-
-        var inner = bound is null ? scope : new Scope(scope, bound);
+        var inner = Inside(attributes, scope);
 
         var (space, local) = Split(DocxMarkup.NameOf(tag), inner, element: true);
 
@@ -359,6 +369,44 @@ internal sealed class DocxNaming(StageMemory? memory = null) : IAstStage
 
         var shaped = rebuilt is null ? node : node.With(rebuilt);
         return new DocxElement(shaped, space, local, read, ignored);
+    }
+
+    /// <summary>The names in scope inside an element whose start tag says <paramref name="attributes"/>, standing where <paramref name="scope"/> are.</summary>
+    private static Scope Inside(IReadOnlyList<(string Name, string Value)> attributes, Scope scope)
+    {
+        Dictionary<string, string>? bound = null;
+        foreach (var (name, value) in attributes)
+        {
+            if (name == "xmlns") (bound ??= [])[string.Empty] = DocxSpaces.Of(value);
+            else if (name.StartsWith("xmlns:", StringComparison.Ordinal)) (bound ??= [])[name[6..]] = DocxSpaces.Of(value);
+        }
+
+        return bound is null ? scope : new Scope(scope, bound);
+    }
+
+    /// <summary>
+    /// What <see cref="Named"/> makes of <paramref name="node"/>, which stands for <paramref name="was"/> changed only among what it holds as
+    /// <paramref name="within"/> says, followed from <paramref name="made"/> — what was made of <paramref name="was"/> — or null where how it is named
+    /// turns on what changed: its start tag, which names it and binds the names inside it, or the branches of a choice, which it takes one of.
+    /// </summary>
+    private ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within, Scope scope, bool ignored)
+    {
+        if (node.IsLeaf || made is DocxElement { Space: DocxSpaces.Mc, Local: "AlternateContent" }) return null;
+
+        var element = node.Kind == DocxKinds.Element && node is not DocxElement;
+        if (element && SyntaxChange.At(within, 0) is not null) return null;
+
+        var tag = element ? node.Children[0].Text : null;
+        var inner = tag is not null && tag.Contains("xmlns", StringComparison.Ordinal) ? Inside(DocxMarkup.AttributesOf(tag), scope) : scope;
+
+        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
+            (inside is not null && before is not null && beforeMade is not null ? this.Followed(child, before, beforeMade, inside, inner, ignored) : null)
+            ?? this.Named(child, inner, ignored));
+        if (children is null) return null;
+
+        var followed = made.With(children);
+        if (memory is not null && (node.IsOrigin || node.Kind == DocxKinds.Part)) memory.Keep(typeof(DocxNaming), node, new NamedAs(scope, ignored, followed));
+        return followed;
     }
 
     private ContentNode Rebuilt(ContentNode node, Scope scope, bool ignored)

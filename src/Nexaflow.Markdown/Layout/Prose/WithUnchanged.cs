@@ -48,7 +48,13 @@ public sealed class WithUnchanged : IAstStage
     public string Name => "markdown:unchanged";
 
     /// <inheritdoc/>
-    public ContentNode Run(ContentNode tree)
+    public ContentNode Run(ContentNode tree) => this.Run(tree, null).Tree;
+
+    /// <summary>
+    /// Which blocks of <paramref name="tree"/> read as blocks of the readings leaving did — told, where the stages before could say, which blocks were
+    /// written in since the reading before: one written in reads as no block that left, so it is laid afresh without being walked to find one.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
     {
         var laid = new LaidBlocks();
 
@@ -58,6 +64,7 @@ public sealed class WithUnchanged : IAstStage
             if (block.IsDerived || block.Role == Roles.Trivia) continue;
 
             if (_handed.Remove(block, out var kept)) this.Unlisted(kept);
+            else if (change is not null && SyntaxChange.At(change.Children, at) is { Within: not null }) kept = new LaidBlock(block);
             else
             {
                 var shape = Shaped(block);
@@ -67,8 +74,19 @@ public sealed class WithUnchanged : IAstStage
             laid.Add(at, kept);
         }
 
-        return tree.Holding(Kind, Roles.Derived, laid);
+        var made = tree.Holding(Kind, Roles.Derived, laid);
+
+        // What it hung on the tree stands after every block, and is made again each time.
+        var told = change is not null && _last is { } last && ReferenceEquals(last.Read, change.Before)
+            ? new SyntaxChange(last.Made, [.. change.Children, ChildChange.Spliced(tree.Children.Count, 1, 1)])
+            : null;
+
+        _last = (tree, made);
+        return new StagedTree(made, told);
     }
+
+    /// <summary>The tree it was handed last and what it made of it — what the change it is told next was made from, and what it says its own was.</summary>
+    private (ContentNode Read, ContentNode Made)? _last;
 
     /// <summary>Takes <paramref name="kept"/>, taken by its block, out of the blocks handed over by shape, so it is given out once.</summary>
     private void Unlisted(LaidBlock kept)
@@ -166,7 +184,7 @@ public sealed class WithUnchanged : IAstStage
     /// block is only ever compared whole against the few it could be — worked out without printing it, and once for each block made afresh,
     /// since the number goes with what was laid for the block (<see cref="LaidBlock.Shape"/>).
     /// </summary>
-    private static int Shaped(ContentNode node)
+    internal static int Shaped(ContentNode node)
     {
         var shape = HashCode.Combine(node.Kind, node.Role, node.Text);
 

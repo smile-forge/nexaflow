@@ -19,10 +19,11 @@ namespace Nexaflow.Markdown.Pipeline;
 /// syllable sits under it, without the round trip having to be re-argued each time.
 /// </para>
 /// <para>
-/// Nothing here is incremental. An edit can put anything anywhere — a closing brace that reshapes
-/// everything after it, a bar line that re-bars a whole tune — so "is this edit contained in that piece"
-/// is not a question worth trying to answer cheaply. The tree prints itself back and the whole pipeline
-/// runs again: one path, always taken, therefore always right.
+/// <strong>Told what changed, where what made the tree can say.</strong> A parser that read again only what a change reached says
+/// what it made again (<see cref="SyntaxChange"/>), and a stage handed that says what it changed in turn — so each works from where
+/// the tree changed rather than finding it out again, and the builder lays only what the change reached. A stage that cannot say
+/// hands on none, and every stage after it works its tree over whole: one path that is always right, and one that is quick where
+/// every stage before it could say.
 /// </para>
 /// </summary>
 public interface IAstStage
@@ -32,6 +33,13 @@ public interface IAstStage
 
     /// <summary>The same content, read further.</summary>
     ContentNode Run(ContentNode tree);
+
+    /// <summary>
+    /// The same content, read further — <paramref name="tree"/> made from the tree this stage was handed last by
+    /// <paramref name="change"/>, where what made it could say how — and what this stage changed to make it from what it made last;
+    /// none, for a stage that works its tree over whole.
+    /// </summary>
+    StagedTree Run(ContentNode tree, SyntaxChange? change) => new(this.Run(tree), null);
 }
 
 /// <summary>

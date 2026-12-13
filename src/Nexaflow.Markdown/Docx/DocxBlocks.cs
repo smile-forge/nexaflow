@@ -93,6 +93,30 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
     /// <summary>The main part as its head, its body's blocks and its tail — or null where it holds no body to spread.</summary>
     private static List<ContentNode>? Spread(ContentNode part, string name, StageMemory? memory)
     {
+        if (PlacesOf(part) is not { } at) return null;
+
+        var body = Body(part, at);
+        var spread = new List<ContentNode>(at.Tail - at.First + 2) { HeadOf(part, at, name) };
+
+        for (var block = at.First; block < at.Tail; block++) spread.Add(Block(body.Children[block], memory));
+
+        spread.Add(TailOf(part, at));
+        return spread;
+    }
+
+    /// <summary>A piece of a body standing among its blocks, with everything worked out about it hung on it where it is an element of the body's own.</summary>
+    private static ContentNode Block(ContentNode block, StageMemory? memory) => block is DocxElement && !block.IsDerived ? Worked(block, memory) : block;
+
+    /// <summary>
+    /// Where the main part's body stands, and its blocks: its document among the part's children, its body among the document's, the first of the
+    /// body's blocks — after its start tag — the first piece of its tail — its own section, its end tag, whatever follows the last block — and that
+    /// section where it has one, or -1.
+    /// </summary>
+    private readonly record struct BodyPlaces(int Document, int Body, int First, int Tail, int Section);
+
+    /// <summary>Where <paramref name="part"/>'s body and its blocks stand, or null where it holds no body.</summary>
+    private static BodyPlaces? PlacesOf(ContentNode part)
+    {
         var children = part.Children;
         var documentAt = -1;
         for (var at = 0; at < children.Count; at++)
@@ -104,8 +128,7 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
 
         if (documentAt < 0) return null;
 
-        var document = (DocxElement)children[documentAt];
-        var inside = document.Children;
+        var inside = children[documentAt].Children;
         var bodyAt = -1;
         for (var at = 0; at < inside.Count; at++)
             if (inside[at] is DocxElement { Ignored: false } element && element.Is(DocxSpaces.W, "body"))
@@ -116,8 +139,7 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
 
         if (bodyAt < 0) return null;
 
-        var body = (DocxElement)inside[bodyAt];
-        var blocks = body.Children;
+        var blocks = inside[bodyAt].Children;
 
         // The body's own section, its end tag and whatever follows the last block are its tail; its start tag is its head's.
         var firstBlock = blocks.Count > 0 && blocks[0].Role == Roles.Open ? 1 : 0;
@@ -131,35 +153,122 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
             if (blocks[at] is DocxElement) break;
         }
 
-        var tailFrom = sectionAt >= 0 ? sectionAt : lastBlock;
+        return new BodyPlaces(documentAt, bodyAt, firstBlock, sectionAt >= 0 ? sectionAt : lastBlock, sectionAt);
+    }
 
+    /// <summary>The body of <paramref name="part"/>, standing where <paramref name="at"/> says.</summary>
+    private static ContentNode Body(ContentNode part, BodyPlaces at) => part.Children[at.Document].Children[at.Body];
+
+    /// <summary>What stands before the body's first block — the part's line, the document's start, the body's start tag — gathered as the body's head.</summary>
+    private static DocxBodyHead HeadOf(ContentNode part, BodyPlaces at, string name)
+    {
+        var document = (DocxElement)part.Children[at.Document];
         var head = new List<ContentNode>();
-        head.AddRange(children.Take(documentAt));
-        head.AddRange(inside.Take(bodyAt));
-        head.AddRange(blocks.Take(firstBlock));
+        head.AddRange(part.Children.Take(at.Document));
+        head.AddRange(document.Children.Take(at.Body));
+        head.AddRange(Body(part, at).Children.Take(at.First));
+
+        return new DocxBodyHead(Gathered(head, part.Offset), name, document.Child(DocxSpaces.W, "background"));
+    }
+
+    /// <summary>What follows the body's last block — its own section, its end tag, the document's end — gathered as the body's tail.</summary>
+    private static DocxBodyTail TailOf(ContentNode part, BodyPlaces at)
+    {
+        var inside = part.Children[at.Document].Children;
+        var blocks = Body(part, at).Children;
 
         var tail = new List<ContentNode>();
-        tail.AddRange(blocks.Skip(tailFrom));
-        tail.AddRange(inside.Skip(bodyAt + 1));
-        tail.AddRange(children.Skip(documentAt + 1));
+        tail.AddRange(blocks.Skip(at.Tail));
+        tail.AddRange(inside.Skip(at.Body + 1));
+        tail.AddRange(part.Children.Skip(at.Document + 1));
 
-        var spread = new List<ContentNode>(tailFrom - firstBlock + 2)
-        {
-            new DocxBodyHead(Gathered(head, part.Offset), name, document.Child(DocxSpaces.W, "background")),
-        };
+        var section = at.Section >= 0 ? ((DocxSectionElement)blocks[at.Section]).Section : DocxSection.Usual;
+        // The tail follows the body's last block, which follows the piece before it: its own section properties a block of the body too.
+        return new DocxBodyTail(Gathered(tail, null), section);
+    }
 
-        for (var at = firstBlock; at < tailFrom; at++)
+    /// <summary>Where the main part stands among <paramref name="document"/>'s parts, or -1.</summary>
+    private static int MainAt(DocxDocument document)
+    {
+        for (var at = 0; at < document.Children.Count; at++)
+            if (DocxParts.NameOf(document.Children[at]) is { } name && string.Equals(name, document.Facts.Main, StringComparison.OrdinalIgnoreCase)) return at;
+
+        return -1;
+    }
+
+    /// <summary>
+    /// The document with its main part spread, told what changed in it since the document spread last: each block of the body the change reached
+    /// worked out again where it stands among the spread, the tail gathered again behind the blocks, and everything else as it was — and the change
+    /// told where those stand now. Null where the change reaches the main part anywhere but among its body's blocks, or changes how many parts there are.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxBlocks), tree, change, this.Run, (was, made) => was is DocxDocument before ? this.Followed(document, before, made, change!) : null);
+    }
+
+    private StagedTree? Followed(DocxDocument document, DocxDocument was, ContentNode made, SyntaxChange change)
+    {
+        var main = MainAt(document);
+        if (main < 0 || MainAt(was) != main) return null;
+
+        IReadOnlyList<ChildChange>? inMain = null;
+        foreach (var reached in change.Children)
         {
-            var block = blocks[at];
-            spread.Add(block is DocxElement && !block.IsDerived ? Worked(block, memory) : block);
+            if (reached.At == main && reached.Within is { } within) inMain = within;
+            else if (reached.Removed != reached.Inserted || (reached.At <= main && main < reached.At + reached.Inserted)) return null;
         }
 
-        var section = sectionAt >= 0 ? ((DocxSectionElement)blocks[sectionAt]).Section : DocxSection.Usual;
-        // The tail follows the body's last block, which follows the piece before it: its own section properties a block of the body too.
-        spread.Add(new DocxBodyTail(Gathered(tail, null), section));
+        var part = document.Children[main];
+        var stood = was.Children[main];
+        if (PlacesOf(part) is not { } now || PlacesOf(stood) is not { } then || now.Document != then.Document || now.Body != then.Body || now.First != then.First) return null;
 
-        return spread;
+        var blocksNow = now.Tail - now.First;
+        var blocksThen = then.Tail - then.First;
+        if (made.Children.Count != was.Children.Count + blocksThen + 1 || made.Children[main] is not DocxBodyHead) return null;
+
+        // Within the main part, the change reaches only its document, and in that only its body, and in that only its blocks.
+        var inBody = inMain is null ? [] : Into(Into(inMain, now.Document), now.Body);
+        if (inBody is null) return null;
+
+        var shifted = new List<ChildChange>(inBody.Count);
+        foreach (var reached in inBody)
+        {
+            if (reached.At < now.First || reached.At + reached.Inserted > now.Tail) return null;
+            shifted.Add(reached with { At = reached.At - now.First });
+        }
+
+        var blocks = SyntaxChange.Followed(new ArraySegment<ContentNode>([.. Body(part, now).Children], now.First, blocksNow),
+                                           new ArraySegment<ContentNode>([.. Body(stood, then).Children], then.First, blocksThen),
+                                           new ArraySegment<ContentNode>([.. made.Children], main + 1, blocksThen),
+                                           shifted, (_, block, _, _, _) => Block(block, memory));
+        if (blocks is null) return null;
+
+        var parts = new List<ContentNode>(document.Children.Count + blocksNow + 1);
+        parts.AddRange(document.Children.Take(main));
+        parts.Add(made.Children[main]);
+        parts.AddRange(blocks);
+        parts.Add(TailOf(part, now));
+        parts.AddRange(document.Children.Skip(main + 1));
+
+        // The change told where everything stands now: the blocks among the spread, the tail gathered again, the parts after it moved along.
+        var told = new List<ChildChange>();
+        foreach (var reached in change.Children)
+            if (reached.At < main) told.Add(reached);
+
+        foreach (var reached in shifted) told.Add(reached with { At = reached.At + main + 1 });
+        told.Add(ChildChange.Spliced(main + 1 + blocksNow, 1, 1));
+
+        foreach (var reached in change.Children)
+            if (reached.At > main) told.Add(reached with { At = reached.At + blocksNow + 1 });
+
+        return new StagedTree(document.With(parts), new SyntaxChange(made, told));
     }
+
+    /// <summary>What changed within the child at <paramref name="at"/>, where that is all <paramref name="changes"/> say changed — else null.</summary>
+    private static IReadOnlyList<ChildChange>? Into(IReadOnlyList<ChildChange>? changes, int at) =>
+        changes is [{ Within: { } within } only] && only.At == at ? within : null;
 
     /// <summary>Pieces standing one after another, gathered into one piece standing where the first of them does.</summary>
     private static ContentNode Gathered(List<ContentNode> pieces, int? offset) =>

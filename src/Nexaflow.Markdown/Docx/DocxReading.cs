@@ -84,6 +84,22 @@ internal sealed class DocxReading
         return read is [{ Kind: DocxKinds.Element } element] && !element.SelfAndDescendants().Any(node => node.Trouble is not null) ? element : null;
     }
 
+    /// <summary>
+    /// What this reading's stretch holds, read on its own as a run of what the element named by its holder holds — elements, characters,
+    /// references — or null where it does not read with nothing wrong in it: an end tag closing nothing in it, an element it opens left open.
+    /// A run that balances and says nothing wrong reads the same alone as among what stands round it, as one element does (<see cref="Element"/>).
+    /// </summary>
+    public List<ContentNode>? Content()
+    {
+        var read = new List<ContentNode>();
+        Markup(_end, read);
+
+        foreach (var node in read)
+            if (node.SelfAndDescendants().Any(inner => inner.Trouble is not null)) return null;
+
+        return read;
+    }
+
     /// <summary>Where the line naming the next part starts at or after <paramref name="from"/> — its line end before it — or -1.</summary>
     private int NextHeader(int from, bool first)
     {
@@ -211,9 +227,10 @@ internal sealed class DocxReading
         {
             var c = _source[_at];
 
+            // Characters stand inside an element where one is open — or, for what one element holds read on its own, inside that element.
             if (c == '<') Tag(end, open, Into);
-            else if (c == '&') Reference(end, Into(), open.Count > 0);
-            else Characters(end, Into(), open.Count > 0);
+            else if (c == '&') Reference(end, Into(), open.Count > 0 || _holder is not null);
+            else Characters(end, Into(), open.Count > 0 || _holder is not null);
         }
 
         // What is still open at the end of the part ends there, saying it was never closed.
