@@ -122,8 +122,9 @@ public sealed class OutlineUnit : IContentWidth
 
     /// <summary>
     /// The outline marks in <paramref name="part"/> and under it, standing at <paramref name="stands"/>, each with how far into it it stands —
-    /// read once for an origin and kept with it, since an origin read as it was is the same object (§2 of the content pipeline): any other
-    /// part is made again whenever what is written before it moves, so its marks are read where it stands, keeping nothing for it.
+    /// read once for an origin and kept with it, since an origin read as it was is the same object (§2 of the content pipeline) — and so for
+    /// every origin inside it (<see cref="Found"/>): any other part is made again whenever what is written before it moves, so its marks are
+    /// read where it stands, keeping nothing for it.
     /// </summary>
     private static IReadOnlyList<(int Into, OutlineMark Mark, bool Heads)> MarksOf(ContentNode part, int stands) =>
         part.IsOrigin ? KeptMarks.GetValue(part, static block => Found(block, 0, 0)) : Found(part, stands, 0);
@@ -146,7 +147,21 @@ public sealed class OutlineUnit : IContentWidth
             if (OutlineMark.Of(node) is { } mark) (found ??= []).Add((at - stands, mark, ReferenceEquals(node, part)));
 
             foreach (var (child, begins, inner) in node.PartsPlaced(at, counted))
-                if (!child.IsDerived && !child.IsLeaf) Walk(child, begins, inner);
+            {
+            if (child.IsDerived || child.IsLeaf) continue;
+
+            // An origin inside is read once and kept with it, as one at the top is: read as it was, it is the same object, so a reading walked
+            // again after a keystroke reads only the origins the keystroke made anew, and takes every other's marks as they were.
+            if (child.IsOrigin)
+            {
+            foreach (var (into, kept, _) in KeptMarks.GetValue(child, static block => Found(block, 0, 0)))
+            (found ??= []).Add((begins - stands + into, kept, false));
+
+            continue;
+            }
+
+            Walk(child, begins, inner);
+            }
         }
     }
 }
