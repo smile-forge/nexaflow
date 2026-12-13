@@ -59,7 +59,7 @@ public class DocxKeptLayingTests
         var state = EditState.For(Sample);
         engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false);
 
-        foreach (var (what, after) in new[] { ("a cell", "Cell one"), ("the first paragraph", "First"), ("the noted paragraph", "Noted"), ("the second page", "Second") })
+        foreach (var (what, after) in new[] { ("a cell", "Cell one"), ("a cell of the last row, the row above it kept", "Cell four"), ("a cell beside another", "Cell two"), ("the first paragraph", "First"), ("the noted paragraph", "Noted"), ("the second page", "Second") })
         {
             for (var letter = 0; letter < 3; letter++)
             {

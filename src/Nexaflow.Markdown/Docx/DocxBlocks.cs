@@ -44,8 +44,16 @@ internal sealed class DocxWorkedOut(IReadOnlyList<object?> facts) : IEquatable<D
 {
     public IReadOnlyList<object?> Facts { get; } = facts;
 
-    public bool Equals(DocxWorkedOut? other) =>
-        other is not null && Facts.Count == other.Facts.Count && Facts.Zip(other.Facts).All(pair => Equals(pair.First, pair.Second));
+    public bool Equals(DocxWorkedOut? other)
+    {
+        if (other is null || Facts.Count != other.Facts.Count) return false;
+        if (ReferenceEquals(this, other)) return true;
+
+        for (var at = 0; at < Facts.Count; at++)
+            if (!Equals(Facts[at], other.Facts[at])) return false;
+
+        return true;
+    }
 
     public override bool Equals(object? obj) => Equals(obj as DocxWorkedOut);
 
@@ -180,19 +188,23 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
         return block.Holding(DocxKinds.Element, WorkedOut, new DocxWorkedOut(facts));
     }
 
-    /// <summary>What <paramref name="node"/> and everything in it come to, in the order they are written, onto <paramref name="facts"/>.</summary>
+    /// <summary>
+    /// What <paramref name="node"/> and everything in it come to, in the order they are written, onto <paramref name="facts"/>. A block inside it counted
+    /// from where it starts, and a table's row, is one fact of its own — what it and everything in it come to, compared by value — worked out once and
+    /// kept by it, so a long table holds a fact for each row, and the rows no edit reached are the facts they were.
+    /// </summary>
     private static void Collected(ContentNode node, List<object?> facts, bool top, StageMemory? memory)
     {
-        if (!top && node.IsOrigin && memory is not null)
+        if (!top && memory is not null && (node.IsOrigin || node is DocxRow))
         {
-            if (memory.Recalled<BlockFacts>(typeof(BlockFacts), node) is not { } kept)
+            if (memory.Recalled<DocxWorkedOut>(FactsKept, node) is not { } kept)
             {
                 var own = new List<object?>();
                 Collected(node, own, top: true, memory);
-                memory.Keep(typeof(BlockFacts), node, kept = new BlockFacts(own));
+                memory.Keep(FactsKept, node, kept = new DocxWorkedOut(own));
             }
 
-            facts.AddRange(kept.Facts);
+            facts.Add(kept);
             return;
         }
 
@@ -228,8 +240,8 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
         foreach (var child in node.Children) Collected(child, facts, top: false, memory);
     }
 
-    /// <summary>What a block inside another, counted from where it starts, comes to.</summary>
-    private sealed record BlockFacts(IReadOnlyList<object?> Facts);
+    /// <summary>What the document's memory keeps a block's or a row's facts under.</summary>
+    private static readonly object FactsKept = new();
 }
 
 /// <summary>A node of the document's own that carries something worked out beyond its looks — a picture found, a field's result — compared by value.</summary>
