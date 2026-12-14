@@ -469,7 +469,7 @@ public sealed class FileFind : ContentFind
     /// <summary>Where line <paramref name="line"/> of the whole file stands once <paramref name="change"/> to the document is made.</summary>
     private long Carried(long line, ContentSourceChange change)
     {
-        var (before, after) = (change.Before.Document, change.After.Document);
+        var (before, after) = (change.Before, change.After);
         var shown = line - _file.LinesBefore;
 
         if (shown < 0) return line;

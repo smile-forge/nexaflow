@@ -82,15 +82,16 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
         if (move.Carry is not null || move.Carried.Count == 0) return ContentChange.Stay(state);
 
         var to = move.To;
+        var whole = Whole(move.Landing, move.Root);
         if (move.Carried.Any(range => range.Start < to && to < range.End)) return ContentChange.Stay(state);
 
-        var root = Covering(move.Root, state, move.Carried.Min(range => range.Start), Math.Max(to, move.Carried.Max(range => range.End)));
+        var root = Covering(move.Root, whole, move.Carried.Min(range => range.Start), Math.Max(to, move.Carried.Max(range => range.End)));
         if (Cleared(root, move.Carried, out var words) is not { } taken || words.Length == 0) return ContentChange.Stay(state);
 
         // Let go at either edge of what goes, it takes the place of what went.
         var over = taken.FindIndex(write => write.Start == to || write.End == to);
         var at = over >= 0 ? taken[over].Start : to;
-        var spelled = RtfSpelling.Spelled(Held(root, at, words), RtfSpelling.Before(state.Document, at));
+        var spelled = RtfSpelling.Spelled(Held(root, at, words), RtfSpelling.Before(root, whole, at));
 
         if (over >= 0) taken[over] = new ContentWrite(at, taken[over].Length, spelled);
         else taken.Add(new ContentWrite(to, 0, spelled));
@@ -107,13 +108,13 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     /// <paramref name="words"/> written where the caret is, or in place of what is picked out — in the place of its first drawn
     /// character, so they are set as it was.
     /// </summary>
-    private static ContentChange Written(ContentEdit edit, string words) => Written(edit.State, edit.Root, words);
+    private static ContentChange Written(ContentEdit edit, string words) => Written(edit.State, edit.Root, Whole(edit.Landing, edit.Root), words);
 
     /// <summary>
     /// <paramref name="words"/> written where the caret of <paramref name="state"/> is, or in place of what it picks out, read in
-    /// <paramref name="root"/> — what a key, a paste or the assistant writes alike (<see cref="RtfParagraphUnits"/>).
+    /// <paramref name="root"/>, or in <paramref name="whole"/> where the edit reaches past it — what a key, a paste or the assistant writes alike (<see cref="RtfParagraphUnits"/>).
     /// </summary>
-    internal static ContentChange Written(EditState state, ContentPart root, string words)
+    internal static ContentChange Written(EditState state, ContentPart root, Func<ContentPart> whole, string words)
     {
         if (words.Length == 0) return ContentChange.Stay(state);
 
@@ -122,7 +123,7 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
 
         if (state.HasSelection)
         {
-            var covering = Covering(root, state, state.Selection.Min(range => range.Start), state.Selection.Max(range => range.End));
+            var covering = Covering(root, whole, state.Selection.Min(range => range.Start), state.Selection.Max(range => range.End));
             if (Cleared(covering, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
 
             taken = cleared;
@@ -131,11 +132,11 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
         }
         else
         {
-            at = Math.Clamp(state.Caret, 0, state.Document.Length);
-            words = Held(Covering(root, state, at, at), at, words);
+            at = state.Caret;
+            words = Held(Covering(root, whole, at, at), at, words);
         }
 
-        var spelled = RtfSpelling.Spelled(words, RtfSpelling.Before(state.Document, at));
+        var spelled = RtfSpelling.Spelled(words, RtfSpelling.Before(root, whole, at));
 
         if (taken.Count > 0 && taken[0].Start == at) taken[0] = new ContentWrite(at, taken[0].Length, spelled);
         else taken.Insert(0, new ContentWrite(at, 0, spelled));
@@ -152,9 +153,10 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     private static ContentChange Pasted(ContentEdit edit)
     {
         var state = edit.State;
-        var from = state.HasSelection ? state.Selection.Min(range => range.Start) : Math.Clamp(state.Caret, 0, state.Document.Length);
+        var whole = Whole(edit.Landing, edit.Root);
+        var from = state.HasSelection ? state.Selection.Min(range => range.Start) : state.Caret;
 
-        if (edit.PastedAsShown?.Value is not { Blocks.Count: > 0 } shown || RtfDrawn.Inside(Covering(edit.Root, state, from, from), from, Kinds.Link))
+        if (edit.PastedAsShown?.Value is not { Blocks.Count: > 0 } shown || RtfDrawn.Inside(Covering(edit.Root, whole, from, from), from, Kinds.Link))
             return Written(edit, edit.Text);
 
         var taken = new List<ContentWrite>();
@@ -162,14 +164,14 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
 
         if (state.HasSelection)
         {
-            var root = Covering(edit.Root, state, from, state.Selection.Max(range => range.End));
+            var root = Covering(edit.Root, whole, from, state.Selection.Max(range => range.End));
             if (Cleared(root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
 
             taken = cleared;
             if (taken.Count > 0) at = taken[0].Start;
         }
 
-        var fragment = new RtfWriter().Fragment(shown, RtfHeader.Read(state.Document.ToString()));
+        var fragment = new RtfWriter().Fragment(shown, RtfHeader.Read(Covering(edit.Root, whole, 0, 0)));
 
         if (taken.Count > 0 && taken[0].Start == at) taken[0] = new ContentWrite(at, taken[0].Length, fragment.Words);
         else taken.Insert(0, new ContentWrite(at, 0, fragment.Words));
@@ -184,9 +186,10 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     private static ContentChange Ended(ContentEdit edit)
     {
         var state = edit.State;
+        var whole = Whole(edit.Landing, edit.Root);
         var at = state.HasSelection ? state.Selection.Min(range => range.Start) : state.Caret;
 
-        return RtfDrawn.Inside(Covering(edit.Root, state, at, at), at, Kinds.Link) ? ContentChange.Stay(state) : Written(edit, "\n");
+        return RtfDrawn.Inside(Covering(edit.Root, whole, at, at), at, Kinds.Link) ? ContentChange.Stay(state) : Written(edit, "\n");
     }
 
     /// <summary>Words as they can be written at <paramref name="at"/>: inside a link, which a paragraph cannot end in, its paragraphs are lines.</summary>
@@ -202,21 +205,22 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     private static ContentChange Taken(ContentEdit edit, bool forward)
     {
         var state = edit.State;
+        var whole = Whole(edit.Landing, edit.Root);
 
         if (state.HasSelection)
         {
             var from = state.Selection.Min(range => range.Start);
-            var root = Covering(edit.Root, state, from, state.Selection.Max(range => range.End));
+            var root = Covering(edit.Root, whole, from, state.Selection.Max(range => range.End));
 
             return Cleared(root, state.Selection, out _) is { } cleared ? new ContentChange(cleared, from) : ContentChange.Stay(state);
         }
 
-        var caret = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var caret = state.Caret;
         var piece = Beside(edit.Root, caret, forward);
 
         // Past the edge of the stretch of a long document read for this edit, what is next to the caret is in the rest of it.
-        if (piece is null && (forward ? edit.Root.End < state.Document.Length : edit.Root.Start > 0))
-            piece = Beside(Whole(state), caret, forward);
+        if (piece is null && (forward ? edit.Root.End < whole().End : edit.Root.Start > 0))
+            piece = Beside(whole(), caret, forward);
 
         if (piece is not { } beside || beside.Kind == RtfPieceKind.Stop) return ContentChange.Stay(state);
 
@@ -275,13 +279,14 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     private static ContentChange Set(ContentEdit edit, string word, Func<TextLook, bool> isSet)
     {
         var state = edit.State;
+        var whole = Whole(edit.Landing, edit.Root);
         IReadOnlyList<EditRange> ranges;
 
         if (state.HasSelection)
         {
             ranges = state.Selection;
         }
-        else if (Word(Covering(edit.Root, state, state.Caret, state.Caret), state.Caret) is { } around)
+        else if (Word(Covering(edit.Root, whole, state.Caret, state.Caret), state.Caret) is { } around)
         {
             ranges = [around];
         }
@@ -290,7 +295,7 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
             return ContentChange.Stay(state);
         }
 
-        var root = Covering(edit.Root, state, ranges.Min(range => range.Start), ranges.Max(range => range.End));
+        var root = Covering(edit.Root, whole, ranges.Min(range => range.Start), ranges.Max(range => range.End));
         var stretches = new List<(int Start, int End)>();
         var all = true;
 
@@ -358,8 +363,12 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     /// both, and otherwise the whole document read again — a long document is read a stretch at a time, and what is picked out can reach
     /// past the stretch the caret is in.
     /// </summary>
-    private static ContentPart Covering(ContentPart root, EditState state, int from, int to) =>
-        root.Start <= from && to <= root.End ? root : Whole(state);
+    private static ContentPart Covering(ContentPart root, Func<ContentPart> whole, int from, int to) =>
+        root.Start <= from && to <= root.End ? root : whole();
 
-    private static ContentPart Whole(EditState state) => ContentPart.Of(RtfParser.Parse(state.Document.ToString()));
+    /// <summary>
+    /// The whole document's tree, for an edit reaching past <paramref name="root"/> — the stretch of a long document read where it landed — as
+    /// the engine hands it over (<see cref="Landing.Whole"/>); <paramref name="root"/> itself, where nothing else is handed over.
+    /// </summary>
+    private static Func<ContentPart> Whole(Landing landing, ContentPart root) => () => landing.Whole?.Value ?? root;
 }

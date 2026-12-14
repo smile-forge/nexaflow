@@ -241,16 +241,16 @@ public class LayoutIndexTests
 
         for (var offset = -2; offset < (Blocks * BlockLength) + 2; offset++)
         {
-            var first = Enumerable.Range(0, places.Count).Where(at => places[at].Offset == offset).DefaultIfEmpty(-1);
+            var here = places.Where(place => place.Offset == offset).Cast<CaretPlace?>().ToList();
 
-            Assert.AreEqual(first.First(), root.StopAt(offset), $"the innermost stop at {offset}");
-            Assert.AreEqual(first.Last(), root.StopAt(offset, outermost: true), $"the outermost stop at {offset}");
+            Assert.AreEqual(here.FirstOrDefault(), root.CaretPlaceAt(offset), $"the innermost place at {offset}");
+            Assert.AreEqual(here.LastOrDefault(), root.CaretPlaceAt(offset, outermost: true), $"the outermost place at {offset}");
 
-            var ahead = Enumerable.Range(0, places.Count).Where(at => places[at].Offset > offset).DefaultIfEmpty(-1).First();
-            var behind = Enumerable.Range(0, places.Count).Where(at => places[at].Offset < offset).DefaultIfEmpty(-1).Last();
+            var ahead = places.Where(place => place.Offset > offset).Cast<CaretPlace?>().FirstOrDefault();
+            var behind = places.Where(place => place.Offset < offset).Cast<CaretPlace?>().LastOrDefault();
 
-            Assert.AreEqual(ahead, root.StopPast(offset, forward: true), $"the first stop past {offset}");
-            Assert.AreEqual(behind, root.StopPast(offset, forward: false), $"the last stop before {offset}");
+            Assert.AreEqual(ahead, root.CaretPlacePast(offset, forward: true), $"the first place past {offset}");
+            Assert.AreEqual(behind, root.CaretPlacePast(offset, forward: false), $"the last place before {offset}");
         }
     }
 

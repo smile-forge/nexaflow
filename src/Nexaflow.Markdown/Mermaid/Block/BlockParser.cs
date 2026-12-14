@@ -3,6 +3,7 @@ using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Mermaid.Block.Stages;
 
 namespace Nexaflow.Markdown.Mermaid.Block;
@@ -38,9 +39,10 @@ namespace Nexaflow.Markdown.Mermaid.Block;
 /// <see cref="ResolveStyles"/>).
 /// </para>
 /// </summary>
-public sealed class BlockParser : ITranspile
+public sealed class BlockParser : SourceParser
 {
-    private BlockParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public BlockParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -106,7 +108,10 @@ public sealed class BlockParser : ITranspile
 
     /// <inheritdoc/>
     /// <remarks>Spelled as Mermaid spells it: nothing a block diagram writes is spelled a way of its own.</remarks>
-    public static ContentChange? Rewrite(ContentChange change) => MermaidParser.Rewrite(change);
+    public static ContentChange? Spell(ContentChange change) => MermaidParser.Spell(change);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>The next line of the block, read and added to <paramref name="lines"/> — or the rows it takes — and where the one after it starts.</summary>
     /// <param name="headed">Whether the first line saying anything has been read: only it may be the header.</param>

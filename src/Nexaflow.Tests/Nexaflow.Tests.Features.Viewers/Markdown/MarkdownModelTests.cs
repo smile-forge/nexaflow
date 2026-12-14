@@ -31,41 +31,6 @@ public class MarkdownModelTests
 
     // ── The counts ────────────────────────────────────────────────────────
 
-    [TestMethod]
-    [CoversNode("markdown-doc-stats")]
-    public void TheCounts_CarriedThroughEachEdit_AreWhatCountingAfreshGives()
-    {
-        var document = new EditedDocument();
-        var counts = new DocumentCounts();
-        document.Changed += (_, change) => counts.Carry(change);
-
-        document.Load("# Title\n\nBody text here.\n");
-        Assert.AreEqual(5, counts.Words);
-        Assert.AreEqual(3, counts.Lines, "the trailing newline ends the third line rather than starting a fourth");
-
-        // A word split in two, a line broken, a word joined back, a whole line taken away: each counted by what it touched.
-        foreach (var (start, length, text) in new[] { (11, 0, " "), (16, 0, "\n"), (11, 1, ""), (0, 8, "") })
-        {
-            document.Write(ContentChange.Write(start, length, text));
-
-            var fresh = new DocumentCounts();
-            fresh.Count(document.ToString());
-            Assert.AreEqual(fresh.Words, counts.Words, $"words after writing '{text}' at {start}");
-            Assert.AreEqual(fresh.Lines, counts.Lines, $"lines after writing '{text}' at {start}");
-        }
-    }
-
-    [TestMethod]
-    [CoversNode("markdown-doc-stats")]
-    public void NothingWritten_IsNoLines_NotOneBlankOne()
-    {
-        var counts = new DocumentCounts();
-        counts.Count(string.Empty);
-
-        Assert.AreEqual(0, counts.Words);
-        Assert.AreEqual(0, counts.Lines);
-    }
-
     // ── The file ──────────────────────────────────────────────────────────
 
     [TestMethod]

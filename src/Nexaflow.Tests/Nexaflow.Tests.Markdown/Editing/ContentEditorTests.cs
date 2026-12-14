@@ -68,7 +68,7 @@ public class ContentEditorTests
         document.Write(ContentChange.Write(1, 0, "XX"));
         Assert.AreEqual(6, anchor.Offset);
 
-        document.Undo(new EditState(document.Current, 0));
+        document.Undo();
         Assert.AreEqual(4, anchor.Offset, "taking the write back took the anchor back with it");
     }
 
@@ -177,7 +177,7 @@ public class ContentEditorTests
         Assert.AreEqual(11, editor.Caret);
         Assert.IsTrue(document.CanUndo);
 
-        document.Undo(editor.State);
+        document.Undo();
         Assert.AreEqual("Hello world", document.ToString());
     }
 
@@ -206,20 +206,6 @@ public class ContentEditorTests
         editor.MoveCaretTo(2, extend: true);
         Assert.AreEqual((2, 3), (editor.Selection.Single().Start, editor.Selection.Single().Length), "back past where it was begun, it turns round there");
         Assert.AreEqual(2, editor.Caret);
-    }
-
-    [TestMethod]
-    public void TakingOutAWord_TakesTheWordBeforeOrAfterTheCaret()
-    {
-        var document = new EditedDocument("alpha beta gamma");
-        using var editor = new ContentEditor(document);
-        editor.MoveCaretTo(11);
-
-        editor.DeleteWord(forward: false);
-        Assert.AreEqual("alpha gamma", document.ToString());
-
-        editor.DeleteWord(forward: true);
-        Assert.AreEqual("alpha ", document.ToString());
     }
 
     [TestMethod]
@@ -295,10 +281,19 @@ public class ContentEditorTests
 
         public List<(int Line, ShownPlace Place)> Shown { get; } = [];
 
-        public void Take(EditState next, bool written)
+        public void Take(EditState next)
         {
             this.Taken.Add(next);
             this.Editor?.Stood(next);
+        }
+
+        public void Write(ContentChange change)
+        {
+            if (this.Editor is not { } editor) return;
+
+            var written = new WrittenState(editor.Document.Current, editor.State).OnceWritten(change);
+            editor.Document.Wrote(editor.State, written.State, written.Document);
+            this.Take(written.State);
         }
 
         public void ShowLine(int line, ShownPlace place) => this.Shown.Add((line, place));
@@ -309,5 +304,7 @@ public class ContentEditorTests
         public List<ContentEditing> Made { get; } = [];
 
         public void Make(ContentEditing edit) => this.Made.Add(edit);
+
+        public Nexaflow.Markdown.Engine.SourceStats Stats() => new([]);
     }
 }

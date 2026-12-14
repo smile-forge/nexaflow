@@ -239,18 +239,17 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
             shifted.Add(reached with { At = reached.At - now.First });
         }
 
-        var blocks = SyntaxChange.Followed(new ArraySegment<ContentNode>([.. Body(part, now).Children], now.First, blocksNow),
-                                           new ArraySegment<ContentNode>([.. Body(stood, then).Children], then.First, blocksThen),
-                                           new ArraySegment<ContentNode>([.. made.Children], main + 1, blocksThen),
-                                           shifted, (_, block, _, _, _) => Block(block, memory));
-        if (blocks is null) return null;
+        if (SyntaxChange.Followed(Body(part, now).Children.Slice(now.First, blocksNow),
+                                  Body(stood, then).Children.Slice(then.First, blocksThen),
+                                  made.Children.Slice(main + 1, blocksThen),
+                                  shifted, (_, block, _, _, _) => Block(block, memory)) is not { } blocks) return null;
 
-        var parts = new List<ContentNode>(document.Children.Count + blocksNow + 1);
-        parts.AddRange(document.Children.Take(main));
-        parts.Add(made.Children[main]);
-        parts.AddRange(blocks);
-        parts.Add(TailOf(part, now));
-        parts.AddRange(document.Children.Skip(main + 1));
+        // The spread joined from its pieces, every run of the blocks the change did not reach the run the spread before held.
+        var parts = document.Children.Slice(0, main)
+            .Concat([made.Children[main]])
+            .Concat(blocks)
+            .Concat([TailOf(part, now)])
+            .Concat(document.Children.Slice(main + 1, document.Children.Count - main - 1));
 
         // The change told where everything stands now: the blocks among the spread, the tail gathered again, the parts after it moved along.
         var told = new List<ChildChange>();

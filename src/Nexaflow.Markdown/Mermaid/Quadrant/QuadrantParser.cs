@@ -1,6 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Mermaid.Quadrant;
 
@@ -32,9 +33,10 @@ namespace Nexaflow.Markdown.Mermaid.Quadrant;
 /// This reads what each line says, through <see cref="MermaidLine"/>, and holds what it cannot read as written with the reason.
 /// </para>
 /// </summary>
-public sealed class QuadrantParser : ITranspile
+public sealed class QuadrantParser : SourceParser
 {
-    private QuadrantParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public QuadrantParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -90,7 +92,10 @@ public sealed class QuadrantParser : ITranspile
 
     /// <inheritdoc/>
     /// <remarks>Spelled as Mermaid spells it: nothing a quadrant chart writes is spelled a way of its own.</remarks>
-    public static ContentChange? Rewrite(ContentChange change) => MermaidParser.Rewrite(change);
+    public static ContentChange? Spell(ContentChange change) => MermaidParser.Spell(change);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>Whether a class's name can be written without quotes.</summary>
     internal static bool Bare(string name) => name.Length > 0 && name.All(Letter);

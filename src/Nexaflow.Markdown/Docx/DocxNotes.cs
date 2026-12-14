@@ -83,12 +83,11 @@ internal sealed class DocxNotes(StageMemory? memory = null) : IAstStage
             if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts) || !this.ReferAlike(document, was, change!.Children)) return null;
             if (memory.Recalled<NotesDrawn>(typeof(NotesDrawn), made) is not { } numbered) return ReferenceEquals(made, was) ? new StagedTree(tree, change.From(made)) : null;
 
-            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change.Children, (_, part, stood, _, within) =>
+            if (SyntaxChange.Followed(document.Children, was.Children, made.Children, change.Children, (_, part, stood, _, within) =>
                 DocxKeeping.Followed(memory, typeof(DocxNotes), part, stood, within, numbered.Numbers,
                     marked => AstRewrite.Each(part, stood!, marked, within!, node => Marked(node, numbered.Drawn), block => this.RecalledMarks(block, numbered.Drawn),
                                               (block, made) => this.KeepMarks(block, made, numbered.Drawn)),
-                    () => this.Marking(part, numbered.Drawn)));
-            if (parts is null) return null;
+                    () => this.Marking(part, numbered.Drawn))) is not { } parts) return null;
 
             var now = document.With(parts);
             memory.Keep(typeof(NotesDrawn), now, numbered);

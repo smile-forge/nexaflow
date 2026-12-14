@@ -221,7 +221,7 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
             : child.IsOrigin ? this.FollowedBlock(child, before, beforeMade, inside)
             : this.FollowedHolder(child, before, beforeMade, inside));
 
-        return children is null ? null : SyntaxChange.Remade(node, children);
+        return children is { } followedParts ? SyntaxChange.Remade(node, followedParts) : null;
     }
 
     /// <summary>
@@ -299,7 +299,7 @@ internal sealed class DocxFields(StageMemory? memory = null) : IAstStage
         var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
             before is not null && beforeMade is not null ? Written(child, before, beforeMade, inside ?? []) : child.Kind == DocxKinds.Element ? null : child);
 
-        return children is null ? null : SyntaxChange.Remade(node, children);
+        return children is { } followedParts ? SyntaxChange.Remade(node, followedParts) : null;
     }
 
     /// <summary>

@@ -269,7 +269,7 @@ public class CodeFileTests
         encode!.Run.Execute(null);
 
         Assert.AreEqual("hello " + Convert.ToBase64String(Encoding.UTF8.GetBytes("world")), vm.Document.ToString());
-        Assert.IsNotNull(vm.Document.Undo(new EditState(vm.Document.Current, 0)));
+        Assert.IsNotNull(vm.Document.Undo());
         Assert.AreEqual("hello world", vm.Document.ToString(), "one step takes it back");
     }
 
@@ -365,7 +365,7 @@ public class CodeFileTests
             Assert.IsTrue(vm.IsDirty, "the '● unsaved' flag follows the buffer");
             Assert.AreEqual(3, vm.LineCount, "the footer counts the lines it holds now");
 
-            vm.Document.Undo(new EditState(vm.Document.Current, 0));     // back to the saved state
+            vm.Document.Undo();     // back to the saved state
             Assert.IsFalse(vm.IsDirty, "undoing every edit clears unsaved, it doesn't stay stuck on");
         }
         finally { DeleteWhenFree(path); }

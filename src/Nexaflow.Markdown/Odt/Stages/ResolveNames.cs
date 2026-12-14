@@ -34,8 +34,8 @@ internal sealed class ResolveNames(StageMemory? memory = null) : IAstStage
     /// <paramref name="was"/> — but where <paramref name="changes"/> say they changed: what holds the text's blocks followed into, and anything else
     /// the change reached named afresh.
     /// </summary>
-    private ContentNode[]? Followed(IReadOnlyList<ContentNode> parts, IReadOnlyList<ContentNode> was, IReadOnlyList<ContentNode> made,
-                                    IReadOnlyList<ChildChange> changes, Scope scope, int depth) =>
+    private ContentList<ContentNode>? Followed(ContentList<ContentNode> parts, ContentList<ContentNode> was, ContentList<ContentNode> made,
+                                               IReadOnlyList<ChildChange> changes, Scope scope, int depth) =>
         SyntaxChange.Followed(parts, was, made, changes, (_, part, stood, named, within) =>
             part.Kind != OdtKinds.Element || part is OdtElementNode || part.IsDerived ? part
             : within is not null && stood is not null && named is OdtElementNode kept && OdtReading.AboveBlocks(depth) ? this.Followed(part, stood, kept, within, scope, depth)

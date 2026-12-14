@@ -57,16 +57,23 @@ internal sealed class DocxReading
             _at += stray;
         }
 
+        // A part is an origin following the part before it: what it holds counts from where it starts, so a change in one part moves every part
+        // after it along without making any of them again — each the very part it was.
+        var frame = _base;
+
         while (_at < _end)
         {
             var start = _at;
+            _base = start;
+
             var opening = Header(first && start == 0);
             var next = NextHeader(_at, false);
             var contentEnd = next < 0 ? _end : next;
 
             var children = new List<ContentNode>(4) { opening };
             Markup(contentEnd, children);
-            parts.Add(ContentNode.Branch(DocxKinds.Part, children, Roles.Element, At(start)));
+            parts.Add(ContentNode.OriginBranch(DocxKinds.Part, children));
+            _base = frame;
         }
 
         return parts;
@@ -230,7 +237,7 @@ internal sealed class DocxReading
             // Characters stand inside an element where one is open — or, for what one element holds read on its own, inside that element.
             if (c == '<') Tag(end, open, Into);
             else if (c == '&') Reference(end, Into(), open.Count > 0 || _holder is not null);
-            else Characters(end, Into(), open.Count > 0 || _holder is not null);
+            else Characters(end, Into(), open.Count > 0 || _holder is not null, follows: _depth + open.Count == BlockDepth);
         }
 
         // What is still open at the end of the part ends there, saying it was never closed.
@@ -381,7 +388,12 @@ internal sealed class DocxReading
         _at = start + 1;
     }
 
-    private void Characters(int end, List<ContentNode> into, bool inside)
+    /// <summary>
+    /// Characters up to the next tag or reference: text where they stand <paramref name="inside"/> an element, and outside any either space or what
+    /// stands outside every element. What stands among a body's blocks — <paramref name="follows"/> — is an origin as they are, following the piece
+    /// before it, so a change moving it along moves the very characters it was.
+    /// </summary>
+    private void Characters(int end, List<ContentNode> into, bool inside, bool follows)
     {
         var start = _at;
         var stop = start;
@@ -390,9 +402,11 @@ internal sealed class DocxReading
         var text = _source.Substring(start, stop - start);
         _at = stop;
 
-        if (inside) into.Add(ContentNode.Leaf(DocxKinds.Text, text, Roles.Element, offset: At(start)));
-        else if (string.IsNullOrWhiteSpace(text) || text == "\uFEFF") into.Add(ContentNode.Leaf(Kinds.Space, text, Roles.Trivia, offset: At(start)));
-        else into.Add(ContentNode.Leaf(Kinds.Verbatim, text, Roles.Trivia, DocxSays.OutsideAnyElement, At(start)));
+        var (kind, role, trouble) = inside ? (DocxKinds.Text, Roles.Element, (string?)null)
+                                  : string.IsNullOrWhiteSpace(text) || text == "\uFEFF" ? (Kinds.Space, Roles.Trivia, null)
+                                  : (Kinds.Verbatim, Roles.Trivia, DocxSays.OutsideAnyElement);
+
+        into.Add(follows ? ContentNode.OriginLeaf(kind, text, role).Saying(trouble) : ContentNode.Leaf(kind, text, role, trouble, At(start)));
     }
 
     private bool Ahead(string what, int end) =>

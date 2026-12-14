@@ -64,30 +64,76 @@ public static class LinedSetting
     /// <summary>Whether <paramref name="tree"/> is a stretch the next stretch carries on from (<see cref="LineKinds.CarriedOn"/>).</summary>
     public static bool CarriedOn(ContentNode tree) => tree.Children.Any(child => child.IsDerived && child.Kind == LineKinds.CarriedOn);
 
-    /// <summary>How many lines <paramref name="tree"/> holds: one more than it has line ends, unless the next stretch carries on from its last.</summary>
-    private static int Lines(ContentNode tree, bool carriedOn)
+    /// <summary>
+    /// How many lines <paramref name="tree"/> holds: one more than it has line ends, unless the next stretch carries on from its last. A line read
+    /// line by line ends with a line end of its own (<see cref="LineKinds.LineEnd"/>), so they are counted through the lines and the groups holding
+    /// them, and no character is read.
+    /// </summary>
+    private static int Lines(ContentNode tree, bool carriedOn) => (carriedOn ? 0 : 1) + LineEnds(tree);
+
+    /// <summary>How many line ends <paramref name="node"/> holds, at any depth.</summary>
+    private static int LineEnds(ContentNode node)
     {
-        var lines = carriedOn ? 0 : 1;
+        var (ends, children) = (0, node.Children);
 
-        foreach (var leaf in tree.Leaves())
-            lines += leaf.TimesHeld('\n');
+        for (var at = 0; at < children.Count; at++)
+        {
+            var child = children[at];
+            if (child.IsDerived) continue;
 
-        return lines;
+            if (child.Kind == LineKinds.LineEnd) ends++;
+            else if (child.Children.Count > 0) ends += LineEnds(child);
+        }
+
+        return ends;
     }
 
     /// <summary>
     /// How many rows the lines of <paramref name="tree"/> break onto in <paramref name="room"/>: every character set at the face's
     /// advance and a tab reaching to the next tab stop, which is what a monospaced face sets them at, said without measuring each — and the
-    /// line after the last line end, unless the next stretch carries on from it.
+    /// line after the last line end, unless the next stretch carries on from it. Each piece's characters are read through one buffer, copied
+    /// from where they are held.
     /// </summary>
     private static int Rows(ContentNode tree, double room, double advance, int tabWidth, bool carriedOn)
     {
         var line = new LineRows(room);
         var rows = 0;
+        var buffer = System.Buffers.ArrayPool<char>.Shared.Rent(256);
 
-        foreach (var leaf in tree.Leaves())
-            foreach (var run in leaf.CharacterRuns())
-                foreach (var character in run.Span)
+        try
+        {
+            Read(tree);
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<char>.Shared.Return(buffer);
+        }
+
+        return carriedOn ? rows : rows + 1 + line.Breaks;
+
+        void Read(ContentNode node)
+        {
+            var children = node.Children;
+            for (var at = 0; at < children.Count; at++)
+            {
+                var child = children[at];
+                if (child.IsDerived) continue;
+
+                if (child.Children.Count > 0)
+                {
+                    Read(child);
+                    continue;
+                }
+
+                if (child.Width > buffer.Length)
+                {
+                    System.Buffers.ArrayPool<char>.Shared.Return(buffer);
+                    buffer = System.Buffers.ArrayPool<char>.Shared.Rent(child.Width);
+                }
+
+                child.CopyTo(buffer);
+
+                foreach (var character in buffer.AsSpan(0, child.Width))
                 {
                     if (character == '\n')
                     {
@@ -100,8 +146,8 @@ public static class LinedSetting
                     line.Next(character, character == '\t' ? TabAcross(line.Along, advance, tabWidth)
                                        : character == '\r' || char.IsLowSurrogate(character) ? 0 : advance);
                 }
-
-        return carriedOn ? rows : rows + 1 + line.Breaks;
+            }
+        }
     }
 
     /// <summary>How far along the face <paramref name="characters"/> are set in moves for a character.</summary>

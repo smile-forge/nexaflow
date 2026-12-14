@@ -9,7 +9,7 @@ using Nexaflow.Tests.Markdown.Ast;
 namespace Nexaflow.Tests.Maths.Latex;
 
 /// <summary>
-/// What a formula lets be written into it (<see cref="TexParser.Rewrite"/>): the reader means words, and the parser
+/// What a formula lets be written into it (<see cref="TexParser.Spell"/>): the reader means words, and the parser
 /// says how those words have to be spelled for the formula to still be the formula.
 ///
 /// <para>
@@ -90,7 +90,7 @@ public class TexTranspileTests
     {
         var change = ContentChange.Write(0, 0, "anything");
 
-        Assert.AreSame(change, TexParser.Rewrite(change), "a write nobody asked to be made safe is left alone");
+        Assert.AreSame(change, TexParser.Spell(change), "a write nobody asked to be made safe is left alone");
     }
 
     /// <summary>The piece of the formula written as <paramref name="said"/>.</summary>
@@ -112,7 +112,7 @@ public class TexTranspileTests
 
     /// <summary>What <paramref name="text"/> is written as into <paramref name="part"/>, or null where it cannot be.</summary>
     private static ContentChange? Rewritten(ContentPart part, string text) =>
-        TexParser.Rewrite(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
+        TexParser.Spell(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
 
     private static string Written(ContentPart part, string text)
     {

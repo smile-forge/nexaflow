@@ -156,9 +156,8 @@ internal sealed class DocxDiagrams(StageMemory? memory = null) : IAstStage
             if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts)) return null;
 
             // A diagram's part written in is read again, not changed only where the change says: what draws it follows nothing.
-            var typed = SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, _, _, within) =>
-                !IsDiagramPart(part) ? part : within is null ? DocxKeeping.Part(memory, typeof(DocxDiagrams), part, null, () => Typed(part)) : null);
-            if (typed is null) return null;
+            if (SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, _, _, within) =>
+                !IsDiagramPart(part) ? part : within is null ? DocxKeeping.Part(memory, typeof(DocxDiagrams), part, null, () => Typed(part)) : null) is not { } typed) return null;
 
             var roots = RootsIn(document.Children, typed);
             if (roots.Count == 0) return ReferenceEquals(made, was) ? new StagedTree(tree, change.From(made)) : null;
@@ -180,7 +179,7 @@ internal sealed class DocxDiagrams(StageMemory? memory = null) : IAstStage
                         (block, made) => DocxKeeping.Keep(memory, typeof(DocxDiagrams), block, drawnFrom, made)));
             });
 
-            return parts is null ? null : new StagedTree(document.With(parts), change.From(made));
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
         });
     }
 

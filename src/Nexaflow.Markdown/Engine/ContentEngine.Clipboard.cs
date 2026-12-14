@@ -47,7 +47,7 @@ public sealed partial class ContentEngine
         // A block of columns is its lines, said to be a block, so pasting it back puts it back as one.
         if (this.State.Selected is ColumnRanges columns)
         {
-            var lines = ColumnSelection.Text(this.State.Document, columns);
+            var lines = this.Parser.ColumnsWritten(columns);
             return new ContentCopy(lines) { Column = true };
         }
 
@@ -59,13 +59,13 @@ public sealed partial class ContentEngine
             var words = Stretch() is { } picked ? read.Within(picked.Start, picked.Length) : read.Text;
             if (Language(_named).Builder != ContentLayouts.Markdown) return new ContentCopy(words);
 
-            var stretch = Stretch() ?? (0, this.State.Document.Length);
+            var stretch = Stretch() ?? (0, this.Parser.LengthWritten);
             return new ContentCopy(words, LayoutExport.Exported(ContentPart.Of(this.Reading), stretch, _laid, new ExportOccasion { Style = this.PaperStyle }, _medium))
             {
                 Words = words,
             };
         }
-        if (Stretch() is not { } chosen) return CopyOf(this.State.Document, null);
+        if (Stretch() is not { } chosen) return CopyOfWritten(null);
 
         if (Blocked(chosen.Start) is { } block)
         {
@@ -73,7 +73,7 @@ public sealed partial class ContentEngine
             if (CopyWritten(block, chosen) is { } written) return written;
         }
 
-        return CopyOf(this.State.Document, chosen);
+        return CopyOfWritten(chosen);
     }
 
     /// <summary>
@@ -82,7 +82,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal ContentCopy CopyOf(ContentPart block)
     {
-        var copy = CopyOf(this.State.Document, (block.Start, block.Length));
+        var copy = CopyOfWritten((block.Start, block.Length));
 
         return KeepsAPicture(block) && this.Events?.OnPicture(block) is { } drawn ? copy with { Picture = drawn } : copy;
     }
@@ -103,7 +103,7 @@ public sealed partial class ContentEngine
         if (language?.Editing.ShowsWhatWasWritten != true || body is null) return null;
         if (chosen.Start < body.Start || chosen.Start + chosen.Length > body.End) return null;
 
-        var characters = this.State.Document.Slice(chosen.Start, chosen.Length);
+        var characters = this.Parser.WrittenBetween(chosen.Start, chosen.Length);
 
         return new ContentCopy(characters);
     }
@@ -114,14 +114,14 @@ public sealed partial class ContentEngine
     /// </summary>
     public LayoutStyle PaperStyle { get; init; }
 
-    /// <summary>
-    /// What a copy of <paramref name="chosen"/> out of <paramref name="document"/> holds — of the whole document where nothing is
-    /// chosen, or what was chosen does not lie inside it.
-    /// </summary>
-    internal ContentCopy CopyOf(ContentDocument document, (int Start, int Length)? chosen) =>
-        CopyOf(chosen is { Length: > 0 } picked && picked.Start >= 0 && picked.Start + picked.Length <= document.Length
-            ? document.Slice(picked.Start, picked.Length)
-            : document.ToString());
+    /// <summary>A copy of what is written over <paramref name="chosen"/> — all of it, where nothing within what is written is chosen — asked of its parser.</summary>
+    internal ContentCopy CopyOfWritten((int Start, int Length)? chosen)
+    {
+        var written = this.Parser;
+        return CopyOf(chosen is { Length: > 0 } picked && picked.Start >= 0 && picked.Start + picked.Length <= written.LengthWritten
+            ? written.WrittenBetween(picked.Start, picked.Length)
+            : written.AllWritten());
+    }
 
     /// <summary>
     /// <paramref name="markdown"/> as a copy holds it: as written, and as it is shown — laid out on the page <see cref="PaperStyle"/>
@@ -136,7 +136,7 @@ public sealed partial class ContentEngine
     internal bool Cut()
     {
         if (_readOnly || Stretch() is not { } chosen) return false;
-        var copy = this.State.Selected is ColumnRanges ? Copy() : CopyOf(this.State.Document, chosen);
+        var copy = this.State.Selected is ColumnRanges ? Copy() : CopyOfWritten(chosen);
         if (this.Events?.OnCopy(copy) is not { } copied) return false;
 
         _ = TakeAwayOnceCopiedAsync(copied, this.State);
@@ -151,7 +151,10 @@ public sealed partial class ContentEngine
     private async Task TakeAwayOnceCopiedAsync(Task<bool> copied, EditState cutFrom)
     {
         if (await copied && ReferenceEquals(this.State, cutFrom))
-            Replace(Edited(EditKind.Erasing, string.Empty, new Landing(cutFrom, _laid, this.At) { Memories = this.MemoryOf }) ?? cutFrom.Write(string.Empty));
+            {
+                var landing = this.LandingOn(cutFrom);
+                Replace(Edited(EditKind.Erasing, string.Empty, landing) ?? ByDefault(EditKind.Erasing, string.Empty, landing));
+            }
     }
 
     /// <summary>Asks for what is on the clipboard to be written at the caret, and says whether anybody took it on.</summary>
@@ -166,9 +169,10 @@ public sealed partial class ContentEngine
         if (_readOnly) return;
 
         // Over a block of columns: on every line of it, a line of what was pasted on each line where it has as many.
-        if (this.State.Selected is ColumnRanges)
+        if (this.State.Selected is ColumnRanges block)
         {
-            Replace(this.State.Write((words.Length > 0 ? words : markdown).ReplaceLineEndings("\n")));
+            var (change, after) = ColumnSelection.Written(this.State, block, (words.Length > 0 ? words : markdown).ReplaceLineEndings("\n"));
+            Replace(change, next => next with { Selected = after, Caret = after.CaretOffset });
             return;
         }
 
@@ -178,7 +182,7 @@ public sealed partial class ContentEngine
             : null;
 
         if (words.Length > 0 && Pasted(words.ReplaceLineEndings("\n"), shown)) return;
-        if (markdown.Length > 0) Replace(this.State.Insert(markdown.ReplaceLineEndings("\n")));
+        if (markdown.Length > 0) Replace(this.State.Inserting(markdown.ReplaceLineEndings("\n")));
     }
 
     /// <summary>The stretch picked out, from where it starts and how long it is — null where nothing is.</summary>

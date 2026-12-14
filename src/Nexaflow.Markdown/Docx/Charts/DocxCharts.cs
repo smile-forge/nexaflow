@@ -117,9 +117,8 @@ internal sealed class DocxCharts(StageMemory? memory = null) : IAstStage
 
             // Every chart part as it was read where it is the part it was, and read again where the change reached it.
             // A chart written in is a chart read again, not one changed only where the change says: what draws it follows nothing.
-            var typed = SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, _, _, within) =>
-                DocxParts.NameOf(part) is { } name && Charted(document, part, name) is { } read ? within is null ? read.Part : null : part);
-            if (typed is null) return null;
+            if (SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, _, _, within) =>
+                DocxParts.NameOf(part) is { } name && Charted(document, part, name) is { } read ? within is null ? read.Part : null : part) is not { } typed) return null;
 
             var charts = ChartsIn(typed);
             if (charts.Count == 0) return ReferenceEquals(made, was) ? new StagedTree(tree, change.From(made)) : null;
@@ -140,7 +139,7 @@ internal sealed class DocxCharts(StageMemory? memory = null) : IAstStage
                         (block, made) => DocxKeeping.Keep(memory, typeof(DocxCharts), block, drawnFrom, made)));
             });
 
-            return parts is null ? null : new StagedTree(document.With(parts), change.From(made));
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
         });
     }
 

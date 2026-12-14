@@ -113,19 +113,19 @@ public class ContentDocumentTests
     [TestMethod]
     public void EveryEditToAStateIsOneChangeMadeToItsDocument()
     {
-        var plain = new EditState("alpha beta gamma", 5);
+        var plain = WrittenState.Of("alpha beta gamma", 5);
         var picked = plain.Select([new EditRange(0, 5), new EditRange(11, 5)]);
 
-        (string Edit, EditState Before, EditState After)[] edits =
+        (string Edit, WrittenState Before, WrittenState After)[] edits =
         [
-            ("typing", plain, plain.Write("!")),
-            ("typing over two stretches", picked, picked.Write("X")),
-            ("inserting with the caret walked back", plain, plain.Insert("{}", 1)),
-            ("wrapping two stretches", picked, picked.Wrap("[", "]")),
-            ("backspace", plain, plain.Backspace()),
-            ("backspace over two stretches", picked, picked.Backspace()),
-            ("forward delete", plain, plain.Delete()),
-            ("taking out a stretch", plain, plain.Remove(6, 4)),
+            ("typing", plain, plain.OnceWritten(w => w.Writing("!"))),
+            ("typing over two stretches", picked, picked.OnceWritten(w => w.Writing("X"))),
+            ("inserting with the caret walked back", plain, plain.OnceWritten(w => w.Inserting("{}", 1))),
+            ("wrapping two stretches", picked, picked.OnceWritten(w => w.Wrapping("[", "]"))),
+            ("backspace", plain, plain.OnceWritten(w => w.ErasingBack())),
+            ("backspace over two stretches", picked, picked.OnceWritten(w => w.ErasingBack())),
+            ("forward delete", plain, plain.OnceWritten(w => w.ErasingForward())),
+            ("taking out a stretch", plain, plain.OnceWritten(w => w.Removing(6, 4))),
         ];
 
         foreach (var (edit, before, after) in edits)
@@ -134,7 +134,7 @@ public class ContentDocumentTests
             Assert.AreEqual(before.Document.ToString(), after.Document.Apply(after.Document.Inverse!).ToString(), $"{edit} is taken back by its inverse");
         }
 
-        Assert.AreEqual("X beta ", picked.Write("X").Document.ToString(), "the first stretch written over, the second taken out");
-        Assert.AreEqual("[alpha] beta [gamma]", picked.Wrap("[", "]").Document.ToString());
+        Assert.AreEqual("X beta ", picked.OnceWritten(w => w.Writing("X")).Document.ToString(), "the first stretch written over, the second taken out");
+        Assert.AreEqual("[alpha] beta [gamma]", picked.OnceWritten(w => w.Wrapping("[", "]")).Document.ToString());
     }
 }

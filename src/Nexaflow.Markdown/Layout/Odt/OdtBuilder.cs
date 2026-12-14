@@ -55,6 +55,8 @@ public sealed partial class OdtBuilder(ContentReading reading, EditState state, 
 
         // What was kept and not laid holds its heights alone from here, not what measured them.
         foreach (var block in _touched) block.LetGo();
+        _shapes?.Aged();
+        _regions?.Aged();
 
         return laid;
     }
@@ -124,7 +126,30 @@ public sealed partial class OdtBuilder(ContentReading reading, EditState state, 
     /// <summary>The family a document sets text in where its styles name none — what an office suite sets it in.</summary>
     private const string DocumentFace = "Liberation Serif, Times New Roman, serif";
 
-    internal LayoutFace Face(OdtRunLook run) => Style.Face(run.Font is { Length: > 0 } font ? font + ", " + DocumentFace : DocumentFace, run.Weight, run.Italic);
+    internal LayoutFace Face(OdtRunLook run) => Style.Face(run.Font is { Length: > 0 } font ? Family(font) : DocumentFace, run.Weight, run.Italic);
+
+    /// <summary>The family a run naming <paramref name="font"/> is set in: that font, falling back on the document's — said once for each font a laying sets.</summary>
+    private string Family(string font) => _families.TryGetValue(font, out var family) ? family : _families[font] = font + ", " + DocumentFace;
+
+    private readonly Dictionary<string, string> _families = [];
+
+    /// <summary>The words this document's layings set, kept from one to the next — or null where nothing keeps the document's laying.</summary>
+    private KeptShapes? Shapes
+    {
+        get
+        {
+            if (_shapes is not null || Memory is not { } memory) return _shapes;
+            if (memory.Recalled<KeptShapes>(typeof(KeptShapes)) is not { } kept) memory.Keep(typeof(KeptShapes), kept = new KeptShapes());
+
+            return _shapes = kept;
+        }
+    }
+
+    private KeptShapes? _shapes;
+
+    /// <summary><paramref name="text"/> set as <see cref="ILayoutMedium.Shape"/> sets it — the words an earlier laying set the same way, where one did.</summary>
+    private IShapedText ShapedOnce(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null) =>
+        Shapes is { } kept ? kept.Shaped(Medium, text, face, size, ink, lines, dots) : Medium.Shape(text, face, size, ink, lines, dots);
 
     /// <summary>How big <paramref name="run"/>'s letters are laid, raised or lowered ones smaller.</summary>
     internal double Size(OdtRunLook run) => Math.Max(1, run.Size * (run.Raise != 0 ? run.Scale : run.Scale < 1 ? run.Scale : 1) * K);

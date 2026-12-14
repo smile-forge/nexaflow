@@ -61,8 +61,6 @@ public sealed class DocxWritingFormat : IWritingFormat
     /// <summary>No: what is typed is words among markup, never the source as a whole.</summary>
     public bool WritesAsTyped => false;
 
-    public IWritingTally Tally() => new DocxWritingTally();
-
     /// <summary>As written: the text is the package's parts as they are, every character kept.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
 

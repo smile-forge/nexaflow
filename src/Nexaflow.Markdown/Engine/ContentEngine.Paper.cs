@@ -36,7 +36,7 @@ public sealed partial class ContentEngine
         var language = Language(named);
         var (window, unit) = this.SettledPage(language, named, document, page, style, ct);
 
-        this.LaidFrom(language, named, window, EditState.For(document), style, room, readOnly: true, new KeptInContent(window, document), _ => [unit]);
+        this.LaidFrom(language, named, window, new EditState(document.Length), style, room, readOnly: true, new KeptInContent(window, document), _ => [unit]);
 
         return window.Staged[window.Units[unit].Unit.Tree].Laid?.Laid ?? throw new InvalidOperationException("A page asked for is laid.");
     }
@@ -146,7 +146,8 @@ public sealed partial class ContentEngine
             // Read to where the page ends in one go: a window shorter than the page would be read, found short and read again, larger, from the start.
             var (start, end) = paging.Stretch(syntax, page);
             var units = ContentUnits.OneStretch(named, ContentUnit.Read(parse, document, start, Math.Max(length, end - start), null), start, document.Length, syntax);
-            var window = new ContentWindow(language, document, units, parse) { Length = length, Targets = targets };
+            var reading = new HeldParser(document, language, named, new ContentReader(parse, length), units);
+            var window = new ContentWindow(language, reading) { Targets = targets };
             var unit = units.IndexAt(start);
 
             _read.AddFirst((page, window, unit));

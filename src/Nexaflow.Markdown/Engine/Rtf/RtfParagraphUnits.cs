@@ -36,7 +36,7 @@ public sealed class RtfParagraphUnits : IDocumentUnits
 
     private RtfParagraphUnits(string source, ContentPart root, List<Unit> units)
     {
-        _state = new EditState(source, 0);
+        _state = new EditState(0);
         _root = root;
         _units = units;
     }
@@ -95,10 +95,10 @@ public sealed class RtfParagraphUnits : IDocumentUnits
 
         if (last == first - 1)
         {
-            if (first < Count) return _units[first].Row ? null : RtfEdits.Written(_state.MoveCaretTo(_units[first].At), _root, words + "\n");
+            if (first < Count) return _units[first].Row ? null : RtfEdits.Written(_state.MoveCaretTo(_units[first].At), _root, () => _root, words + "\n");
 
             var end = _units[^1];
-            return end.Row ? null : RtfEdits.Written(_state.MoveCaretTo(end.Ends), _root, "\n" + words);
+            return end.Row ? null : RtfEdits.Written(_state.MoveCaretTo(end.Ends), _root, () => _root, "\n" + words);
         }
 
         if (Enumerable.Range(first, last - first + 1).Any(index => _units[index].Row)) return null;
@@ -116,7 +116,7 @@ public sealed class RtfParagraphUnits : IDocumentUnits
         }
 
         var until = _units[last].Ends;
-        return RtfEdits.Written(until > from ? _state.Select(from, until - from) : _state.MoveCaretTo(from), _root, words);
+        return RtfEdits.Written(until > from ? _state.Select(from, until - from) : _state.MoveCaretTo(from), _root, () => _root, words);
     }
 
     /// <inheritdoc/>
@@ -142,7 +142,7 @@ public sealed class RtfParagraphUnits : IDocumentUnits
                 var said = found.Result(replacement).Replace("\r\n", "\n", StringComparison.Ordinal);
 
                 var change = said.Length > 0
-                    ? RtfEdits.Written(_state.Select(start, end - start), _root, said)
+                    ? RtfEdits.Written(_state.Select(start, end - start), _root, () => _root, said)
                     : RtfEdits.Cleared(_root, [new EditRange(start, end - start)], out _) is { } taken ? new ContentChange(taken, start) : null;
 
                 // What crosses the end of a cell or a row is not written: what is left would not be a table.

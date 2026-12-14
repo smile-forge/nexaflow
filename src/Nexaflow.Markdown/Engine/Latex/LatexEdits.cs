@@ -34,7 +34,7 @@ internal sealed class LatexEdits : IOnEdit, IOnMove
     public ContentChange? Edit(ContentEdit edit) => edit.Kind switch
     {
         EditKind.Typing when edit.Text.Length == 1 => Typing(edit.State, edit.Text[0]),
-        EditKind.Settling => Settling(edit.State, edit.Text == "\n" ? " " : edit.Text),
+        EditKind.Settling => Settling(edit, edit.Text == "\n" ? " " : edit.Text),
         EditKind.Pasting => ContentChange.Typed(edit.State, LatexPaste.AsFormula(edit.Text)) with { Raw = null },
         _ => null,
     };
@@ -64,12 +64,16 @@ internal sealed class LatexEdits : IOnEdit, IOnMove
         return ContentChange.Typed(state, "\\", new RawZone(at, at + 1));
     }
 
-    /// <summary>A command being spelled ended, and the separator kept where it says where the command stopped.</summary>
-    private static ContentChange Settling(EditState state, string separator)
+    /// <summary>
+    /// A separator settling what is shown as written: a command being typed — a backslash and letters, read from the formula's tree — is ended
+    /// by it and set, and anything else is only shown as it means again.
+    /// </summary>
+    private static ContentChange Settling(ContentEdit edit, string separator)
     {
-        if (state.Raw is null) return ContentChange.Stay(state);
+        var (state, root) = (edit.State, edit.Root);
+        if (state.Raw is not { } zone) return ContentChange.Stay(state);
 
-        var raw = state.RawText;
+        var raw = zone.Start >= root.Start && zone.End <= root.End ? root.PrintedBetween(zone.Start, zone.End) : string.Empty;
         return raw.Length > 1 && raw[0] == '\\' && char.IsLetter(raw[^1])
             ? ContentChange.Typed(state, separator) with { Raw = null }
             : ContentChange.Showing(state, null);

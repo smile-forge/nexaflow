@@ -1,4 +1,6 @@
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Rtf;
@@ -23,7 +25,7 @@ namespace Nexaflow.Markdown.Rtf;
 /// past, and a group left open at the end is closed there.
 /// </para>
 /// </summary>
-public static class RtfParser
+public sealed class RtfParser : SourceParser
 {
     /// <summary>The word naming what a document is written in — what its root says it is (<see cref="BlockNode"/>).</summary>
     public const string Language = "rtf";
@@ -133,6 +135,40 @@ public static class RtfParser
 
             foreach (var child in piece.Children) Words(child, text);
         }
+    }
+
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public RtfParser(ContentDocument source, SourceReading reading) : base(source, reading)
+    {
+    }
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => RtfSpelling.Spell(change);
+
+    /// <summary>
+    /// The source read whole, as one unit: read again, after a change, from the nearest block before where it was written
+    /// (<see cref="ContentStretch.ReadBefore"/>, <see cref="ContentStretch.WrittenSince"/>), and read from nothing the first time.
+    /// </summary>
+    protected override Func<ContentStretch, ContentParse> WholeParse() =>
+        static stretch => stretch.ReadBefore is { } before && stretch.WrittenSince is { } written
+                          && RtfReading.Again(stretch.Window, null, before, written, int.MaxValue, ends: true) is { } again
+            ? again
+            : new RtfReading(stretch.Window, keeping: true).Read();
+
+    /// <summary>What the document is counted as for a footer — the words and paragraphs it draws — kept for the version counted.</summary>
+    private (long Version, SourceStats Stats)? _counted;
+
+    /// <summary>
+    /// The words and paragraphs the document draws: read from its drawn text once asked, and kept until it changes — so a footer asking once a run
+    /// of changes has settled pays for one reading, not one a key.
+    /// </summary>
+    public override SourceStats Stats(int caret)
+    {
+        if (_counted is { } counted && counted.Version == this.Source.Version) return counted.Stats;
+
+        var stats = WordsAndLines.OfDrawn(Text(this.Source.ToString()));
+        _counted = (this.Source.Version, stats);
+        return stats;
     }
 }
 

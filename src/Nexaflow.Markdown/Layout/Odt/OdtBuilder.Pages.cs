@@ -22,8 +22,8 @@ public sealed partial class OdtBuilder
         var basis = new FillingBasis(K, IsReadOnly, document.Sheet, document.Settings, Pictures, Changes, Style, Medium);
         var kept = Memory?.Recalled<KeptFilling>(typeof(Filling));
 
-        var filled = new Filling(this, document.Sheet, kept is not null && kept.Basis.Equals(basis) ? kept : null)
-            .Fill(new OdtBlocks(text), () => _endnotes, basis);
+        var filled = new Filling(this, document.Sheet, kept is { Spent: false } && kept.Basis.Equals(basis) ? kept : null)
+            .Fill(new OdtBlocks(text, kept?.Blocks), () => _endnotes, basis);
 
         Memory?.Keep(typeof(Filling), filled);
         _pagesFilled = filled;
@@ -128,7 +128,12 @@ public sealed partial class OdtBuilder
         private int _changedTo = int.MaxValue;
         private int _along;
         private int _by;
-        private Dictionary<(int Block, int Slice), int>? _keptStarts;
+        /// <summary>
+        /// The first of the kept filling's blocks after the edit that every block from it on is the very block it was — or -1 where the edit reached the
+        /// last — and how far the walk through the kept pages a page of this filling can take over from has gone (<see cref="KeptStart"/>).
+        /// </summary>
+        private int _untouched = -1;
+        private int _keptAt;
 
         /// <summary>The kept page this filling took the pages from, where it took them.</summary>
         private int? _joined;
@@ -140,8 +145,17 @@ public sealed partial class OdtBuilder
         public KeptFilling Fill(OdtBlocks blocks, Func<List<OdtSlice>> last, FillingBasis basis)
         {
             _blocks = blocks;
-            (_lastPage, _endnotesBefore, _width, _noteWidth) = (new int[blocks.Count], new int[blocks.Count], new double[blocks.Count], new double[blocks.Count]);
-            Array.Fill(_lastPage, -1);
+            // The same blocks in number as the kept filling's take over what it says of each, written over only where this filling lays them; any other
+            // count of blocks says it afresh.
+            if (kept is not null && kept.Blocks.Count == blocks.Count && kept.Handed() is { } facts)
+            {
+                (_lastPage, _endnotesBefore, _width, _noteWidth) = facts;
+            }
+            else
+            {
+                (_lastPage, _endnotesBefore, _width, _noteWidth) = (new int[blocks.Count], new int[blocks.Count], new double[blocks.Count], new double[blocks.Count]);
+                Array.Fill(_lastPage, -1);
+            }
 
             var waiting = new LinkedList<OdtSlice>();
             var (from, slice) = Resumed();
@@ -217,7 +231,7 @@ public sealed partial class OdtBuilder
             (_changedTo, _along) = (now.Count - tail - 1, now.Count - was.Count);
             _by = tail > 0 ? now[^1].Start - was[^1].Start : 0;
 
-            if (tail > 0) _keptStarts = Starts(was.Count - tail);
+            if (tail > 0) (_untouched, _keptAt) = (was.Count - tail, WholeFrom());
 
             // The page holding the end of the last block before the edit — what the edit can change no page before.
             var reach = -1;
@@ -235,14 +249,18 @@ public sealed partial class OdtBuilder
                 return (0, 0);
             }
 
+            _pages.EnsureCapacity(kept.Pages.Count);
             for (var at = 0; at < page; at++) _pages.Add(kept.Pages[at].ForReading(now, 0, 0));
             _page = _pages[^1];
 
             var (from, slice) = kept.Pages[page].StartNow!.Value;
-            Array.Copy(kept.LastPage, _lastPage, from);
-            Array.Copy(kept.EndnotesBefore, _endnotesBefore, from);
-            Array.Copy(kept.Width, _width, from);
-            Array.Copy(kept.NoteWidth, _noteWidth, from);
+            if (!ReferenceEquals(kept.LastPage, _lastPage))
+            {
+                Array.Copy(kept.LastPage, _lastPage, from);
+                Array.Copy(kept.EndnotesBefore, _endnotesBefore, from);
+                Array.Copy(kept.Width, _width, from);
+                Array.Copy(kept.NoteWidth, _noteWidth, from);
+            }
 
             // The endnotes the blocks before it gathered, put down for this reading.
             foreach (var (note, block) in kept.Endnotes.Take(kept.EndnotesBefore[from]))
@@ -257,18 +275,33 @@ public sealed partial class OdtBuilder
         }
 
         /// <summary>
-        /// The kept pages a page of this filling can take over from: each starting clean with a block the edit left as it was — at or after
-        /// <paramref name="untouched"/> in the kept filling's blocks — every page from it on holding only what can be put down again; each by its
-        /// start, its block counted in this filling's blocks.
+        /// The first of the kept pages from which every page holds only what can be put down again — the pages a page of this filling can take over from.
         /// </summary>
-        private Dictionary<(int Block, int Slice), int> Starts(int untouched)
+        private int WholeFrom()
         {
-            var starts = new Dictionary<(int Block, int Slice), int>();
+            var at = kept!.Pages.Count;
+            while (at > 0 && kept.Pages[at - 1].WholeKept) at--;
 
-            for (var at = kept!.Pages.Count - 1; at >= 0 && kept.Pages[at].WholeKept; at--)
-                if (kept.Pages[at].StartNow is { } start && start.Block >= untouched) starts[(start.Block + _along, start.Slice)] = at;
+            return at;
+        }
 
-            return starts;
+        /// <summary>
+        /// The kept page a page of this filling starting at <paramref name="start"/> can take over from: one starting clean with a block the edit left as it
+        /// was — at or after <see cref="_untouched"/> in the kept filling's blocks — every page from it on holding only what can be put down again; or null
+        /// where none starts so. The kept pages are walked once, in step with the pages this filling begins, whose starts only grow.
+        /// </summary>
+        private int? KeptStart((int Block, int Slice) start)
+        {
+            for (; _keptAt < kept!.Pages.Count; _keptAt++)
+            {
+                if (kept.Pages[_keptAt].StartNow is not { } was || was.Block < _untouched) continue;
+
+                var now = (Block: was.Block + _along, was.Slice);
+                if (now == start) return _keptAt;
+                if (now.Block > start.Block || (now.Block == start.Block && now.Slice > start.Slice)) return null;
+            }
+
+            return null;
         }
 
         /// <summary>Block <paramref name="at"/>, its breaks taken and laid at the width of where it lands, handed to the pages.</summary>
@@ -301,7 +334,7 @@ public sealed partial class OdtBuilder
         /// <summary>Block <paramref name="at"/> laid <paramref name="width"/> wide, its notes <paramref name="noteWidth"/>: its slices, and what it gathered said to be its.</summary>
         private List<OdtSlice> Laid(int at, double width, double noteWidth)
         {
-            (_endnotesBefore[at], _width[at], _noteWidth[at]) = (builder._endnotes.Count, width, noteWidth);
+            (_lastPage[at], _endnotesBefore[at], _width[at], _noteWidth[at]) = (-1, builder._endnotes.Count, width, noteWidth);
 
             var slices = builder.Block(_blocks[at], width);
             for (var note = _endnotesBefore[at]; note < builder._endnotes.Count; note++) builder._endnotes[note].PlacedFor = at;
@@ -503,7 +536,7 @@ public sealed partial class OdtBuilder
         {
             _page.Start = Clean(slice, waiting);
 
-            if (_page.Start is not { } start || start.Block <= _changedTo || _keptStarts is null || !_keptStarts.TryGetValue(start, out var index)) return false;
+            if (_page.Start is not { } start || start.Block <= _changedTo || _untouched < 0 || KeptStart(start) is not { } index) return false;
 
             var page = kept!.Pages[index];
             if (page.Number != _page.Number || page.Master != _page.Master || page.First != _page.First) return false;
@@ -689,13 +722,29 @@ public sealed partial class OdtBuilder
         /// every endnote is of a block kept from one laying to the next.
         /// </summary>
         public required bool Settled { get; init; }
+
+        /// <summary>Whether it handed what it says of its blocks to a filling that followed it (<see cref="Handed"/>): no filling goes on from it after.</summary>
+        public bool Spent => Volatile.Read(ref _spent) != 0;
+
+        private int _spent;
+
+        /// <summary>
+        /// What it says of each of its blocks — the page its last slice stands on, the endnotes gathered before it, the room it and its notes were laid
+        /// in — handed to the filling that follows it, to be written over where that filling lays its blocks; null where it handed them already. It is
+        /// spent once it has: what it said is no longer its own.
+        /// </summary>
+        public (int[] LastPage, int[] EndnotesBefore, double[] Width, double[] NoteWidth)? Handed() =>
+            Interlocked.Exchange(ref _spent, 1) == 0 ? (LastPage, EndnotesBefore, Width, NoteWidth) : null;
     }
 
     // ── Headers and footers ─────────────────────────────────────────────────
 
     private readonly Dictionary<(OdtMasterPage, bool Header, bool First, bool Left), double> _regionHeights = [];
 
-    /// <summary>How tall a page's header or footer stands, with the room between it and the body — laid once for each master page.</summary>
+    /// <summary>
+    /// How tall a page's header or footer stands, with the room between it and the body — laid once for each master page, and kept from one laying
+    /// to the next while what laying it turns on is what it was (<see cref="KeptRegions"/>).
+    /// </summary>
     private double RegionHeight(OdtPage page, bool header)
     {
         if (page.Master is not { } master) return 0;
@@ -707,13 +756,18 @@ public sealed partial class OdtBuilder
 
         // A master page's header is shown whether or not its page's layout says how it is set.
         var region = (header ? page.Look.Header : page.Look.Footer) ?? OdtRegionLook.Bare;
+        var width = RegionWidth(page, region);
+        var basis = LayingAt(width, _noteWidth);
+
+        if (Regions?.Height(part.Node, page.First, page.Left, basis) is { } kept) return _regionHeights[key] = kept;
 
         _fields = (page.Number, Math.Max(page.Number, 1));
-        var width = RegionWidth(page, region);
         var laid = Blocks(part, width).Sum(slice => slice.Before + slice.Height + slice.After);
         _fields = null;
 
         var height = region.Height is { } exact ? exact * K : Math.Max(region.MinHeight * K, laid + (region.Box.Down * K));
+        Regions?.KeepHeight(part.Node, page.First, page.Left, basis, height + (region.Spacing * K));
+
         return _regionHeights[key] = height + (region.Spacing * K);
     }
 
@@ -751,63 +805,38 @@ public sealed partial class OdtBuilder
     private Laid Emit(List<OdtPage> pages)
     {
         var asked = ReaderReach;
-        var into = new LayoutBuilder(Medium);
-        into.Open(OdtPieceKinds.Pages, Reading.Root, stops: LayoutStops.None);
-
         var placed = asked is null ? null : Placed(pages, asked);
         var stretches = new List<(int Start, int End)>();
-        var (wide, tall) = (0.0, 0.0);
 
+        // Where each page stands, whether the reader reaches it — only a page they reach is set — and how wide and tall the pages come to.
+        var (tops, laid) = (new double[pages.Count], new bool[pages.Count]);
+        var (wide, tall) = (0.0, 0.0);
         for (var index = 0; index < pages.Count; index++)
         {
             var page = pages[index];
             var paper = new LayoutRect(0, 0, page.Look.Width * K, page.Look.Height * K);
             var top = tall + PageMargin;
 
-            var laid = asked is null || (top < asked.Bottom && top + paper.Height > asked.Top) || placed!.ContainsKey(index);
+            (tops[index], laid[index]) = (top, asked is null || (top < asked.Bottom && top + paper.Height > asked.Top) || placed!.ContainsKey(index));
 
-            into.Open(OdtPieceKinds.Page, at: new LayoutPoint(PageMargin, top), stops: LayoutStops.None);
-            into.PageOn(paper);
-
-            Papered(into, page, paper);
-
-            if (laid)
-            {
-            // A page taken from an earlier filling holds slices that may have let go of their measuring since: its blocks recalled lay them again.
-            if (!page.FilledHere)
-                foreach (var block in page.BlocksOn()) Rearmed(block);
-
-                foreach (var drift in page.Floats.Where(drift => drift.Behind)) page.PutDown(drift, into);
-
-                Region(into, page, pages.Count, header: true);
-
-                // The body and its notes are laid knowing the page they stand on, for the page numbers written in them.
-                _fields = (page.Number, pages.Count);
-
-                into.Open(OdtPieceKinds.Body, stops: LayoutStops.None);
-                foreach (var (slice, x, y) in page.Placed) page.PutDown(slice, into, new LayoutPoint(x, y));
-                Separated(into, page);
-                into.Close();
-
-                Noted(into, page);
-                _fields = null;
-                Region(into, page, pages.Count, header: false);
-
-                foreach (var drift in page.Floats.Where(drift => !drift.Behind)) page.PutDown(drift, into);
-
-                if (asked is not null && Stretch(page, placed!.GetValueOrDefault(index)) is { } stretch) stretches.Add(stretch);
-            }
-            else
-            {
-                into.Covers(paper);
-            }
-
-            into.Close();
-
-            var beside = laid ? page.Floats.Where(drift => drift.Margin).Select(drift => drift.X + drift.Width).DefaultIfEmpty(paper.Width).Max() : paper.Width;
+            var beside = laid[index] ? page.Floats.Where(drift => drift.Margin).Select(drift => drift.X + drift.Width).DefaultIfEmpty(paper.Width).Max() : paper.Width;
             wide = Math.Max(wide, Math.Max(paper.Width, beside) + (2 * PageMargin));
             tall += paper.Height + (2 * PageMargin);
         }
+
+        var into = new LayoutBuilder(Medium, (pages.Count / PageRuns.RunLength) + 2);
+        into.Open(OdtPieceKinds.Pages, Reading.Root, stops: LayoutStops.None);
+
+        // A run of pages the reader reaches none of is the run put down before, mounted again (PageRuns).
+        if (Memory?.Recalled<PageRuns>(typeof(PageRuns)) is not { } runs)
+        {
+            runs = new PageRuns();
+            Memory?.Keep(typeof(PageRuns), runs);
+        }
+
+        // A page stands as the page it was filled as: one the reader reaches none of draws only its paper, which a later reading's view of it draws the same.
+        runs.PutDown(into, Medium, pages.Count, index => new PageRuns.Standing(pages[index].Filled, tops[index], laid[index], Pieces(pages[index], laid[index])), null,
+                     (build, index, top) => this.PageSet(build, pages, index, top, laid[index], placed, asked, stretches));
 
         into.Close();
 
@@ -816,6 +845,58 @@ public sealed partial class OdtBuilder
             Reached = asked is null ? null : new LayoutReached(asked.Top, asked.Bottom, Merged(stretches)),
         };
     }
+
+    /// <summary>
+    /// The page at <paramref name="index"/> of <paramref name="pages"/> set into <paramref name="into"/>, its top <paramref name="top"/> down: its paper, and
+    /// — where the reader reaches it (<paramref name="laid"/>) — everything on it, the stretch of the reading it shows said in <paramref name="stretches"/>.
+    /// </summary>
+    private void PageSet(LayoutBuilder into, List<OdtPage> pages, int index, double top, bool laid, Dictionary<int, List<int>>? placed, LayoutReach? asked,
+                         List<(int Start, int End)> stretches)
+    {
+        var page = pages[index];
+        var paper = new LayoutRect(0, 0, page.Look.Width * K, page.Look.Height * K);
+
+        into.Open(OdtPieceKinds.Page, at: new LayoutPoint(PageMargin, top), stops: LayoutStops.None);
+        into.PageOn(paper);
+
+        Papered(into, page, paper);
+
+        if (laid)
+        {
+            // A page taken from an earlier filling holds slices that may have let go of their measuring since: its blocks recalled lay them again.
+            if (!page.FilledHere)
+                foreach (var block in page.BlocksOn()) Rearmed(block);
+
+            foreach (var drift in page.Floats.Where(drift => drift.Behind)) page.PutDown(drift, into);
+
+            Region(into, page, pages.Count, header: true);
+
+            // The body and its notes are laid knowing the page they stand on, for the page numbers written in them.
+            _fields = (page.Number, pages.Count);
+
+            into.Open(OdtPieceKinds.Body, stops: LayoutStops.None);
+            foreach (var (slice, x, y) in page.Placed) page.PutDown(slice, into, new LayoutPoint(x, y));
+            Separated(into, page);
+            into.Close();
+
+            Noted(into, page);
+            _fields = null;
+            Region(into, page, pages.Count, header: false);
+
+            foreach (var drift in page.Floats.Where(drift => !drift.Behind)) page.PutDown(drift, into);
+
+            if (asked is not null && Stretch(page, placed!.GetValueOrDefault(index)) is { } stretch) stretches.Add(stretch);
+        }
+        else
+        {
+            into.Covers(paper);
+        }
+
+        into.Close();
+    }
+
+    /// <summary>About how many pieces setting <paramref name="page"/> puts down: its paper, and — set — what stands on it.</summary>
+    private static int Pieces(OdtPage page, bool laid) => laid ? 16 + (2 * page.Placed.Count) + page.Floats.Count : 3;
 
     /// <summary>
     /// Which page each place the host names stands on, with the places it holds: the page drawn from the stretch of source the place is in —
@@ -899,13 +980,18 @@ public sealed partial class OdtBuilder
         return merged;
     }
 
+    /// <summary>Each size of paper a laying sets pages on, washed and edged — made once, since a document's pages are mostly the one size.</summary>
+    private readonly Dictionary<LayoutRect, (WashMark Wash, GeometryMark Edge)> _papers = [];
+
     /// <summary>The page's paper: its colour or white, a faint edge round it, and what its layout washes and rules inside its margins.</summary>
     private void Papered(LayoutBuilder into, OdtPage page, LayoutRect paper)
     {
         var box = page.Look.Box;
 
-        into.Draw(new WashMark(paper, Ink(Paper)));
-        into.Draw(new GeometryMark(Medium.Rectangle(paper), null, Medium.Stroke(Ink(0x40000000), 1)));
+        if (!_papers.TryGetValue(paper, out var sheet)) _papers[paper] = sheet = (new WashMark(paper, Ink(Paper)), new GeometryMark(Medium.Rectangle(paper), null, Medium.Stroke(Ink(0x40000000), 1)));
+
+        into.Draw(sheet.Wash);
+        into.Draw(sheet.Edge);
 
         var inner = new LayoutRect(box.MarginLeft * K, box.MarginTop * K, (page.Look.Width - box.MarginLeft - box.MarginRight) * K,
                                    (page.Look.Height - box.MarginTop - box.MarginBottom) * K);
@@ -962,7 +1048,7 @@ public sealed partial class OdtBuilder
 
         _fields = (page.Number, count);
         var width = RegionWidth(page, region);
-        var slices = Blocks(part, width);
+        var slices = RegionSlices(part, width, page.Number, count);
         _fields = null;
 
         var height = RegionHeight(page, header) - (region.Spacing * K);
@@ -988,6 +1074,111 @@ public sealed partial class OdtBuilder
         }
 
         into.Close();
+    }
+
+    /// <summary>
+    /// The slices the header or footer <paramref name="part"/> is laid as <paramref name="width"/> wide on page <paramref name="number"/> of
+    /// <paramref name="count"/>: the same slices the last laying that laid it so laid, standing where it now stands — the styles a keystroke in the
+    /// body never reaches — and laid afresh, and kept for the next, otherwise. A region whose laying said something was wrong, or gathered an endnote,
+    /// is laid every time.
+    /// </summary>
+    private List<OdtSlice> RegionSlices(ContentPart part, double width, int number, int count)
+    {
+        var basis = LayingAt(width, _noteWidth);
+        if (Regions?.Recalled(part, number, count, basis) is { } kept) return kept;
+
+        var (trouble, endnotes) = (_trouble.Count, _endnotes.Count);
+        var slices = Blocks(part, width);
+
+        if (Regions is { } regions && _trouble.Count == trouble && _endnotes.Count == endnotes)
+        {
+            foreach (var slice in slices) slice.Kept(part);
+            regions.Keep(part, number, count, basis, slices);
+        }
+
+        return slices;
+    }
+
+    /// <summary>The headers and footers this document's layings laid, kept from one to the next — or null where nothing keeps the document's laying.</summary>
+    private KeptRegions? Regions
+    {
+        get
+        {
+            if (_regions is not null || Memory is not { } memory) return _regions;
+            if (memory.Recalled<KeptRegions>(typeof(KeptRegions)) is not { } kept) memory.Keep(typeof(KeptRegions), kept = new KeptRegions());
+
+            return _regions = kept;
+        }
+    }
+
+    private KeptRegions? _regions;
+
+    /// <summary>
+    /// The headers and footers a document's layings laid, kept from one laying to the next by what each is laid from — the region of a master page,
+    /// the number and count of the page it stands on, which its fields say, and what laying it turns on — so a keystroke in the body lays no page's
+    /// header or footer again; and how tall each region stands.
+    ///
+    /// <para>
+    /// <strong>Kept while used.</strong> What a laying puts down is kept for the next; what the laying after that puts down none of is let go
+    /// (<see cref="Aged"/>) — so it holds the regions of the pages the last two layings showed, not one for every page of a long document.
+    /// </para>
+    /// </summary>
+    private sealed class KeptRegions
+    {
+        private Dictionary<(ContentNode Region, int Number, int Count), (Laying Basis, ContentPart Part, List<OdtSlice> Slices)> _now = [];
+        private Dictionary<(ContentNode Region, int Number, int Count), (Laying Basis, ContentPart Part, List<OdtSlice> Slices)> _before = [];
+        private readonly Dictionary<(ContentNode Region, bool First, bool Left), (Laying Basis, double Height)> _heights = [];
+        private readonly Lock _gate = new();
+
+        /// <summary>
+        /// The slices <paramref name="part"/> was laid as on page <paramref name="number"/> of <paramref name="count"/> with <paramref name="basis"/>,
+        /// copied to stand where <paramref name="part"/> now stands — or null where none were kept.
+        /// </summary>
+        public List<OdtSlice>? Recalled(ContentPart part, int number, int count, Laying basis)
+        {
+            var key = (part.Node, number, count);
+
+            lock (_gate)
+            {
+                if (!_now.TryGetValue(key, out var kept))
+                {
+                    if (!_before.Remove(key, out kept)) return null;
+                    _now[key] = kept;
+                }
+
+                if (!kept.Basis.Equals(basis)) return null;
+
+                var move = ReferenceEquals(kept.Part, part) ? null : new OdtMove(kept.Part, part);
+                return kept.Slices.ConvertAll(slice => slice.MovedTo(move));
+            }
+        }
+
+        /// <summary>Keeps <paramref name="slices"/> as what <paramref name="part"/> was laid as on page <paramref name="number"/> of <paramref name="count"/> with <paramref name="basis"/>.</summary>
+        public void Keep(ContentPart part, int number, int count, Laying basis, List<OdtSlice> slices)
+        {
+            lock (_gate) _now[(part.Node, number, count)] = (basis, part, slices);
+        }
+
+        /// <summary>How tall <paramref name="region"/> stood on a first or left page like it with <paramref name="basis"/>, or null where that is not known.</summary>
+        public double? Height(ContentNode region, bool first, bool left, Laying basis)
+        {
+            lock (_gate) return _heights.TryGetValue((region, first, left), out var kept) && kept.Basis.Equals(basis) ? kept.Height : null;
+        }
+
+        public void KeepHeight(ContentNode region, bool first, bool left, Laying basis, double height)
+        {
+            lock (_gate) _heights[(region, first, left)] = (basis, height);
+        }
+
+        /// <summary>Says a laying is done: what it put down kept for the next, and what neither it nor the one before put down let go.</summary>
+        public void Aged()
+        {
+            lock (_gate)
+            {
+                (_before, _now) = (_now, _before);
+                _now.Clear();
+            }
+        }
     }
 
     /// <summary>The line drawn down each gap between a page's columns, where its layout draws one.</summary>

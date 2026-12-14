@@ -1,6 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Mermaid;
 
 namespace Nexaflow.Markdown.Treemap;
@@ -23,9 +24,10 @@ namespace Nexaflow.Markdown.Treemap;
 /// nearest line before it indented less — is the whole block's to say, and its stages say it (<see cref="Stages.ResolveItems"/>).
 /// </para>
 /// </summary>
-public sealed class TreemapParser : ITranspile
+public sealed class TreemapParser : SourceParser
 {
-    private TreemapParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public TreemapParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -286,7 +288,10 @@ public sealed class TreemapParser : ITranspile
     // ── Writing back ────────────────────────────────────────────────────────
 
     /// <inheritdoc cref="ITranspile.Rewrite"/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>
     /// A change as a treemap spells it: into a label, without the quote it is in, which nothing in it can stand for; into a value, only

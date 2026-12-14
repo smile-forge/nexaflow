@@ -11,55 +11,81 @@ namespace Nexaflow.Markdown.Layout.Odt;
 /// where that block came among the blocks of the reading the page was filled from (<see cref="FilledFrom"/>). A later reading whose filling
 /// takes the page as it was holds it as a view of its own (<see cref="ForReading"/>): the same contents, its blocks, and how far along them and
 /// along the source the blocks the page stands for now stand — so everything on it is put down for where it now stands, and nothing is copied.
+/// A view holds only that: what the page is and holds stays with the page as it was filled (<see cref="Filled"/>), so a reading taking a long
+/// document's pages as they were makes a few words for each.
 /// </para>
 /// </summary>
 internal sealed class OdtPage
 {
+    /// <summary>What the page is and holds, made once as it is filled and shared by every reading's view of it.</summary>
+    private readonly Facts _facts;
+
     public OdtPage(OdtMasterPage? master, OdtPageLook look, int number, bool first, IReadOnlyList<ContentPart> filledFrom)
     {
-        Master = master;
-        Look = look;
-        Number = number;
-        First = first;
-        FilledFrom = Blocks = filledFrom;
+        _facts = new Facts(this, master, look, number, first, filledFrom);
+        Blocks = filledFrom;
     }
 
     /// <summary><paramref name="filled"/> as a later reading holds it: its blocks <paramref name="along"/> further on in <paramref name="blocks"/>, its source <paramref name="by"/>.</summary>
     private OdtPage(OdtPage filled, IReadOnlyList<ContentPart> blocks, int along, int by)
     {
-        (Master, Look, Number, First) = (filled.Master, filled.Look, filled.Number, filled.First);
-        (Placed, Notes, Floats) = (filled.Placed, filled.Notes, filled.Floats);
-        (BodyTop, BodyBottom, Start, WholeKept) = (filled.BodyTop, filled.BodyBottom, filled.Start, filled.WholeKept);
-        (FilledFrom, Blocks, Along, By) = (filled.FilledFrom, blocks, filled.Along + along, filled.By + by);
+        _facts = filled._facts;
+        (Blocks, Along, By) = (blocks, filled.Along + along, filled.By + by);
     }
 
-    public OdtMasterPage? Master { get; }
+    /// <summary>What a page is and holds, as it was filled.</summary>
+    private sealed class Facts(OdtPage page, OdtMasterPage? master, OdtPageLook look, int number, bool first, IReadOnlyList<ContentPart> filledFrom)
+    {
+        public readonly OdtPage Page = page;
+        public readonly OdtMasterPage? Master = master;
+        public readonly OdtPageLook Look = look;
+        public readonly int Number = number;
+        public readonly bool First = first;
+        public readonly IReadOnlyList<ContentPart> FilledFrom = filledFrom;
+        public readonly List<(OdtSlice Slice, double X, double Y)> Placed = [];
+        public readonly List<OdtSlice> Notes = [];
+        public readonly List<OdtFloat> Floats = [];
+        public double BodyTop;
+        public double BodyBottom;
+        public (int Block, int Slice)? Start;
+        public bool WholeKept = true;
+    }
 
-    public OdtPageLook Look { get; }
+    public OdtMasterPage? Master => _facts.Master;
 
-    public int Number { get; }
+    public OdtPageLook Look => _facts.Look;
+
+    public int Number => _facts.Number;
 
     /// <summary>Whether it is the first page of its master page — which shows the master's first-page header and footer, where it has them.</summary>
-    public bool First { get; }
+    public bool First => _facts.First;
 
     /// <summary>Whether it is a left-hand page: an even one.</summary>
     public bool Left => Number % 2 == 0;
 
-    public List<(OdtSlice Slice, double X, double Y)> Placed { get; } = [];
+    public List<(OdtSlice Slice, double X, double Y)> Placed => _facts.Placed;
 
-    public List<OdtSlice> Notes { get; } = [];
+    public List<OdtSlice> Notes => _facts.Notes;
 
-    public List<OdtFloat> Floats { get; } = [];
+    public List<OdtFloat> Floats => _facts.Floats;
 
     /// <summary>Where its body starts and ends, down the page, and how tall its header and footer stand.</summary>
-    public double BodyTop { get; set; }
+    public double BodyTop
+    {
+        get => _facts.BodyTop;
+        set => _facts.BodyTop = value;
+    }
 
-    public double BodyBottom { get; set; }
+    public double BodyBottom
+    {
+        get => _facts.BodyBottom;
+        set => _facts.BodyBottom = value;
+    }
 
     public double NotesHeight => Notes.Sum(note => note.Height);
 
     /// <summary>The text's blocks as the reading it was filled from had them: what everything on it names its block by (<see cref="OdtSlice.PlacedFor"/>).</summary>
-    public IReadOnlyList<ContentPart> FilledFrom { get; }
+    public IReadOnlyList<ContentPart> FilledFrom => _facts.FilledFrom;
 
     /// <summary>The text's blocks as the reading laying it has them — <see cref="FilledFrom"/> for a page this laying filled.</summary>
     public IReadOnlyList<ContentPart> Blocks { get; }
@@ -71,16 +97,30 @@ internal sealed class OdtPage
     public int By { get; }
 
     /// <summary>
+    /// The page as it was filled — itself, for a page this laying filled — which every later reading's view of it shares: the very page, set on the
+    /// very paper, holding the very slices, wherever what they stand for has moved.
+    /// </summary>
+    public OdtPage Filled => _facts.Page;
+
+    /// <summary>
     /// What it starts with, where that is a slice of one block with the rest of that block after it and nothing carried onto it from the page
     /// before — the block by where it comes in <see cref="FilledFrom"/>, and which of its slices — or null where it starts any other way.
     /// </summary>
-    public (int Block, int Slice)? Start { get; set; }
+    public (int Block, int Slice)? Start
+    {
+        get => _facts.Start;
+        set => _facts.Start = value;
+    }
 
     /// <summary><see cref="Start"/>, its block by where it comes in <see cref="Blocks"/>.</summary>
     public (int Block, int Slice)? StartNow => Start is { } start ? (start.Block + Along, start.Slice) : null;
 
     /// <summary>Whether everything on it is of a block kept from one laying to the next, so a later reading may take it as it was.</summary>
-    public bool WholeKept { get; set; } = true;
+    public bool WholeKept
+    {
+        get => _facts.WholeKept;
+        set => _facts.WholeKept = value;
+    }
 
     /// <summary>It, as a reading whose blocks are <paramref name="blocks"/> holds it: its blocks <paramref name="along"/> further on in them, its source <paramref name="by"/>.</summary>
     public OdtPage ForReading(IReadOnlyList<ContentPart> blocks, int along, int by) => new(this, blocks, along, by);
@@ -103,8 +143,23 @@ internal sealed class OdtPage
     public void PutDown(OdtSlice slice, LayoutBuilder into, LayoutPoint at)
     {
         if (Native) slice.PutDown(into, at);
-        else slice.PutDown(into, at, FilledFrom[slice.PlacedFor], Blocks[slice.PlacedFor + Along]);
+        else slice.PutDown(into, at, FilledFrom[slice.PlacedFor], Blocks[slice.PlacedFor + Along], _found ??= Found);
     }
+
+    /// <summary>
+    /// Where each part laid from <paramref name="from"/> stands in <paramref name="now"/>, the same block as this reading has it — found once for every
+    /// slice put down from the block, so the lines of a paragraph find their parts again the one way.
+    /// </summary>
+    private MovedParts Found(ContentPart from, ContentPart now)
+    {
+        _moved ??= new Dictionary<ContentPart, MovedParts>(ReferenceEqualityComparer.Instance);
+        if (!_moved.TryGetValue(from, out var moved)) _moved[from] = moved = new MovedParts(from, now);
+
+        return moved;
+    }
+
+    private Dictionary<ContentPart, MovedParts>? _moved;
+    private Func<ContentPart, ContentPart, MovedParts>? _found;
 
     /// <summary>Puts <paramref name="drift"/>, which is on it, down in <paramref name="into"/>, for where what it stands for now stands.</summary>
     public void PutDown(OdtFloat drift, LayoutBuilder into)

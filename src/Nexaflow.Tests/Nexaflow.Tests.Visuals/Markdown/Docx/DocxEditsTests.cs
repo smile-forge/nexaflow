@@ -40,19 +40,19 @@ public class DocxEditsTests
         Made(text, caret, kind, typed, to).Document.ToString();
 
     /// <summary>The document and caret <paramref name="kind"/> at <paramref name="caret"/> leaves — over the stretch to <paramref name="to"/>, where one is picked out.</summary>
-    private static EditState Made(string text, int caret, EditKind kind, string typed = "", int? to = null)
+    private static WrittenState Made(string text, int caret, EditKind kind, string typed = "", int? to = null)
     {
-        var state = new EditState(text, caret);
+        var state = WrittenState.Of(text, caret);
         if (to is { } end) state = state.Select(Math.Min(caret, end), Math.Abs(end - caret));
 
         var root = Root(text);
-        var change = DocxEdits.Instance.Edit(new ContentEdit(kind, typed, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, root, root));
+        var change = DocxEdits.Instance.Edit(new ContentEdit(kind, typed, new Landing(state.State, Laid.Nothing(AvaloniaHandles.Medium), null), default, root, root));
         Assert.IsNotNull(change, $"a Word document answers {kind}");
 
-        var spelled = change.Writes.Any(write => write.Meant) ? DocxSpelling.Rewrite(change) : change;
+        var spelled = change.Writes.Any(write => write.Meant) ? DocxSpelling.Spell(change) : change;
         Assert.IsNotNull(spelled);
 
-        var made = state.Made(spelled);
+        var made = state.OnceWritten(spelled);
         var edited = made.Document.ToString();
         Assert.AreEqual(edited, DocxParser.Parse(edited).Print(), "what an edit writes reads back as itself");
         Assert.IsFalse(DocxParser.Parse(edited).SelfAndDescendants().Any(node => node.Trouble is not null), $"what an edit writes is markup that reads:\n{edited}");
@@ -221,6 +221,21 @@ public class DocxEditsTests
             MarkdownEditorHarness.PlaceCaret(shown, At(text, "Hello</w:t>", 5));
             shown.Engine.Input(new ContentKey(EditingKey.Left, HeldKeys.Shift | HeldKeys.Control));
             Assert.AreEqual("Hello", MarkdownEditorHarness.Picked(shown).Text, "Shift+Ctrl+Left picks out the word before it");
+        }, language: "docx");
+    });
+
+    [TestMethod]
+    public void TheWordsDrawn_AreWhatASearchReads_NotTheXml() => UiThread.Run(() =>
+    {
+        var text = Package("<w:p><w:r><w:t>Say </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>Hello</w:t><w:tab/></w:r></w:p><w:p><w:r><w:t>again</w:t></w:r></w:p>");
+        MarkdownEditorHarness.Engine(text, shown =>
+        {
+            var words = shown.Engine.DrawnWords;
+            Assert.AreEqual("Say Hello\t\nagain", words.Text, "each paragraph a line of what it draws, a tab as a tab");
+
+            var found = words.Every(drawn => drawn.IndexOf("Hello", StringComparison.Ordinal) is var at and >= 0 ? [(at, 5)] : []);
+            Assert.AreEqual("Hello", text.Substring(found.Single().Start, found.Single().Length), "found where it was written");
+            Assert.AreEqual(0, words.Every(drawn => drawn.IndexOf("w:t", StringComparison.Ordinal) is var at and >= 0 ? [(at, 3)] : []).Count, "markup is never found");
         }, language: "docx");
     });
 
@@ -566,7 +581,7 @@ public class DocxEditsTests
 
         var change = units.Written(1, 1, "Deux");
         Assert.IsNotNull(change);
-        var edited = new EditState(text, 0).Made(change).Document.ToString();
+        var edited = WrittenState.Of(text, 0).OnceWritten(change).Document.ToString();
 
         Assert.AreEqual("One\nDeux", Words(edited));
         StringAssert.Contains(edited, "<w:i/></w:rPr><w:t>Deux</w:t>", "set as the words it replaces");

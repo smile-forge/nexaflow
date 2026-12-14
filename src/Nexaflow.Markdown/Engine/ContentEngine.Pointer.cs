@@ -30,7 +30,7 @@ public sealed partial class ContentEngine
     private bool _dragging;
 
     /// <summary>Where a block of columns being dragged out was begun — its line and column — or null where none is.</summary>
-    private (int Line, int Column)? _column;
+    private (int Row, int Column)? _column;
 
     private bool _moving;
     private int _dropAt;
@@ -188,7 +188,7 @@ public sealed partial class ContentEngine
         {
             _dragging = true;
             _column = this.PlaceAt(at);
-            Apply(ColumnSelection.Between(this.State, _column.Value, _column.Value, _style.TabWidth), notify: false);
+            Apply(this.ColumnsBetween(_column.Value, _column.Value), notify: false);
             return true;
         }
 
@@ -277,7 +277,7 @@ public sealed partial class ContentEngine
 
         if (On(_anchorNode, at)) { SelectNodes(ContentSelection.Of(_anchorNode)); Picked(at); return; }
 
-        TakeCaret(_laid.Root.OffsetAt(at), _laid.StopNear(at));
+        TakeCaret(_laid.Root.OffsetAt(at), _laid.CaretPlaceNear(at));
     }
 
         /// <summary>
@@ -375,7 +375,7 @@ public sealed partial class ContentEngine
             Apply(this.State.MoveCaretTo(part.Start) with { Raw = new RawZone(part.Start, part.End()) }, notify: false);
         }
 
-        TakeCaret(_laid.Root.OffsetAt(_pressedAt), -1);
+        TakeCaret(_laid.Root.OffsetAt(_pressedAt));
         return true;
     }
 
@@ -406,7 +406,7 @@ public sealed partial class ContentEngine
 
         if (_column is { } begun)
         {
-            Apply(ColumnSelection.Between(this.State, begun, this.PlaceAt(at), _style.TabWidth), notify: false);
+            Apply(this.ColumnsBetween(begun, this.PlaceAt(at)), notify: false);
             return;
         }
 
@@ -433,16 +433,70 @@ public sealed partial class ContentEngine
         ChooseTo(at);
     }
 
-    /// <summary>
-    /// The line and column <paramref name="at"/> stands at, for a block of columns: the line under it, and how many characters of the face lines
-    /// are set in fit before it — past a line's end as well, so a block reaches columns a short line does not.
-    /// </summary>
-    private (int Line, int Column) PlaceAt(LayoutPoint at)
+    /// <summary>Where <paramref name="at"/> stands as a block of columns counts it: the laid line it is on, and the column, a space wide, it is nearest.</summary>
+    private (int Row, int Column) PlaceAt(LayoutPoint at)
     {
-        var characters = LinedSetting.Typed(_style);
-        var advance = Math.Max(_medium.Measuring(characters.Face, characters.Size).Of(" ").Advance, 1);
+        var lines = this.LaidLinesBetween(double.NegativeInfinity, double.PositiveInfinity);
+        var row = lines.FindLastIndex(line => line.Top <= at.Y);
 
-        return (this.State.Document.LineOf(_laid.OffsetAt(at)), Math.Max(0, (int)Math.Round(at.X / advance)));
+        return (Math.Max(row, 0), Math.Max(0, (int)Math.Round(at.X / this.BlockColumnWidth)));
+    }
+
+    /// <summary>Where <paramref name="offset"/> stands as a block of columns counts it: the laid line holding it, and its column on the page.</summary>
+    private (int Row, int Column) BlockPlaceOf(int offset)
+    {
+        var lines = this.LaidLinesBetween(double.NegativeInfinity, double.PositiveInfinity);
+        var row = lines.FindLastIndex(line => line.Start <= offset);
+
+        return (Math.Max(row, 0), Math.Max(0, (int)Math.Round(_laid.Root.CaretRect(offset).X / this.BlockColumnWidth)));
+    }
+
+    /// <summary>How wide a column of a block is: a space, as what is laid line by line sets it.</summary>
+    private double BlockColumnWidth
+    {
+        get
+        {
+            var characters = LinedSetting.Typed(_style);
+            return Math.Max(_medium.Measuring(characters.Face, characters.Size).Of(" ").Advance, 1);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="State"/> with the block from <paramref name="anchor"/> to <paramref name="caret"/> picked out, read off what was laid: on each
+    /// laid line between them, from the column it starts at to the column it ends at — as far as a shorter line reaches, with how many spaces would
+    /// fill it out to the block — and the caret where it was stretched to.
+    /// </summary>
+    private EditState ColumnsBetween((int Row, int Column) anchor, (int Row, int Column) caret)
+    {
+        var lines = this.LaidLinesBetween(double.NegativeInfinity, double.PositiveInfinity);
+        if (lines.Count == 0) return this.State;
+
+        anchor = (Math.Clamp(anchor.Row, 0, lines.Count - 1), Math.Max(anchor.Column, 0));
+        caret = (Math.Clamp(caret.Row, 0, lines.Count - 1), Math.Max(caret.Column, 0));
+
+        var (first, last) = (Math.Min(anchor.Row, caret.Row), Math.Max(anchor.Row, caret.Row));
+        var (low, high) = (Math.Min(anchor.Column, caret.Column), Math.Max(anchor.Column, caret.Column));
+        var wide = this.BlockColumnWidth;
+        var (ranges, rows, pads) = (new List<EditRange>(), new List<(int, int)>(), new List<int>());
+
+        for (var row = first; row <= last; row++)
+        {
+            var line = lines[row];
+            var middle = line.Top + line.Height / 2;
+            // As far right as anything is laid, the line's end: further than that is past the whole of what was laid, which answers its end.
+            var end = _laid.OffsetAt(new LayoutPoint(_laid.Width, middle));
+            var reached = (int)Math.Round(_laid.Root.CaretRect(end).X / wide);
+
+            var from = reached <= low ? end : _laid.OffsetAt(new LayoutPoint(Math.Min(low * wide, _laid.Width), middle));
+            var to = reached <= high ? end : _laid.OffsetAt(new LayoutPoint(Math.Min(high * wide, _laid.Width), middle));
+
+            ranges.Add(new EditRange(from, Math.Max(0, to - from)));
+            rows.Add((line.Start, end));
+            pads.Add(Math.Max(0, low - reached));
+        }
+
+        var block = new ColumnRanges(ranges, rows, pads, anchor, caret, _style.TabWidth);
+        return this.State with { Selected = block, Caret = block.CaretOffset, Raw = null };
     }
 
     /// <summary>Chooses from the anchor to <paramref name="at"/>: what a drag there chooses, and what Shift and a press there choose.</summary>
@@ -548,8 +602,12 @@ public sealed partial class ContentEngine
         if (_readOnly) return;
 
         // Exactly what was on screen a moment ago — settling is letting go of it, not recomputing something the reader has to
-        // check. It is the version the move's change made, so what is kept to take back is that change.
-        Apply(new EditState(moved.State.Document, moved.Caret), notify: true);
+        // check. It is the version the move's change made, written by the parser the move was written through, which holds the
+        // source from now on — so what is kept to take back is that change. A host that owns what is written may refuse it.
+        if (this.Events?.OnBeforeChange(this.State, moved.Change) == false) return;
+
+        _source = moved.Parser;
+        Apply(new EditState(moved.Caret), notify: true);
     }
 
     /// <summary>
@@ -570,7 +628,7 @@ public sealed partial class ContentEngine
 
 // Where the language names what it goes into, that is marked out on the content as it stands, and nothing is laid out again.
 _marked = carried is null ? null : Target(_dropAt);
-_preview = carried is { } laid && _marked is null ? LaidOut(new EditState(laid.State.Document, laid.Caret)) : null;
+_preview = carried is { } laid && _marked is null ? LaidOut(new EditState(laid.Caret), reading: laid.Parser) : null;
 
         return true;
     }

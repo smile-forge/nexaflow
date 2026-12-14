@@ -36,13 +36,13 @@ public static class OffScreen
     /// picture, a sheet of paper or a page written out — told what the host says about what it holds by <paramref name="inputs"/>.
     /// </summary>
     public static Laid Lay(ILayoutMedium medium, LayoutStyle style, string? language, string source, double room, ContentInputs? inputs = null) =>
-        Engine(medium, style, inputs).Lay(language, EditState.For(source), style, room, readOnly: true);
+        Engine(medium, style, inputs).Lay(language, ContentDocument.Of(source), style, room, readOnly: true);
 
     /// <summary>A document laid as <see cref="Lay"/> lays it, with what each of its headings is named, as a link to it names it.</summary>
     internal static (Laid Laid, Func<ContentPart, string?> NameOf) LayNamed(ILayoutMedium medium, LayoutStyle style, string source, double room)
     {
         var engine = Engine(medium, style, inputs: null);
-        return (engine.Lay(null, EditState.For(source), style, room, readOnly: true), engine.NameOf);
+        return (engine.Lay(null, ContentDocument.Of(source), style, room, readOnly: true), engine.NameOf);
     }
 
     /// <summary>

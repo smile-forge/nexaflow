@@ -10,7 +10,7 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Markdown.Mermaid.C4;
 
 /// <summary>
-/// What a C4 diagram lets be written into an element's name (<see cref="C4Parser.Rewrite"/>): a name stands inside the
+/// What a C4 diagram lets be written into an element's name (<see cref="C4Parser.Spell"/>): a name stands inside the
 /// brackets of a macro, and every relationship after it reaches the element by that name.
 ///
 /// <para>
@@ -49,8 +49,8 @@ public class C4TranspileTests
         var part = Named();
         var quote = new ContentChange([ContentWrite.Words(part, part.End, 0, "\"")], part.End + 1);
 
-        Assert.IsNull(C4Parser.Rewrite(quote), "C4 takes only the letters an identifier is written with");
-        Assert.IsNotNull(SequenceParser.Rewrite(quote), "a sequence ends a name on its own few stops, and a quote is not one");
+        Assert.IsNull(C4Parser.Spell(quote), "C4 takes only the letters an identifier is written with");
+        Assert.IsNotNull(SequenceParser.Spell(quote), "a sequence ends a name on its own few stops, and a quote is not one");
     }
 
     private static ContentPart Named() =>
@@ -60,7 +60,7 @@ public class C4TranspileTests
     private static ContentChange? Rewritten(string text)
     {
         var part = Named();
-        return C4Parser.Rewrite(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
+        return C4Parser.Spell(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
     }
 
     private static string Written(string text)

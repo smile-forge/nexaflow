@@ -23,40 +23,49 @@ internal sealed class LineIndenting : IOnEdit
 
     public ContentChange? Edit(ContentEdit edit) => edit.Kind switch
     {
-        EditKind.Settling when edit.Text == "\n" => Broken(edit.State),
-        EditKind.Tabbing => Lines(edit.State) is { Count: > 1 } lines ? Indented(edit.State, lines) : ContentChange.Typed(edit.State, "\t"),
-        EditKind.TabbingBack => Outdented(edit.State, Lines(edit.State)),
+        EditKind.Settling when edit.Text == "\n" => Broken(edit),
+        EditKind.Tabbing => Lines(edit) is { Count: > 1 } lines ? Indented(edit.State, lines) : ContentChange.Typed(edit.State, "\t"),
+        EditKind.TabbingBack => Outdented(edit, Lines(edit)),
         _ => null,
     };
 
-    /// <summary>A line break at the caret — over what is picked out — and after it the indent of the line it was broken from.</summary>
-    private static ContentChange Broken(EditState state)
+    /// <summary>A line break at the caret — over what is picked out — and after it the indent of the line it was broken from, read from the tree.</summary>
+    private static ContentChange Broken(ContentEdit edit)
     {
-        var document = state.Document;
+        var (state, root) = (edit.State, edit.Root);
         var from = state.HasSelection ? state.Selection.Min(range => range.Start) : state.Caret;
-        var start = document.OffsetOf(document.LineOf(from));
+        if (from < root.Start || from > root.End) return ContentChange.Typed(state, "\n");
 
-        var indent = start;
-        while (indent < from && document[indent] is ' ' or '\t') indent++;
+        var start = root.PrintedLineAround(from).Start;
+        var before = root.PrintedBetween(start, from);
 
-        return ContentChange.Typed(state, "\n" + document.Slice(start, indent - start));
+        return ContentChange.Typed(state, "\n" + before[..(before.Length - before.TrimStart(' ', '\t').Length)]);
     }
 
     /// <summary>
     /// Where each line the caret, or what is picked out, covers starts — a stretch picked out to the start of a line not covering that
-    /// line, which is what picking out whole lines leaves.
+    /// line, which is what picking out whole lines leaves — read from the tree, a line at a time.
     /// </summary>
-    private static List<int> Lines(EditState state)
+    private static List<int> Lines(ContentEdit edit)
     {
-        var document = state.Document;
+        var (state, root) = (edit.State, edit.Root);
         var (low, high) = state.HasSelection
             ? (state.Selection.Min(range => range.Start), state.Selection.Max(range => range.End))
             : (state.Caret, state.Caret);
 
-        var (first, last) = (document.LineOf(low), document.LineOf(high));
-        if (last > first && document.OffsetOf(last) == high) last--;
+        if (low < root.Start || high > root.End) return [];
 
-        return [.. Enumerable.Range(first, last - first + 1).Select(document.OffsetOf)];
+        var lines = new List<int>();
+        for (var start = root.PrintedLineAround(low).Start; ;)
+        {
+            lines.Add(start);
+
+            var end = root.PrintedLineAround(start).End;
+            var next = end + (root.PrintedCharAt(end) == '\r' && root.PrintedCharAt(end + 1) == '\n' ? 2 : end < root.End ? 1 : 0);
+            if (next == end || next >= high) return lines;
+
+            start = next;
+        }
     }
 
     /// <summary>A tab at the start of each of <paramref name="lines"/>.</summary>
@@ -64,16 +73,16 @@ internal sealed class LineIndenting : IOnEdit
         Shifted(state, [.. lines.Select(start => new ContentWrite(start, 0, "\t"))]);
 
     /// <summary>A level of indent off the start of each of <paramref name="lines"/> that has one: a tab, or as many as four spaces.</summary>
-    private static ContentChange Outdented(EditState state, List<int> lines)
+    private static ContentChange Outdented(ContentEdit edit, List<int> lines)
     {
-        var document = state.Document;
+        var (state, root) = (edit.State, edit.Root);
         var writes = new List<ContentWrite>();
 
         foreach (var start in lines)
         {
             var taken = 0;
-            if (start < document.Length && document[start] == '\t') taken = 1;
-            else while (taken < SpacesPerLevel && start + taken < document.Length && document[start + taken] == ' ') taken++;
+            if (root.PrintedCharAt(start) == '\t') taken = 1;
+            else while (taken < SpacesPerLevel && root.PrintedCharAt(start + taken) == ' ') taken++;
 
             if (taken > 0) writes.Add(new ContentWrite(start, taken, string.Empty));
         }

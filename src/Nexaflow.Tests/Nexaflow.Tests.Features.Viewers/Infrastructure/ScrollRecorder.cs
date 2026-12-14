@@ -20,7 +20,16 @@ public sealed class ScrollRecorder : IContentEditorView
     /// <summary>Every line the editor asked to be put on screen, from nought, with where — in the order it asked.</summary>
     public List<(int Line, ShownPlace Place)> Shown { get; } = [];
 
-    public void Take(EditState next, bool written) => _editor.Stood(next);
+    public void Take(EditState next) => _editor.Stood(next);
+
+    public void Write(ContentChange change)
+    {
+        var before = _editor.State;
+        var document = _editor.Document.Current.Apply(change);
+        var after = new EditState(Math.Clamp(change.Caret, 0, document.Length));
+        _editor.Document.Wrote(before, after, document);
+        _editor.Stood(after);
+    }
 
     public void ShowLine(int line, ShownPlace place) => Shown.Add((line, place));
 
@@ -30,5 +39,7 @@ public sealed class ScrollRecorder : IContentEditorView
     public List<ContentEditing> Made { get; } = [];
 
     public void Make(ContentEditing edit) => Made.Add(edit);
+
+    public Nexaflow.Markdown.Engine.SourceStats Stats() => new([]);
 
 }

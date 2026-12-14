@@ -80,66 +80,93 @@ public sealed class EditHistory
     public (long Start, long End)? RedoSpan => _redo.Count == 0 ? null : Span(_redo[^1].Forward, _redo[^1].Origin);
 
     /// <summary>
-    /// Says that the document went from <paramref name="before"/> to <paramref name="after"/> because somebody wrote in it
-    /// — joining the step being written where it carries on from where that step left the caret.
+    /// Says that the source went from <paramref name="written"/> to <paramref name="now"/> because somebody wrote in it, the reader standing at
+    /// <paramref name="before"/> and then <paramref name="after"/> — joining the step being written where it carries on from where that step
+    /// left the caret.
     /// </summary>
-    public void Record(EditState before, EditState after)
+    public void Record(ContentDocument written, EditState before, ContentDocument now, EditState after)
     {
-        if (ReferenceEquals(before.Document, after.Document)) return;
+        if (ReferenceEquals(written, now)) return;
 
-        var (forward, backward) = after.Document.ChangesFrom(before.Document);
+        var (forward, backward) = now.ChangesFrom(written);
         if (forward.Writes.All(write => write.Length == 0 && write.WrittenLength == 0)) return;
 
         _redo.Clear();
         if (_saved > _undo.Count) _saved = -1;
 
-        if (_open is { } open && open.Origin == this.Origin && ReferenceEquals(_left, before.Document) && open.After.Caret == before.Caret
-            && Joined(open, forward, before) is { } joined)
+        if (_open is { } open && open.Origin == this.Origin && ReferenceEquals(_left, written) && open.After.Caret == before.Caret
+            && Joined(open, forward, written, before.Caret) is { } joined)
         {
-            _undo[^1] = _open = joined with { After = Placed(after) };
+            _undo[^1] = _open = joined with { After = after };
         }
         else
         {
-            _undo.Add(_open = new EditStep(forward, backward, Placed(before), Placed(after), this.Origin));
+            _undo.Add(_open = new EditStep(forward, backward, before, after, this.Origin));
         }
 
-        _left = after.Document;
+        _left = now;
         Trimmed();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
-    /// The state to go back to from <paramref name="now"/>, or null where there is nothing to take back — or the step to take back lies outside
-    /// the window onto a file the document is (<see cref="EditedDocument.ReachUndo"/> moves it there first). Whatever was being written is
-    /// finished: the next edit is a step of its own.
+    /// Takes the last step back from <paramref name="now"/>: the change that takes it back — the one the step keeps, the same object each
+    /// time, moved only where the window onto a file has moved since — and where the caret, what was picked out and what was shown as written
+    /// stood before it; or null where there is nothing to take back, or the step lies outside the window onto a file the document is
+    /// (<see cref="EditedDocument.ReachUndo"/> moves it there first). Whatever shows the document writes the change through the source's parser
+    /// and says what it came to (<see cref="Left"/>). Whatever was being written is finished: the next edit is a step of its own.
     /// </summary>
-    public EditState? Undo(EditState now)
+    public (ContentChange Change, EditState Place)? Undoing(ContentDocument now)
     {
         if (_undo.Count == 0 || !Applies(now)) return null;
 
         var step = _undo[^1];
-        if (!Inside(step.Backward, step.Origin, now.Document.Length)) return null;
+        if (!Inside(step.Backward, step.Origin, now.Length)) return null;
 
         _undo.RemoveAt(_undo.Count - 1);
         _redo.Add(step);
 
         var by = (int)(step.Origin - this.Origin);
-        return Taken(now.Document.Apply(Shifted(step.Backward, by)), Shifted(step.Before, by));
+        return (Shifted(step.Backward, by), Shifted(step.Before, by));
     }
 
-    /// <summary>The state to go forward to again from <paramref name="now"/>, or null where nothing was taken back — or what was lies outside the window.</summary>
-    public EditState? Redo(EditState now)
+    /// <summary>
+    /// What the source comes to from <paramref name="now"/> with the last step taken back, written here — for a document nothing shows, so no
+    /// parser reads — and where the reader stood before it; or null where there is nothing to take back (<see cref="Undoing"/>).
+    /// </summary>
+    public (ContentDocument Source, EditState Place)? Undo(ContentDocument now) => this.Undoing(now) is { } step ? Taken(now.Apply(step.Change), step.Place) : null;
+
+    /// <summary>
+    /// Writes the last step taken back again from <paramref name="now"/>, as <see cref="Undoing"/> takes one back: the change the step keeps,
+    /// and where the caret, what was picked out and what was shown as written stood after it — or null where nothing was taken back, or what
+    /// was lies outside the window.
+    /// </summary>
+    public (ContentChange Change, EditState Place)? Redoing(ContentDocument now)
     {
         if (_redo.Count == 0 || !Applies(now)) return null;
 
         var step = _redo[^1];
-        if (!Inside(step.Forward, step.Origin, now.Document.Length)) return null;
+        if (!Inside(step.Forward, step.Origin, now.Length)) return null;
 
         _redo.RemoveAt(_redo.Count - 1);
         _undo.Add(step);
 
         var by = (int)(step.Origin - this.Origin);
-        return Taken(now.Document.Apply(Shifted(step.Forward, by)), Shifted(step.After, by));
+        return (Shifted(step.Forward, by), Shifted(step.After, by));
+    }
+
+    /// <summary>What the source comes to from <paramref name="now"/> with the last step taken back written again, here — for a document nothing shows — or null where nothing was taken back.</summary>
+    public (ContentDocument Source, EditState Place)? Redo(ContentDocument now) => this.Redoing(now) is { } step ? Taken(now.Apply(step.Change), step.Place) : null;
+
+    /// <summary>
+    /// Says the document the history now leaves is <paramref name="document"/>: what a step taken back or forward came to, written by whatever
+    /// shows the document. The next edit is a step of its own.
+    /// </summary>
+    public void Left(ContentDocument document)
+    {
+        _left = document;
+        _open = null;
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Where <paramref name="change"/>, written where a window starting at <paramref name="origin"/> stood, writes in the whole of what is written.</summary>
@@ -159,33 +186,33 @@ public sealed class EditHistory
         by == 0 ? change : new ContentChange([.. change.Writes.Select(write => write with { Start = write.Start + by })], change.Caret + by);
 
     /// <summary><paramref name="place"/> with every offset moved <paramref name="by"/>.</summary>
-    private static EditPlace Shifted(EditPlace place, int by) =>
-        by == 0 ? place : new EditPlace(
+    private static EditState Shifted(EditState place, int by) =>
+        by == 0 ? place : new EditState(
             place.Caret + by,
             place.Selected?.Select(range => new EditRange(range.Start + by, range.Length)).ToList(),
             place.Raw is { } raw ? new RawZone(raw.Start + by, raw.End + by) : null);
 
     /// <summary>
-    /// The document as it stood before the step <paramref name="now"/> is part of — what taking that step back would put back — and the one
-    /// stretch written over that makes <paramref name="now"/>'s document of it, where <paramref name="last"/> is where the last thing written
-    /// left it: the step still being written, where <paramref name="now"/> carries on from it, else <paramref name="last"/> itself. Null where
-    /// nothing is written since <paramref name="last"/> and no step is open.
+    /// The source as it stood before the step <paramref name="now"/> is part of — what taking that step back would put back — and the one
+    /// stretch written over that makes <paramref name="now"/> of it, where <paramref name="left"/> is the source the last thing written left,
+    /// the reader at <paramref name="last"/>: the step still being written, where <paramref name="now"/> carries on from it, else
+    /// <paramref name="left"/> itself. Null where nothing is written since <paramref name="left"/> and no step is open.
     /// </summary>
-    public (ContentDocument Before, ContentWrite Written)? Begun(EditState last, EditState now)
+    public (ContentDocument Before, ContentWrite Written)? Begun(ContentDocument left, EditState last, ContentDocument now)
     {
-        var open = _open is { } step && step.Origin == this.Origin && ReferenceEquals(_left, last.Document) && _undo.Count > 0 && ReferenceEquals(_undo[^1], step) ? step : null;
+        var open = _open is { } step && step.Origin == this.Origin && ReferenceEquals(_left, left) && _undo.Count > 0 && ReferenceEquals(_undo[^1], step) ? step : null;
 
-        var forward = ReferenceEquals(last.Document, now.Document) ? null
-                    : now.Document.MadeFrom(last.Document) ? now.Document.Change!
-                    : now.Document.ChangesFrom(last.Document).Forward;
+        var forward = ReferenceEquals(left, now) ? null
+                    : now.MadeFrom(left) ? now.Change!
+                    : now.ChangesFrom(left).Forward;
 
         if (forward is null || forward.Writes.All(write => write.Length == 0 && write.WrittenLength == 0))
-            return open is null ? null : (last.Document.Apply(open.Backward), Spanned(open.Forward, last.Document));
+            return open is null ? null : (left.Apply(open.Backward), Spanned(open.Forward, left));
 
-        if (open is not null && open.After.Caret == last.Caret && Joined(open, forward, last) is { } joined)
-            return (last.Document.Apply(open.Backward), Spanned(joined.Forward, now.Document));
+        if (open is not null && open.After.Caret == last.Caret && Joined(open, forward, left, last.Caret) is { } joined)
+            return (left.Apply(open.Backward), Spanned(joined.Forward, now));
 
-        return (last.Document, Spanned(forward, now.Document));
+        return (left, Spanned(forward, now));
     }
 
     /// <summary>Every stretch <paramref name="change"/> writes over, as the one stretch from the first to the end of the last, what it says read from <paramref name="after"/>.</summary>
@@ -246,12 +273,12 @@ public sealed class EditHistory
     }
 
     /// <summary>
-    /// Whether <paramref name="now"/> is the document the history last left, so its changes can be made to it. Where it is not,
+    /// Whether <paramref name="now"/> is the source the history last left, so its changes can be made to it. Where it is not,
     /// something wrote without being remembered, and the steps are let go.
     /// </summary>
-    private bool Applies(EditState now)
+    private bool Applies(ContentDocument now)
     {
-        if (_left is null || ReferenceEquals(_left, now.Document) || _left.Equals(now.Document)) return true;
+        if (_left is null || ReferenceEquals(_left, now) || _left.Equals(now)) return true;
 
         _undo.Clear();
         _redo.Clear();
@@ -263,14 +290,11 @@ public sealed class EditHistory
         return false;
     }
 
-    /// <summary>A step taken back or forward: <paramref name="document"/>, with the caret, selection and shown stretch <paramref name="place"/> had.</summary>
-    private EditState Taken(ContentDocument document, EditPlace place)
+    /// <summary>A step taken back or forward: <paramref name="source"/>, the reader standing where <paramref name="place"/> says.</summary>
+    private (ContentDocument Source, EditState Place) Taken(ContentDocument source, EditState place)
     {
-        _left = document;
-        _open = null;
-        Changed?.Invoke(this, EventArgs.Empty);
-
-        return new EditState(document, place.Caret, place.Selected, place.Raw);
+        this.Left(source);
+        return (source, place);
     }
 
     /// <summary>The oldest steps let go while more are kept than <see cref="Limit"/>, or than <see cref="TextLimit"/> holds — the last always kept.</summary>
@@ -287,22 +311,21 @@ public sealed class EditHistory
     }
 
     /// <summary>
-    /// <paramref name="open"/> carried on by <paramref name="forward"/>, written at <paramref name="before"/> — or null where the
+    /// <paramref name="open"/> carried on by <paramref name="forward"/>, written to <paramref name="written"/> with the caret at
+    /// <paramref name="caret"/> — or null where the
     /// two are not one stretch of writing: they write as many stretches as each other, the caret is at one of the second's, and each
     /// of the second's is written against or inside what its counterpart in the first wrote — one stretch, as typing does, or one on
     /// every line of a block of columns. The step that comes of it writes each whole stretch the two touched, from what it was before
     /// the first.
     /// </summary>
-    private static EditStep? Joined(EditStep open, ContentChange forward, EditState before)
+    private static EditStep? Joined(EditStep open, ContentChange forward, ContentDocument written, int caret)
     {
         var (wrote, undone, next) = (open.Forward.Writes, open.Backward.Writes, forward.Writes);
         if (wrote.Count == 0 || undone.Count != wrote.Count || next.Count != wrote.Count) return null;
 
         // Typing joins what it typed; a stretch held as a document's leaves is a long edit of its own, never part of a run of typing.
         if (wrote.Any(write => write.Held is not null) || undone.Any(write => write.Held is not null) || next.Any(write => write.Held is not null)) return null;
-        if (!next.Any(write => before.Caret >= write.Start && before.Caret <= write.End)) return null;
-
-        var written = before.Document;
+        if (!next.Any(write => caret >= write.Start && caret <= write.End)) return null;
         var forwards = new ContentWrite[wrote.Count];
         var backwards = new ContentWrite[wrote.Count];
 
@@ -342,16 +365,11 @@ public sealed class EditHistory
         };
     }
 
-    private static EditPlace Placed(EditState state) => new(state.Caret, state.Selected, state.Raw);
-
-    /// <summary>Where the caret was, what was picked out and what was shown as written — a state without its document.</summary>
-    private readonly record struct EditPlace(int Caret, IReadOnlyList<EditRange>? Selected, RawZone? Raw);
-
     /// <summary>
-    /// One step: the change written and the change that takes it back, and the state either side of it without its document — all in the
+    /// One step: the change written and the change that takes it back, and where the reader stood either side of it — all in the
     /// offsets of the document it was written in, which started at <paramref name="Origin"/> in the whole of what is written.
     /// </summary>
-    private sealed record EditStep(ContentChange Forward, ContentChange Backward, EditPlace Before, EditPlace After, long Origin)
+    private sealed record EditStep(ContentChange Forward, ContentChange Backward, EditState Before, EditState After, long Origin)
     {
         /// <summary>
         /// How many characters it holds in memory, written and written over — a stretch kept as a document's leaves counting only those

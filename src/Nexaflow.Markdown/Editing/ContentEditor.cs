@@ -24,8 +24,11 @@ public enum ShownPlace
 /// </summary>
 public interface IContentEditorView
 {
-    /// <summary>Makes <paramref name="next"/> what is shown — written, as a step that can be taken back, where <paramref name="written"/> says so.</summary>
-    void Take(EditState next, bool written);
+    /// <summary>Stands where <paramref name="next"/> says: the caret and what is picked out moved, nothing written.</summary>
+    void Take(EditState next);
+
+    /// <summary>Writes <paramref name="change"/> as a step of its own, through the parser of the source it shows — the one way it is written.</summary>
+    void Write(ContentChange change);
 
     /// <summary>Moves the page so line <paramref name="line"/>, counting from nought, stands where <paramref name="place"/> says.</summary>
     void ShowLine(int line, ShownPlace place);
@@ -35,6 +38,9 @@ public interface IContentEditorView
 
     /// <summary>Makes <paramref name="edit"/> as the content where the caret is says it is made — as it makes a key.</summary>
     void Make(ContentEditing edit);
+
+    /// <summary>What the source comes to as its language counts it, asked of the parser of the source it shows — what a footer says.</summary>
+    Nexaflow.Markdown.Engine.SourceStats Stats();
 }
 
 /// <summary>
@@ -67,7 +73,7 @@ public sealed class ContentEditor : IDisposable
     public ContentEditor(EditedDocument? document = null)
     {
         this.Document = document ?? new EditedDocument();
-        _state = new EditState(this.Document.Current, 0);
+        _state = new EditState(0);
 
         this.Marks.Add(this.Found);
         this.Folds = new ContentFolds(this.Document);
@@ -77,7 +83,7 @@ public sealed class ContentEditor : IDisposable
     /// <summary>The document it is a view of.</summary>
     public EditedDocument Document { get; }
 
-    /// <summary>The document as this view stands in it: the version, the caret, what is picked out.</summary>
+    /// <summary>Where this view stands in the document: the caret, what is picked out.</summary>
     public EditState State => _state;
 
     /// <summary>Where the caret is.</summary>
@@ -116,25 +122,31 @@ public sealed class ContentEditor : IDisposable
     /// <summary>Raised when which lines are on the page changes.</summary>
     public event EventHandler? Scrolled;
 
-    /// <summary>What is picked out, joined in order — made only when asked.</summary>
-    public string SelectedText() => _state.SelectedText;
+    /// <summary>What is picked out, joined in order — a block of columns a line of it a line — read from the document when asked.</summary>
+    public string SelectedText()
+    {
+        var document = this.Document.Current;
+        return _state.Selected is ColumnRanges block
+            ? ColumnSelection.Text(document, block)
+            : string.Concat(_state.Selection.Select(range => document.Slice(range.Start, Math.Max(0, Math.Min(range.End, document.Length) - range.Start))));
+    }
 
     // ── What a host asks ────────────────────────────────────────────────────
 
     /// <summary>Puts the caret at <paramref name="offset"/>, or stretches what is picked out to it.</summary>
     public void MoveCaretTo(int offset, bool extend = false) =>
-        this.Take(extend ? this.Extended(offset) : _state.MoveCaretTo(offset), written: false);
+        this.Take(extend ? this.Extended(offset) : _state.MoveCaretTo(offset));
 
     /// <summary>Picks out <paramref name="length"/> characters from <paramref name="start"/>, the caret at their end.</summary>
-    public void Select(int start, int length) => this.Take(_state.Select(start, length), written: false);
+    public void Select(int start, int length) => this.Take(_state.Select(start, length));
 
     /// <summary>Picks out everything written.</summary>
-    public void SelectAll() => this.Select(0, _state.Document.Length);
+    public void SelectAll() => this.Select(0, this.Document.Current.Length);
 
     /// <summary>Picks out lines <paramref name="first"/> to <paramref name="last"/>, counting from nought, line breaks and all.</summary>
     public void SelectLines(int first, int last)
     {
-        var document = _state.Document;
+        var document = this.Document.Current;
         var (from, to) = (Math.Min(first, last), Math.Max(first, last));
         var start = document.OffsetOf(from);
         var end = to + 1 < document.LineCount ? document.OffsetOf(to + 1) : document.Length;
@@ -143,31 +155,7 @@ public sealed class ContentEditor : IDisposable
     }
 
     /// <summary>Writes <paramref name="text"/> over what is picked out — at the caret, where nothing is — as one step that can be taken back.</summary>
-    public void ReplaceSelection(string text) => this.Take(_state.Write(text), written: true);
-
-    /// <summary>Moves the caret a word along, or back — stretching what is picked out where <paramref name="extend"/> says.</summary>
-    public void MoveWord(bool forward, bool extend = false) =>
-        this.MoveCaretTo(ContentWordEdges.Next(_state.Document, _state.Caret, forward), extend);
-
-    /// <summary>Takes out the word after the caret, or the one before it — or what is picked out, where anything is.</summary>
-    public void DeleteWord(bool forward)
-    {
-        if (this.Words(forward) is { } next) this.Take(next, written: true);
-    }
-
-    /// <summary>
-    /// What taking out a word from the caret comes to — what is picked out, where anything is — or null where there is nothing that way.
-    /// What a view does for Ctrl+Backspace and Ctrl+Delete too.
-    /// </summary>
-    public EditState? Words(bool forward)
-    {
-        if (_state.HasSelection) return _state.Write(string.Empty);
-
-        var to = ContentWordEdges.Next(_state.Document, _state.Caret, forward);
-        var (start, end) = (Math.Min(to, _state.Caret), Math.Max(to, _state.Caret));
-
-        return end > start ? _state.Remove(start, end - start) : null;
-    }
+    public void ReplaceSelection(string text) => this.Write(_state.Writing(text));
 
     /// <summary>Moves the page so line <paramref name="line"/>, counting from nought, stands where <paramref name="place"/> says — once something shows it.</summary>
     public void ScrollToLine(int line, ShownPlace place = ShownPlace.Nearest)
@@ -196,8 +184,7 @@ public sealed class ContentEditor : IDisposable
             return;
         }
 
-        var (next, written) = edit.Plainly(_state);
-        this.Take(next, written);
+        this.Write(edit.Plainly(_state));
     }
 
     /// <summary>Writes <paramref name="text"/> at the caret over what is picked out, the caret walked <paramref name="caretBack"/> back into it.</summary>
@@ -219,14 +206,24 @@ public sealed class ContentEditor : IDisposable
     /// Puts the view back as <paramref name="state"/> had it, telling nobody it was written in — a host holding it open while what shows it
     /// is made again, which already knows.
     /// </summary>
-    public void Restore(EditState state) => this.Take(state, written: false);
+    public void Restore(EditState state) => this.Take(state);
 
     // ── What shows it says ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// What the source comes to as its language counts it — the words and lines of a document, the nodes of a diagram — asked of the parser of
+    /// what shows it; nothing while nothing shows it (<see cref="ShownBy"/>).
+    /// </summary>
+    public Nexaflow.Markdown.Engine.SourceStats? Stats() => _view?.Stats();
+
+    /// <summary>Raised when something comes to show it — so what only what shows it can say (<see cref="Stats"/>) can be asked again.</summary>
+    public event EventHandler? ShownBy;
 
     /// <summary>Shown by <paramref name="view"/> from now on — which is handed any line asked for meanwhile.</summary>
     public void Attach(IContentEditorView view)
     {
         _view = view;
+        this.ShownBy?.Invoke(this, EventArgs.Empty);
 
         if (_asked is not var (line, place)) return;
 
@@ -285,38 +282,55 @@ public sealed class ContentEditor : IDisposable
                  : _state.Caret == _state.Selection[0].Start ? _state.Selection[^1].End
                  : _state.Selection[0].Start;
 
-        var to = Math.Clamp(offset, 0, _state.Document.Length);
+        var to = Math.Clamp(offset, 0, this.Document.Current.Length);
         var picked = _state.Select(Math.Min(from, to), Math.Abs(to - from));
 
         return picked with { Caret = to };
     }
 
-    /// <summary><paramref name="next"/> made by what shows this, or here where nothing does.</summary>
-    private void Take(EditState next, bool written)
+    /// <summary><paramref name="next"/> stood at by what shows this, or here where nothing does: the caret and what is picked out moved, nothing written.</summary>
+    private void Take(EditState next)
     {
         if (_view is { } view)
         {
-            view.Take(next, written);
+            view.Take(next);
             return;
         }
 
-        if (written && !ReferenceEquals(next.Document, _state.Document))
-        {
-            _taking = true;
+        this.Stood(next);
+    }
 
-            try
-            {
-                this.Document.History.Break();
-                this.Document.Wrote(_state, next, ContentChangeKind.Replaced);
-                this.Document.History.Break();
-            }
-            finally
-            {
-                _taking = false;
-            }
+    /// <summary>
+    /// Writes <paramref name="change"/>: through what shows this, whose parser writes the source; with nothing showing it, into the document as
+    /// a step of its own, which hands it to whatever else shows the document or takes it itself.
+    /// </summary>
+    private void Write(ContentChange change)
+    {
+        if (_view is { } view)
+        {
+            view.Write(change);
+            return;
         }
 
-        this.Stood(next);
+        if (change.Writes.Count == 0)
+        {
+            this.Stood(_state.Placing(change));
+            return;
+        }
+
+        _taking = true;
+
+        try
+        {
+            this.Document.Write(change);
+        }
+        finally
+        {
+            _taking = false;
+        }
+
+        var document = this.Document.Current;
+        this.Stood(new EditState(Math.Clamp(change.Caret, 0, document.Length), change.Chooses ?? change.PicksOut, change.Raw));
     }
 
     /// <summary>
@@ -332,7 +346,7 @@ public sealed class ContentEditor : IDisposable
 
         if (change.Kind == ContentChangeKind.Loaded)
         {
-            this.Stood(new EditState(change.After.Document, 0));
+            this.Stood(new EditState(0));
             return;
         }
 
@@ -346,6 +360,6 @@ public sealed class ContentEditor : IDisposable
             .Where(range => range.Length > 0)
             .ToList();
 
-        this.Stood(new EditState(change.After.Document, through.Carried(_state.Caret, leansAfter: true), picked));
+        this.Stood(new EditState(through.Carried(_state.Caret, leansAfter: true), picked));
     }
 }

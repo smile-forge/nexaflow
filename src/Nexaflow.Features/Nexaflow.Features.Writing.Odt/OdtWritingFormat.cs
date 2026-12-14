@@ -76,8 +76,6 @@ public sealed class OdtWritingFormat : IWritingFormat
     /// <summary>No: what is typed is words among tags and styles, never the source as a whole.</summary>
     public bool WritesAsTyped => false;
 
-    public IWritingTally Tally() => new OdtWritingTally();
-
     /// <summary>As written: a line's end in XML is a space between tags, and the file keeps whichever it had.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
 

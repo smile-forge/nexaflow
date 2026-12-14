@@ -32,7 +32,7 @@ public class OdtKeptLayingTests
     /// A document long enough to run over several pages, holding what is counted through it — footnotes, an endnote, lists, headings — a table,
     /// an automatic style, and a page's number written in its text.
     /// </summary>
-    private static readonly string Sample = Document(showsItsPage: true);
+    internal static readonly string Sample = Document(showsItsPage: true);
 
     private static string Document(bool showsItsPage, int paragraphs = 60)
     {
@@ -79,7 +79,7 @@ public class OdtKeptLayingTests
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
         var text = Sample;
 
-        Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), "the document as first laid");
+        Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), "the document as first laid");
 
         foreach (var (what, change) in Changes)
         {
@@ -87,7 +87,7 @@ public class OdtKeptLayingTests
             Assert.AreNotEqual(text, changed, $"{what} changes nothing: the sample no longer holds what it changes");
             text = changed;
 
-            Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), what);
+            Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), what);
         }
     });
 
@@ -102,7 +102,7 @@ public class OdtKeptLayingTests
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
         var text = Document(showsItsPage: false, paragraphs: 200);
 
-        Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), "the document as first laid");
+        Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), "the document as first laid");
 
         (string What, Func<string, string> Change)[] typing =
         [
@@ -119,7 +119,7 @@ public class OdtKeptLayingTests
             Assert.AreNotEqual(text, changed, $"{what} changes nothing: the sample no longer holds what it changes");
             text = changed;
 
-            Same(Afresh(text, style), engine.Lay(OdtParser.Language, EditState.For(text), style, Room, false), what);
+            Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), what);
         }
     });
 
@@ -214,7 +214,7 @@ public class OdtKeptLayingTests
     }
 
     private static Laid Afresh(string text, LayoutStyle style) =>
-        new ContentEngine(AvaloniaMedium.OnThisThread, style).Lay(OdtParser.Language, EditState.For(text), style, Room, false);
+        new ContentEngine(AvaloniaMedium.OnThisThread, style).Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false);
 
     private static void Same(Laid expected, Laid actual, string what)
     {

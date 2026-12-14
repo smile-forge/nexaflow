@@ -49,23 +49,4 @@ public sealed class PlainWritingFormat : IWritingFormat
 
     /// <summary>As written: a text file's lines are the text language's, whatever ends them.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
-
-    public IWritingTally Tally() => new PlainWritingTally();
-}
-
-/// <summary>A text file's footer: its words, its lines, and how long the file is.</summary>
-internal sealed class PlainWritingTally : IWritingTally
-{
-    private readonly DocumentCounts _counts = new();
-
-    public void Count(ContentDocument document) => _counts.Count(document.ToString());
-
-    public void Carry(ContentSourceChange change) => _counts.Carry(change);
-
-    public IReadOnlyList<WritingStatusItem> Status(long bytes) =>
-    [
-        new(Str.Format("Writing.Footer.WordsFormat", _counts.Words)),
-        new(Str.Format("Writing.Footer.LinesFormat", _counts.Lines)),
-        new(SizeFormatter.FormatBytes(bytes)),
-    ];
 }

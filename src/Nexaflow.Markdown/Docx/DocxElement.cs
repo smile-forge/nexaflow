@@ -399,10 +399,9 @@ internal sealed class DocxNaming(StageMemory? memory = null) : IAstStage
         var tag = element ? node.Children[0].Text : null;
         var inner = tag is not null && tag.Contains("xmlns", StringComparison.Ordinal) ? Inside(DocxMarkup.AttributesOf(tag), scope) : scope;
 
-        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
+        if (SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
             (inside is not null && before is not null && beforeMade is not null ? this.Followed(child, before, beforeMade, inside, inner, ignored) : null)
-            ?? this.Named(child, inner, ignored));
-        if (children is null) return null;
+            ?? this.Named(child, inner, ignored)) is not { } children) return null;
 
         var followed = made.With(children);
         if (memory is not null && (node.IsOrigin || node.Kind == DocxKinds.Part)) memory.Keep(typeof(DocxNaming), node, new NamedAs(scope, ignored, followed));

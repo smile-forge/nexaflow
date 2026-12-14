@@ -105,7 +105,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         words = words.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
         var taken = new List<ContentWrite>();
-        var at = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var at = state.Caret;
         if (state.HasSelection)
         {
             if (Cleared(root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
@@ -361,7 +361,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
             return Cleared(root, state.Selection, out _) is { } cleared ? new ContentChange(cleared, from) : ContentChange.Stay(state);
         }
 
-        var caret = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var caret = state.Caret;
         if ((forward ? DocxDrawn.After(root, caret) : DocxDrawn.Before(root, caret)) is not { } piece || piece.Kind == DocxPieceKind.Stop)
             return ContentChange.Stay(state);
 

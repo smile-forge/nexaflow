@@ -86,7 +86,7 @@ public sealed partial class OdtBuilder
             }
 
             var drawn = whole;
-            slices.Add(new OdtSlice(() => Drawn(paragraph, look, runs, line, last, first, origin, width, indent, right, gap, top, baseline, drawn, anchored), whole)
+            slices.Add(new OdtSlice(into => Drawn(into, paragraph, look, runs, line, last, first, origin, width, indent, right, gap, top, baseline, drawn, anchored), Medium, whole)
             {
                 Notes = notes,
                 Floats = floats,
@@ -100,17 +100,15 @@ public sealed partial class OdtBuilder
     }
 
     /// <summary>
-    /// One line of a paragraph laid: its share of the paragraph's box, its runs set and placed along it standing on <paramref name="baseline"/>,
-    /// a caret's place where it holds nothing, and — on the first line — the frames anchored in the paragraph.
+    /// One line of a paragraph laid into <paramref name="into"/>: its share of the paragraph's box, its runs set and placed along it standing on
+    /// <paramref name="baseline"/>, a caret's place where it holds nothing, and — on the first line — the frames anchored in the paragraph.
     /// </summary>
-    private LayoutTree Drawn(ContentPart paragraph, OdtParagraphLook look, List<Run> runs, Line line, bool last, bool first, double origin,
-                             double width, double indent, double right, double gap, double top, double baseline, double whole,
-                             List<Anchored> anchored)
+    private void Drawn(LayoutBuilder into, ContentPart paragraph, OdtParagraphLook look, List<Run> runs, Line line, bool last, bool first, double origin,
+                       double width, double indent, double right, double gap, double top, double baseline, double whole, List<Anchored> anchored)
     {
         var groups = Groups(line, runs, look, last);
         Placed(groups, line, look, last, origin);
 
-        var into = new LayoutBuilder(Medium);
         // A line keeps the picture it is painted as, as a block of prose does: a slice kept from one laying to the next is the same tree, so a keystroke
         // repaints the lines it laid and draws the rest as they were recorded, rather than every letter on the screen again.
         into.Open(OdtPieceKinds.Line, paragraph, stops: LayoutStops.None, paints: new LayoutPaint(Kept: new LayoutKept()));
@@ -126,7 +124,6 @@ public sealed partial class OdtBuilder
                 if (!drift.OnPage) into.Graft(drift.Tree, new LayoutPoint(drift.X, drift.Y));
 
         into.Close();
-        return into.Seal();
     }
 
     // ── Setting a line's runs ───────────────────────────────────────────────
@@ -209,7 +206,7 @@ public sealed partial class OdtBuilder
                     | (run.Marking == Marking.Inserted ? TextLines.Under : TextLines.None)
                     | (run.Marking == Marking.Deleted ? TextLines.Through : TextLines.None);
 
-        var glyphs = Medium.Shape(text, Face(look), Size(look), ink, lines, look.Underline == OdtLine.Dotted ? ink : null);
+        var glyphs = ShapedOnce(text, Face(look), Size(look), ink, lines, look.Underline == OdtLine.Dotted ? ink : null);
         var spacing = look.LetterSpacing * K;
         var part = !run.Maps || (start == 0 && end == run.Text.Length) ? run.Part : new PartSlice(run.Part, start, end - start);
 

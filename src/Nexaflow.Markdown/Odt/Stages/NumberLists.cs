@@ -53,7 +53,7 @@ internal sealed class NumberLists(StageMemory? memory = null) : IAstStage
                     ? counting.Followed(root, read, numbered, within, OdtDocumentNode.PartOf(root), 0)
                     : null);
 
-            return parts is null ? null : new StagedTree(document.With(parts), OdtFollowing.Told(change, made));
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), OdtFollowing.Told(change, made)) : null;
         });
 
     /// <summary>The counters of one list as it runs through the document: a number and whether it has begun, at each level.</summary>
@@ -242,7 +242,7 @@ internal sealed class NumberLists(StageMemory? memory = null) : IAstStage
             for (var run = 0; held is not null && run < within.Count; run++)
                 if (spans[run] is { } span && !(left[run] ?? span.Before).Equals(span.After)) held = null;
 
-            return held is null ? null : (OdtElementNode)SyntaxChange.Remade(element, held);
+            return held is { } followedParts ? (OdtElementNode)SyntaxChange.Remade(element, followedParts) : null;
         }
 
         /// <summary>

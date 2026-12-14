@@ -3,6 +3,7 @@ using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Mermaid.Class;
 
@@ -40,9 +41,10 @@ namespace Nexaflow.Markdown.Mermaid.Class;
 /// written inside the line rather than around a quoted run.
 /// </para>
 /// </summary>
-public sealed class ClassParser : ITranspile
+public sealed class ClassParser : SourceParser
 {
-    private ClassParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public ClassParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -762,7 +764,10 @@ public sealed class ClassParser : ITranspile
     // ── Writing back ────────────────────────────────────────────────────────
 
     /// <inheritdoc cref="ITranspile.Rewrite"/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>A change as a class diagram spells it.</summary>
     private static string? Spelled(ContentPart part, string text) => part.Role switch

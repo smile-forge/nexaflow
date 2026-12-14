@@ -77,7 +77,7 @@ public class HelpContentsTests
     {
         var result = HelpContents.AddTopics(Page);
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, SynchronizationContext.Current!);
-        var laid = engine.Lay(null, EditState.For(result), AvaloniaStyles.Dark, 600, readOnly: true);
+        var laid = engine.Lay(null, ContentDocument.Of(result), AvaloniaStyles.Dark, 600, readOnly: true);
 
         foreach (Match link in Regex.Matches(result, @"\]\(#([^)]+)\)"))
             Assert.IsTrue(engine.Sought(laid, link.Groups[1].Value).Exists, $"#{link.Groups[1].Value} has a heading to land on");

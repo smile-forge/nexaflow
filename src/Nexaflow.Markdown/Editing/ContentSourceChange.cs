@@ -4,16 +4,19 @@ using System.Linq;
 namespace Nexaflow.Markdown.Editing;
 
 /// <summary>What changed in the source, and how it came to change.</summary>
-/// <param name="before">The content as it was.</param>
-/// <param name="after">The content as it is now.</param>
+/// <param name="before">The source as it was.</param>
+/// <param name="after">The source as it is now.</param>
+/// <param name="placed">Where the reader stands in it now: the caret, what is picked out.</param>
 /// <param name="kind">Whether it was written, taken back, written again, put there on the reader's behalf, or loaded.</param>
-public sealed class ContentSourceChange(EditState before, EditState after, ContentChangeKind kind) : EventArgs
+public sealed class ContentSourceChange(ContentDocument before, ContentDocument after, EditState placed, ContentChangeKind kind) : EventArgs
 {
     private ContentChange? _change;
 
-    public EditState Before { get; } = before;
+    public ContentDocument Before { get; } = before;
 
-    public EditState After { get; } = after;
+    public ContentDocument After { get; } = after;
+
+    public EditState Placed { get; } = placed;
 
     public ContentChangeKind Kind { get; } = kind;
 
@@ -21,7 +24,7 @@ public sealed class ContentSourceChange(EditState before, EditState after, Conte
     /// What was written: the change that makes <see cref="After"/> from <see cref="Before"/>, in the offsets of what it was. Known
     /// from the version the change made; found by comparing the two once only where the content was put there whole.
     /// </summary>
-    public ContentChange Change => _change ??= this.After.Document.ChangesFrom(this.Before.Document).Forward;
+    public ContentChange Change => _change ??= this.After.ChangesFrom(this.Before).Forward;
 
     /// <summary>The stretch the change wrote over: from the first character it wrote over to the last, as it was and as it is.</summary>
     public (int Start, int Removed, int Inserted) Span
@@ -29,7 +32,7 @@ public sealed class ContentSourceChange(EditState before, EditState after, Conte
         get
         {
             var writes = this.Change.Writes;
-            if (writes.Count == 0) return (this.After.Caret, 0, 0);
+            if (writes.Count == 0) return (this.Placed.Caret, 0, 0);
 
             var (start, end) = (writes.Min(write => write.Start), writes.Max(write => write.End));
             var grown = writes.Sum(write => write.WrittenLength - write.Length);

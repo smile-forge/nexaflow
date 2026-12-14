@@ -16,5 +16,5 @@ internal static class OdtChildren
     };
 
     /// <summary>A piece's own parts, copied to be written over: read where they are held.</summary>
-    public static ContentNode[] Copied(ContentList<ContentNode> children) => children.AsSpan().ToArray();
+    public static ContentNode[] Copied(ContentList<ContentNode> children) => children.ToArray();
 }

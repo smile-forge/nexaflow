@@ -127,6 +127,7 @@ using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Layout.Docx;
 using Nexaflow.Markdown.Docx.Drawing;
 using Nexaflow.Markdown.Engine.Docx;
+using Nexaflow.Markdown.Lines;
 
 namespace Nexaflow.Markdown.Engine.Languages;
 
@@ -170,7 +171,7 @@ internal static class Shipped
             Bounds = MarkdownParser.Bounds,
             Seam = MarkdownGaps.Between,
             Editing = MarkdownEdits.Instance,
-            Transpile = Transpiles.By<MarkdownParser>(),
+            Source = static (source, reading) => new MarkdownParser(source, reading),
         };
 
     /// <summary>
@@ -198,7 +199,7 @@ internal static class Shipped
             Seam = MarkdownGaps.Between,
             Writable = true,
             Editing = RtfEdits.Instance,
-            Transpile = Transpiles.By<RtfSpelling>(),
+            Source = static (source, reading) => new RtfParser(source, reading),
         };
 
     /// <summary>
@@ -235,7 +236,7 @@ internal static class Shipped
             LaidWhereSeen = true,
             ReadsInPlace = DocxParser.InPlace,
             Editing = DocxEdits.Instance,
-            Transpile = Transpiles.By<DocxSpelling>(),
+            Source = static (source, reading) => new DocxParser(source, reading),
         };
 
     /// <summary>
@@ -288,7 +289,7 @@ internal static class Shipped
             ReadsInPlace = Nexaflow.Markdown.Odt.OdtParser.InPlace,
             Writable = true,
             Editing = Nexaflow.Markdown.Engine.Odt.OdtEdits.Instance,
-            Transpile = Transpiles.By<Nexaflow.Markdown.Engine.Odt.OdtSpelling>(),
+            Source = static (source, reading) => new Nexaflow.Markdown.Odt.OdtParser(source, reading),
         };
 
     /// <summary>
@@ -366,7 +367,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new PacketEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, PacketParser.Parse),
-            Transpile = Transpiles.By<PacketParser>(),
+            Source = static (source, reading) => new PacketParser(source, reading),
             Name = PacketParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Packet"),
             Icon = IconRef.Fluent("number_row"),
@@ -401,7 +402,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new SankeyEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, SankeyParser.Parse),
-            Transpile = Transpiles.By<SankeyParser>(),
+            Source = static (source, reading) => new SankeyParser(source, reading),
             Name = SankeyParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Sankey"),
             Icon = IconRef.Fluent("flow"),
@@ -441,7 +442,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new VennEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, VennParser.Parse),
-            Transpile = Transpiles.By<VennParser>(),
+            Source = static (source, reading) => new VennParser(source, reading),
             Name = VennParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Venn"),
             Icon = IconRef.Fluent("shape_intersect"),
@@ -479,7 +480,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new QuadrantEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, QuadrantParser.Parse),
-            Transpile = Transpiles.By<QuadrantParser>(),
+            Source = static (source, reading) => new QuadrantParser(source, reading),
             Name = QuadrantParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Quadrant"),
             Icon = IconRef.Fluent("sub_grid"),
@@ -525,7 +526,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new PieEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, PieParser.Parse),
-            Transpile = Transpiles.By<PieParser>(),
+            Source = static (source, reading) => new PieParser(source, reading),
             Name = PieParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Pie"),
             Icon = IconRef.Fluent("data_pie"),
@@ -568,7 +569,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new RadarEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, RadarParser.Parse),
-            Transpile = Transpiles.By<RadarParser>(),
+            Source = static (source, reading) => new RadarParser(source, reading),
             Name = RadarParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Radar"),
             Icon = IconRef.Fluent("radar"),
@@ -603,7 +604,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new XyEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, XyParser.Parse),
-            Transpile = Transpiles.By<XyParser>(),
+            Source = static (source, reading) => new XyParser(source, reading),
             Name = XyParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.XyChart"),
             Icon = IconRef.Fluent("data_bar_vertical"),
@@ -639,7 +640,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new IshikawaEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, IshikawaParser.Parse),
-            Transpile = Transpiles.By<IshikawaParser>(),
+            Source = static (source, reading) => new IshikawaParser(source, reading),
             Name = IshikawaParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Ishikawa"),
             Icon = IconRef.Fluent("food_fish"),
@@ -681,7 +682,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new ClassEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, ClassParser.Parse),
-            Transpile = Transpiles.By<ClassParser>(),
+            Source = static (source, reading) => new ClassParser(source, reading),
             Name = ClassParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Class"),
             Icon = IconRef.Fluent("diagram"),
@@ -722,7 +723,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new ArchitectureEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, ArchitectureParser.Parse),
-            Transpile = Transpiles.By<ArchitectureParser>(),
+            Source = static (source, reading) => new ArchitectureParser(source, reading),
             Name = ArchitectureParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Architecture"),
             Icon = IconRef.Fluent("server"),
@@ -769,7 +770,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new C4Edits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, C4Parser.Parse),
-            Transpile = Transpiles.By<C4Parser>(),
+            Source = static (source, reading) => new C4Parser(source, reading),
             Name = C4Parser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.C4"),
             Icon = IconRef.Fluent("building"),
@@ -819,7 +820,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new C4SequenceEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, C4SequenceParser.Parse),
-            Transpile = Transpiles.By<C4SequenceParser>(),
+            Source = static (source, reading) => new C4SequenceParser(source, reading),
             Name = C4SequenceParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.C4Sequence"),
             Icon = IconRef.Fluent("building_multiple"),
@@ -867,7 +868,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new SequenceEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, SequenceParser.Parse),
-            Transpile = Transpiles.By<SequenceParser>(),
+            Source = static (source, reading) => new SequenceParser(source, reading),
             Name = SequenceParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Sequence"),
             Icon = IconRef.Fluent("arrow_swap"),
@@ -901,7 +902,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new JourneyEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, JourneyParser.Parse),
-            Transpile = Transpiles.By<JourneyParser>(),
+            Source = static (source, reading) => new JourneyParser(source, reading),
             Name = JourneyParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Journey"),
             Icon = IconRef.Fluent("person_walking"),
@@ -940,7 +941,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new CynefinEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, CynefinParser.Parse),
-            Transpile = Transpiles.By<CynefinParser>(),
+            Source = static (source, reading) => new CynefinParser(source, reading),
             Name = CynefinParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Cynefin"),
             Icon = IconRef.Fluent("shape_organic"),
@@ -978,7 +979,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new MindmapEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, MindmapParser.Parse),
-            Transpile = Transpiles.By<MindmapParser>(),
+            Source = static (source, reading) => new MindmapParser(source, reading),
             Name = MindmapParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Mindmap"),
             Icon = IconRef.Fluent("text_bullet_list_tree"),
@@ -1021,7 +1022,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new KanbanEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, KanbanParser.Parse),
-            Transpile = Transpiles.By<KanbanParser>(),
+            Source = static (source, reading) => new KanbanParser(source, reading),
             Name = KanbanParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Kanban"),
             Icon = IconRef.Fluent("grid_kanban"),
@@ -1068,7 +1069,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new FlowchartEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, FlowchartParser.Parse),
-            Transpile = Transpiles.By<FlowchartParser>(),
+            Source = static (source, reading) => new FlowchartParser(source, reading),
             Name = FlowchartParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Flowchart"),
             Icon = IconRef.Fluent("flowchart"),
@@ -1112,7 +1113,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new FlowchartEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, SwimlaneParser.Parse),
-            Transpile = Transpiles.By<SwimlaneParser>(),
+            Source = static (source, reading) => new SwimlaneParser(source, reading),
             Name = SwimlaneParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Swimlane"),
             Icon = IconRef.Fluent("layout_column_three"),
@@ -1156,7 +1157,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new ErEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, ErParser.Parse),
-            Transpile = Transpiles.By<ErParser>(),
+            Source = static (source, reading) => new ErParser(source, reading),
             Name = ErParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Er"),
             Icon = IconRef.Fluent("database"),
@@ -1195,7 +1196,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new BlockEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, BlockParser.Parse),
-            Transpile = Transpiles.By<BlockParser>(),
+            Source = static (source, reading) => new BlockParser(source, reading),
             Name = BlockParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Block"),
             Icon = IconRef.Fluent("square_multiple"),
@@ -1237,7 +1238,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new StateEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, StateParser.Parse),
-            Transpile = Transpiles.By<StateParser>(),
+            Source = static (source, reading) => new StateParser(source, reading),
             Name = StateParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.State"),
             Icon = IconRef.Fluent("flowchart_circle"),
@@ -1275,7 +1276,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new RequirementEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, RequirementParser.Parse),
-            Transpile = Transpiles.By<RequirementParser>(),
+            Source = static (source, reading) => new RequirementParser(source, reading),
             Name = RequirementParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Requirement"),
             Icon = IconRef.Fluent("clipboard_task_list_ltr"),
@@ -1316,7 +1317,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new GanttEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, GanttParser.Parse),
-            Transpile = Transpiles.By<GanttParser>(),
+            Source = static (source, reading) => new GanttParser(source, reading),
             Name = GanttParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Gantt"),
             Icon = IconRef.Fluent("gantt_chart"),
@@ -1354,7 +1355,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new GitEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, GitParser.Parse),
-            Transpile = Transpiles.By<GitParser>(),
+            Source = static (source, reading) => new GitParser(source, reading),
             Name = GitParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.GitGraph"),
             Icon = IconRef.Fluent("branch_fork"),
@@ -1389,7 +1390,7 @@ internal static class Shipped
         {
             Writable = true,
             Editing = EventModelingEdits.Instance,
-            Transpile = Transpiles.By<EventModelingParser>(),
+            Source = static (source, reading) => new EventModelingParser(source, reading),
             Name = EventModelingParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.EventModeling"),
             Icon = IconRef.Fluent("board_split"),
@@ -1428,7 +1429,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new TimelineEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, TimelineParser.Parse),
-            Transpile = Transpiles.By<TimelineParser>(),
+            Source = static (source, reading) => new TimelineParser(source, reading),
             Name = TimelineParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Timeline"),
             Icon = IconRef.Fluent("timeline"),
@@ -1463,7 +1464,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new TreemapEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, TreemapParser.Parse),
-            Transpile = Transpiles.By<TreemapParser>(),
+            Source = static (source, reading) => new TreemapParser(source, reading),
             Name = TreemapParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.Treemap"),
             Icon = IconRef.Fluent("data_treemap"),
@@ -1507,7 +1508,7 @@ internal static class Shipped
             Writable = true,
             Editing = new DiagramEditing(new TreeViewEdits()),
             Bind = static (block, supplied) => MermaidParser.Bind(block, supplied, TreeViewParser.Parse),
-            Transpile = Transpiles.By<TreeViewParser>(),
+            Source = static (source, reading) => new TreeViewParser(source, reading),
             Name = TreeViewParser.Language,
             DisplayName = static () => Str.Get("Markdown.Language.TreeView"),
             Icon = IconRef.Fluent("text_bullet_list_tree"),
@@ -1641,7 +1642,7 @@ internal static class Shipped
         {
             Writable = true,
             Editing = new EditedBy(LatexEdits.Instance),
-            Transpile = Transpiles.By<TexParser>(),
+            Source = static (source, reading) => new TexParser(source, reading),
             Name = "latex",
                         DisplayName = static () => Str.Get("Markdown.Language.Latex"),
             Icon = IconRef.Fluent("math_formula"),
@@ -1661,7 +1662,7 @@ internal static class Shipped
             {
                 Writable = true,
                 Editing = AbcEdits.Instance,
-                Transpile = Transpiles.By<AbcParser>(),
+                Source = static (source, reading) => new AbcParser(source, reading),
                 Name = "abc",
                                 DisplayName = static () => Str.Get("Markdown.Language.Abc"),
                 Icon = IconRef.Fluent("music_note_1"),
@@ -1805,10 +1806,7 @@ internal static class Shipped
         Parser: () => source => ContentParse.Of(TextParser.Parse(source)),
         Stages: static (_, show) =>
         [
-            new TextIntoLines(),
-
-            // Last, because a line is only the same as it was when what it is cut into is too.
-            show.Unchanged,
+            new LinesGrouped(show.Memory),
         ],
         Builder: ContentLayouts.Text)
     {
@@ -1816,6 +1814,8 @@ internal static class Shipped
         BoxedAsWritten = true,
         WrapsLines = true,
         Windowed = TextParser.Windowed,
+        ReadsInPlace = TextParser.Windowed,
+        Source = static (source, reading) => new PlainTextParser(source, reading),
         ReadsFromLineStarts = true,
         LineHeight = TextSetting.LineHeight,
         UnitHeight = TextSetting.HeightOf,
@@ -1833,17 +1833,17 @@ internal static class Shipped
         Parser: () => source => ContentParse.Of(CodeParser.Parse(source, grammar ?? string.Empty)),
         Stages: static (_, show) =>
         [
-            show.Syntax is { Syntax: CodeSyntax syntax } read ? new CodeHighlights(syntax, read.At) : null,
-            new CodeLines(),
-
-            // Last, because a line is only the same as it was when what it is coloured as is too.
-            show.Unchanged,
+            // Its lines coloured and grouped as its grammar nests them, or — where no grammar reads it — grouped by how many.
+            show.Syntax is { Syntax: CodeSyntax syntax } read ? new CodeHighlights(syntax, read.At, show.Memory) : new LinesGrouped(show.Memory),
         ],
         Builder: ContentLayouts.Code)
         {
         Editing = CodeEdits,
             BoxedAsWritten = true,
             Windowed = () => CodeParser.Windowed(grammar ?? string.Empty),
+
+            // Read whole as a stretch at a time is: from the characters where they are held, and again only from the lines a change reached.
+            ReadsInPlace = () => CodeParser.Windowed(grammar ?? string.Empty),
             ReadsFromLineStarts = true,
             LineHeight = CodeSetting.LineHeight,
             UnitHeight = CodeSetting.HeightOf,

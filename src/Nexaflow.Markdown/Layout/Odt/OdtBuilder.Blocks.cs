@@ -43,7 +43,7 @@ public sealed partial class OdtBuilder
         var slices = Afresh(part, width);
         if (_trouble.Count != trouble || _paged != paged) return slices;
 
-        var basis = new Laying(width, _noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
+        var basis = LayingAt(width, _noteWidth);
         var laid = new LaidBlock(part, slices, _endnotes.GetRange(endnotes, _endnotes.Count - endnotes));
         laid.Kept();
         OdtKept.Keep(Memory, typeof(OdtBuilder), part.Node, basis, laid);
@@ -62,15 +62,29 @@ public sealed partial class OdtBuilder
     /// </summary>
     private LaidBlock? RecalledBlock(ContentPart part, double width, double noteWidth)
     {
-        var basis = new Laying(width, noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
-        if (OdtKept.Recalled<LaidBlock>(Memory, typeof(OdtBuilder), part.Node, basis) is not { } kept) return null;
+        if (OdtKept.Recalled<LaidBlock>(Memory, typeof(OdtBuilder), part.Node, LayingAt(width, noteWidth)) is not { } kept) return null;
 
-        var again = new Lazy<(List<OdtSlice> Slices, List<OdtSlice> Endnotes)>(() => Relaid(part, width, noteWidth));
-        kept.LaidAgainBy(() => again.Value, part);
+        // Only a slice that let go of its measuring, or carries slices of its own, is ever laid again from the block as it now reads.
+        if (kept.Rearms)
+        {
+            var again = new Lazy<(List<OdtSlice> Slices, List<OdtSlice> Endnotes)>(() => Relaid(part, width, noteWidth));
+            kept.LaidAgainBy(() => again.Value, part);
+        }
+
         _touched.Add(kept);
-
         return kept;
     }
+
+    /// <summary>
+    /// What laying a block of the text turns on besides the block, laid <paramref name="width"/> wide with its notes <paramref name="noteWidth"/> — said
+    /// once for each room a laying lays its blocks in, which is mostly one.
+    /// </summary>
+    private Laying LayingAt(double width, double noteWidth) =>
+        _laying is { } last && last.Width == width && last.NoteWidth == noteWidth
+            ? last
+            : _laying = new Laying(width, noteWidth, K, IsReadOnly, Document.Sheet, Document.Settings, Pictures, Changes, Style, Medium);
+
+    private Laying? _laying;
 
     /// <summary>
     /// <paramref name="part"/> laid afresh, its notes <paramref name="noteWidth"/> wide, for the slices of a kept laying that let go of their measuring:
@@ -112,17 +126,33 @@ public sealed partial class OdtBuilder
             foreach (var note in Endnotes) note.LetGo();
         }
 
+        /// <summary>Whether any slice of it could be laid again (<see cref="OdtSlice.Rearms"/>).</summary>
+        public bool Rearms
+        {
+            get
+            {
+                foreach (var slice in Slices) if (slice.Rearms) return true;
+                foreach (var note in Endnotes) if (note.Rearms) return true;
+
+                return false;
+            }
+        }
+
         /// <summary>Lays every slice of it that let go of its measuring as the same slice of <paramref name="again"/>, the block laid again from <paramref name="now"/>.</summary>
         public void LaidAgainBy(Func<(List<OdtSlice> Slices, List<OdtSlice> Endnotes)> again, ContentPart now)
         {
             for (var at = 0; at < Slices.Count; at++)
             {
+                if (!Slices[at].Rearms) continue;
+
                 var slice = at;
                 Slices[slice].LaidAgainBy(() => again().Slices[slice], now);
             }
 
             for (var at = 0; at < Endnotes.Count; at++)
             {
+                if (!Endnotes[at].Rearms) continue;
+
                 var note = at;
                 Endnotes[note].LaidAgainBy(() => again().Endnotes[note], now);
             }

@@ -228,7 +228,7 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
                     keeps: () => _unfound == unfound);
             });
 
-            return parts is null ? null : new StagedTree(document.With(parts), change.From(made));
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
         });
     }
 

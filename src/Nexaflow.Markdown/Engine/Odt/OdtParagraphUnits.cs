@@ -31,7 +31,7 @@ public sealed class OdtParagraphUnits : IDocumentUnits
 
     private OdtParagraphUnits(string source, ContentPart root, List<Unit> units)
     {
-        _state = new EditState(source, 0);
+        _state = new EditState(0);
         _root = root;
         _units = units;
     }

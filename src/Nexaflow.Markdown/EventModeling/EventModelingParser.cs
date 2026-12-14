@@ -2,6 +2,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Settings;
 using static Nexaflow.Markdown.EventModeling.EventModelingTokens;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.EventModeling;
 
@@ -27,9 +28,10 @@ namespace Nexaflow.Markdown.EventModeling;
 /// in while somebody writes (<see cref="Holds"/>).
 /// </para>
 /// </summary>
-public sealed class EventModelingParser : ITranspile
+public sealed class EventModelingParser : SourceParser
 {
-    private EventModelingParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public EventModelingParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -127,7 +129,10 @@ public sealed class EventModelingParser : ITranspile
     public static bool Holds(ContentNode? holder, ContentNode node) => node.Kind is EventModelingKinds.Name or EventModelingKinds.Value;
 
     /// <inheritdoc cref="ITranspile.Rewrite"/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>
     /// What words written into <paramref name="part"/> at <paramref name="start"/> are spelled as: only what the place can hold. A name

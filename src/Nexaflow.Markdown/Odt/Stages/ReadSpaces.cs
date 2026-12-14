@@ -33,13 +33,11 @@ internal sealed class ReadSpaces(StageMemory? memory = null) : IAstStage
     /// </summary>
     private ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> changes, int depth)
     {
-        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, changes, (_, child, stood, kept, within) =>
+        if (SyntaxChange.Followed(node.Children, was.Children, made.Children, changes, (_, child, stood, kept, within) =>
             child.IsDerived || child.IsLeaf ? child
             : within is not null && stood is not null && kept is not null && OdtReading.AboveBlocks(depth + 1) && !(child is OdtElementNode paragraph && (paragraph.Is(Text.P) || paragraph.Is(Text.H)))
                 ? this.Followed(child, stood, kept, within, depth + 1)
-                : this.Rebuilt(child));
-
-        if (children is null) return null;
+                : this.Rebuilt(child)) is not { } children) return null;
 
         var spaced = SyntaxChange.Remade(node, children);
         if (node.IsOrigin) OdtKept.Keep(memory, typeof(ReadSpaces), node, null, spaced);

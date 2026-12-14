@@ -81,12 +81,20 @@ public sealed partial class ContentEngine
 
     /// <summary>
     /// <paramref name="slow"/> as the engine runs it over <paramref name="text"/>, read in <paramref name="language"/>: what it found
-    /// there, once it has landed, applied — and until then, the tree as it was.
+    /// there, once it has landed, applied — and until then, the tree as the stage shows it meanwhile — each told what changed, where it was told.
     /// </summary>
-    private IAstStage Staging(ContentLanguage language, ContentDocument text, ISlowStage slow) =>
-        new AstStage(slow.Name, tree => Later(new(language, slow.Name, text, slow.Basis), slow.TakesTurnsWith, () => slow.Find(tree)) is { } found
-                                            ? slow.Apply(tree, found)
-                                            : slow.Meanwhile(tree));
+    private IAstStage Staging(ContentLanguage language, ContentDocument text, ISlowStage slow) => new SlowStaged(this, new(language, slow.Name, text, slow.Basis), slow);
+
+    /// <summary>A slow stage as the engine runs it (<see cref="Staging"/>): what it found applied where it has landed, and what it shows meanwhile where not.</summary>
+    private sealed class SlowStaged(ContentEngine engine, Kept key, ISlowStage slow) : IAstStage
+    {
+        public string Name => slow.Name;
+
+        public ContentNode Run(ContentNode tree) => this.Run(tree, null).Tree;
+
+        public StagedTree Run(ContentNode tree, SyntaxChange? change) =>
+            engine.Later(key, slow.TakesTurnsWith, () => slow.Find(tree)) is { } found ? slow.Apply(tree, found, change) : slow.Meanwhile(tree, change);
+    }
 
     /// <summary>
     /// What the slow work kept by <paramref name="key"/> came to, where it has landed — or null, starting <paramref name="work"/>

@@ -1,5 +1,6 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Music.Abc;
 
@@ -26,9 +27,12 @@ namespace Nexaflow.Markdown.Music.Abc;
 /// is what half-finished input always is.
 /// </para>
 /// </summary>
-public sealed class AbcParser : ITranspile
+public sealed class AbcParser : SourceParser
 {
-    private AbcParser() { }
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public AbcParser(ContentDocument source, SourceReading reading) : base(source, reading)
+    {
+    }
     /// <summary>The field letters ABC 2.1 defines. A line starting with any of them and a colon is a field.</summary>
     private const string FieldLetters = "ABCDFGHIKLMmNOPQRrSsTUVWwXZ+";
 
@@ -885,7 +889,10 @@ public sealed class AbcParser : ITranspile
     // ── Writing back ────────────────────────────────────────────────────────
 
     /// <inheritdoc/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>
     /// What <paramref name="text"/> is written as where it is going, or null where it cannot go there at all.

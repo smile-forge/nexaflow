@@ -3,6 +3,7 @@ using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Mermaid.Sequence;
 
@@ -35,9 +36,10 @@ namespace Nexaflow.Markdown.Mermaid.Sequence;
 /// in a name, where a state diagram does not.
 /// </para>
 /// </summary>
-public sealed class SequenceParser : ITranspile
+public sealed class SequenceParser : SourceParser
 {
-    private SequenceParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public SequenceParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -697,7 +699,10 @@ public sealed class SequenceParser : ITranspile
     // ── Writing back ────────────────────────────────────────────────────────
 
     /// <inheritdoc cref="ITranspile.Rewrite"/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>A change as a sequence diagram spells it.</summary>
     private static string? Spelled(ContentPart part, string text) =>

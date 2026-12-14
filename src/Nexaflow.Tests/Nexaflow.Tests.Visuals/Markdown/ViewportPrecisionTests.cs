@@ -61,7 +61,7 @@ public class ViewportPrecisionTests
         MarkdownEditorHarness.Pump();
 
         var state = shown.Current;
-        Assert.AreEqual(on.Number - 1, state.Document.LineOf(state.Caret), "the press meant another line than the one under it");
+        Assert.AreEqual(on.Number - 1, shown.Engine.WrittenSource.LineOf(state.Caret), "the press meant another line than the one under it");
     });
 
     [TestMethod]
@@ -106,7 +106,7 @@ public class ViewportPrecisionTests
         var near = engine.Frame.NearScreen(new LayoutRect(-1e9, screen.Y - screen.Height, 2e9, screen.Height * 3));
         Assert.IsNotNull(near, "the page stands on lines laid, so marks are asked for some");
 
-        var document = shown.Current.Document;
+        var document = shown.Engine.WrittenSource;
         var (first, last) = (document.LineOf(near.Value.Start) + 1, document.LineOf(near.Value.End) + 1);
         Assert.IsTrue(first <= line && line <= last, $"marks are asked for lines {first}-{last}, which leave out line {line} at the top of the page");
         Assert.IsTrue(last - first < 200, $"marks are asked for lines {first}-{last}, for a page {Tall:0} tall");
@@ -140,7 +140,7 @@ public class ViewportPrecisionTests
 
             clock.Stop();
             var state = surface.Editor.State;
-            Assert.AreEqual(line - 1 + 40, state.Document.LineOf(state.Caret), "forty presses, forty lines down");
+            Assert.AreEqual(line - 1 + 40, surface.Document.Current.LineOf(state.Caret), "forty presses, forty lines down");
             Assert.IsTrue(clock.Elapsed.TotalSeconds < 5, $"forty steps down took {clock.Elapsed.TotalSeconds:0.0}s");
         }, Typed);
     });
@@ -264,7 +264,7 @@ public class ViewportPrecisionTests
         Assert.IsTrue(shown.Engine.Places.Line(line), $"there is no line {line} to go to");
         for (var pass = 0; pass < 5; pass++) MarkdownEditorHarness.Pump();
 
-        shown.Engine.Editor.MoveCaretTo(shown.Current.Document.OffsetOf(line - 1));
+        shown.Engine.Editor.MoveCaretTo(shown.Engine.WrittenSource.OffsetOf(line - 1));
         MarkdownEditorHarness.Pump();
     }
 

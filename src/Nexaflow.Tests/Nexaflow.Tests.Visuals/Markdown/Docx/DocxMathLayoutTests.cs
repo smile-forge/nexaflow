@@ -59,7 +59,7 @@ public class DocxMathLayoutTests
     /// <summary><paramref name="body"/> laid as a document, in a medium reading the maths face's tables unless told another.</summary>
     private static Laid Lay(string body, string? settings = null, ILayoutMedium? medium = null) =>
         new ContentEngine(medium ?? new FontTablesMedium(AvaloniaMedium.OnThisThread), AvaloniaStyles.Light)
-            .Lay("docx", EditState.For(Package(body, settings)), AvaloniaStyles.Light, 1000, true);
+            .Lay("docx", ContentDocument.Of(Package(body, settings)), AvaloniaStyles.Light, 1000, true);
 
     private static List<(LayoutPiece Piece, LayoutRect Where)> Pieces(Laid laid, string kind) =>
         [.. laid.Root.Placed().Where(placed => placed.Piece.Kind == kind)];
@@ -218,7 +218,7 @@ public class DocxMathLayoutTests
         var text = string.IsNullOrEmpty(source) ? Package(Samples) : File.ReadAllText(source);
 
         var laid = new ContentEngine(new FontTablesMedium(AvaloniaMedium.OnThisThread), AvaloniaStyles.Light)
-            .Lay("docx", EditState.For(text), AvaloniaStyles.Light, 1000, true);
+            .Lay("docx", ContentDocument.Of(text), AvaloniaStyles.Light, 1000, true);
 
         var page = 0;
         foreach (var sheet in laid.Root.Children)

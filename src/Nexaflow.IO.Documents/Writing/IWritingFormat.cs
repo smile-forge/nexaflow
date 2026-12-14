@@ -71,9 +71,6 @@ public interface IWritingFormat
     /// </summary>
     bool WritesAsTyped { get; }
 
-    /// <summary>A new tally of what a document of it holds, for its footer: one for each document shown.</summary>
-    IWritingTally Tally();
-
     /// <summary>How a document of it holds the ends of its lines: as the file writes them, or each as one line feed.</summary>
     WritingLineEnds LineEnds { get; }
 

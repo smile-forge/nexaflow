@@ -313,7 +313,7 @@ internal static class DocxRibbon
     private static ContentChange? PageBreak(ContentEdit edit)
     {
         var state = edit.State;
-        var at = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var at = state.Caret;
         if (DocxDrawn.Holding(edit.Root, at) is not { } paragraph) return null;
 
         var prefix = DocxSpelling.Prefix(paragraph);

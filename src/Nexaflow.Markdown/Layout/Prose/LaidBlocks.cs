@@ -1,6 +1,7 @@
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout.Maths;
+using Nexaflow.Markdown.Pipeline;
 
 
 namespace Nexaflow.Markdown.Layout.Prose;
@@ -23,13 +24,43 @@ internal sealed class LaidBlocks
     /// it is. Not by the node: what another language wrote inside a block is put in it after this is said
     /// (the engine), which makes the block a node of its own and leaves it the block it was.
     /// </summary>
-    private readonly Dictionary<int, LaidBlock> _blocks = [];
+    private readonly LaidBlock?[] _blocks;
+
+    /// <summary>Nothing said yet of a document of <paramref name="count"/> parts.</summary>
+    public LaidBlocks(int count) => _blocks = count == 0 ? [] : new LaidBlock?[count];
 
     /// <summary>What was laid for the block that is the document's part <paramref name="at"/> — null for one never read.</summary>
-    public LaidBlock? For(int at) => _blocks.GetValueOrDefault(at);
+    public LaidBlock? For(int at) => (uint)at < (uint)_blocks.Length ? _blocks[at] : null;
 
     /// <summary>Says the block that is the document's part <paramref name="at"/> carries <paramref name="laid"/>.</summary>
     public void Add(int at, LaidBlock laid) => _blocks[at] = laid;
+
+    /// <summary>
+    /// What this says of a document, said of the one <paramref name="changes"/> made of it, of <paramref name="count"/> parts: each part the
+    /// changes left alone carries what it carried, wherever they moved it, and every part they made again carries nothing yet.
+    /// </summary>
+    public LaidBlocks FollowedBy(int count, IReadOnlyList<ChildChange> changes)
+    {
+        var made = new LaidBlocks(count);
+        var (now, was) = (0, 0);
+
+        foreach (var change in changes)
+        {
+            this.CopyTo(made, was, now, change.At - now);
+            was += change.At - now + change.Removed;
+            now = change.At + change.Inserted;
+        }
+
+        this.CopyTo(made, was, now, count - now);
+        return made;
+    }
+
+    /// <summary>Carries <paramref name="length"/> parts' worth from <paramref name="was"/> here to <paramref name="now"/> in <paramref name="into"/>, as far as both hold them.</summary>
+    private void CopyTo(LaidBlocks into, int was, int now, int length)
+    {
+        var copied = Math.Min(length, Math.Min(_blocks.Length - was, into._blocks.Length - now));
+        if (copied > 0) Array.Copy(_blocks, was, into._blocks, now, copied);
+    }
 
     /// <summary>What a document's reading says about its blocks, or null where nothing kept anything — found among the nodes, from the last, where it is hung.</summary>
     public static LaidBlocks? Of(ContentPart root)

@@ -54,8 +54,6 @@ public sealed class RtfWritingFormat : IWritingFormat
     /// <summary>No: what is typed is words among formatting, never the source as a whole.</summary>
     public bool WritesAsTyped => false;
 
-    public IWritingTally Tally() => new RtfWritingTally();
-
     /// <summary>As written: a line's end in RTF is a space between tokens, and the file keeps whichever it had.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
 

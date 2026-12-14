@@ -1,6 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Mermaid.Ishikawa;
 
@@ -23,9 +24,10 @@ namespace Nexaflow.Markdown.Mermaid.Ishikawa;
 /// <c>title</c>: a <c>%%</c> starting a line is a comment, and one later on it is part of what it says.
 /// </para>
 /// </summary>
-public sealed class IshikawaParser : ITranspile
+public sealed class IshikawaParser : SourceParser
 {
-    private IshikawaParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public IshikawaParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -63,7 +65,10 @@ public sealed class IshikawaParser : ITranspile
 
     /// <inheritdoc/>
     /// <remarks>Spelled as Mermaid spells it: nothing an Ishikawa diagram writes is spelled a way of its own.</remarks>
-    public static ContentChange? Rewrite(ContentChange change) => MermaidParser.Rewrite(change);
+    public static ContentChange? Spell(ContentChange change) => MermaidParser.Spell(change);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     // ── Lines ───────────────────────────────────────────────────────────────
 

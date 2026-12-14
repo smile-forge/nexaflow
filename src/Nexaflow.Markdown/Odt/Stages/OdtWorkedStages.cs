@@ -35,14 +35,12 @@ internal sealed class PromoteHeadings(StageMemory? memory = null) : IOutlineStag
     /// </summary>
     private ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> changes, int depth)
     {
-        var children = SyntaxChange.Followed(node.Children, was.Children, made.Children, changes, (_, child, stood, kept, within) =>
+        if (SyntaxChange.Followed(node.Children, was.Children, made.Children, changes, (_, child, stood, kept, within) =>
             child.IsDerived || child.IsLeaf ? child
             : within is not null && stood is not null && kept is not null && OdtReading.AboveBlocks(depth + 1) && Walked(child)
               && !(child is OdtElementNode heading && heading.Is(Text.H))
                 ? this.Followed(child, stood, kept, within, depth + 1)
-                : this.Promoted(child));
-
-        if (children is null) return null;
+                : this.Promoted(child)) is not { } children) return null;
 
         var promoted = SyntaxChange.Remade(node, children);
         if (node.IsOrigin) OdtKept.Keep(memory, typeof(PromoteHeadings), node, null, promoted);
@@ -267,7 +265,7 @@ internal sealed class FindPictures(Func<string, LayoutPicture?>? find, StageMemo
             return this.Gathered(child, come);
         });
 
-        return children is null ? null : SyntaxChange.Remade(node, children);
+        return children is { } followedParts ? SyntaxChange.Remade(node, followedParts) : null;
     }
 
     /// <summary>Gathers into <paramref name="names"/> every picture <paramref name="node"/>, as read last time, names — as kept of it, where it is an origin kept.</summary>

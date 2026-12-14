@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;
@@ -109,9 +110,31 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     /// <summary>
     /// The body's blocks, each laid at its section's column's width, gathered into the sections they end — read as nodes, and a block kept from the
     /// laying before put down as it was laid: only the blocks laid now are found as parts of the reading. Each block's place in the reading is kept by
-    /// the block (<see cref="Where"/>) and told where it now stands, so a page kept from a pouring before finds what it holds.
+    /// the block (<see cref="Where"/>), standing in the body (<see cref="DocxBodyAt"/>), so a page kept from a pouring before finds what it holds. Where
+    /// this reading was made from the one laid before by changes within the body's blocks, the sections laid then are followed through them
+    /// (<see cref="SectionsFollowed"/>), and only the blocks written in are laid.
     /// </summary>
     private List<DocxFlowSection> Sections(ContentPart root, int head, int tail, DocxSection last, string main, DocxBlockLaying laying)
+    {
+        var body = this.Body(root);
+        return this.SectionsFollowed(root, head, tail, last, main, laying, body) ?? this.SectionsLaid(root, head, tail, last, main, laying, body);
+    }
+
+    /// <summary>The body, said to stand in <paramref name="root"/>: kept from one laying to the next, so every block standing in it follows it there.</summary>
+    private DocxBodyAt Body(ContentPart root)
+    {
+        if (Memory?.Recalled<DocxBodyAt>(typeof(DocxBodyAt)) is not { } body)
+        {
+            body = new DocxBodyAt();
+            Memory?.Keep(typeof(DocxBodyAt), body);
+        }
+
+        body.Root = root;
+        return body;
+    }
+
+    /// <summary>Every block of the body laid, or taken as it was laid, gathered into the sections they end.</summary>
+    private List<DocxFlowSection> SectionsLaid(ContentPart root, int head, int tail, DocxSection last, string main, DocxBlockLaying laying, DocxBodyAt body)
     {
         var nodes = root.Node.Children;
 
@@ -127,43 +150,134 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
 
         foreach (var (upto, section) in ends)
         {
-            var width = section.ColumnPlaces().Select(column => DocxUnits.Dip(column.Width)).DefaultIfEmpty(DocxUnits.Dip(section.TextWidth)).First();
+            var width = ColumnWidth(section);
             var blocks = new List<DocxFlowBlock>();
 
             for (var at = from; at <= upto; at++)
-            {
-                var node = nodes[at];
-                if (node.IsDerived || node.Role == Roles.Trivia || node is not DocxElement) continue;
-
-                var (was, within) = this.Changed(at);
-                var where = this.Where(node, was).Stands(root, at);
-
-                // A table is laid as its rows, kept by the table — followed from how the table it stands for was laid, where only its rows changed.
-                if (node is DocxTable table)
-                {
-                    var rows = laying.TableKept(table, width, null) ?? laying.TableLaid(root.ChildAt(at), table, main, width, null, was, within);
-                    blocks.Add(new DocxFlowBlock(where, node, root, null, rows.Height) { Table = rows });
-                    continue;
-                }
-
-                if (kept?.For(at) is { Last: { } laidBefore } slot && laidBefore.Room == width && laidBefore.IsReadOnly == IsReadOnly)
-                {
-                    blocks.Add(new DocxFlowBlock(where, node, laidBefore.Part, laidBefore.Tree, laidBefore.Height));
-                    continue;
-                }
-
-                var part = root.ChildAt(at);
-                if (laying.Lay(part, main, width) is not { } laid) continue;
-
-                blocks.Add(new DocxFlowBlock(where.Is(part), node, part, laid.Tree, laid.Height));
-                if (kept?.For(at) is { } keeping) keeping.Last = new KeptLaying(part, laid.Tree, laid.Height, width, [], width, IsReadOnly);
-            }
+                if (this.FlowBlock(root, body, at, width, main, laying, kept) is { } block) blocks.Add(block);
 
             sections.Add(new DocxFlowSection(section, blocks));
             from = upto + 1;
         }
 
         return sections;
+    }
+
+    /// <summary>
+    /// The sections laid before, followed through the change that made this reading: the blocks it wrote in laid and spliced into their section where the
+    /// blocks it took out stood, every other block the very block it was, and those after a change that grew or shrank the body moved along — or null where
+    /// nothing laid before can be followed, or the change could move where a section ends: a section is ended by its last paragraph, and one written in
+    /// or taken out lays every section again.
+    /// </summary>
+    private List<DocxFlowSection>? SectionsFollowed(ContentPart root, int head, int tail, DocxSection last, string main, DocxBlockLaying laying, DocxBodyAt body)
+    {
+        if (this.Refilling(head, tail) is not { Sections: { Count: > 0 } before } || Reading.Change is not { } change || !Equals(before[^1].Section, last))
+            return null;
+
+        // Each section but the last ends with the paragraph ending it, so which section a place among the body's parts is in is said by the blocks.
+        for (var s = 0; s < before.Count - 1; s++)
+            if (before[s].Blocks is not { Count: > 0 } held || held[^1].Node is not DocxParagraph { Section: not null }) return null;
+
+        var (nodes, was) = (root.Node.Children, change.Before.Children);
+        var kept = LaidBlocks.Of(root);
+        var sections = new List<DocxFlowSection>(before);
+        var grown = 0;
+
+        foreach (var reached in change.Children)
+        {
+            if (reached.At <= head)
+            {
+                if (reached.Inserted != reached.Removed) return null;
+                continue;
+            }
+
+            if (reached.At >= tail) continue;
+
+            var stood = reached.At - grown;
+            for (var at = stood; at < stood + reached.Removed; at++)
+                if (was[at] is DocxParagraph { Section: not null }) return null;
+            for (var at = reached.At; at < reached.At + reached.Inserted; at++)
+                if (nodes[at] is DocxParagraph { Section: not null }) return null;
+
+            // The section it falls in, and where among its blocks: every block before it already stands where it now stands.
+            var s = 0;
+            while (s < sections.Count - 1 && sections[s].Blocks[^1].Where.Index < reached.At) s++;
+
+            var (section, blocks) = (sections[s].Section, sections[s].Blocks);
+            var first = FirstFrom(blocks, reached.At);
+            var removed = 0;
+            while (first + removed < blocks.Count && blocks[first + removed].Where.Index < reached.At + reached.Removed) removed++;
+
+            var width = ColumnWidth(section);
+            var made = new List<DocxFlowBlock>(reached.Inserted);
+            for (var at = reached.At; at < reached.At + reached.Inserted; at++)
+                if (this.FlowBlock(root, body, at, width, main, laying, kept) is { } block) made.Add(block);
+
+            sections[s] = sections[s] with { Blocks = blocks.Spliced(first, removed, CollectionsMarshal.AsSpan(made)) };
+
+            // What the change grew or shrank the body by moves every block after it along.
+            var by = reached.Inserted - reached.Removed;
+            if (by != 0)
+            {
+                for (var after = s; after < sections.Count; after++)
+                {
+                    var moving = sections[after].Blocks;
+                    for (var at = after == s ? first + made.Count : 0; at < moving.Count; at++) moving[at].Where.MovedBy(by);
+                }
+            }
+
+            grown += by;
+        }
+
+        if (!ReferenceEquals(sections[^1].Section, last)) sections[^1] = sections[^1] with { Section = last };
+        return sections;
+    }
+
+    /// <summary>Where among <paramref name="blocks"/> the first standing at <paramref name="at"/> among the body's parts or past it is — their count where none is.</summary>
+    private static int FirstFrom(ContentList<DocxFlowBlock> blocks, int at)
+    {
+        var (low, high) = (0, blocks.Count);
+        while (low < high)
+        {
+            var middle = low + ((high - low) / 2);
+            if (blocks[middle].Where.Index < at) low = middle + 1;
+            else high = middle;
+        }
+
+        return low;
+    }
+
+    /// <summary>How wide <paramref name="section"/>'s first column is: what its blocks are laid at.</summary>
+    private static double ColumnWidth(DocxSection section) =>
+        section.ColumnPlaces().Select(column => DocxUnits.Dip(column.Width)).DefaultIfEmpty(DocxUnits.Dip(section.TextWidth)).First();
+
+    /// <summary>
+    /// The block that is the document's part at <paramref name="at"/>, standing in <paramref name="body"/>, laid at <paramref name="width"/> — a table as its
+    /// rows — or taken as it was laid where it reads as it did (<paramref name="kept"/>); null for a part that is no block, or a block that lays as nothing.
+    /// </summary>
+    private DocxFlowBlock? FlowBlock(ContentPart root, DocxBodyAt body, int at, double width, string main, DocxBlockLaying laying, LaidBlocks? kept)
+    {
+        var node = root.Node.Children[at];
+        if (node.IsDerived || node.Role == Roles.Trivia || node is not DocxElement) return null;
+
+        var (was, within) = this.Changed(at);
+        var where = this.Where(node, was).Stands(body, at);
+
+        // A table is laid as its rows, kept by the table — followed from how the table it stands for was laid, where only its rows changed.
+        if (node is DocxTable table)
+        {
+            var rows = laying.TableKept(table, width, null) ?? laying.TableLaid(root.ChildAt(at), table, main, width, null, was, within);
+            return new DocxFlowBlock(where, node, root, null, rows.Height) { Table = rows };
+        }
+
+        if (kept?.For(at) is { Last: { } laidBefore } && laidBefore.Room == width && laidBefore.IsReadOnly == IsReadOnly)
+            return new DocxFlowBlock(where, node, laidBefore.Part, laidBefore.Tree, laidBefore.Height);
+
+        var part = root.ChildAt(at);
+        if (laying.Lay(part, main, width) is not { } laid) return null;
+
+        if (kept?.For(at) is { } keeping) keeping.Last = new KeptLaying(part, laid.Tree, laid.Height, width, [], width, IsReadOnly);
+        return new DocxFlowBlock(where.Found(part), node, part, laid.Tree, laid.Height);
     }
 
     /// <summary>
@@ -269,87 +383,105 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         return [.. anchors.OrderBy(anchor => anchor.Drawing.Placement.Order).Select(anchor => (anchor, DocxFloating.Box(page, anchor)))];
     }
 
-    /// <summary>Every page one under another, each at its own size on its paper, with room round it.</summary>
+    /// <summary>
+    /// Every page one under another, each at its own size on its paper, with room round it — put down a run of pages at a time, a run the reader reaches
+    /// none of mounted as it was put down before (<see cref="PageRuns"/>).
+    /// </summary>
     private Laid Composed(ContentPart root, IReadOnlyList<DocxPage> pages, LayoutInk paper, DocxObjects objects, DocxTypesetting types, bool[] seen, DocxPaging paging,
                           DocxNotesLaying notes)
     {
-        var build = new LayoutBuilder(Medium, pages.Count * 8);
-        // The pages stand for the whole document: what is picked out anywhere in it is a stretch of it, and nothing past it.
-        build.Open(DocxPieceKinds.Pages, root, stops: LayoutStops.None);
-
+        var tops = new double[pages.Count];
         var (wide, tall) = (0.0, 0.0);
         for (var index = 0; index < pages.Count; index++)
         {
-            var page = pages[index];
-            var sheet = new LayoutRect(0, 0, page.Width, page.Height);
-            build.Open(DocxPieceKinds.Page, null, new LayoutPoint(Margin, tall + Margin), LayoutStops.None, paints: new LayoutPaint(Clip: Medium.Rectangle(sheet)));
-            build.PageOn(sheet);
-            build.Draw(new WashMark(sheet, paper));
-
-            // A page the reader does not reach is its sheet alone, where it stands: put together when they come to it.
-            if (!seen[index])
-            {
-                build.Covers(sheet);
-                build.Close();
-                wide = Math.Max(wide, page.Width + (2 * Margin));
-                tall += page.Height + (2 * Margin);
-                continue;
-            }
-
-            if (page.Behind.Count > 0)
-            {
-                build.Open(DocxPieceKinds.Decoration, stops: LayoutStops.None);
-                foreach (var draw in page.Behind) draw(build);
-                build.Close();
-            }
-
-            // What floats among the text is stacked by its order: what stands behind the text under it, the rest over it — on a page kept from a
-            // pouring before, each found again as this reading has it.
-            if (!ReferenceEquals(page.Poured, paging))
-            {
-                Renoted(page, notes);
-                if (page.Anchors.Count > 0) Reanchored(page);
-            }
-            var floating = Floating(page);
-            foreach (var (anchor, box) in floating.Where(placed => placed.Anchor.Drawing.Placement.Behind))
-                objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
-
-            if (page.Header is { } header) build.Mount(new LayoutMount(header.Tree), header.At);
-            foreach (var placed in page.Body) build.Mount(placed.Mount(), placed.At);
-            if (page.Footer is { } footer) build.Mount(new LayoutMount(footer.Tree), footer.At);
-
-            // The lines' numbers, in the document's line-number style, each ending where its section says.
-            if (page.Numbered.Count > 0)
-            {
-                var type = types.Type(types.Facts.Styles.Run(new DocxRunLook { Style = "LineNumber" }, null, null), DocxScript.Ascii);
-                foreach (var (number, at) in page.Numbered)
-                {
-                    var glyphs = Medium.Shape(number, type.Face, type.Size, type.Ink);
-                    build.Draw(new TextMark(glyphs, new LayoutPoint(at.X - glyphs.Width, at.Y - glyphs.Baseline), type.Ink));
-                }
-            }
-
-            // The footnotes, from where the body ends, one under another.
-            var noteAt = page.Bottom;
-            foreach (var (_, tree, height, x, _) in page.Notes)
-            {
-                build.Mount(new LayoutMount(tree), new LayoutPoint(x, noteAt));
-                noteAt += height;
-            }
-
-            foreach (var (anchor, box) in floating.Where(placed => !placed.Anchor.Drawing.Placement.Behind))
-                objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
-
-            build.Covers(sheet);
-            build.Close();
-
-            wide = Math.Max(wide, page.Width + (2 * Margin));
-            tall += page.Height + (2 * Margin);
+            tops[index] = tall + Margin;
+            wide = Math.Max(wide, pages[index].Width + (2 * Margin));
+            tall += pages[index].Height + (2 * Margin);
         }
+
+        var build = new LayoutBuilder(Medium, (pages.Count / PageRuns.RunLength) + 2);
+        // The pages stand for the whole document: what is picked out anywhere in it is a stretch of it, and nothing past it.
+        build.Open(DocxPieceKinds.Pages, root, stops: LayoutStops.None);
+
+        var runs = Memory?.Recalled<PageRuns>(typeof(PageRuns)) ?? new PageRuns();
+        Memory?.Keep(typeof(PageRuns), runs);
+        runs.PutDown(build, Medium, pages.Count, index => new PageRuns.Standing(pages[index], tops[index], seen[index], Pieces(pages[index], seen[index])), paper.Color,
+                     (into, index, top) => this.PageLaid(into, pages[index], top, paper, objects, types, seen[index], paging, notes));
 
         build.Close();
         return new Laid(build.Seal(), wide, tall, []);
     }
+
+    /// <summary>
+    /// <paramref name="page"/> laid into <paramref name="build"/>, its top <paramref name="top"/> down: its sheet of paper, and — where the reader reaches it —
+    /// everything it holds; a page they do not reach is its sheet alone, put together when they come to it.
+    /// </summary>
+    private void PageLaid(LayoutBuilder build, DocxPage page, double top, LayoutInk paper, DocxObjects objects, DocxTypesetting types, bool seen, DocxPaging paging,
+                          DocxNotesLaying notes)
+    {
+        var sheet = new LayoutRect(0, 0, page.Width, page.Height);
+        build.Open(DocxPieceKinds.Page, null, new LayoutPoint(Margin, top), LayoutStops.None, paints: new LayoutPaint(Clip: Medium.Rectangle(sheet)));
+        build.PageOn(sheet);
+        build.Draw(new WashMark(sheet, paper));
+
+        if (!seen)
+        {
+            build.Covers(sheet);
+            build.Close();
+            return;
+        }
+
+        if (page.Behind.Count > 0)
+        {
+            build.Open(DocxPieceKinds.Decoration, stops: LayoutStops.None);
+            foreach (var draw in page.Behind) draw(build);
+            build.Close();
+        }
+
+        // What floats among the text is stacked by its order: what stands behind the text under it, the rest over it — on a page kept from a
+        // pouring before, each found again as this reading has it.
+        if (!ReferenceEquals(page.Poured, paging))
+        {
+            Renoted(page, notes);
+            if (page.Anchors.Count > 0) Reanchored(page);
+        }
+        var floating = Floating(page);
+        foreach (var (anchor, box) in floating.Where(placed => placed.Anchor.Drawing.Placement.Behind))
+            objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
+
+        if (page.Header is { } header) build.Mount(new LayoutMount(header.Tree), header.At);
+        foreach (var placed in page.Body) build.Mount(placed.Mount(), placed.At);
+        if (page.Footer is { } footer) build.Mount(new LayoutMount(footer.Tree), footer.At);
+
+        // The lines' numbers, in the document's line-number style, each ending where its section says.
+        if (page.Numbered.Count > 0)
+        {
+            var type = types.Type(types.Facts.Styles.Run(new DocxRunLook { Style = "LineNumber" }, null, null), DocxScript.Ascii);
+            foreach (var (number, at) in page.Numbered)
+            {
+                var glyphs = Medium.Shape(number, type.Face, type.Size, type.Ink);
+                build.Draw(new TextMark(glyphs, new LayoutPoint(at.X - glyphs.Width, at.Y - glyphs.Baseline), type.Ink));
+            }
+        }
+
+        // The footnotes, from where the body ends, one under another.
+        var noteAt = page.Bottom;
+        foreach (var (_, tree, height, x, _) in page.Notes)
+        {
+            build.Mount(new LayoutMount(tree), new LayoutPoint(x, noteAt));
+            noteAt += height;
+        }
+
+        foreach (var (anchor, box) in floating.Where(placed => !placed.Anchor.Drawing.Placement.Behind))
+            objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
+
+        build.Covers(sheet);
+        build.Close();
+    }
+
+    /// <summary>About how many pieces laying <paramref name="page"/> puts down: its sheet, and — put together — a mount for everything it holds.</summary>
+    private static int Pieces(DocxPage page, bool seen) =>
+        seen ? 8 + page.Body.Count + page.Notes.Count + (2 * page.Anchors.Count) + page.Behind.Count : 2;
 
     /// <summary>
     /// Which of <paramref name="pages"/> are put together where the reader's reach is asked (<see cref="ContentBuilder.ReaderReach"/>): every

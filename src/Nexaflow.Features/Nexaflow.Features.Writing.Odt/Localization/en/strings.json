@@ -5,8 +5,5 @@
   "Odt.Action.AsOdt": "As OpenDocument",
   "Odt.Action.AsOdtTip": "Show the document as the pages it is printed on: its styles, lists, tables, pictures and notes",
   "Odt.Action.AsOdtDescription": "OpenDocument text (ODT) in a Writing page: laid out as its pages, searchable, editable in place, with its words for the assistant (.odt, .ott, .fodt)",
-
-  "Odt.Footer.WordsFormat": "{0:N0} words",
-  "Odt.Footer.ParagraphsFormat": "{0:N0} paragraphs",
   "Odt.Error.NotOdt": "This file isn't an OpenDocument text: it doesn't use OpenDocument's office namespace."
 }

@@ -329,44 +329,30 @@ public class MarkdownViewModelTests
     /// </summary>
     [TestMethod]
     [CoversNode("markdown-doc-stats")]
-    public async Task TheFooter_SaysWhatTheFormatCounts_AsTheDocumentChanges()
+    public async Task TheFooter_SaysWhatTheDocumentsParserCounts_OnceChangesSettle()
     {
-        var (vm, _) = await MakeWithShellAsync("# Title\n\nBody text here.\n", new CountedMarkdown());
+        var path = TestTemp.CreateFile();
+        File.WriteAllText(path, "# Title\n\nBody text here.\n");
+        _tempFiles.Add(path);
 
-        Assert.AreEqual("5 words · 3 lines", string.Join(" · ", vm.StatusItems.Select(item => item.Text)),
+        Action? settle = null;
+        var shell = Substitute.For<IShellServices>();
+        shell.CreateUiDelay(Arg.Any<TimeSpan>(), Arg.Do<Action>(elapsed => settle = elapsed), Arg.Any<UiTimerPriority>()).Returns(Substitute.For<IUiTimer>());
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance);
+        await vm.Loaded;
+
+        Assert.AreEqual(1, vm.StatusItems.Count, "nothing shows the document, so nothing counts it but the file's size");
+
+        PageEngines.Show(vm.Editor, vm.WrittenIn);
+        Assert.AreEqual("5 words · 3 lines", string.Join(" · ", vm.StatusItems.Take(2).Select(item => item.Text)),
             "the trailing newline ends the third line rather than starting a fourth");
 
         vm.Document.WriteWhole("one  two\tthree\nfour");
-        Assert.AreEqual("4 words · 2 lines", string.Join(" · ", vm.StatusItems.Select(item => item.Text)),
+        Assert.AreEqual("5 words · 3 lines", string.Join(" · ", vm.StatusItems.Take(2).Select(item => item.Text)), "not counted at every key");
+
+        settle!();
+        Assert.AreEqual("4 words · 2 lines", string.Join(" · ", vm.StatusItems.Take(2).Select(item => item.Text)),
             "runs of mixed whitespace separate one word, not several");
-    }
-
-    /// <summary>Markdown, its footer said plainly — words and lines as numbers, in no language's words — so a test can read it.</summary>
-    private sealed class CountedMarkdown : IWritingFormat
-    {
-        private readonly MarkdownWritingFormat _markdown = new();
-        public string Id => _markdown.Id;
-        public string DisplayName => _markdown.DisplayName;
-        public IReadOnlyList<string> Extensions => _markdown.Extensions;
-        public IReadOnlyList<WritingFileType> SaveTypesFor(string path) => _markdown.SaveTypesFor(path);
-        public string? WrittenIn(string path) => _markdown.WrittenIn(path);
-        public System.Text.Encoding? Encoding => _markdown.Encoding;
-        public IWritingPackage? Package => _markdown.Package;
-        public IWritingAttachments? Attachments => _markdown.Attachments;
-        public WritingViews Views => _markdown.Views;
-        public bool HasOutline => _markdown.HasOutline;
-        public WritingUnit Unit => _markdown.Unit;
-        public bool WritesAsTyped => _markdown.WritesAsTyped;
-        public WritingLineEnds LineEnds => _markdown.LineEnds;
-        public IWritingTally Tally() => new Plainly();
-
-        private sealed class Plainly : IWritingTally
-        {
-            private readonly DocumentCounts _counts = new();
-            public void Count(ContentDocument document) => _counts.Count(document.ToString());
-            public void Carry(ContentSourceChange change) => _counts.Carry(change);
-            public IReadOnlyList<WritingStatusItem> Status(long bytes) => [new($"{_counts.Words} words"), new($"{_counts.Lines} lines")];
-        }
     }
 
     [TestMethod]

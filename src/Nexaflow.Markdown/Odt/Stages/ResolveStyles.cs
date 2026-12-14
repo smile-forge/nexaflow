@@ -48,13 +48,11 @@ internal sealed class ResolveStyles(StageMemory? memory = null) : IAstStage
             if (!ReferenceEquals(sheet, before.Sheet)) return null;
 
             var walk = new Walk(sheet, this.Controls(root), memory);
-            var parts = SyntaxChange.Followed(root.Children, was.Children, made.Children, change!.Children, (_, part, stood, kept, within) =>
+            if (SyntaxChange.Followed(root.Children, was.Children, made.Children, change!.Children, (_, part, stood, kept, within) =>
                 part is not OdtElementNode document ? part
                 : within is not null && stood is OdtElementNode read && kept is OdtElementNode worked
                     ? walk.Followed(document, read, worked, within, OdtDocumentNode.PartOf(document), 0)
-                    : null);
-
-            if (parts is null) return null;
+                    : null) is not { } parts) return null;
 
             // What the settings say, where they are the very settings they were.
             var settings = ReferenceEquals(OdtSettings.Said(root.Children.OfType<OdtElementNode>()), OdtSettings.Said(was.Children.OfType<OdtElementNode>()))
@@ -198,7 +196,7 @@ internal sealed class ResolveStyles(StageMemory? memory = null) : IAstStage
             for (var run = 0; held is not null && run < within.Count; run++)
                 if (within[run].Within is null && (left[run] ?? spans[run].Before) != spans[run].After) held = null;
 
-            return held is null ? null : (OdtElementNode)SyntaxChange.Remade(element, held);
+            return held is { } followedParts ? (OdtElementNode)SyntaxChange.Remade(element, followedParts) : null;
         }
 
         /// <summary>

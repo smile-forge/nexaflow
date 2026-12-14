@@ -16,7 +16,7 @@ public class LineUnitsTests
     private static string Made(string source, ContentChange? change)
     {
         Assert.IsNotNull(change, "the edit was asked for where it can be written");
-        return new EditState(source, 0).Made(change).Document.ToString();
+        return WrittenState.Of(source, 0).OnceWritten(change).Document.ToString();
     }
 
     [TestMethod]

@@ -27,7 +27,7 @@ public class DocxOutOfRangeTests
                       + "<w:p><w:r><w:t>After</w:t></w:r></w:p>"
                       + "</w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(package), AvaloniaStyles.Light, 800, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 800, true);
         var words = string.Join(' ', laid.Tree.Root.SelfAndDescendants().Where(piece => piece.Words is not null).Select(piece => piece.Words!.Glyphs.Text));
 
         Assert.AreEqual(0, laid.Trouble.Count, "nothing of it shown as written: " + string.Join("; ", laid.Trouble.Select(trouble => trouble.Message)));

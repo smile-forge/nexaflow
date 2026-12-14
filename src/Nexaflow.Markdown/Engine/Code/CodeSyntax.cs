@@ -75,9 +75,6 @@ internal sealed class CodeSyntax : IReadingSyntax
     /// <summary>The reading's characters at this version.</summary>
     public IContentCharacters Characters { get; }
 
-    /// <summary>The lines the reading was last cut into, kept for every version of it (<see cref="CodeLinePool"/>).</summary>
-    public CodeLinePool Lines => _history.Lines;
-
     /// <summary>Whether <paramref name="other"/> is a version of the same reading.</summary>
     public bool Shares(CodeSyntax other) => ReferenceEquals(_history, other._history);
 
@@ -116,10 +113,20 @@ internal sealed class CodeSyntax : IReadingSyntax
     public IReadOnlyList<HighlightSpan> Known(int start, int end) => _history.Known(this.Version, start, end);
 
     /// <summary>What can be folded in this version, as last parsed and carried here, in order — quick: no parse, nothing native.</summary>
-    public IReadOnlyList<(int Start, int End)> Folds() => _history.Folds(this.Version);
+    public IReadOnlyList<(int Start, int End)> Folds() => _history.Folds(this.Version, int.MinValue, int.MaxValue);
+
+    /// <summary>What can be folded in this version reaching into the stretch from <paramref name="start"/> to <paramref name="end"/>, in order.</summary>
+    public IReadOnlyList<(int Start, int End)> Folds(int start, int end) => _history.Folds(this.Version, start, end);
 
     /// <summary>The stretches <paramref name="changed"/>, found in <paramref name="version"/>, where they stand in this version — none, where this does not follow from it.</summary>
     public IEnumerable<(int Start, int End)> Since(int version, IReadOnlyList<(int Start, int End)> changed) => _history.Mapped(version, this.Version, changed);
+
+    /// <summary>
+    /// Every stretch a parse found otherwise since <paramref name="version"/> — one parsed — where it stands in this version, the last parsed: so a
+    /// stretch coloured as that version is coloured again only there. Null where that is not known: this is not the last version parsed, or the
+    /// parses since are not all remembered.
+    /// </summary>
+    public IReadOnlyList<(int Start, int End)>? ChangedSince(int version) => _history.ChangedSince(version, this.Version);
 
     /// <summary>Where <paramref name="offset"/> is in <paramref name="characters"/> as tree-sitter counts it: its row, and how far along the row.</summary>
     private static (int Row, int Column) Point(IContentCharacters characters, int offset)
@@ -137,6 +144,9 @@ internal sealed class CodeSyntax : IReadingSyntax
         /// <summary>How many stretches' colours are kept, newest first, for colouring a stretch until its own land.</summary>
         private const int FoundKept = 64;
 
+        /// <summary>How many parses are remembered, for a stretch coloured as one of them to be coloured again only where the parses since found otherwise.</summary>
+        private const int ParsesKept = 64;
+
         private readonly Lock _gate = new();
 
         /// <summary>Each version made by an edit: the version it was made from, and the edit.</summary>
@@ -153,11 +163,14 @@ internal sealed class CodeSyntax : IReadingSyntax
         /// <summary>What the last tree parsed says can be folded, and which version that is — read on the pass that parsed it.</summary>
         private (int Version, IReadOnlyList<FoldRange> Folds)? _folds;
 
+        /// <summary>
+        /// The parses since the last one from nothing, oldest first, as many as <see cref="ParsesKept"/>: the version each was parsed from, the version it
+        /// is, and the stretches it found otherwise — where they stand in the last version parsed, every parse carrying those before it through its edits.
+        /// </summary>
+        private readonly List<(int From, int Version, List<(int Start, int End)> Ranges)> _parses = [];
+
         /// <summary>The newest version made.</summary>
         public int Latest { get; private set; }
-
-        /// <summary>The lines the reading was last cut into.</summary>
-        public CodeLinePool Lines { get; } = new();
 
         /// <summary>Makes the version <paramref name="edit"/> makes of <paramref name="before"/>.</summary>
         public int Edited(int before, CodeEdit edit)
@@ -211,6 +224,7 @@ internal sealed class CodeSyntax : IReadingSyntax
                 {
                     // Every tree is read under the reader's lock, which this holds, so the one replaced is read by nothing now.
                     _parsed?.Tree.Dispose();
+                    this.Logged(parsed, syntax.Version, old is null ? null : changed);
                     _parsed = (made, syntax.Version);
                     this.Forget(syntax.Version);
                 }
@@ -268,22 +282,24 @@ internal sealed class CodeSyntax : IReadingSyntax
         }
 
         /// <summary>
-        /// What can be folded in <paramref name="version"/>: what the last tree parsed said, carried through every change since — what a change
-        /// took the whole of left out; nothing, where nothing has been parsed yet or this does not follow from it.
+        /// What can be folded in <paramref name="version"/> reaching into the stretch from <paramref name="start"/> to <paramref name="end"/>: what the last
+        /// tree parsed said, carried through every change since — what a change took the whole of left out; nothing, where nothing has been parsed yet or
+        /// this does not follow from it.
         /// </summary>
-        public IReadOnlyList<(int Start, int End)> Folds(int version)
+        public IReadOnlyList<(int Start, int End)> Folds(int version, int start, int end)
         {
             lock (_gate)
             {
                 if (_folds is not var (parsed, folds)) return [];
-                if (parsed == version) return [.. folds.Select(fold => (fold.Start, fold.End))];
-                if (parsed > version || this.Edits(parsed, version) is not { } edits) return [];
 
-                var carried = new List<(int Start, int End)>(folds.Count);
+                List<CodeEdit>? edits = parsed == version ? [] : parsed > version ? null : this.Edits(parsed, version);
+                if (edits is null) return [];
+
+                var carried = new List<(int Start, int End)>();
                 foreach (var fold in folds)
                 {
-                    var (start, end) = (Through(fold.Start, edits, before: true), Through(fold.End, edits, before: false));
-                    if (end > start) carried.Add((start, end));
+                    var (from, to) = edits.Count == 0 ? (fold.Start, fold.End) : (Through(fold.Start, edits, before: true), Through(fold.End, edits, before: false));
+                    if (to > from && to > start && from < end) carried.Add((from, to));
                 }
 
                 return carried;
@@ -325,6 +341,58 @@ internal sealed class CodeSyntax : IReadingSyntax
 
             edits.Reverse();
             return edits;
+        }
+
+        /// <summary>
+        /// Remembers the parse of <paramref name="version"/> from <paramref name="parsed"/>, the last tree parsed, finding <paramref name="changed"/>
+        /// otherwise — every parse remembered before carried through the edits between to where it stands now; a parse from nothing, null, forgets every
+        /// parse before it, since nothing it found otherwise is known. Called holding the gate, before the edits it carries through are let go.
+        /// </summary>
+        private void Logged((Tree Tree, int Version)? parsed, int version, IReadOnlyList<(int Start, int End)>? changed)
+        {
+            if (changed is null || parsed is not { } from || this.Edits(from.Version, version) is not { } edits)
+            {
+                _parses.Clear();
+                return;
+            }
+
+            for (var index = 0; index < _parses.Count; index++)
+            {
+                var ranges = _parses[index].Ranges;
+                for (var at = 0; at < ranges.Count; at++)
+                {
+                    var (start, end) = ranges[at];
+                    var moved = Through(start, edits, before: true);
+                    ranges[at] = (moved, Math.Max(Through(end, edits, before: false), moved));
+                }
+            }
+
+            _parses.Add((from.Version, version, [.. changed]));
+            if (_parses.Count > ParsesKept) _parses.RemoveAt(0);
+        }
+
+        /// <summary>Every stretch the parses after <paramref name="version"/> up to <paramref name="now"/>, the last parsed, found otherwise — null where that is not known.</summary>
+        public IReadOnlyList<(int Start, int End)>? ChangedSince(int version, int now)
+        {
+            lock (_gate)
+            {
+                if (version == now) return [];
+                if (_parsed?.Version != now) return null;
+
+                var changed = new List<(int Start, int End)>();
+                var reached = now;
+
+                for (var index = _parses.Count - 1; index >= 0 && reached != version; index--)
+                {
+                    var (from, made, ranges) = _parses[index];
+                    if (made != reached) return null;
+
+                    changed.AddRange(ranges);
+                    reached = from;
+                }
+
+                return reached == version ? changed : null;
+            }
         }
 
         /// <summary>Lets go of the edits no version still asked about needs: those before the oldest of the last tree parsed and the stretches found.</summary>

@@ -15,8 +15,6 @@
   "Writing.Banner.Reload": "Reload",
   "Writing.Banner.ReloadTip": "Read the file as it is now, losing the changes you haven't saved",
   "Writing.Error.TooLongFormat": "{0} is too long to lay out as writing ({1:N0} characters). Open it as text instead.",
-  "Writing.Footer.WordsFormat": "{0:N0} words",
-  "Writing.Footer.LinesFormat": "{0:N0} lines",
   "Writing.Toolbar.ViewModeTip": "What to show: the rendered document, both side by side, or the raw markdown source",
   "Writing.Toolbar.ModeRendered": "Rendered",
   "Writing.Toolbar.ModeSplit": "Split",

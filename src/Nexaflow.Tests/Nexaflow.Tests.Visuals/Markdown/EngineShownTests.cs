@@ -64,7 +64,7 @@ public class EngineShownTests
         Assert.IsNotNull(near, "a screen said is a stretch near it");
         Assert.IsNull(engine.NearScreen(null), "nothing is near a screen nobody has said");
 
-        var rows = engine.RowsOfLines(0, engine.State.Document.Length, near!.Value).ToList();
+        var rows = engine.RowsOfLines(0, engine.WrittenSource.Length, near!.Value).ToList();
         Assert.AreEqual(4, rows.Count, "a row for every line");
         Assert.IsTrue(rows.Zip(rows.Skip(1)).All(pair => pair.First.Top < pair.Second.Top), "the rows run down the page");
         Assert.IsTrue(rows.All(row => row.Tall > 0), "and each has a height");
@@ -80,7 +80,7 @@ public class EngineShownTests
             engine.Show(new ShownAs(AvaloniaStyles.Dark with { DevicePixel = 1 / perUnit }) { Language = ContentLanguages.AsTyped });
             engine.Fit(400);
 
-            var document = engine.State.Document;
+            var document = engine.WrittenSource;
             var tops = Enumerable.Range(0, 30).Select(line => engine.Laid.Root.CaretRect(document.OffsetOf(line)).Y).ToList();
             var apart = tops.Zip(tops.Skip(1), (above, below) => Math.Round((below - above) * perUnit, 6)).Distinct().ToList();
 
@@ -161,7 +161,7 @@ public class EngineShownTests
 
         engine.KeyboardHeld(true);
         engine.ReleaseCaret();
-        engine.Replace(engine.State.MoveCaretTo(0).Insert("zero "));
+        engine.Replace(engine.State.MoveCaretTo(0).Inserting("zero "));
         Assert.IsTrue(engine.HasCaret, "a change nobody typed, while the keyboard is held, shows the caret where it left it");
 
         engine.KeyboardHeld(false);
@@ -172,6 +172,28 @@ public class EngineShownTests
         engine.ReleaseCaret();
         engine.TakeCaret(0);
         Assert.IsTrue(engine.HasCaret, "and so does one put at a place in it");
+    });
+
+    [TestMethod]
+    public void ThePageReplacingItsText_IsAChangeTakenBackAsOne_KeepingOrClearingWhatIsPickedOut() => UiThread.Run(() =>
+    {
+        var engine = Laid("one two three", ContentLanguages.AsTyped);
+        var document = engine.EditedDocument;
+        var parser = engine.RootParser;
+
+        engine.Apply(engine.State.Select(4, 3), notify: false);
+        document.WriteAs("one too three four", keepsPicked: true);
+
+        Assert.AreEqual("one too three four", engine.WrittenSource.ToString());
+        Assert.AreSame(parser, engine.RootParser, "a replacement is a change read again by the same parser, not another document read from nothing");
+        Assert.AreEqual(new EditRange(4, 3), engine.State.Selection.Single(), "what was picked out kept where it stood");
+
+        document.WriteAs("one", keepsPicked: false);
+        Assert.AreEqual(0, engine.State.Caret, "cleared: the caret at the start");
+        Assert.AreEqual(0, engine.State.Selection.Count, "and nothing picked out");
+
+        engine.Undo();
+        Assert.AreEqual("one too three four", engine.WrittenSource.ToString(), "each replacement is a step of its own to take back");
     });
 
     private static ContentEngine Laid(string text, string? language)

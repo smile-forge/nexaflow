@@ -70,12 +70,15 @@ public class AbcKeyTests
     /// <summary>The tune once a key doing <paramref name="kind"/> was pressed at <paramref name="caret"/>.</summary>
     private static string Pressed(int caret, EditKind kind, string text)
     {
-        var state = new EditState(Tune, caret);
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay("abc", state, AvaloniaStyles.Dark, 700, readOnly: false);
-        var made = ContentEngine.Edited(kind, text, new Landing(state, laid, -1));
+        var state = WrittenState.Of(Tune, caret);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay("abc", state.Document, AvaloniaStyles.Dark, 700, readOnly: false, state.State);
+        var made = ContentEngine.Edited(kind, text, new Landing(state.State, laid, null));
 
         Assert.IsNotNull(made, $"{kind} '{text}' at {caret} was not answered at all");
-        return made.Document.ToString();
+
+        var written = state.OnceRewritten(made, ContentLanguages.For("abc")!);
+        Assert.IsNotNull(written, $"{kind} '{text}' at {caret} was answered with what the tune cannot write");
+        return written.Document.ToString();
     }
 
     /// <summary>The music line of a tune, which is the last thing written in this one.</summary>

@@ -39,7 +39,7 @@ public class EditorKeysTests
         engine.Input(new ContentKey(EditingKey.Right, HeldKeys.Control | HeldKeys.Shift));
         engine.Input(new ContentKey(EditingKey.Right, HeldKeys.Control | HeldKeys.Shift));
 
-        Assert.AreEqual("alpha beta ", engine.State.SelectedText);
+        Assert.AreEqual("alpha beta ", engine.WrittenPicked());
     });
 
     [TestMethod]
@@ -48,13 +48,13 @@ public class EditorKeysTests
         var engine = Typed("alpha beta gamma", caret: 11);
 
         engine.Input(new ContentKey(EditingKey.Back, HeldKeys.Control));
-        Assert.AreEqual("alpha gamma", engine.State.Document.ToString());
+        Assert.AreEqual("alpha gamma", engine.WrittenSource.ToString());
 
         engine.Input(new ContentKey(EditingKey.Delete, HeldKeys.Control));
-        Assert.AreEqual("alpha ", engine.State.Document.ToString());
+        Assert.AreEqual("alpha ", engine.WrittenSource.ToString());
 
         engine.Undo();
-        Assert.AreEqual("alpha gamma", engine.State.Document.ToString(), "each was a step of its own to take back");
+        Assert.AreEqual("alpha gamma", engine.WrittenSource.ToString(), "each was a step of its own to take back");
     });
 
     [TestMethod]
@@ -64,7 +64,7 @@ public class EditorKeysTests
 
         engine.Input(new ContentKey(EditingKey.B, HeldKeys.Control));
 
-        Assert.AreEqual("plain words", engine.State.Document.ToString(), "text has no way to say strong, so nothing is written");
+        Assert.AreEqual("plain words", engine.WrittenSource.ToString(), "text has no way to say strong, so nothing is written");
     });
 
     [TestMethod]
@@ -75,7 +75,7 @@ public class EditorKeysTests
 
         engine.Input(new ContentKey(EditingKey.B, HeldKeys.Control));
 
-        Assert.AreEqual("Some **words** here.", engine.State.Document.ToString());
+        Assert.AreEqual("Some **words** here.", engine.WrittenSource.ToString());
     });
 
     [TestMethod]
@@ -98,13 +98,13 @@ public class EditorKeysTests
         var engine = Typed("one two three", caret: 0);
 
         engine.Editor.Select(4, 3);
-        Assert.AreEqual("two", engine.State.SelectedText);
+        Assert.AreEqual("two", engine.WrittenPicked());
 
         engine.Editor.ReplaceSelection("2");
-        Assert.AreEqual("one 2 three", engine.State.Document.ToString());
+        Assert.AreEqual("one 2 three", engine.WrittenSource.ToString());
 
         engine.Undo();
-        Assert.AreEqual("one two three", engine.State.Document.ToString(), "what the page wrote was one step to take back");
+        Assert.AreEqual("one two three", engine.WrittenSource.ToString(), "what the page wrote was one step to take back");
     });
 
     [TestMethod]
@@ -117,7 +117,7 @@ public class EditorKeysTests
         var engine = Typed("ignored", caret: 0);
         engine.Editor = editor;
 
-        Assert.AreEqual("first second", engine.State.Document.ToString());
+        Assert.AreEqual("first second", engine.WrittenSource.ToString());
         Assert.AreEqual(6, engine.State.Caret);
         Assert.IsTrue(editor.IsShown);
     });

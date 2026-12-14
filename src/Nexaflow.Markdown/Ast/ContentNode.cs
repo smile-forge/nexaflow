@@ -49,15 +49,16 @@ public class ContentNode
         this.Children = children;
         this.Offset = offset;
 
+        // Of a long list of children, asked of what each run of them keeps (ContentFlow), so a piece made again over runs it shares adds up only the runs made again.
+        var flow = children.Kept<ContentFlow, ContentFlow>();
+        this.Moves = offset is not null || (!origin && flow.Moves);
+
         // A derived node stands for nothing anybody wrote, so it takes up none of the source. Saying so
         // once, here, is what keeps every piece above it honest: a width is the sum of the widths under
         // it, so a zero here is a zero all the way up.
         if (this.IsDerived) { this.Width = 0; return; }
 
-        var width = stretch?.Length ?? text!.Length;
-        for (var i = 0; i < children.Count; i++) width += children[i].Width;
-
-        this.Width = width;
+        this.Width = (stretch?.Length ?? text!.Length) + flow.Width;
     }
 
     /// <summary>A language's own node, standing for exactly what <paramref name="shape"/> stands for.</summary>
@@ -127,11 +128,27 @@ public class ContentNode
     public IEnumerable<ReadOnlyMemory<char>> CharacterRuns() =>
         StretchElsewhere is { } stretch ? stretch.Over.Chunks(stretch.Start, stretch.Start + stretch.Length) : [this.Text.AsMemory()];
 
+    /// <summary>
+    /// A leaf's characters copied into <paramref name="into"/>, as many as the leaf is wide: read where they are held, for a leaf standing for a
+    /// stretch held elsewhere, and kept by nothing — for what reads every character of many leaves through one buffer of its own.
+    /// </summary>
+    public void CopyTo(Span<char> into)
+    {
+        if (_text is { } text) text.AsSpan().CopyTo(into);
+        else if (StretchElsewhere is { } stretch) stretch.Over.CopyTo(stretch.Start, into[..stretch.Length]);
+    }
+
     /// <summary>The parts, in the order they were written.</summary>
     public ContentList<ContentNode> Children { get; }
 
     /// <summary>How many characters this piece prints as, itself and everything under it.</summary>
     public int Width { get; }
+
+    /// <summary>
+    /// Whether moving the reading along makes this piece again (<see cref="FurtherOn"/>): it names a place of its own, or — not being an origin, whose
+    /// pieces count from where it stands — something in it does. A piece that does not is the very piece wherever it stands.
+    /// </summary>
+    public bool Moves { get; }
 
     /// <summary>
     /// Where this piece begins in the source the parser read it from, or null for one that stands for no source — a piece a
@@ -344,23 +361,16 @@ public class ContentNode
     /// <para>
     /// A piece that says nothing is left saying nothing: it follows whatever is printed in front of it, wherever that is. An origin is
     /// moved by its own offset alone, what is inside it counting from it wherever it stands — and one saying nothing is not moved at all.
+    /// Only what moves is made again: a piece naming no place of its own, none of whose pieces move, is the very piece it was.
     /// </para>
     /// </summary>
     public ContentNode FurtherOn(int by)
     {
-        if (by == 0) return this;
-        if (this.IsOrigin) return this.Offset is { } stood ? this.Rebuilt(this.Role, this.Children, stood + by, this.Trouble) : this;
+        if (by == 0 || !this.Moves) return this;
+        if (this.IsOrigin) return this.Rebuilt(this.Role, this.Children, this.Offset!.Value + by, this.Trouble);
 
-        var children = this.Children;
-
-        if (children.Count > 0)
-        {
-            var moved = new ContentNode[children.Count];
-            for (var at = 0; at < moved.Length; at++) moved[at] = children[at].FurtherOn(by);
-            children = moved;
-        }
-
-        return this.Rebuilt(this.Role, children, this.Offset is { } offset ? offset + by : null, this.Trouble);
+        // Only what moves is made again: a piece naming no place of its own, none of whose pieces move, is itself wherever it stands.
+        return this.Rebuilt(this.Role, this.Children.MovedAlong(0, by), this.Offset is { } offset ? offset + by : null, this.Trouble);
     }
 
     // ── Reading them ────────────────────────────────────────────────────────
@@ -568,6 +578,21 @@ public class ContentNode
         }
 
         foreach (var chunk in stretch.Over.Chunks(stretch.Start, stretch.Start + stretch.Length)) text.Append(chunk.Span);
+    }
+
+    /// <summary>
+    /// A leaf's characters from <paramref name="from"/> to <paramref name="to"/>, counted from its first, appended to <paramref name="text"/>:
+    /// those and no more, read from where its characters are held — never the whole of a long leaf for a few of them.
+    /// </summary>
+    internal void AppendTextTo(StringBuilder text, int from, int to)
+    {
+        if (StretchElsewhere is not { } stretch)
+        {
+            text.Append(_text, from, to - from);
+            return;
+        }
+
+        foreach (var chunk in stretch.Over.Chunks(stretch.Start + from, stretch.Start + to)) text.Append(chunk.Span);
     }
 
     /// <summary>Whether a leaf's characters are <paramref name="text"/>, read where they are held.</summary>

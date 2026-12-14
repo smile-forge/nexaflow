@@ -270,7 +270,7 @@ public class OdtEditsTests
 
         var caret = At("importer");
         var change = Answered(Document, caret, EditKind.Pasting, "one two\nthree", pasted: shown);
-        var edited = new EditState(Document, caret).Made(change).Document.ToString();
+        var edited = WrittenState.Of(Document, caret).OnceWritten(change).Document.ToString();
 
         StringAssert.Contains(edited, "one <text:span text:style-name=\"NfPasted\">two</text:span></text:span></text:p><text:p text:style-name=\"P1\"><text:span text:style-name=\"T1\">three");
         Assert.IsTrue(edited.Contains("style:name=\"NfPasted\"", StringComparison.Ordinal));
@@ -332,11 +332,11 @@ public class OdtEditsTests
 
     private static ContentChange Answered(string source, int caret, EditKind kind, string text = "", int? to = null, ExportDocument? pasted = null)
     {
-        var state = new EditState(source, caret);
+        var state = new EditState(caret);
         if (to is { } end) state = state.Select(Math.Min(caret, end), Math.Abs(end - caret));
 
         var root = Read(source);
-        var edit = new ContentEdit(kind, text, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, root, root);
+        var edit = new ContentEdit(kind, text, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), null), default, root, root);
         if (pasted is not null) edit = edit with { PastedAsShown = new Lazy<ExportDocument>(() => pasted) };
 
         var change = OdtEdits.Instance.Edit(edit);
@@ -347,15 +347,15 @@ public class OdtEditsTests
 
     private static string Edited(string source, int caret, EditKind kind, string text = "", int? to = null)
     {
-        var state = new EditState(source, caret);
+        var state = WrittenState.Of(source, caret);
         if (to is { } end) state = state.Select(Math.Min(caret, end), Math.Abs(end - caret));
 
-        return state.Made(Answered(source, caret, kind, text, to)).Document.ToString();
+        return state.OnceWritten(Answered(source, caret, kind, text, to)).Document.ToString();
     }
 
     /// <summary><paramref name="source"/> with the key pressed at <paramref name="caret"/> — what it leaves, and where the caret stands.</summary>
-    private static EditState EditedState(string source, int caret, EditKind kind, string text = "") =>
-        new EditState(source, caret).Made(Answered(source, caret, kind, text));
+    private static WrittenState EditedState(string source, int caret, EditKind kind, string text = "") =>
+    WrittenState.Of(source, caret).OnceWritten(Answered(source, caret, kind, text));
 
     /// <summary>The sample with an empty paragraph written shut before its last, and the one place that paragraph holds: where its tag shuts.</summary>
     private static (string Source, int Shut) WithAnEmptyParagraphShut()
@@ -384,9 +384,9 @@ public class OdtEditsTests
 
         foreach (var key in "with  two spaces.")
         {
-            var state = new EditState(source, caret);
+            var state = WrittenState.Of(source, caret);
             var change = Answered(source, caret, EditKind.Typing, key.ToString());
-            var made = state.Made(change);
+            var made = state.OnceWritten(change);
 
             source = made.Document.ToString();
             caret = made.Caret;

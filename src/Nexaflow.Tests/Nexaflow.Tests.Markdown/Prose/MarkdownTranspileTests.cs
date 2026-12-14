@@ -10,7 +10,7 @@ using Nexaflow.Tests.Markdown.Ast;
 namespace Nexaflow.Tests.Markdown.Prose;
 
 /// <summary>
-/// What prose lets be written into it (<see cref="MarkdownParser.Rewrite"/>): the reader means words, and the parser
+/// What prose lets be written into it (<see cref="MarkdownParser.Spell"/>): the reader means words, and the parser
 /// says how those words have to be spelled for the document to still be the document it was.
 ///
 /// <para>
@@ -242,7 +242,7 @@ public class MarkdownTranspileTests
             .Order()];
 
     private static ContentChange? Rewritten(ContentPart part, int at, string text) =>
-        MarkdownParser.Rewrite(new ContentChange([ContentWrite.Words(part, at, 0, text)], at + text.Length));
+        MarkdownParser.Spell(new ContentChange([ContentWrite.Words(part, at, 0, text)], at + text.Length));
 
     /// <summary>What <paramref name="text"/> is spelled as going in at <paramref name="at"/>.</summary>
     private static string Spelled(ContentPart part, int at, string text)

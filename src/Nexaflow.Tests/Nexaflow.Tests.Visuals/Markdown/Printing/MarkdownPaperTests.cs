@@ -260,7 +260,7 @@ public class MarkdownPaperTests
     private static string Prose(int paragraphs) => string.Concat(Enumerable.Range(0, paragraphs).Select(n => $"Paragraph {n}: {Paragraph}\n\n"));
 
     private static Laid Laid(string markdown) =>
-        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, EditState.For(markdown), AvaloniaStyles.Light, Room.Width, readOnly: true);
+        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, ContentDocument.Of(markdown), AvaloniaStyles.Light, Room.Width, readOnly: true);
 
     /// <summary>A line of words laid <paramref name="down"/> from the top of what is open in <paramref name="build"/>.</summary>
     private static void Line(LayoutBuilder build, double down)

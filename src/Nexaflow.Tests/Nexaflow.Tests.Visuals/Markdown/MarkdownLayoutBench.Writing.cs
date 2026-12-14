@@ -17,6 +17,10 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
+using System.Text.RegularExpressions;
+using Nexaflow.Markdown.Rtf;
+using Nexaflow.Markdown.Odt;
+using Nexaflow.Markdown.Docx;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -29,7 +33,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 /// engine alone answers, is timed on an engine of the bench's own holding the same document. An edit laid as a changed string, as <see cref="WhereLayingADocumentSpendsItsTime"/> times one, pays only the last two.
 /// </para>
 /// <para>
-/// Over generated documents — prose and code at three sizes, and prose holding a large code fence — it times a keystroke at
+/// Over generated documents — prose, code, rich text, OpenDocument text and Word at every size, and prose holding a large code fence — it times a keystroke at
 /// each of a few places, taking back the last step, taking back fifty steps one at a time, pasting a megabyte and carrying a
 /// word down the screen, and says how much fifty steps of history hold.
 /// </para>
@@ -79,6 +83,12 @@ public partial class MarkdownLayoutBench
     /// <summary>How long a step's repeats may take, all told, before it is repeated no more.</summary>
     private static readonly TimeSpan StepBudget = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// How long the window's thread may go without coming back to its dispatcher before the run is stopped: one call that has run this long — a
+    /// paste, an undo, a layout — is a call that ran away, and the budgets above are only asked between calls.
+    /// </summary>
+    private static readonly TimeSpan RunawayAfter = TimeSpan.FromMinutes(2);
+
     /// <summary>Names part of a document's name, to measure only the documents whose names hold it.</summary>
     private const string WritingOnly = "NEXAFLOW_WRITING_BENCH_ONLY";
 
@@ -100,14 +110,29 @@ public partial class MarkdownLayoutBench
         var only = Environment.GetEnvironmentVariable(WritingOnly);
         bool Asked(string name) => string.IsNullOrEmpty(only) || name.Contains(only, StringComparison.OrdinalIgnoreCase);
 
+        var step = "starting";
+        (string Step, double Seconds)? stopped = null;
+
+        // A call that never comes back stops the run, written as far as it got with the step it stopped in, rather than holding it up for good.
+        using var watch = new RunawayWatch(Avalonia.Threading.Dispatcher.UIThread, RunawayAfter, silent =>
+        {
+            stopped = (step, Math.Round(silent.TotalSeconds));
+            Said($"stopped: {step} did not come back in {silent.TotalSeconds:0} s");
+            Written();
+            Environment.Exit(3);
+        });
+
         Sized("markdown", null, GeneratedProse, Asked, Said, Kept, Skipped);
         Sized("code", "csharp", GeneratedCode, Asked, Said, Kept, Skipped);
+        Sized("rtf", RtfParser.Language, GeneratedRtf, Asked, Said, Kept, Skipped, (text, at) => WordNear(text, at, RichTextWordRuns, @"\pard"));
+        Sized("odt", OdtParser.Language, GeneratedOdt, Asked, Said, Kept, Skipped, (text, at) => WordNear(text, at, OpenTextWordRuns, "<office:text>"));
+        Sized("docx", DocxParser.Language, GeneratedDocx, Asked, Said, Kept, Skipped, (text, at) => WordNear(text, at, WordRuns, "<w:body>"));
 
         foreach (var fence in FenceSizes)
         {
             if (!Asked($"prose-with-{fence / (1024 * 1024)}-mb-fence")) continue;
 
-        var (text, start, end) = FencedCode(fence);
+            var (text, start, end) = FencedCode(fence);
 
             Kept(WritingIn($"prose-with-{fence / (1024 * 1024)}-mb-fence", "nested", text, null,
                            [("in the fence", WordStartNear(text, (start + end) / 2)), ("after the fence", WordStartNear(text, (end + text.Length) / 2))],
@@ -117,7 +142,11 @@ public partial class MarkdownLayoutBench
         Said("done");
         Console.WriteLine(file);
 
-        void Said(string what) => File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss}  {what}{Environment.NewLine}");
+        void Said(string what)
+        {
+            step = what;
+            File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss}  {what}{Environment.NewLine}");
+        }
 
         void Kept(Dictionary<string, object> row)
         {
@@ -150,19 +179,20 @@ public partial class MarkdownLayoutBench
             ["only"] = only ?? "",
             ["documents"] = documents,
             ["skipped"] = skipped,
-        }, new JsonSerializerOptions { WriteIndented = true }));
+            ["stopped"] = stopped is { } ranAway ? new Dictionary<string, object> { ["step"] = ranAway.Step, ["seconds"] = ranAway.Seconds } : null!,
+            }, new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull }));
     });
 
     /// <summary>
-    /// One kind of document at every size, smallest first, written in at its top, middle and end — skipping a size whose opening,
-    /// scaled in proportion from the size before it, would take longer than <see cref="OpenBudget"/>, and every size after it; and,
-    /// within a size, a place whose laying down to, scaled from the farthest place reached in the size before, would.
+    /// <paramref name="kind"/> made at every size by <paramref name="make"/> and written in at its top, middle and end — each place where
+    /// <paramref name="placed"/> finds a word near it, or the start of the word there where nothing says.
     /// </summary>
     private static void Sized(string kind, string? writtenIn, Func<int, string> make, Func<string, bool> asked, Action<string> said,
-                              Action<Dictionary<string, object>> kept, Action<string, string> skipped)
+                              Action<Dictionary<string, object>> kept, Action<string, string> skipped, Func<string, int, int>? placed = null)
     {
         (int Size, TimeSpan Opened)? last = null;
         (int Offset, double Ms)? reached = null;
+        var place = placed ?? WordStartNear;
 
         foreach (var size in WritingSizes)
         {
@@ -178,8 +208,8 @@ public partial class MarkdownLayoutBench
 
             var text = make(size);
             kept(WritingIn(name, kind, text, writtenIn,
-                           [("top", WordStartNear(text, text.Length / 50)), ("middle", WordStartNear(text, text.Length / 2)),
-                            ("end", WordStartNear(text, text.Length - (text.Length / 50)))],
+                           [("top", place(text, text.Length / 50)), ("middle", place(text, text.Length / 2)),
+                            ("end", place(text, text.Length - (text.Length / 50)))],
                            reached, said, out var opened, out var farthest));
 
             last = (size, opened);
@@ -287,7 +317,7 @@ foreach (var (place, at) in places)
             // The page sent to a line a few times, spread down the document — where the line starts asked of the document, and what
             // stands there laid and brought onto the page.
             said($"{name}: going to lines");
-            var document = surface.Editor.State.Document;
+            var document = surface.Document.Current;
             var lines = Enumerable.Range(0, LineJumps).Select(jump => document.LineOf(document.Length * (2 * jump + 1) / (2 * LineJumps)) + 1).ToList();
             var jumped = 0;
 
@@ -318,7 +348,7 @@ foreach (var (place, at) in places)
             row["undoLatest"] = Taken(5, () => { surface.Document.History.Break(); MarkdownEditorHarness.RaiseTextInput(surface, "x"); }, Undo, Source);
 
             // Fifty steps, each a letter of its own, then taken back one at a time — and what keeping them held.
-            var historyBytes = (long)surface.Editor.State.Document.ToString().Length * sizeof(char) * UndoSteps;
+            var historyBytes = (long)surface.Document.Current.ToString().Length * sizeof(char) * UndoSteps;
 
             if (historyBytes > HistoryBudget)
             {
@@ -354,7 +384,7 @@ foreach (var (place, at) in places)
             row["paste"] = Taken(Pastes, () => surface.Document.History.Break(), () => surface.Pressed(Key.V, KeyModifiers.Control), Source, Undo);
             surface.Pasting -= Supplied;
 
-    said($"{name}: carrying a word");
+            said($"{name}: carrying a word");
             row["drag"] = Carried(OnItsOwn(text, writtenIn));
             said($"{name}: done");
 
@@ -364,7 +394,7 @@ foreach (var (place, at) in places)
 
             // The version written to: every change makes another, so a step changed the document where the version is another one —
             // asked without building the characters, which for a long document would be what the steps were timed paying for.
-            object Source() => surface.Editor.State.Document;
+            object Source() => surface.Document.Current;
         }
         finally
         {
@@ -385,7 +415,7 @@ foreach (var (place, at) in places)
     {
         var engine = shown.Engine;
 
-        var source = shown.Current.Document.ToString();
+        var source = shown.Engine.WrittenSource.ToString();
         var middle = shown.Laid.Root.OffsetAt(new LayoutPoint(120, Screen.Height / 3));
 
         var start = middle;
@@ -410,12 +440,12 @@ foreach (var (place, at) in places)
         {
             moved++;
             engine.Input(new ContentDrag(new LayoutPoint(from.X + (moved * 13 % 300), from.Y + (moved * 18))));
-        }, () => shown.Current.Document.ToString());
+        }, () => shown.Engine.WrittenSource.ToString());
 
         engine.Input(new ContentRelease());
         Settle();
 
-        var picked = !ReferenceEquals(shown.Current.Document.ToString(), source);
+        var picked = !ReferenceEquals(shown.Engine.WrittenSource.ToString(), source);
         if (picked) shown.Undo();
 
         Settle();
@@ -472,6 +502,96 @@ foreach (var (place, at) in places)
         while (at > 0 && !char.IsWhiteSpace(text[at - 1])) at--;
 
         return at;
+    }
+
+    /// <summary>A word of a rich text document's paragraphs, as <see cref="RichText"/> writes them: letters after a space or a group's close, before a space.</summary>
+    private static readonly Regex RichTextWordRuns = new(@"(?<=[ }])([a-z]{3,})(?= )", RegexOptions.Compiled);
+
+    /// <summary>A word of an OpenDocument text's paragraphs, as <see cref="OpenText"/> writes them: letters after a space or a tag, before a space or a tag.</summary>
+    private static readonly Regex OpenTextWordRuns = new("(?<=[ >])([a-z]{3,})(?=[ <])", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Where to type in a word drawn on the page, near <paramref name="at"/>: one letter into the first of <paramref name="words"/> from there on —
+    /// never before <paramref name="body"/>, where the document's text begins, so nothing in its styles or tables of fonts is taken for a word —
+    /// or the last of them before it, as a click puts the caret.
+    /// </summary>
+    private static int WordNear(string text, int at, Regex words, string body)
+    {
+        var from = Math.Max(Math.Clamp(at, 0, text.Length), Math.Max(text.IndexOf(body, StringComparison.Ordinal), 0));
+        var found = words.Match(text, from);
+        if (!found.Success) found = words.Match(text, Math.Max(text.IndexOf(body, StringComparison.Ordinal), 0));
+
+        return found.Success ? found.Groups[1].Index + 1 : WordStartNear(text, at);
+    }
+
+    /// <summary>A rich text document of about <paramref name="size"/> characters, its paragraphs written as <see cref="RichText"/> writes them.</summary>
+    internal static string GeneratedRtf(int size) => RichText(ParagraphsFor(size, RichText));
+
+    /// <summary>An OpenDocument text of about <paramref name="size"/> characters, its paragraphs written as <see cref="OpenText"/> writes them.</summary>
+    internal static string GeneratedOdt(int size) => OpenText(ParagraphsFor(size, OpenText));
+
+    /// <summary>The namespace a Word document's main part writes its words in.</summary>
+    private const string WordNamespaces = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+
+    /// <summary>
+    /// A Word document of about <paramref name="size"/> characters, as the Writing page holds one once its package is unpacked: the parts Word
+    /// writes — what each part is, the main document and its styles — the main part a heading in the style for one every ninth paragraph, kept
+    /// with the paragraph after it, and paragraphs of words in runs, some of them bold, italic or coloured, on letter-sized pages.
+    /// </summary>
+    internal static string GeneratedDocx(int size)
+    {
+        return Written(ParagraphsFor(size, Written));
+
+        static string Written(int paragraphs)
+        {
+            string[] words = ["lorem", "ipsum", "dolor", "sit", "amet", "consectetur", "adipiscing", "elit", "sed", "do", "eiusmod",
+                              "tempor", "incididunt", "labore", "magna", "aliqua"];
+
+            var text = new StringBuilder(DocxPackageText.Header("/[Content_Types].xml", DocxPartBytes.Utf8, first: true))
+                .Append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">")
+                .Append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>")
+                .Append("<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>")
+                .Append("<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>")
+                .Append("</Types>")
+                .Append(DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: false))
+                .Append("<w:document ").Append(WordNamespaces).Append("><w:body>");
+            var next = 0;
+
+            for (var at = 1; at <= paragraphs; at++)
+            {
+                if (at % 9 == 1)
+                    text.Append("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>Heading ").Append(at).Append("</w:t></w:r></w:p>");
+
+                text.Append("<w:p>");
+                for (var run = 0; run < 12; run++)
+                {
+                    var look = run % 11 == 3 ? "<w:rPr><w:i/></w:rPr>" : run % 7 == 5 ? "<w:rPr><w:b/></w:rPr>" : run % 5 == 2 ? "<w:rPr><w:color w:val=\"000080\"/></w:rPr>" : "";
+                    text.Append("<w:r>").Append(look).Append("<w:t xml:space=\"preserve\">");
+                    for (var word = 0; word < 5; word++) text.Append(words[next++ % words.Length]).Append(' ');
+                    text.Append("</w:t></w:r>");
+                }
+
+                text.Append("</w:p>");
+            }
+
+            return text.Append("<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\"/></w:sectPr>")
+                .Append("</w:body></w:document>")
+                .Append(DocxPackageText.Header("/word/styles.xml", DocxPartBytes.Utf8, first: false))
+                .Append("<w:styles ").Append(WordNamespaces).Append('>')
+                .Append("<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\"/><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault>")
+                .Append("<w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>")
+                .Append("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>")
+                .Append("<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/>")
+                .Append("<w:pPr><w:keepNext/><w:spacing w:before=\"240\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"32\"/></w:rPr></w:style>")
+                .Append("</w:styles>").ToString();
+        }
+    }
+
+    /// <summary>How many paragraphs <paramref name="written"/> writes to come to about <paramref name="size"/> characters.</summary>
+    private static int ParagraphsFor(int size, Func<int, string> written)
+    {
+        var (none, one) = (written(0).Length, written(1).Length);
+        return Math.Max(1, ((size - none) / Math.Max(one - none, 1)) + 1);
     }
 
     /// <summary>The words generated prose is written in.</summary>
@@ -551,5 +671,35 @@ foreach (var (place, at) in places)
         var start = half + "```csharp\n".Length;
 
         return (string.Concat(prose.AsSpan(0, half), "```csharp\n".AsSpan(), (code + "```\n\n").AsSpan(), prose.AsSpan(half)), start, start + code.Length);
+    }
+
+    /// <summary>
+    /// Watches a dispatcher's thread from one of its own: posts it nothing to do every second, and when what it posted has gone undone for
+    /// longer than it was told to wait, says how long the thread has been away — once — and watches no more.
+    /// </summary>
+    private sealed class RunawayWatch : IDisposable
+    {
+        private long _answered = Stopwatch.GetTimestamp();
+        private volatile bool _done;
+
+        public RunawayWatch(Avalonia.Threading.Dispatcher dispatcher, TimeSpan after, Action<TimeSpan> ranAway)
+        {
+            new Thread(() =>
+            {
+                while (!_done)
+                {
+                    dispatcher.Post(() => Interlocked.Exchange(ref _answered, Stopwatch.GetTimestamp()), Avalonia.Threading.DispatcherPriority.Send);
+                    Thread.Sleep(TimeSpan.FromSeconds(1));
+
+                    if (Stopwatch.GetElapsedTime(Interlocked.Read(ref _answered)) is var silent && silent > after && !_done)
+                    {
+                        ranAway(silent);
+                        return;
+                    }
+                }
+            }) { IsBackground = true, Name = "bench runaway watch" }.Start();
+        }
+
+        public void Dispose() => _done = true;
     }
 }

@@ -127,6 +127,7 @@ public class DocxWritingFormatTests
         try
         {
             await vm.Loaded;
+            PageEngines.Show(vm.Editor, vm.WrittenIn);
 
             Assert.AreEqual(3, vm.StatusItems.Count, "words, paragraphs and the file's size");
             StringAssert.Contains(vm.StatusItems[0].Text, "7", "Dear Ada, / The café opens at nine.");
@@ -143,6 +144,7 @@ public class DocxWritingFormatTests
         try
         {
             await vm.Loaded;
+            PageEngines.Show(vm.Editor, vm.WrittenIn);
             await vm.ToggleEditingCommand.ExecuteAsync(null);
 
             var at = vm.Document.ToString().IndexOf("Dear", StringComparison.Ordinal);

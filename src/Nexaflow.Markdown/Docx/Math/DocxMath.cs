@@ -87,7 +87,7 @@ internal sealed class DocxMath(StageMemory? memory = null) : IAstStage
                                             worked => Followed(part, stood!, worked, within!, place), () => Walked(part, place));
             });
 
-            return parts is null ? null : new StagedTree(document.With(parts), change.From(made));
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
         });
     }
 
@@ -119,7 +119,7 @@ internal sealed class DocxMath(StageMemory? memory = null) : IAstStage
             return again;
         });
 
-        return children is null ? null : SyntaxChange.Remade(node, children);
+        return children is { } followedParts ? SyntaxChange.Remade(node, followedParts) : null;
     }
 
     private static ContentNode Walked(ContentNode node, Place place) => node switch
@@ -274,7 +274,7 @@ internal sealed class DocxMath(StageMemory? memory = null) : IAstStage
                       ?? control.Elements().Where(change => change.Space == DocxSpaces.W && change.Local is "ins" or "del")
                                 .Select(change => change.Child(DocxSpaces.W, "rPr")).FirstOrDefault(found => found is not null);
 
-        return written is null ? null : place.Facts.Styles.Run(DocxRunLook.Of(written), place.ParagraphStyle, null);
+        return written is { } followedParts ? place.Facts.Styles.Run(DocxRunLook.Of(followedParts), place.ParagraphStyle, null) : null;
     }
 
     /// <summary>What the properties <paramref name="p"/> of the part of a formula's structure <paramref name="local"/> say.</summary>

@@ -1,6 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Mermaid.Pie;
 
@@ -31,9 +32,10 @@ namespace Nexaflow.Markdown.Mermaid.Pie;
 /// worked out by the stages a pie's language offers the engine (<see cref="Stages.ResolveSlices"/>, <see cref="Stages.ResolveShares"/>).
 /// </para>
 /// </summary>
-public sealed class PieParser : ITranspile
+public sealed class PieParser : SourceParser
 {
-    private PieParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public PieParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -326,7 +328,10 @@ public sealed class PieParser : ITranspile
     // ── Writing back ────────────────────────────────────────────────────────
 
     /// <inheritdoc cref="ITranspile.Rewrite"/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>A change as a pie spells it: into a label, with what would end it kept by a backslash; anywhere else, as every block written in Mermaid's syntax spells it.</summary>
     private static string? Spelled(ContentPart part, string text) =>

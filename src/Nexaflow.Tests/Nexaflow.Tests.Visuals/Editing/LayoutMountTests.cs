@@ -93,7 +93,7 @@ public class LayoutMountTests
 
         for (var offset = 0; offset <= 26; offset++)
         {
-            Assert.AreEqual(laidThere.StopAt(offset), mounted.StopAt(offset), $"the stop at {offset}");
+            Assert.AreEqual(Stands(laidThere.CaretPlaceAt(offset)), Stands(mounted.CaretPlaceAt(offset)), $"the place at {offset}");
             Assert.AreEqual(laidThere.CaretRect(offset), mounted.CaretRect(offset), $"the caret at {offset}");
 
             for (var length = 0; offset + length <= 26; length += 3)
@@ -223,4 +223,7 @@ public class LayoutMountTests
 
         Assert.AreEqual(new Rect(0, 250, 10, 10), drawn.GetBounds(), "on what is showing, a quarter of the way down a thousand, a quarter of its size");
     });
+
+    /// <summary>Where a place stands and how its caret is drawn — what two places of different trees share when they are one place.</summary>
+    private static (int Offset, bool Trailing, LayoutRect Drawn)? Stands(CaretPlace? place) => place is { } held ? (held.Offset, held.Trailing, held.CaretRect()) : null;
 }

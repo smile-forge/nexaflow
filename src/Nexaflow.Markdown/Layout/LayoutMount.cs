@@ -52,6 +52,16 @@ public sealed class LayoutMount
     }
 
     /// <summary>
+    /// A tree laid from what <paramref name="moved"/> finds parts again from, put down where that now stands — each part the tree names found again
+    /// through it only when asked after. For trees laid from the same thing, which find their parts again the one way, once.
+    /// </summary>
+    internal LayoutMount(LayoutTree tree, MovedParts moved) : this(tree)
+    {
+        this.Shift = moved.By;
+        _moved = moved;
+    }
+
+    /// <summary>
     /// <paramref name="mount"/>'s tree put down for <paramref name="now"/> — the block it was laid in, as a later reading reads it, written and
     /// worked out exactly as it was laid from <paramref name="drawnFrom"/> — each part it names found as <paramref name="mount"/> finds it, then
     /// again in <paramref name="now"/>, only when it is asked after: so a block laid before is put down again without a walk through all it holds.

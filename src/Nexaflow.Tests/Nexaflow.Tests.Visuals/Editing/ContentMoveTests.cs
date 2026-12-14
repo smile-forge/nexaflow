@@ -122,7 +122,7 @@ public class ContentMoveTests
     {
         var root = ContentPart.Of(MarkdownParser.Parsing()(source).Tree);
 
-        return new ContentMove(carried, to, new Landing(new EditState(source, to), Laid.Nothing(AvaloniaMedium.OnThisThread), -1), default, root, root);
+        return new ContentMove(carried, to, new Landing(new EditState(to), Laid.Nothing(AvaloniaMedium.OnThisThread), null), default, root, root);
     }
 
     private static ShownEngine Element(bool readOnly = false) => new(Source, readOnly: readOnly, room: 400);

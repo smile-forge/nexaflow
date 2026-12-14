@@ -72,8 +72,7 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
     {
         if (!state.HasSelection)
         {
-            var at = Math.Clamp(state.Caret, 0, state.Document.Length);
-            return new ContentChange([new ContentWrite(at, 0, mark + mark)], at + mark.Length);
+            return new ContentChange([new ContentWrite(state.Caret, 0, mark + mark)], state.Caret + mark.Length);
         }
 
         var writes = state.Selection.SelectMany(range => (ContentWrite[])[new(range.Start, 0, mark), new(range.End, 0, mark)]).ToList();
@@ -128,16 +127,15 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
         if (ContentLanguages.Insertable.FirstOrDefault(insertable => insertable.Name == language.Id)?.DefaultBlock is not { } starts) return null;
 
         var block = starts.ReplaceLineEndings("\n");
-        var document = edit.State.Document;
+        var root = edit.Root;
         var end = Outermost(edit) is { } over ? over.Start + over.Length : edit.State.Caret;
 
         // At the end of the line the block over ends on, so the gap after it stays after the new one.
-        var at = document.IndexOf('\n', Math.Clamp(end - 1, edit.Start, edit.End), edit.End);
-        at = at < 0 ? edit.End : at;
+        var at = root.PrintedLineAround(Math.Clamp(end - 1, edit.Start, edit.End)).End;
 
         var lead = at == edit.Start ? string.Empty : "\n\n";
-        var rest = document.Slice(at, edit.End - at);
-        var trail = rest.Length == 0 ? "\n" : rest == "\n" || rest.StartsWith("\n\n", StringComparison.Ordinal) ? string.Empty : "\n";
+        var ahead = root.PrintedBetween(at, Math.Min(edit.End, at + 2));
+        var trail = ahead.Length == 0 ? "\n" : (ahead == "\n" && at + 1 == edit.End) || ahead == "\n\n" ? string.Empty : "\n";
 
         return ContentChange.Write(at, 0, lead + block + trail, caret: at + lead.Length + block.LastIndexOf("\n```", StringComparison.Ordinal));
     }
@@ -164,7 +162,7 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
         if (!state.HasSelection && state.Raw is { } shown && shown.Holds(state.Caret))
             return ContentChange.Typed(state, text, shown with { End = shown.End + text.Length });
 
-        return text.Length == 1 && Prose(edit.Part) ? Literal(state, text[0]) : null;
+        return text.Length == 1 && Prose(edit.Part) ? Literal(edit, text[0]) : null;
     }
 
     /// <summary>Enter: what comes next after the line it was pressed on.</summary>
@@ -177,7 +175,7 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
         // A table is a line per row, so there is no second line a cell could go on to.
         if (Within(edit.Part, MarkdownKinds.Cell)) return ContentChange.Stay(state);
 
-        return Broken(state, Within(edit.Part, MarkdownKinds.Item));
+        return Broken(edit, Within(edit.Part, MarkdownKinds.Item));
     }
 
     /// <summary>Taking back a character: the gap between two paragraphs, or the characters a line was written with.</summary>
@@ -190,10 +188,10 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
         if (state.Raw is { } raw)
             return !forward && raw.Holds(state.Caret) && state.Caret == raw.Start ? ContentChange.Stay(state) : null;
 
-        if (Joined(state, forward) is { } joined) return joined;
+        if (Joined(edit, forward) is { } joined) return joined;
         if (forward) return null;
 
-        return Written(edit.Landing) is { } line ? ContentChange.Showing(state, line) : null;
+        return Written(edit) is { } line ? ContentChange.Showing(state, line) : null;
     }
 
     // ── What is typed is what is on the page ────────────────────────────────
@@ -202,15 +200,13 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
     /// The character written so that it reads as itself — behind a backslash where markdown would read it as markup, and
     /// as itself everywhere else. Null where nothing needs doing, which leaves it to be typed as any character is.
     /// </summary>
-    internal static ContentChange? Literal(EditState state, char typed)
+    internal static ContentChange? Literal(ContentEdit edit, char typed)
     {
-        // Read as the line will be once what is picked out is gone, which changes nothing in front of where the character goes.
-        var cleared = state.HasSelection ? state.Write(string.Empty) : state;
-        var caret = Math.Clamp(cleared.Caret, 0, cleared.Document.Length);
-
-        // Everything asked here is about the line so far, so that is all that is read: the line the caret is on, up to it.
-        var (line, _) = cleared.Document.LineAt(caret);
-        var source = cleared.Document.Slice(line, caret - line);
+        // Everything asked here is about the line so far, which taking out what is picked out leaves as it stands: the line the character goes on,
+        // up to where it goes — read from the tree.
+        var state = edit.State;
+        var caret = state.HasSelection ? state.SelectionStart : state.Caret;
+        var (line, source) = Read(edit.Root, caret, caret);
         var at = source.Length;
 
         // Two things only become markup once something follows them, so they are put beyond it when that arrives: an
@@ -299,12 +295,12 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
     /// What Enter writes where the caret is: the next item, the next paragraph of a quote, or the next paragraph — over whatever is
     /// picked out.
     /// </summary>
-    private static ContentChange Broken(EditState state, bool inItem)
+    private static ContentChange Broken(ContentEdit edit, bool inItem)
     {
-        var cleared = state.HasSelection ? state.Write(string.Empty) : state;
-        var at = Math.Clamp(cleared.Caret, 0, cleared.Document.Length);
-        var (start, end) = cleared.Document.LineAt(at);
-        var line = cleared.Document.Slice(start, end - start);
+        var state = edit.State;
+        var at = state.HasSelection ? state.SelectionStart : state.Caret;
+        var (start, line) = Cleared(edit);
+        var end = start + line.Length;
 
         var quote = Quoted().Match(line).Value;
 
@@ -328,32 +324,71 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
         return ContentChange.Typed(state, quote.Length > 0 ? "\n" + quote.TrimEnd() + "\n" + quote : "\n\n");
     }
 
+    /// <summary>
+    /// The line the caret is on as it will stand once what is picked out is gone — where it starts, and what it holds — read from the tree,
+    /// never written: what stands between the stretches picked out, from the start of the first one's line to the end of the last one's.
+    /// </summary>
+    private static (int Start, string Line) Cleared(ContentEdit edit)
+    {
+        var (state, root) = (edit.State, edit.Root);
+        if (!state.HasSelection) return Read(root, state.Caret, null);
+
+        var (start, _) = Read(root, state.SelectionStart, state.SelectionStart);
+        var kept = new System.Text.StringBuilder();
+        var from = start;
+
+        foreach (var range in state.Selection)
+        {
+            kept.Append(root.PrintedBetween(from, range.Start));
+            from = range.End;
+        }
+
+        var end = Bounded(root, from) ? root.PrintedLineAround(from).End : from;
+        return (start, kept.Append(root.PrintedBetween(from, Math.Max(from, end))).ToString());
+    }
+
+    /// <summary>
+    /// The line holding <paramref name="at"/> in the tree under <paramref name="root"/> — where it starts, and what it holds up to
+    /// <paramref name="upTo"/>, or to its end where that is null. Nothing, where the tree does not reach so far.
+    /// </summary>
+    private static (int Start, string Line) Read(ContentPart root, int at, int? upTo)
+    {
+        if (!Bounded(root, at)) return (at, string.Empty);
+
+        var (start, end) = root.PrintedLineAround(at);
+        return (start, root.PrintedBetween(start, Math.Clamp(upTo ?? end, start, end)));
+    }
+
+    /// <summary>Whether <paramref name="at"/> stands within what <paramref name="root"/> was read from.</summary>
+    private static bool Bounded(ContentPart root, int at) => at >= root.Start && at <= root.End;
+
     // ── Backspace ───────────────────────────────────────────────────────────
 
     /// <summary>
     /// Backspace at the start of a paragraph, or delete at the end of one, where only the gap between it and its neighbour
     /// is in the way: the gap goes, and the two are one. Null anywhere else.
     /// </summary>
-    private static ContentChange? Joined(EditState state, bool forward)
+    private static ContentChange? Joined(ContentEdit edit, bool forward)
     {
-        var document = state.Document;
-        var at = Math.Clamp(state.Caret, 0, document.Length);
+        var root = edit.Root;
+        var at = edit.State.Caret;
+        if (!Bounded(root, at)) return null;
 
-        var (from, to) = forward ? (at, Skip(document, at, +1)) : (Skip(document, at, -1), at);
-        if (to - from < 2 || document.Slice(from, to - from).Count(character => character == '\n') < 2) return null;
+        var (from, to) = forward ? (at, Skip(root, at, +1)) : (Skip(root, at, -1), at);
+        if (to - from < 2 || root.PrintedBetween(from, to).Count(character => character == '\n') < 2) return null;
 
         // Nothing on the far side of the gap is no neighbour to join.
-        if (from == 0 || to == document.Length) return null;
+        if (from == root.Start || to == root.End) return null;
 
         return ContentChange.Write(from, to - from, string.Empty);
     }
 
-    /// <summary>Past the white space on one side of <paramref name="at"/>.</summary>
-    private static int Skip(ContentDocument document, int at, int step)
+    /// <summary>Past the white space on one side of <paramref name="at"/>, read from the tree a character at a time.</summary>
+    private static int Skip(ContentPart root, int at, int step)
     {
         var to = at;
-        if (step < 0) while (to > 0 && char.IsWhiteSpace(document[to - 1])) to--;
-        else while (to < document.Length && char.IsWhiteSpace(document[to])) to++;
+        if (step < 0) while (to > root.Start && char.IsWhiteSpace(root.PrintedBetween(to - 1, to)[0])) to--;
+        else while (to < root.End && char.IsWhiteSpace(root.PrintedBetween(to, to + 1)[0])) to++;
         return to;
     }
 
@@ -361,14 +396,15 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
     /// The line the caret stands at the end of, where that line is drawn as something other than the characters it was
     /// written with — or null where it is drawn as itself, and taking back a character means taking back a character.
     /// </summary>
-    private static RawZone? Written(Landing landing)
+    private static RawZone? Written(ContentEdit edit)
     {
-        var caret = Math.Clamp(landing.State.Caret, 0, landing.State.Document.Length);
-        var (start, end) = landing.State.Document.LineAt(caret);
+        var caret = edit.State.Caret;
+        if (!Bounded(edit.Root, caret)) return null;
 
+        var (start, end) = edit.Root.PrintedLineAround(caret);
         if (caret != end || start >= end) return null;
 
-        return Shows(landing, start, end) ? null : new RawZone(start, end);
+        return Shows(edit.Landing, start, end) ? null : new RawZone(start, end);
     }
 
     /// <summary>

@@ -48,7 +48,7 @@ public class DocxPagesSeenTests
     {
         MarkdownEditorHarness.Engine(Long, shown =>
         {
-            int At(string words) => shown.Current.Document.IndexOf(words);
+            int At(string words) => shown.Engine.WrittenSource.IndexOf(words);
             bool Laid(string words) => shown.Laid.Root.WordsAt(At(words) + 1).Exists;
             int Sheets() => shown.Laid.Root.SelfAndDescendants().Count(piece => piece.Kind == DocxPieceKinds.Page);
 

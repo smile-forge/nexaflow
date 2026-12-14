@@ -55,8 +55,6 @@ public sealed class MarkdownWritingFormat : IWritingFormat
 
     public bool WritesAsTyped => true;
 
-    public IWritingTally Tally() => new MarkdownWritingTally();
-
     /// <summary>Each a line feed while open, which is how Markdown reads a line's end; written back as the file wrote them.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.LineFeeds;
 }

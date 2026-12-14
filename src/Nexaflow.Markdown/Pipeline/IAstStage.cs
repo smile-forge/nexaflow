@@ -88,6 +88,16 @@ public interface ISlowStage : IAstStage
 
     /// <summary><paramref name="tree"/> as it is shown until what this stage finds in it lands: as it was, unless the stage can say something already.</summary>
     ContentNode Meanwhile(ContentNode tree) => tree;
+
+    /// <summary>
+    /// <see cref="Apply(ContentNode, object)"/>, told <paramref name="change"/> — what made <paramref name="tree"/> from the tree this stage was handed
+    /// last, where what made it could say — and saying what it changed of what it made then; none, for a stage that hangs what it found on the
+    /// whole tree.
+    /// </summary>
+    StagedTree Apply(ContentNode tree, object found, SyntaxChange? change) => new(this.Apply(tree, found), null);
+
+    /// <summary><see cref="Meanwhile(ContentNode)"/>, told <paramref name="change"/> as <see cref="Apply(ContentNode, object, SyntaxChange?)"/> is.</summary>
+    StagedTree Meanwhile(ContentNode tree, SyntaxChange? change) => new(this.Meanwhile(tree), null);
 }
 
 /// <summary>

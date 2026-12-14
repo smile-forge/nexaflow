@@ -157,7 +157,7 @@ public class PdfPagesDrawingTests
         engine.TakeCaret(code + 2);
         Assert.IsTrue(engine.Backspace());
 
-        StringAssert.Contains(engine.Editor.State.Document.ToString(), "30 <> (rine)", "the code went whole, and nothing else");
+        StringAssert.Contains(engine.WrittenSource.ToString(), "30 <> (rine)", "the code went whole, and nothing else");
         Assert.AreEqual(code, engine.Editor.State.Caret);
     }
 

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Latex;
 
@@ -19,9 +20,12 @@ namespace Nexaflow.Markdown.Latex;
 /// syntax, and syntax is the part that cannot be wrong without the source coming back different.
 /// </para>
 /// </summary>
-public sealed class TexParser : ITranspile
+public sealed class TexParser : SourceParser
 {
-    private TexParser() { }
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public TexParser(ContentDocument source, SourceReading reading) : base(source, reading)
+    {
+    }
 
     /// <summary>The formula, read.</summary>
     public static ContentNode Parse(string latex)
@@ -33,7 +37,10 @@ public sealed class TexParser : ITranspile
     }
 
     /// <inheritdoc/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>
     /// Words as LaTeX writes them where they are going, or null where they cannot be written there at all.

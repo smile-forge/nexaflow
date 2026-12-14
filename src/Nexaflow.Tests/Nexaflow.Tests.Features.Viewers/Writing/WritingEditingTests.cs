@@ -193,7 +193,9 @@ public class WritingEditingTests
             Assert.IsFalse(vm.HasViewChoice, "one view, so no view switch");
             Assert.IsFalse(vm.OffersOutline, "no headings to list");
             Assert.AreEqual("one\r\ntwo\r\n", vm.Document.ToString(), "a text file's lines end as it ends them");
+            PageEngines.Show(vm.Editor, vm.WrittenIn);
             Assert.AreEqual(3, vm.StatusItems.Count, "words, lines and the file's size");
+            StringAssert.Contains(vm.StatusItems[0].Text, "2", "one, two");
         }
         finally { vm.Release(); }
     });

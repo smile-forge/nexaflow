@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Docx;
@@ -26,7 +28,7 @@ namespace Nexaflow.Markdown.Docx;
 /// body reads the body and none of the styles, numbering or headers beside it.
 /// </para>
 /// </summary>
-public static class DocxParser
+public sealed class DocxParser : SourceParser
 {
     /// <summary>The word naming what a document is written in — what its root says it is (<see cref="BlockNode"/>).</summary>
     public const string Language = "docx";
@@ -143,15 +145,14 @@ public static class DocxParser
     /// stand <paramref name="depth"/> inside their part's root, in the origin starting at <paramref name="frame"/>. A block moved along is the
     /// same block: it is an origin following the piece before it.
     /// </summary>
-    private static (List<ContentNode> Children, ChildChange Change)? Inside(ContentNode node, int stands, int shift, int depth, int frame, int changedFrom, int changedTo, int by, IContentCharacters now)
+    private static (ContentList<ContentNode> Children, ChildChange Change)? Inside(ContentNode node, int stands, int shift, int depth, int frame, int changedFrom, int changedTo, int by, IContentCharacters now)
     {
         var children = node.Children;
         var within = node.IsOrigin ? stands : frame;
-        var index = -1;
 
-        foreach (var (child, start, counted) in node.PartsPlaced(stands, shift))
+        // Only the children from the first reaching the change on are placed: those before it end before it.
+        foreach (var (child, start, counted, index) in node.PartsPlacedFrom(stands, shift, changedFrom))
         {
-            index++;
             if (child.Kind is not (DocxKinds.Part or DocxKinds.Element)) continue;
 
             var end = start + child.Width;
@@ -176,15 +177,14 @@ public static class DocxParser
     /// it reached — with the characters either side, which read as one with what it wrote — read again on their own, and what changed among
     /// them; or null where that run takes in a tag of the element's own, or does not read cleanly alone. The rest as <see cref="Inside"/> says.
     /// </summary>
-    private static (List<ContentNode> Children, ChildChange Change)? Among(ContentNode node, int stands, int shift, int depth, int within, int changedFrom, int changedTo, int by, IContentCharacters now)
+    private static (ContentList<ContentNode> Children, ChildChange Change)? Among(ContentNode node, int stands, int shift, int depth, int within, int changedFrom, int changedTo, int by, IContentCharacters now)
     {
         var children = node.Children;
-        var (first, last, runStart, runEnd, index) = (-1, -1, 0, 0, -1);
+        var (first, last, runStart, runEnd) = (-1, -1, 0, 0);
 
-        // The children the change reached — or, where it only wrote between two of them, the place between them.
-        foreach (var (child, start, _) in node.PartsPlaced(stands, shift))
+        // The children the change reached — or, where it only wrote between two of them, the place between them: none before the first reaching it.
+        foreach (var (child, start, _, index) in node.PartsPlacedFrom(stands, shift, changedFrom))
         {
-            index++;
             var end = start + child.Width;
 
             if (start < changedTo && end > changedFrom)
@@ -229,24 +229,18 @@ public static class DocxParser
         for (var at = first; at <= last; at++) characters &= IsCharacters(children[at]);
         foreach (var made in read) characters &= IsCharacters(made);
 
-        return (Moved(children, first, removed, read, by), ChildChange.Spliced(first, removed, read.Count, characters ? DocxChange.Characters : null));
+        return (Moved(children, first, removed, CollectionsMarshal.AsSpan(read), by), ChildChange.Spliced(first, removed, read.Count, characters ? DocxChange.Characters : null));
     }
 
     /// <summary>Whether <paramref name="node"/> is characters between tags — written, by reference, or as they are.</summary>
     private static bool IsCharacters(ContentNode node) => node.Kind is DocxKinds.Text or DocxKinds.Reference or DocxKinds.CData;
 
     /// <summary>
-    /// <paramref name="children"/> with the <paramref name="removed"/> standing at <paramref name="at"/> replaced by <paramref name="made"/>:
-    /// those before them as they were, those after them moved along <paramref name="by"/>.
+    /// <paramref name="children"/> with <paramref name="removed"/> of them at <paramref name="at"/> replaced by <paramref name="made"/>, and those after
+    /// moved along by <paramref name="by"/> — every run of them the change does not reach shared, and a run none of which names a place passed over.
     /// </summary>
-    private static List<ContentNode> Moved(IReadOnlyList<ContentNode> children, int at, int removed, IReadOnlyList<ContentNode> made, int by)
-    {
-        var kept = new List<ContentNode>(children.Count - removed + made.Count);
-        for (var before = 0; before < at; before++) kept.Add(children[before]);
-        kept.AddRange(made);
-        for (var after = at + removed; after < children.Count; after++) kept.Add(children[after].FurtherOn(by));
-        return kept;
-    }
+    private static ContentList<ContentNode> Moved(ContentList<ContentNode> children, int at, int removed, ReadOnlySpan<ContentNode> made, int by) =>
+        children.Spliced(at, removed, made).MovedAlong(at + made.Length, by);
 
     /// <summary>The name of <paramref name="node"/> as its start tag writes it, where it is an element — what an element read again inside it is held by.</summary>
     private static string? Holder(ContentNode node) =>
@@ -257,6 +251,30 @@ public static class DocxParser
     /// of its body a line, the cells of a table's row apart by tabs, none of its markup.
     /// </summary>
     public static string Text(string? source) => DocxWords.Of(Parse(source));
+
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public DocxParser(ContentDocument source, SourceReading reading) : base(source, reading)
+    {
+    }
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => DocxSpelling.Spell(change);
+
+    /// <summary>What the document is counted as for a footer — the words and paragraphs it draws — kept for the version counted.</summary>
+    private (long Version, SourceStats Stats)? _counted;
+
+    /// <summary>
+    /// The words and paragraphs the document draws: read from its drawn text once asked, and kept until it changes — so a footer asking once a run
+    /// of changes has settled pays for one reading, not one a key.
+    /// </summary>
+    public override SourceStats Stats(int caret)
+    {
+        if (_counted is { } counted && counted.Version == this.Source.Version) return counted.Stats;
+
+        var stats = WordsAndLines.OfDrawn(Text(this.Source.ToString()));
+        _counted = (this.Source.Version, stats);
+        return stats;
+    }
 }
 
 /// <summary>What the pieces of a document held as text are, as written.</summary>

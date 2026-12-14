@@ -6,27 +6,6 @@ using Nexaflow.Markdown.Pipeline;
 namespace Nexaflow.Markdown.Layout.Docx;
 
 /// <summary>
-/// A table as laid: the widths of its grid's columns, the narrowest each can be set where it fits them to what they hold, where it stands across its
-/// room and how wide it is, its rows one under another and how tall it is altogether — laid for a reader who can or cannot write in it — and whether
-/// every row stands among the table's own children, held by nothing inside it.
-/// </summary>
-internal sealed record DocxTableLaid(double[] Columns, double[] Least, double X0, double TableWidth, IReadOnlyList<DocxRowLaid> Rows, double Height, bool ReadOnly, bool Direct);
-
-/// <summary>
-/// One row of a table as laid: where it stands among the table's own children (-1 for one held by something inside the table), the row as the reading
-/// it was laid from had it and the table holding it there, its cells, how tall it is, and the row drawn — each part it names found again in the row as
-/// it now reads only when it is put down (<see cref="MountIn"/>).
-/// </summary>
-internal sealed record DocxRowLaid(int At, ContentPart Part, ContentPart LaidIn, IReadOnlyList<DocxBlockLaying.LaidCell> Cells, double Height, LayoutTree Tree)
-{
-    /// <summary>The row drawn, put down in <paramref name="table"/> — the table as it now reads — its parts found again there when asked after.</summary>
-    public LayoutMount MountIn(ContentPart table) =>
-        ReferenceEquals(this.LaidIn, table) ? new LayoutMount(this.Tree)
-        : this.At >= 0 ? new LayoutMount(this.Tree, this.Part, table.ChildAt(this.At))
-        : new LayoutMount(this.Tree, this.LaidIn, table);
-}
-
-/// <summary>
 /// Lays one block of a document — a paragraph or a table — at a width, as a tree that holds what a page puts down: a paragraph's lines,
 /// each mounted where it stands in the paragraph; a table's rows, each mounted where it stands in the table, its cells' borders, shading and
 /// lines inside it. Where a page puts each line or row is the paging's (<see cref="DocxPaging"/>); this lays what goes where.

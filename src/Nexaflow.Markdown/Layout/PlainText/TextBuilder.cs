@@ -12,7 +12,7 @@ namespace Nexaflow.Markdown.Layout.PlainText;
 /// ink.
 ///
 /// <para>
-/// A line is set as one run of what is written on it, as the reading holds it (<see cref="TextParser.InLines"/>): nothing is drawn
+/// A line is set as one run of what is written on it, as the reading holds it (<see cref="TextParser.Shape"/>): nothing is drawn
 /// differently for any one word of it, so setting each on its own would only shape them one at a time.
 /// </para>
 /// </summary>

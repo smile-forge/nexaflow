@@ -46,12 +46,12 @@ public class EngineFindTests
         engine.View.Scrolls = true;
         engine.View.Sized(400, 120);
 
-        var fifty = engine.State.Document.OffsetOf(49);
+        var fifty = engine.WrittenSource.OffsetOf(49);
         Assert.IsNotNull(engine.StandFrom(fifty), "line fifty stands somewhere");
         Assert.AreEqual(fifty, engine.ShownFrom, "the view stands from the line it was put at");
 
         Assert.IsNull(engine.ScrollToLine(99, ShownPlace.Centre, 120), "a view of its own is moved, not handed to a holder");
-        var hundred = engine.Laid.Root.CaretRect(engine.State.Document.OffsetOf(99));
+        var hundred = engine.Laid.Root.CaretRect(engine.WrittenSource.OffsetOf(99));
         Assert.AreEqual(60, hundred.Y - engine.View.Origin.Y, hundred.Height, "the line stands half way down the view");
     });
 
@@ -66,7 +66,7 @@ public class EngineFindTests
         // Stood at the top, the second-last line cannot be: the end holds the view short of it. Centring works from where the line is, not from
         // where standing it at the top left the view, which a half page up from there would carry the line off the foot.
         Assert.IsNull(engine.ScrollToLine(198, ShownPlace.Centre, 120));
-        var line = engine.Laid.Root.CaretRect(engine.State.Document.OffsetOf(198));
+        var line = engine.Laid.Root.CaretRect(engine.WrittenSource.OffsetOf(198));
         var view = engine.View.OnScreen!.Value;
         Assert.IsTrue(line.Y >= view.Y - 0.5 && line.Bottom <= view.Bottom + 0.5, $"the line ({line.Y}) is on the screen ({view.Y} to {view.Bottom})");
     });
@@ -75,7 +75,7 @@ public class EngineFindTests
     public void TextEndingInALineEnd_HasALineAfterIt_WhereItsEndStandsALineTall() => UiThread.Run(() =>
     {
         var engine = Laid("line 1\nline 2\nline 3\n", ContentLanguages.AsTyped);
-        var document = engine.State.Document;
+        var document = engine.WrittenSource;
 
         var last = engine.Laid.Root.CaretRect(document.OffsetOf(2));
         var end = engine.Laid.Root.CaretRect(document.Length);
@@ -91,7 +91,7 @@ public class EngineFindTests
     public void TextNotEndingInALineEnd_EndsWhereItsLastLineDoes() => UiThread.Run(() =>
     {
         var engine = Laid("line 1\nline 2\nline 3", ContentLanguages.AsTyped);
-        var document = engine.State.Document;
+        var document = engine.WrittenSource;
 
         var last = engine.Laid.Root.CaretRect(document.OffsetOf(2));
         var end = engine.Laid.Root.CaretRect(document.Length);
@@ -113,10 +113,10 @@ public class EngineFindTests
             if (told.Has(ContentChanged.Bring)) asked = told.Bring;
         };
 
-        Assert.IsTrue(engine.Places.Go((engine.State.Document.OffsetOf(1), 4), choose: false), "the second line is there to show");
+        Assert.IsTrue(engine.Places.Go((engine.WrittenSource.OffsetOf(1), 4), choose: false), "the second line is there to show");
         Assert.IsNull(asked, "a place on the screen already is left where it stands");
 
-        var far = engine.State.Document.OffsetOf(49);
+        var far = engine.WrittenSource.OffsetOf(49);
         Assert.IsTrue(engine.Places.Go((far, 4)), "line fifty is there to show");
         Assert.IsNotNull(asked, "a place off the screen is asked of whatever holds the content");
         Assert.AreEqual(100, asked!.Value.Height, 0.001, "a place shorter than the screen is brought with the screen round it");

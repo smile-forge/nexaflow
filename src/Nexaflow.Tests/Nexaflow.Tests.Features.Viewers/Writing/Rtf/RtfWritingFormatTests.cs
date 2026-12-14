@@ -93,10 +93,10 @@ public class RtfWritingFormatTests
         try
         {
             await vm.Loaded;
+            PageEngines.Show(vm.Editor, vm.WrittenIn);
 
             Assert.AreEqual(3, vm.StatusItems.Count, "words, paragraphs and the file's size");
-            Assert.AreEqual(RtfWritingTally.Counted(RtfParser.Text(Letter)), (7, 2), "Dear Ada, / The café opens at nine.");
-            StringAssert.Contains(vm.StatusItems[0].Text, "7");
+            StringAssert.Contains(vm.StatusItems[0].Text, "7", "Dear Ada, / The café opens at nine.");
             StringAssert.Contains(vm.StatusItems[1].Text, "2");
         }
         finally { vm.Release(); }
@@ -110,6 +110,7 @@ public class RtfWritingFormatTests
         try
         {
             await vm.Loaded;
+            PageEngines.Show(vm.Editor, vm.WrittenIn);
             await vm.ToggleEditingCommand.ExecuteAsync(null);
 
             var at = vm.Document.ToString().IndexOf("Dear", StringComparison.Ordinal);

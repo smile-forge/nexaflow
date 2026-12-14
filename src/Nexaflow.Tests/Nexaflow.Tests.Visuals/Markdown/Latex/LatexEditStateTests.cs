@@ -28,15 +28,15 @@ public class EditStateTests
     /// <paramref name="text"/> typed a character at a time: what LaTeX makes of each (<see cref="LatexEdits"/>), made as the engine
     /// makes it, and the character itself where LaTeX has nothing to say.
     /// </summary>
-    private static EditState Typed(string text, EditState? from = null)
+    private static WrittenState Typed(string text, WrittenState? from = null)
     {
-        var state = from ?? EditState.For(string.Empty);
+        var state = from ?? WrittenState.AtEnd(string.Empty);
         var formula = ContentPart.Of(new BlockNode("latex", []));
 
         foreach (var character in text)
         {
-            var edit = new ContentEdit(EditKind.Typing, character.ToString(), new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, null, formula);
-            state = LatexEdits.Instance.Edit(edit) is { } change ? state.Made(change) : state.Type(character);
+            var edit = new ContentEdit(EditKind.Typing, character.ToString(), new Landing(state.State, Laid.Nothing(AvaloniaHandles.Medium), null), default, null, formula);
+            state = LatexEdits.Instance.Edit(edit) is { } change ? state.OnceWritten(change) : state.OnceWritten(w => w.Typing(character));
         }
 
         return state;
@@ -88,7 +88,7 @@ public class EditStateTests
     [TestMethod]
     public void TypingContinuesInsideAnExistingFormula()
     {
-        var state = EditState.For(@"\frac{}{2}").MoveCaretTo(6);   // in the numerator
+        var state = WrittenState.AtEnd(@"\frac{}{2}").MoveCaretTo(6);   // in the numerator
         state = Typed("x", state);
 
         Assert.AreEqual(@"\frac{x}{2}", state.Document.ToString());
@@ -102,7 +102,7 @@ public class EditStateTests
     {
         // The caret sits after an α that six characters produced. Deleting one of them would leave
         // \alph — a formula the user never wrote.
-        var state = EditState.For(@"\alpha").Backspace((0, 6));
+        var state = WrittenState.AtEnd(@"\alpha").OnceWritten(w => w.ErasingBack((0, 6)));
 
         Assert.AreEqual(@"\alpha", state.Document.ToString(), "nothing is deleted — it is shown, not removed");
         Assert.AreEqual(@"\alpha", state.RawText);
@@ -111,7 +111,7 @@ public class EditStateTests
     [TestMethod]
     public void ASecondBackspaceThenDeletesACharacter()
     {
-        var state = EditState.For(@"\alpha").Backspace((0, 6)).Backspace();
+        var state = WrittenState.AtEnd(@"\alpha").OnceWritten(w => w.ErasingBack((0, 6))).OnceWritten(w => w.ErasingBack());
 
         Assert.AreEqual(@"\alph", state.Document.ToString(), "once it is on show, backspace is just backspace");
         Assert.AreEqual(@"\alph", state.RawText);
@@ -120,7 +120,7 @@ public class EditStateTests
     [TestMethod]
     public void BackspaceBehindAPlainCharacterJustDeletes()
     {
-        var state = EditState.For("x+2").Backspace();
+        var state = WrittenState.AtEnd("x+2").OnceWritten(w => w.ErasingBack());
 
         Assert.AreEqual("x+", state.Document.ToString());
         Assert.AreEqual(2, state.Caret);
@@ -130,7 +130,7 @@ public class EditStateTests
     [TestMethod]
     public void UnRenderingTheLastCharacterClosesTheZone()
     {
-        var state = EditState.For(@"\a").Backspace((0, 2)).Backspace().Backspace();
+        var state = WrittenState.AtEnd(@"\a").OnceWritten(w => w.ErasingBack((0, 2))).OnceWritten(w => w.ErasingBack()).OnceWritten(w => w.ErasingBack());
 
         Assert.AreEqual("", state.Document.ToString());
         Assert.IsNull(state.Raw, "with nothing raw left there is nothing to hold open");
@@ -138,14 +138,14 @@ public class EditStateTests
 
     [TestMethod]
     public void BackspaceAtTheStartDoesNothing() =>
-        Assert.AreEqual("x", EditState.For("x").MoveCaretTo(0).Backspace().Document.ToString());
+        Assert.AreEqual("x", WrittenState.AtEnd("x").MoveCaretTo(0).OnceWritten(w => w.ErasingBack()).Document.ToString());
 
     // ── Selection ───────────────────────────────────────────────────────────
 
     [TestMethod]
     public void TypingOverASelectionReplacesIt()
     {
-        var state = Typed("y", EditState.For("x+2").Select(0, 1));
+        var state = Typed("y", WrittenState.AtEnd("x+2").Select(0, 1));
 
         Assert.AreEqual("y+2", state.Document.ToString());
         Assert.IsFalse(state.HasSelection);
@@ -154,7 +154,7 @@ public class EditStateTests
     [TestMethod]
     public void BackspaceOverASelectionRemovesIt()
     {
-        var state = EditState.For(@"\frac{x}{2}").Select(6, 1).Backspace();
+        var state = WrittenState.AtEnd(@"\frac{x}{2}").Select(6, 1).OnceWritten(w => w.ErasingBack());
 
         Assert.AreEqual(@"\frac{}{2}", state.Document.ToString());
         Assert.AreEqual(6, state.Caret, "and leaves the caret where the selection was");
@@ -166,7 +166,7 @@ public class EditStateTests
     public void ATemplateLeavesTheCaretInsideIt()
     {
         // This is what the Solver's palette needs: \frac{}{} should land you in the numerator.
-        var state = EditState.For("").Insert(@"\frac{}{}", caretBack: 3);
+        var state = WrittenState.AtEnd("").OnceWritten(w => w.Inserting(@"\frac{}{}", caretBack: 3));
 
         Assert.AreEqual(@"\frac{}{}", state.Document.ToString());
         Assert.AreEqual(6, state.Caret);
@@ -176,7 +176,7 @@ public class EditStateTests
     [TestMethod]
     public void InsertingWrapsWhatIsSelected()
     {
-        var state = EditState.For("x+2").Select(0, 3).Wrap(@"\sqrt{", "}");
+        var state = WrittenState.AtEnd("x+2").Select(0, 3).OnceWritten(w => w.Wrapping(@"\sqrt{", "}"));
 
         Assert.AreEqual(@"\sqrt{x+2}", state.Document.ToString());
         Assert.AreEqual(9, state.Caret, "the caret ends inside the wrapper, ready to keep typing");
@@ -186,7 +186,7 @@ public class EditStateTests
     public void InsertingSettlesAHalfTypedCommand()
     {
         // Reaching for the palette mid-command is a decision to stop typing that command.
-        var state = Typed(@"\alp").Insert(@"\beta ");
+        var state = Typed(@"\alp").OnceWritten(w => w.Inserting(@"\beta "));
 
         Assert.AreEqual(@"\alp\beta ", state.Document.ToString());
         Assert.IsNull(state.Raw);
@@ -202,7 +202,7 @@ public class EditStateTests
         // a translation at each of two dozen call sites. The typesetter is told which stretch to set as
         // written instead, so the stretch is *in* the formula rather than cut out of it and painted
         // back over the gap, which is what covered whatever followed it.
-        var state = Typed(@"\alp", EditState.For("x+2").MoveCaretTo(2));
+        var state = Typed(@"\alp", WrittenState.AtEnd("x+2").MoveCaretTo(2));
 
         Assert.AreEqual(@"x+\alp2", state.Document.ToString());
         Assert.IsNotNull(state.Raw);

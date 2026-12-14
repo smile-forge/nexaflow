@@ -20,6 +20,7 @@ using Nexaflow.Markdown.Layout.Code;
 using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Lines;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -124,12 +125,11 @@ public class WindowedLayoutTests
         foreach (var at in lines.Where((_, index) => index % 37 == 0))
             foreach (var (start, length, written) in new[] { (at, 0, "x"), (at, 0, "\n"), (Math.Max(at - 1, 0), 1, "") })
             {
-                var after = engine.State.Document.Apply(ContentChange.Write(start, length, written));
-
-                engine.Apply(engine.State with { Document = after, Caret = 0, Selected = null }, notify: false);
+                engine.Rewrite(ContentChange.Write(start, length, written, caret: 0), notify: false);
+                var after = engine.WrittenSource;
                 Same(Whole(after.ToString(), NoGrammar), ToTheEnd(engine), $"{written.Replace("\n", "\\n")} written over {length} at {start}");
 
-                engine.Apply(engine.State with { Document = after.Apply(after.Inverse!), Caret = 0, Selected = null }, notify: false);
+                engine.Rewrite(after.Inverse! with { Caret = 0 }, notify: false);
             }
     }
 
@@ -142,14 +142,17 @@ public class WindowedLayoutTests
         var before = Lines(engine.Laid);
 
         var at = text.IndexOf('\n', text.Length / 2) + 1;
-        engine.Apply(engine.State with { Document = engine.State.Document.Apply(ContentChange.Write(at, 0, "x")), Caret = at + 1, Selected = null }, notify: false);
+        engine.Rewrite(ContentChange.Write(at, 0, "x", caret: at + 1), notify: false);
         var after = Lines(engine.Laid);
 
         Assert.AreEqual(before.Count, after.Count, "Lines came or went.");
         Assert.AreEqual(1, after.Count(line => !before.Contains(line)), "Not just the line typed on was laid again.");
 
-        // A line is put down as the tree it was laid as, wherever it now stands: every line but the one typed on is the same tree.
-        static List<LayoutTree> Lines(Laid laid) => [.. Enumerable.Range(1, laid.Tree.Count - 1).Select(at => laid.Tree.MountOf(at)?.Tree).OfType<LayoutTree>()];
+        // A line is put down as the tree it was laid as, wherever it now stands: every line but the one typed on is the same tree — the lines in their
+        // groups, each group's lines and the groups inside it put down in it.
+        static List<LayoutTree> Lines(Laid laid) => [.. Mounted(laid.Tree).SelectMany(Of)];
+        static IEnumerable<LayoutTree> Of(LayoutTree tree) => tree.Root.Kind is LineKinds.Run or LineKinds.Block ? Mounted(tree).SelectMany(Of) : [tree];
+        static IEnumerable<LayoutTree> Mounted(LayoutTree tree) => Enumerable.Range(1, tree.Count - 1).Select(at => tree.MountOf(at)?.Tree).OfType<LayoutTree>();
     }
 
     [TestMethod]
@@ -167,8 +170,8 @@ public class WindowedLayoutTests
 
         foreach (var (at, written) in new[] { (middle, "/*"), (later, "*/"), (middle, "\""), (later, "\"") })
         {
-            var after = engine.State.Document.Apply(ContentChange.Write(at, 0, written));
-            engine.Apply(engine.State with { Document = after, Caret = 0, Selected = null }, notify: false);
+            engine.Rewrite(ContentChange.Write(at, 0, written, caret: 0), notify: false);
+            var after = engine.WrittenSource;
 
             Same(Whole(after.ToString(), "csharp"), ToTheEnd(engine), $"{written} written at {at}");
         }
@@ -193,7 +196,7 @@ public class WindowedLayoutTests
         // Once it has paused, every piece laid is what the same piece of the code laid whole is.
         Settled(engine);
 
-    var whole = Whole(engine.State.Document.ToString(), "csharp").Root.SelfAndDescendants()
+    var whole = Whole(engine.WrittenSource.ToString(), "csharp").Root.SelfAndDescendants()
                     .Where(piece => piece.Words is not null && piece.Part is not null)
                     .GroupBy(piece => (piece.Part!.Start, piece.Part.Length))
                     .ToDictionary(same => same.Key, same => same.Last().Kind);
@@ -249,10 +252,10 @@ public class WindowedLayoutTests
         for (var index = 0; index < units.Count; index++)
         {
             var (unit, start) = units[index];
-            var body = unit.Tree.Children.Single(child => child.Role == Roles.Body);
+            var written = unit.Tree.Children.SelectMany(line => line.Children).Where(piece => piece.Kind == Kinds.Verbatim);
             var lines = document.Slice(start, unit.Width).Count(character => character == '\n') + (CodeSetting.CarriedOn(unit.Tree) ? 0 : 1);
 
-            Assert.IsTrue(body.Stands, $"Unit {index} holds a copy of its characters.");
+            Assert.IsTrue(written.All(piece => piece.Stands), $"Unit {index} holds a copy of its characters.");
             Assert.AreEqual(lines * line, CodeSetting.HeightOf(unit.Tree, AvaloniaStyles.Dark, AvaloniaMedium.OnThisThread, wrapsIn: null), 1e-6, $"Unit {index} stands as tall as some other number of lines.");
         }
     });
@@ -493,9 +496,9 @@ public class WindowedLayoutTests
         Settled(engine);
 
         // A fence written in the middle, whose reading nothing has asked for: the one slower reading still to land.
-        var middle = engine.State.Document.ToString().IndexOf("Paragraph 30 ", StringComparison.Ordinal);
-        var fence = ContentChange.Write(middle, 0, $"```csharp\n// {Guid.NewGuid():N}\nclass A {{ int B() => 1; }}\n```\n\n");
-        engine.Apply(engine.State with { Document = engine.State.Document.Apply(fence), Caret = 0, Selected = null }, notify: false);
+        var middle = engine.WrittenSource.ToString().IndexOf("Paragraph 30 ", StringComparison.Ordinal);
+        var fence = ContentChange.Write(middle, 0, $"```csharp\n// {Guid.NewGuid():N}\nclass A {{ int B() => 1; }}\n```\n\n", caret: 0);
+        engine.Rewrite(fence, notify: false);
         for (var pass = 0; pass < 1000 && engine.Unlaid; pass++) engine.Relay();
 
         Assert.IsTrue(SpinWait.SpinUntil(() => !engine.Rereading, Patience), "The fence's reading never landed.");
@@ -558,7 +561,7 @@ public class WindowedLayoutTests
 
         foreach (var edit in edits)
         {
-            engine.Apply(engine.State with { Document = ContentDocument.Of(edit), Caret = Math.Min(engine.State.Caret, edit.Length), Selected = null }, notify: false);
+            RewrittenTo(engine, edit, Math.Min(engine.State.Caret, edit.Length));
 
             Same(Whole(edit, null), ToTheEnd(engine), $"written in, {edit.Length} characters");
         }
@@ -585,14 +588,15 @@ public class WindowedLayoutTests
                 {
                     if (start + length > text.Length) continue;
 
-                    var before = engine.State.Document;
-                    var after = before.Apply(ContentChange.Write(start, length, written));
+                    var before = engine.WrittenSource;
+                    var caret = Math.Min(engine.State.Caret, before.Length - length + written.Length);
                     var said = $"{name}, {(written.Length == 0 ? "a character taken" : written.Replace("\n", "\\n") + " written")} at {start}";
 
-                    engine.Apply(engine.State with { Document = after, Caret = Math.Min(engine.State.Caret, after.Length), Selected = null }, notify: false);
+                    engine.Rewrite(ContentChange.Write(start, length, written, caret: caret), notify: false);
+                    var after = engine.WrittenSource;
                     Same(Whole(after.ToString(), null), ToTheEnd(engine), said);
 
-                    engine.Apply(engine.State with { Document = after.Apply(after.Inverse!), Caret = 0, Selected = null }, notify: false);
+                    engine.Rewrite(after.Inverse! with { Caret = 0 }, notify: false);
                 }
 
             Same(Whole(text, null), ToTheEnd(engine), $"{name}, every edit taken back");
@@ -610,7 +614,7 @@ public class WindowedLayoutTests
         var middle = text.IndexOf("Paragraph 700 ", StringComparison.Ordinal);
         var edit = text.Insert(middle, @"\b more\b0  ");
 
-        engine.Apply(engine.State with { Document = ContentDocument.Of(edit), Caret = 0, Selected = null }, notify: false);
+        engine.Rewrite(ContentChange.Write(middle, 0, @"\b more\b0  ", caret: 0), notify: false);
 
         Same(Whole(edit, RtfParser.Language), ToTheEnd(engine), "a long RTF document written in");
     }
@@ -696,7 +700,7 @@ public class WindowedLayoutTests
         engine.Relay();
         var before = CodeUnits(engine.Laid);
 
-        engine.Apply(engine.State with { Document = engine.State.Document.Apply(ContentChange.Write(at, 0, "x")), Caret = at + 1, Selected = null }, notify: false);
+        engine.Rewrite(ContentChange.Write(at, 0, "x", caret: at + 1), notify: false);
         var after = CodeUnits(engine.Laid);
 
         // The fence's window is found again from the body as the keystroke left it, so every unit of it laid before is still laid as it was.
@@ -809,18 +813,36 @@ public class WindowedLayoutTests
         }
     }
 
+    /// <summary>
+    /// <paramref name="text"/> written in to what <paramref name="engine"/> shows, as the engine writes — the one stretch where the two differ
+    /// written over — the caret left at <paramref name="caret"/>.
+    /// </summary>
+    private static void RewrittenTo(ContentEngine engine, string text, int caret)
+    {
+        var now = engine.WrittenSource.ToString();
+        var start = 0;
+        while (start < now.Length && start < text.Length && now[start] == text[start]) start++;
+
+        var end = 0;
+        while (end < now.Length - start && end < text.Length - start && now[now.Length - 1 - end] == text[text.Length - 1 - end]) end++;
+
+        engine.Rewrite(ContentChange.Write(start, now.Length - start - end, text.Substring(start, text.Length - start - end), caret: caret), notify: false);
+    }
+
     /// <summary><paramref name="text"/> laid whole, with every slower reading of it landed.</summary>
     private static Laid Whole(string text, string? named)
     {
+        // One document laid again as its slower readings land: a document handed over anew is read from nothing.
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
-        var laid = engine.Lay(named, EditState.For(text), Style, Room, false);
+        var state = ContentDocument.Of(text);
+        var laid = engine.Lay(named, state, Style, Room, false);
 
         for (var settling = 0; settling < 8; settling++)
         {
             SpinWait.SpinUntil(() => !engine.Rereading, Patience);
 
             if (!engine.MarkLanded()) break;
-            laid = engine.Lay(named, EditState.For(text), Style, Room, false);
+            laid = engine.Lay(named, state, Style, Room, false);
         }
 
         return laid;

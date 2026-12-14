@@ -47,8 +47,8 @@ public class DocxKeptLayingCorpusTests
     private static void Typed(string name, string text)
     {
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
-        var state = EditState.For(text);
-        engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false);
+        var state = WrittenState.AtEnd(text);
+        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         var places = new List<(string What, int At)>();
         foreach (var through in Through)
@@ -59,10 +59,10 @@ public class DocxKeptLayingCorpusTests
 
         foreach (var (what, at) in places)
         {
-            for (var letter = 0; letter < 3; letter++) state = state.MoveCaretTo(at + letter).Write("x");
+            for (var letter = 0; letter < 3; letter++) state = state.MoveCaretTo(at + letter).OnceWritten(w => w.Writing("x"));
             Same(engine, state, $"{name}: three letters typed {what}");
 
-            state = state.Select(at, at + 3).Write(string.Empty);
+            state = state.Select(at, at + 3).OnceWritten(w => w.Writing(string.Empty));
             Same(engine, state, $"{name}: the letters taken back {what}");
         }
     }
@@ -79,7 +79,7 @@ public class DocxKeptLayingCorpusTests
     }
 
     /// <summary>The document as typed, laid as it was laid from what was laid before, against it laid from nothing.</summary>
-    private static void Same(ContentEngine engine, EditState state, string what) =>
-        DocxKeptLayingTests.Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(state.Document), AvaloniaStyles.Light, 1000, false),
-                                 engine.Lay("docx", state, AvaloniaStyles.Light, 1000, false), what);
+    private static void Same(ContentEngine engine, WrittenState state, string what) =>
+        DocxKeptLayingTests.Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false),
+                                 engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
 }

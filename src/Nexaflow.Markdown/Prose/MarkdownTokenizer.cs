@@ -249,7 +249,7 @@ internal sealed class MarkdownTokenizer
 
     /// <summary>
     /// What a character can start in a run of words — the one table the words are read by and a change written into them is
-    /// spelled by (<see cref="MarkdownParser.Rewrite"/>), so what is escaped is what would be read as markup.
+    /// spelled by (<see cref="MarkdownParser.Spell"/>), so what is escaped is what would be read as markup.
     /// </summary>
     public static MarkdownStarts Starts(char character) => character switch
     {

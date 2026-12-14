@@ -4,7 +4,7 @@ using Nexaflow.Markdown.Pipeline;
 namespace Nexaflow.Markdown.Docx;
 
 /// <summary>A paragraph (<c>w:p</c>) and how it comes out: what it is set in, its mark's look, its list's label, and the section it ends.</summary>
-internal sealed class DocxParagraph : DocxElement
+internal sealed partial class DocxParagraph : DocxElement
 {
     public DocxParagraph(DocxElement element, DocxParagraphLook look, DocxRunLook mark, DocxListLabel? label, DocxSection? section)
         : base(element)
@@ -198,7 +198,7 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
                                             formatted => Followed(part, stood!, formatted, within!, Story()), () => Walked(part, Story()));
             });
 
-            return parts is null ? null : new StagedTree(document.With(parts), change.From(made));
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
         });
     }
 
@@ -426,7 +426,7 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
             return again;
         });
 
-        return children is null ? null : formatted.With(children);
+        return children is { } followedParts ? formatted.With(followedParts) : null;
     }
 
     /// <summary>
@@ -452,7 +452,7 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
     /// where it can be — after the counts it was formatted after, and leaving them as it did; every other as it was formatted. Null where a block
     /// written in leaves the counts otherwise, so blocks after it count again, or a run of blocks was made again.
     /// </summary>
-    private static ContentNode[]? FollowedChildren(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within, Place place)
+    private static ContentList<ContentNode>? FollowedChildren(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within, Place place)
     {
         if (place.Memory is not { } memory) return null;
         foreach (var change in within)

@@ -38,8 +38,8 @@ public class EditedDocumentTests
         Assert.AreEqual("Some more words.", document.ToString());
         Assert.IsTrue(document.IsDirty);
 
-        var back = document.Undo(new EditState(document.Current, 0))!;
-        Assert.AreEqual("Some words.", back.Document.ToString());
+        Assert.IsNotNull(document.Undo());
+        Assert.AreEqual("Some words.", document.Current.ToString());
         Assert.IsFalse(document.IsDirty, "taken back, it is what was saved again");
     }
 
@@ -77,9 +77,10 @@ public class EditedDocumentTests
         document.Changed += (_, change) => told.Add(change.Kind);
         ((INotifyPropertyChanged)document).PropertyChanged += (_, e) => said.Add(e.PropertyName);
 
-        var before = new EditState(document.Current, 1);
-        document.Wrote(before, before.Write("y"));
-        document.Undo(new EditState(document.Current, 2));
+        var before = new WrittenState(document.Current, new EditState(1));
+        var after = before.OnceWritten(w => w.Writing("y"));
+        document.Wrote(before.State, after.State, after.Document);
+        document.Undo();
         document.Load("z");
 
         CollectionAssert.AreEqual(new[] { ContentChangeKind.Written, ContentChangeKind.Undone, ContentChangeKind.Loaded }, told);

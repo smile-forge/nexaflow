@@ -6,6 +6,7 @@ using System.Text;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Prose;
@@ -29,9 +30,10 @@ namespace Nexaflow.Markdown.Prose;
 /// cut out of the source at them, with whatever falls between two blocks kept as the trivia it is.
 /// </para>
 /// </summary>
-public sealed class MarkdownParser : ITranspile
+public sealed class MarkdownParser : SourceParser
 {
-    private MarkdownParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public MarkdownParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
     /// <summary>
@@ -449,7 +451,10 @@ public sealed class MarkdownParser : ITranspile
     /// and a hash everywhere else. Which is why this is asked where the words go, and nothing else is.
     /// </para>
     /// </summary>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>A change as prose spells it, or null where what holds the words is not prose at all.</summary>
     private static string? Spelled(ContentPart part, string text, int at)
@@ -715,4 +720,31 @@ public sealed class MarkdownParser : ITranspile
     private static bool Worded(ContentPart part) =>
         (part.Role == Roles.Element && part.Kind is MarkdownKinds.Word or Kinds.Token or Kinds.Space)
         || part.Kind is MarkdownKinds.Typographic or MarkdownKinds.Shortcode;
+
+    /// <summary>
+    /// The source read whole, as one unit: read again, after a change, from the nearest block before where it was written
+    /// (<see cref="ContentStretch.ReadBefore"/>, <see cref="ContentStretch.WrittenSince"/>), and read from nothing the first time.
+    /// </summary>
+    protected override Func<ContentStretch, ContentParse> WholeParse()
+    {
+        var reading = new MarkdownReading();
+
+        return stretch =>
+        {
+            var source = stretch.Window;
+
+            return stretch.ReadBefore is { } before && stretch.WrittenSince is { } written
+                   && reading.Again(source, source.Length, string.Empty, document: true, before, written, soft: null, ends: true) is { } again
+                ? again
+                : reading.Read(source, source.Length, string.Empty, document: true, soft: null, ends: true);
+        };
+    }
+
+    /// <summary>How many words and lines the source holds, carried through each change written.</summary>
+    private readonly WordsAndLines _counts = new();
+
+    protected override void CountAlong(ContentDocument before, ContentChange change) => _counts.Carry(before, change, this.Source);
+
+    /// <summary>The words and lines the source holds.</summary>
+    public override SourceStats Stats(int caret) => _counts.Of(this.Source);
 }

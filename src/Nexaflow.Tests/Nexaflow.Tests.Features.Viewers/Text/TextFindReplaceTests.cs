@@ -185,7 +185,7 @@ public class TextFindReplaceTests
             Assert.IsTrue(vm.IsDirty);
             Assert.AreEqual("X\nbar\nX\nX", vm.Document.ToString());
 
-            vm.Document.Undo(vm.Editor.State);
+            vm.Document.Undo();
             Assert.AreEqual("foo\nbar\nfoo\nfoo", vm.Document.ToString(), "Replace All is one step to take back");
         }
         finally { File.Delete(path); }
@@ -319,7 +319,7 @@ public class TextFindReplaceTests
             vm.Document.Write(ContentChange.Write(0, 0, "X"));
             Assert.IsTrue(vm.Document.CanUndo, "an edit can be taken back");
 
-            vm.Document.Undo(vm.Editor.State);
+            vm.Document.Undo();
             Assert.AreEqual("alpha\nbeta", vm.Document.ToString(), "undo takes back the edit, and only the edit");
             Assert.IsTrue(vm.Document.CanRedo, "and it can be done again");
             Assert.IsFalse(vm.IsDirty, "taken back to what was read, there is nothing to save");

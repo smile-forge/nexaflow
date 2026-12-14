@@ -100,54 +100,118 @@ public sealed record SyntaxChange(ContentNode Before, IReadOnlyList<ChildChange>
     /// is what was made of that one, and every other is made by <paramref name="child"/> — handed, for one standing for a child that was, that child
     /// and what was made of it, and what changed within it where only that did. Null where <paramref name="child"/> cannot make one, or the walk
     /// did not keep the children where they stood.
+    ///
+    /// <para>
+    /// What is made is <paramref name="made"/> with what <paramref name="child"/> made put in the places it made it for, so every run of it holding
+    /// none of them is shared, not copied (<see cref="ContentList{T}"/>). The children no change names are told apart from the ones that stood there
+    /// a run at a time: where <paramref name="now"/> holds the very run <paramref name="was"/> did, nothing in it is looked at — so following a change
+    /// to one of a hundred thousand children reaches that child and the runs over it, whoever made the children now.
+    /// </para>
     /// </summary>
-    public static ContentNode[]? Followed(IReadOnlyList<ContentNode> now, IReadOnlyList<ContentNode> was, IReadOnlyList<ContentNode> made,
-                                          IReadOnlyList<ChildChange> changes, ChildFollowing child)
+    public static ContentList<ContentNode>? Followed(ContentList<ContentNode> now, ContentList<ContentNode> was, ContentList<ContentNode> made,
+                                                     IReadOnlyList<ChildChange> changes, ChildFollowing child)
     {
         if (made.Count != was.Count) return null;
 
-        var followed = new ContentNode[now.Count];
-        var (next, grown) = (0, 0);
+        // What the walk makes again, in the order the children stand: one child in place of the one that stood where it stands, or a run of them
+        // in place of the run a change made again.
+        var remade = new List<(int Was, int Removed, ContentNode? One, ContentNode[]? Run)>();
+        var (from, grown) = (0, 0);
 
-        // The children and the changes walked together: each change passed once, as the children reach it.
-        for (var at = 0; at < now.Count; at++)
+        // Whether every child made again is the very child it was handed — which, for a walk that handed on the very children it was handed before,
+        // makes what it hands on now the very children it is handed: nothing to put anywhere.
+        var handedOn = ReferenceEquals(made, was) || made.HoldsTheSameAs(was);
+
+        bool Kept(int until)
         {
-            while (next < changes.Count && at >= changes[next].At + changes[next].Inserted)
-            {
-                grown += changes[next].Inserted - changes[next].Removed;
-                next++;
-            }
-
-            var reached = next < changes.Count && at >= changes[next].At ? changes[next] : (ChildChange?)null;
-            var stood = reached is { Within: null } ? -1 : at - grown;
-            var within = reached?.Within;
-
-            if (stood >= 0 && within is null && ReferenceEquals(now[at], was[stood]))
-            {
-                followed[at] = made[stood];
-                continue;
-            }
-
-            if ((stood < 0 ? child(at, now[at], null, null, null) : child(at, now[at], was[stood], made[stood], within)) is not { } one) return null;
-            followed[at] = one;
+            var by = -grown;
+            return now.Differing(was, from, until - from, by, at =>
+                child(at, now[at], was[at + by], made[at + by], null) is { } one && Add(at + by, one, now[at]));
         }
 
-        return followed;
+        bool Add(int stood, ContentNode one, ContentNode handed)
+        {
+            handedOn &= ReferenceEquals(one, handed);
+            remade.Add((stood, 1, one, null));
+            return true;
+        }
+
+        foreach (var change in changes)
+        {
+            if (!Kept(change.At)) return null;
+
+            if (change.Within is { } within)
+            {
+                var stood = change.At - grown;
+                if (child(change.At, now[change.At], was[stood], made[stood], within) is not { } one) return null;
+                Add(stood, one, now[change.At]);
+            }
+            else
+            {
+                var run = new ContentNode[change.Inserted];
+                for (var at = 0; at < run.Length; at++)
+                    if (child(change.At + at, now[change.At + at], null, null, null) is { } one)
+                    {
+                        run[at] = one;
+                        handedOn &= ReferenceEquals(one, now[change.At + at]);
+                    }
+                    else return null;
+
+                remade.Add((change.At - grown, change.Removed, null, run));
+            }
+
+            from = change.At + change.Inserted;
+            grown += change.Inserted - change.Removed;
+        }
+
+        if (!Kept(now.Count)) return null;
+
+        return handedOn ? now : Put(made, remade);
     }
 
-    /// <summary><paramref name="node"/> holding <paramref name="children"/> — the node itself where they are the very children it holds.</summary>
-    public static ContentNode Remade(ContentNode node, ContentNode[] children)
+    /// <summary>
+    /// <paramref name="made"/> with <paramref name="remade"/> put in it, each in place of what stood where it says — from the last, so where each
+    /// says is where it is. Put one by one, every run none reaches is shared; where they reach so much of a long list that copying it is cheaper,
+    /// it is copied once and they are written into the copy.
+    /// </summary>
+    private static ContentList<ContentNode> Put(ContentList<ContentNode> made, List<(int Was, int Removed, ContentNode? One, ContentNode[]? Run)> remade)
     {
-        var held = node.Children;
-        if (held.Count == children.Length)
+        if (remade.Count == 0) return made;
+
+        if (made.Count > ContentRuns.RunLength && remade.Count > made.Count / ContentRuns.RunLength)
         {
-            var same = true;
-            for (var at = 0; at < children.Length && same; at++) same = ReferenceEquals(held[at], children[at]);
-            if (same) return node;
+            var all = new List<ContentNode>(made.Count);
+            var at = 0;
+            foreach (var (stood, removed, one, run) in remade)
+            {
+                for (; at < stood; at++) all.Add(made[at]);
+                if (one is not null) all.Add(one);
+                else all.AddRange(run!);
+                at = stood + removed;
+            }
+
+            for (; at < made.Count; at++) all.Add(made[at]);
+            return all;
         }
 
-        return node.With(children);
+        for (var last = remade.Count - 1; last >= 0; last--)
+        {
+            var (stood, removed, one, run) = remade[last];
+            // One child in place of one — what re-reading a block makes — is put in place, which copies only the path down to it.
+            made = one is not null ? made.With(stood, one)
+                 : removed == 1 && run!.Length == 1 ? made.With(stood, run[0])
+                 : made.Spliced(stood, removed, run);
+        }
+
+        return made;
     }
+
+    /// <summary>
+    /// <paramref name="node"/> holding <paramref name="children"/> — the node itself where they are the very children it holds, told a run at a time
+    /// where the two lists share runs.
+    /// </summary>
+    public static ContentNode Remade(ContentNode node, ContentList<ContentNode> children) =>
+        node.Children.HoldsTheSameAs(children) ? node : node.With(children);
 }
 
 /// <summary>

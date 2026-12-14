@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Odt;
@@ -20,7 +22,7 @@ namespace Nexaflow.Markdown.Odt;
 /// closing nothing is itself and says so, and a character that starts nothing is held as written with the reason.
 /// </para>
 /// </summary>
-public static class OdtParser
+public sealed class OdtParser : SourceParser
 {
     /// <summary>The word naming what a document is written in — what its root says it is (<see cref="BlockNode"/>).</summary>
     public const string Language = "odt";
@@ -86,7 +88,7 @@ public static class OdtParser
     /// <paramref name="node"/> stands at <paramref name="stands"/>, its offset counted from <paramref name="shift"/>, inside the elements named by
     /// <paramref name="open"/>, in the origin starting at <paramref name="frame"/>. A part moved along that is an origin is the part it was.
     /// </summary>
-    private static (ContentNode[] Parts, ChildChange Change)? Within(ContentNode node, int stands, int shift, int frame, List<string> open, int changedFrom,
+    private static (ContentList<ContentNode> Parts, ChildChange Change)? Within(ContentNode node, int stands, int shift, int frame, List<string> open, int changedFrom,
                                                                          int changedTo, int by, IContentCharacters now)
     {
         var children = node.Children;
@@ -94,11 +96,10 @@ public static class OdtParser
 
         var (first, last) = (-1, -1);
         var (from, to) = (0, 0);
-        var index = -1;
 
-        foreach (var (child, start, counted) in node.PartsPlaced(stands, shift))
+        // Only the parts from the first reaching the change on are placed: those before it end before it.
+        foreach (var (child, start, counted, index) in node.PartsPlacedFrom(stands, shift, changedFrom))
         {
-            index++;
             var end = start + child.Width;
 
             // One element standing wholly round the change, its first and last characters untouched: the change is written into it.
@@ -136,16 +137,20 @@ public static class OdtParser
         return again is null ? null : (Spliced(children, first, last, again, by), ChildChange.Spliced(first, last - first + 1, again.Count));
     }
 
-    /// <summary><paramref name="children"/> with those from <paramref name="first"/> to <paramref name="last"/> put in the place of <paramref name="read"/>, every one after moved along <paramref name="by"/>.</summary>
-    private static ContentNode[] Spliced(IReadOnlyList<ContentNode> children, int first, int last, IReadOnlyList<ContentNode> read, int by)
+    /// <summary>
+    /// <paramref name="children"/> with those from <paramref name="first"/> to <paramref name="last"/> replaced by <paramref name="read"/>, and those after
+    /// moved along by <paramref name="by"/> — every run of them the change does not reach shared, and a run none of which names a place passed over.
+    /// </summary>
+    private static ContentList<ContentNode> Spliced(ContentList<ContentNode> children, int first, int last, IReadOnlyList<ContentNode> read, int by)
     {
-        var kept = new ContentNode[children.Count - (last - first + 1) + read.Count];
+        ReadOnlySpan<ContentNode> made = read switch
+        {
+            ContentNode[] held => held,
+            List<ContentNode> held => CollectionsMarshal.AsSpan(held),
+            _ => [.. read],
+        };
 
-        for (var before = 0; before < first; before++) kept[before] = children[before];
-        for (var at = 0; at < read.Count; at++) kept[first + at] = read[at];
-        for (var after = last + 1; after < children.Count; after++) kept[after - last - 1 + first + read.Count] = children[after].FurtherOn(by);
-
-        return kept;
+        return children.Spliced(first, last - first + 1, made).MovedAlong(first + made.Length, by);
     }
 
     /// <summary>
@@ -172,6 +177,30 @@ public static class OdtParser
             : stretch is { ReadBefore: { } before, WrittenSince: { } written }
                 ? Reread(before, written.From, written.To, written.By, stretch.Characters)
                 : ContentParse.Of(Parse(stretch.Window));
+
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public OdtParser(ContentDocument source, SourceReading reading) : base(source, reading)
+    {
+    }
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => change;
+
+    /// <summary>What the document is counted as for a footer — the words and paragraphs it draws — kept for the version counted.</summary>
+    private (long Version, SourceStats Stats)? _counted;
+
+    /// <summary>
+    /// The words and paragraphs the document draws: read from its drawn text once asked, and kept until it changes — so a footer asking once a run
+    /// of changes has settled pays for one reading, not one a key.
+    /// </summary>
+    public override SourceStats Stats(int caret)
+    {
+        if (_counted is { } counted && counted.Version == this.Source.Version) return counted.Stats;
+
+        var stats = WordsAndLines.OfDrawn(Text(this.Source.ToString()));
+        _counted = (this.Source.Version, stats);
+        return stats;
+    }
 }
 
 /// <summary>What a piece of an OpenDocument's source is, as XML spells it.</summary>

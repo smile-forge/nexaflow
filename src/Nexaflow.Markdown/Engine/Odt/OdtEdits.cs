@@ -97,7 +97,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         if (words.Length == 0) return ContentChange.Stay(state);
 
         var taken = new List<ContentWrite>();
-        var at = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var at = state.Caret;
 
         if (state.HasSelection)
         {
@@ -264,7 +264,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
         if (edit.PastedAsShown?.Value is not { Blocks.Count: > 0 } shown) return Written(state, edit.Root, edit.Text);
 
         var taken = new List<ContentWrite>();
-        var at = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var at = state.Caret;
 
         if (state.HasSelection)
         {
@@ -305,7 +305,7 @@ internal sealed class OdtEdits : IContentLanguage, IOnEdit, IOnMove
             return change with { Caret = change.Carried(from) + cleared.Find(write => write.Start == from && write.Text.Length > 0).Text.Length };
         }
 
-        var caret = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var caret = state.Caret;
         var piece = forward ? OdtDrawn.After(root, caret) : OdtDrawn.Before(root, caret);
 
         if (piece is not { } beside || beside.Kind == OdtPieceKind.Stop) return ContentChange.Stay(state);

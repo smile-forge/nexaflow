@@ -115,7 +115,7 @@ public static class AstRewrite
             return again;
         });
 
-        return children is null ? null : of(SyntaxChange.Remade(now, children));
+        return children is { } followedParts ? of(SyntaxChange.Remade(now, followedParts)) : null;
     }
 
     /// <summary>
@@ -191,7 +191,7 @@ public static class AstRewrite
 
     /// <summary>The same piece with something worked out that is not text hung underneath it — see <see cref="ContentNode.Held"/>.</summary>
     public static ContentNode Holding(this ContentNode node, string kind, string role, object held) =>
-        node.With([.. node.Children, ContentNode.Branch(kind, [ContentNode.Holding(kind, role, held)], Roles.Derived)]);
+        node.With(node.Children.Concat([ContentNode.Branch(kind, [ContentNode.Holding(kind, role, held)], Roles.Derived)]));
 
     /// <summary>What was hung under this piece under <paramref name="role"/> that is not text, or null.</summary>
     public static object? HeldAs(this ContentNode node, string role) => node.Fact(role)?.Held;

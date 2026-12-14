@@ -12,7 +12,7 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Layout/Prose/LaidBlocks.cs",
           "class": "KeptLaying",
-          "method": "At"
+          "method": "Placed"
         },
         {
           "type": "code",
@@ -63,11 +63,493 @@
           }
         ]
       }
+    },
+    "markdown-doc-stats": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/WordsAndLines.cs",
+          "class": "WordsAndLines",
+          "method": "Carry"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownViewModelTests.cs",
+            "class": "MarkdownViewModelTests",
+            "method": "TheFooter_SaysWhatTheDocumentsParserCounts_OnceChangesSettle"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Editing/SourceStatsTests.cs",
+            "class": "SourceStatsTests",
+            "method": "TheWordsAndLines_CarriedThroughEachWrite_AreWhatCountingAfreshGives"
+          }
+        ]
+      }
+    },
+    "writing-docx": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Docx/DocxWritingFormat.cs",
+          "class": "DocxWritingFormat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/DocxParser.cs",
+          "class": "DocxParser",
+          "method": "Stats"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Docx/DocxParagraphUnits.cs",
+          "class": "DocxParagraphUnits"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/Docx.md"
+        }
+      ]
+    },
+    "writing-rtf": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/Nexaflow.Features.Writing.Rtf.csproj"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/RtfWritingFormat.cs",
+          "class": "RtfWritingFormat"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Rtf/RtfParser.cs",
+          "class": "RtfParser",
+          "method": "Stats"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/Rtf.md"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Model/WritingSession.cs",
+          "class": "WritingRefusedException"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Rtf/RtfParagraphUnits.cs",
+          "class": "RtfParagraphUnits"
+        }
+      ]
+    },
+    "latex-writable-ast": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Latex/LatexEdits.cs",
+          "class": "LatexEdits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Latex/TexParser.cs",
+          "class": "TexParser",
+          "method": "AsSpelled"
+        }
+      ]
+    },
+    "markdown-text": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/MarkdownParser.cs",
+          "class": "MarkdownParser",
+          "method": "AsSpelled"
+        },
+        {
+          "type": "markdown",
+          "doc": "docs/markdown-ast.md"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/MarkdownScanner.cs",
+          "class": "MarkdownScanner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/MarkdownBlockRules.cs",
+          "class": "MarkdownBlockRules"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/MarkdownTokenizer.cs",
+          "class": "MarkdownTokenizer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/MarkdownDelimiters.cs",
+          "class": "MarkdownDelimiters"
+        }
+      ]
+    },
+    "content-column-selection": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Code/ColumnKeysTests.cs",
+            "class": "ColumnKeysTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Code/ColumnKeysTests.cs",
+            "class": "ColumnKeysTests"
+          }
+        ]
+      }
+    },
+    "markdown-caret-crossing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Writing.cs",
+          "class": "ContentEngine",
+          "method": "MoveCaret"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/PlaceSpans.cs",
+          "class": "PlaceSpans"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editing/PlacesFoundByDescendingTests.cs",
+          "class": "PlacesFoundByDescendingTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/PlaceSpans.cs",
+          "class": "PlaceSpans"
+        }
+      ]
+    },
+    "markdown-long-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentFrame.cs",
+          "class": "ContentFrame",
+          "method": "WavesNear"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Blocks.cs",
+          "class": "ContentEngine",
+          "method": "Blocked"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/MarkdownLayoutBench.Reading.cs",
+          "class": "MarkdownLayoutBench",
+          "method": "Reading"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutIndex.cs",
+          "class": "LayoutIndex"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "PlacedNear"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "SittingIn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentRuns.cs",
+          "class": "ContentRuns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Ast/ContentListTests.cs",
+          "class": "ContentListTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentChildren.cs",
+          "class": "ContentChildren"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentFlow.cs",
+          "class": "ContentFlow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/PageRuns.cs",
+          "class": "PageRuns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Lines/LinedBuilder.cs",
+          "class": "LinedBuilder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/CodeKeptLayingTests.cs",
+          "class": "CodeKeptLayingTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Lines/LineGroups.cs",
+          "class": "LineGroups"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Lines/LineShape.cs",
+          "class": "LineShape"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Lines/LineStretches.cs",
+          "class": "LineStretches"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editing/LayoutIndexTests.cs",
+            "class": "LayoutIndexTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/LongDocumentTests.cs",
+            "class": "LongDocumentTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/MarkdownLayoutBench.Reading.cs",
+            "class": "MarkdownLayoutBench",
+            "method": "Reading"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Lines/LineGroupsTests.cs",
+            "class": "LineGroupsTests"
+          }
+        ]
+      }
+    },
+    "docx-editing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxBlockLaying.cs",
+          "class": "DocxBlockLaying"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxBlockAt.cs",
+          "class": "DocxBodyAt"
+        }
+      ]
+    },
+    "md-plain-text": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/PlainText/TextParser.cs",
+          "class": "TextParser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/PlainText/TextBuilder.cs",
+          "class": "TextBuilder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Lines/LinedBuilder.cs",
+          "class": "LinedBuilder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/MarkdownBuilder.cs",
+          "class": "MarkdownBuilder",
+          "method": "Fenced"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Languages/Languages.cs",
+          "class": "Shipped"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Languages/LineIndenting.cs",
+          "class": "LineIndenting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Lines/LinesGrouped.cs",
+          "class": "LinesGrouped"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Lines/LineStretches.cs",
+          "class": "LineStretches"
+        }
+      ]
+    },
+    "code-folding": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Syntax/CodeHighlighter.cs",
+          "class": "CodeHighlighter",
+          "method": "GetFolds"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentFolds.cs",
+          "class": "ContentFolds"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Surface/FoldMargin.cs",
+          "class": "FoldMargin"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Syntax/CodeHighlighter.cs",
+          "class": "CodeHighlighter",
+          "method": "FoldsIn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Lines/LinedBuilder.cs",
+          "class": "LinedBuilder",
+          "method": "FoldedAfter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Stages/CodeHighlights.cs",
+          "class": "CodeHighlights"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Syntax/CodeHighlighterTests.cs",
+            "class": "CodeHighlighterTests",
+            "method": "CSharp_ProducesFolds_ForBlocks"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Syntax/CodeHighlighterTests.cs",
+            "class": "CodeHighlighterTests",
+            "method": "CSharp_FoldsCommentBlocks"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Syntax/CodeHighlighterTests.cs",
+            "class": "CodeHighlighterTests",
+            "method": "CSharp_DoesNotFold_LoneOwnLineComment"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Code/CodeLineGroupsTests.cs",
+            "class": "CodeLineGroupsTests"
+          }
+        ]
+      }
+    },
+    "odt-drawing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtBuilder.cs",
+          "class": "OdtBuilder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtGeometry.cs",
+          "class": "OdtGeometry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtFormControls.cs",
+          "class": "OdtFormControls"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/StarView/StarViewReader.cs",
+          "class": "StarViewReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/StarView/StarViewLaying.cs",
+          "class": "StarViewLaying"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Odt/Stages/OdtDataStyles.cs",
+          "class": "OdtDataStyles"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtMove.cs",
+          "class": "OdtMove"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/KeptShapes.cs",
+          "class": "KeptShapes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Odt/OdtBuilder.Pages.cs",
+          "class": "KeptRegions"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 2,
+  "changed_sets": 17,
   "touched_nodes": [
-    "markdown-laid-again"
+    "code-folding",
+    "content-column-selection",
+    "docx-editing",
+    "latex-writable-ast",
+    "markdown-caret-crossing",
+    "markdown-doc-stats",
+    "markdown-laid-again",
+    "markdown-long-reading",
+    "markdown-text",
+    "md-plain-text",
+    "odt-drawing",
+    "writing-docx",
+    "writing-rtf"
   ]
 }

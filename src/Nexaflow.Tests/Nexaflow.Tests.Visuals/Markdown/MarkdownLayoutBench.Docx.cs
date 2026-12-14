@@ -55,6 +55,7 @@ public partial class MarkdownLayoutBench
             File.WriteAllText(file, JsonSerializer.Serialize(new Dictionary<string, object>
             {
                 ["label"] = Environment.GetEnvironmentVariable("NEXAFLOW_BENCH_LABEL") ?? "",
+                ["commit"] = Environment.GetEnvironmentVariable("NEXAFLOW_BENCH_COMMIT") ?? "",
     #if DEBUG
                 ["configuration"] = "Debug",
     #else
@@ -169,7 +170,7 @@ public partial class MarkdownLayoutBench
             row["scroll"] = Taken(10, null, () => surface.ScrollToVerticalOffset(surface.VerticalOffset + 900));
             return row;
 
-            object Source() => surface.Editor.State.Document;
+            object Source() => surface.Document.Current;
         }
         finally
         {

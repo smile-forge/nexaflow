@@ -42,64 +42,26 @@ public sealed partial class ContentEngine
     private readonly List<ContentWindow> _onPage = [];
 
     /// <summary>
-    /// <paramref name="document"/> as <paramref name="language"/> reads it whole: read afresh the first time, and after that read again
-    /// from where each change since was written — every body read inside it carried with it.
+    /// The content <paramref name="parser"/> holds, read whole — by the parser's reading of all of it at once, however long it is: the window
+    /// over it, kept from one version of the source to the next and read from whichever parser reads it now.
     /// </summary>
-    private ContentWindow ReadAgain(ContentLanguage language, string? named, ContentDocument document)
+    private ContentWindow ReadAgain(ContentLanguage language, SourceParser parser)
     {
-        if (_whole is not { } whole || !ReferenceEquals(whole.Language, language))
-        {
-            var reads = this.WholeReading(language, _parses);
-            whole = new ContentWindow(language, document, new ContentUnits(named ?? string.Empty).WithSyntax(SyntaxFor(language, document)).ReadOn(reads, document, int.MaxValue), reads)
-            {
-                Length = int.MaxValue,
-                Targets = _targets,
-            };
-        }
-        else if (!ReferenceEquals(whole.Document, document))
-        {
-            var units = whole.Units;
+        var allAtOnce = parser.AllAtOnce;
 
-            foreach (var (change, after) in whole.Following(document) ?? [(document.ChangesFrom(whole.Document).Forward, document)])
-            {
-                if (change.Writes.Count == 0) continue;
+        if (_whole is not { } whole || !ReferenceEquals(whole.Language, language)) whole = new ContentWindow(language, allAtOnce) { Targets = _targets };
+        else if (!ReferenceEquals(whole.Parser, allAtOnce)) this.Repointed(whole, allAtOnce);
 
-                var (from, to, by) = Spanned(change);
-                (units, _, _) = units.Edited(from, to, by, after, whole.Parse, int.MaxValue, bounds: language.Bounds);
-            }
-
-            whole.Became(document, units);
-        }
-
-        _whole = whole;
-        return whole;
-    }
-
-    /// <summary><paramref name="parse"/>, which reads a whole string, as a windowed parse reading its stretch to the end.</summary>
-    private static Func<ContentStretch, ContentParse> ReadingWhole(Func<string, ContentParse> parse) => stretch => parse(stretch.Window);
-
-    /// <summary>
-    /// How <paramref name="language"/>'s content is read whole: in place where the language reads so, else from a copy of its characters by
-    /// the parser kept in <paramref name="parses"/>.
-    /// </summary>
-    private Func<ContentStretch, ContentParse> WholeReading(ContentLanguage language, Dictionary<ContentLanguage, Func<string, ContentParse>> parses)
-    {
-        if (language.ReadsInPlace is { } inPlace) return inPlace();
-
-        if (!parses.TryGetValue(language, out var parse)) parses[language] = parse = language.Parser();
-        return ReadingWhole(parse);
+        return _whole = whole;
     }
 
     /// <summary>
-    /// How a body <paramref name="length"/> characters long written in <paramref name="language"/> is read: a stretch at a time, where it
-    /// is long enough and its language reads that way, and otherwise whole.
+    /// How a body <paramref name="length"/> characters long written in <paramref name="language"/> is read: by a parser of that language
+    /// (<see cref="SourceParser.ReaderFor"/>) — a stretch at a time, where it is long enough and its language reads that way, and otherwise whole —
+    /// reading again from what a change reached, as the source holding it is.
     /// </summary>
-    private ContentReader Reader(ContentLanguage language, int length)
-    {
-        if (language.Windowed is { } windowed && length >= WindowedFrom) return new(windowed(), StretchLength, language.Bounds, language.Syntax);
-
-        return new(this.WholeReading(language, _nestedParses), int.MaxValue, language.Bounds, language.Syntax);
-    }
+    private ContentReader Reader(ContentLanguage language, int length) =>
+        SourceParser.ReaderFor(new SourceReading(language, language.Name ?? string.Empty, WindowedFrom, StretchLength), length);
 
     /// <summary>
     /// The reading of the body held by the holder starting at <paramref name="at"/> in <paramref name="holding"/>, written in
@@ -141,9 +103,8 @@ public sealed partial class ContentEngine
 
         if (!_bodies.TryGetValue(reading.Continuity, out var window) || !ReferenceEquals(window.Language, language))
         {
-            window = new ContentWindow(language, characters, reading.Units, reading.Reader.Parse)
+            window = new ContentWindow(language, new HeldParser(characters, language, named, reading.Reader, reading.Units))
             {
-                Length = reading.Reader.SoftMaxLength,
                 Targets = new LinkTargets(),
             };
 
@@ -360,15 +321,9 @@ public sealed partial class ContentEngine
 
         public override ContentBody? Held(int at) => window.Units.Body(at);
 
-        public override void Keep(int at, ContentBody body) => window.Units = window.Units.Holding(at, body);
+        public override void Keep(int at, ContentBody body) => window.Parser.Hold(at, body);
 
-        public override ContentBody? Read(int at, string language, ContentReader reader)
-        {
-            if (window.Units.Reading(at, language, reader, window.Document) is not var (units, body)) return null;
-
-            window.Units = units;
-            return body;
-        }
+        public override ContentBody? Read(int at, string language, ContentReader reader) => window.Parser.HeldBody(at, language, reader);
     }
 
     /// <summary>

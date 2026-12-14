@@ -2,6 +2,7 @@ using System.Globalization;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Mermaid;
 
 namespace Nexaflow.Markdown.Packet;
@@ -31,9 +32,10 @@ namespace Nexaflow.Markdown.Packet;
 /// to say (<see cref="Stages.PlaceFields"/>).
 /// </para>
 /// </summary>
-public sealed class PacketParser : ITranspile
+public sealed class PacketParser : SourceParser
 {
-    private PacketParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public PacketParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -363,7 +365,10 @@ public sealed class PacketParser : ITranspile
     // ── Writing back ────────────────────────────────────────────────────────
 
     /// <inheritdoc cref="ITranspile.Rewrite"/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>
     /// A change as a packet spells it: into a label, with what would end it kept by a backslash; anywhere else, as every block

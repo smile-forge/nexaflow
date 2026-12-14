@@ -55,7 +55,7 @@ public class DiagramEscapingTests
     /// <summary>Every character typed at every place <paramref name="source"/> draws something written, one at a time; each that leaves a line unread is told to <paramref name="broken"/>.</summary>
     private static void Typing(string what, string source, List<string> broken)
     {
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay("mermaid", EditState.For(source), AvaloniaStyles.Dark, 700, readOnly: false);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay("mermaid", ContentDocument.Of(source), AvaloniaStyles.Dark, 700, readOnly: false);
         var held = Held(source);
 
         var places = laid.Root.SelfAndDescendants()
@@ -67,9 +67,13 @@ public class DiagramEscapingTests
         foreach (var place in places)
             foreach (var character in Typed)
             {
-                var at = new EditState(source, place.End);
+                var at = WrittenState.Of(source, place.End);
                 var text = character.ToString();
-                var written = ContentEngine.Edited(EditKind.Typing, text, new Landing(at, laid, -1)) ?? at.Write(text);
+                // As the engine writes a key: the diagram's answer through the source's parser — what it refuses leaves the source as it is — and
+                // failing an answer, the key as written anywhere.
+                var written = ContentEngine.Edited(EditKind.Typing, text, new Landing(at.State, laid, null)) is { } answer
+                    ? at.OnceRewritten(answer, ContentLanguages.For("mermaid")!) ?? at
+                    : at.OnceWritten(w => w.Writing(text));
 
                 if (Held(written.Document.ToString()) > held)
                     broken.Add($"{what}: {text} typed after '{place.Text}' ({place.Parent?.Kind}/{place.Role}) — the line becomes '{Line(written.Document.ToString(), place.End)}'");

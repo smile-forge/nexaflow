@@ -54,11 +54,11 @@ internal static class DiagramWriting
 
 // Where what was written in now stands, and what it says: the part typed into, or the stretch written over — less the quotes,
 // where it was put in quotes, and the whole of it where it was written bare — read from the document either side of the
-// writing, never all of it.
+// writing, as the tree holds it.
 var quoted = writing.Text.Length >= 2 && writing.Text[0] is '"' or '\'' && writing.Text[^1] == writing.Text[0];
 var ((start, end), said) = writing.Start == writing.End
     ? ((part.Start, part.End + grown),
-       state.Document.Slice(part.Start, writing.Start - part.Start) + writing.Text + state.Document.Slice(writing.End, part.End - writing.End))
+       part.PrintedBetween(part.Start, writing.Start) + writing.Text + part.PrintedBetween(writing.End, part.End))
     : quoted ? ((writing.Start + 1, writing.Start + writing.Text.Length - 1), writing.Text[1..^1])
     : ((writing.Start, writing.Start + writing.Text.Length), writing.Text);
 

@@ -9,7 +9,7 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Markdown.Mermaid.State;
 
 /// <summary>
-/// What a state diagram lets be written into it (<see cref="StateParser.Rewrite"/>): the reader means words, and the
+/// What a state diagram lets be written into it (<see cref="StateParser.Spell"/>): the reader means words, and the
 /// parser says how those words have to be spelled for the diagram to read back as the same diagram.
 ///
 /// <para>
@@ -58,8 +58,8 @@ public class StateTranspileTests
         var part = Named();
         var change = new ContentChange([ContentWrite.Words(part, part.End, 0, " ")], part.End + 1);
 
-        Assert.IsNull(StateParser.Rewrite(change), "a state diagram refuses the space");
-        Assert.IsNotNull(MermaidParser.Rewrite(change), "which the shared spelling, knowing nothing of state names, would write");
+        Assert.IsNull(StateParser.Spell(change), "a state diagram refuses the space");
+        Assert.IsNotNull(MermaidParser.Spell(change), "which the shared spelling, knowing nothing of state names, would write");
     }
 
     [TestMethod]
@@ -67,7 +67,7 @@ public class StateTranspileTests
     {
         var change = ContentChange.Write(0, 0, "anything");
 
-        Assert.AreSame(change, StateParser.Rewrite(change), "a write nobody asked to be made safe is left alone");
+        Assert.AreSame(change, StateParser.Spell(change), "a write nobody asked to be made safe is left alone");
     }
 
     /// <summary>What the state written twice is called.</summary>
@@ -83,7 +83,7 @@ public class StateTranspileTests
 
     /// <summary>What <paramref name="text"/> is written as into <paramref name="part"/>, or null where it cannot be.</summary>
     private static ContentChange? Rewritten(ContentPart part, string text) =>
-        StateParser.Rewrite(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
+        StateParser.Spell(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
 
     private static string Written(ContentPart part, string text)
     {

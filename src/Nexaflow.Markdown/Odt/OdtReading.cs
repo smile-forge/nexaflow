@@ -199,6 +199,13 @@ internal sealed class OdtReading
     {
         var start = _at;
 
+        // Characters standing among origins — the line ends between a text's blocks — are origins as those are, following the piece before
+        // them, so a change moving them along moves the very characters they were.
+        var follows = Origin(_open.Count);
+        ContentNode Text(int from, int to) => follows
+            ? ContentNode.OriginLeaf(OdtKinds.Text, _source[from..to])
+            : ContentNode.Leaf(OdtKinds.Text, _source[from..to], Roles.Element, offset: At(from));
+
         while (_at < _source.Length && _source[_at] != stop)
         {
             if (_source[_at] != '&')
@@ -207,13 +214,13 @@ internal sealed class OdtReading
                 continue;
             }
 
-            if (_at > start) parts.Add(ContentNode.Leaf(OdtKinds.Text, _source[start.._at], Roles.Element, offset: At(start)));
+            if (_at > start) parts.Add(Text(start, _at));
 
             parts.Add(Reference());
             start = _at;
         }
 
-        if (_at > start) parts.Add(ContentNode.Leaf(OdtKinds.Text, _source[start.._at], Roles.Element, offset: At(start)));
+        if (_at > start) parts.Add(Text(start, _at));
     }
 
     /// <summary>

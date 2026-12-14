@@ -165,12 +165,13 @@ public class ContentFileWindowTests
         window.Document.ReachUndo();
         Assert.IsTrue(window.Covers(50, 55), "taking it back brings the window to it first");
 
-        var back = window.Document.Undo(new EditState(window.Document.Current, 0))!;
-        Assert.AreEqual(text.Substring((int)window.Start, back.Document.Length), back.Document.ToString());
+        Assert.IsNotNull(window.Document.Undo());
+        var back = window.Document.Current;
+        Assert.AreEqual(text.Substring((int)window.Start, back.Length), back.ToString());
         Assert.AreEqual(text.Length, window.Length);
 
         window.Document.ReachRedo();
-        Assert.IsNotNull(window.Document.Redo(new EditState(window.Document.Current, 0)));
+        Assert.IsNotNull(window.Document.Redo());
         Assert.AreEqual(text.Length + 5, window.Length);
     }
 
@@ -197,9 +198,9 @@ public class ContentFileWindowTests
         Assert.IsTrue(window.Document.CanUndo);
 
         window.Document.ReachUndo();
-        window.Document.Undo(new EditState(window.Document.Current, 0));
+        window.Document.Undo();
         window.Document.ReachUndo();
-        window.Document.Undo(new EditState(window.Document.Current, 0));
+        window.Document.Undo();
 
         Assert.AreEqual(text.Length, window.Length);
         Assert.IsTrue(window.Document.IsDirty);
@@ -305,8 +306,9 @@ public class ContentFileWindowTests
 
     private static void Write(ContentFileWindow window, int at, string text)
     {
-        var before = new EditState(window.Document.Current, at);
-        window.Document.Wrote(before, before.Made(ContentChange.Write(at, 0, text)));
+        var before = new WrittenState(window.Document.Current, new EditState(at));
+        var after = before.OnceWritten(ContentChange.Write(at, 0, text));
+        window.Document.Wrote(before.State, after.State, after.Document);
     }
 
     private ContentFileWindow Opened(string text) => Opened(Written(text), text);

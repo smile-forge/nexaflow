@@ -16,7 +16,7 @@ namespace Nexaflow.Markdown.Engine.Odt;
 /// end, or after another — as <c>text:s</c>; a paragraph ended by closing every element open at the caret, up to the paragraph or the list
 /// item holding it, and opening each again, carrying nothing that names one element alone.
 /// </summary>
-internal sealed class OdtSpelling : ITranspile
+internal sealed class OdtSpelling
 {
     private OdtSpelling() { }
 

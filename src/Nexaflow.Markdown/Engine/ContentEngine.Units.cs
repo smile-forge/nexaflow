@@ -68,7 +68,7 @@ public sealed partial class ContentEngine
     /// and kept with the version for whatever asks next: so the screen, its pages' facts and paper read one index of the version. For any other,
     /// worked out afresh, as nothing else asks for it.
     /// </summary>
-    private static IReadingSyntax? SyntaxFor(ContentLanguage language, ContentDocument document)
+    internal static IReadingSyntax? SyntaxFor(ContentLanguage language, ContentDocument document)
     {
         if (language.Syntax is null) return null;
         if (language.Paging is null) return language.Syntax(document);
