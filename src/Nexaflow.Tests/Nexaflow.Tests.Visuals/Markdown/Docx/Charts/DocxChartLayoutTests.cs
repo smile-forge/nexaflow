@@ -62,7 +62,7 @@ public class DocxChartLayoutTests
         "<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation val=\"minMax\"/><c:max val=\"5\"/><c:min val=\"0\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:majorGridlines/><c:majorTickMark val=\"none\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"1\"/><c:crosses val=\"autoZero\"/><c:crossBetween val=\"between\"/><c:majorUnit val=\"1\"/></c:valAx>";
 
     private static Laid Lay(string? chart) =>
-        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(Package(chart)), AvaloniaStyles.Light, 1000, true);
+        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(Package(chart)), AvaloniaStyles.Light, 1000, true);
 
     /// <summary>Every mark the layout draws, with where on the page its piece's frame begins.</summary>
     private static List<(LayoutMark Mark, LayoutVector At)> Marks(Laid laid) =>

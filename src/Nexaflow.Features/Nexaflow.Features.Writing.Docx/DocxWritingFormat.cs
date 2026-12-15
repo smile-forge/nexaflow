@@ -35,7 +35,7 @@ public sealed class DocxWritingFormat : IWritingFormat
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
         WritingFileType document = new(Str.Get("Docx.Format.Name"), ".docx");
-        return extension is ".docm" or ".dotx" or ".dotm" && extension != document.Extension
+        return extension is ".dotx"
             ? [new WritingFileType(Str.Get("Docx.Format.Name") + $" ({extension})", extension), document]
             : [document];
     }
@@ -61,19 +61,18 @@ public sealed class DocxWritingFormat : IWritingFormat
     /// <summary>No: what is typed is words among markup, never the source as a whole.</summary>
     public bool WritesAsTyped => false;
 
-    public IWritingTally Tally() => new DocxWritingTally();
-
     /// <summary>As written: the text is the package's parts as they are, every character kept.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
 
     /// <summary>A package that holds no document part is not drawn as one.</summary>
-    public string? ReasonNotOpened(string text) =>
-        text.StartsWith(DocxPackageText.Opening, StringComparison.Ordinal) && text.Contains("wordprocessingml", StringComparison.Ordinal)
+    public string? ReasonNotOpened(ContentDocument source) =>
+        source.Length >= DocxPackageText.Opening.Length && source.Slice(0, DocxPackageText.Opening.Length) == DocxPackageText.Opening
+        && source.IndexOf("wordprocessingml") >= 0
             ? null
             : Str.Get("Docx.Error.NotDocx");
 }
 
-/// <summary>A Word document's package as the Writing page works on one: unpacked into a folder of its own while open, packed again on each save.</summary>
+/// <summary>A Word document's package as the Writing page works on one: its parts read where they stand while open, written whole on each save.</summary>
 internal sealed class DocxWritingPackage : IWritingPackage
 {
     public static DocxWritingPackage Instance { get; } = new();
@@ -83,9 +82,10 @@ internal sealed class DocxWritingPackage : IWritingPackage
     /// <summary>Every Word document is a package.</summary>
     public bool Names(string path) => DocxPackage.Names(path);
 
-    public Task<string> UnpackAsync(IO.Common.IVirtualFileSystem vfs, string package, string folder, CancellationToken ct) =>
+    public Task<WritingUnpacked> UnpackAsync(IO.Common.IVirtualFileSystem vfs, string package, string folder, CancellationToken ct) =>
         DocxPackage.UnpackAsync(vfs, package, folder, ct);
 
-    public Task<IReadOnlyList<string>> PackAsync(IO.Common.IVirtualFileSystem vfs, string text, string folder, string package, CancellationToken ct) =>
-        DocxPackage.PackAsync(vfs, text, folder, package, ct);
+    public Task<IReadOnlyList<string>> PackAsync(IO.Common.IVirtualFileSystem vfs, ContentDocument document, IReadOnlyList<PackageTextPart> read, string folder,
+                                                 string package, CancellationToken ct) =>
+        DocxPackage.PackAsync(vfs, document, read, folder, package, ct);
 }

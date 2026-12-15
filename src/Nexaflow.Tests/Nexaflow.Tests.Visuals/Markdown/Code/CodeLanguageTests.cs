@@ -102,12 +102,13 @@ public class CodeLanguageTests
     public void AFenceInADocumentIsReadAgainWhenItsReadingLands()
     {
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
-        var document = "# Code\n\n```csharp\n" + Unread(Source) + "```\n";
+        // One document, laid twice: a document handed over anew is read from nothing, and its reading asked for again.
+        var document = ContentDocument.Of("# Code\n\n```csharp\n" + Unread(Source) + "```\n");
 
-        Assert.IsTrue(Reread(engine, () => engine.Lay(null, EditState.For(document), AvaloniaStyles.Dark, 480, readOnly: true)), "it said so");
+        Assert.IsTrue(Reread(engine, () => engine.Lay(null, document, AvaloniaStyles.Dark, 480, readOnly: true)), "it said so");
 
         engine.Forget();
-        CollectionAssert.Contains(Pieces(engine.Lay(null, EditState.For(document), AvaloniaStyles.Dark, 480, readOnly: true)).ToList(), "keyword",
+        CollectionAssert.Contains(Pieces(engine.Lay(null, document, AvaloniaStyles.Dark, 480, readOnly: true)).ToList(), "keyword",
                                   "and what was read the first time is read again");
     }
 
@@ -137,7 +138,7 @@ public class CodeLanguageTests
         var found = CodeSyntax.Of("c-sharp", ContentDocument.Of(Source)).Find(0, Source.Length);
         Assert.IsNotNull(found, "the grammar never read it");
 
-        var tree = CodeParser.InLines(CodeParser.Parse(Source, "c-sharp"), found.Spans);
+        var tree = CodeParser.Coloured(CodeParser.Parse(Source, "c-sharp"), found.Spans);
 
         var faults = AstOracle.Faults(Source, tree).ToList();
 
@@ -210,9 +211,13 @@ public class CodeLanguageTests
     private static Laid Landed(string language, string source)
     {
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
-        Laid Lay() => engine.Lay(language, EditState.For(source), AvaloniaStyles.Dark, 480, readOnly: true);
+        var state = ContentDocument.Of(source);
+        Laid Lay() => engine.Lay(language, state, AvaloniaStyles.Dark, 480, readOnly: true);
 
         Assert.IsTrue(Reread(engine, () => Pieces(Lay()).Any(kind => kind != Kinds.Verbatim)), "the grammar read it");
+
+        // Nothing shows this engine, so nothing takes in what landed for it on its own thread: taken in here, as whatever shows it would.
+        engine.MarkLanded();
         return Lay();
     }
 

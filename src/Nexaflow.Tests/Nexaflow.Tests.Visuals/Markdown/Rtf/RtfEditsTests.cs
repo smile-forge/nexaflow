@@ -2,6 +2,7 @@ using System.Linq;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Rtf;
 using Nexaflow.Markdown.Export;
@@ -31,11 +32,11 @@ public class RtfEditsTests
     /// <summary>What RTF makes of <paramref name="kind"/> at <paramref name="caret"/> — over the stretch to <paramref name="to"/>, where one is picked out.</summary>
     private static ContentChange Answered(string rtf, int caret, EditKind kind, string text = "", int? to = null)
     {
-        var state = new EditState(rtf, caret);
+        var state = new EditState(caret);
         if (to is { } end) state = state.Select(Math.Min(caret, end), Math.Abs(end - caret));
 
         var root = ContentPart.Of(RtfParser.Parse(rtf));
-        var change = RtfEdits.Instance.Edit(new ContentEdit(kind, text, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, root, root));
+        var change = RtfEdits.Instance.Edit(new ContentEdit(kind, text, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), null), default, root, root));
 
         Assert.IsNotNull(change, $"RTF answers every key it is asked about, and said nothing of {kind}");
         return change;
@@ -44,14 +45,14 @@ public class RtfEditsTests
     /// <summary>And the document that comes of it, the change spelled where it holds words as the reader means them, then made.</summary>
     private static string Edited(string rtf, int caret, EditKind kind, string text = "", int? to = null)
     {
-        var state = new EditState(rtf, caret);
+        var state = WrittenState.Of(rtf, caret);
         if (to is { } end) state = state.Select(Math.Min(caret, end), Math.Abs(end - caret));
 
         var change = Answered(rtf, caret, kind, text, to);
-        var spelled = change.Writes.Any(write => write.Meant) ? RtfSpelling.Rewrite(change) : change;
+        var spelled = change.Writes.Any(write => write.Meant) ? RtfSpelling.Spell(change) : change;
 
         Assert.IsNotNull(spelled);
-        return state.Made(spelled).Document.ToString();
+        return state.OnceWritten(spelled).Document.ToString();
     }
 
     private static int At(string rtf, string what) => rtf.IndexOf(what, StringComparison.Ordinal);
@@ -196,10 +197,10 @@ public class RtfEditsTests
     public void CtrlB_SetsWhatIsPickedOutStrong_InAGroupOfItsOwn_AndItStaysPickedOut()
     {
         const string rtf = @"{\rtf1\ansi plain words\par}";
-        var state = new EditState(rtf, 0).Select(At(rtf, "words"), 5);
+        var state = WrittenState.Of(rtf, 0).Select(At(rtf, "words"), 5);
 
         var change = Answered(rtf, At(rtf, "words"), EditKind.Emboldening, to: At(rtf, "words") + 5);
-        var made = state.Made(change);
+        var made = state.OnceWritten(change);
 
         Assert.AreEqual(@"{\rtf1\ansi plain {\b words}\par}", made.Document.ToString());
         Assert.IsNotNull(change.PicksOut);
@@ -232,11 +233,11 @@ public class RtfEditsTests
         var from = At(rtf, "one");
         var to = At(rtf, @"\par");
 
-        var move = new ContentMove([new EditRange(from, 3)], to, new Landing(new EditState(rtf, to), Laid.Nothing(AvaloniaHandles.Medium), -1), default, root, root);
+        var move = new ContentMove([new EditRange(from, 3)], to, new Landing(new EditState(to), Laid.Nothing(AvaloniaHandles.Medium), null), default, root, root);
         var change = RtfEdits.Instance.Move(move);
 
         Assert.IsNotNull(change);
-        Assert.AreEqual(" twoone", RtfParser.Text(new EditState(rtf, to).Made(change).Document.ToString()));
+        Assert.AreEqual(" twoone", RtfParser.Text(WrittenState.Of(rtf, to).OnceWritten(change).Document.ToString()));
     }
 
     [TestMethod]
@@ -246,11 +247,15 @@ public class RtfEditsTests
         var body = root.SelfAndDescendants().First(part => part.Kind == Kinds.Words);
         var at = At(Prose, " world");
 
-        var spelled = RtfSpelling.Rewrite(new ContentChange([ContentWrite.Words(body, at, 0, "{x}\t")], at + 4));
+        var change = new ContentChange([ContentWrite.Words(body, at, 0, "{x}\t")], at + 4);
+        var spelled = RtfSpelling.Spell(change);
 
         Assert.IsNotNull(spelled);
         Assert.AreEqual(@"\{x\}\tab ", spelled.Writes.Single().Text);
-        Assert.AreEqual(at + 10, spelled.Caret);
+        Assert.AreEqual(at + 4, spelled.Caret, "where the caret goes is the engine's to say, not the spelling's");
+
+        // Written through the source's parser, the caret stands after what was written for the words.
+        Assert.AreEqual(at + 10, WrittenState.Of(Prose, at).OnceRewritten(change, ContentLanguages.For(RtfParser.Language)!)?.Caret);
     }
 
     [TestMethod]
@@ -259,18 +264,18 @@ public class RtfEditsTests
     {
         const string rtf = @"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0 Hello world\par}";
         var caret = At(rtf, " world");
-        var state = new EditState(rtf, caret);
+        var state = WrittenState.Of(rtf, caret);
         var root = ContentPart.Of(RtfParser.Parse(rtf));
         var shown = new ExportDocument([new ExportParagraph([new ExportStyled(ExportStyle.Strong, [new ExportText("bold")]),
                                                             new ExportLooked(new TextLook { Font = "Georgia" }, [new ExportText("face")])])]);
 
-        var change = RtfEdits.Instance.Edit(new ContentEdit(EditKind.Pasting, "boldface", new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, root, root)
+        var change = RtfEdits.Instance.Edit(new ContentEdit(EditKind.Pasting, "boldface", new Landing(state.State, Laid.Nothing(AvaloniaHandles.Medium), null), default, root, root)
         {
             PastedAsShown = new Lazy<ExportDocument>(() => shown),
         });
 
         Assert.IsNotNull(change);
-        var after = state.Made(change);
+        var after = state.OnceWritten(change);
         var written = after.Document.ToString();
 
         StringAssert.Contains(written, @"{\f1\fnil\fcharset0 Georgia;}}", "the face the paste uses, added to the document's table");
@@ -285,6 +290,6 @@ public class RtfEditsTests
         const string rtf = @"{\rtf1\ansi Hello\par}";
         var change = Answered(rtf, At(rtf, "\\par"), EditKind.Pasting, "{x}");
 
-        Assert.AreEqual(@"{\rtf1\ansi Hello\{x\}\par}", new EditState(rtf, 0).Made(change).Document.ToString());
+        Assert.AreEqual(@"{\rtf1\ansi Hello\{x\}\par}", WrittenState.Of(rtf, 0).OnceWritten(change).Document.ToString());
     }
 }

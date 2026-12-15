@@ -108,13 +108,13 @@ public static class MarkdownFind
     /// Everywhere a reader would say <paramref name="term"/> appears: where it is written, and where it is
     /// only drawn. In the order they come to them, each place once.
     /// </summary>
-    public static IReadOnlyList<(int Start, int Length)> In(Laid? laid, string? source, string? term) =>
-        term is { Length: > 0 } looking ? In(laid, source, Looking(looking)) : [];
+    public static IReadOnlyList<(int Start, int Length)> In(Laid? laid, IWrittenSource? written, string? term) =>
+        term is { Length: > 0 } looking ? In(laid, written, Looking(looking)) : [];
 
     /// <summary>The same, for a question more complicated than a word.</summary>
     public static IReadOnlyList<(int Start, int Length)> In(
-        Laid? laid, string? source, Func<string, IReadOnlyList<(int Index, int Length)>>? occurrences) =>
-        [.. Every(source, occurrences).Concat(Shown(laid, occurrences))
+        Laid? laid, IWrittenSource? written, Func<string, IReadOnlyList<(int Index, int Length)>>? occurrences) =>
+        [.. (written is not null && occurrences is not null ? written.FoundWritten(occurrences) : []).Concat(Shown(laid, occurrences))
                                       .GroupBy(place => place.Start)
                                       .Select(same => same.First())
                                       .OrderBy(place => place.Start)];
@@ -138,19 +138,19 @@ public static class MarkdownFind
     /// a reader meant by it and what they can actually be shown.
     /// </para>
     /// </summary>
-    public static (int Start, int Length) Line(ContentDocument document, int number)
+    public static (int Start, int Length) Line(IWrittenSource written, int number)
     {
-        var line = Math.Clamp(number, 1, document.LineCount) - 1;
+        var line = Math.Clamp(number, 1, written.LinesWritten) - 1;
 
         // Past the end of a file that ends in a line ending, there is a place with nothing in it. The line
         // a reader was asking for is the one before it.
-        if (line > 0 && document.OffsetOf(line) == document.Length) line--;
+        if (line > 0 && written.LineWrittenAt(line) == written.LengthWritten) line--;
 
-        var (start, end) = document.LineAt(document.OffsetOf(line));
+        var (start, end) = written.LineAroundWritten(written.LineWrittenAt(line));
 
         return (start, end - start);
     }
 
     /// <summary>Which line of <paramref name="document"/> an offset is on, counting from one — the other way round, for saving a reference.</summary>
-    public static int LineAt(ContentDocument document, int offset) => document.LineOf(offset) + 1;
+    public static int LineAt(IWrittenSource written, int offset) => written.LineOfWritten(offset) + 1;
 }

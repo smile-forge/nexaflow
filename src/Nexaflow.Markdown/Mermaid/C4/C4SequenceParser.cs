@@ -1,6 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Mermaid.Sequence;
 
 namespace Nexaflow.Markdown.Mermaid.C4;
@@ -24,9 +25,10 @@ namespace Nexaflow.Markdown.Mermaid.C4;
 /// the stages its language offers the engine, the sequence diagram's own among them.
 /// </para>
 /// </summary>
-public sealed class C4SequenceParser : ITranspile
+public sealed class C4SequenceParser : SourceParser
 {
-    private C4SequenceParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public C4SequenceParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -66,8 +68,11 @@ public sealed class C4SequenceParser : ITranspile
     public static bool Holds(ContentNode? holder, ContentNode node) => C4Parser.Holds(holder, node) || SequenceParser.Holds(holder, node);
 
     /// <inheritdoc/>
-    /// <remarks>Spelled as a C4 diagram spells it (<see cref="C4Parser.Rewrite"/>).</remarks>
-    public static ContentChange? Rewrite(ContentChange change) => C4Parser.Rewrite(change);
+    /// <remarks>Spelled as a C4 diagram spells it (<see cref="C4Parser.Spell"/>).</remarks>
+    public static ContentChange? Spell(ContentChange change) => C4Parser.Spell(change);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>The next line of the block, read and added to <paramref name="lines"/> — or the rows it takes — and where the one after it starts.</summary>
     /// <param name="headed">Whether the first line saying anything has been read: only it may be the header.</param>

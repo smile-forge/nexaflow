@@ -16,12 +16,17 @@ internal sealed record OdtSettings(bool ShowsChanges)
     public static OdtSettings Usual { get; } = new(ShowsChanges: true);
 
     /// <summary>The settings <paramref name="roots"/> — the parts read — say, from the first holding any.</summary>
-    public static OdtSettings Of(IEnumerable<OdtElementNode> roots)
-    {
-        var said = roots.Where(root => root.Is(Office.DocumentSettings) || root.Is(Office.Document))
-                        .Select(root => root.Element(Office.Settings))
-                        .FirstOrDefault(settings => settings is not null);
+    public static OdtSettings Of(IEnumerable<OdtElementNode> roots) => Of(Said(roots));
 
+    /// <summary>The settings <paramref name="roots"/> — the parts read — hold: those of the first holding any, or null where none does.</summary>
+    public static OdtElementNode? Said(IEnumerable<OdtElementNode> roots) =>
+        roots.Where(root => root.Is(Office.DocumentSettings) || root.Is(Office.Document))
+             .Select(root => root.Element(Office.Settings))
+             .FirstOrDefault(settings => settings is not null);
+
+    /// <summary>What <paramref name="said"/>, a document's settings, say — or the usual, where it has none.</summary>
+    public static OdtSettings Of(OdtElementNode? said)
+    {
         if (said is null) return Usual;
 
         var shows = Usual.ShowsChanges;

@@ -2,6 +2,7 @@ using System.Globalization;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Pipeline.Stages;
 
@@ -28,9 +29,12 @@ namespace Nexaflow.Markdown.Mermaid;
 /// closes is not closed for you, because the half-typed block is exactly what an editor holds.
 /// </para>
 /// </summary>
-public sealed class MermaidParser : ITranspile
+public sealed class MermaidParser : SourceParser
 {
-    private MermaidParser() { }
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public MermaidParser(ContentDocument source, SourceReading reading) : base(source, reading)
+    {
+    }
     /// <summary>What opens and closes front matter.</summary>
     public const string Fence = "---";
 
@@ -611,7 +615,10 @@ public sealed class MermaidParser : ITranspile
     // a rule of their own are named: a run of words holds words, so what was typed into one goes in as it was typed.
 
     /// <inheritdoc cref="ITranspile.Rewrite"/>
-    public static ContentChange? Rewrite(ContentChange change) => Editing.Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Editing.Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>
     /// What <paramref name="text"/> is written as where it is going — itself, wherever the place can hold it — or null where

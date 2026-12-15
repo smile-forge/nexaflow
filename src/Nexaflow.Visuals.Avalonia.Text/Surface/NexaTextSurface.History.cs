@@ -180,9 +180,9 @@ public sealed partial class NexaTextSurface
     bool IContentEvents.OnPage(bool up) => true;
 
     /// <inheritdoc/>
-    bool IContentEvents.OnBeforeChange(EditState from, EditState to)
+    bool IContentEvents.OnBeforeChange(EditState from, ContentChange change)
     {
-        var asked = new ContentChangingEventArgs(ChangingEvent, from, to);
+        var asked = new ContentChangingEventArgs(ChangingEvent, from, change);
         RaiseEvent(asked);
 
         return !asked.Refused;
@@ -232,21 +232,16 @@ public sealed class ContentPastingEventArgs(RoutedEvent routed) : RoutedEventArg
 /// What is written here about to change. A host that owns the words and will not have them written over sets <see cref="Refused"/>, and nothing
 /// is written.
 /// </summary>
-public sealed class ContentChangingEventArgs(RoutedEvent routed, EditState from, EditState to) : RoutedEventArgs(routed)
+public sealed class ContentChangingEventArgs(RoutedEvent routed, EditState from, ContentChange change) : RoutedEventArgs(routed)
 {
     /// <summary>What is written now.</summary>
     public EditState From { get; } = from;
 
-    /// <summary>What it would become.</summary>
-    public EditState To { get; } = to;
+    /// <summary>What would be written, in the offsets of what is written now.</summary>
+    public ContentChange Change { get; } = change;
 
     /// <summary>Set to refuse the change.</summary>
     public bool Refused { get; set; }
-
-    private ContentChange? _change;
-
-    /// <summary>What would be written: the change that makes <see cref="To"/> from <see cref="From"/>, in the offsets of what it is now.</summary>
-    public ContentChange Change => _change ??= To.Document.ChangesFrom(From.Document).Forward;
 }
 
 /// <summary>One block asked to be kept as a picture. Whoever keeps it marks it handled.</summary>

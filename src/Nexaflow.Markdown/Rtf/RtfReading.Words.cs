@@ -301,6 +301,7 @@ internal sealed partial class RtfReading
             // A table's row.
             case "trowd":
                 _defined[Math.Max(group.Depth, 1)] = [];
+                _definedSaid = null;
                 _defining = new RtfCellDefinition();
                 break;
 
@@ -313,6 +314,7 @@ internal sealed partial class RtfReading
                 _defining.Right = n;
                 if (!_defined.TryGetValue(Math.Max(group.Depth, 1), out var row)) _defined[Math.Max(group.Depth, 1)] = row = [];
                 row.Add(_defining);
+                _definedSaid = null;
                 _defining = new RtfCellDefinition();
                 break;
 
@@ -375,6 +377,7 @@ internal sealed partial class RtfReading
     {
         _colours.Add(_coloured ? 0xFF000000u | (uint)(_red << 16) | (uint)(_green << 8) | (uint)_blue : null);
         (_red, _green, _blue, _coloured) = (0, 0, 0, false);
+        _coloursSaid = null;
     }
 
     // ── Pictures and fields ─────────────────────────────────────────────────

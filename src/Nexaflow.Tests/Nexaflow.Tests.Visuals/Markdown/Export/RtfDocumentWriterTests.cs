@@ -158,7 +158,7 @@ public class RtfDocumentWriterTests
     public void MarkdownCopied_GoesOnTheClipboardAsRichTextToo() => UiThread.Run(() =>
     {
         var shown = new ShownEngine("Some **strong** words\n");
-        shown.Engine.Apply(shown.Current.Select(0, shown.Current.Document.Length), notify: false);
+        shown.Engine.Apply(shown.Current.Select(0, shown.Markdown.Length), notify: false);
 
         Assert.IsTrue(shown.Engine.Copied());
 

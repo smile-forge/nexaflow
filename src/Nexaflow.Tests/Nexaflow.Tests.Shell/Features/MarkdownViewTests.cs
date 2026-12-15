@@ -32,6 +32,9 @@ public class MarkdownViewTests
 {
     private string _tempDir = "";
 
+    /// <summary>What the page waits a pause before doing — counting again once changes settle — run when the test lets the pauses run out.</summary>
+    private readonly List<Action> _paused = [];
+
     [TestInitialize]
     public void Setup() => _tempDir = Directory.CreateDirectory(Path.Combine(TestTemp.Root, "nexaflow-markdownview-" + Guid.NewGuid().ToString("N"))).FullName;
 
@@ -47,7 +50,9 @@ public class MarkdownViewTests
     {
         var path = Path.Combine(_tempDir, "pets.md");
         File.WriteAllText(path, text);
-        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var shell = Substitute.For<IShellServices>();
+        shell.CreateUiDelay(Arg.Any<TimeSpan>(), Arg.Do<Action>(_paused.Add), Arg.Any<UiTimerPriority>()).Returns(_ => Substitute.For<IUiTimer>());
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance);
         await vm.Loaded;
         return vm;
     }
@@ -68,6 +73,13 @@ public class MarkdownViewTests
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    /// <summary>Every pause the page waits out run out, as time passing runs them, and the window settled after.</summary>
+    private void PausesRunOut(Window window)
+    {
+        foreach (var elapsed in _paused) elapsed();
+        Settle(window);
     }
 
     /// <summary>Waits, the dispatcher running, until <paramref name="done"/> holds — what the surfaces lay out comes in its own time.</summary>
@@ -191,6 +203,9 @@ public class MarkdownViewTests
             WriteWhole(vm,"five\n");
             Settle(window);
             Assert.IsTrue(unsaved.IsEffectivelyVisible);
+
+            // The footer counts again once the changes settle, a pause after the last.
+            PausesRunOut(window);
             CollectionAssert.Contains(view.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text).ToList(), "1 words");
         }
         finally { window.Close(); }

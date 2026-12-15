@@ -24,4 +24,15 @@ internal sealed record OdtMove(ContentPart From, ContentPart Now)
 
         return held.Seal();
     }
+
+    /// <summary>Where each part laid from <see cref="From"/> stands in <see cref="Now"/> — found the one way for every slice of the block put down through it.</summary>
+    public MovedParts Parts => _parts ??= new MovedParts(From, Now);
+
+    private MovedParts? _parts;
+
+    /// <summary>The same move: from the same block, as it read then, to the same block, as it reads now — however much either has found.</summary>
+    public bool Equals(OdtMove? other) =>
+        other is not null && EqualityComparer<ContentPart>.Default.Equals(From, other.From) && EqualityComparer<ContentPart>.Default.Equals(Now, other.Now);
+
+    public override int GetHashCode() => HashCode.Combine(From, Now);
 }

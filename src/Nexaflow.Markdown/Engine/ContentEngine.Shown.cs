@@ -44,7 +44,7 @@ public sealed partial class ContentEngine
         var state = this.State;
         var dropping = Dropping;
 
-        _carets.Add(dropping is not null || At < 0 ? _laid.Root.CaretRect(dropping ?? state.Caret) : _laid.Places[At].CaretRect());
+        _carets.Add(dropping is not null || At is not { } place ? CaretSeenAt(dropping ?? state.Caret) : place.CaretRect());
 
         if (state.Selected is ColumnRanges block)
             foreach (var row in block)
@@ -83,15 +83,15 @@ public sealed partial class ContentEngine
     {
         _rows.Clear();
 
-        var document = this.State.Document;
+        var written = this.Parser;
         var (low, high) = near;
         if (Math.Max(to, from) < low || from > high) return _rows;
 
-        var (first, last) = (document.LineOf(Math.Max(from, low)), document.LineOf(Math.Min(Math.Max(to, from), high)));
+        var (first, last) = (written.LineOfWritten(Math.Max(from, low)), written.LineOfWritten(Math.Min(Math.Max(to, from), high)));
 
         for (var line = first; line <= last; line++)
         {
-            var (start, end) = document.LineAt(document.OffsetOf(line));
+            var (start, end) = written.LineAroundWritten(written.LineWrittenAt(line));
             var rects = end > start ? _laid.Root.RangeRects(start, end - start) : [];
 
             if (rects.Count == 0)
@@ -122,7 +122,7 @@ public sealed partial class ContentEngine
         foreach (var layer in layers) any |= !layer.IsEmpty;
         if (!any) return null;
 
-        return layers.Mark(new ContentMarkRequest(this.State.Document, near.Start, near.End) { Syntax = ShownSyntax });
+        return layers.Mark(new ContentMarkRequest(this.Parser, near.Start, near.End) { Syntax = ShownSyntax });
     }
 
     /// <summary>
@@ -233,7 +233,7 @@ public sealed partial class ContentEngine
     /// somewhere to write too.
     /// </summary>
     internal bool AcceptsCaret =>
-        this.State.Document.Length == 0
+        this.Parser.LengthWritten == 0
         || _laid.Root.SelfAndDescendants().Any(piece => piece.Part is { Length: > 0 } || (piece.Part is not null && piece.Kind == LayoutText.HoleKind));
 
     /// <summary>

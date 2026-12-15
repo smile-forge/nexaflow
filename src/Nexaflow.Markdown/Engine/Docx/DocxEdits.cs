@@ -105,7 +105,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         words = words.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
         var taken = new List<ContentWrite>();
-        var at = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var at = state.Caret;
         if (state.HasSelection)
         {
             if (Cleared(root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
@@ -142,6 +142,10 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         var (place, chain) = Place(paragraph, at);
         if (place is null) return null;
 
+        // An equation's words hold letters alone: a tab, a break or a paragraph's end has nowhere to go in them.
+        if (words.IndexOfAny(['\t', '\n', '\v', DocxSpelling.LineBreak]) >= 0 && chain.Exists(part => part.Node is DocxElement { Space: DocxSpaces.M }))
+            return null;
+
         var lines = words.Split('\n');
         var spelled = new StringBuilder();
         var writes = new List<ContentWrite>();
@@ -160,7 +164,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         {
             // A paragraph written as one tag holds nothing: it is written again whole, opened and closed round the words.
             var properties = string.Empty;
-            var head = $"<{prefix}:p>";
+            var head = DocxDrawn.Reopening(paragraph);
             spelled.Append(head).Append($"<{prefix}:r><{prefix}:t xml:space=\"preserve\">");
             caretAfter = spelled.Length;
             for (var line = 0; line < lines.Length; line++)
@@ -227,7 +231,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
     private static (Where? Place, List<ContentPart> Chain) Place(ContentPart paragraph, int at)
     {
         var chain = new List<ContentPart>();
-        if (paragraph.Children.Count(part => !part.Derived) == 1 && paragraph.Children[0].Kind == DocxKinds.Tag) return (Where.ClosedParagraph, chain);
+        if (DocxDrawn.OneTag(paragraph)) return (Where.ClosedParagraph, chain);
 
         var holder = paragraph;
         while (true)
@@ -357,7 +361,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
             return Cleared(root, state.Selection, out _) is { } cleared ? new ContentChange(cleared, from) : ContentChange.Stay(state);
         }
 
-        var caret = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var caret = state.Caret;
         if ((forward ? DocxDrawn.After(root, caret) : DocxDrawn.Before(root, caret)) is not { } piece || piece.Kind == DocxPieceKind.Stop)
             return ContentChange.Stay(state);
 
@@ -393,7 +397,8 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
     private static List<ContentWrite> Joined(DocxPiece end)
     {
         var first = end.Paragraph;
-        if (DocxDrawn.Empty(first) || DocxDrawn.Next(first) is not { } second) return [new ContentWrite(end.Start, end.End - end.Start, string.Empty)];
+        if (DocxDrawn.Empty(first) || DocxDrawn.Next(first) is not { } second || DocxDrawn.OneTag(second))
+            return [new ContentWrite(end.Start, end.End - end.Start, string.Empty)];
 
         var opened = second.Print()[..(DocxDrawn.ContentStart(second) - second.Start)];
         var head = new ContentWrite(first.Start, DocxDrawn.ContentStart(first) - first.Start, opened);
@@ -409,6 +414,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
     internal static List<ContentWrite>? Cleared(ContentPart root, IReadOnlyList<EditRange> ranges, out string words)
     {
         var writes = new List<ContentWrite>();
+        var heads = new List<ContentWrite>();
         var read = new StringBuilder();
         words = string.Empty;
 
@@ -422,9 +428,23 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
                     ? (Math.Max(piece.Start, range.Start), Math.Min(piece.End, range.End))
                     : (piece.Start, piece.End);
 
+
+
                 // A whole element is taken only where what is picked out holds all of it; a paragraph's end where it holds where it starts.
                 if (piece.Kind is DocxPieceKind.Letter or DocxPieceKind.Mark or DocxPieceKind.Object && (piece.Start < range.Start || piece.End > range.End)) continue;
                 if (piece.Kind == DocxPieceKind.End && (piece.Start < range.Start || piece.Start >= range.End)) continue;
+                if (piece.Kind == DocxPieceKind.End)
+                {
+                    // A paragraph whose opening a join before it took is inside that join, which takes all it holds.
+                    if (writes.Count > 0 && writes[^1].Start <= piece.Paragraph.Start && writes[^1].End > piece.Paragraph.Start)
+                    {
+                        read.Append(piece.Reads);
+                        continue;
+                    }
+
+                    (start, end, var head) = Joining(piece.Paragraph, range);
+                    if (head is { } opened) heads.Add(opened);
+                }
                 if (end <= start && piece.Kind != DocxPieceKind.End) continue;
 
                 read.Append(piece.Kind == DocxPieceKind.Letters ? piece.Reads.AsSpan(start - piece.Start, end - start) : piece.Reads);
@@ -437,33 +457,78 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         }
 
         words = read.ToString();
-        return writes;
+        return heads.Count == 0 ? writes : [.. writes.Concat(heads).OrderBy(write => write.Start)];
+    }
+
+    /// <summary>
+    /// What taking the end of <paramref name="paragraph"/> takes, where <paramref name="range"/> may take the ends of the paragraphs after it too: all
+    /// of them joined into the first paragraph whose end it keeps, in one stretch — so however many ends are picked out, and whatever they are, one
+    /// paragraph is left, opened once and closed once, and set as Word sets it, as the one whose end is kept. An empty paragraph goes whole, up to
+    /// the one kept. One with words keeps them, opened as the kept one opens (<paramref name="paragraph"/>'s start and properties written again as
+    /// its), and runs on into the kept one's words — or, where the kept one is written as one tag and has no end tag to close the words in, keeps its
+    /// own end tag and takes what follows up to the kept one's end.
+    /// </summary>
+    private static (int Start, int End, ContentWrite? Head) Joining(ContentPart paragraph, EditRange range)
+    {
+        var kept = DocxDrawn.Next(paragraph)!;
+        while (DocxDrawn.Ending(kept) is { Kind: DocxPieceKind.End } further && further.Start >= range.Start && further.Start < range.End
+               && DocxDrawn.Next(kept) is { } beyond)
+            kept = beyond;
+
+        if (DocxDrawn.Empty(paragraph)) return (paragraph.Start, kept.Start, null);
+
+        var opened = DocxDrawn.OneTag(kept) ? DocxDrawn.Reopening(kept) : kept.Print()[..(DocxDrawn.ContentStart(kept) - kept.Start)];
+        var head = new ContentWrite(paragraph.Start, DocxDrawn.ContentStart(paragraph) - paragraph.Start, opened);
+
+        return DocxDrawn.OneTag(kept)
+            ? (paragraph.End, kept.End, head)
+            : (DocxDrawn.Closing(paragraph), DocxDrawn.ContentStart(kept), head);
     }
 
     // ── Setting ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Ctrl+B, Ctrl+I, Ctrl+U: what is picked out — or the word the caret is in — set by the run property <paramref name="local"/>, or unset
-    /// where all of it already is (<paramref name="isSet"/>).
+    /// Ctrl+B, Ctrl+I, Ctrl+U and the formatting bar's switches: what is picked out — or the word the caret is in — set by the run property
+    /// <paramref name="local"/>, or unset where all of it already is (<paramref name="isSet"/>).
     /// </summary>
-    private static ContentChange Toggled(EditState state, ContentPart root, string local, Func<DocxRunLook, bool> isSet)
+    internal static ContentChange Toggled(EditState state, ContentPart root, string local, Func<DocxRunLook, bool> isSet)
     {
         var ranges = Ranges(state, root);
         if (ranges.Count == 0) return ContentChange.Stay(state);
 
-        var all = Runs(root, ranges).All(run => isSet(((DocxRun)run.Run.Node).Look));
+        var all = Every(root, ranges, isSet);
         return RunsSet(state, root, ranges, run => new Dictionary<string, string?>
         {
             [local] = all ? DocxSpelling.Property(DocxSpelling.Prefix(run), local, "0") : DocxSpelling.Property(DocxSpelling.Prefix(run), local),
         }) ?? ContentChange.Stay(state);
     }
 
-    /// <summary>What a setting applies to: what is picked out, or the word the caret stands in.</summary>
-    internal static IReadOnlyList<EditRange> Ranges(EditState state, ContentPart root)
+    /// <summary>
+    /// Whether every run <paramref name="ranges"/> reach is as <paramref name="isSet"/> says — what a switch shows as on, and what pressing it then
+    /// undoes. False where they reach no run.
+    /// </summary>
+    internal static bool Every(ContentPart root, IReadOnlyList<EditRange> ranges, Func<DocxRunLook, bool> isSet)
     {
-        if (state.HasSelection) return state.Selection;
+        var reached = false;
+        foreach (var (run, _, _) in Runs(root, ranges))
+        {
+            if (!isSet(((DocxRun)run.Node).Look)) return false;
+            reached = true;
+        }
 
-        return Word(root, state.Caret) is { } word ? [word] : [];
+        return reached;
+    }
+
+    /// <summary>What a setting applies to: what is picked out, or the word the caret stands in.</summary>
+    internal static IReadOnlyList<EditRange> Ranges(EditState state, ContentPart root) =>
+        Ranges(state.HasSelection ? state.Selection : [], state.Caret, root);
+
+    /// <summary>What a setting applies to: <paramref name="selection"/> where it picks anything out, else the word <paramref name="caret"/> stands in.</summary>
+    internal static IReadOnlyList<EditRange> Ranges(IReadOnlyList<EditRange> selection, int caret, ContentPart root)
+    {
+        if (selection.Any(range => range.Length > 0)) return selection;
+
+        return Word(root, caret) is { } word ? [word] : [];
     }
 
     /// <summary>The word the caret stands in — letters and digits either side of it in the words it is written in — or null.</summary>
@@ -530,7 +595,7 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
             var was = properties?.Print() ?? string.Empty;
             var now = DocxSpelling.Properties(properties, "rPr", prefix, DocxSpelling.RunOrder, changes(run)) ?? string.Empty;
 
-            var (first, last) = Extent(run);
+            var (first, last) = Extent(root, run);
             var startsAtStart = from <= first;
             var endsAtEnd = to >= last;
 
@@ -565,15 +630,27 @@ internal sealed class DocxEdits : IContentLanguage, IOnEdit, IOnMove
         return change with { Caret = picked[^1].End, PicksOut = picked };
     }
 
-    /// <summary>Where a run's own drawn content starts and ends: after its properties, up to its end tag.</summary>
-    private static (int First, int Last) Extent(ContentPart run)
+    /// <summary>
+    /// Where what <paramref name="run"/> draws starts and ends: its first letter, tab or picture and its last — so what is picked out from the
+    /// first to the last is the whole run, set in place, and never cut off from tags with nothing between them. Between its properties and its
+    /// closing tag, for a run that draws nothing.
+    /// </summary>
+    private static (int First, int Last) Extent(ContentPart root, ContentPart run)
     {
-        var first = StartTag(run).End;
-        var properties = run.Children.FirstOrDefault(part => part.Node is DocxElement { Local: "rPr" });
-        if (properties is not null) first = properties.End;
+        int? first = null, last = null;
+        foreach (var piece in DocxDrawn.Within(root, run.Start, run.End))
+        {
+            if (!ReferenceEquals(piece.Run, run) || piece.Kind is DocxPieceKind.End or DocxPieceKind.Stop) continue;
 
+            first = Math.Min(first ?? piece.Start, piece.Start);
+            last = Math.Max(last ?? piece.End, piece.End);
+        }
+
+        if (first is { } drawnFirst && last is { } drawnLast) return (drawnFirst, drawnLast);
+
+        var start = run.Children.FirstOrDefault(part => part.Node is DocxElement { Local: "rPr" })?.End ?? StartTag(run).End;
         var close = run.Children.LastOrDefault(part => part.Role == Roles.Close);
-        return (first, close?.Start ?? run.End);
+        return (start, close?.Start ?? run.End);
     }
 
     private static ContentPart StartTag(ContentPart element) => element.Children.First(part => part.Kind == DocxKinds.Tag);

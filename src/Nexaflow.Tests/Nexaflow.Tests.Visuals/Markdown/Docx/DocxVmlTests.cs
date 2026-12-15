@@ -34,7 +34,7 @@ public class DocxVmlTests
     private static string Words(string body)
     {
         var package = DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true) + $"<w:document {Spaces}><w:body>{body}</w:body></w:document>";
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", EditState.For(package), AvaloniaStyles.Light, 800, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 800, true);
 
         Assert.AreEqual(0, laid.Trouble.Count, string.Join("; ", laid.Trouble.Select(trouble => trouble.Message)));
         return string.Join(' ', laid.Tree.Root.SelfAndDescendants().Where(piece => piece.Words is not null).Select(piece => piece.Words!.Glyphs.Text));

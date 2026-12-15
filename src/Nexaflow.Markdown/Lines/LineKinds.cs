@@ -11,4 +11,10 @@ public static class LineKinds
     /// stretch's first, so it is not laid as a line of this one.
     /// </summary>
     public const string CarriedOn = "carried-on";
+
+    /// <summary>Lines the language says belong together — a declaration, a body — holding them, and the blocks inside it.</summary>
+    public const string Block = "line-block";
+
+    /// <summary>A run of lines nothing says more of, grouped by how many there are.</summary>
+    public const string Run = "line-run";
 }

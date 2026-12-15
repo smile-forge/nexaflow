@@ -71,17 +71,15 @@ public interface IWritingFormat
     /// </summary>
     bool WritesAsTyped { get; }
 
-    /// <summary>A new tally of what a document of it holds, for its footer: one for each document shown.</summary>
-    IWritingTally Tally();
-
     /// <summary>How a document of it holds the ends of its lines: as the file writes them, or each as one line feed.</summary>
     WritingLineEnds LineEnds { get; }
 
     /// <summary>
-    /// Why <paramref name="text"/>, read from a file this format was asked to open, is not a document of it — a file named as one that
-    /// is something else — or null where it is one. A page shows nothing of a file it refuses, rather than its text drawn as a document.
+    /// Why <paramref name="source"/>, read from a file this format was asked to open, is not a document of it — a file named as one that is
+    /// something else — or null where it is one. A page shows nothing of a file it refuses, rather than its text drawn as a document. Asked of
+    /// the document as read, so a long one is read only as far as telling takes.
     /// </summary>
-    string? ReasonNotOpened(string text) => null;
+    string? ReasonNotOpened(ContentDocument source) => null;
 }
 
 /// <summary>The views a document can be shown in.</summary>

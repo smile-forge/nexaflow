@@ -45,20 +45,21 @@ public class DocxPageFigures
             var unpacked = TestTemp.CreateSubdirectory("docx-figures-").FullName;
             try
             {
-                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+                var opened = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+                var text = opened.Document.ToString();
 
                 UiThread.Run(() =>
                 {
-                    // The pictures it names are read from where it was unpacked, as a Writing page reads them.
+                    // The pictures it names are read from inside the package, as a Writing page reads them.
                     // What the process holds before the document is read, so what reading, laying and typing in it holds is what it adds.
                     var floor = GC.GetTotalMemory(forceFullCollection: true);
                     var floorPrivate = Process.GetCurrentProcess().PrivateMemorySize64;
 
-                    var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, unpacked));
+                    var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, opened.Folder));
                     var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(Pictures: pictures));
                     var watch = Stopwatch.StartNew();
-                    var state = EditState.For(text);
-                    var laid = engine.Lay("docx", state, AvaloniaStyles.Light, 1000, true);
+                    var state = WrittenState.AtEnd(text);
+                    var laid = engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, true, state.State);
                     var first = watch.ElapsedMilliseconds;
 
                     // A word typed a third of the way in, a letter at a time as a reader types it — each an edit of the document as it
@@ -71,9 +72,9 @@ public class DocxPageFigures
                     var allocated = GC.GetAllocatedBytesForCurrentThread();
                     for (var letter = 0; letter < Typed && middle > 0; letter++)
                     {
-                        state = state.MoveCaretTo(middle + 5 + letter).Write("x");
+                        state = state.MoveCaretTo(middle + 5 + letter).OnceWritten(w => w.Writing("x"));
                         watch.Restart();
-                        engine.Lay("docx", state, AvaloniaStyles.Light, 1000, true);
+                        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, true, state.State);
                         keystrokes.Add(watch.ElapsedMilliseconds);
                     }
 
@@ -123,7 +124,7 @@ public class DocxPageFigures
             var unpacked = TestTemp.CreateSubdirectory("docx-figures-").FullName;
             try
             {
-                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult().Document.ToString();
 
                 UiThread.Run(() =>
                 {
@@ -154,7 +155,7 @@ public class DocxPageFigures
 
                     var before = GC.GetTotalMemory(forceFullCollection: true);
                     var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
-                    var laid = engine.Lay("docx", EditState.For(text), AvaloniaStyles.Light, 1000, false);
+                    var laid = engine.Lay("docx", ContentDocument.Of(text), AvaloniaStyles.Light, 1000, false);
                     var all = GC.GetTotalMemory(forceFullCollection: true) - before;
                     GC.KeepAlive(laid);
                     GC.KeepAlive(engine);

@@ -5,8 +5,8 @@ using Nexaflow.Localization;
 namespace Nexaflow.Features.Writing.Docx.FileActions;
 
 /// <summary>
-/// Opens a Word document in a Writing page. The bundled file-type map points <c>/document/docx</c> at <c>*.docx</c>, <c>*.docm</c>,
-/// <c>*.dotx</c> and <c>*.dotm</c>, so this is what a double-click does. One document per tab — opening several files opens the first.
+/// Opens a Word document in a Writing page. The bundled file-type map points <c>/document/docx</c> at <c>*.docx</c> and <c>*.dotx</c> —
+/// not a document or template carrying macros, which Nexaflow does not open — so this is what a double-click does. One document per tab — opening several files opens the first.
 /// </summary>
 public sealed class ShowDocxAction(IShellServices shell) : IFileAction, ICacheable
 {

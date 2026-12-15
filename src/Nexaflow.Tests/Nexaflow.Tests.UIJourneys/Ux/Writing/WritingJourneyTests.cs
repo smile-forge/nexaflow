@@ -96,7 +96,6 @@ public class WritingJourneyTests : UiJourneyTestBase
         var word = OpenFileVia(TestSampleData.Path("office"), "text.docx", "ShowDocxAction", "WritingView");
         Check("A Word document opens on a Writing page through As Word document", () => word is not null);
         CheckPresent("The document drawn on its pages", "Writing_Editor");
-        CheckPresent("The formatting bar it is written with", "Writing_Formatting");
         CheckInvoke("Edit starts editing it", "Writing_Edit");
         Check("A word is written into the document", () =>
         {
@@ -107,6 +106,7 @@ public class WritingJourneyTests : UiJourneyTestBase
             Wait.UntilInputIsProcessed();
             return true;
         });
+        CheckPresent("The formatting bar it is written with, once the caret stands in it", "Writing_Formatting");
         CheckInvoke("Edit again stops editing", "Writing_Edit");
         Check("Stopping with a word not saved asks before it is lost", () => PressInDialog("Chrome_ConfirmOk"));
 

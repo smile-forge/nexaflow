@@ -163,11 +163,11 @@ public partial class MarkdownLayoutBench
     {
         var before = Quiet();
 
-        var state = new EditState(document.Current, document.Current.Length);
+        var state = new WrittenState(document.Current, new EditState(document.Current.Length));
         for (var key = 0; key < SourceKeys; key++)
         {
-            var after = state.Made(ContentChange.Write(state.Caret, 0, "x"));
-            document.Wrote(state, after);
+            var after = state.OnceWritten(ContentChange.Write(state.Caret, 0, "x"));
+            document.Wrote(state.State, after.State, after.Document);
             state = after;
         }
 

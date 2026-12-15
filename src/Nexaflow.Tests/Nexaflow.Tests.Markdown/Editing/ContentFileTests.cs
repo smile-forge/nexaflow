@@ -231,13 +231,13 @@ public class ContentFileTests
         var (before, original) = (file.CachedCount, document.Current.Slice(100, 1));
 
         // One character written over another: as long as what was saved, so only reading can tell.
-        var state = new EditState(document.Current, 100);
-        var written = state.Made(ContentChange.Write(100, 1, original == "Z" ? "Y" : "Z"));
-        document.Wrote(state, written);
+        var state = new WrittenState(document.Current, new EditState(100));
+        var written = state.OnceWritten(ContentChange.Write(100, 1, original == "Z" ? "Y" : "Z"));
+        document.Wrote(state.State, written.State, written.Document);
         Assert.IsTrue(document.IsDirty);
 
-        var back = written.Made(ContentChange.Write(100, 1, original));
-        document.Wrote(written, back);
+        var back = written.OnceWritten(ContentChange.Write(100, 1, original));
+        document.Wrote(written.State, back.State, back.Document);
         Assert.IsFalse(document.IsDirty, "written back to what was saved, there is nothing to save");
 
         Assert.IsTrue(file.CachedCount - before <= 2, $"{file.CachedCount - before} blocks read to compare: the rest is shared, and not read");

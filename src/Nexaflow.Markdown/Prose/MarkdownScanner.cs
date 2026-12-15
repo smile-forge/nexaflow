@@ -45,16 +45,24 @@ internal sealed class MarkdownScanner
     /// one thing front matter needs to know.
     /// </param>
     public static ScannedBlock Scan(MarkdownLines lines, bool document, MarkdownBlockRules? rules = null) =>
-        Scan(lines, document, null, out _, rules);
+        Scan(lines, document, settled: null, out _, rules);
 
     /// <summary>
     /// The blocks <paramref name="lines"/> are written in — stopping, past <paramref name="soft"/>, at the first block that
     /// starts with nothing but the document open: every block before it is whole, because a block once closed stays
     /// closed. That block is left for whoever reads on from <paramref name="stopped"/>, where its first character stands.
     /// </summary>
-    /// <param name="soft">Where to start looking for a place to stop; null to read to the end.</param>
-    /// <param name="stopped">Where the block it stopped at starts, or null where it read to the end.</param>
-    public static ScannedBlock Scan(MarkdownLines lines, bool document, int? soft, out int? stopped, MarkdownBlockRules? rules = null)
+    public static ScannedBlock Scan(MarkdownLines lines, bool document, int? soft, out int? stopped, MarkdownBlockRules? rules = null) =>
+        Scan(lines, document, soft is { } from ? (line, _) => line.Start >= from : null, out stopped, rules);
+
+    /// <summary>
+    /// The blocks <paramref name="lines"/> are written in, handing <paramref name="settled"/> every place past the first line a reading of
+    /// them could start at — the first character of a block a line started with nothing but the document open behind it, with that line —
+    /// and stopping at the first it says to: every block before it is whole, because a block once closed stays closed. That block is left
+    /// for whoever reads on from <paramref name="stopped"/>, where its first character stands.
+    /// </summary>
+    public static ScannedBlock Scan(MarkdownLines lines, bool document, Func<MarkdownLine, int, bool>? settled, out int? stopped,
+                                    MarkdownBlockRules? rules = null)
     {
         var scan = new MarkdownScanner(lines, rules ?? MarkdownBlockRules.Reading, document);
         stopped = null;
@@ -64,21 +72,10 @@ internal sealed class MarkdownScanner
             var before = scan._document.Children.Count;
             scan.Incorporate(index);
 
-            var blocks = scan._document.Children;
-            if (soft is not { } from || line.Start < from || index == 0 || blocks.Count <= before) continue;
+            if (settled is null || index == 0 || scan._document.Children.Count <= before) continue;
+            if (scan.Settles(index, before) is not { } started || !settled(line, scan._document.Children[started].Start)) continue;
 
-            // Only a block this very line started, behind which nothing is still open — and nothing that can be opened
-            // again, which a definition list can be by the next term. A definition is no block anybody reads, so it is
-            // no place to stop either: what is between two blocks stays one stretch of trivia. Nor is a paragraph opening
-            // with a bracket, which is not known to be a paragraph rather than a link's definition until it closes.
-            var started = -1;
-            for (var at = Math.Max(before - 1, 0); at < blocks.Count && started < 0; at++)
-                if (blocks[at].Line == index && !blocks[at].Defines && !(blocks[at].Kind == ScannedKind.Paragraph && scan.Text[blocks[at].Start] == '['))
-                    started = at;
-
-            if (started <= 0 || blocks.Take(started).Any(block => block.IsOpen) || blocks[started - 1].Kind == ScannedKind.DefinitionList) continue;
-
-            stopped = blocks[started].Start;
+            stopped = scan._document.Children[started].Start;
             scan._document.RemoveFrom(started);
             break;
         }
@@ -87,6 +84,34 @@ internal sealed class MarkdownScanner
         scan.Close(scan._document);
 
         return scan._document;
+    }
+
+    /// <summary>
+    /// The block the line counted as <paramref name="index"/> started with nothing but the document open behind it — where a reading of the
+    /// lines could start — looked for from the document's block before the <paramref name="before"/>th on, or null where it started none.
+    ///
+    /// <para>
+    /// Only a block this very line started, behind which nothing is still open — and nothing that can be opened again, which a definition
+    /// list can be by the next term. A definition is no block anybody reads, so it is no place to start either: what is between two blocks
+    /// stays one stretch of trivia. Nor is a paragraph opening with a bracket, which is not known to be a paragraph rather than a link's
+    /// definition until it closes.
+    /// </para>
+    /// </summary>
+    private int? Settles(int index, int before)
+    {
+        var blocks = _document.Children;
+        var started = -1;
+
+        for (var at = Math.Max(before - 1, 0); at < blocks.Count && started < 0; at++)
+            if (blocks[at].Line == index && !blocks[at].Defines && !(blocks[at].Kind == ScannedKind.Paragraph && this.Text[blocks[at].Start] == '['))
+                started = at;
+
+        if (started <= 0 || blocks[started - 1].Kind == ScannedKind.DefinitionList) return null;
+
+        for (var at = 0; at < started; at++)
+            if (blocks[at].IsOpen) return null;
+
+        return started;
     }
 
     /// <summary>The line counted from nought as <paramref name="index"/>.</summary>

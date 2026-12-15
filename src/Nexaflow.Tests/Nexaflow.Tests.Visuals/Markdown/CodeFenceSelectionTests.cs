@@ -38,7 +38,7 @@ public class CodeFenceSelectionTests
 
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
 
-        Assert.AreEqual(Dragged, surface.Current.SelectedText,
+        Assert.AreEqual(Dragged, surface.SelectedText,
             "the characters dragged over, from one token into the next and one line into the next — not the whole fence");
     });
 
@@ -63,7 +63,7 @@ public class CodeFenceSelectionTests
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
         surface.Pressed(Key.C, KeyModifiers.Control);
 
-        Assert.AreEqual(Dragged, surface.Current.SelectedText, "a reader who may not write may still pick code out");
+        Assert.AreEqual(Dragged, surface.SelectedText, "a reader who may not write may still pick code out");
         Assert.AreEqual(Dragged, ContentClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "and copy it");
     });
 

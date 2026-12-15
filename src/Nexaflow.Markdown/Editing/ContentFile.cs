@@ -173,6 +173,30 @@ public sealed class ContentFile : IDisposable
     public int Scan(int most = int.MaxValue, CancellationToken cancel = default, long until = long.MaxValue) =>
         this.Lent(handle => this.Scan(handle, most, cancel, until));
 
+    /// <summary>
+    /// Writes every byte of the file — its mark too — to <paramref name="into"/> as it stands on disk, through the handle it was opened with, so a
+    /// file whose name has since been taken away is written as it was read: what a part of a package nothing changed is saved as.
+    /// </summary>
+    public void WriteBytesTo(Stream into, CancellationToken cancel = default) =>
+        this.Lent(handle =>
+        {
+            var bytes = new byte[BlockBytes];
+            var (at, end) = (0L, RandomAccess.GetLength(handle));
+
+            while (at < end)
+            {
+                cancel.ThrowIfCancellationRequested();
+
+                var read = RandomAccess.Read(handle, bytes, at);
+                if (read <= 0) break;
+
+                into.Write(bytes, 0, read);
+                at += read;
+            }
+
+            return at;
+        });
+
     /// <summary>What <see cref="Scan(int, CancellationToken, long)"/> does, reading through <paramref name="handle"/>.</summary>
     private int Scan(SafeFileHandle handle, int most, CancellationToken cancel, long until)
     {

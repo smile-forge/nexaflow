@@ -14,6 +14,7 @@ using System.Xml;
 
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
+using Nexaflow.IO.Documents.Writing;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
@@ -144,7 +145,7 @@ public class OdtCorpusRoundTripTests
         var vfs = VirtualFileSystem.Instance;
 
         Dictionary<string, byte[]> original;
-        string text;
+        WritingUnpacked opened;
         try
         {
             original = Entries(File.ReadAllBytes(file), out var folders);
@@ -154,7 +155,7 @@ public class OdtCorpusRoundTripTests
                 return trip;
             }
 
-            text = OdtPackage.UnpackAsync(vfs, file, Path.Combine(scratch, "unchanged")).GetAwaiter().GetResult();
+            opened = OdtPackage.UnpackAsync(vfs, file, Path.Combine(scratch, "unchanged")).GetAwaiter().GetResult();
             if (folders.Count > 0) trip.Note("unchanged", $"{folders.Count} empty folder(s) not written back");
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
@@ -164,26 +165,27 @@ public class OdtCorpusRoundTripTests
             return trip;
         }
 
+        var text = opened.Document.ToString();
         var words = Words(OdtParser.Text(text));
 
-        Unchanged(trip, text, original, scratch);
-        Edited(trip, file, text, words, original, scratch, saved);
+        Unchanged(trip, opened, original, scratch);
+        Edited(trip, opened, text, words, original, scratch, saved);
         Flat(trip, text, words, original, scratch);
 
         return trip;
     }
 
     /// <summary>Saved as opened: every entry back as it was, the parts the same text, the manifest naming every file it named.</summary>
-    private static void Unchanged(Trip trip, string text, Dictionary<string, byte[]> original, string scratch)
+    private static void Unchanged(Trip trip, WritingUnpacked opened, Dictionary<string, byte[]> original, string scratch)
     {
         var package = Path.Combine(scratch, "unchanged.odt");
-        if (Packed(trip, "unchanged", text, Path.Combine(scratch, "unchanged"), package, original) is not { } again) return;
+        if (Packed(trip, "unchanged", opened.Document, opened.Parts, opened.Folder, package, original) is not { } again) return;
 
         Held(trip, "unchanged", original, again, parts: [OdtPackage.Content, OdtPackage.Styles, OdtPackage.Settings]);
     }
 
     /// <summary>Saved with a word typed before the first word of its first paragraph: every other entry as it was, and every word it said said still.</summary>
-    private static void Edited(Trip trip, string file, string text, List<string> words, Dictionary<string, byte[]> original, string scratch, string saved)
+    private static void Edited(Trip trip, WritingUnpacked opened, string text, List<string> words, Dictionary<string, byte[]> original, string scratch, string saved)
     {
         if (FirstWords(text) is not { } at)
         {
@@ -191,25 +193,14 @@ public class OdtCorpusRoundTripTests
             return;
         }
 
-        var folder = Path.Combine(scratch, "edited");
         if (TypedAt(text, at) is not { } edited)
         {
             trip.Lose("edited", "the page did not take what was typed before the first word of the first paragraph");
             return;
         }
 
-        try
-        {
-            OdtPackage.UnpackAsync(VirtualFileSystem.Instance, file, folder).GetAwaiter().GetResult();
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException)
-        {
-            trip.Lose("edited", $"not opened again: {ex.Message}");
-            return;
-        }
-
         var package = Path.Combine(saved, trip.Id + ".odt");
-        if (Packed(trip, "edited", edited, folder, package, original) is not { } again) return;
+        if (Packed(trip, "edited", ContentDocument.Of(edited), opened.Parts, opened.Folder, package, original) is not { } again) return;
 
         Held(trip, "edited", original, again, parts: [OdtPackage.Styles, OdtPackage.Settings]);
         trip.Edited = package;
@@ -326,15 +317,19 @@ public class OdtCorpusRoundTripTests
             else if (!pictures.Contains(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)))) trip.Lose("flat", $"{name} not parted out again");
         }
 
-        Packed(trip, "flat", again, parted, Path.Combine(scratch, "parted.odt"), original);
+        Packed(trip, "flat", ContentDocument.Of(again), [], parted, Path.Combine(scratch, "parted.odt"), original);
     }
 
-    /// <summary>The package <paramref name="text"/> packs into from <paramref name="folder"/>, read back — or null, the loss said, where it cannot be.</summary>
-    private static Dictionary<string, byte[]>? Packed(Trip trip, string name, string text, string folder, string package, Dictionary<string, byte[]> original)
+    /// <summary>
+    /// The package <paramref name="document"/> packs into — its parts read as <paramref name="read"/>, its files from <paramref name="folder"/> —
+    /// read back, or null, the loss said, where it cannot be.
+    /// </summary>
+    private static Dictionary<string, byte[]>? Packed(Trip trip, string name, ContentDocument document, IReadOnlyList<PackageTextPart> read, string folder,
+                                                      string package, Dictionary<string, byte[]> original)
     {
         try
         {
-            OdtPackage.PackAsync(VirtualFileSystem.Instance, text, folder, package).GetAwaiter().GetResult();
+            OdtPackage.PackAsync(VirtualFileSystem.Instance, document, read, folder, package).GetAwaiter().GetResult();
             var again = Entries(File.ReadAllBytes(package), out _);
 
             using var zip = ZipFile.OpenRead(package);

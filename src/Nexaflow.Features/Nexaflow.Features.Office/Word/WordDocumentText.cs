@@ -5,8 +5,7 @@ using Nexaflow.Features.Office.Search;
 namespace Nexaflow.Features.Office.Word;
 
 /// <summary>
-/// The searchable text of a WordprocessingML document (<c>.docx</c>, <c>.docm</c>, <c>.dotx</c>,
-/// <c>.dotm</c>): its core properties, the body, then footnotes, endnotes, comments, headers and footers.
+/// The searchable text of a WordprocessingML document (<c>.docx</c>, or a <c>.dotx</c> template): its core properties, the body, then footnotes, endnotes, comments, headers and footers.
 /// <para>
 /// Search matches whole words, and WordprocessingML fights that in two opposite ways, so the whole job is
 /// getting word boundaries right:

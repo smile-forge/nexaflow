@@ -141,7 +141,7 @@ public sealed partial class WritingViewModel
         {
             IsBusy = true;
             Watching();
-            missing = await _session.WriteAsync(Source);
+            missing = await _session.WriteAsync(Document.Current);
         }
         catch (Exception ex) when (Unwritable(ex))
         {
@@ -179,7 +179,7 @@ public sealed partial class WritingViewModel
         {
             IsBusy = true;
             Watching();
-            saved = await _session.WriteAsAsync(Source, target);
+            saved = await _session.WriteAsAsync(Document.Current, target);
         }
         catch (Exception ex) when (Unwritable(ex))
         {
@@ -235,7 +235,7 @@ public sealed partial class WritingViewModel
     private async Task ReloadAsync()
     {
         var folder = DocumentFolder;
-        string? text;
+        ContentDocument? text;
         try
         {
             text = await _session.ReadAsync();

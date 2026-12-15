@@ -51,7 +51,7 @@ public enum ClipboardOffers
 /// </summary>
 /// <param name="Named">What the fence called itself.</param>
 /// <param name="Document">The document, as the version it is at: the characters exactly as the writer typed them, read a stretch at a time.</param>
-public sealed record ContentAsk(string Named, Nexaflow.Markdown.Editing.ContentDocument Document)
+public sealed record ContentAsk(string Named)
 {
     /// <summary>The part of the content's tree the gesture landed on, where it landed on one.</summary>
     public Nexaflow.Markdown.Ast.ContentPart? Part { get; init; }

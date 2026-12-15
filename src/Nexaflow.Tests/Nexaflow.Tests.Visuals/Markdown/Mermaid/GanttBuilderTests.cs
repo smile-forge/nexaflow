@@ -177,6 +177,6 @@ public class GanttBuilderTests : MermaidBuilderContract
             ? new GanttBlockNode(chart, chart.Config, chart.Days, now, chart.AxisFormat, chart.Tick, chart.Marker, chart.Weekday, chart.TopAxis)
             : node);
 
-        return new GanttBuilder(ContentReading.Of(read), EditState.For(source), AvaloniaStyles.Dark, true, AvaloniaHandles.Medium, Laying.Hosting).Lay(700);
+        return new GanttBuilder(ContentReading.Of(read), new EditState(source.Length), AvaloniaStyles.Dark, true, AvaloniaHandles.Medium, Laying.Hosting).Lay(700);
     }
 }

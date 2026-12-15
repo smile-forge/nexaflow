@@ -89,7 +89,6 @@ public sealed partial class ContentEngine
 
     /// <summary>The parse each language keeps for the content asked for, and the one for what is written inside it.</summary>
     private readonly Dictionary<ContentLanguage, Func<string, ContentParse>> _parses = [];
-    private readonly Dictionary<ContentLanguage, Func<string, ContentParse>> _nestedParses = [];
     /// <summary>
     /// What the reader has opened and chosen in each diagram, in the order the diagrams are written — kept for as long as the
     /// engine is, so it outlives every reading of the content an edit or a press causes.
@@ -112,15 +111,21 @@ public sealed partial class ContentEngine
     private ContentInputs _inputs;
 
     /// <summary>
-    /// <paramref name="state"/>'s source laid out at <paramref name="room"/>, written in the language called
-    /// <paramref name="named"/> — or in markdown, where nothing names one.
+    /// <paramref name="source"/> laid out once, as <paramref name="named"/> reads it, the reader standing at <paramref name="state"/> — at its end
+    /// where nothing says — for a picture or a printed page: nothing written and nothing kept for a next time.
     /// </summary>
-    public Laid Lay(string? named, EditState state, LayoutStyle style, double room, bool readOnly)
+    public Laid Lay(string? named, ContentDocument source, LayoutStyle style, double room, bool readOnly, EditState? state = null)
+    {
+        return this.LayWhole(named, state ?? new EditState(source.Length), style, room, readOnly, this.Rooted(Language(named), named, source));
+    }
+
+    /// <summary>What <paramref name="parser"/> reads, laid whole as <paramref name="state"/> stands in it.</summary>
+    private Laid LayWhole(string? named, EditState state, LayoutStyle style, double room, bool readOnly, SourceParser parser)
     {
         var language = Language(named);
-        var whole = _shown = ReadAgain(language, named, state.Document);
+        var whole = _shown = ReadAgain(language, parser);
 
-        return LaidFrom(language, named, whole, state, style, room, readOnly, new KeptInContent(whole, state.Document), static tops => [.. Enumerable.Range(0, tops.Length - 1)]);
+        return LaidFrom(language, named, whole, state, style, room, readOnly, new KeptInContent(whole), static tops => [.. Enumerable.Range(0, tops.Length - 1)]);
     }
 
     /// <summary>
@@ -132,7 +137,7 @@ public sealed partial class ContentEngine
     private Laid LaidFrom(ContentLanguage language, string? named, ContentWindow window, EditState state, LayoutStyle style, double room,
                           bool readOnly, Keeping holding, Func<double[], IReadOnlyCollection<int>> wanted) =>
         this.Laying(window, language, this.ShowingFor(language, named, window, state.Raw, style, readOnly), room, readOnly, holding,
-                    LayoutStanding.Alone, wanted, window.Units.Done ? 0 : window.Document.Length - window.Units.Reached);
+                    LayoutStanding.Alone, wanted, window.Units.Done ? 0 : window.Parser.LengthWritten - window.Units.Reached);
 
     /// <summary>
     /// What <paramref name="window"/> has read, taken in to be worked over (<see cref="Listing"/>) with what the reader opened in each diagram, or in
@@ -267,7 +272,7 @@ public sealed partial class ContentEngine
         var readOnly = !(language.Writable && showing.Writing);
 
         return Makers.GetOrAdd(language.Builder, Maker)(
-            reading, EditState.For(reading.Document) with { Raw = showing.Shown }, showing.Style, readOnly, _medium,
+            reading, new EditState(reading.Document.Length, Raw: showing.Shown), showing.Style, readOnly, _medium,
             Hosting(showing, standing, writing: !readOnly, holding, folds) with { Reach = reach, WrapsLines = showing.WrapsLines });
     }
 
@@ -290,7 +295,7 @@ public sealed partial class ContentEngine
             Memory = showing.Memory,
         };
 
-        return folds is null ? host : host with { Folds = folds };
+        return folds is null ? host : host with { Folds = folds, FoldsReach = this.FoldsReaching };
     }
 
     /// <summary>
@@ -330,7 +335,7 @@ public sealed partial class ContentEngine
     /// <param name="at">Where <paramref name="source"/> begins in the document holding it, so what is said of it is said where it is.</param>
     private Laid Unreadable(string source, int at, string why, LayoutStyle style, bool readOnly, double room) =>
         Makers.GetOrAdd(typeof(UnreadBuilder), Maker)(
-            ContentReading.Of(ContentNode.Shown(source, why), at, ContentDocument.Of(source)), EditState.For(source), style, readOnly, _medium,
+            ContentReading.Of(ContentNode.Shown(source, why), at, ContentDocument.Of(source)), new EditState(source.Length), style, readOnly, _medium,
             new LayoutHost(LayoutStanding.Alone, static (_, _, _, _) => null)).Lay(room);
 
     /// <summary>Makes a builder from the six things every builder is made from.</summary>
@@ -412,9 +417,8 @@ public sealed partial class ContentEngine
             var reading = (readHere ? null : Body(holding, at, named, language, body.Length)) ?? Unheld(named, language, body);
 
             // Where its own characters stand in the document: past the marks of every container they are written in, at every level up.
-            var placed = body.Supplied ? ContentSpace.Of(ContentDocument.Of(body.Node.Print()), 0, body.Node)
-                                       : ContentSpace.Of(holding.Document, body.Start, body.Node);
-            Keeping within = holding.Held(at) == reading ? new KeptInBody(holding, at, body.Start, placed) : new KeptNowhere(holding.Document);
+            var placed = holding.Parser.BodySpace(body);
+            Keeping within = holding.Held(at) == reading ? new KeptInBody(holding, at, body.Start, placed) : new KeptNowhere(holding.Parser);
 
             // Its own openings, or those of the diagram holding it.
             if (Opened(holder) is { } view) style = this.OpenedIn(style, view);
@@ -436,7 +440,7 @@ public sealed partial class ContentEngine
                                   };
 
             // What it read is given those marks back where they stand, so every part names its characters in the document.
-            var read = new Parsed(language, named, Stretched(reading, holding.Document, body), reading.Tree);
+            var read = new Parsed(language, named, holding.Parser.BodyCharacters(reading, body), reading.Tree);
             var root = ContentNested.Spliced(Staged(read, showing), placed);
             _readings.AddOrUpdate(root, new RootLaid(within.Address, null));
 

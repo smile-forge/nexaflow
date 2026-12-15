@@ -19,13 +19,13 @@ public sealed class ColourSwatchMarks(string grammar) : ContentMarkLayer
     {
         if (request.Syntax is not CodeSyntax syntax) return;
 
-        var document = request.Document;
+        var source = request.Written;
 
         foreach (var span in syntax.Known(request.Start, request.End))
         {
-            if (span.Length == 0 || span.Start < 0 || span.Start + span.Length > document.Length || !CouldNameAColour(span.Capture)) continue;
+            if (span.Length == 0 || span.Start < 0 || span.Start + span.Length > source.LengthWritten || !CouldNameAColour(span.Capture)) continue;
 
-            var written = document.Slice(span.Start, span.Length);
+            var written = source.WrittenBetween(span.Start, span.Length);
 
             if (ColorLiterals.Parse(written, _alphaFirst) is { } colour)
             {

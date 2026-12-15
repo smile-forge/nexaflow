@@ -83,7 +83,7 @@ public class SlidingBoxTests
 
         var runs = slide.Bar.Width - slide.Thumb.Width;
         Assert.AreEqual(20 * slide.Furthest / runs, Slid(engine).Slide.At, 0.01, "the box slid as far as the thumb moved, scaled to the whole");
-        Assert.AreEqual(Document.Length, engine.State.Document.Length, "and nothing was written or picked out");
+        Assert.AreEqual(Document.Length, engine.WrittenSource.Length, "and nothing was written or picked out");
         Assert.IsFalse(engine.State.HasSelection);
 
         var (_, now) = Slid(engine);

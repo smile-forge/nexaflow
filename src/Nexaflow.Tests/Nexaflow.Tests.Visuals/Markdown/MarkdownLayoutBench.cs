@@ -40,7 +40,8 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 /// <para>
 /// Opt-in: set <c>NEXAFLOW_MARKDOWN_BENCH</c> to a folder and each run writes one <c>markdown-bench-*.json</c> there.
 /// <c>tools/bench/Run-MarkdownBench.ps1</c> builds Release, labels the run with the commit and runs it. A timing is a
-/// comparison, not an absolute: runs are only compared on one machine, in one configuration.
+/// comparison, not an absolute: runs are only compared on one machine, in one configuration. Every sample is timed from a
+/// collected heap, so it pays for the collections its own work makes and none another sample's left due.
 /// </para>
 /// <para>
 /// Per document it times <b>open</b> — a document laid for the first time — and <b>edit</b>, the same document laid again
@@ -152,7 +153,7 @@ public partial class MarkdownLayoutBench
                                                        Dictionary<string, (int Count, double Ms, double Kb)> stages,
                                                        Dictionary<string, (int Count, double Ms, double Kb)> kinds)
     {
-        var (open, openKb) = Cost(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(language, EditState.For(text), style, Room, false));
+        var (open, openKb) = Cost(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(language, ContentDocument.Of(text), style, Room, false));
 
         // Opening it as a page does: shown at the room with a screen of it on screen, which for a document long enough to be
         // shown a stretch at a time lays only as far as that — and what the page holds once the rest has been read behind it.
@@ -163,10 +164,10 @@ public partial class MarkdownLayoutBench
         // A keystroke: the same content, laid again with one more character in the middle — a different one each time,
         // so nothing laid before is the answer.
         var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-        content.Lay(language, EditState.For(text), style, Room, false);
+        content.Lay(language, ContentDocument.Of(text), style, Room, false);
         var middle = Middle(text, language);
         var typed = 0;
-        var (edit, editKb) = Cost(() => content.Lay(language, EditState.For(text.Insert(middle, new string('x', ++typed))), style, Room, false));
+        var (edit, editKb) = Cost(() => content.Lay(language, ContentDocument.Of(text.Insert(middle, new string('x', ++typed))), style, Room, false));
 
         // A language other than markdown is read by its own parser and stages, as the engine reads it.
         var spoken = language is null ? null : ContentLanguages.For(language) ?? throw new InvalidOperationException($"no language {language}");
@@ -245,9 +246,9 @@ public partial class MarkdownLayoutBench
         // Painting what a keystroke laid, where the page was painted before it: what was kept of the blocks nobody typed in
         // is drawn as it was, and only the block typed in is painted.
         var painter = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-        Painted(painter.Lay(language, EditState.For(text), style, Room, false), style);
+        Painted(painter.Lay(language, ContentDocument.Of(text), style, Room, false), style);
         var retyped = 0;
-        var (editPaint, editPaintKb) = Timed(() => painter.Lay(language, EditState.For(text.Insert(middle, new string('x', ++retyped))), style, Room, false),
+        var (editPaint, editPaintKb) = Timed(() => painter.Lay(language, ContentDocument.Of(text.Insert(middle, new string('x', ++retyped))), style, Room, false),
                                              typedIn => Painted(typedIn, style));
 
         // What a document open for writing holds on to once it is on the page: its tree, the pictures its blocks keep,
@@ -255,7 +256,7 @@ public partial class MarkdownLayoutBench
         var retained = Retained(() =>
         {
             var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-            var shown = held.Lay(language, EditState.For(text), style, Room, false);
+            var shown = held.Lay(language, ContentDocument.Of(text), style, Room, false);
             Painted(shown, style);
 
             return (held, shown);
@@ -264,7 +265,7 @@ public partial class MarkdownLayoutBench
         var retainedShown = Retained(() =>
         {
             var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-            var shown = held.Lay(language, EditState.For(text), style, Room, false);
+            var shown = held.Lay(language, ContentDocument.Of(text), style, Room, false);
             Painted(shown, style, Screen);
 
             return (held, shown);
@@ -378,7 +379,8 @@ public partial class MarkdownLayoutBench
 
     /// <summary>
     /// The medians of <see cref="Runs"/> openings, after one to warm up: how long the page took to show, and how much that
-    /// allocated — the reading of the rest behind it waited for between runs, untimed, so no run is slowed by the last.
+    /// allocated — the reading of the rest behind it waited for between runs, untimed, and each run from a collected heap
+    /// (<see cref="FromACollectedHeap"/>), so no run is slowed by the last.
     /// </summary>
     private static (double Ms, double Kb) Opening(string text, string? language, LayoutStyle style, ContentInputs inputs)
     {
@@ -389,6 +391,7 @@ public partial class MarkdownLayoutBench
 
         for (var at = 0; at < Runs; at++)
         {
+        FromACollectedHeap();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             var clock = Stopwatch.StartNew();
 
@@ -561,7 +564,7 @@ public partial class MarkdownLayoutBench
 
     /// <summary>
     /// The medians of <see cref="Runs"/> runs of <paramref name="timed"/>, each on something <paramref name="make"/> made afresh,
-    /// untimed: how long it said it took, and how much it allocated.
+    /// untimed, and from a collected heap (<see cref="FromACollectedHeap"/>): how long it said it took, and how much it allocated.
     /// </summary>
     private static (double Ms, double Kb) Timed<T>(Func<T> make, Func<T, double> timed)
     {
@@ -572,6 +575,7 @@ public partial class MarkdownLayoutBench
         for (var at = 0; at < Runs; at++)
         {
             var made = make();
+            FromACollectedHeap();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
 
             times[at] = timed(made);
@@ -587,8 +591,9 @@ public partial class MarkdownLayoutBench
     private static double Median(Action run) => Cost(run).Ms;
 
     /// <summary>
-    /// The medians of <see cref="Runs"/> runs, after one to warm up: how long each took, and how much it allocated — which is
-    /// what the collector is left to clear up after every keystroke, whatever it cost at the time.
+    /// The medians of <see cref="Runs"/> runs, after one to warm up, each from a collected heap (<see cref="FromACollectedHeap"/>): how
+    /// long each took, and how much it allocated — which is what the collector is left to clear up after every keystroke, whatever it
+    /// cost at the time.
     /// </summary>
     private static (double Ms, double Kb) Cost(Action run)
     {
@@ -598,6 +603,7 @@ public partial class MarkdownLayoutBench
 
         for (var at = 0; at < Runs; at++)
         {
+        FromACollectedHeap();
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             var clock = Stopwatch.StartNew();
 
@@ -611,6 +617,13 @@ public partial class MarkdownLayoutBench
         Array.Sort(bytes);
         return (times[Runs / 2], bytes[Runs / 2]);
     }
+
+    /// <summary>
+    /// Collects the youngest generation before a sample is timed — so a sample starts with the allowance that sets off a collection spent on
+    /// nothing, and pays for the collections its own work makes and none that work before it left due. Only the youngest: the older ones seldom
+    /// fill in one sample, and collecting them, with the bench's process holding hundreds of megabytes, costs far more than the work measured.
+    /// </summary>
+    private static void FromACollectedHeap() => GC.Collect(0, GCCollectionMode.Forced, blocking: true);
 
     /// <summary>How much more the heap holds, collected, while what <paramref name="make"/> made is still held — in KB.</summary>
     private static double Retained<T>(Func<T> make)
@@ -642,7 +655,7 @@ public partial class MarkdownLayoutBench
         }
 
         // Every cache warmed first, so what is held is what the document holds.
-        Paint(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, EditState.For(text), style, Room, false));
+        Paint(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, ContentDocument.Of(text), style, Room, false));
 
         static long Heap() => GC.GetTotalMemory(forceFullCollection: true);
 
@@ -673,14 +686,14 @@ public partial class MarkdownLayoutBench
 
         var middle = Middle(text);
         var typing = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-        typing.Lay(null, EditState.For(text), style, Room, false);
+        typing.Lay(null, ContentDocument.Of(text), style, Room, false);
         var typed = 0;
 
         return new Dictionary<string, object>
         {
             ["held"] = held,
-            ["openByType"] = allocations.Sampled(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, EditState.For(text), style, Room, false), 5),
-            ["editByType"] = allocations.Sampled(() => typing.Lay(null, EditState.For(text.Insert(middle, new string('x', ++typed))), style, Room, false), 10),
+            ["openByType"] = allocations.Sampled(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, ContentDocument.Of(text), style, Room, false), 5),
+            ["editByType"] = allocations.Sampled(() => typing.Lay(null, ContentDocument.Of(text.Insert(middle, new string('x', ++typed))), style, Room, false), 10),
         };
     }
 

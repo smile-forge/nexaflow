@@ -42,13 +42,12 @@ public sealed partial class ContentEngine
     private Laid _laid;
 
     /// <summary>
-    /// What the caret is standing at: an index into the layout's places, or -1 for a caret standing somewhere none of them
-    /// is — null until something asks (<see cref="At"/>). Kept beside the state because it is about the picture rather than the
-    /// text — one offset can be several places — and it is only ever true of the tree it was taken from, so laying out again
-    /// leaves it to be found again from the offset, which is what survives an edit. Found only when asked, because finding it
-    /// indexes every place of the tree: a page scrolled or jumped through lays tree after tree that nothing asks it of.
+    /// What the caret is standing at: one of the layout's places, a place that is not one (<see cref="CaretPlace.Exists"/> false) for a caret
+    /// standing somewhere none of them is, or null until something asks (<see cref="At"/>). Kept beside the state because it is about the picture
+    /// rather than the text — one offset can be several places — and it is only ever true of the tree it was taken from, so laying out again
+    /// forgets it.
     /// </summary>
-    private int? _at;
+    private CaretPlace? _at;
 
     /// <summary>Says the content was laid — what was being looked for found again in it first, so whoever is told reads it as it is.</summary>
     private void Prerendered()
@@ -125,8 +124,6 @@ public sealed partial class ContentEngine
         // Whatever was laid before it was shown was laid for no look and no say in how lines wrap: none of it is set down again as it was.
         Forget();
 
-        var (view, current) = (this.Editor, this.EditedDocument.Current);
-        if (!ReferenceEquals(view.State.Document, current)) view.Stood(new EditState(current, current.Length));
         _at = null;
 
         FreshStart();
@@ -162,8 +159,8 @@ public sealed partial class ContentEngine
     /// <summary>What the content is laid out as. Always something: a builder always makes a layout.</summary>
     internal Laid Laid => _laid;
 
-    /// <summary>The place the caret stands at, or -1 where it stands at none of them — found from its offset the first time it is asked of a tree.</summary>
-    internal int At => _at ??= _laid.Root.StopAt(this.State.Caret);
+    /// <summary>The place the caret stands at — found from its offset when first asked — or null where it stands where no place is.</summary>
+    internal CaretPlace? At => (_at ??= PlaceSeenAt(this.State.Caret) ?? default) is { Exists: true } place ? place : null;
 
     /// <summary>
     /// How much room the content has, in its own coordinates: the room it was given — less, where it scrolls itself, the room kept round it at
@@ -205,7 +202,7 @@ public sealed partial class ContentEngine
 
             // A box slid away from it slides to it first, which lays it again.
             SlideOnto(shown);
-            var at = _laid.Root.CaretRect(shown);
+            var at = CaretSeenAt(shown);
             if (!at.IsEmpty) Reveal(at);
         }
     }
@@ -220,7 +217,7 @@ public sealed partial class ContentEngine
     /// way, by the builder that does nothing else (<see cref="UnreadBuilder"/>).
     /// </para>
     /// </summary>
-    internal Laid LaidOut(EditState state, bool? readOnly = null)
+    internal Laid LaidOut(EditState state, bool? readOnly = null, SourceParser? reading = null)
     {
         var only = readOnly ?? _readOnly;
 
@@ -229,21 +226,199 @@ public sealed partial class ContentEngine
             // The content as it is shown is laid as far as the reader has looked, where it is long enough to be shown a stretch at a
             // time. A picture of it — laid read-only, whatever it is shown as — is of the whole of it.
             var language = Language(_named);
-            if (readOnly is null && Windows(language, state.Document)) return Windowed(language, state, _style, Room, only);
+            var parser = reading ?? this.Parser;
+            if (readOnly is null && parser.Stretched) return Windowed(language, parser, state, _style, Room, only);
             if (readOnly is null) Closed();
 
-            return Lay(_named, state, _style, Room, only);
+            // Content whose language lays it where it is seen is laid whole, but put together only where the reader reaches: what the
+            // reader moved to and has not been laid is brought onto the page once it is.
+            if (readOnly is null && language.LaidWhereSeen)
+            {
+                _layingSeen = true;
+                try
+                {
+                    var laid = LayWhole(_named, state, _style, Room, only, parser);
+                    _seen = _shown;
+                    if (_reveal is { } target && _seen is { } seen && this.LaidAt(seen, target)) (_revealed, _reveal) = (target, null);
+                    return laid;
+                }
+                finally
+                {
+                    _layingSeen = false;
+                }
+            }
+
+            if (readOnly is null) _seen = null;
+            return LayWhole(_named, state, _style, Room, only, parser);
         }
         catch (Exception error)
         {
-            return Unreadable(state.Document.ToString(), 0, Str.Format("Markdown.Content.CouldNotRead", error.Message), _style, only, Room);
+            return Unreadable((reading ?? _source)?.AllWritten() ?? this.EditedDocument.ToString(), 0, Str.Format("Markdown.Content.CouldNotRead", error.Message), _style, only, Room);
         }
     }
 
     /// <summary>Where an edit is landing, for the language it lands in to make what it will of it.</summary>
-    internal Landing Landing => new(this.State, _laid, this.At) { WrittenIn = _named is null ? null : Language(_named), Memories = this.MemoryOf };
+    internal Landing Landing => this.LandingOn(this.State);
+
+    /// <summary>
+    /// An edit landing on <paramref name="state"/> in what is laid now: the language the content is written in, what its stages keep, and the whole
+    /// document's tree, read only when the edit asks for it.
+    /// </summary>
+    private Landing LandingOn(EditState state)
+    {
+        var (language, parser) = (Language(_named), this.Parser);
+        return new Landing(state, _laid, this.At)
+        {
+            WrittenIn = _named is null ? null : language,
+            Memories = this.MemoryOf,
+            Whole = new Lazy<ContentPart>(() => ContentPart.Of(parser.WholeTree())),
+        };
+    }
 
     // ── Applying an edit ────────────────────────────────────────────────────
+
+    /// <summary>The root parser of the source shown: the one way anything is written to it — null before anything is shown.</summary>
+    private SourceParser? _source;
+
+    /// <summary>The root parser of the source shown, for what checks how the source is read — null before anything is shown.</summary>
+    internal SourceParser? RootParser => _source;
+
+    /// <summary>
+    /// The parser of what is shown, which holds what is written: asked whatever the engine needs to know of it (its length, its lines, what a
+    /// copy carries), and handed every change to write. The document's own version is taken up only where something else wrote it.
+    /// </summary>
+    private SourceParser Parser => this.Rooted(Language(_named), _named, _source?.Source ?? this.EditedDocument.Current);
+
+    /// <summary>
+    /// The source its parser holds, as it now stands — for the tests that look at what was written. Nothing in the engine reads it: what is written
+    /// is asked of the parser (<see cref="Written"/>).
+    /// </summary>
+    internal ContentDocument WrittenSource => this.Parser.Source;
+
+    /// <summary>The version of what is written the last state stood in was laid from — how a state tells a change written from a caret moved.</summary>
+    private ContentDocument? _applied;
+
+    /// <summary>
+    /// The root parser of <paramref name="document"/> written in <paramref name="language"/>: the one that holds it — or holds the version it
+    /// was made from by one change, which it takes up, reading again what the change reached — and otherwise one loaded for it, which reads it
+    /// from nothing: a document loaded or handed over, or another language shown.
+    /// </summary>
+    private SourceParser Rooted(ContentLanguage language, string? named, ContentDocument document)
+    {
+        // The same language goes on being read by the parser that reads it, which reads again only what differs: a document made from what it holds by
+        // the change it carries, or any other — another version of the file, a copy with a word changed — by what differs from what it holds.
+        if (_source is { } source && ReferenceEquals(source.Shown.Language, language))
+        {
+            if (!ReferenceEquals(source.Source, document)) this.Adopting(source, document);
+            return source;
+        }
+
+        var reading = new SourceReading(language, named ?? string.Empty, WindowedFrom, StretchLength);
+        return _source = language.Source?.Invoke(document, reading) ?? new SourceParser(document, reading);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="change"/> — the one way the engine writes — and stands where it leaves the caret: what the language where it
+    /// landed said a key or a control means, or the engine's own answer for a key, a paste or a drop. Nothing, where the host or the language
+    /// refuses it.
+    /// </summary>
+    /// <param name="at">Which place the caret stands at, where a step has just said; -1 for the innermost place at its offset.</param>
+    internal void Rewrite(ContentChange change, bool notify, CaretPlace? at = null)
+    {
+        if (this.Rewritten(change) is { } next) Apply(next, notify, at);
+    }
+
+    /// <summary>
+    /// Where <paramref name="change"/> leaves things: written by the source's parser, the caret, what is picked out and what is shown as written
+    /// standing where the change puts them, carried through what the language spelled — or, for a change writing nothing, only those moved.
+    /// Null where the host or the language refuses it, and nothing is written.
+    /// </summary>
+    private EditState? Rewritten(ContentChange change) =>
+        change.Writes.Count == 0 ? this.State.Placing(change)
+        : this.Rewrote(change) is { } rewrite ? StateAfter(change, rewrite)
+        : null;
+
+    /// <summary>
+    /// Hands <paramref name="change"/> to the source's parser (<see cref="ITranspile"/>), with the caret where it stands — what the parser wrote,
+    /// or null where the host that owns what is written, or the language, refuses it. Every window reading from the parser takes in what the
+    /// background read of the version before first, and reads on from the one written after.
+    /// </summary>
+    private SourceRewrite? Rewrote(ContentChange change)
+    {
+        var before = this.State;
+
+        // A host that owns what is written may refuse it, before any of it is.
+        if (this.Events?.OnBeforeChange(before, change) == false) return null;
+
+        var parser = this.Parser;
+        ContentWindow?[] reading = [_window is { } window && parser.Keeps(window.Parser) ? window : null,
+                                    _whole is { } whole && parser.Keeps(whole.Parser) && !ReferenceEquals(whole, _window) ? whole : null];
+
+        foreach (var read in reading)
+        {
+            if (read is null) continue;
+
+            read.Reading?.Cancel();
+            Received(read);
+        }
+
+        if (parser.Rewrite(change, before.Caret) is not { } rewrite) return null;
+
+        foreach (var read in reading) read?.Restarted();
+        return rewrite;
+    }
+
+    /// <summary>
+    /// The state <paramref name="asked"/> leaves, written as <paramref name="rewrite"/> says: the caret, what is picked out and what is shown as
+    /// written where the change put them, each carried through what the language spelled differently (<see cref="Respelled"/>).
+    /// </summary>
+    internal static EditState StateAfter(ContentChange asked, SourceRewrite rewrite)
+    {
+        var (source, written) = (rewrite.Source, rewrite.Written);
+        int Spelt(int offset) => Math.Clamp(Respelled(asked, written, offset), 0, source.Length);
+
+        EditRange Range(EditRange range) => Spelt(range.Start) is var start ? new EditRange(start, Math.Max(0, Spelt(range.End) - start)) : range;
+
+        IReadOnlyList<EditRange> picked = asked.Chooses is { } whole ? new WholeRanges([.. whole.Select(Range)])
+                                          : asked.PicksOut is { } ranges ? [.. ranges.Select(Range)]
+                                          : [];
+        var shown = asked.Raw is { } raw ? new RawZone(Spelt(raw.Start), Spelt(raw.End)) : (RawZone?)null;
+
+        return new EditState(Spelt(asked.Caret), picked, shown);
+    }
+
+    /// <summary>
+    /// Where <paramref name="offset"/>, counted in what <paramref name="asked"/> would have written, stands in what <paramref name="written"/>
+    /// wrote — the two writing in the same places, each write of the second the language's spelling of its counterpart. A place inside, or
+    /// at the end of, words the language spelled otherwise stands after what was written for them: the next place after an insertion.
+    /// </summary>
+    private static int Respelled(ContentChange asked, ContentChange written, int offset)
+    {
+        if (ReferenceEquals(asked, written)) return offset;
+
+        var (askedMoved, writtenMoved) = (0, 0);
+
+        foreach (var (one, other) in asked.Writes.Zip(written.Writes).OrderBy(pair => pair.First.Start))
+        {
+            var start = one.Start + askedMoved;
+            if (offset < start) break;
+
+            if (offset <= start + one.WrittenLength && one.Meant && one.Text != other.Text) return one.Start + writtenMoved + other.WrittenLength;
+
+            askedMoved += one.WrittenLength - one.Length;
+            writtenMoved += other.WrittenLength - other.Length;
+        }
+
+        return offset + writtenMoved - askedMoved;
+    }
+
+    /// <summary>What writing over a block came to, written — and the block it leaves picked out, where it then stands.</summary>
+    private void Columned((ContentChange Change, ColumnRanges Block)? written, ColumnRanges block, bool notify)
+    {
+        if (written is not var (change, after) || this.Rewritten(change) is not { } next) return;
+
+        Apply(next with { Selected = after, Caret = after.CaretOffset }, notify);
+    }
 
     /// <param name="at">
     /// Which place the caret is standing at, when a step has just said. -1 otherwise, which puts it back at the innermost place
@@ -253,31 +428,28 @@ public sealed partial class ContentEngine
     /// Where this stood before, where that is not where its view stands now — a document or a view of it just taken up, which stands in it already
     /// while what is laid is still of what came before.
     /// </param>
-    internal void Apply(EditState next, bool notify, int at = -1, EditState? from = null)
+    internal void Apply(EditState next, bool notify, CaretPlace? at = null, EditState? from = null)
     {
         next = Held(Left(next));
         var before = from ?? this.State;
 
-        // A host that owns what is written may refuse it. Asked only where the words themselves would change: the caret moving, or
-        // a stretch being shown as the characters it was written with, is not a change to what is written.
-        if (!ReferenceEquals(next.Document, before.Document) && this.Events?.OnBeforeChange(before, next) == false) return;
+
 
         // What an edit leaves picked out as whole things is chosen as a press on them chooses them: no caret stands in it.
         if (next.Selected is WholeRanges) _chosenWhole = next.Selection;
 
         // A version is the same document or another one: comparing what two of them say would cost what the document holds, and
         // every edit makes a new version while everything that writes nothing keeps the one it had.
-        var changed = !ReferenceEquals(next.Document, before.Document);
+        var source = this.Parser.Source;
+        var wrote = _applied ?? source;
+        // Nothing laid from any version yet is a change too: what is written is taken up for the first time.
+        var changed = !ReferenceEquals(source, _applied);
+        _applied = source;
         var resized = changed || next.Raw != before.Raw;
         var was = (before.Caret, this.At);
 
         // The view of the document stands where this now does — said to whoever listens once it is laid out by it.
         this.Editor.Stand(next);
-        if (changed)
-        {
-            _window?.Wrote(before.Document, next.Document);
-            _whole?.Wrote(before.Document, next.Document);
-        }
 
         // A caret, or what is picked out, gone past what a long document has laid yet is laid out to — which is how a search
         // found further down, a jump to the end or a line, and choosing everything all come to be on the page.
@@ -287,12 +459,14 @@ public sealed partial class ContentEngine
         var relaid = resized || Reaches(next);
         if (relaid) Relay();
 
-        // An index is only ever true of the tree it was taken from, so one handed in from before laying out again says nothing
+        // A place is only ever true of the tree it was taken from, so one handed in from before laying out again says nothing
         // about the tree there is now — and the caret goes back to the innermost place at its offset. That is also why nothing
         // has to remember to clear it.
-        _at = relaid || at < 0 || at >= _laid.Places.Count ? _laid.Root.StopAt(this.State.Caret) : at;
+        _at = relaid || at is null ? PlaceSeenAt(this.State.Caret) ?? default : at;
 
-        var moved = was != (this.State.Caret, this.At);
+        // The caret moved where it stands at another offset, or is drawn somewhere else at the same one: a place of a tree laid again is another
+        // place, even where it is drawn just where it was.
+        var moved = was.Caret != this.State.Caret || !Drawn(was.At, this.At);
 
         // What the reader wrote is a step to take back; anything that left what is written alone starts the next one.
         if (notify && changed) Recorded();
@@ -303,8 +477,17 @@ public sealed partial class ContentEngine
         Tell(moved || changed ? ContentChanged.Drawn | ContentChanged.Typed : ContentChanged.Drawn);
 
         if (moved) Tell(ContentChanged.Caret);
-        if (notify && changed) RaiseSourceChanged(new ContentSourceChange(before, this.State, ContentChangeKind.Written));
+        if (notify && changed) RaiseSourceChanged(new ContentSourceChange(wrote, source, this.State, ContentChangeKind.Written));
     }
+
+    /// <summary>Whether a caret standing at <paramref name="was"/> and one at <paramref name="now"/> are drawn as one caret — or both stand at no place.</summary>
+    private static bool Drawn(CaretPlace? was, CaretPlace? now) =>
+        (was, now) switch
+        {
+            (null, null) => true,
+            ({ } before, { } after) => before.Trailing == after.Trailing && before.CaretRect() == after.CaretRect(),
+            _ => false,
+        };
 
     /// <summary>
     /// Stops showing a run of text as written once the caret has left it. Only a stretch that is exactly a run of text — one the
@@ -341,7 +524,7 @@ public sealed partial class ContentEngine
     /// </summary>
     private string? ShownBefore()
     {
-        if (this.State.Raw is not { } zone || History.Begun(_last, this.State) is not var (begun, written)) return null;
+        if (this.State.Raw is not { } zone || History.Begun(this.EditedDocument.Current, _last, this.Parser.Source) is not var (begun, written)) return null;
 
         var (start, removed, added) = (written.Start, written.Length, written.WrittenLength);
         if (start > zone.End || start + added < zone.Start) return null;
@@ -358,8 +541,8 @@ public sealed partial class ContentEngine
 
     // ── The caret ───────────────────────────────────────────────────────────
 
-    /// <summary>Puts the caret at one particular place — what a press and a step both mean — or, at -1, the innermost of the places at <paramref name="offset"/>.</summary>
-    internal void TakeCaret(int offset, int at = -1)
+    /// <summary>Puts the caret at one particular place — what a press and a step both mean — or, given none, the innermost of the places at <paramref name="offset"/>.</summary>
+    internal void TakeCaret(int offset, CaretPlace? at = null)
     {
         Apply(CaretPlaced(Snap(offset)), notify: false, at);
         HasCaret = true;
@@ -369,45 +552,100 @@ public sealed partial class ContentEngine
     /// <summary>Moves the caret one stop. False when it ran off an end, where there is nowhere further to go.</summary>
     internal bool MoveCaret(bool forward, bool extend = false)
     {
-        // A stretch being shown as its characters is text, and moves like text: one character at a time. Stepping by layout
-        // stops cannot reach into it — every position inside maps to the one point where it sits in the laid-out content — so
-        // the caret jumped clean over the thing the reader had just asked to see, which is the only place they wanted to edit.
-        if (Typed(this.State.Caret) is { } typed)
-        {
-            var step = this.State.Caret + (forward ? 1 : -1);
-            if (step >= typed.Start && step <= typed.End) { MoveTo(step, -1, extend); return true; }
-        }
+    var moving = MovingEnd(extend);
+    var from = (Offset: moving, At: moving == this.State.Caret ? this.At : null);
+        if (StepFrom(from, forward) is not { } to) return false;
 
-        // One step along the places, or — for a caret standing where none of them is, which is what a stretch shown as its own
-        // characters leaves behind — the nearest one past the offset it is at.
-        var next = this.At is >= 0 and var at ? _laid.Step(at, forward) : Rejoining(forward);
+        // In a document read as drawn the caret moves where it is seen to move: a place only markup parts from where it stands — the end of
+        // one run's words and the start of the next's, the tag closing the last of them — is passed over, as a word processor passes over it.
+        if (ReadsAsDrawn)
+            for (var passed = 0; passed < 64 && Seen(to.Offset, from.Offset) && StepFrom(to, forward) is { } further; passed++) to = further;
 
-        // Content a binding supplied is stepped over: nobody wrote it here, so there is nowhere in it to write.
-        while (next is { } over && Supplied(_laid.Places[over].Against)) next = _laid.Step(over, forward);
-
-        if (next is not { } landed) return false;
-
-        MoveTo(_laid.Places[landed].Offset, landed, extend);
+        MoveTo(to.Offset, to.At, extend);
         return true;
     }
 
-    /// <summary>The place a caret standing nowhere rejoins the declared ones at, or null at the edge.</summary>
-    private int? Rejoining(bool forward) =>
-        _laid.Root.StopPast(this.State.Caret, forward) is >= 0 and var at ? at : null;
+    /// <summary>
+    /// One step on from a caret at <paramref name="from"/> — its offset, and the place it stands at or none: between letters where it stands among
+    /// words or in a stretch being typed (<see cref="Lettered"/>); else beside the place it stands at, or — for a caret standing where none is, which
+    /// is what a stretch shown as its own characters leaves behind — to the nearest one past its offset. Content a binding supplied is stepped over:
+    /// nobody wrote it here, so there is nowhere in it to write. Null where there is nowhere further to go.
+    /// </summary>
+    private (int Offset, CaretPlace? At)? StepFrom((int Offset, CaretPlace? At) from, bool forward)
+    {
+        // A stretch being shown as its characters is text, and moves like text: one character at a time. Stepping by layout stops cannot reach
+        // into it — every position inside maps to the one point where it sits in the laid-out content — so the caret would jump clean over the
+        // thing the reader had just asked to see, which is the only place they wanted to edit.
+        if (Lettered(from.Offset, forward) is { } letter) return (letter, null);
+
+        var root = _laid.Root;
+        var next = from.At is { } place ? root.CaretPlaceBeside(place, forward) : root.CaretPlacePast(from.Offset, forward);
+        while (next is { } over && Supplied(over.Against)) next = root.CaretPlaceBeside(over, forward);
+
+        return next is { } landed ? (landed.Offset, landed) : null;
+    }
+
+    /// <summary>Whether a caret at <paramref name="offset"/> is drawn where one at <paramref name="other"/> is: the same line, the same point along it.</summary>
+    private bool Seen(int offset, int other)
+    {
+        var (here, there) = (CaretSeenAt(offset), CaretSeenAt(other));
+        return !here.IsEmpty && Math.Abs(here.X - there.X) < 0.5 && Math.Abs(here.Y - there.Y) < 0.5 && Math.Abs(here.Height - there.Height) < 0.5;
+    }
+
+    /// <summary>
+    /// The caret at <paramref name="offset"/> as drawn: where its source is drawn more than once — a header on every page — at the one nearest where
+    /// the reader last saw the caret (<see cref="_caretSeen"/>), so a caret put in page two's header stays there rather than going to page one's.
+    /// </summary>
+    private LayoutRect CaretSeenAt(int offset) => _caretSeen is { } near ? _laid.Root.CaretRect(offset, near) : _laid.Root.CaretRect(offset);
+
+    /// <summary>
+    /// The place a caret at <paramref name="offset"/> stands at: the innermost there — or, where the same words are drawn more than once (a header
+    /// on every page), the copy of that place nearest where the caret was last seen. Only copies compete: places where two pieces meet — the end
+    /// of one and the start of the next, one unit's end and the next one's start — stand for different things, and the innermost of them is meant.
+    /// Null where no place is there.
+    /// </summary>
+    private CaretPlace? PlaceSeenAt(int offset)
+    {
+        var here = _laid.Root.PlacesStandingAt(offset);
+        if (here.Count == 0) return null;
+
+        var innermost = here[0];
+        if (_caretSeen is not { } near || innermost.Against.Part is not { } part || innermost.CaretRect() is not { IsEmpty: false } at) return innermost;
+
+        var (best, distance) = (innermost, Math.Abs(at.Y - near));
+        for (var other = 1; other < here.Count; other++)
+            if (here[other].Against.Part is { } copied && copied.Start == part.Start && copied.Length == part.Length
+                && here[other].CaretRect() is { IsEmpty: false } copy && Math.Abs(copy.Y - near) < distance)
+                (best, distance) = (here[other], Math.Abs(copy.Y - near));
+
+        return best;
+    }
+
+    /// <summary>
+    /// Where a key moves from: the caret — or, stretching what is picked out, the end of it away from where it was begun, which is its start where
+    /// it was picked out backwards. The caret stands at a stretch's end whichever way it was made, so stepping from it would only ever move that end.
+    /// </summary>
+    private int MovingEnd(bool extend)
+    {
+        if (!extend || !this.State.HasSelection) return this.State.Caret;
+
+        var (start, end) = (this.State.SelectionStart, this.State.SelectionStart + this.State.SelectionLength);
+        return Anchor == end ? start : Anchor == start ? end : this.State.Caret;
+    }
 
     /// <summary>Up and down — across a fraction bar, out of a script, from a note to the word under it.</summary>
     internal bool MoveCaretVertically(bool up, bool extend = false)
     {
-        if (_laid.Root.StepVertical(this.State.Caret, up) is not { } next) return false;
+        if (_laid.Root.StepVertical(MovingEnd(extend), up) is not { } next) return false;
 
-        MoveTo(next, _laid.Root.StopAt(next), extend);
+        MoveTo(next, _laid.Root.CaretPlaceAt(next), extend);
         return true;
     }
 
     /// <summary>Puts the caret at <paramref name="offset"/>, or stretches what is picked out to it.</summary>
-    internal void MoveCaretTo(int offset, bool extend = false) => MoveTo(Snap(offset), -1, extend);
+    internal void MoveCaretTo(int offset, bool extend = false) => MoveTo(Snap(offset), null, extend);
 
-    private void MoveTo(int offset, int at, bool extend)
+    private void MoveTo(int offset, CaretPlace? at, bool extend)
     {
         // Extending is about a stretch of source, and a stretch has no places — which of the marks at its far end the caret
         // would have been drawn as says nothing about what is picked out.
@@ -419,30 +657,54 @@ public sealed partial class ContentEngine
 
     private int Snap(int offset)
     {
-        var clamped = Math.Clamp(offset, 0, this.State.Document.Length);
+        var clamped = Math.Clamp(offset, 0, this.Parser.LengthWritten);
 
         // Sent onto a line a fold hides, it goes there as it is: what hid it opens, and the line is laid.
         if (_editor is { } viewed && ReferenceEquals(viewed.Document, _edited) && viewed.Folds.Hides(clamped)) return clamped;
 
         // Sent somewhere not laid — the end of a long document — it goes there as it is: the content is laid there, and the place brought
         // onto the page, as it is for a caret put anywhere not laid. What is laid is no guide to where in it a caret may rest.
-        if (_window is { } window && !this.LaidAt(window, clamped)) return clamped;
+        if ((_window ?? _seen) is { } window && !this.LaidAt(window, clamped)) return clamped;
 
-        // Inside the stretch being written every character is its own stop, so the caret goes exactly where it was put; the
-        // settled content snaps to the places a caret may rest.
-        return Typed(clamped) is not null ? clamped : _laid.NearestStop(clamped);
+        // Inside the stretch being written every character is its own stop, and among words every place between two letters, so the caret
+        // goes where it was put, or between the letters nearest it; the settled content snaps to the places a caret may rest.
+        return Resting(clamped) ?? _laid.NearestStop(clamped);
     }
 
     /// <summary>
-    /// The stretch of source a caret at this offset steps through a character at a time, or null where it stands among the
-    /// declared places. Covers both a stretch mid-typing and an ordinary run of text — neither has a layout stop per character,
-    /// so in both the caret goes exactly where it was put.
+    /// Where the caret goes one letter on from <paramref name="offset"/>, where there is no layout stop per letter to step by: in a stretch being
+    /// typed, the next character; among words, past the whole of the next letter — every character a reference or a code writes for it, never a
+    /// place inside them or inside the markup round the words. Null at the edge of either, or where neither stands.
     /// </summary>
-    private (int Start, int End)? Typed(int offset)
+    private int? Lettered(int offset, bool forward)
     {
-        if (this.State.Raw is { } zone && zone.Holds(offset)) return (zone.Start, zone.End);
+        if (this.State.Raw is { } zone && zone.Holds(offset))
+        {
+            var next = offset + (forward ? 1 : -1);
+            return next >= zone.Start && next <= zone.End ? next : null;
+        }
 
-        return _laid.Root.WordsAt(offset) is { Part: { } part } ? (part.Start, part.End()) : null;
+        if (_laid.Root.WordsAt(offset) is not { Words: { } words, Part: { } part }) return null;
+
+        if (words.Letters is null)
+        {
+            var next = offset + (forward ? 1 : -1);
+            return next >= part.Start && next <= part.End() ? next : null;
+        }
+
+        return words.Letters.Next(offset - part.Start, forward) is { } between ? part.Start + between : null;
+    }
+
+    /// <summary>
+    /// Where a caret put at <paramref name="offset"/> rests without a layout stop to snap to: in a stretch being typed, exactly there; among words,
+    /// between the two letters nearest it. Null where neither stands.
+    /// </summary>
+    private int? Resting(int offset)
+    {
+        if (this.State.Raw is { } zone && zone.Holds(offset)) return offset;
+        if (_laid.Root.WordsAt(offset) is not { Words: { } words, Part: { } part }) return null;
+
+        return words.Letters is null ? offset : words.Letters.Nearest(offset - part.Start) is { } between ? part.Start + between : null;
     }
 
     // ── Typing ──────────────────────────────────────────────────────────────
@@ -456,13 +718,13 @@ public sealed partial class ContentEngine
         if (Unwritable) return;
 
         // Over a block of columns, on every line of it, whatever the language would make of a key at one place.
-        if (this.State.Selected is ColumnRanges)
+        if (this.State.Selected is ColumnRanges block)
         {
-            Apply(this.State.Write(text), notify: true);
+            Columned(ColumnSelection.Written(this.State, block, text), block, notify: true);
             return;
         }
 
-        Apply(Edited(EditKind.Typing, text, Landing) ?? this.State.Write(text), notify: true);
+        Rewrite(Edited(EditKind.Typing, text, Landing) ?? ByDefault(EditKind.Typing, text, Landing), notify: true);
     }
 
     /// <summary>
@@ -475,10 +737,11 @@ public sealed partial class ContentEngine
         if (_readOnly) return;
 
         var over = this.State.Select(start, length);
-        var written = Edited(EditKind.Typing, text, new Landing(over, _laid, this.At) { Memories = this.MemoryOf }) ?? over.Write(text);
+        var landing = this.LandingOn(over);
+        var written = Edited(EditKind.Typing, text, landing) ?? ByDefault(EditKind.Typing, text, landing);
         var caret = this.State.Caret >= start + length ? this.State.Caret + text.Length - length : this.State.Caret;
 
-        Apply(written.MoveCaretTo(caret), notify: true);
+        Rewrite(written with { Caret = caret, Chooses = null, PicksOut = null }, notify: true);
     }
 
     /// <summary>
@@ -490,7 +753,7 @@ public sealed partial class ContentEngine
     {
         if (change.Writes.Count == 0) return;
 
-        Apply(this.State.Made(change with { Caret = Wrote(change).End }), notify: true);
+        Rewrite(change with { Caret = Wrote(change).End }, notify: true);
     }
 
     /// <summary>
@@ -506,9 +769,9 @@ public sealed partial class ContentEngine
 
         // A palette key and a pasted formula land in a construct the same way a typed character does. Only when the template
         // wants the caret walked back into a hole of its own, which is about the text and not the structure.
-        if (caretBack == 0 && Edited(EditKind.Typing, text, Landing) is { } written) { Apply(written, notify: true); return; }
+        if (caretBack == 0 && Edited(EditKind.Typing, text, Landing) is { } written) { Rewrite(written, notify: true); return; }
 
-        Apply(this.State.Insert(text, caretBack), notify: true);
+        Rewrite(this.State.Inserting(text, caretBack), notify: true);
     }
 
     /// <summary>
@@ -522,7 +785,7 @@ public sealed partial class ContentEngine
         if (at <= 0 || at >= template.Length) return false;
         if (template[at - 1] != '{' || template[at] != '}') return false;
 
-        Apply(this.State.Insert(template[..at] + this.State.SelectedText + template[at..]), notify: true);
+        Rewrite(this.State.Inserting(template[..at] + this.WrittenPicked() + template[at..]), notify: true);
 
         // The template's other arguments are still empty, and the builder has just drawn a hole in each. Selecting the first is
         // what makes the next keystroke fill it.
@@ -530,12 +793,17 @@ public sealed partial class ContentEngine
         return true;
     }
 
+    /// <summary>What is picked out, as written — stretches joined in order, a block of columns a line of it a line — asked of the parser.</summary>
+    internal string WrittenPicked() => this.State.Selected is ColumnRanges block
+        ? this.Parser.ColumnsWritten(block)
+        : string.Concat(this.State.Selection.Select(range => this.Parser.WrittenBetween(range.Start, range.Length)));
+
     /// <summary>Wraps the selection, or inserts the pair at the caret.</summary>
     internal void Wrap(string before, string after)
     {
         if (Unwritable) return;
 
-        Apply(this.State.Wrap(before, after), notify: true);
+        Rewrite(this.State.Wrapping(before, after), notify: true);
     }
 
     /// <summary>Backspace; un-renders a construct drawn from more source than it shows rather than deleting a character of it. False (nothing to delete) is the host's cue to remove the content itself.</summary>
@@ -543,53 +811,16 @@ public sealed partial class ContentEngine
     {
         if (Unwritable) return false;
 
-        if (this.State.Selected is ColumnRanges)
+        if (this.State.Selected is ColumnRanges block)
         {
-            Apply(this.State.Backspace(), notify: true);
+            Columned(ColumnSelection.Erased(this.State, block, forward: false), block, notify: true);
             return true;
         }
-        if (Edited(EditKind.Erasing, string.Empty, Landing) is { } erased) { Apply(erased, notify: true); return true; }
+        if (Edited(EditKind.Erasing, string.Empty, Landing) is { } erased) { Rewrite(erased, notify: true); return true; }
         if (this.State is { Caret: 0, SelectionLength: 0 }) return false;
 
-        Apply(Backspacing(this.State) ?? this.State.Backspace(), notify: true);
+        Rewrite(ByDefault(EditKind.Erasing, string.Empty, Landing), notify: true);
         return true;
-    }
-
-    /// <summary>
-    /// Backspace behind a construct drawn from more source than it shows (fraction, root, matrix) un-renders it to the characters
-    /// that spelled it, rather than removing a brace nobody can see and leaving LaTeX that no longer parses. Behind something
-    /// atomic (an α) there is nothing hidden, so it is simply taken.
-    /// </summary>
-    private EditState? Backspacing(EditState state)
-    {
-        if (state.HasSelection || state.Raw is not null) return null;
-
-        // A run of text is letters, so backspace takes the one behind the caret: all that is written for it, where a code of several
-        // characters sets it.
-        if (_laid.Root.WordsAt(state.Caret) is { Words: { } words, Part: { } part })
-        {
-            var caret = state.Caret - part.Start;
-            var behind = words.LettersBefore(caret);
-            if (behind > 0 && words.WrittenTo(behind) == caret)
-            {
-                var from = words.WrittenFrom(behind - 1);
-                return caret - from > 1 ? state.Remove(part.Start + from, caret - from) : null;
-            }
-        }
-
-        var at = _laid.Root.StopAt(state.Caret);
-        if (at < 0 || _laid.Places[at] is not { Trailing: true } place) return null;
-
-        // Taking the whole of a run behind the caret would delete a slice's value because the reader wanted its last digit gone.
-        if (place.Against.Words is { Maps: true }) return null;
-
-        // One character has nothing hidden behind it — the ordinary backspace is already right.
-        var sits = place.Against.Sits();
-        if (sits.Length <= 1) return null;
-
-        return place.Against.Holds()
-            ? state.Backspace((sits.Start, sits.Length))
-            : state.Remove(sits.Start, sits.Length);
     }
 
     /// <summary>Forward delete. False when the caret is already at the end.</summary>
@@ -597,18 +828,18 @@ public sealed partial class ContentEngine
     {
         if (Unwritable) return false;
 
-        if (this.State.Selected is ColumnRanges)
+        if (this.State.Selected is ColumnRanges block)
         {
-            Apply(this.State.Delete(), notify: true);
+            Columned(ColumnSelection.Erased(this.State, block, forward: true), block, notify: true);
             return true;
         }
 
         // Asked before the end of the source is: past the last thing written in a diagram is its end, and a delete handed back to
         // the document from there takes whatever the document has next.
-        if (Edited(EditKind.Deleting, string.Empty, Landing) is { } erased) { Apply(erased, notify: true); return true; }
-        if (this.State.Caret >= this.State.Document.Length && !this.State.HasSelection) return false;
+        if (Edited(EditKind.Deleting, string.Empty, Landing) is { } erased) { Rewrite(erased, notify: true); return true; }
+        if (this.State.Caret >= this.Parser.LengthWritten && !this.State.HasSelection) return false;
 
-        Apply(this.State.Delete(), notify: true);
+        Rewrite(ByDefault(EditKind.Deleting, string.Empty, Landing), notify: true);
         return true;
     }
 
@@ -618,18 +849,18 @@ public sealed partial class ContentEngine
         if (Unwritable) return;
 
         // A space goes on every line of a block of columns; a line break lets go of the block and breaks the line the caret is on.
-        if (this.State.Selected is ColumnRanges)
+        if (this.State.Selected is ColumnRanges block)
         {
             if (separator != "\n")
             {
-                Apply(this.State.Write(separator), notify: true);
+                Columned(ColumnSelection.Written(this.State, block, separator), block, notify: true);
                 return;
             }
 
             Apply(this.State.MoveCaretTo(this.State.Caret), notify: false);
         }
 
-        Apply(Edited(EditKind.Settling, separator, Landing) ?? this.State.Write(separator), notify: true);
+        Rewrite(Edited(EditKind.Settling, separator, Landing) ?? ByDefault(EditKind.Settling, separator, Landing), notify: true);
     }
 
     /// <summary>
@@ -640,7 +871,7 @@ public sealed partial class ContentEngine
     {
         if (Unwritable) return;
 
-        if (Edited(EditKind.Breaking, "\n", Landing) is { } broken) Apply(broken, notify: true);
+        if (Edited(EditKind.Breaking, "\n", Landing) is { } broken) Rewrite(broken, notify: true);
         else Insert("\\\n");
     }
 
@@ -652,22 +883,22 @@ public sealed partial class ContentEngine
     {
         if (Unwritable || Edited(EditKind.Pasting, words, Landing, pasted: shown) is not { } pasted) return false;
 
-        Apply(pasted, notify: true);
+        Rewrite(pasted, notify: true);
         return true;
     }
 
     /// <summary>Moves on to the next place to write in, or back to the one before, where the language says where that is.</summary>
     private bool Tabbed(bool forward)
     {
-        if (forward && this.State.Selected is ColumnRanges)
+        if (forward && this.State.Selected is ColumnRanges block)
         {
-            Apply(this.State.Write("\t"), notify: true);
+            Columned(ColumnSelection.Written(this.State, block, "\t"), block, notify: true);
             return true;
         }
 
         if (Edited(forward ? EditKind.Tabbing : EditKind.TabbingBack, string.Empty, Landing) is not { } tabbed) return false;
 
-        Apply(tabbed, notify: true);
+        Rewrite(tabbed, notify: true);
         return true;
     }
 
@@ -676,7 +907,7 @@ public sealed partial class ContentEngine
     {
         if (Edited(EditKind.Inserting, string.Empty, Landing) is not { } inserted) return false;
 
-        Apply(inserted, notify: true);
+        Rewrite(inserted, notify: true);
         return true;
     }
 
@@ -718,7 +949,7 @@ public sealed partial class ContentEngine
         var language = edit.Part is null ? null : ContentLanguages.WrittenIn(edit.Root);
         if (said.Writes.Any(write => write.Meant) && language is null) return false;
 
-        Apply(this.State.Made(language is null ? said : Spelling(said, this.State, language)), notify: true);
+        Rewrite(said, notify: true);
         return true;
     }
 
@@ -749,6 +980,12 @@ public sealed partial class ContentEngine
 
     /// <summary>Where what is picked out runs from.</summary>
     internal int Anchor { get; set; }
+
+    /// <summary>
+    /// How far down the content the caret was last seen — where a press put it, or where it was last brought into view — or null before either:
+    /// which of several places drawing the same source it stands at.
+    /// </summary>
+    private double? _caretSeen;
 
     /// <summary>Selects a source range, snapped out to whole constructs.</summary>
     internal void Select(int start, int length)
@@ -836,9 +1073,16 @@ public sealed partial class ContentEngine
         // were never written here, so the place they would be dropped at is no offset of the source. Refused here and
         // the drawing stands as it was, which is what every other write does when it cannot be spelled — rather than
         // being handed on to be cut out of a source that is shorter than the cut.
-        if (change.Writes.Any(write => write.Start < 0 || write.End > this.State.Document.Length)) return null;
+        if (change.Writes.Any(write => write.Start < 0 || write.End > this.Parser.LengthWritten)) return null;
 
-        return new Moved(this.State.Made(change), change, Wrote(change));
+        // The same move as the one shown is the same picture: asked of the change, never of what it comes to.
+        if (_previewOf is { } shown && shown.Change.Caret == change.Caret && shown.Change.WritesAlike(change)) return shown;
+
+        // Written by a parser of its own, forked from the source's: what the reader sees meanwhile is that one's, and letting go makes it the source's.
+        var fork = this.Parser.Forked();
+        if (fork.Rewrite(change, this.State.Caret) is not { } rewrite) return null;
+
+        return new Moved(StateAfter(change, rewrite), change, Wrote(change), fork);
     }
 
     /// <summary>
@@ -862,11 +1106,11 @@ public sealed partial class ContentEngine
                 return null;
             }
 
-            return answered is null || !answered.Writes.Any(write => write.Meant) ? answered : Spelling(answered, this.State, own);
+            return answered;
         }
 
         var ranges = this.State.Selection
-            .Where(range => range.Length > 0 && range.Start >= 0 && range.End <= this.State.Document.Length)
+            .Where(range => range.Length > 0 && range.Start >= 0 && range.End <= this.Parser.LengthWritten)
             .OrderBy(range => range.Start)
             .ToList();
 
@@ -889,11 +1133,9 @@ public sealed partial class ContentEngine
             said = Carrying(move);
         }
 
-        // Words as the reader means them are put into the language's own syntax before any of them is written, exactly as
-        // they are for an edit — and a language whose parser says nothing about writing has nothing written for it.
-        return said is null || !said.Writes.Any(write => write.Meant) ? said
-             : language is null ? null
-             : Spelling(said, this.State, language);
+        // Words as the reader means them are the language's to spell, which the source's parser asks it as it writes them: where nothing names
+        // the language they land in, nothing can spell them.
+        return said is not null && language is null && said.Writes.Any(write => write.Meant) ? null : said;
     }
 
     /// <summary>

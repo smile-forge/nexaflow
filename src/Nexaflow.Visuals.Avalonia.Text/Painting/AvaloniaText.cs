@@ -172,9 +172,11 @@ public sealed class AvaloniaText : IShapedText
             var x = at.X + line.Line.Start + line.Shift;
             var baseline = at.Y + line.Top + line.Baseline;
 
-            foreach (var run in line.Line.TextRuns)
+            // By place, not by enumerator: the runs are a list behind an interface, whose enumerator is made anew for every line painted.
+            var runs = line.Line.TextRuns;
+            for (var each = 0; each < runs.Count; each++)
             {
-                if (run is not ShapedTextRun shaped) continue;
+                if (runs[each] is not ShapedTextRun shaped) continue;
 
                 var glyphs = shaped.GlyphRun;
                 using (dc.PushTransform(Matrix.CreateTranslation(x, baseline - glyphs.BaselineOrigin.Y)))
@@ -525,9 +527,10 @@ public sealed class AvaloniaText : IShapedText
     private static (double Above, double Below)? Ink(TextLine line)
     {
         (double Above, double Below)? reach = null;
-        foreach (var run in line.TextRuns)
+        var runs = line.TextRuns;
+        for (var each = 0; each < runs.Count; each++)
         {
-            if (run is not ShapedTextRun shaped || GlyphOutlines.Ink(shaped.GlyphRun) is not { } ink) continue;
+            if (runs[each] is not ShapedTextRun shaped || GlyphOutlines.Ink(shaped.GlyphRun) is not { } ink) continue;
 
             var smoothed = GlyphOutlines.Smoothed(shaped.GlyphRun.FontRenderingEmSize);
             var (above, below) = (smoothed - ink.Top, ink.Bottom + smoothed);

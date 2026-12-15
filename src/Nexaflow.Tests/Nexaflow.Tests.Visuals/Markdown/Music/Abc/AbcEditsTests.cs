@@ -43,7 +43,7 @@ public class AbcEditsTests
     /// </summary>
     private static ContentChange? Answered(string abc, int caret, EditKind kind, string text = "")
     {
-        var state = new EditState(abc, caret);
+        var state = new EditState(caret);
         var tune = ContentPart.Of(AbcPipeline.Of().Run(AbcParser.Parse(abc)));
 
         var at = tune.SelfAndDescendants()
@@ -51,7 +51,7 @@ public class AbcEditsTests
             .OrderBy(part => part.Length)
             .FirstOrDefault() ?? tune;
 
-        return AbcEdits.Instance.Edit(new ContentEdit(kind, text, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, at, tune));
+        return AbcEdits.Instance.Edit(new ContentEdit(kind, text, new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), null), default, at, tune));
     }
 
     /// <summary>
@@ -62,9 +62,9 @@ public class AbcEditsTests
     {
         if (Answered(abc, caret, kind, text) is not { } change) return abc;
 
-        var spelled = change.Writes.Any(write => write.Meant) ? Transpiles.By<AbcParser>()(change) : change;
+        var spelled = change.Writes.Any(write => write.Meant) ? AbcParser.Spell(change) : change;
 
-        return spelled is null ? abc : new EditState(abc, caret).Made(spelled).Document.ToString();
+        return spelled is null ? abc : WrittenState.Of(abc, caret).OnceWritten(spelled).Document.ToString();
     }
 
     // ── A key changing the note the caret stands after ──────────────────────

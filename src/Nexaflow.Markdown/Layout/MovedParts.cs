@@ -115,9 +115,9 @@ internal sealed class MovedParts
         for (var step = _way.Count - 1; step >= 0; step--)
         {
             var order = _way[step];
-            if (order >= from.Children.Count) return null;
+            if (order >= from.ChildCount) return null;
 
-            from = from.Children[order];
+            from = from.ChildAt(order);
         }
 
         return from;

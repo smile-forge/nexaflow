@@ -16,7 +16,7 @@ internal sealed class MermaidFenceBuilder(ContentReading reading, EditState stat
 {
     protected override Laid? Build() =>
         Nested(Reading.Root, Room, StandsAs)?.Laid
-        ?? AsSource([.. Reading.Root.SelfAndDescendants().Where(part => part.Trouble is not null).Select(part => (part, part.Trouble!))]);
+        ?? AsSource([.. Reading.Root.PartsInTrouble().Select(part => (part, part.Trouble!))]);
 
     protected override LayoutCharacters Characters => DiagramSheet.Characters(Style);
 }

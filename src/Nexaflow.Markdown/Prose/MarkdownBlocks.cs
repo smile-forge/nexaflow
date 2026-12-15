@@ -34,48 +34,47 @@ internal sealed class MarkdownBlocks
     /// </summary>
     private Dictionary<(string Lead, string Written), List<(ContentNode Written, ContentNode Read)>> _before = [];
 
-    /// <summary>The document's blocks read, each one that is written exactly as it was last time handed back as it was read then.</summary>
-    /// <param name="document">The document as the split hands it over: every block named, every body still its own source.</param>
-    /// <param name="source">What the document was read from, which says what stands in front of each block on its line.</param>
+    /// <summary>
+    /// A document's own blocks read, standing one after another from <paramref name="start"/> on: each one written exactly as a block was last
+    /// time handed back as it was read then. Every one is an origin its pieces count from, saying no place of its own, as the split hands it over
+    /// (<see cref="MarkdownParser.Split"/>), so what a block was read as stands for it wherever it now stands.
+    /// </summary>
+    /// <param name="blocks">The blocks as the split hands them over: every block named, every body still its own source, and what stands between them.</param>
+    /// <param name="source">What the blocks were read from, which says what stands in front of each block on its line.</param>
     /// <param name="indent">What stands in front of <paramref name="source"/>'s first character on its line — nothing, unless it is a stretch of a document starting part-way along one.</param>
-    public ContentNode Read(ContentNode document, string source, string indent = "")
+    /// <param name="start">Where in <paramref name="source"/> the first of <paramref name="blocks"/> starts.</param>
+    public ContentNode[] Read(IReadOnlyList<ContentNode> blocks, string source, string indent, int start)
     {
         var now = new Dictionary<(string Lead, string Written), List<(ContentNode Written, ContentNode Read)>>(_before.Count);
-        var seen = new ContentNode[document.Children.Count];
-        var moved = false;
+        var seen = new ContentNode[blocks.Count];
+        var at = start;
 
-        for (var at = 0; at < seen.Length; at++)
+        for (var index = 0; index < seen.Length; index++)
         {
-            var block = document.Children[at];
+            var block = blocks[index];
+            var stands = at;
+            at += block.Width;
 
             if (block.Part(Roles.Body) is not { IsLeaf: true, Kind: Kinds.Verbatim or Kinds.Nested } body)
             {
-                seen[at] = ReadIn(block, source, indent);
-            }
-            else
-            {
-                var written = (Lead(source, body.Offset, indent), body.Text);
-                seen[at] = Remembered(written, block) ?? ReadIn(block, source, indent);
-
-                if (!now.TryGetValue(written, out var alike)) now[written] = alike = [];
-                alike.Add((block, seen[at]));
+                seen[index] = ReadIn(block, source, indent, stands);
+                continue;
             }
 
-            moved |= !ReferenceEquals(seen[at], block);
+            var written = (Lead(source, stands + body.Offset, indent), body.Text);
+            seen[index] = Remembered(written, block) ?? ReadIn(block, source, indent, stands);
+
+            if (!now.TryGetValue(written, out var alike)) now[written] = alike = [];
+            alike.Add((block, seen[index]));
         }
 
         _before = now;
-        return moved ? document.With(seen) : document;
+        return seen;
     }
 
     /// <summary>
-    /// What a block written as this one is was read as last time, moved along to where this one now stands — each handed
-    /// out once.
-    ///
-    /// <para>
-    /// How far it has moved is the two written blocks' own offsets, not the reading's: a reading is a tree of pieces that
-    /// each say where they were read from, and the piece at the top of one need not say anything at all.
-    /// </para>
+    /// What a block written as this one is was read as last time — each handed out once. A block counts from where it starts and says no place
+    /// of its own, so what it was read as stands for this one wherever it stands, as the very block it was.
     /// </summary>
     private ContentNode? Remembered((string Lead, string Written) written, ContentNode block)
     {
@@ -85,10 +84,10 @@ internal sealed class MarkdownBlocks
         {
             if (!Alike(alike[at].Written, block)) continue;
 
-            var (was, read) = alike[at];
+            var read = alike[at].Read;
             alike.RemoveAt(at);
 
-            return was.Offset is { } stood && block.Offset is { } now ? read.FurtherOn(now - stood) : read;
+            return read;
         }
 
         return null;
@@ -100,9 +99,9 @@ internal sealed class MarkdownBlocks
     ///
     /// <para>
     /// Where a block stands is deliberately none of it. What a reading came to depends on the characters, so the same
-    /// words further down the page were read the same way, and the reading kept from last time is moved along to where
-    /// this block stands on the way out (<see cref="ContentNode.FurtherOn"/>) rather than read again. Counting the
-    /// offsets here would make every block below a keystroke a block nothing remembers.
+    /// words further down the page were read the same way; a block counts from where it starts and says no place of its own,
+    /// so the reading kept from last time stands for this block wherever it now stands. Counting the offsets here would make
+    /// every block below a keystroke a block nothing remembers.
     /// </para>
     /// </summary>
     private static bool Alike(ContentNode was, ContentNode now)
@@ -163,7 +162,8 @@ internal sealed class MarkdownBlocks
     }
 
     /// <summary>This piece with its body read, everything under it the same, and then finished.</summary>
-    private static ContentNode ReadIn(ContentNode node, string source, string indent)
+    /// <param name="stands">Where the origin holding it starts in <paramref name="source"/>, which every offset under it counts from.</param>
+    private static ContentNode ReadIn(ContentNode node, string source, string indent, int stands)
     {
         if (node.IsLeaf) return node;
 
@@ -171,7 +171,7 @@ internal sealed class MarkdownBlocks
         // named this block cut them out of the document and said so. A body that says nothing is read from nought,
         // which is the only answer left and the one the oracle over every corpus is there to catch.
         if (Reader(node) is { } reader && node.Part(Roles.Body) is { IsLeaf: true, Kind: Kinds.Verbatim } body
-            && reader(body.Text, body.Offset ?? 0, Lead(source, body.Offset, indent)) is { } read && !Circles(node, body, read))
+            && reader(body.Text, body.Offset ?? 0, Lead(source, stands + body.Offset, indent)) is { } read && !Circles(node, body, read))
             node = node.With([.. node.Children.Select(child => ReferenceEquals(child, body) ? read : child)]);
 
         ContentNode[]? seen = null;
@@ -179,7 +179,7 @@ internal sealed class MarkdownBlocks
         for (var at = 0; at < node.Children.Count; at++)
         {
             var child = node.Children[at];
-            var now = ReadIn(child, source, indent);
+            var now = ReadIn(child, source, indent, stands);
 
             if (seen is null && !ReferenceEquals(now, child))
             {

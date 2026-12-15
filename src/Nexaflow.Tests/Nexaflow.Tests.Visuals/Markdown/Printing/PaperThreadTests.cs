@@ -117,7 +117,7 @@ public class PaperThreadTests
 
         // Laid as the reader's surface lays it: the page pressed is the part its piece was laid from.
         var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(PdfResources: resources))
-                       .Lay(PdfParser.Language, EditState.For(PdfPaperTests.Pictured), AvaloniaStyles.Light, 900, readOnly: true);
+                       .Lay(PdfParser.Language, ContentDocument.Of(PdfPaperTests.Pictured), AvaloniaStyles.Light, 900, readOnly: true);
         var page = laid.Root.Placed().Single(placed => placed.Piece.Kind == PdfPieceKinds.Page).Piece.Part as ContentPart;
 
         Assert.IsNotNull(page);

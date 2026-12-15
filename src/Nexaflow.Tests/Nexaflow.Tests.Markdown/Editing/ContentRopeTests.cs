@@ -110,9 +110,11 @@ public class ContentRopeTests
     [TestMethod]
     public void TheSameCharactersHeldEitherWayAreEqual_AndHashAlike()
     {
-        var text = Written(new Random(3), 200 * 1024);
-        var roped = ContentDocument.Of(text).Apply(ContentChange.Write(100 * 1024, 100 * 1024, string.Empty));
-        var flat = ContentDocument.Of(text[..(100 * 1024)]);
+        // Between where a rope goes back to one string and where a string becomes a rope: held either way, by how it came to be that long.
+        var length = (ContentDocument.FlatBelow + ContentDocument.RopeFrom) / 2;
+        var text = Written(new Random(3), 2 * ContentDocument.RopeFrom);
+        var roped = ContentDocument.Of(text).Apply(ContentChange.Write(length, text.Length - length, string.Empty));
+        var flat = ContentDocument.Of(text[..length]);
 
         Assert.IsTrue(roped.Roped, "still a rope above where it goes back to one string");
         Assert.IsFalse(flat.Roped);

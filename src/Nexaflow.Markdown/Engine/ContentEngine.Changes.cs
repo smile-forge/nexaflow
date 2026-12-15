@@ -40,6 +40,8 @@ public sealed partial class ContentEngine
     /// <summary>More of a long document is ready to lay — the reader came near what was not laid, or more of it was read: laid now, keeping what is.</summary>
     private void Grown()
     {
+        // The grow asked for is being done: a reader moving on asks for the next, laid whole or a unit at a time.
+        Interlocked.Exchange(ref _growing, 0);
         Relay();
         Tell(ContentChanged.Laid | ContentChanged.Drawn);
     }

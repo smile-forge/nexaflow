@@ -597,36 +597,52 @@ public static class LayoutQuery
     /// </summary>
     internal static List<CaretPlace> Declared(IEnumerable<LayoutPiece> pieces)
     {
-        var declared = new List<(int Offset, int Edge, int Depth, int Order, LayoutPiece Piece)>();
+        // Gathered in the thread's own list, taken while it is in use, so a walk asking for places inside another's gathers in a list of its own.
+        var declared = t_declared ?? [];
+        t_declared = null;
 
-        foreach (var piece in pieces)
+        try
         {
-            if (!piece.Stands()) continue;
+            foreach (var piece in pieces)
+            {
+                if (!piece.Stands()) continue;
 
-            var at = piece.Sits();
-            if (piece.Stops.HasFlag(LayoutStops.After)) declared.Add((at.End, 0, piece.Depth, declared.Count, piece));
-            if (piece.Stops.HasFlag(LayoutStops.Before)) declared.Add((at.Start, 1, piece.Depth, declared.Count, piece));
+                var at = piece.Sits();
+                if (piece.Stops.HasFlag(LayoutStops.After)) declared.Add((at.End, 0, piece.Depth, declared.Count, piece));
+                if (piece.Stops.HasFlag(LayoutStops.Before)) declared.Add((at.Start, 1, piece.Depth, declared.Count, piece));
+            }
+
+            // Ties go in the order the pieces were walked: a sort that left them as it found them would give the same places for the same
+            // pieces however much else stood in the list, and the places after them are kept or dropped by which comes first.
+            declared.Sort(static (a, b) =>
+                a.Offset != b.Offset ? a.Offset.CompareTo(b.Offset)
+                : a.Edge != b.Edge ? a.Edge.CompareTo(b.Edge)
+                : a.Depth != b.Depth ? b.Depth.CompareTo(a.Depth)
+                : a.Order.CompareTo(b.Order));
+
+            var places = new List<CaretPlace>(declared.Count);
+            foreach (var (offset, edge, _, _, piece) in declared)
+            {
+                var place = new CaretPlace(piece, Trailing: edge == 0);
+                if (places.Count > 0 && places[^1].Offset == offset && Drawn(places[^1], place)) continue;
+
+                places.Add(place);
+            }
+
+            return places;
         }
-
-        // Ties go in the order the pieces were walked: a sort that left them as it found them would give the same places for the same
-        // pieces however much else stood in the list, and the places after them are kept or dropped by which comes first.
-        declared.Sort((a, b) =>
-            a.Offset != b.Offset ? a.Offset.CompareTo(b.Offset)
-            : a.Edge != b.Edge ? a.Edge.CompareTo(b.Edge)
-            : a.Depth != b.Depth ? b.Depth.CompareTo(a.Depth)
-            : a.Order.CompareTo(b.Order));
-
-        var places = new List<CaretPlace>();
-        foreach (var (offset, edge, _, _, piece) in declared)
+        finally
         {
-            var place = new CaretPlace(piece, Trailing: edge == 0);
-            if (places.Count > 0 && places[^1].Offset == offset && Drawn(places[^1], place)) continue;
-
-            places.Add(place);
+            declared.Clear();
+            if (declared.Capacity <= MostDeclaredKept) t_declared = declared;
         }
-
-        return places;
     }
+
+    /// <summary>The thread's list places are gathered in before they are sorted, kept for the next walk while it is not too large.</summary>
+    [ThreadStatic] private static List<(int Offset, int Edge, int Depth, int Order, LayoutPiece Piece)>? t_declared;
+
+    /// <summary>The most places the thread's list may have grown to hold and still be kept.</summary>
+    private const int MostDeclaredKept = 4096;
 
     /// <summary><paramref name="root"/> and everything it holds as it is drawn (<see cref="LayoutPiece.DrawnChildren"/>), parents first.</summary>
     private static IEnumerable<LayoutPiece> SelfAndDrawn(LayoutPiece root)
@@ -675,68 +691,41 @@ public static class LayoutQuery
     public static LayoutRect CaretRect(this CaretPlace place) => Bar(place.Against, place.Trailing);
 
     /// <summary>
-    /// Which stop is at an offset: the innermost, or the outermost for a caret arriving from outside the
-    /// content with everything here behind it. -1 when nothing declares a stop there — which is the ordinary
-    /// case straight after an edit, where the caret lands wherever the text was cut.
+    /// The places a caret may rest at an offset, in the order the right arrow visits them — the innermost first — or none where nothing declares
+    /// one there, the ordinary case straight after an edit, where the caret lands wherever the text was cut. Found by going down into only the trees
+    /// standing over the offset (<see cref="PlaceSpans"/>), so a long document answers as a short one does and puts none of its other places together.
     /// </summary>
-    public static int StopAt(this LayoutPiece root, int offset, bool outermost = false)
-    {
-        var places = Index(root);
-        var first = FirstAt(places, offset);
-        if (first >= places.Count || places[first].Offset != offset) return -1;
-        if (!outermost) return first;
-
-        var last = first;
-        while (last + 1 < places.Count && places[last + 1].Offset == offset) last++;
-
-        return last;
-    }
+    public static IReadOnlyList<CaretPlace> PlacesStandingAt(this LayoutPiece root, int offset) => root.Tree?.Spans.PlacesStandingAt(offset) ?? [];
 
     /// <summary>
-    /// Which stop a press means: the one at the offset it landed on, nearest by column. -1 when there is
-    /// nowhere to stand at all.
+    /// The place a caret at an offset stands at: the innermost, or the outermost for a caret arriving from outside the content with everything here
+    /// behind it. Null when nothing declares a place there.
+    /// </summary>
+    public static CaretPlace? CaretPlaceAt(this LayoutPiece root, int offset, bool outermost = false) =>
+        root.PlacesStandingAt(offset) is { Count: > 0 } here ? here[outermost ? ^1 : 0] : null;
+
+    /// <summary>
+    /// The place a press means: the one at the offset it landed on, nearest by column. Null when there is nowhere to stand at all.
     /// <para>
-    /// One offset can be several stops on the page — after a note and before the next are the same character
-    /// boundary drawn a hand's width apart — so the press also has to say which of them it meant.
+    /// One offset can be several places on the page — after a note and before the next are the same character boundary drawn a hand's width
+    /// apart — so the press also has to say which of them it meant.
     /// </para>
     /// </summary>
-    public static int StopNear(this LayoutPiece root, LayoutPoint point)
+    public static CaretPlace? CaretPlaceNear(this LayoutPiece root, LayoutPoint point)
     {
-        var places = Index(root);
-        var offset = root.OffsetAt(point);
-        var best = -1;
+        var here = root.PlacesStandingAt(root.OffsetAt(point));
+        if (here.Count == 0) return null;
 
-        for (var at = FirstAt(places, offset); at < places.Count && places[at].Offset == offset; at++)
-        {
-            if (best < 0) { best = at; continue; }
-
-            if (Math.Abs(places[at].CaretRect().X - point.X) < Math.Abs(places[best].CaretRect().X - point.X) - Hair)
-                best = at;
-        }
+        var best = here[0];
+        for (var at = 1; at < here.Count; at++)
+            if (Math.Abs(here[at].CaretRect().X - point.X) < Math.Abs(best.CaretRect().X - point.X) - Hair)
+                best = here[at];
 
         return best;
     }
 
     /// <summary>Everywhere a caret may rest, from the tree that worked it out — see <see cref="LayoutTree.Places"/>.</summary>
     private static IReadOnlyList<CaretPlace> Index(LayoutPiece root) => root.Tree?.Places ?? [];
-
-    /// <summary>
-    /// The first of <paramref name="places"/> at or past <paramref name="offset"/> — their count where none is. Found by halving,
-    /// since the places are in the order of their offsets (<see cref="PlacesIn"/>), and a long document has tens of thousands.
-    /// </summary>
-    private static int FirstAt(IReadOnlyList<CaretPlace> places, int offset)
-    {
-        var (low, high) = (0, places.Count);
-
-        while (low < high)
-        {
-            var middle = low + ((high - low) / 2);
-            if (places[middle].Offset < offset) low = middle + 1;
-            else high = middle;
-        }
-
-        return low;
-    }
 
     /// <summary>
     /// Where to draw the caret at an offset, whether or not anything stands there. Beside the nearest
@@ -749,7 +738,7 @@ public static class LayoutQuery
         if (root.WordsAt(offset) is { Words: { } words, Part: { } written } run)
             return Page(run, words.Caret(words.LettersBefore(offset - written.Start)));
 
-        if (root.StopAt(offset) is >= 0 and var stop) return Index(root)[stop].CaretRect();
+        if (root.CaretPlaceAt(offset) is { } stop) return stop.CaretRect();
 
         // Only what a caret may rest against. A wedge of a pie is drawn from a whole line of source and takes no
         // caret, so a bar drawn against one would be as tall as the chart.
@@ -768,6 +757,32 @@ public static class LayoutQuery
 
         // Nothing in it can be written in, so there is no caret to draw rather than one as tall as whatever is there.
         return LayoutRect.Empty;
+    }
+
+    /// <summary>
+    /// The caret at <paramref name="offset"/> where the words it stands in may be drawn more than once — a header or a footer, drawn on every page —
+    /// drawn in the copy standing nearest <paramref name="near"/> down the content: where the reader last saw it, so it stays on the page they are
+    /// writing on. Only copies of the words <see cref="WordsAt"/> finds there compete — where two runs of words meet, at a line's end, the one it
+    /// finds is meant — and anywhere no words draw the offset, the caret is drawn as <see cref="CaretRect(LayoutPiece, int)"/> draws it.
+    /// </summary>
+    public static LayoutRect CaretRect(this LayoutPiece root, int offset, double near)
+    {
+        if (root.WordsAt(offset) is not { Words: { } found, Part: { } meant } chosen) return root.CaretRect(offset);
+
+        var best = Page(chosen, found.Caret(found.LettersBefore(offset - meant.Start)));
+        var distance = Math.Abs(best.Y - near);
+
+        foreach (var piece in SittingIn(root, offset, offset))
+        {
+            if (piece == chosen || piece is not { Words: { Maps: true } words } || piece.Part is not { } part
+                || part.Start != meant.Start || part.Length != meant.Length)
+                continue;
+
+            var at = Page(piece, words.Caret(words.LettersBefore(offset - part.Start)));
+            if (!at.IsEmpty && Math.Abs(at.Y - near) < distance) (best, distance) = (at, Math.Abs(at.Y - near));
+        }
+
+        return best;
     }
 
     private static LayoutRect Bar(LayoutPiece against, bool trailing)
@@ -799,24 +814,11 @@ public static class LayoutQuery
     /// </summary>
     public static int StopBelow(this LayoutPiece root, double above)
     {
+        // A tree's top is asked of where its places stand (PlaceSpans): only the trees reaching down that far are gone into.
+        if (root.Tree is { } tree && root.At == 0) return tree.Spans.FirstBelow(above - Hair, root.Within) is { } place ? place.Offset : -1;
+
         var places = Index(root);
-        var from = 0;
-
-        // A tree made of the trees it mounts stacks them down the page in the order their places come, so no place of a tree ending above
-        // is the first below: only the places from the first reaching down that far are looked at.
-        if (places is MountedList<CaretPlace> mounted && root.Tree is { } tree && root.At == 0)
-        {
-            from = places.Count;
-
-            for (var part = 0; part < mounted.Parts; part++)
-                if (new LayoutPiece(tree, part + 1).Bounds.Bottom >= above - Hair)
-                {
-                    from = mounted.StartOf(part);
-                    break;
-                }
-        }
-
-        for (var index = from; index < places.Count; index++)
+        for (var index = 0; index < places.Count; index++)
         {
             var where = places[index].Against.Bounds;
 
@@ -837,24 +839,11 @@ public static class LayoutQuery
     /// </summary>
     public static int StopAbove(this LayoutPiece root, double below)
     {
+        // A tree's top is asked of where its places stand (PlaceSpans): only the trees starting up that far are gone into.
+        if (root.Tree is { } tree && root.At == 0) return tree.Spans.LastAbove(below + Hair, root.Within) is { } place ? place.Offset : -1;
+
         var places = Index(root);
-        var to = places.Count;
-
-        // A tree made of the trees it mounts stacks them down the page in the order their places come, so no place of a tree starting below is
-        // the last above: only the places up to the last tree starting that far up are looked at.
-        if (places is MountedList<CaretPlace> mounted && root.Tree is { } tree && root.At == 0)
-        {
-            to = 0;
-
-            for (var part = mounted.Parts - 1; part >= 0; part--)
-                if (new LayoutPiece(tree, part + 1).Bounds is { IsEmpty: false } bounds && bounds.Top <= below + Hair)
-                {
-                    to = part + 1 < mounted.Parts ? mounted.StartOf(part + 1) : places.Count;
-                    break;
-                }
-        }
-
-        for (var index = to - 1; index >= 0; index--)
+        for (var index = places.Count - 1; index >= 0; index--)
         {
             var where = places[index].Against.Bounds;
 
@@ -867,23 +856,16 @@ public static class LayoutQuery
 
 
     /// <summary>
-    /// The first stop past an offset, or -1 at the edge — the host's cue to move the caret out of this content
-    /// and into whatever surrounds it. For a caret standing where no stop is (left behind by a stretch shown as
-    /// its own characters): it arrows through a character at a time and then has to rejoin the declared places.
-    /// A caret already at one steps by index instead, and needs none of this.
+    /// The first place past an offset — the first at the nearest offset after it, or the last at the nearest before it — or null at the edge, the
+    /// host's cue to move the caret out of this content and into whatever surrounds it. For a caret standing where no place is (left behind by a
+    /// stretch shown as its own characters): it arrows through a character at a time and then has to rejoin the declared places. A caret already
+    /// at one steps beside it instead (<see cref="CaretPlaceBeside"/>).
     /// </summary>
-    public static int StopPast(this LayoutPiece root, int offset, bool forward)
-    {
-        var places = Index(root);
+    public static CaretPlace? CaretPlacePast(this LayoutPiece root, int offset, bool forward) =>
+        root.Tree?.Spans.StopPast(offset, forward) is { } stop && root.PlacesStandingAt(stop) is { Count: > 0 } there ? there[forward ? 0 : ^1] : null;
 
-        if (forward)
-        {
-            var past = FirstAt(places, offset + 1);
-            return past < places.Count ? past : -1;
-        }
-
-        return FirstAt(places, offset) - 1;
-    }
+    /// <summary>The place one step on from <paramref name="place"/> the way the arrow points, or null where it is the last that way.</summary>
+    public static CaretPlace? CaretPlaceBeside(this LayoutPiece root, CaretPlace place, bool forward) => root.Tree?.Spans.Beside(place, forward);
 
     /// <summary>
     /// The caret stop on the row above or below — how it crosses a fraction bar or leaves a script. Structural,
@@ -894,9 +876,8 @@ public static class LayoutQuery
     public static int? StepVertical(this LayoutPiece root, int offset, bool up)
     {
         // Whatever the caret is actually standing against here, innermost — which is the first place at the offset, the
-        // order the index is already in. Between two letters of a run there is no place, and the run is what it stands in.
-        var stop = root.StopAt(offset);
-        var from = stop < 0 ? root.WordsAt(offset) : Index(root)[stop].Against;
+        // order the places are in. Between two letters of a run there is no place, and the run is what it stands in.
+        var from = root.CaretPlaceAt(offset) is { } stop ? stop.Against : root.WordsAt(offset);
         if (!from.Exists) return null;
         var fromX = root.CaretRect(offset).X;
 

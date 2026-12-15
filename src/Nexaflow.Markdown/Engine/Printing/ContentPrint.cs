@@ -56,7 +56,7 @@ public sealed class ContentPrint(string title, ContentDocument document, LayoutS
         if (ContentEngine.Language(language).Paging is not null) return new PagedSheets(engine, language, document, style, area, medium);
 
         var room = Room(area);
-        var laid = engine.Lay(language, EditState.For(document), style, room.Width, readOnly: true);
+        var laid = engine.Lay(language, document, style, room.Width, readOnly: true);
 
         return new ContentSheets(laid, PaperPages.Cut(laid, room), area, style, medium);
     }

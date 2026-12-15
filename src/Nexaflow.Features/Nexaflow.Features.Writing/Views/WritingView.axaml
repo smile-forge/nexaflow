@@ -509,7 +509,8 @@
                                          VerticalScrollBarVisibility="Auto"
                                          dropping:ClipboardRouter.PastesItself="True"
                                          Pictures="{Binding Pictures}"
-                                         Document="{Binding Document}"/>
+                                         Document="{Binding Document}"
+                                         Editor="{Binding Editor}"/>
             </Grid>
 
             <!-- Where the current search's matches stand, as ticks beside the scrollbar. -->

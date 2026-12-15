@@ -116,6 +116,9 @@ public sealed class LinkTargets
         return true;
     }
 
+    /// <summary>Whether two answers say the same — what each target means and is called, not where it stands, as <see cref="Answered"/> holds them.</summary>
+    public static bool Means(LinkTarget? one, LinkTarget? other) => Equals(Meant(one), Meant(other));
+
     /// <summary>What an answer says, compared by value: what each target means and is called, not where it stands.</summary>
     private static object Meant(LinkTarget? target) => target is null ? string.Empty : (target.Kind, target.Name, target.Meaning, target.Title ?? string.Empty);
 

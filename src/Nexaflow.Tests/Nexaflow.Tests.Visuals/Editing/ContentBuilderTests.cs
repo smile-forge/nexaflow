@@ -37,7 +37,7 @@ public class ContentBuilderTests
 {
     /// <summary>A builder that draws nothing, however it is asked.</summary>
     private sealed class Unwilling(string source, Func<Laid?> read)
-        : ContentBuilder(ContentReading.Of(ContentNode.Leaf(Kinds.Verbatim, source)), EditState.For(source),
+        : ContentBuilder(ContentReading.Of(ContentNode.Leaf(Kinds.Verbatim, source)), new EditState(source.Length),
                                  AvaloniaStyles.Dark, isReadOnly: true, AvaloniaMedium.OnThisThread, Nexaflow.Tests.Visuals.Markdown.Laying.Hosting)
     {
         protected override Laid? Build() => read();

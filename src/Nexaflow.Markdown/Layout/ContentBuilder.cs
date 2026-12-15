@@ -37,6 +37,12 @@ public sealed record LayoutHost(LayoutStanding Standing, LayoutNesting Nesting)
     public Func<ContentPart, LayoutFold> Folds { get; init; } = static _ => default;
 
     /// <summary>
+    /// Whether any fold starts in, or reaches into, the stretch from the first offset up to the second — asked of a run of lines kept as it was laid, so a
+    /// run no fold reaches is put down again without asking of each line (<see cref="Folds"/>).
+    /// </summary>
+    public Func<int, int, bool> FoldsReach { get; init; } = static (_, _) => false;
+
+    /// <summary>
     /// What of the content's height the reader reaches, and the places in it that must stand laid besides, for a builder that can lay part
     /// of what it reads and leave room for the rest — null where all of it is to be laid. A builder that heeds it says what it laid
     /// (<see cref="Laid.Reached"/>).
@@ -135,6 +141,9 @@ public abstract class ContentBuilder
 
     /// <summary>What the reader's folding says of the block <paramref name="part"/> (<see cref="LayoutHost.Folds"/>).</summary>
     protected LayoutFold FoldOf(ContentPart part) => _host.Folds(part);
+
+    /// <summary>Whether any fold starts in, or reaches into, the stretch from <paramref name="from"/> up to <paramref name="to"/>.</summary>
+    protected bool FoldsReach(int from, int to) => _host.FoldsReach(from, to);
 
     /// <summary>The content this is laying out, read and worked over before it ever got here.</summary>
     protected ContentReading Reading { get; }

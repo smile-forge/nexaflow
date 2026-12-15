@@ -22,6 +22,15 @@ internal sealed partial class RtfReading
     /// <summary>Where this reading starts: nought, or where a reading before it stopped (<see cref="Resumed"/>).</summary>
     private readonly int _from;
 
+    /// <summary>Where its tokens are read from: where it starts, or, read again, where the first block it reads again starts.</summary>
+    private readonly int _at;
+
+    /// <summary>
+    /// Where the block being read starts, which every piece read in it counts its offset from: each of the document's blocks is an origin saying
+    /// no offset (<see cref="ContentNode.IsOrigin"/>), so a reading moved along by a change before it hands it back as the very block it was.
+    /// </summary>
+    private int _frame;
+
     // ── What the document declares ──────────────────────────────────────────
 
     private readonly RtfFontTable _fonts;
@@ -44,10 +53,15 @@ internal sealed partial class RtfReading
     /// <param name="source">The whole document.</param>
     /// <param name="from">Where to start reading it: nought, or where a reading before this one stopped.</param>
     /// <param name="resume">What that reading stopped in, or null to read from the start of the document.</param>
-    public RtfReading(string source, int from = 0, RtfResume? resume = null)
+    /// <param name="keeping">
+    /// Whether to keep what it reads by the tree it makes, so a change written in it later is read again from the nearest block before the
+    /// change rather than from where it starts (<see cref="Again"/>).
+    /// </param>
+    public RtfReading(string source, int from = 0, RtfResume? resume = null, bool keeping = false)
     {
         _source = source;
-        _from = from;
+        _from = _at = _frame = from;
+        _keeping = keeping;
 
         if (resume is null)
         {
@@ -74,18 +88,27 @@ internal sealed partial class RtfReading
     /// Reads the document from where this reading starts — to its end, or, once <paramref name="softMaxLength"/> characters are
     /// behind it, to the end of the next paragraph that leaves nothing open but the groups round the text (<see cref="Settled"/>),
     /// saying where that was and what it stopped in. Where what it was handed is not the end of the document
-    /// (<paramref name="ends"/>) and it runs out before it can stop, it says it needs more rather than closing what is open.
+    /// (<paramref name="ends"/>) and it runs out before it can stop, it says it needs more rather than closing what is open. Read again
+    /// after a change, it stops where it can be joined on to what the document was read as before (<see cref="Joined"/>).
     /// </summary>
     public ContentParse Read(int softMaxLength = int.MaxValue, bool ends = true)
     {
-        foreach (var token in RtfTokenizer.From(_source, _from))
+        foreach (var token in RtfTokenizer.From(_source, _at))
         {
             var ended = _lines;
 
             Take(token);
 
-            if (_lines != ended && token.End - _from >= softMaxLength && token.End < _source.Length && Settled())
-                return new ContentParse(Blocked()) { Stopped = token.End, Resume = Resumed() };
+            if (_lines == ended) continue;
+
+            var settled = Settled();
+            if (_keeping) Began(settled);
+            if (!settled) continue;
+
+            if (token.End - _from >= softMaxLength && token.End < _source.Length)
+                return Handed(new ContentParse(Blocked()) { Stopped = token.End, Resume = _keeping ? _begun[^1] : Resumed() });
+
+            if (_again is not null && Joined(token.End, ends) is { } joined) return joined;
         }
 
         // Out of characters with nowhere yet to stop, short of the end of what is written: what comes next is still to be seen.
@@ -93,7 +116,7 @@ internal sealed partial class RtfReading
 
         Finish();
 
-        return ContentParse.Of(Blocked());
+        return Handed(ContentParse.Of(Blocked()));
     }
 
     /// <summary>What has been read, as a block of the document starting where this reading did.</summary>
@@ -111,24 +134,32 @@ internal sealed partial class RtfReading
         && group.Link == 0 && group.Skipping == 0;
 
     /// <summary>
-    /// What a reading carrying on from here starts from: what the document has declared and every group still open, copied. No
-    /// group began in the paragraph a reading from here reads first, so where each began is left saying so.
+    /// What a reading carrying on from here starts from: what the document has declared and every group still open. No group began in the
+    /// paragraph a reading from here reads first, so where each began is left saying so. The tables the document declares are the same copies in
+    /// every one said since they last changed, written in by nothing — a reading carrying on copies them — so one kept for every paragraph costs
+    /// little more than its groups.
     /// </summary>
     private RtfResume Resumed() => new()
     {
-        Fonts = _fonts.Copy(),
-        Colours = [.. _colours],
+        Fonts = _fonts.Said(),
+        Colours = _coloursSaid ??= [.. _colours],
         CodePage = _codePage,
         DefaultFont = _defaultFont,
         DefaultStop = _defaultStop,
         Fields = _fields,
         Mixing = (_red, _green, _blue, _coloured),
         Groups = [.. _outer.Reverse().Append(_group).Select(Before)],
-        Defined = _defined.ToDictionary(row => row.Key, row => row.Value.Select(cell => cell with { }).ToArray()),
+        Defined = _definedSaid ??= _defined.ToDictionary(row => row.Key, row => row.Value.Select(cell => cell with { }).ToArray()),
         Defining = _defining with { },
         Property = _property.ToString(),
         ShapePictured = _shapePictured,
     };
+
+    /// <summary>The colour table as <see cref="Resumed"/> last said it, until an entry is added — null until it is said again.</summary>
+    private uint?[]? _coloursSaid;
+
+    /// <summary>The rows' cell definitions as <see cref="Resumed"/> last said them, until one is defined — null until they are said again.</summary>
+    private IReadOnlyDictionary<int, RtfCellDefinition[]>? _definedSaid;
 
     private static RtfGroup Before(RtfGroup group)
     {
@@ -177,7 +208,7 @@ internal sealed partial class RtfReading
         // A brace closing nothing is only itself, and says so.
         if (_outer.Count == 0)
         {
-            Machinery(ContentNode.Leaf(Kinds.Token, Text(token), Roles.Close, "This closes a group that was never opened.", token.Start));
+            Machinery(ContentNode.Leaf(Kinds.Token, Text(token), Roles.Close, "This closes a group that was never opened.", token.Start - _frame));
 
             return;
         }
@@ -347,7 +378,7 @@ internal sealed partial class RtfReading
             if (coded)
                 Coded(at, stop - at);
             else
-                Drawn(ContentNode.Leaf(MarkdownKinds.Word, _source[at..stop], Roles.Element, offset: at));
+                Drawn(ContentNode.Leaf(MarkdownKinds.Word, _source[at..stop], Roles.Element, offset: at - _frame));
 
             at = stop;
         }
@@ -424,11 +455,11 @@ internal sealed partial class RtfReading
     private string Text(RtfToken token) => _source.Substring(token.Start, token.Length);
 
     private ContentNode Leaf(RtfToken token, string kind, string role) =>
-        ContentNode.Leaf(kind, Text(token), role, offset: token.Start);
+        ContentNode.Leaf(kind, Text(token), role, offset: token.Start - _frame);
 
     /// <summary>A token that is written and stands for nothing drawn, not even a space.</summary>
     private void Silent(RtfToken token, string kind) => Silent(token.Start, token.Length, kind);
 
     private void Silent(int start, int length, string kind) =>
-        Quiet(ContentNode.Leaf(kind, _source.Substring(start, length), Roles.Silent, offset: start));
+        Quiet(ContentNode.Leaf(kind, _source.Substring(start, length), Roles.Silent, offset: start - _frame));
 }

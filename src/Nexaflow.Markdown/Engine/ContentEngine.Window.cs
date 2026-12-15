@@ -67,6 +67,12 @@ public sealed partial class ContentEngine
     /// <summary>Whether the content is being laid where the reader is — so a body read a stretch at a time lays only what is near the screen too — rather than whole.</summary>
     private bool _windowing;
 
+    /// <summary>Whether content shown whole is being laid where the reader reaches (<see cref="ContentLanguage.LaidWhereSeen"/>) just now.</summary>
+    private bool _layingSeen;
+
+    /// <summary>The content shown whole, laid where the reader reaches — asked again as the reader moves whether it lays what they reach — or null.</summary>
+    private ContentWindow? _seen;
+
     /// <summary>Whether a raised <see cref="Grew"/> is still to be answered, so the reader moving again does not raise it twice.</summary>
     private int _growing;
 
@@ -80,12 +86,12 @@ public sealed partial class ContentEngine
     private int? _revealed;
 
     /// <summary>
-    /// Whether content shown a stretch at a time has more to lay than it has laid — a unit not laid, or not read — false once it is all
-    /// laid, and for content laid whole.
+    /// Whether a long document shown a stretch at a time has anything not laid: something not read, a unit read since the last laying, or a unit
+    /// listed that shows something and is not laid.
     /// </summary>
     internal bool Unlaid =>
         _window is { } window
-        && (!window.Units.Done || window.Standing.Length != window.Listed.Count
+        && (!window.Units.Done || window.Listed.Count != window.Units.Count || window.Standing.Length != window.Listed.Count
             || Enumerable.Range(0, window.Listed.Count).Any(index => !window.Standing[index] && this.Shows(window, index)));
 
     /// <summary>
@@ -97,20 +103,20 @@ public sealed partial class ContentEngine
     /// <summary>How many units of a document shown a stretch at a time are read now — what it holds of what it shows — and none for content laid whole.</summary>
     internal int UnitsRead => _window is { } window ? window.Units.From(0).Count(unit => !unit.Unit.Skipped) : 0;
 
-    /// <summary>Whether content in <paramref name="language"/> as long as <paramref name="document"/> is shown a stretch at a time.</summary>
-    private bool Windows(ContentLanguage language, ContentDocument document) => language.Windowed is not null && document.Length >= WindowedFrom;
+    /// <summary>Whether the reading stopped short of the end of what is written, read on only as the reader comes to more (<see cref="ContentUnits.ReadsOn"/>) — a test's hook.</summary>
+    internal bool ReadingStopped => _window is { } window && window.Units.ReadsOn;
 
     /// <summary>
     /// <paramref name="state"/>'s source laid out where the reader is: reading on where the page reaches past what is read, laying the
     /// units the screen, the caret and what the reader went to reach, and again while that moved what the screen reaches — keeping what
     /// the reader is looking at still (<see cref="Shifted"/>) — and starting what is left to read and work over in the background.
     /// </summary>
-    private Laid Windowed(ContentLanguage language, EditState state, LayoutStyle style, double room, bool readOnly)
+    private Laid Windowed(ContentLanguage language, SourceParser parser, EditState state, LayoutStyle style, double room, bool readOnly)
     {
         Interlocked.Exchange(ref _growing, 0);
 
-        if (_window is not { } window || !ReferenceEquals(window.Language, language)) window = Opened(language, state.Document);
-        else if (!ReferenceEquals(window.Document, state.Document)) window = Rewritten(window, state.Document);
+        if (_window is not { } window || !ReferenceEquals(window.Language, language)) window = Opened(language, parser);
+        else if (!ReferenceEquals(window.Parser, parser)) this.Repointed(window, parser);
 
         Received(window);
         _shown = window;
@@ -129,7 +135,7 @@ public sealed partial class ContentEngine
                 this.ReadFurther(window, state);
 
                 var anchor = View.Moving ? null : this.StillPoint(window);
-                laid = LaidFrom(language, _named, window, state, style, room, readOnly, new KeptInContent(window, state.Document), tops => this.Wanted(window, state, tops));
+                laid = LaidFrom(language, _named, window, state, style, room, readOnly, new KeptInContent(window), tops => this.Wanted(window, state, tops));
 
                 // Where each body laid a stretch at a time stands on the page now, so what of it the screen reaches is asked of that.
                 this.FoundOnPage(laid.Tree);
@@ -156,7 +162,7 @@ public sealed partial class ContentEngine
         // What a background reading done since this began handed back is taken in by the next laying, not here: the units are listed
         // already, and taken in now they would be read past what is listed, so the window would count as laid with only this much laid.
         if (window.Read is { IsCompleted: true } && (!window.Arrived.IsEmpty || !window.Worked.IsEmpty)) Grow();
-        else if (window.Read is not { IsCompleted: false } && (!window.Units.Done || this.Unworked(window))) Background(window, style);
+        else if (window.Read is not { IsCompleted: false } && ((!window.Units.Done && !window.Units.ReadsOn) || this.Unworked(window))) Background(window, style);
         if (shifted != 0) Tell(new ContentChanges(ContentChanged.Shifted) { Shift = shifted });
         if (shifted != 0 && View.Scrolls) Tell(ContentChanged.View);
 
@@ -245,7 +251,7 @@ public sealed partial class ContentEngine
         while (!window.Units.Done && window.Units.Reached < most && (bottom < reach || _reveal >= window.Units.Reached))
         {
             var reached = window.Units.Reached;
-            window.Units = window.Units.ReadOn(window.Parse, window.Document, StretchLength);
+            window.Parser.ReadOn();
             window.Altered();
 
             bottom += (window.Units.Reached - reached) * perCharacter;
@@ -283,10 +289,10 @@ public sealed partial class ContentEngine
 
         foreach (var place in places)
         {
-            var at = window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Document.Length - 1, 0)));
+            var at = window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Parser.LengthWritten - 1, 0)));
             if (at < 0 || !window.Units[at].Unit.Skipped) continue;
 
-            window.Units = window.Units.ReadInto(at, place, window.Parse, window.Document, StretchLength, most: 4);
+            window.Parser.ReadInto(at, place, most: 4);
             window.Altered();
         }
     }
@@ -304,7 +310,7 @@ public sealed partial class ContentEngine
         }
 
         foreach (var place in this.ReaderPlaces(state))
-            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Document.Length - 1, 0))) is >= 0 and var at && window.Units[at].Unit.Skipped)
+            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Parser.LengthWritten - 1, 0))) is >= 0 and var at && window.Units[at].Unit.Skipped)
                 return true;
 
         return false;
@@ -349,7 +355,7 @@ public sealed partial class ContentEngine
 
         var held = new HashSet<int>();
         foreach (var place in this.ReaderPlaces(state))
-            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Document.Length - 1, 0))) is >= 0 and var at) held.Add(window.Units[at].Start);
+            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Parser.LengthWritten - 1, 0))) is >= 0 and var at) held.Add(window.Units[at].Start);
 
         foreach (var start in read.Where(start => !held.Contains(start)).OrderByDescending(start => Math.Abs((long)start - centre)).Take(read.Count - KeptRead).ToList())
         {
@@ -360,7 +366,7 @@ public sealed partial class ContentEngine
             if (unit.Skipped || at != start) continue;
 
             window.Staged.Remove(unit.Tree);
-            window.Units = window.Units.LetGo(index);
+            window.Parser.LetGo(index);
         }
 
         window.Altered();
@@ -427,7 +433,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal bool Uncover(int offset)
     {
-        if (_window is not { } window || offset < 0 || offset > window.Document.Length) return false;
+        if ((_window ?? _seen) is not { } window || offset < 0 || offset > window.Parser.LengthWritten) return false;
         if (this.LaidAt(window, offset)) return false;
 
         Uncovering(offset);
@@ -436,12 +442,12 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>
-    /// Whether <paramref name="state"/>'s caret is somewhere a long document has not laid — remembering it, so the next laying out lays
-    /// it and brings it onto the page.
+    /// Whether <paramref name="state"/>'s caret is somewhere a long document — or content shown whole and laid where it is seen — has not laid,
+    /// remembering it, so the next laying out lays it and brings it onto the page.
     /// </summary>
     private bool Reaches(EditState state)
     {
-        if (_window is not { } window) return false;
+        if ((_window ?? _seen) is not { } window) return false;
         if (this.LaidAt(window, state.Caret)) return false;
 
         _reveal = state.Caret;
@@ -477,65 +483,27 @@ public sealed partial class ContentEngine
     /// <summary>Where on the page the screen is, as what shows the content last said — or where the first screen would be, before it has.</summary>
     private (double Top, double Bottom) ScreenBand() => View.OnScreen is { } showing ? (showing.Y, showing.Bottom) : (0, Room);
 
-    /// <summary>Starts showing <paramref name="document"/> a stretch at a time, stopping whatever was reading the content before.</summary>
-    private ContentWindow Opened(ContentLanguage language, ContentDocument document)
+    /// <summary>Starts showing what <paramref name="parser"/> reads a stretch at a time, stopping whatever was reading the content before.</summary>
+    private ContentWindow Opened(ContentLanguage language, SourceParser parser)
     {
         _window?.Reading?.Cancel();
         _targets.Forget();
         _whole = null;
 
-        var parse = language.Windowed!();
-        var first = ContentUnit.Read(parse, document, 0, StretchLength, null);
-        var named = (first.Tree as BlockNode)?.Language ?? _named ?? string.Empty;
-
-        // A language read from any line start reads where the reader is and skips the rest; any other reads on from the start.
-        var syntax = SyntaxFor(language, document);
-        var units = language.ReadsFromLineStarts
-            ? ContentUnits.Skipping(named, first, document.Length, syntax)
-            : new ContentUnits(named).WithSyntax(syntax).Added(first);
-
-        return _window = new ContentWindow(language, document, units, parse)
-                {
-                    Length = StretchLength,
-                    Targets = _targets,
-                };
+        return _window = new ContentWindow(language, parser) { Targets = _targets };
     }
 
     /// <summary>
-    /// The window over what the document says now it has been written in: read again from where each change since is
-    /// (<see cref="ContentUnits.Edited"/>) — a stretch past the change at most, the rest left to read again as the page reaches it or
-    /// in the background — so every unit the change did not reach is the one it was, laid as it was laid.
-    ///
-    /// <para>
-    /// <strong>Read again from the changes, not from the two documents.</strong> Every version the engine moves the document to
-    /// while it is shown here is told to the window with the change that made it (<see cref="ContentWindow.Wrote"/>), so what to
-    /// read again is where each change wrote. Only a version made some other way — loaded, or handed in whole — is compared with
-    /// the one the window holds, once, for the one stretch where they differ.
-    /// </para>
+    /// Has <paramref name="window"/> read from <paramref name="parser"/> from now on — another parser of what it shows: a move shown before it
+    /// is let go, the parser that wrote it once it is, or a source loaded afresh — taking in first what the background read for the one before,
+    /// so that one is whole if it is read from again. What is laid of the window is kept: a unit either parser read is the unit it was.
     /// </summary>
-    private ContentWindow Rewritten(ContentWindow window, ContentDocument document)
+    private void Repointed(ContentWindow window, SourceParser parser)
     {
         window.Reading?.Cancel();
-
-        // What the background had read and worked over of the document as it was is the document still, after the change.
         Received(window);
-
-        var changes = window.Following(document) ?? [(document.ChangesFrom(window.Document).Forward, document)];
-        var units = window.Units;
-
-        foreach (var (change, after) in changes)
-        {
-            var (from, to, by) = Spanned(change);
-            (units, _, _) = units.Edited(from, to, by, after, window.Parse, StretchLength, to + by + StretchLength, window.Language.Bounds);
-        }
-
-        window.Became(document, units);
-        return window;
+        window.ReadBy(parser);
     }
-
-    /// <summary>Where <paramref name="change"/> wrote, in the document it was made to — from its first write to the end of its last — and how far it moved what is after.</summary>
-    private static (int From, int To, int By) Spanned(ContentChange change) =>
-        (change.Writes.Min(write => write.Start), change.Writes.Max(write => write.End), change.Writes.Sum(write => write.WrittenLength - write.Length));
 
     /// <summary>Stops showing content a stretch at a time, where it was.</summary>
     private void Closed()
@@ -559,9 +527,7 @@ public sealed partial class ContentEngine
         // Read in the background from where the reading stood when it started; what was read here since is in already.
         while (window.Arrived.TryDequeue(out var arrived))
         {
-            if (arrived.Start != window.Units.Reached || window.Units.Done) continue;
-
-            window.Units = window.Units.Added(arrived.Unit);
+            if (!window.Parser.Took(arrived.Start, arrived.Unit)) continue;
             window.Altered();
             came = true;
         }
@@ -581,7 +547,7 @@ public sealed partial class ContentEngine
     private bool Unworked(ContentWindow window)
     {
         foreach (var (unit, _) in window.Listed)
-            if (!unit.Skipped && !_facts.TryGetValue(unit.Tree, out _)) return true;
+            if (!unit.Skipped && unit.ReadTo is null && !_facts.TryGetValue(unit.Tree, out _)) return true;
 
         return false;
     }
@@ -592,14 +558,34 @@ public sealed partial class ContentEngine
         if (Interlocked.Exchange(ref _growing, 1) == 0) AtHome(Grown);
     }
 
-    /// <summary>Says there is more to lay where what is on screen has come to a unit not laid, or past what is read.</summary>
+    /// <summary>
+    /// Says there is more to lay where what is on screen has come to a unit not laid, or past what is read — or, for content shown whole and
+    /// laid where it is seen, past what it laid.
+    /// </summary>
     private void Approached()
     {
-        if (_window is not { } window || View.OnScreen is null) return;
+        if (View.OnScreen is null) return;
+
+        if (_window is not { } window)
+        {
+            if (_seen is { } seen && !this.StillSeen(seen)) Grow();
+            return;
+        }
 
         // A body the screen has come into the part of that is not laid has its holder laid again, so it lays that part.
         var bodiesShort = this.BodiesShort();
         if (bodiesShort || this.Short(window, this.State)) Grow();
+    }
+
+    /// <summary>Whether every unit of <paramref name="window"/>, shown whole and laid where it is seen, lays all the reader reaches of it now.</summary>
+    private bool StillSeen(ContentWindow window)
+    {
+        for (var index = 0; index < window.Listed.Count && index < window.Tops.Length; index++)
+            if (window.Staged.TryGetValue(window.Listed[index].Unit.Tree, out var staged) && staged.Laid is { } laid
+                && !Covered(window, index, laid, this.ReachIn(window, index, window.Tops, this.Reach())))
+                return false;
+
+        return true;
     }
 
     /// <summary>
@@ -639,7 +625,7 @@ public sealed partial class ContentEngine
         // A reading that skips reads every stretch it skipped, where all of it is wanted.
         if (window.Units.Skips && window.Units.Skipped)
         {
-            window.Units = window.Units.ReadAllSkipped(window.Parse, window.Document, window.Length);
+            window.Parser.ReadSkipped();
             window.Altered();
         }
 
@@ -650,7 +636,7 @@ public sealed partial class ContentEngine
             // What the background found may say something new of the document: it is laid again.
             if (Received(window)) Grow();
 
-            while (!window.Units.Done) window.Units = window.Units.ReadOn(window.Parse, window.Document, window.Length);
+            while (!window.Units.Done) window.Parser.ReadOn();
 
             window.Altered();
         }
@@ -685,8 +671,17 @@ public sealed partial class ContentEngine
     /// </summary>
     internal IReadOnlyList<ShownLine> LinesBetween(double top, double bottom)
     {
-        var document = this.State.Document;
-        var lines = new List<ShownLine>();
+        var written = this.Parser;
+        return [.. this.LaidLinesBetween(top, bottom).Select(line => new ShownLine(written.LineOfWritten(line.Start) + 1, line.Top, line.Height))];
+    }
+
+    /// <summary>
+    /// The lines laid between <paramref name="top"/> and <paramref name="bottom"/>, in order down the page: where each starts in the source, and
+    /// where it stands — laid whole, where they were laid; laid a unit at a time, where each unit stands.
+    /// </summary>
+    private List<(int Start, double Top, double Height)> LaidLinesBetween(double top, double bottom)
+    {
+        var lines = new List<(int Start, double Top, double Height)>();
 
         // Laid whole, its lines stand where they were laid.
         if (_window is not { } window)
@@ -706,14 +701,15 @@ public sealed partial class ContentEngine
         void Said(LaidLine line, double above, int moved)
         {
             var at = above + line.Top;
-            if (at + line.Height > top && at < bottom) lines.Add(new ShownLine(document.LineOf(line.Start + moved) + 1, at, line.Height));
+            if (at + line.Height > top && at < bottom) lines.Add((line.Start + moved, at, line.Height));
         }
     }
 
     /// <summary>
     /// Reads the rest of <paramref name="window"/> away from the thread that lays content out — its tree only, a stretch at a time,
     /// each handed back as it is read — and works every unit read that nothing has worked over yet over on its own, in order, for what
-    /// it says to the rest of the document, handing that back too. Says so when it is done.
+    /// it says to the rest of the document, handing that back too. Says so when it is done. A reading whose last unit stopped short
+    /// (<see cref="ContentUnits.ReadsOn"/>) is read on only where it is laid.
     /// </summary>
     private void Background(ContentWindow window, LayoutStyle style)
     {
@@ -724,7 +720,7 @@ public sealed partial class ContentEngine
         // read there never disturbs what is laid here.
         var (read, document) = (window.Units, window.Document);
         var (language, named, length) = (window.Language, _named ?? string.Empty, StretchLength);
-        var (facts, parse) = (_facts, language.Windowed!());
+        var (facts, parse) = (_facts, window.Parser.SeparateParse());
 
         // Handed back into the queues of the version it reads: the window's own are another's once the document is written in.
         var (arriving, working) = (window.Arrived, window.Worked);
@@ -740,13 +736,16 @@ public sealed partial class ContentEngine
                     if (cancel.IsCancellationRequested) return;
 
                     looked++;
-                    if (unit.Skipped || facts.TryGetValue(unit.Tree, out _)) continue;
+                    // A unit read only so far is worked over where it is laid, from what reading on added, as it grows.
+                    if (unit.Skipped || unit.ReadTo is not null || facts.TryGetValue(unit.Tree, out _)) continue;
 
                     working.Enqueue((unit.Tree, Worked(language, named, style, unit, start)));
                     if (++worked % WorkedBetween == 0) Grow();
                 }
 
-                if (read.Done) break;
+                // A reading read as one tree, read only as far as it is wanted, is read on here, where it is wanted — not into a tree of its own
+                // there, which this one would have to take whole.
+                if (read.Done || read.ReadsOn) break;
 
                 var reached = read.Reached;
                 read = read.ReadOn(parse, document, length);
@@ -782,36 +781,30 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>
-    /// Content being shown, and what has been read of it: a large document a stretch at a time — with what the background reading has
-    /// read and worked over, waiting to be taken in — or content read whole, as one unit. Either way read again from each change the engine
-    /// makes to it (<see cref="Wrote"/>), with the readings of what is written inside it attached to their holders
-    /// (<see cref="ContentUnit.Bodies"/>). The engine's, and only the engine's — and the same window from one version of the content to
-    /// the next (<see cref="Became"/>), so what is laid of it is kept with it.
+    /// Content being shown, read by a parser (<see cref="SourceParser"/>): a large document a stretch at a time — with what the background
+    /// reading has read and worked over, waiting to be taken in — or content read whole, as one unit; and what is laid of it. The parser reads,
+    /// and reads again from every change written through it, with the readings of what is written inside it attached to their holders
+    /// (<see cref="ContentUnit.Bodies"/>); the window keeps what is laid. The engine's, and only the engine's — and the same window from one
+    /// version of the content to the next, and from one parser of it to another (<see cref="ReadBy"/>), so what is laid of it is kept with it.
     /// </summary>
-    private sealed class ContentWindow(ContentLanguage language, ContentDocument document, ContentUnits units, Func<ContentStretch, ContentParse> parse)
+    private sealed class ContentWindow(ContentLanguage language, SourceParser parser)
     {
-        /// <summary>
-        /// What the document has been written to since <see cref="Document"/>, each version with the change that made it, in order — or
-        /// null once it was moved to a version not made from the last one by one change.
-        /// </summary>
-        private List<(ContentChange Change, ContentDocument After)>? _following = [];
-
-        /// <summary>The last version the document was written to, which the next is to be made from.</summary>
-        private ContentDocument _latest = document;
-
         public ContentLanguage Language { get; } = language;
 
+        /// <summary>
+        /// What reads the content shown here: its root parser — or, for a body, a parser over the body's characters, which the parser
+        /// holding the body reads.
+        /// </summary>
+        public SourceParser Parser { get; private set; } = parser;
+
         /// <summary>The version of the document what is read here was read from.</summary>
-        public ContentDocument Document { get; private set; } = document;
+        public ContentDocument Document => this.Parser.Source;
 
         /// <summary>What has been read, a unit at a time.</summary>
-        public ContentUnits Units { get; set; } = units;
-
-        /// <summary>The parse the stretches read here are read by — another reads them in the background.</summary>
-        public Func<ContentStretch, ContentParse> Parse { get; } = parse;
+        public ContentUnits Units => this.Parser.Units;
 
         /// <summary>How far a stretch is read before it looks for somewhere to stop.</summary>
-        public required int Length { get; init; }
+        public int Length => this.Parser.SoftMaxLength;
 
         /// <summary>What the background reading has read, waiting to be taken in.</summary>
         public ConcurrentQueue<(int Start, ContentUnit Unit)> Arrived { get; private set; } = new();
@@ -840,7 +833,7 @@ public sealed partial class ContentEngine
         public List<(ContentUnit Unit, int Start)> Listed { get; set; } = [];
 
         /// <summary>The version of its characters <see cref="Listed"/> is of.</summary>
-        public ContentDocument ListedIn { get; set; } = document;
+        public ContentDocument ListedIn { get; set; } = parser.Source;
 
         /// <summary>What the reading keeps of all of it (<see cref="ContentUnits.Syntax"/>), as last laid out.</summary>
         public IReadingSyntax? LaidSyntax { get; set; }
@@ -884,37 +877,24 @@ public sealed partial class ContentEngine
         public double? PageTop { get; set; }
 
         /// <summary>
-        /// Says the document went from <paramref name="before"/> to <paramref name="after"/>: a change to read again from, where it was
-        /// made by one change from the last version told, and otherwise the end of following it.
+        /// Reads from <paramref name="parser"/> from now on: another parser of the content shown here. Whatever the background was reading for the
+        /// one before — stopped already — hands what it still does to queues nothing takes from any more.
         /// </summary>
-        public void Wrote(ContentDocument before, ContentDocument after)
+        public void ReadBy(SourceParser parser)
         {
-            if (_following is null) return;
-
-            if (!ReferenceEquals(before, _latest) || !after.MadeFrom(before))
-            {
-                _following = null;
-                return;
-            }
-
-            _following.Add((after.Change!, after));
-            _latest = after;
+            this.Parser = parser;
+            this.Restarted();
         }
 
         /// <summary>
-        /// Says what is read here now reads as <paramref name="units"/>, of <paramref name="document"/>. Whatever the background was reading of
-        /// the version before — stopped already — hands what it still does to queues nothing takes from any more.
+        /// Says the parser moved its source on — written, or taken up from a page — so what the background was reading of the version before,
+        /// stopped already and taken in, hands what it still does to queues nothing takes from any more.
         /// </summary>
-        public void Became(ContentDocument document, ContentUnits units)
+        public void Restarted()
         {
-            (this.Document, this.Units, _latest, _following) = (document, units, document, []);
             (this.Arrived, this.Worked, this.Reading, this.Read) = (new(), new(), null, null);
             this.Altered();
         }
-
-        /// <summary>The changes that made <paramref name="now"/> from <see cref="Document"/>, in order — or null where they were not all told.</summary>
-        public IReadOnlyList<(ContentChange Change, ContentDocument After)>? Following(ContentDocument now) =>
-            _following is not null && ReferenceEquals(_latest, now) ? _following : null;
 
         /// <summary>Lets go of everything made of what was read, because more has been read, or read again.</summary>
         public void Altered() => Words = null;

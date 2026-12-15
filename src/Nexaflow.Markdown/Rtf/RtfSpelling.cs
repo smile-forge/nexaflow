@@ -25,7 +25,7 @@ namespace Nexaflow.Markdown.Rtf;
 /// between, which ends the control word and is nothing else.
 /// </para>
 /// </summary>
-public sealed class RtfSpelling : ITranspile
+public sealed class RtfSpelling
 {
     private RtfSpelling()
     {
@@ -38,18 +38,19 @@ public sealed class RtfSpelling : ITranspile
     private const int Reach = 48;
 
     /// <summary>Words as the reader means them, written where a change puts them — what the engine asks of every write nobody has spelled yet.</summary>
-    public static ContentChange? Rewrite(ContentChange change) =>
+    public static ContentChange? Spell(ContentChange change) =>
         Transpiles.Spelling(change, static (part, words, start) =>
             Spelled(words, start > part.Start ? part.Print().AsSpan(Math.Max(0, start - part.Start - Reach), Math.Min(Reach, start - part.Start)) : default));
 
     /// <summary>
-    /// The source just before <paramref name="at"/> in <paramref name="document"/>, as far back as says whether a control word is still
-    /// open there — what <see cref="Spelled"/> is told words follow.
+    /// What is written just before <paramref name="at"/>, as far back as a control word can reach — read from <paramref name="read"/>, or from
+    /// <paramref name="whole"/> where it reaches back past it.
     /// </summary>
-    public static string Before(ContentDocument document, int at)
+    public static string Before(ContentPart read, Func<ContentPart> whole, int at)
     {
         var from = Math.Max(0, at - Reach);
-        return document.Slice(from, at - from);
+        var tree = read.Start <= from && at <= read.End ? read : whole();
+        return tree.PrintedBetween(Math.Max(from, tree.Start), Math.Min(at, tree.End));
     }
 
     /// <summary><paramref name="words"/> as RTF writes them, written straight after <paramref name="before"/>.</summary>

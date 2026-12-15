@@ -167,7 +167,7 @@ internal sealed class ShownEngine
 
         public bool OnPage(bool up) => false;
 
-        public bool OnBeforeChange(EditState from, EditState to) => true;
+        public bool OnBeforeChange(EditState from, ContentChange change) => true;
 
         public void OnSelect(ContentSelectionChange change)
         {
@@ -205,7 +205,7 @@ internal sealed class ShownEngine
     public EditState Current => Engine.Editor.State;
 
     /// <summary>The text shown, as it stands.</summary>
-    public string Markdown => Current.Document.ToString();
+    public string Markdown => Engine.WrittenSource.ToString();
 
     /// <summary>Where the caret sits.</summary>
     public int Caret => Current.Caret;
@@ -217,7 +217,7 @@ internal sealed class ShownEngine
     public int SelectionLength => Current.SelectionLength;
 
     /// <summary>The selected text, or empty.</summary>
-    public string SelectedText => Current.SelectedText;
+    public string SelectedText => Engine.WrittenPicked();
 
     /// <summary>Every stretch picked out.</summary>
     public IReadOnlyList<(int Start, int Length)> Selection => [.. Current.Selection.Select(range => (range.Start, range.Length))];
@@ -243,8 +243,8 @@ internal sealed class ShownEngine
     /// <summary>Puts the document back as <paramref name="state"/> had it, telling nobody it was written in.</summary>
     public void Restore(EditState state) => Engine.Editor.Restore(state);
 
-    /// <summary>Gives the content the caret at <paramref name="offset"/> — at one place there, or the innermost where <paramref name="at"/> is -1.</summary>
-    public void TakeCaret(int offset, int at = -1) => Engine.TakeCaret(offset, at);
+    /// <summary>Gives the content the caret at <paramref name="offset"/> — at one place there, or the innermost where <paramref name="at"/> is none.</summary>
+    public void TakeCaret(int offset, CaretPlace? at = null) => Engine.TakeCaret(offset, at);
 
     /// <summary>Moves the caret one stop. False when it ran off an end.</summary>
     public bool MoveCaret(bool forward, bool extend = false) => Engine.MoveCaret(forward, extend);

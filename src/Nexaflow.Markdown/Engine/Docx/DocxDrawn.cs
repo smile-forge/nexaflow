@@ -103,7 +103,9 @@ internal static class DocxDrawn
                 continue;
             }
 
-            for (var at = part.Children.Count - 1; at >= 0; at--) waiting.Push(part.Children[at]);
+            // Only the parts reaching the stretch are made and gone down through: a long table's other rows are passed over unmade.
+            var (first, last) = part.Reaching(from, to);
+            for (var at = last; at >= first; at--) waiting.Push(part.ChildAt(at));
         }
     }
 
@@ -228,14 +230,14 @@ internal static class DocxDrawn
     /// The end of <paramref name="paragraph"/>: where it meets the paragraph after it in the same story, taking it back joins the two — or,
     /// with none after it, a stop.
     /// </summary>
-    private static DocxPiece Ending(ContentPart paragraph)
+    public static DocxPiece Ending(ContentPart paragraph)
     {
         var close = Closing(paragraph);
         if (Next(paragraph) is { } next)
         {
-            // An empty paragraph is taken back whole; else its end tag and what opens the next, up to where the next's words start.
-            var end = Empty(paragraph) ? next.Start : ContentStart(next);
-            var start = Empty(paragraph) ? paragraph.Start : close;
+            // An empty paragraph is taken back whole; so is a next one written as one tag, which has no end tag to close this one in, so
+            // joining the two is taking it away. Else its end tag and what opens the next, up to where the next's words start.
+            var (start, end) = Empty(paragraph) ? (paragraph.Start, next.Start) : OneTag(next) ? (next.Start, next.End) : (close, ContentStart(next));
             return new DocxPiece(DocxPieceKind.End, start, end, paragraph, "\n", null, paragraph);
         }
 
@@ -266,6 +268,13 @@ internal static class DocxDrawn
 
     /// <summary>Whether <paramref name="paragraph"/> holds nothing drawn.</summary>
     public static bool Empty(ContentPart paragraph) => Content(paragraph).Count == 0;
+
+    /// <summary>Whether <paramref name="paragraph"/> is written as one tag, <c>&lt;w:p/&gt;</c> — with no end tag, so nothing joined to it can close in it.</summary>
+    public static bool OneTag(ContentPart paragraph) =>
+        paragraph.Children.Count(part => !part.Derived) == 1 && paragraph.Children.First(part => !part.Derived).Kind == DocxKinds.Tag;
+
+    /// <summary>The tag a paragraph written as one opens with, written open — its attributes kept — so what goes in it can go before an end tag.</summary>
+    public static string Reopening(ContentPart paragraph) => paragraph.Print().TrimEnd()[..^2].TrimEnd() + ">";
 
     /// <summary>The paragraph before <paramref name="paragraph"/> in its story, where the block before it is one — null where it is not.</summary>
     public static ContentPart? Previous(ContentPart paragraph)

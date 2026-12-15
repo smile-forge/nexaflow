@@ -4,7 +4,7 @@ using Nexaflow.Markdown.Pipeline;
 namespace Nexaflow.Markdown.Docx;
 
 /// <summary>A paragraph (<c>w:p</c>) and how it comes out: what it is set in, its mark's look, its list's label, and the section it ends.</summary>
-internal sealed class DocxParagraph : DocxElement
+internal sealed partial class DocxParagraph : DocxElement
 {
     public DocxParagraph(DocxElement element, DocxParagraphLook look, DocxRunLook mark, DocxListLabel? label, DocxSection? section)
         : base(element)
@@ -176,6 +176,32 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
         return made is null ? tree : document.With(made);
     }
 
+    /// <summary>
+    /// The document formatted, told what changed in it since the document it formatted last: each story the change reached followed down to the
+    /// blocks and rows it reached, and every other as it was formatted — while the document's facts are the very facts they were.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxFormatting), tree, change, this.Run, (was, made) =>
+        {
+            if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts)) return null;
+
+            var facts = document.Facts;
+            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, stood, _, within) =>
+            {
+                if (DocxParts.Root(part) is not { Space: DocxSpaces.W } root || !Stories.Contains(root.Local)) return part;
+
+                Place Story() => new(facts, new DocxCounters(facts.Numbering), null, null, false, memory);
+                return DocxKeeping.Followed(memory, typeof(DocxFormatting), part, stood, within, facts,
+                                            formatted => Followed(part, stood!, formatted, within!, Story()), () => Walked(part, Story()));
+            });
+
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
+        });
+    }
+
     /// <summary>The roots of the parts that hold text: the document, its headers and footers, its notes, its comments, its glossary.</summary>
     private static readonly HashSet<string> Stories = new(StringComparer.Ordinal)
     {
@@ -278,12 +304,8 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
 
     private static ContentNode Table(DocxElement table, Place place)
     {
-        var styles = place.Facts.Styles;
-        var direct = DocxTableLook.Of(table.Child(DocxSpaces.W, "tblPr"));
-        var style = direct?.Style ?? styles.DefaultTableStyle;
-        var whole = styles.TableCell(style, DocxTableConditions.Usual with { FirstRow = false, FirstColumn = false, RowBands = false }, 0, 0, 1, 1, 1, 1, 0);
-        var look = direct?.Over(whole.Table) ?? whole.Table ?? new DocxTableLook();
-        var conditions = look.Conditions ?? DocxTableConditions.Usual;
+        var set = SetOf(table, place);
+        var look = set.Look;
 
         var grid = table.Child(DocxSpaces.W, "tblGrid")?.Elements(DocxSpaces.W, "gridCol")
                         .Select(column => DocxValues.Twips(column.Attribute(DocxSpaces.W, "w")) ?? 0).ToArray() ?? [];
@@ -291,73 +313,240 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
         // The rows and their cells as written, through whatever holds them without being one.
         var rows = Rows(table).ToList();
         var headerRows = 0;
-        while (headerRows < rows.Count && DocxValues.Switch(rows[headerRows].Child(DocxSpaces.W, "trPr")?.Child(DocxSpaces.W, "tblHeader")) == true) headerRows++;
+        while (headerRows < rows.Count && Heads(rows[headerRows])) headerRows++;
 
         var cells = rows.Select(row => Cells(row).ToList()).ToList();
 
-        // Where each cell stands in the grid: after the columns its row leaves out first, and after the cells before it.
-        var columns = new List<List<(int Column, int Span, string? Merge)>>(rows.Count);
+        // Where each cell stands in the grid: after the columns its row leaves out first, and after the cells before it — read from the row as written,
+        // and kept by it, so a table formatted again for one row reads the others' cells no more.
+        var columns = new List<(int Column, int Span, string? Merge)[]>(rows.Count);
         for (var r = 0; r < rows.Count; r++)
-        {
-            var rowLook = DocxRowLook.Of(rows[r].Child(DocxSpaces.W, "trPr"));
-            var column = rowLook?.GridBefore ?? 0;
-            var placed = new List<(int, int, string?)>(cells[r].Count);
-            foreach (var cell in cells[r])
-            {
-                var cellLook = DocxCellLook.Of(cell.Child(DocxSpaces.W, "tcPr"));
-                var span = Math.Max(1, cellLook?.Span ?? 1);
-                placed.Add((column, span, cellLook?.VerticalMerge));
-                column += span;
-            }
-
-            columns.Add(placed);
-        }
+            columns.Add(GridOf(rows[r], cells[r], place.Memory));
 
         var made = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
         for (var r = 0; r < rows.Count; r++)
         {
-            DocxRowLook? rowLook = null;
-            var rowCells = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
-
-            for (var c = 0; c < cells[r].Count; c++)
+            // A row formatted where it stood before — the same row at the same place in a table set the same way, its cells where they were in
+            // the grid, after the same counts — is the row it came to; so a letter typed in one row of a long table formats that row alone.
+            var stands = new RowStands(place.Facts, set.Style, set.Conditions, set.Direct, r, rows.Count, cells[r].Count, headerRows, look.RowBand ?? 1,
+                                       look.ColumnBand ?? 1, Placing(columns, r));
+            if (place.Memory?.Recalled<RowAs>(typeof(RowAs), rows[r]) is { } kept && kept.Stands.Equals(stands) && place.Counters.Stands(kept.Before))
             {
-                var cell = cells[r][c];
-                var condition = styles.TableCell(style, conditions, r, c, rows.Count, cells[r].Count, look.RowBand ?? 1, look.ColumnBand ?? 1, headerRows);
-                rowLook ??= condition.Row;
-
-                var cellLook = DocxCellLook.Of(cell.Child(DocxSpaces.W, "tcPr"))?.Over(condition.Cell) ?? condition.Cell ?? new DocxCellLook();
-                var cellTable = (direct?.Over(condition.Table?.Over(whole.Table)) ?? condition.Table?.Over(whole.Table) ?? look) with
-                {
-                    Conditions = conditions,
-                };
-
-                var (column, span, merge) = columns[r][c];
-                var down = merge switch
-                {
-                    "continue" => 0,
-                    "restart" => 1 + Below(columns, r, column),
-                    _ => 1,
-                };
-
-                var inside = (DocxElement)Children(cell, place with { Table = condition, ParagraphStyle = null, InParagraph = false });
-                rowCells[cell] = new DocxCell(inside, cellLook, cellTable, r, column, span, down);
+                place.Counters.Restore(kept.After);
+                made[rows[r]] = kept.Made;
+                continue;
             }
 
-            var row = rows[r];
-            var rowWalked = (DocxElement)Replaced(row, rowCells);
-            made[row] = new DocxRow(rowWalked, DocxRowLook.Of(row.Child(DocxSpaces.W, "trPr"))?.Over(rowLook) ?? rowLook ?? new DocxRowLook(), r);
+            var countedBefore = place.Counters.Snapshot();
+            made[rows[r]] = FormattedRow(rows[r], cells[r], stands, set, place);
+            place.Memory?.Keep(typeof(RowAs), rows[r], new RowAs(stands, countedBefore, place.Counters.Snapshot(), made[rows[r]]));
         }
 
         return new DocxTable((DocxElement)Replaced(table, made), look, grid, headerRows);
     }
 
+    /// <summary>How a table is set, from what it says of itself and the document's styles: what every row and cell of it is formatted by.</summary>
+    private sealed record TableSet(string? Style, DocxTableLook? Direct, DocxTableLook Look, DocxStyleCondition Whole, DocxTableConditions Conditions);
+
+    private static TableSet SetOf(DocxElement table, Place place)
+    {
+        var styles = place.Facts.Styles;
+        var direct = DocxTableLook.Of(table.Child(DocxSpaces.W, "tblPr"));
+        var style = direct?.Style ?? styles.DefaultTableStyle;
+        var whole = styles.TableCell(style, DocxTableConditions.Usual with { FirstRow = false, FirstColumn = false, RowBands = false }, 0, 0, 1, 1, 1, 1, 0);
+        var look = direct?.Over(whole.Table) ?? whole.Table ?? new DocxTableLook();
+
+        return new TableSet(style, direct, look, whole, look.Conditions ?? DocxTableConditions.Usual);
+    }
+
+    /// <summary>Whether <paramref name="row"/> says it heads every page its table runs onto.</summary>
+    private static bool Heads(DocxElement row) => DocxValues.Switch(row.Child(DocxSpaces.W, "trPr")?.Child(DocxSpaces.W, "tblHeader")) == true;
+
+    /// <summary>
+    /// <paramref name="row"/>, holding <paramref name="cells"/>, formatted where it stands as <paramref name="stands"/> says in a table set as
+    /// <paramref name="set"/> says: each cell set in its table's style's condition for where it stands, under its own, and what it holds formatted in it.
+    /// </summary>
+    private static DocxRow FormattedRow(DocxElement row, List<DocxElement> cells, RowStands stands, TableSet set, Place place)
+    {
+        var styles = place.Facts.Styles;
+        var look = set.Look;
+        DocxRowLook? rowLook = null;
+        var rowCells = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
+
+        for (var c = 0; c < cells.Count; c++)
+        {
+            var cell = cells[c];
+            var condition = styles.TableCell(set.Style, set.Conditions, stands.Row, c, stands.Rows, cells.Count, look.RowBand ?? 1, look.ColumnBand ?? 1, stands.HeaderRows);
+            rowLook ??= condition.Row;
+
+            var cellLook = DocxCellLook.Of(cell.Child(DocxSpaces.W, "tcPr"))?.Over(condition.Cell) ?? condition.Cell ?? new DocxCellLook();
+            var cellTable = (set.Direct?.Over(condition.Table?.Over(set.Whole.Table)) ?? condition.Table?.Over(set.Whole.Table) ?? look) with
+            {
+                Conditions = set.Conditions,
+            };
+
+            // The column it starts at, how many it spans, and how many rows it reaches down: three to a cell, as the grid places them.
+            var (column, span, down) = (stands.Grid[c * 3], stands.Grid[(c * 3) + 1], stands.Grid[(c * 3) + 2]);
+
+            var inside = (DocxElement)Children(cell, place with { Table = condition, ParagraphStyle = null, InParagraph = false });
+            rowCells[cell] = new DocxCell(inside, cellLook, cellTable, stands.Row, column, span, down);
+        }
+
+        var rowWalked = (DocxElement)Replaced(row, rowCells);
+        return new DocxRow(rowWalked, DocxRowLook.Of(row.Child(DocxSpaces.W, "trPr"))?.Over(rowLook) ?? rowLook ?? new DocxRowLook(), stands.Row);
+    }
+
+    /// <summary>
+    /// <paramref name="table"/>, which stands for <paramref name="was"/> changed only within its rows as <paramref name="within"/> says, followed from
+    /// <paramref name="made"/>, what it was formatted as: each row written in formatted again where it stood — set as it was, its cells where they were
+    /// in the grid, after the same counts and leaving them as it did — and every other row as it was formatted. Null where the change reaches what
+    /// the table says of itself or a row's place in it, or a row leaves the counts otherwise than it did.
+    /// </summary>
+    private static ContentNode? FollowedTable(DocxElement table, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within, Place place)
+    {
+        if (place.Memory is not { } memory || made is not DocxTable formatted) return null;
+
+        TableSet? set = null;
+        var children = SyntaxChange.Followed(table.Children, was.Children, made.Children, within, (_, child, before, _, inside) =>
+        {
+            // What follows a row written in stands for what it was: its own characters, moved along, are what they were.
+            if (inside is null) return child.Kind == DocxKinds.Element ? null : child;
+            if (child is not DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "tr" } row || before is not DocxElement stood) return null;
+
+            if (memory.Recalled<RowAs>(typeof(RowAs), stood) is not { } kept || memory.Recalled<RowGrid>(typeof(RowGrid), stood) is not { } grid) return null;
+
+            var cells = Cells(row).ToList();
+            if (!GridOf(row, cells, memory).AsSpan().SequenceEqual(grid.Cells) || Heads(row) != Heads(stood)) return null;
+
+            place.Counters.Restore(kept.Before);
+            var again = FormattedRow(row, cells, kept.Stands, set ??= SetOf(table, place), place);
+            if (!place.Counters.Stands(kept.After)) return null;
+
+            memory.Keep(typeof(RowAs), row, new RowAs(kept.Stands, kept.Before, kept.After, again));
+            return again;
+        });
+
+        return children is { } followedParts ? formatted.With(followedParts) : null;
+    }
+
+    /// <summary>
+    /// What <see cref="Walked"/> makes of <paramref name="node"/>, which stands for <paramref name="was"/> changed only among what it holds as
+    /// <paramref name="within"/> says, followed from <paramref name="made"/> — through what holds blocks, and a table's rows — or null where what it
+    /// comes to turns on what changed: a paragraph or a run, formatted again whole, or a change following cannot say what it reaches.
+    /// </summary>
+    private static ContentNode? Followed(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within, Place place)
+    {
+        if (node is DocxElement { Ignored: false, Space: DocxSpaces.W } element)
+            switch (element.Local)
+            {
+                case "p" or "r" or "sectPr": return null;
+                case "tbl": return FollowedTable(element, was, made, within, place);
+                case "txbxContent": place = place with { Table = null, ParagraphStyle = null, InParagraph = false }; break;
+            }
+
+        return FollowedChildren(node, was, made, within, place) is { } children ? SyntaxChange.Remade(node, children) : null;
+    }
+
+    /// <summary>
+    /// What <see cref="Children"/> makes of <paramref name="node"/>'s children, followed: each block a change reached formatted again — followed down
+    /// where it can be — after the counts it was formatted after, and leaving them as it did; every other as it was formatted. Null where a block
+    /// written in leaves the counts otherwise, so blocks after it count again, or a run of blocks was made again.
+    /// </summary>
+    private static ContentList<ContentNode>? FollowedChildren(ContentNode node, ContentNode was, ContentNode made, IReadOnlyList<ChildChange> within, Place place)
+    {
+        if (place.Memory is not { } memory) return null;
+        foreach (var change in within)
+            if (change.Within is null) return null;
+
+        return SyntaxChange.Followed(node.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
+        {
+            // What holds blocks is followed down to them, or not at all: walked whole here, it would count from wherever following left the counts.
+            if (!child.IsOrigin) return inside is not null && before is not null && beforeMade is not null ? Followed(child, before, beforeMade, inside, place) : Walked(child, place);
+            if (before is null || memory.Recalled<FormattedAs>(typeof(DocxFormatting), before) is not { } kept) return null;
+
+            place.Counters.Restore(kept.Before);
+            var again = inside is not null && beforeMade is not null ? Followed(child, before, beforeMade, inside, place) : null;
+            if (again is null)
+            {
+                // Formatted again whole, from the counts it was formatted after — whatever following it as far as it went left them at.
+                place.Counters.Restore(kept.Before);
+                again = Walked(child, place);
+            }
+
+            if (!place.Counters.Stands(kept.After)) return null;
+
+            memory.Keep(typeof(DocxFormatting), child, kept with { Made = again });
+            return again;
+        });
+    }
+
+    /// <summary>
+    /// Where each of <paramref name="row"/>'s cells stands in its table's grid — the column it starts at, how many it spans, and how it merges with the
+    /// rows below — as the row writes it: kept by the row as written, which is the same row until it is written in.
+    /// </summary>
+    private static (int Column, int Span, string? Merge)[] GridOf(DocxElement row, List<DocxElement> cells, StageMemory? memory)
+    {
+        if (memory?.Recalled<RowGrid>(typeof(RowGrid), row) is { } kept) return kept.Cells;
+
+        var column = DocxRowLook.Of(row.Child(DocxSpaces.W, "trPr"))?.GridBefore ?? 0;
+        var placed = new (int Column, int Span, string? Merge)[cells.Count];
+        for (var at = 0; at < cells.Count; at++)
+        {
+            var cellLook = DocxCellLook.Of(cells[at].Child(DocxSpaces.W, "tcPr"));
+            var span = Math.Max(1, cellLook?.Span ?? 1);
+            placed[at] = (column, span, cellLook?.VerticalMerge);
+            column += span;
+        }
+
+        memory?.Keep(typeof(RowGrid), row, new RowGrid(placed));
+        return placed;
+    }
+
+    /// <summary>A row's cells as they stand in the grid, kept by the row as written.</summary>
+    private sealed record RowGrid((int Column, int Span, string? Merge)[] Cells);
+
+    /// <summary>Row <paramref name="r"/>'s cells in the grid as its formatting turns on them: each one's column, span, and the rows it reaches down.</summary>
+    private static int[] Placing(List<(int Column, int Span, string? Merge)[]> columns, int r)
+    {
+        var cells = columns[r];
+        var placing = new int[cells.Length * 3];
+        for (var at = 0; at < cells.Length; at++)
+        {
+            var (column, span, merge) = cells[at];
+            placing[at * 3] = column;
+            placing[(at * 3) + 1] = span;
+            placing[(at * 3) + 2] = merge == "restart" ? 1 + Below(columns, r, column) : merge == "continue" ? 0 : 1;
+        }
+
+        return placing;
+    }
+
+    /// <summary>
+    /// Everything a row of a table comes to turns on, besides what it holds: the document's facts, how its table is set, where it stands among the
+    /// rows, and where each of its cells stands in the grid — the column it starts at, how many it spans, and how many rows it reaches down, three to a cell.
+    /// </summary>
+    private sealed record RowStands(DocxFacts Facts, string? Style, DocxTableConditions Conditions, DocxTableLook? Direct, int Row, int Rows, int Cells,
+                                    int HeaderRows, int RowBand, int ColumnBand, int[] Grid)
+    {
+        public bool Equals(RowStands? other) =>
+            other is not null && ReferenceEquals(Facts, other.Facts) && Style == other.Style && Conditions.Equals(other.Conditions)
+            && Equals(Direct, other.Direct) && Row == other.Row && Rows == other.Rows && Cells == other.Cells && HeaderRows == other.HeaderRows
+            && RowBand == other.RowBand && ColumnBand == other.ColumnBand && Grid.AsSpan().SequenceEqual(other.Grid);
+
+        public override int GetHashCode() => HashCode.Combine(Style, Row, Rows, Grid.Length);
+    }
+
+    /// <summary>A row as formatted, where it stood, and the counts of every list before it and after it.</summary>
+    private sealed record RowAs(RowStands Stands, DocxCounts Before, DocxCounts After, ContentNode Made);
+
     /// <summary>How many rows below <paramref name="row"/> carry on a merge down in grid column <paramref name="column"/>.</summary>
-    private static int Below(List<List<(int Column, int Span, string? Merge)>> columns, int row, int column)
+    private static int Below(List<(int Column, int Span, string? Merge)[]> columns, int row, int column)
     {
         var count = 0;
         for (var r = row + 1; r < columns.Count; r++)
         {
-            var carried = columns[r].Any(cell => cell.Column == column && cell.Merge == "continue");
+        var carried = false;
+        foreach (var cell in columns[r]) carried |= cell.Column == column && cell.Merge == "continue";
             if (!carried) break;
             count++;
         }

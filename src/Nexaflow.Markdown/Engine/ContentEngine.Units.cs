@@ -68,7 +68,7 @@ public sealed partial class ContentEngine
     /// and kept with the version for whatever asks next: so the screen, its pages' facts and paper read one index of the version. For any other,
     /// worked out afresh, as nothing else asks for it.
     /// </summary>
-    private static IReadingSyntax? SyntaxFor(ContentLanguage language, ContentDocument document)
+    internal static IReadingSyntax? SyntaxFor(ContentLanguage language, ContentDocument document)
     {
         if (language.Syntax is null) return null;
         if (language.Paging is null) return language.Syntax(document);
@@ -176,12 +176,14 @@ public sealed partial class ContentEngine
                                  .Select(stage => stage is ISlowStage slow ? Staging(language, window.ListedIn.Stretch(start, unit.Width), slow) : stage)
                                  .ToList();
 
-            var worked = stages.Count == 0 ? tree : new AstPipeline(stages).Run(tree);
+            // What the parser says it changed holds for the tree it read, and so for what the stages are handed where nothing bound it otherwise.
+            var told = ReferenceEquals(tree, unit.Tree) ? unit.Change : null;
+            var worked = stages.Count == 0 ? new StagedTree(tree, told) : new AstPipeline(stages).Run(tree, told);
 
-            this.Said(unit.Tree, new UnitFacts(OutlineUnit.Of(worked.Children, unit.Width, promoted: stages.Any(stage => stage is IOutlineStage)),
+            this.Said(unit.Tree, new UnitFacts(OutlineUnit.Of(worked.Tree.Children, unit.Width, promoted: stages.Any(stage => stage is IOutlineStage)),
                                                targets.Reported, targets.Defined));
 
-            return new StagedUnit(unit.Tree, worked, unit.Width, this.KeyFor(showing, start, unit.Width), targets, window.Defined);
+            return new StagedUnit(unit.Tree, worked.Tree, unit.Width, this.KeyFor(showing, start, unit.Width), targets, window.Defined) { Change = worked.Change };
         }
         finally
         {
@@ -280,7 +282,8 @@ public sealed partial class ContentEngine
             if (!this.Shows(window, index) || this.Standing(window, index, showing, room, readOnly) is not { } standing) continue;
 
             laid[index] = standing;
-            if (Drew(language, standing)) (high, wide) = (high + standing.Laid.Height, wide + window.Listed[index].Unit.Width);
+            // A unit read only so far is laid for what is read of it: the rest is the unread characters the reading leaves room for.
+            if (Drew(language, standing)) (high, wide) = (high + standing.Laid.Height, wide + (window.Listed[index].Unit is var unit && unit.ReadTo is { } readTo ? readTo : unit.Width));
         }
 
         var perCharacter = wide > 0 ? high / wide : Unsaid(showing.Style, room);
@@ -326,11 +329,12 @@ public sealed partial class ContentEngine
     {
         if (language.LineHeight is not { } line) return width * perCharacter;
 
-        var document = window.ListedIn;
+        // Listed from what the parser now holds, just before it is placed: its lines are the parser's to say.
+        var written = window.Parser;
         var end = start + width;
 
         // A stretch ends where a line starts, so its lines are the breaks in it — and the last line too, where it runs to the end.
-        var lines = document.LineOf(end) - document.LineOf(start) + (end >= document.Length ? 1 : 0);
+        var lines = written.LineOfWritten(end) - written.LineOfWritten(start) + (end >= written.LengthWritten ? 1 : 0);
         var rows = (double)lines;
 
         if (showing.WrapsLines)
@@ -448,7 +452,8 @@ public sealed partial class ContentEngine
     /// reaches — the screen and a screen either side of it, in the unit's own frame, and the caret, each end of what is picked out and where
     /// the reader went, where they are in it — or null where all of it is to be laid, as where the content is laid whole.
     /// </summary>
-    private LayoutReach? ReachOf(ContentWindow window, int index, double[] tops) => _windowing ? this.ReachIn(window, index, tops, this.Reach()) : null;
+    private LayoutReach? ReachOf(ContentWindow window, int index, double[] tops) =>
+        _windowing || _layingSeen ? this.ReachIn(window, index, tops, this.Reach()) : null;
 
     /// <summary>
     /// What of the unit at <paramref name="index"/> of <paramref name="window"/>, standing where <paramref name="tops"/> puts it, the reader
@@ -802,6 +807,9 @@ public sealed partial class ContentEngine
         /// <summary>How many characters it stands for.</summary>
         public int Width { get; } = width;
 
+        /// <summary>What changed in the tree staged before it to make <see cref="Tree"/>, where every stage could say — what its first reading is told.</summary>
+        public SyntaxChange? Change { get; init; }
+
         public StagingKey Key { get; } = key;
 
         /// <summary>What it defines, and every question its stages asked of the document's.</summary>
@@ -822,16 +830,22 @@ public sealed partial class ContentEngine
         /// <summary>Whether something its stages read into it, which its characters do not say, has changed since — so it is worked over again.</summary>
         public bool Stale { get; set; }
 
-        private (int Start, ContentDocument Document, ContentReading Reading)? _placed;
+        private (int Start, ContentReading Reading)? _placed;
 
-        /// <summary>A reading of it standing at <paramref name="start"/> in <paramref name="document"/> — made once for each place, and kept while it stands there.</summary>
+        /// <summary>
+        /// A reading of it standing at <paramref name="start"/> in <paramref name="document"/> — made once, and kept while it stands there. The unit is
+        /// its tree, which prints as the characters it was read from, so they are the same characters whatever else the document now holds: a
+        /// keystroke elsewhere keeps its reading, parts and all, and one before it moves the reading along without cutting the characters out again.
+        /// </summary>
         public ContentReading Placed(int start, ContentDocument document)
         {
-            if (_placed is { } placed && placed.Start == start && ReferenceEquals(placed.Document, document)) return placed.Reading;
+            if (_placed is { } placed && placed.Start == start) return placed.Reading;
 
             // A reading's document is the characters it prints as: the unit's own stretch of the document, as a body's reading is its body's.
-            var reading = ContentReading.Of(this.Tree, start, document.Stretch(start, this.Width));
-            _placed = (start, document, reading);
+            // Its first reading is told what changed since the tree staged before it; one placed again stands for the same tree, nothing changed.
+            var change = _placed is null ? this.Change : new SyntaxChange(this.Tree, []);
+            var reading = ContentReading.Of(this.Tree, start, _placed?.Reading.Document ?? document.Stretch(start, this.Width), change);
+            _placed = (start, reading);
 
             return reading;
         }

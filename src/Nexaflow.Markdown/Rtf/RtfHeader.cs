@@ -1,4 +1,5 @@
 using System.Text;
+using Nexaflow.Markdown.Ast;
 
 namespace Nexaflow.Markdown.Rtf;
 
@@ -34,8 +35,29 @@ public sealed class RtfHeader
     /// <summary>Where a table the document does not have goes: after the font table where it has one, else after the words naming the format.</summary>
     public int TablesAt { get; }
 
+    /// <summary>How many characters of a document are printed first to read its head from — a head is seldom longer.</summary>
+    private const int HeadPrinted = 16 * 1024;
+
     /// <summary>What <paramref name="source"/>'s head names — read no further than its body's first words.</summary>
-    public static RtfHeader Read(string source)
+    public static RtfHeader Read(string source) => HeadRead(source).Head;
+
+    /// <summary>
+    /// What the head of <paramref name="document"/> — a document's root, starting where its source does — names, printed from the tree only as far
+    /// as the head reaches: a stretch at its start, printed again four times as long while the head reads on past it, so a long document is
+    /// never printed whole to learn its tables.
+    /// </summary>
+    public static RtfHeader Read(ContentPart document)
+    {
+        for (var reach = HeadPrinted; ; reach *= 4)
+        {
+            var to = (int)Math.Min(document.End, (long)document.Start + reach);
+            var (head, ended) = HeadRead(document.PrintedBetween(document.Start, to));
+            if (ended || to == document.End) return head;
+        }
+    }
+
+    /// <summary>What <paramref name="source"/>'s head names — read no further than its body's first words.</summary>
+    private static (RtfHeader Head, bool Ended) HeadRead(string source)
     {
         var fonts = new List<(int, string)>();
         var colours = new List<uint?>();
@@ -80,13 +102,13 @@ public sealed class RtfHeader
                     }
 
                     depth--;
-                    if (depth == 0) return Made();
+                    if (depth == 0) return Ended(true);
                     continue;
 
                 case RtfTokenKind.Word when table == Table.None:
                     if (depth == 2 && token.Is("fonttbl")) (table, tableDepth) = (Table.Fonts, 2);
                     else if (depth == 2 && token.Is("colortbl")) (table, tableDepth) = (Table.Colours, 2);
-                    else if (depth == 1 && token.Name is "pard" or "par" or "plain" or "sectd") return Made();
+                    else if (depth == 1 && token.Name is "pard" or "par" or "plain" or "sectd") return Ended(token.End < source.Length);
                     else if (depth == 1 && tablesAfter is null) afterOpening = token.End;
                     continue;
 
@@ -125,11 +147,14 @@ public sealed class RtfHeader
                     continue;
 
                 case RtfTokenKind.Text when table == Table.None && depth == 1 && !source.AsSpan(token.Start, token.Length).IsWhiteSpace():
-                    return Made();
+                return Ended(true);
             }
         }
 
-        return Made();
+        return Ended(false);
+
+        // The head, and whether it was read to where it ends rather than to where the characters given ran out.
+        (RtfHeader, bool) Ended(bool reachedItsEnd) => (Made(), reachedItsEnd);
 
         void Named()
         {

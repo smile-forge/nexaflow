@@ -4,6 +4,7 @@ using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Mermaid.Sankey;
 
@@ -34,9 +35,10 @@ namespace Nexaflow.Markdown.Mermaid.Sankey;
 /// a sankey writes, Mermaid spells.
 /// </para>
 /// </summary>
-public sealed class SankeyParser : ITranspile
+public sealed class SankeyParser : SourceParser
 {
-    private SankeyParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public SankeyParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -87,7 +89,10 @@ public sealed class SankeyParser : ITranspile
         node.Kind == MermaidKinds.Amount || (node.Kind == MermaidKinds.Name && node.Width <= 2);
 
     /// <inheritdoc/>
-    public static ContentChange? Rewrite(ContentChange change) => Transpiles.Spelling(change, Spelled);
+    public static ContentChange? Spell(ContentChange change) => Transpiles.Spelling(change, Spelled);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>
     /// What a name says: what is between its quotes where it has them, with a quote written twice standing for one, and

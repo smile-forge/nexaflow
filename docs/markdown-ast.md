@@ -40,8 +40,8 @@ permissions are unremarkable.
 languages and their parsers, stages and builders, and under `Engine/` the engine itself — `ContentEngine`, the language
 table and each language's edits and ribbon models, the stages the engine adds, find, the view's numbers (the room content
 is laid in, where the page stands, which lines, marks and carets stand near the screen), what a copy holds, and the walk
-that writes a document out — with each view's editing state (`ContentEditor`, `ContentFind`) and a document read by
-characters, words and lines (`ContentTextUnits`) in `Editing/`. What draws it is `Nexaflow.Visuals.Avalonia.Text`: the surface
+that writes a document out — with each view's editing state (`ContentEditor`, `ContentFind`) and what is written read by
+characters, words and lines (`ContentTextUnits`, asked of the parser through `IWrittenSource`) in `Editing/`. What draws it is `Nexaflow.Visuals.Avalonia.Text`: the surface
 (`NexaTextSurface`), turning Avalonia's keys, pointer, properties, scrolling, commands and the screen reader's text pattern into
 the engine's calls; the element, which paints; the margins; the clipboard's formats; and the medium and painter (`Painting/`).
 Its medium sets words as Windows sets them — a face's lines stood as DirectWrite stands them, a character the face lacks set in
@@ -109,9 +109,23 @@ origin, and a tree marking no other counts from its unit's start throughout, as 
 how far a move reaches. Inside an origin a stage regroups and reorders against offsets as it would anywhere, and a table's
 or a diagram's cells keep places only the space they stand in explains. A reading moved along — every paragraph below a
 keystroke — moves only the origins it is made of: an origin saying no offset is the same object wherever it stands, and one
-saying an offset is that one number made again, nothing inside it rebuilt (`ContentNode.FurtherOn`). Whatever is keyed on
+saying an offset is that one number made again, nothing inside it rebuilt (`ContentNode.FurtherOn`). What stands between
+origins — the line ends between a text's blocks — says no offset either, so it too is the very piece it was: a move makes
+again only what names a place. Whatever is keyed on
 it — a stage's output kept, a block's laying — is found again. Where a part stands in the document is worked out from the
 origins above it (`ContentPart`); nothing reads a piece's offset alone as where in the document it is.
+
+**A piece's children are a list built for the edit** (`ContentList`). A list no longer than a run (thirty-two) is one array,
+as it was handed over; a longer one is held as runs — a balanced tree of arrays of thirty-two (`ContentRuns`) — so a list
+made from another by a change (`With`, `Spliced`, `Concat`, `Slice`) shares every run the change did not reach. A keystroke
+among a hundred thousand blocks makes again the run holding the block and the few nodes over it. Readers see none of this:
+a list is read by place and walked as it always was. What a run holds is summed once and kept with it (`ContentFlow`): how
+many characters it prints as, where the last piece in it naming a place ends, and whether moving it along moves anything.
+So a piece's width, where any child of a long list begins (`ContentPart`), which child a place in the source falls in
+(`PartsPlacedFrom`), and which children a move reaches (`MovedAlong`) are asked of the runs on the way. They are never asked
+of every child. What follows a change splices what it made into the children it made before (`SyntaxChange.Followed`).
+Children no change names are told apart from the children that stood there a run at a time, and a run both lists share is
+passed over whole. A parser that splices the children it reads again therefore leaves every stage after it splicing too.
 
 **R5 — `Print(Parse(s)) == s` for every input, malformed included.** Nothing a reader can type is outside the AST.
 
@@ -210,11 +224,34 @@ in the background — and for a reading past 128 KB only once typing pauses. A s
 from what holds it; what the parse changed (`GetChangedRanges`) colours again every unit it reaches. Until a unit's
 colours land, it is coloured as it was last found, moved along by every change since. Units are cut at line ends because
 code is laid line by line, and a line that wraps wraps onto rows of its own; what the code means never turns on where a
-unit stops. Inside a unit each
-line is a block of its own (`CodeKinds.Line`), so a line reading as it did — the same characters coloured the same — is
-set down as it was laid (`WithUnchanged`, `LaidBlocks`), and a keystroke lays the line it was typed on. Each line is laid as
-a tree of its own, its picture kept once painted, and put down in the unit's by a mount (`LayoutMount`), so a line kept
-costs one piece whatever it holds, and what it stands for is found again only when asked. Where the content is laid where
+unit stops.
+
+**Code and text are read as lines, and grouped as their language nests them.** The parser reads a unit into its lines
+(`LineStretches`, `LineShape`): each an origin naming no place of its own, holding what is written on it as one piece standing
+for its characters where they are held, and its line end. Read again after a change, it reads only the lines the change
+reached and says which (`ContentParse.Change`), every other line the very line it was; lines are found by the reading's own
+line index, so nothing is copied to read them, whether the unit is read whole (`ContentLanguage.ReadsInPlace`) or a stretch at
+a time. A stage then groups them (`LineGroups`): code's highlighter by the blocks its grammar folds (`CodeHighlights`) — a
+class, a method, each a group (`LineKinds.Block`) holding its lines and the blocks inside it — and text, or code no grammar
+reads, by how many (`LinesGrouped`); lines no block holds go in runs of at most thirty-two (`LineKinds.Run`). A group names no
+place of its own either. Told what the parse read again, a stage follows it rather than working the unit over: the lines read
+again go where the first line they replace stood, in its group, a run grown past twice its length is cut again, and every
+other group is the group it was (`LineGroups.Followed`) — so a keystroke makes the group it was typed in and the groups holding
+it, and nothing else. Until the grammar's colours land, the lines read again are coloured as the reading was last found
+coloured, and where they stand is kept as touched. When colours land, the stage colours again only what was touched and what
+every parse since found otherwise (`CodeSyntax.ChangedSince`: the last sixty-four parses, each carried through the edits of
+those after it), a line coloured as it was staying the very line, and groups again only inside the innermost group holding
+the change whose own block the grammar still folds and that no fold reaches across. A unit whose parses since are not all
+known is coloured and grouped again whole (`LineGroupsTests`, `CodeLineGroupsTests`).
+
+Each line is laid as a tree of its own, its picture kept once painted, and put down by a mount (`LayoutMount`), so a line kept
+costs one piece whatever it holds; each group is laid as a tree of its own holding its lines and groups. A line's laying is kept
+by the line and a group's by the group, in the document's `StageMemory` (`LinedBuilder.KeptGroup`): a group that is the very
+group it was laid from, in the same settings, with no fold reaching it, is put down again where it now stands — without a
+look at its lines where it lies wholly out of the reader's reach and laid none, or wholly in it and laid them all, and line by
+line, and group by group inside it, only where the reach's edge crosses it. So a keystroke lays the groups it was typed in and
+mounts the rest (`CodeKeptLayingTests`). A unit not laid is said as tall as its line ends say, each a piece of its own, so no
+character is read to say it (`LinedSetting.HeightOf`). Where the content is laid where
 the reader is, a unit lays only the lines the reader reaches (`LayoutHost.Reach`): the screen and a screen either side of
 it, and the lines holding the caret, each end of what is picked out and wherever the reader went — every other line leaving
 the room it takes, so the unit stands as tall as all of it. What it laid it says (`Laid.Reached`); a unit stands laid only
@@ -226,15 +263,16 @@ end of a long document — goes there as it is, and is laid there and brought on
 brought onto the page — found, gone to, laid to — is left where it stands if it is on the screen already, and otherwise stood
 half way down it, so what comes before and after it is there to read it by (`ContentEngine.BringOnto`); a caret kept on the
 screen as it moves is brought only as far as it needs. A builder that cannot lay part
-of what it reads lays all of it, as every builder but those laying line by line does. A line of code is coloured
-and cut in one pass (`CodeParser.InLines`), and one said and coloured as a line the reading was cut into before is that
-line again (`CodeLinePool`), moved along where it now stands — so colours landing for a unit make only the lines they
-changed, and a block is hashed once: a block handed back as the very block it was is taken as itself, and the hash of every other
-goes with what was laid for it (`LaidBlock.Shape`), so nothing beside the reading is kept for a block.
+of what it reads lays all of it, as every builder but those laying line by line does. Where a builder keeps blocks by
+where they come among a unit's parts (`WithUnchanged`, `LaidBlocks`), a block is hashed only where it is to be matched by
+what it says: a block handed back as the very block it was is
+taken as itself, one the change says was written in is laid afresh without being hashed, and the blocks of a reading leaving are
+listed by their hashes only when a block asks to be matched; the hash goes with what was laid for it (`LaidBlock.Shape`), so
+nothing beside the reading is kept for a block.
 
 **Text shown as typed** — a page's source beside the page, under `ContentLanguages.AsTyped` — is plain text (`Shipped.Text`). Its
-reading holds the characters as written, cut for the stretches laid into lines, each its words and the spaces between them
-(`TextParser.InLines`, run as the stage `TextIntoLines`): the pieces whatever looks into text — a spelling, a name — finds there.
+reading is its lines, each one piece of what is written on it and its line end, read as code's are and grouped by how many
+(`TextParser`, `LinesGrouped`): the pieces whatever looks into text — a spelling, a name — finds there.
 Text and code are laid line by line on one base (`LinedBuilder`): the language says what its stretch and its lines are laid as,
 what each piece is inked in and which runs a line is set as — a token each for code, the whole line for text — and the base lays,
 keeps and wraps them. Where the host asks for it (`LayoutHost.WrapsLines`, set by `NexaTextSurface.WrapsLines`), a line too long
@@ -715,7 +753,16 @@ surface makes one of its own. The engine showing it is its view (`IContentEditor
 there, pick that out, write this over it, bring line forty half way down — goes to the engine and is made as a key is made,
 and the engine says back where it now stands (`ContentEditor.Stood`), so the editor stands wherever the engine does and says
 so once (`CaretMoved`, `SelectionChanged`, `Scrolled`). With nothing showing it the editor makes what it is asked itself, and
-a line asked for waits for something to show it, so a view-model drives it, and is tested, with no control at all. A place
+a line asked for waits for something to show it, so a view-model drives it, and is tested, with no control at all.
+
+**What is written is the parser's to say.** Nothing but the parser holding a source reads its characters: the editor, its folds,
+the margins' line numbers and fold marks, the marks laid over the screen, go to line, a copy, find and the screen reader's text
+pattern all ask it (`IWrittenSource`, which `SourceParser` is) — how long it is, its lines, a stretch of it, where a word ends,
+the places a query finds and where they went after a change. The view hands it out (`ContentEditor.Written`, the engine's
+parser); with nothing showing it, the editor asks a parser of the document read as plain text (`SourceParser.Plain`). A find
+holds only places and the version they were found in (`IWrittenSource.VersionWritten`) and asks the parser to find them again
+or carry them, so the characters a change wrote over are compared only by the parser. The file a long page stands over is read by
+what holds it (`ShownFile`, `ContentFileWindow`, `FileFind`), which is that file's source. A place
 held in the document — a fold's ends, a mark, a bookmark — is a `ContentAnchor` (`EditedDocument.Anchor`), carried through
 every change and every step taken back before the change is said, by the one rule every place is carried by
 (`ContentChange.Carried`): what is written in front of it pushes it along, and a stretch written over that holds it leaves it
@@ -739,8 +786,8 @@ lines of a file a page shows (`FileFind`, through `ShownFile`, so a window onto 
 whole file) it reads a line at a time off the page, finds the lines a query (`LineQuery`) finds, marks the query's matches on the
 lines drawn and no others, steps from the line looked at or from the caret, narrows to lines chosen, and runs again once writing
 pauses, the reader kept on the match they were on. Over a document held whole (`PlaceFind`) it finds a place at a time — by a
-query asked of each line, found again after an edit only on the lines it touched, or by a finder reading what a page draws — and
-is found again when the page says the document has come to read. The Text and log viewers, the code editor, the Markdown page and
+query the parser asks of each line, found again after an edit only on the lines it touched, or by a finder reading what a page
+draws — and is found again when the page says the document has come to read. The Text and log viewers, the code editor, the Markdown page and
 the surface all drive it.
 
 What happened is the engine's to say, and the surface says it again to the page as routed events: `SourceChanged` (what
@@ -826,15 +873,21 @@ A tree that puts trees down puts its caret places together from each mounted tre
 tree (`MountedList`): a tree made only of mounts, with what its top offers, and a tree with pieces of its own among them —
 a block holding a fence's lines — with its own pieces' places, one after another by where in the source each stands
 (`LayoutTree.Among`), the whole gathered afresh only where something of its own stands inside what a mounted tree stands
-for. It says the first place below a height from the first unit reaching down that far (`StopBelow`). A mount and the top of
+for. The first place below a height, and the last above one (`StopBelow`, `StopAbove`), are asked of where a tree's places
+stand (`PlaceSpans.FirstBelow`, `LastAbove`), going down only into a tree whose piece reaches that far, so the screen's edges
+cost the trees down to them and never a list of every place. A mount and the top of
 the tree it puts down are no pieces any question of the layout meets, but the top is drawn as it was laid — where it
 stands, how it is painted and the picture it keeps — and where a caret may rest at its edges is its tree's: painting, and
 gathering places, walk what a piece holds as drawn (`LayoutPiece.DrawnChildren`), meeting each mounted tree's top, where
 every other walk goes straight through it. A block that puts trees down keeps no picture of its own; the trees it puts down
 keep theirs, so only those near the screen are painted, however much the block holds.
 
-**A body read a stretch at a time is laid a unit at a time too** (`ContentEngine.BodyLaid`). It has a window of its own,
-kept against the body through every version of it (`ContentBody.Continuity`), laid by the same methods as the content's: its
+**A body read a stretch at a time is laid a unit at a time too** (`ContentEngine.BodyLaid`). Its parser is the holder's: the
+parser holding the source the body is written in makes it, keeps it against the body through every version of it
+(`ContentBody.Continuity`), and tells it what it now reads (`SourceParser.BodyParser`), as it says where the body's own
+characters stand and hands them out as a document of their own (`BodySpace`, `BodyCharacters`) — the engine reads a body only
+from that. The engine keeps a window over it, kept against the body the same way and read from whichever parser holds the
+source now, laid by the same methods as the content's: its
 units worked over in its own characters and placed in the document through its space, a container's marks put back unit
 by unit (`ContentNested.Spliced`), and put together into a tree as tall as all of it — exact for code, estimated for prose
 — that its holder copies in: that tree's top, which stands for the whole body as the top of a body laid whole does, and a
@@ -857,13 +910,19 @@ What one unit says reaches the others through the engine, never by one unit read
   with it.
 
 The document read as blocks is its units: what asks for the block at a place asks the unit holding it, worked over then
-where nothing has laid it. What spares a unit laid again is reuse inside it, keyed on identity, never on a guess about
-what an edit touched:
+where nothing has laid it. What spares a unit laid again is reuse inside it, keyed on identity and on what the parser says
+it read again, never on a guess about what an edit touched:
 
-- **A block written as it was is read as it was.** The engine keeps a parse per document (`MarkdownParser.Parsing`)
-  that hands back every block written exactly as last time beside the same definitions as the very block it handed out
-  then, finished, so a keystroke reads and walks only the block it was typed in. `RereadingTests` holds such a reading
-  to the same document read from nothing.
+- **A block written as it was is read as it was.** Every block of a markdown reading is an origin its pieces count from,
+  saying no place of its own, and so is what stands between blocks, so a block stands for itself wherever it now stands. The
+  reader keeps, for each block a reading could start at, what stands in front of it on its line (`MarkdownRead`). Read again
+  after a change (`MarkdownReading.Again`) — by the parse the engine keeps per document (`MarkdownParser.Parsing`) or a unit
+  told what it was read as — it starts at the nearest such block before the line the change starts on, joins on to what it
+  read before once it stands past the change where a block it read starts the same way, and says which blocks it read again.
+  A block it reads again written exactly as last time beside the same definitions is the very block it handed out then,
+  finished (`MarkdownBlocks`), and the change names only the pieces that now say something else — so a keystroke reads and
+  walks only the block it was typed in. `MarkdownRereadingTests` and `RereadingTests` hold such a reading to the same
+  document read from nothing.
 - **A block that reads as it did is laid as it was.** `WithUnchanged` says which of a unit's blocks are one a unit it
   replaced had — handed over as those units leave (`Leaving`) — the same characters *and* everything worked out about
   them, so a paragraph whose link was defined again elsewhere is not the same. What the builder laid for such a block
@@ -877,6 +936,43 @@ what an edit touched:
   count carried in from the pieces before it, the facts the document's other parts say — and finds it again when the parser hands back
   the same piece (§2, origins); the edit handling forgets what an edit reaches beyond the piece it writes in. What a stage keeps goes
   with the piece it was made from, and a stage that asks to keep nothing costs nothing.
+- **What changed is told, where what made the tree can say** (`SyntaxChange`). A parser that read again only what a change
+  reached says which runs of which node's children it made again, by the way down to them, and what the change is in its
+  language's own words (`ChildChange.Kind` — the docx parser's `DocxChange.Characters`, only characters between tags
+  written). Each stage is told it with the tree (`IAstStage.Run(tree, change)`) and follows it from what it made of the tree
+  before (`StageMemory.Staged`): it works over only what the change reached and says in turn what it changed, or hands on
+  none where it cannot say — a count carried on otherwise, a note numbered again — and every stage after it works its tree
+  over whole. The builder is told it with the reading (`ContentReading.Change`). An OpenDocument's stages follow it down to the
+  text's blocks and work each block it reached over whole (`OdtFollowing`). RTF is formatting as a state rather than a structure, so
+  its reader keeps, for each block it reads, what a reading starting there starts from — wherever nothing but the groups round the
+  text is open — and each block is an origin its pieces count from: read again, it starts at the nearest such block before the
+  change, joins on to what it read before once it stands past the change where a block it read starts in the same state, and says
+  which blocks it read again (`RtfReading.Again`). Markdown's stages follow it block by block: what the document defines
+  (`WithTargets`), the links by name and abbreviations read by it (`WithReferences`), the headings (`WithOutline`) and the pictures
+  found (`WithImages`) are worked out again only for the blocks it reached, and every name or picture a block kept asked about is
+  asked again — so whoever keeps what the stages made knows still what it turns on — and where one is answered otherwise, the tree is
+  worked over whole. `DocxRereadingTests`, `OdtRereadingTests`, `RtfRereadingTests` and `MarkdownRereadingTests` hold what a parse
+  says against what it read, and `DocxKeptStagesTests`, `OdtKeptStagesTests` and `MarkdownRereadingTests` every stage's following
+  against its tree worked over from nothing.
+- **A Word document lays only what a change reached and what the reader reaches, and pours its pages again only from where
+  it landed.** A table is laid
+  as its rows (`DocxTableLaid`): a row written in is laid again in the columns the table has, every other row kept, and the
+  paging puts the rows down one by one. A block kept is put down as it was laid, and what it names is found in the reading
+  as it now is only on a page a reader reaches (`DocxPlaced`, `DocxBlockAt`). The pouring is kept (`DocxPoured`): the pages
+  before the one holding what stands just before the first thing poured otherwise are taken as they were, and the pages after
+  it from the first page that starts as one of them did, after everything poured otherwise. The body's blocks are flowed
+  again only where the reading's change lands (`DocxBuilder.SectionsFollowed`): each section's blocks are spliced through
+  the change and the blocks after it moved along (`DocxBlockAt.MovedBy`), each standing in the body as the laying finds it
+  (`DocxBodyAt`); a change touching a paragraph that ends a section flows the body whole, and laid again for a reader who moved,
+  nothing written, the sections and the pouring are the very ones laid before. A block nothing laid before is laid only once the
+  pouring comes to it (`DocxFlowBlock.LaidBy`), and the pouring stops before the first block of a page starting past what the reader
+  reaches, every place the reader names behind it, never short of what the kept pouring poured (`DocxPaging.Enough`); poured on from
+  where it stopped once the reader comes past it, the blocks it has not come to leave room for about as many pages as they come to,
+  counted with the pages for a page count (`DocxBuilder.PagesUnpoured`). The pages are put down sixteen at a
+  time (`PageRuns`), each run a tree of its own, mounted at its first page's top: a run holding the same pages at the same
+  heights, in the same paper, with none of them put together this time, is mounted again as it was. `DocxKeptLayingTests` holds a
+  document typed in to the same document laid from nothing, and `DocxKeptLayingCorpusTests` real documents
+  (`NEXAFLOW_DOCX_TYPED`).
 - **Slow work is never waited on** — see [§8](#8-the-engine).
 
 ## 12. Adding a language
@@ -1160,16 +1256,31 @@ how many, where each is written, how large each is shown, what each is drawn fro
 ### OpenDocument text
 
 **An OpenDocument is read as the XML it is written as**: a package's styles part, its content part, then its settings part, as
-the Writing page hands it over (`OdtPackage`, which parts them again to save), or a flat document whole. The settings come last so
+the Writing page hands it over — each read where it stands inside the package, as a Word document's parts are (`OdtPackage`,
+which parts them again to save, writing a part nobody changed as the bytes it was read from) — or a flat document whole. The settings come last so
 the parts written in stand where they did, and say how the document is shown (`OdtSettings`): whether its tracked changes are. `OdtParser` reads XML and nothing else — every element, attribute,
 run of text, reference, comment and instruction a piece standing where it was read from, the character a reference spells hung
-beneath it — and reads the whole document as one unit. A document's parts, each part's sections and its text's blocks are origins saying no
+beneath it — and reads the whole document as one unit, though only as far as it is wanted: the engine asks it to stop softly
+(`ContentStretch.SoftMaxLength`), and it stops before the first of the text's blocks past that many characters of them, what it has not read
+held as one leaf of the document's characters, without copying them, inside the text, its part and the part's body, which stand open round it
+(`Kinds.Unreached`, `ContentParse.ReadTo`). Handed that tree again (`ContentStretch.ReadingOn`), it reads on from there, a stretch of blocks at
+a time, and, come to the end of the text, closes what stood open round it and reads the rest; it says what it added down the elements standing
+open (`SyntaxChange`), so the stages and the pages work over only the blocks read on. A change wholly past where it stopped reads nothing — what
+is not read stands for as many characters as it now holds — and one reaching into it reads the document again. A unit read only so far is its
+reading's last (`ContentUnit.ReadTo`): the engine reads it on where the reader comes to more of it (`ContentUnits.ReadsOn`), never in the
+background, and leaves room past it for the characters it has not read, at as tall a character as what it laid. A document's parts, each part's sections and its text's blocks are origins saying no
 offset, so a block a change moves along is the very block it was; after a change the parser reads again, from the characters where they
 are held (`ContentStretch.ReadBefore`), only the innermost element standing round the change — or the stretch of an element's parts the
-change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was. What every stage made of
-an origin is kept in one record, by the piece the parser read it as (`OdtKept`, `OdtElementNode.AsRead`, `StageMemory`), each stage's with
-the very piece it was handed and what else it turns on: the namespaces in force, the sheet, the notes counted before it, where the outline's
-count stood. Its stages say what the XML means, each in the language's own nodes
+change touched, where it reads on its own as it would where it stands — and hands back every other piece as it was, saying which it read
+again by the way down to them (`SyntaxChange`). Each stage follows that down the parts, sections and text that hold the blocks
+(`OdtReading.AboveBlocks`), takes every block the change left as what it made of it before, and works each block it reached over whole —
+so it says the change on cut to blocks (`OdtFollowing.Told`), and a stage after it does the same. What every stage made of an origin is
+kept in one record, by the piece the parser read it as (`OdtKept`, `OdtElementNode.AsRead`, `StageMemory`), each stage's with the very
+piece it was handed and what else it turns on: the namespaces in force, the sheet, the notes counted before it, where every list's and the
+outline's count stood before and after it. A block worked over again starts from where the counts stood before the block it stands for
+and must leave them where that block left them, and the pictures a change reaches must be the pictures it took away; where that cannot be
+said the stage works its tree over whole, each block it reaches still taken from its record where its record says the same. Its stages
+say what the XML means, each in the language's own nodes
 (`OdtElementNode`, `OdtDocumentNode`): what each name is by the namespace its prefix is bound to (`ResolveNames`); how every
 paragraph, span, table, row, cell, section, note and frame is set, down its styles' parents to its family's default, each part's
 automatic styles kept apart (`ResolveStyles`, `OdtStyleSheet`); which of a paragraph's spaces it draws (`ReadSpaces`); the label
@@ -1180,17 +1291,29 @@ insertions underlined and deletions struck through, where its settings show chan
 **Pages are the builder's.** `OdtBuilder` breaks every paragraph into lines and every table into rows, each a slice as tall as
 measuring its words and its faces says, then fills pages with the slices in order — each page its layout's size and margins, mirrored
 on left-hand pages where the layout says, its header and footer laid for that page, its body in its columns, the footnotes its lines
-cite at its foot — and marks each page a sheet of its own for paper. The document is read as one unit whose windowed parse never
-stops short (`OdtParser.Windowed`), so its pages follow one another and the engine still asks for only what the reader reaches: a
-slice's tree is set only when a page it lands on is, the pages the reader does not reach stand as their paper, and what was set is
-said as the stretches of source those pages were drawn from (`Laid.Reached`). A page number written in the text says the page it
+cite at its foot — and marks each page a sheet of its own for paper. The document is one unit, so its pages follow one another, and
+the engine still asks for only what the reader reaches (`LayoutReach`): pages are filled only until one starts past the reach with every
+place it names behind it, and never short of what the filling before filled (`Filling.Enough`) — the blocks after that, read or not, leave
+room for about as many pages as they come to, at as many characters a page as the pages filled hold (`PagesUnfilled`). A slice's tree is
+set only when a page it lands on is, the pages the reader does not reach stand as their paper, and what was set is said as the stretches of
+source those pages were drawn from (`Laid.Reached`). A page number written in the text says the page it
 lands on, since it is set as that page is laid. Each block of the text is kept as the slices it was laid as, by the very block
 (`StageMemory`), with what laying it turns on — its room and its notes' room, the sheet, the settings, the pictures and changes the
 document holds, the style — and handed to the pages again as copies standing where it now stands (`OdtMove`): a slice's tree is laid at
-most once, and put down by a mount that finds every part it names where that part now stands, under a top standing for nothing, and passed over
-where it stands nowhere near the screen. Once a laying has put its pages down, a kept slice whose tree it did not make lets go of what measured
+most once — a line straight into the piece its mount puts it down in — and put down by a mount that finds every part it names where that part
+now stands, the slices of one block finding them the one way (`MovedParts`), and passed over where it stands nowhere near the screen. A word
+is shaped once while the layings keep setting it (`KeptShapes`, let go of when two layings in a row set none of it), and a page's header and
+footer are kept as the slices they were laid as for that page's number and count, so a keystroke in the body sets no header again.
+Once a laying has put its pages down, a kept slice whose tree it did not make lets go of what measured
 it and holds its heights alone; a later laying reaching it lays its block again from the block as it now reads. A block showing the page it lands on, or laid with trouble, is laid every time. So a keystroke lays the block it was
-typed in, and the pages are filled again from heights.
+typed in, and the pages are filled again from heights — the pages before the first block it reached taken as they were, and those after
+the last as soon as a page starts clean on a block it left (`Filling.Resumed`), each taken as a view sharing what the page is and holds
+with the page as it was filled (`OdtPage.Filled`), so a run of pages none of which the reader reaches holds the very pages it did. The
+filling takes over the arrays the last one said of its blocks, and the text's blocks stand where the last reading found them wherever
+they stand the same. The text's blocks are its parts made only as a page or
+an edit asks for one (`OdtBlocks`), and an edit finds where it writes by halves, down the parts standing over it (`OdtDrawn.Path`), so a
+keystroke in a document of thousands of blocks makes parts for the few it reaches. The pages are put down sixteen at a time,
+as a Word document's are (`PageRuns`), so a run of pages none of which the reader reaches is mounted again as it was.
 
 **Frames and shapes are the builder's too.** A frame holding the same thing several ways — an object, then a picture standing for
 it — is drawn as the first it can be. A shape's `draw:transform` is drawn through its matrix, each operation in the order written
@@ -1258,11 +1381,24 @@ writes again; a note, a frame or a shape — they are written beside it, and fur
 ### Word documents (DOCX)
 
 **A Word document is held as text too: its package's parts, each behind a line naming it.** `DocxPackage` (IO.Documents)
-unpacks the file into a folder of its own and writes its text parts out as the `docx` language reads them, each behind a
-`<?docx-part ?>` line saying which part it is and how its bytes were written (`DocxPackageText`); a picture stays in the
-folder, found by its name (`IContentPictures`), and saving packs the folder again with the parts as the text now says them.
+reads the file's text parts as the `docx` language reads them, each behind a `<?docx-part ?>` line saying which part it is and
+how its bytes were written (`DocxPackageText`). Nothing of the package is laid out anywhere: a package is a folder to the file
+system, so each part is read where it stands (`PackageTextPart`) — copied out to this disk on its own the first time it is
+reached, and read from there a block at a time as something reaches it (`ContentFile`), so a long document costs what is read
+of it — and a picture is found by its name inside the package (`IContentPictures`). Saving writes the package whole through
+the file system, a stretch at a time: each part as the text now says it, a part nobody changed as the bytes it was read from —
+which costs next to nothing to tell, since it still shares every leaf it was read into — and every other entry as it was.
 `DocxParser` reads the text into a copying tree of elements, so the WordprocessingML is the document and every edit is a
 change to it — what is typed is written into a run's `w:t`, spelled as Word spells it, and nothing nobody typed is touched.
+The package holds its main document last (`DocxPackage.Rank`), so the parser reads every other part whole and the main
+document's body only as far as it is wanted: as one unit, it stops before the first of the body's blocks past the stretch the
+engine asks for (`DocxReading.StoppingInTheBody`), holds what it has not read as one leaf of the package's characters among the
+body's blocks (`Kinds.Unreached`, `ContentParse.ReadTo`), and reads the body's own section, its end and the document's where they
+stand, found from the package's end — so the last section's pages are set out before the body is read. Handed that tree again it
+reads on a stretch of blocks at a time (`DocxReading.OnFromWhereItStopped`), saying what it added down the part, the document and
+the body. A change wholly within what it has not read reads nothing, one before or after it is read again as any change is, and
+one reaching into it reads the document from its start again (`DocxParser.InPlace`). A package that does not end with its main
+document's body is read whole.
 
 What an element means is the stages': `DocxNaming` names each by its vocabulary, takes the branch of each choice the markup
 offers (`mc:AlternateContent`) that this reader understands and passes the others over; `DocxReadPackage` reads what the
@@ -1275,7 +1411,9 @@ value the schema does not allow is read as Word reads it. Each stage keeps what 
 it was costs it nothing.
 
 `DocxBuilder` lays the document on pages, as Word does: section by section, a block at a time (`DocxBlockLaying`), with a
-line setter of its own (`DocxLineSetter`), because Word's spacing, tab stops and line breaking are not markdown's; floating
+line setter of its own (`DocxLineSetter`), because Word's spacing, tab stops and line breaking are not markdown's — each line laid out
+as written and then set in the order it is read, right-to-left words from the right, by the bidirectional algorithm's reordering
+(`BidiReordering`, which reading a PDF's right-to-left text back runs the other way); floating
 drawings are placed on the page their anchor's line lands on (`DocxFloating`), and WordArt's text is bent to the guides its
 shape draws (`DrawingTextWarp`). A block that cannot be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.

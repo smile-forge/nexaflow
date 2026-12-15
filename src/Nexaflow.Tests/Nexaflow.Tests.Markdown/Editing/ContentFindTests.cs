@@ -150,7 +150,7 @@ public class ContentFindTests
         var document = new EditedDocument(Haystack);
         using var editor = new ContentEditor(document);
         var gone = new List<(int Start, int Length)>();
-        var find = new PlaceFind(() => document.Current, () => editor.Found, gone.Add);
+        var find = new PlaceFind(() => editor.Written, () => editor.Found, gone.Add);
 
         Assert.AreEqual(4, find.Find(Needle, from: 10), "a place at a time");
         Assert.AreEqual(1, find.At, "the first at or after where it was asked from");
@@ -172,7 +172,7 @@ public class ContentFindTests
         var document = new EditedDocument(Haystack);
         using var editor = new ContentEditor(document);
         var gone = new List<(int Start, int Length)>();
-        var find = new PlaceFind(() => document.Current, () => editor.Found, gone.Add);
+        var find = new PlaceFind(() => editor.Written, () => editor.Found, gone.Add);
 
         find.Show([(2, 6), (40, 6)], at: 1);
         Assert.AreEqual(0, gone.Count, "shown, nothing is gone to");
@@ -216,8 +216,8 @@ public class ContentFindTests
         /// <summary>Every stretch the view washes as found, over the whole document.</summary>
         public List<(int Start, int Length)> Washed()
         {
-            var document = this.Document.Current;
-            return [.. this.Editor.Marks.Mark(new ContentMarkRequest(document, 0, document.Length))
+            var written = this.Editor.Written;
+            return [.. this.Editor.Marks.Mark(new ContentMarkRequest(written, 0, written.LengthWritten))
                 .Where(mark => mark.Kind == ContentMarkKind.Wash).Select(mark => (mark.Start, mark.Length))];
         }
 

@@ -42,19 +42,27 @@ internal sealed class RtfResume : IEquatable<RtfResume>
 
     public bool Equals(RtfResume? other) =>
         other is not null
-        && CodePage == other.CodePage
-        && DefaultFont == other.DefaultFont
-        && DefaultStop == other.DefaultStop
-        && Mixing == other.Mixing
-        && ShapePictured == other.ShapePictured
-        && Property == other.Property
-        && Defining == other.Defining
-        && Colours.AsSpan().SequenceEqual(other.Colours)
-        && Groups.Length == other.Groups.Length
-        && Groups.Zip(other.Groups).All(pair => pair.First.Alike(pair.Second))
-        && Defined.Count == other.Defined.Count
-        && Defined.All(row => other.Defined.TryGetValue(row.Key, out var cells) && row.Value.AsSpan().SequenceEqual(cells))
-        && Fonts.Alike(other.Fonts);
+        && (ReferenceEquals(this, other)
+            || (CodePage == other.CodePage
+                && DefaultFont == other.DefaultFont
+                && DefaultStop == other.DefaultStop
+                && Mixing == other.Mixing
+                && ShapePictured == other.ShapePictured
+                && Property == other.Property
+                && Defining == other.Defining
+                && (ReferenceEquals(Colours, other.Colours) || Colours.AsSpan().SequenceEqual(other.Colours))
+                && Groups.Length == other.Groups.Length
+                && Groups.Zip(other.Groups).All(pair => pair.First.Alike(pair.Second))
+                && (ReferenceEquals(Defined, other.Defined)
+                    || (Defined.Count == other.Defined.Count
+                        && Defined.All(row => other.Defined.TryGetValue(row.Key, out var cells) && row.Value.AsSpan().SequenceEqual(cells))))
+                && Fonts.Alike(other.Fonts)));
+
+    /// <summary>
+    /// Whether a reading starting from <paramref name="other"/> reads on exactly as one starting from this does — the fields counted before it
+    /// too, so every link after it is told apart as it was: what a reading again asks before it joins on to what was read before.
+    /// </summary>
+    public bool ReadsOnAs(RtfResume other) => Fields == other.Fields && Equals(other);
 
     public override bool Equals(object? obj) => Equals(obj as RtfResume);
 

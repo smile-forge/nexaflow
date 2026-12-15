@@ -244,13 +244,18 @@ public sealed class DrawnText
         if (!Inside(stop) || Text[stop] == '\n')
             return stop == at ? null : forward ? _from[stop - step].End : _from[stop - step].Start;
 
-        var wordy = Wordy(Text[stop]);
-        while (Inside(stop) && Text[stop] != '\n' && !char.IsWhiteSpace(Text[stop]) && Wordy(Text[stop]) == wordy) stop += step;
+        var wordy = Wordy(Text, stop);
+        while (Inside(stop) && Text[stop] != '\n' && !char.IsWhiteSpace(Text[stop]) && Wordy(Text, stop) == wordy) stop += step;
 
         return forward ? _from[stop - step].End : _from[stop - step].Start;
 
         bool Inside(int index) => index >= 0 && index < Text.Length && _from[index].Start >= 0;
 
-        static bool Wordy(char character) => char.IsLetterOrDigit(character) || character == '_';
+        // A letter written as two halves — a formula's italic letters — is a letter whichever half is asked about.
+        static bool Wordy(string text, int at)
+        {
+            if (char.IsLowSurrogate(text[at]) && at > 0 && char.IsHighSurrogate(text[at - 1])) at--;
+            return Rune.TryGetRuneAt(text, at, out var rune) ? Rune.IsLetterOrDigit(rune) || rune.Value == '_' : char.IsLetterOrDigit(text[at]) || text[at] == '_';
+        }
     }
 }

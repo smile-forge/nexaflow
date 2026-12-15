@@ -95,7 +95,7 @@ public class MermaidBuilderTests
     private abstract class Sheeted : ContentBuilder
     {
         protected Sheeted(string source, bool isReadOnly)
-            : base(Laying.Read("pie", source), EditState.For(source), AvaloniaStyles.Dark, isReadOnly, AvaloniaMedium.OnThisThread, Laying.Hosting)
+            : base(Laying.Read("pie", source), new EditState(source.Length), AvaloniaStyles.Dark, isReadOnly, AvaloniaMedium.OnThisThread, Laying.Hosting)
         {
             Words = new DiagramText(Reading, State, Style, Medium, part => Nested(part, double.PositiveInfinity, LayoutStanding.Inline));
             Sheet = new DiagramSheet(State, Style, Medium, isReadOnly, Words, AsSource);

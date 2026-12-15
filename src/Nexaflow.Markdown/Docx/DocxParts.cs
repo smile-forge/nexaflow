@@ -104,14 +104,15 @@ internal static class DocxParts
         return null;
     }
 
-    /// <summary>The part of <paramref name="root"/> — a document read, its parts its children — named <paramref name="name"/>, or null.</summary>
+    /// <summary>The part of <paramref name="root"/> named <paramref name="name"/> — found among the nodes, and only it made a part of the reading — or null.</summary>
     public static Ast.ContentPart? Named(Ast.ContentPart root, string? name)
     {
         if (name is null) return null;
 
-        foreach (var part in root.Children)
-            if (NameOf(part.Node) is { } named && string.Equals(named, name, StringComparison.OrdinalIgnoreCase))
-                return part;
+        var parts = root.Node.Children;
+        for (var at = 0; at < parts.Count; at++)
+            if (NameOf(parts[at]) is { } named && string.Equals(named, name, StringComparison.OrdinalIgnoreCase))
+                return root.ChildAt(at);
 
         return null;
     }

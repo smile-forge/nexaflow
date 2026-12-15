@@ -17,13 +17,15 @@ namespace Nexaflow.Tests.Markdown.PlainText;
 public class TextParserTests
 {
     [TestMethod]
-    public void TextIsReadAsOneRunOfItsCharacters_HeldAsWritten()
+    public void TextIsReadAsItsLines_EachStandingForWhatIsWrittenOnIt()
     {
         var tree = TextParser.Parse("one two\nthree");
 
         Assert.AreEqual(TextKinds.Text, tree.Kind);
         Assert.AreEqual(TextParser.Language, ((BlockNode)tree).Language, "a tree of text says so, for what is written in it to be answered as text");
-        Assert.AreEqual("one two\nthree", tree.Children.Single(child => child.Role == Roles.Body).Text);
+        Assert.AreEqual("one two\nthree", tree.Print());
+        Assert.IsTrue(Lines("one two\nthree").SelectMany(line => line.Children).Where(piece => piece.Kind == Kinds.Words).All(piece => piece.Stands),
+                      "what is written on a line stands for its characters where they are held, not a copy");
     }
 
     [TestMethod]
@@ -39,12 +41,20 @@ public class TextParserTests
     }
 
     [TestMethod]
-    public void EveryPieceStandsWhereItsCharactersAreWritten()
+    public void EveryPieceStandsWhereItsCharactersAreWritten_CountedFromItsLine()
     {
         const string source = "  lead\nnext word\n";
+        var start = 0;
 
-        foreach (var piece in Lines(source).SelectMany(line => line.Children))
-            Assert.AreEqual(piece.Text, source.Substring(piece.Offset!.Value, piece.Text.Length), $"'{piece.Text}' stands somewhere else");
+        // A line names no place of its own, so it is the very line wherever a change moves it: what it holds is counted from where it starts.
+        foreach (var line in Lines(source))
+        {
+            Assert.IsTrue(line.IsOrigin, "a line names no place of its own");
+            foreach (var piece in line.Children)
+                Assert.AreEqual(piece.Text, source.Substring(start + piece.Offset!.Value, piece.Text.Length), $"'{piece.Text}' stands somewhere else");
+
+            start += line.Width;
+        }
     }
 
     [TestMethod]
@@ -67,5 +77,5 @@ public class TextParserTests
 
     /// <summary>The lines <paramref name="source"/> is cut into.</summary>
     private static List<ContentNode> Lines(string source) =>
-        [.. TextParser.InLines(TextParser.Parse(source)).Children.Where(child => child.Kind == TextKinds.Line)];
+        [.. TextParser.Parse(source).Children.Where(child => child.Kind == TextKinds.Line)];
 }

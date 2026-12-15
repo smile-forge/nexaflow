@@ -104,7 +104,7 @@ public class ContentDeepLinkTests
         Assert.AreEqual(Doc.IndexOf("## Notes"), engine.Placed(notes)?.Start);
 
         var edited = "A paragraph written above.\n\n" + Doc;
-        engine.Lay(null, EditState.For(edited), AvaloniaStyles.Dark, 480, readOnly: true);
+        engine.Lay(null, ContentDocument.Of(edited), AvaloniaStyles.Dark, 480, readOnly: true);
 
         Assert.AreEqual(edited.IndexOf("## Notes"), engine.Placed(notes)?.Start, "the heading the list holds, where it now stands");
     });
@@ -135,7 +135,7 @@ public class ContentDeepLinkTests
 
     private static ContentEngine Laid(string source) => Laying.LaidBy(null, source, 480).Engine;
 
-    private static void Lay(ContentEngine engine, string source) => engine.Lay(null, EditState.For(source), AvaloniaStyles.Dark, 480, readOnly: true);
+    private static void Lay(ContentEngine engine, string source) => engine.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Dark, 480, readOnly: true);
 
     private static string Said(string source, (int Start, int Length)? place) =>
         place is { } at ? source.Substring(at.Start, at.Length).TrimEnd('\r', '\n') : "nowhere";

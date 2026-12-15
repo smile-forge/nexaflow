@@ -60,6 +60,12 @@ internal sealed class DiagramRibbon : UserControl
     {
         Controls = controls;
 
+        if (docked)
+        {
+            Content = Toolbar(controls, use);
+            return;
+        }
+
         var settings = new StackPanel { Orientation = Orientation.Horizontal };
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
 
@@ -81,22 +87,7 @@ internal sealed class DiagramRibbon : UserControl
             }
         }
 
-        if (docked)
-        {
-            // A toolbar is one row: what sets something, then what is done at once, a rule between them.
-            var row = new WrapPanel { Orientation = Orientation.Horizontal };
-            if (settings.Children.Count > 0) row.Children.Add(settings);
-            if (settings.Children.Count > 0 && actions.Children.Count > 0) row.Children.Add(new Border { Width = 1, Margin = new Thickness(6, 2), Child = null, Name = "Rule" });
-            if (actions.Children.Count > 0) row.Children.Add(actions);
 
-            var bar = new Border { Child = row, Padding = new Thickness(4, 2), BorderThickness = new Thickness(0, 0, 0, 1) };
-            Themed(bar, Border.BackgroundProperty, "SurfaceBrush", Colors.White);
-            Themed(bar, Border.BorderBrushProperty, "BorderBrush", Colors.Gray);
-            foreach (var rule in row.Children.OfType<Border>()) Themed(rule, Border.BackgroundProperty, "BorderBrush", Colors.Gray);
-
-            Content = bar;
-            return;
-        }
 
         var rows = new StackPanel { Orientation = Orientation.Vertical };
         if (settings.Children.Count > 0) rows.Children.Add(settings);
@@ -129,6 +120,47 @@ internal sealed class DiagramRibbon : UserControl
     {
         if (this.FindLogicalAncestorOfType<Popup>() is { } shown) shown.IsOpen = false;
     }
+
+    // ── Docked ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A toolbar: one row of sections — each the controls the language sets in it (<see cref="MiniRibbonControl.Group"/>), in the order it offers
+    /// them — a rule between each, wrapping a section at a time where the row is too narrow. It stands as tall whatever is offered where the caret
+    /// is, so the content under it never moves as the caret goes from somewhere offering little to somewhere offering much.
+    /// </summary>
+    private Control Toolbar(IReadOnlyList<MiniRibbonControl> controls, Action<Func<ContentEdit, ContentChange?>> use)
+    {
+        var row = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var section in controls.GroupBy(static control => control.Group ?? string.Empty))
+        {
+            if (row.Children.Count > 0)
+            {
+                var rule = new Border { Width = 1, Height = 22, Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
+                Themed(rule, Border.BackgroundProperty, "BorderBrush", Colors.Gray);
+                row.Children.Add(rule);
+            }
+
+            var held = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var control in section)
+                held.Children.Add(control switch
+                {
+                    MiniRibbonChoice choice => Choosing(choice, use),
+                    MiniRibbonEntry entry => Entering(entry, use, Dismiss),
+                    MiniRibbonButton button => Pressing(button, use, Dismiss),
+                    _ => new Control(),
+                });
+
+            row.Children.Add(held);
+        }
+
+        var bar = new Border { Child = row, Padding = new Thickness(4, 2), MinHeight = ToolbarHeight, BorderThickness = new Thickness(0, 0, 0, 1) };
+        Themed(bar, Border.BackgroundProperty, "SurfaceBrush", Colors.White);
+        Themed(bar, Border.BorderBrushProperty, "BorderBrush", Colors.Gray);
+        return bar;
+    }
+
+    /// <summary>How tall a docked toolbar's row stands, whatever it holds: as tall as a box a value is typed in, with its padding.</summary>
+    private const double ToolbarHeight = 38;
 
     // ── Buttons ─────────────────────────────────────────────────────────────
 
@@ -179,15 +211,24 @@ internal sealed class DiagramRibbon : UserControl
     /// the one button showing the option the content has now.
     /// </summary>
     private static Control Choosing(MiniRibbonChoice choice, Action<Func<ContentEdit, ContentChange?>> use) =>
-        choice.Options.Count > Abreast || choice.Options.All(option => option.Shade is not null)
+        choice.Dropped || choice.Options.Count > Abreast || choice.Options.All(option => option.Shade is not null)
             ? ChoosingFromAList(choice, use)
             : ChoosingInARow(choice, use);
 
-    /// <summary>A choice's options side by side, each drawn as itself, the one the content says now picked out.</summary>
+    /// <summary>A choice's options side by side in one frame, each drawn as itself, the one the content says now picked out — a switch alone.</summary>
     private static Control ChoosingInARow(MiniRibbonChoice choice, Action<Func<ContentEdit, ContentChange?>> use)
     {
+        // A choice of one option is a switch — bold, say — and stands as one button, lit while it is on, with no frame of its own.
+        var buttons = Options(choice, use, picked: null);
+        if (buttons.Count == 1)
+        {
+            buttons[0].Margin = new Thickness(0, 0, 2, 0);
+            buttons[0].VerticalAlignment = VerticalAlignment.Center;
+            return buttons[0];
+        }
+
         var segments = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var button in Options(choice, use, picked: null)) segments.Children.Add(button);
+        foreach (var button in buttons) segments.Children.Add(button);
 
         var row = new Border
         {
@@ -203,27 +244,30 @@ internal sealed class DiagramRibbon : UserControl
     }
 
     /// <summary>
-    /// A choice behind the one button showing which option the content has now: pressed, it drops every option down under it — as a bank of
-    /// swatches where they are colours — and closes again on the one chosen, which it then shows instead.
+    /// A choice behind the one button showing which option the content has now — or, where the choice has a picture of its own, that picture over
+    /// a bar in the colour now chosen, picked out while one of its options is on: pressed, it drops every option down under it — as a bank of
+    /// swatches where they are colours, and as a list of them by name, with their pictures, where they are not — and closes again on the one
+    /// chosen, which it then shows instead.
     /// </summary>
     private static Control ChoosingFromAList(MiniRibbonChoice choice, Action<Func<ContentEdit, ContentChange?>> use)
     {
         var shown = Flat(new Thickness(6, 4, 6, 4));
         var face = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
+        var swatches = choice.Options.Any(option => option.Shade is not null);
 
         Themed(shown, TemplatedControl.ForegroundProperty, "TextBrush", Colors.Black);
         shown.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { face, Chevron() } };
         Said(shown, choice.Name, choice.Id);
 
         var list = Dropped(shown);
-        var bank = new WrapPanel { MaxWidth = Abreast * (Side + 10) };
+        Panel bank = swatches ? new WrapPanel { MaxWidth = Abreast * (Side + 10) } : new StackPanel { Orientation = Orientation.Vertical };
         list.Child = Dropping(bank);
 
         foreach (var button in Options(choice, use, picked: option =>
                  {
                      Showing(option);
                      list.IsOpen = false;
-                 }))
+                 }, named: !swatches))
             bank.Children.Add(button);
 
         Showing(choice.Options.FirstOrDefault(option => option.Id == choice.Current));
@@ -231,23 +275,43 @@ internal sealed class DiagramRibbon : UserControl
 
         return new Grid { Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, Children = { shown, list } };
 
-        // What the button shows: the option the content has now, or the choice's name alone where it has none.
-        void Showing(MiniRibbonOption? current) =>
+        // What the button shows: the choice's own picture over the colour now chosen, or the option the content has now, or the choice's name
+        // alone where it has neither.
+        void Showing(MiniRibbonOption? current)
+        {
+            if (choice.Shape is { } own)
+            {
+                face.Content = Barred(own, swatches ? current?.Shade : null, shown);
+                if (!swatches) Pick(shown, current is not null);
+                return;
+            }
+
             face.Content = current is { } one ? Face(one, shown) : new TextBlock { Text = choice.Name, FontSize = 12 };
+        }
     }
 
     /// <summary>
-    /// A button for each of a choice's options, the one the content says now picked out. Choosing one picks it out instead, hands the choice's
-    /// callback to be run with it, and tells <paramref name="picked"/>; the ribbon stays open for the next.
+    /// A button for each of a choice's options, the one the content says now picked out — each drawn as itself, or where <paramref name="named"/>
+    /// as its picture beside its name, a row of a list. Choosing one picks it out instead, hands the choice's callback to be run with it, and tells
+    /// <paramref name="picked"/>; the ribbon stays open for the next.
     /// </summary>
-    private static List<Button> Options(MiniRibbonChoice choice, Action<Func<ContentEdit, ContentChange?>> use, Action<MiniRibbonOption>? picked)
+    private static List<Button> Options(MiniRibbonChoice choice, Action<Func<ContentEdit, ContentChange?>> use, Action<MiniRibbonOption>? picked, bool named = false)
     {
         var buttons = new List<Button>();
 
         foreach (var option in choice.Options)
         {
-            var button = Flat(new Thickness(5, 4, 5, 4));
-            button.Content = Face(option, button);
+            var button = Flat(named ? new Thickness(8, 4, 12, 4) : new Thickness(5, 4, 5, 4));
+            if (named)
+            {
+                button.HorizontalContentAlignment = HorizontalAlignment.Left;
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                if (option.Shape is not null || option.Letters is not null) row.Children.Add(Face(option with { Name = string.Empty }, button));
+                row.Children.Add(new TextBlock { Text = option.Name, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+                button.Content = row;
+            }
+            else button.Content = Face(option, button);
+
             Pick(button, option.Id == choice.Current);
             Said(button, choice.Name + ": " + option.Name, choice.Id + "." + option.Id);
 
@@ -344,8 +408,21 @@ internal sealed class DiagramRibbon : UserControl
         box.GotFocus += (_, _) => box.SelectAll();
         opener.Click += (_, _) => list.IsOpen = !list.IsOpen;
 
-        var name = new TextBlock { Text = entry.Name, FontSize = 12, Margin = new Thickness(2, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        Themed(name, TextBlock.ForegroundProperty, "TextBrush", Colors.Black);
+        // Its picture before it where it has one — the name still said to a reader hovering over it — else its name.
+        Control name;
+        if (entry.Shape is { } shape)
+        {
+            var path = new ShapePath { Data = ((AvaloniaShape)shape).Geometry, Width = Side, Height = Side, Stretch = Stretch.None, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+            Themed(path, Shape.FillProperty, "TextBrush", Colors.Black);
+            ToolTip.SetTip(path, entry.Name);
+            name = path;
+        }
+        else
+        {
+            var said = new TextBlock { Text = entry.Name, FontSize = 12, Margin = new Thickness(2, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+            Themed(said, TextBlock.ForegroundProperty, "TextBrush", Colors.Black);
+            name = said;
+        }
 
         var framed = new Border
         {
@@ -395,6 +472,20 @@ internal sealed class DiagramRibbon : UserControl
         var path = new ShapePath { Data = ((AvaloniaShape)shape).Geometry, Width = Side, Height = Side, Stretch = Stretch.None };
         path.Bind(Shape.FillProperty, button.GetObservable(TemplatedControl.ForegroundProperty));
         return path;
+    }
+
+    /// <summary>A picture over a bar in <paramref name="shade"/> — the colour a thing is set in now, under the picture of setting it — or a clear bar.</summary>
+    private static Control Barred(LayoutShape shape, LayoutColor? shade, Button button)
+    {
+        var bar = new Border
+        {
+            Width = Side,
+            Height = 3,
+            CornerRadius = new CornerRadius(1),
+            Background = shade is { A: > 0 } colour ? new SolidColorBrush(Color.FromArgb(colour.A, colour.R, colour.G, colour.B)) : Brushes.Transparent,
+        };
+
+        return new StackPanel { Orientation = Orientation.Vertical, Spacing = 1, Children = { Pictured(shape, button), bar } };
     }
 
     /// <summary>A colour drawn as itself — and a clear one, which is a colour too, as the square crossed through that says so.</summary>

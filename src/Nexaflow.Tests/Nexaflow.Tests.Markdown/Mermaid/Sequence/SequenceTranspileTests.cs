@@ -9,7 +9,7 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Markdown.Mermaid.Sequence;
 
 /// <summary>
-/// What a sequence diagram lets be written into a participant's name (<see cref="SequenceParser.Rewrite"/>): a
+/// What a sequence diagram lets be written into a participant's name (<see cref="SequenceParser.Spell"/>): a
 /// participant is named once and reached by that name from every message and note after it.
 /// </summary>
 [TestClass]
@@ -40,7 +40,7 @@ public class SequenceTranspileTests
     private static ContentChange? Rewritten(string text)
     {
         var part = Named();
-        return SequenceParser.Rewrite(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
+        return SequenceParser.Spell(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
     }
 
     private static string Written(string text)

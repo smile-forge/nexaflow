@@ -44,11 +44,11 @@ public class ContentWordsTests
     {
         var written = state.Raw is { } zone && zone.Start == Number.Start && zone.End == Number.End();
         var number = written
-            ? state.Document.ToString()[Number.Start..Number.End()]
-            : double.Parse(state.Document.ToString()[Number.Start..Number.End()], CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture);
+            ? Source[Number.Start..Number.End()]
+            : double.Parse(Source[Number.Start..Number.End()], CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture);
 
         var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
-        build.Open("row", new SourceSpan(0, state.Document.ToString().Length));
+        build.Open("row", new SourceSpan(0, Source.Length));
 
         // A formatted view of its own source: pressing it shows what was written, which is what `writes` says.
         LayoutText.Words(build, Set(number), default, 400, LayoutAlign.Left, Number, "value", written, writes: true);

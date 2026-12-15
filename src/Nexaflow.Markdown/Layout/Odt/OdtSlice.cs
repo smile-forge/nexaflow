@@ -18,6 +18,13 @@ internal sealed class OdtSlice
 {
     private Func<LayoutTree>? _lay;
 
+    /// <summary>What lays its tree into the piece a mount puts down for it (<see cref="Mountable"/>), and the medium that piece is laid in.</summary>
+    private Action<LayoutBuilder>? _layInto;
+    private ILayoutMedium? _medium;
+
+    /// <summary>The same slice of its block laid again from the block as it now reads, where it let go of what would lay it (<see cref="LaidAgainBy"/>).</summary>
+    private Func<OdtSlice>? _again;
+
     /// <summary>The slice this one was copied from (<see cref="MovedTo"/>, <see cref="Again"/>), which lays its tree once for every copy — or null for one laid as itself.</summary>
     private readonly OdtSlice? _laidAs;
 
@@ -32,7 +39,7 @@ internal sealed class OdtSlice
     private ContentPart? _laidFrom;
 
     /// <summary>Whether it holds no tree and nothing to lay one with: a slice kept from a laying that let go of what would have laid it.</summary>
-    private bool Unlaid => _tree is null && _mountable is null && _lay is null;
+    private bool Unlaid => _tree is null && _mountable is null && _lay is null && _layInto is null && _again is null;
 
     /// <summary>A slice laid already.</summary>
     public OdtSlice(LayoutTree tree, double height)
@@ -45,6 +52,16 @@ internal sealed class OdtSlice
     public OdtSlice(Func<LayoutTree> lay, double height)
     {
         _lay = lay;
+        Height = height;
+    }
+
+    /// <summary>
+    /// A slice whose tree is laid only once the page it lands on is laid, by <paramref name="lay"/> straight into the piece a mount puts down for it
+    /// (<see cref="Mountable"/>) in <paramref name="medium"/> — laid once, never copied under it: its height said from what was measured of it.
+    /// </summary>
+    public OdtSlice(Action<LayoutBuilder> lay, ILayoutMedium medium, double height)
+    {
+        (_layInto, _medium) = (lay, medium);
         Height = height;
     }
 
@@ -68,10 +85,12 @@ internal sealed class OdtSlice
 
             if (_tree is null)
             {
-                if (_lay is null) throw new InvalidOperationException("A slice put down on a page holds its tree only as it is put down.");
+                _tree = _lay is { } lay ? lay()
+                    : _layInto is { } layInto ? LaidAlone(layInto, _medium!)
+                    : _again is { } again ? again().Tree
+                    : throw new InvalidOperationException("A slice put down on a page holds its tree only as it is put down.");
 
-                _tree = _lay();
-                _lay = null;
+                (_lay, _layInto, _medium, _again) = (null, null, null, null);
             }
 
             return _tree;
@@ -79,8 +98,9 @@ internal sealed class OdtSlice
     }
 
     /// <summary>
-    /// Its tree as a mount puts it down (<see cref="OdtMove.Mountable"/>) — made once for the slice and every copy of it, the tree it holds handed
-    /// over to it, so the slice keeps its tree once.
+    /// Its tree as a mount puts it down — under a top standing for nothing, made once for the slice and every copy of it. A slice that lays straight
+    /// into that top, asked for no tree before, lays it so; one laid again is the tree the same slice laid again makes; any other has the tree it holds
+    /// handed over to one (<see cref="OdtMove.Mountable"/>). Whatever laid it is let go of then, so the slice keeps its tree once.
     /// </summary>
     private LayoutTree Mountable
     {
@@ -89,10 +109,33 @@ internal sealed class OdtSlice
             if (_laidAs is not null) return _laidAs.Mountable;
             if (_mountable is not null) return _mountable;
 
-            _mountable = OdtMove.Mountable(Tree);
-            _tree = null;
+            _mountable = _tree is null && _layInto is { } lay ? LaidInto(lay, _medium!)
+                : _tree is null && _again is { } again ? again().Mountable
+                : OdtMove.Mountable(Tree);
+
+            (_tree, _lay, _layInto, _medium, _again) = (null, null, null, null, null);
             return _mountable;
         }
+    }
+
+    /// <summary>The tree <paramref name="lay"/> lays, alone: its top the piece it lays.</summary>
+    private static LayoutTree LaidAlone(Action<LayoutBuilder> lay, ILayoutMedium medium)
+    {
+        var into = new LayoutBuilder(medium);
+        lay(into);
+
+        return into.Seal();
+    }
+
+    /// <summary>The tree <paramref name="lay"/> lays, under a top standing for nothing.</summary>
+    private static LayoutTree LaidInto(Action<LayoutBuilder> lay, ILayoutMedium medium)
+    {
+        var into = new LayoutBuilder(medium);
+        into.Open(OdtPieceKinds.Slice, stops: LayoutStops.None);
+        lay(into);
+        into.Close();
+
+        return into.Seal();
     }
 
     public double Height { get; }
@@ -144,6 +187,18 @@ internal sealed class OdtSlice
     public bool Repeated { get; set; }
 
     /// <summary>
+    /// Which of the text's blocks the pages placed it for, by where that block comes among them (<see cref="OdtPage.FilledFrom"/>) — what a page
+    /// taken as it was for a later reading finds the block it stands for there by; -1 until it is handed to the pages.
+    /// </summary>
+    public int PlacedFor { get; set; } = -1;
+
+    /// <summary>Whether it is a slice of a block kept from one laying to the next, so a later reading can put it down again as it was laid.</summary>
+    public bool OfKeptBlock => (_laidAs ?? this)._laidFrom is not null;
+
+    /// <summary>The slice every copy of this one is a copy of — itself, for one laid as itself.</summary>
+    public OdtSlice Original => _laidAs ?? this;
+
+    /// <summary>
     /// How it is parted where it does not fit what is left of its page or column — given the room left, as much of it as fits there and the rest
     /// to go on after — or null where it is never parted: a table's row that may break across pages, as LibreOffice lets one by default. The
     /// parting answers null where nothing of it fits the room, or all of it does.
@@ -186,11 +241,37 @@ internal sealed class OdtSlice
     {
         // Laid first: a slice laid again says it was laid from the block as it reads now.
         var mountable = Mountable;
-        var from = (_laidAs ?? this)._laidFrom;
-        var now = Move?.Now;
+        var original = _laidAs ?? this;
+        var (from, move) = (original._laidFrom, Move);
 
-        into.Mount(from is not null && now is not null && !ReferenceEquals(from, now) ? new LayoutMount(mountable, from, now) : new LayoutMount(mountable), at);
+        if (from is null || move is null || ReferenceEquals(from, move.Now))
+        {
+            into.Mount(original._standing ??= new LayoutMount(mountable), at);
+            return;
+        }
+
+        // Every slice of a block moved the one way finds its parts again through the one move.
+        into.Mount(new LayoutMount(mountable, ReferenceEquals(from, move.From) ? move.Parts : new MovedParts(from, move.Now)), at);
     }
+
+    /// <summary>
+    /// Puts its tree down in <paramref name="into"/> at <paramref name="at"/> for a later reading than the one its page was filled from: each part
+    /// it names found in <paramref name="now"/>, the block it stands for as that reading has it — from the block its tree was laid from, or, for a
+    /// tree laid for the reading its page was filled from, <paramref name="filledFor"/>, the block as that reading had it — the way
+    /// <paramref name="moved"/> finds them from one to the other, which the page finds once for every slice it puts down from the same block.
+    /// </summary>
+    public void PutDown(LayoutBuilder into, LayoutPoint at, ContentPart filledFor, ContentPart now, Func<ContentPart, ContentPart, MovedParts> moved)
+    {
+        // Laid first: a slice laid again says it was laid from the block as it reads now.
+        var mountable = Mountable;
+        var original = _laidAs ?? this;
+        var from = original._laidFrom ?? filledFor;
+
+        into.Mount(ReferenceEquals(from, now) ? original._standing ??= new LayoutMount(mountable) : new LayoutMount(mountable, moved(from, now)), at);
+    }
+
+    /// <summary>Its tree put down where it was laid, made the first time it is: the same mount every time it is put down so.</summary>
+    private LayoutMount? _standing;
 
     /// <summary>Says it, and everything it carries, is laid from <paramref name="block"/>: a slice of a block kept from one laying to the next.</summary>
     public void Kept(ContentPart block)
@@ -206,10 +287,16 @@ internal sealed class OdtSlice
     public void LetGo()
     {
         if (_laidAs is not null) return;
-        if (_tree is null && _mountable is null) _lay = null;
+        if (_tree is null && _mountable is null) (_lay, _layInto, _medium, _again) = (null, null, null, null);
 
         Each(slice => slice.LetGo());
     }
+
+    /// <summary>
+    /// Whether laying it again could ever be asked of it (<see cref="LaidAgainBy"/>): a slice laid as itself that let go of what would lay it, or that
+    /// carries slices of its own — its notes, its columns' slices, the rows it repeats.
+    /// </summary>
+    public bool Rearms => _laidAs is null && (Unlaid || Notes is { Count: > 0 } || Columns is { Slices.Count: > 0 } || Repeats is { Count: > 0 });
 
     /// <summary>
     /// Laid, where it let go of what would lay it, as <paramref name="again"/> lays the same slice of its block laid again from <paramref name="now"/> —
@@ -221,7 +308,7 @@ internal sealed class OdtSlice
 
         if (Unlaid)
         {
-            _lay = () => again().Tree;
+            _again = again;
             _laidFrom = now;
         }
 

@@ -51,8 +51,9 @@ public class DocxCorpusFidelityTests
     /// </summary>
     private static CorpusReading Read(string file, string folder)
     {
-        var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, file, folder).GetAwaiter().GetResult();
-        return new CorpusReading(text, new DocumentPictures(VirtualFileSystem.Instance, folder), () =>
+        var opened = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, file, folder).GetAwaiter().GetResult();
+        var text = opened.Document.ToString();
+        return new CorpusReading(text, new DocumentPictures(VirtualFileSystem.Instance, opened.Folder), () =>
         {
             try
             {

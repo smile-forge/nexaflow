@@ -244,12 +244,6 @@ public static class ContentNested
         var (from, length) = Own(body);
         return from <= start && end <= from + length;
     }
-
-    /// <summary>
-    /// <paramref name="root"/> and every part under it — none of what is written in another language inside it, which is held as
-    /// its characters and answers for itself once it is laid out.
-    /// </summary>
-    public static IEnumerable<ContentPart> OwnParts(ContentPart root) => root.SelfAndDescendants();
 }
 
 /// <summary>What a parser hands back: the tree, a block in the language it read (<see cref="BlockNode"/>).</summary>
@@ -274,4 +268,18 @@ public sealed record ContentParse(ContentNode Tree)
     /// yet, short of the end of the reading — what it read is to be thrown away, and the stretch read again from a longer window.
     /// </summary>
     public bool NeedsMore { get; init; }
+
+    /// <summary>
+    /// What the parser changed in the tree it read before to make this one, where it read again only what a change reached and can say
+    /// where — null where it read the whole of it, or cannot say.
+    /// </summary>
+    public Pipeline.SyntaxChange? Change { get; init; }
+
+    /// <summary>
+    /// Where, counted from where the stretch it was handed starts, a parse asked to stop softly stopped reading short of the end of the reading
+    /// though nowhere it could hand on to another unit — inside a document's text, whose blocks are one tree — or null where it read all it stands for.
+    /// The tree stands for every character to the end of the reading all the same: what is past here is held as not read yet (<see cref="Kinds.Unreached"/>),
+    /// inside whatever stands open round it, and is read on from here when the parse is handed this tree again (<see cref="ContentStretch.ReadingOn"/>).
+    /// </summary>
+    public int? ReadTo { get; init; }
 }

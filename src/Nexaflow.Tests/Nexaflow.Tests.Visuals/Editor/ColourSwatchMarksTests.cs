@@ -4,6 +4,7 @@ using System.Linq;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Code;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Editor;
 
@@ -50,7 +51,7 @@ public class ColourSwatchMarksTests
 
         var marks = new List<ContentMark>();
         var second = css.IndexOf(".b", System.StringComparison.Ordinal);
-        new ColourSwatchMarks("css").Mark(new ContentMarkRequest(document, second, css.Length) { Syntax = syntax }, marks);
+        new ColourSwatchMarks("css").Mark(new ContentMarkRequest(SourceParser.Plain(document), second, css.Length) { Syntax = syntax }, marks);
 
         Assert.AreEqual(1, marks.Count(mark => mark.Colour is not null));
         Assert.AreEqual(0xFF00FF00u, marks.Single(mark => mark.Colour is not null).Colour);
@@ -60,7 +61,7 @@ public class ColourSwatchMarksTests
     public void ContentNoGrammarRead_IsAskedNothing()
     {
         var marks = new List<ContentMark>();
-        new ColourSwatchMarks("css").Mark(new ContentMarkRequest(ContentDocument.Of("a { color: red; }"), 0, 17), marks);
+        new ColourSwatchMarks("css").Mark(new ContentMarkRequest(SourceParser.Plain(ContentDocument.Of("a { color: red; }")), 0, 17), marks);
 
         Assert.AreEqual(0, marks.Count);
     }
@@ -72,7 +73,7 @@ public class ColourSwatchMarksTests
         Assert.IsNotNull(syntax.Find(0, source.Length), "the grammar read it");
 
         var marks = new List<ContentMark>();
-        new ColourSwatchMarks(grammar).Mark(new ContentMarkRequest(document, 0, source.Length) { Syntax = syntax }, marks);
+        new ColourSwatchMarks(grammar).Mark(new ContentMarkRequest(SourceParser.Plain(document), 0, source.Length) { Syntax = syntax }, marks);
 
         return (document, marks);
     }

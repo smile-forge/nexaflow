@@ -24,7 +24,8 @@ internal static class Laying
     /// <param name="shown">The stretch shown as typed rather than as what it says.</param>
     public static Laid Lay(string? language, string source, double room = double.PositiveInfinity, LayoutStyle? style = null,
                            bool writing = false, RawZone? shown = null, ContentInputs? inputs = null) =>
-        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(language, EditState.For(source) with { Raw = shown }, style ?? AvaloniaStyles.Dark, room, readOnly: !writing);
+        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(language, ContentDocument.Of(source), style ?? AvaloniaStyles.Dark, room, readOnly: !writing,
+            new EditState(source.Length, Raw: shown));
 
     /// <summary>
     /// <paramref name="source"/> laid out read-only as <see cref="Lay"/> lays it, with the engine that laid it — for what only the engine
@@ -35,7 +36,7 @@ internal static class Laying
     {
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
 
-        return (engine, engine.Lay(language, EditState.For(source), style ?? AvaloniaStyles.Dark, room, readOnly: true));
+        return (engine, engine.Lay(language, ContentDocument.Of(source), style ?? AvaloniaStyles.Dark, room, readOnly: true));
     }
 
     /// <summary><paramref name="source"/> read and worked over as the engine works it over for a builder, with nothing laid out.</summary>

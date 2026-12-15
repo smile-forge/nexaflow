@@ -13,6 +13,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
 using Nexaflow.IO.Documents.Writing;
 using Nexaflow.Localization;
+using Nexaflow.Localization.Formatting;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
@@ -143,6 +144,12 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     /// is what was saved, so nothing is compared to know either.
     /// </summary>
     public EditedDocument Document { get; } = new();
+
+    /// <summary>
+    /// The page's hold on the document as the rendered half shows it, in the document's own language: what the footer asks what the document
+    /// comes to (<see cref="ContentEditor.Stats"/>), of the parser that holds it.
+    /// </summary>
+    public ContentEditor Editor { get; }
 
     /// <summary>The whole document as one string — what is saved, and what the assistant reads.</summary>
     public string Source => Document.ToString();
@@ -275,20 +282,22 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
 
     // ── Footer stats ──────────────────────────────────────────────────────────
 
-    /// <summary>What the format counts for the footer, carried through each change.</summary>
-    private readonly IWritingTally _tally;
-
     /// <summary>What the footer says, as the format says it: kept in step with the document rather than worked out on demand, so the footer is a
     /// binding like everything else.</summary>
     [ObservableProperty] private IReadOnlyList<WritingStatusItem> _statusItems = [];
 
-    /// <summary>The footer said again, from what the format has counted and how long the file is.</summary>
-    private void Counted() => StatusItems = _tally.Status(_session.Bytes);
+    /// <summary>
+    /// The footer said again: what the document's parser counts — its words and lines, its paragraphs, whatever its language says — and how long
+    /// the file is. Nothing is counted while nothing shows the document, since only what shows it holds its parser.
+    /// </summary>
+    private void Counted() =>
+        StatusItems = [.. (Editor.Stats()?.Said ?? []).Select(stat => new WritingStatusItem(Str.Format(stat.What, stat.Count))),
+                       new WritingStatusItem(SizeFormatter.FormatBytes(_session.Bytes))];
 
-    /// <summary>The footer said again once a run of changes has settled, for a format that counts only then (<see cref="IWritingTally.CountsWhenSettled"/>).</summary>
-    private readonly IUiTimer? _recount;
+    /// <summary>The footer said again once a run of changes, or of caret moves, has settled — not at every key.</summary>
+    private readonly IUiTimer _recount;
 
-    /// <summary>How long changes have to stop for before such a footer is counted again.</summary>
+    /// <summary>How long changes have to stop for before the footer is counted again.</summary>
     private static readonly TimeSpan CountPause = TimeSpan.FromMilliseconds(300);
 
     /// <summary>This tab's zoom over the shell's text size. The rendered surface takes it as its body size
@@ -304,8 +313,10 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     {
         Format         = format;
         _session       = new WritingSession(vfs, format, filePath);
-        _tally         = format.Tally();
-        _recount       = _tally.CountsWhenSettled ? shell.CreateUiDelay(CountPause, Counted) : null;
+        _recount       = shell.CreateUiDelay(CountPause, Counted);
+        Editor         = new ContentEditor(Document);
+        Editor.ShownBy    += (_, _) => Counted();
+        Editor.CaretMoved += (_, _) => _recount.Restart();
         _time          = time ?? TimeProvider.System;
         _shell         = shell;
         _vfs           = vfs;
@@ -357,7 +368,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     private async Task OpenFileAsync()
     {
         var folder = DocumentFolder;
-        string? text;
+        ContentDocument? text;
         try
         {
             text = await _session.ReadAsync();
@@ -444,7 +455,8 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
         TranslationWork?.Dispose();
         _documentModel?.Dispose();
 
-        _recount?.Dispose();
+        _recount.Dispose();
+        Editor.Dispose();
         _watch?.Dispose();
         _watch = null;
         _session.Dispose();
@@ -610,14 +622,12 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     // ── Changes ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The document changed — written in either half, taken back, loaded: counted again from what the change touched, a search under way found
+    /// The document changed — written in either half, taken back, loaded: the footer counted again once changes settle, a search under way found
     /// again, and said again.
     /// </summary>
     private void Wrote(ContentSourceChange change)
     {
-        _tally.Carry(change);
-        if (_recount is { } recount) recount.Restart();
-        else Counted();
+        _recount.Restart();
 
         RefoundInSource();
         OnPropertyChanged(nameof(Source));

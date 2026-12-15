@@ -10,6 +10,8 @@ using UglyToad.PdfPig.DocumentLayoutAnalysis;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.PageSegmenter;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.ReadingOrderDetector;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.WordExtractor;
+using System.Linq;
+using UglyToad.PdfPig.Util;
 
 namespace Nexaflow.Features.Pdf.Reading;
 
@@ -140,14 +142,29 @@ internal static class PdfTextReader
         if (order == PdfReadingOrder.Layout && TryAppendInReadingOrder(page, sb, budget, out var complete))
             return complete;
 
+        // Gathered a line at a time — the words standing on one baseline, as they come — so a right-to-left line reads from its right.
         try
         {
-            foreach (var word in page.GetWords())
+            var line = new List<Word>();
+            foreach (var word in DefaultWordExtractor.Instance.GetWords(PdfReadingDirection.Separating(page.Letters)))
+            {
+                if (string.IsNullOrWhiteSpace(word.Text)) continue;
+                if (line.Count > 0 && !PdfReadingDirection.OnOneLine(line[^1], word))
+                {
+                    if (sb.Length >= budget) return false;
+                    Append(sb, PdfReadingDirection.Line(line));
+                    line.Clear();
+                }
+
+                line.Add(word);
+            }
+
+            if (line.Count > 0)
             {
                 if (sb.Length >= budget) return false;
-                Append(sb, word.Text);
+                Append(sb, PdfReadingDirection.Line(line));
             }
-        }
+            }
         catch (OperationCanceledException) { throw; }
         catch { /* a page whose fonts defeat the extractor still leaves the rest searchable */ }
 
@@ -174,7 +191,7 @@ internal static class PdfTextReader
             var letters = page.Letters;
             if (letters is null || letters.Count == 0) return false;
 
-            var words = NearestNeighbourWordExtractor.Instance.GetWords(letters);
+            var words = NearestNeighbourWordExtractor.Instance.GetWords(PdfReadingDirection.Separating(letters));
             blocks    = DocstrumBoundingBoxes.Instance.GetBlocks(words);
             if (blocks.Count == 0) return false;
 
@@ -187,7 +204,7 @@ internal static class PdfTextReader
         {
             if (sb.Length >= budget) { complete = false; return true; }
 
-            var text = block.Text;
+            var text = string.Join(block.Separator, block.TextLines.Select(static line => PdfReadingDirection.Line(line.Words, line.Separator)));
             if (string.IsNullOrWhiteSpace(text)) continue;
 
             if (sb.Length > 0) sb.Append("\n\n");

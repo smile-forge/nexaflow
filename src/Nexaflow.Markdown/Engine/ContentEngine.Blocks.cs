@@ -244,7 +244,9 @@ public sealed partial class ContentEngine
     /// </returns>
     internal bool OpenAsWritten(LayoutPoint at)
     {
-        if (_readOnly || Blocked(at) is not { } block) return false;
+        // Content whose source is formatting nobody reads — a Word document, rich text — is never shown as it was written: two presses there are
+        // two presses on its words, which pick one out.
+        if (_readOnly || ReadsAsDrawn || Blocked(at) is not { } block) return false;
 
         // As much of it as is drawn when it is shown: the line ending that closes it is not somewhere to write.
         var zone = new RawZone(block.Start, block.Start + block.Print().TrimEnd('\n', '\r').Length);
@@ -296,7 +298,7 @@ public sealed partial class ContentEngine
         {
             if (ContentLanguages.Held(at) is not { } language) continue;
 
-            var ask = new ContentAsk(ContentNested.Language(at)!, this.State.Document) { Part = block, IsReadOnly = _readOnly, Medium = _medium, Style = _style };
+            var ask = new ContentAsk(ContentNested.Language(at)!) { Part = block, IsReadOnly = _readOnly, Medium = _medium, Style = _style };
             return language.Editing.Corner(ask);
         }
 
@@ -304,11 +306,11 @@ public sealed partial class ContentEngine
         // on one: copying it is what selecting it is for.
         if (_named is { } named)
             return _wrapsLines ? BlockCorner.None
-                               : Language(named).Editing.Corner(new ContentAsk(named, this.State.Document) { Part = block, IsReadOnly = _readOnly, Medium = _medium, Style = _style });
+                               : Language(named).Editing.Corner(new ContentAsk(named) { Part = block, IsReadOnly = _readOnly, Medium = _medium, Style = _style });
 
         // A heading of the document's own offers what its section can do, as markdown says.
         if (Headed(block) is { } section)
-            return Language(null).Editing.Corner(new ContentAsk(MarkdownParser.Language, this.State.Document)
+            return Language(null).Editing.Corner(new ContentAsk(MarkdownParser.Language)
             {
                 Part = block, Root = RootOf(block), Section = section, IsReadOnly = _readOnly, Medium = _medium, Style = _style,
             });
@@ -446,17 +448,17 @@ public sealed partial class ContentEngine
         // Let go below everything laid, it is written at the end.
         if (at.Y > _laid.Size.Height) at = new LayoutPoint(_laid.Size.Width, System.Math.Max(0, _laid.Size.Height - 1));
 
-        TakeCaret(_laid.Root.OffsetAt(at), _laid.StopNear(at));
+        TakeCaret(_laid.Root.OffsetAt(at), _laid.CaretPlaceNear(at));
 
         if (words.Length > 0 && Edited(EditKind.Dropping, words, Landing, _laid.Root.PieceAt(at)) is { } dropped)
         {
-            Apply(dropped, notify: true);
+            Rewrite(dropped, notify: true);
             return true;
         }
 
         if (markdown.Length == 0) return false;
 
-        Replace(this.State.Insert(markdown.ReplaceLineEndings("\n")));
+        Replace(this.State.Inserting(markdown.ReplaceLineEndings("\n")));
         return true;
     }
 

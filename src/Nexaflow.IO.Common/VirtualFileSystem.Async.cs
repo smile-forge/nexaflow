@@ -78,7 +78,7 @@ public sealed partial class VirtualFileSystem
             }
             else
             {
-                if (!IsDirectory(real)) throw LocationFailures.NotFound(path);
+                if (!IsDirectory(real) && !ContainerNeeded(real)) throw LocationFailures.NotFound(path);
                 foreach (var entry in EnumerateEntries(real))
                     await page.WriteAsync(LocationEntry.FromArchive(entry), ct).ConfigureAwait(false);
             }

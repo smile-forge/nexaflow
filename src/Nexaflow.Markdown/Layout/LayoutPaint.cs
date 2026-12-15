@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Nexaflow.Markdown.Layout;
 
 /// <summary>
@@ -110,13 +112,16 @@ public sealed class LayoutKept
 {
     private (LayoutInk Ink, WeakReference<object> Picture)[] _kept = [];
 
-    /// <summary>The picture painted with <paramref name="ink"/>, recorded by <paramref name="record"/> where none is held.</summary>
-    public TPicture For<TPicture>(LayoutInk ink, Func<TPicture> record) where TPicture : class
+    /// <summary>
+    /// The picture painted with <paramref name="ink"/>, recorded by <paramref name="record"/> from <paramref name="state"/> where none is held —
+    /// the state handed in, so a painter asking for a kept picture at every piece it passes makes nothing to ask with.
+    /// </summary>
+    public TPicture For<TState, TPicture>(LayoutInk ink, TState state, Func<TState, TPicture> record) where TPicture : class
     {
         foreach (var (kept, picture) in _kept)
             if (ReferenceEquals(kept, ink) && picture.TryGetTarget(out var held) && held is TPicture known) return known;
 
-        var recorded = record();
+        var recorded = record(state);
         var keeping = (ink, new WeakReference<object>(recorded));
         _kept = _kept.Length < 4 ? [.. _kept, keeping] : [keeping];
 
@@ -234,21 +239,37 @@ public sealed record LayoutWords(IShapedText Glyphs, LayoutPoint At, bool Maps, 
         var text = Glyphs.Text;
         if (text.Length == 0) return (0, 0);
 
-        var at = Math.Clamp(index, 0, text.Length - 1);
-        if (!Wordy(text[at]) && at > 0 && Wordy(text[at - 1])) at--;
+        var at = Lead(text, Math.Clamp(index, 0, text.Length - 1));
+        if (!Wordy(text, at) && at > 0 && Wordy(text, at - 1)) at = Lead(text, at - 1);
 
-        if (!Wordy(text[at])) return (at, at + 1);
+        if (!Wordy(text, at)) return (at, at + Width(text, at));
 
         var start = at;
-        while (start > 0 && Wordy(text[start - 1])) start--;
+        while (start > 0 && Wordy(text, start - 1)) start = Lead(text, start - 1);
 
         var end = at;
-        while (end < text.Length && Wordy(text[end])) end++;
+        while (end < text.Length && Wordy(text, end)) end += Width(text, end);
 
         return (start, end);
     }
 
-    private static bool Wordy(char character) => char.IsLetterOrDigit(character);
+    /// <summary>
+    /// Whether the character at <paramref name="at"/> is a letter or a digit — taken whole where it is written as two halves, as a formula's
+    /// italic letters are, so a word of them is a word and not a run of halves.
+    /// </summary>
+    private static bool Wordy(string text, int at)
+    {
+        at = Lead(text, at);
+        return Rune.TryGetRuneAt(text, at, out var rune) ? Rune.IsLetterOrDigit(rune) : char.IsLetterOrDigit(text[at]);
+    }
+
+    /// <summary>Where the character <paramref name="at"/> is part of starts: the first of its two halves, where it is written as two.</summary>
+    private static int Lead(string text, int at) =>
+        char.IsLowSurrogate(text[at]) && at > 0 && char.IsHighSurrogate(text[at - 1]) ? at - 1 : at;
+
+    /// <summary>How many characters the one starting <paramref name="at"/> is written as: two where it is two halves, else one.</summary>
+    private static int Width(string text, int at) =>
+        char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]) ? 2 : 1;
 
     /// <summary>Where one letter was drawn, in the piece's own frame.</summary>
     private LayoutRect Box(int index) =>

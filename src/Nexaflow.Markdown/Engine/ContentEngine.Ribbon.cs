@@ -18,7 +18,8 @@ public sealed partial class ContentEngine
     /// <summary>
     /// The ribbon a right-click opens at <paramref name="at"/>: what the piece under it answers to, what the language drawn there offers and the
     /// clipboard's ways it allows, and what the host adds — or, where the press landed inside a selection, only what every chosen piece answers
-    /// to, so a control appears when it means the same thing for all of them. Null where nothing is offered there.
+    /// to, so a control appears when it means the same thing for all of them. A control the language keeps to a toolbar
+    /// (<see cref="MiniRibbonControl.DockedOnly"/>) is left off. Null where nothing is offered there.
     /// </summary>
     public ContentRibbon? RibbonAt(LayoutPoint at)
     {
@@ -35,7 +36,7 @@ public sealed partial class ContentEngine
         var act = new LayoutAct(LayoutGesture.ContextMenu, under?.Intent ?? default, over[0], over[0].Naming(), over[0].Naming().TreePart(), over, at);
 
         var controls = SharedBy(over).Select(intent => Offering(intent, over, at))
-            .Concat(Asked(at))
+            .Concat(Asked(at).Where(control => !control.DockedOnly))
             .Concat(Hosted(act).Select(intent => Offering(intent, over, at)))
             .DistinctBy(control => control.Id)
             .ToList();

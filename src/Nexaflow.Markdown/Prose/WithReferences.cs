@@ -20,9 +20,16 @@ namespace Nexaflow.Markdown.Prose;
 /// An abbreviation is a whole word, or words, the document says it stands for something: starting where a word does, and
 /// ending where the words do, a space does or punctuation does. Each is made a piece of its own holding what it stands for.
 /// </para>
+/// <para>
+/// <strong>Told what changed, it works over only the pieces the change reached</strong> (<see cref="SyntaxChange"/>). Every other of the
+/// tree's own pieces is what it made of that piece before, so long as the document still answers what that piece asked as it did then:
+/// each name asked again — so whoever keeps what the stages made knows still what it turns on (<see cref="LinkTargets.Answered"/>) — and
+/// every abbreviation the document defines. Where any answers otherwise, the tree is worked over whole.
+/// </para>
 /// </summary>
 /// <param name="targets">What the document defines.</param>
-public sealed class WithReferences(LinkTargets targets) : IAstStage
+/// <param name="memory">What it keeps of what it made, to follow a change from — none, and every tree is worked over whole.</param>
+public sealed class WithReferences(LinkTargets targets, StageMemory? memory = null) : IAstStage
 {
     /// <inheritdoc/>
     public string Name => "markdown:references";
@@ -30,12 +37,96 @@ public sealed class WithReferences(LinkTargets targets) : IAstStage
     /// <inheritdoc/>
     public ContentNode Run(ContentNode tree)
     {
-        // Each name a bracket waits on is asked about by itself, so what a unit read on its own asked is only the names it uses.
-        var linked = this.Linked(tree);
+        var abbreviations = this.Abbreviations(out var every);
+        var asked = new List<Asked>();
+        var made = new ContentNode[tree.Children.Count];
 
-        if (this.Abbreviations() is not { } abbreviations) return linked;
+        for (var at = 0; at < made.Length; at++) made[at] = this.Piece(tree.Children[at], at, abbreviations, asked);
 
-        return Abbreviated(linked, abbreviations) is [var only] ? only : linked;
+        return this.Kept(SyntaxChange.Remade(tree, made), asked, every);
+    }
+
+    /// <summary>
+    /// The tree worked over, told <paramref name="change"/> since the one it worked over last: each of its own pieces the change reached
+    /// worked over again, and every other what it made of it before, where the document answers all it asked as it did.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(WithReferences), tree, change, this.Run,
+                        (was, made) => memory.Recalled<Asking>(typeof(Asking), made) is { } kept ? this.Followed(tree, was, made, change!, kept) : null);
+
+    /// <summary>What the stage asked the document to make a tree: the names each of the tree's own pieces asked, and every abbreviation it defined.</summary>
+    private sealed record Asking(Asked[] Asked, IReadOnlyList<LinkTarget> Abbreviations);
+
+    /// <summary>A name the tree's own piece <paramref name="Piece"/> asked the document about, and what it answered.</summary>
+    private readonly record struct Asked(int Piece, string Name, LinkTarget? Answer);
+
+    /// <summary>The questions the piece being worked over asks, where they are being kept.</summary>
+    private (List<Asked> Asked, int Piece)? _asking;
+
+    /// <summary>
+    /// <paramref name="tree"/> as <paramref name="change"/> leaves it, from <paramref name="was"/>, of which this made <paramref name="made"/>
+    /// asking <paramref name="kept"/> — or null where the document answers any of that otherwise now.
+    /// </summary>
+    private StagedTree? Followed(ContentNode tree, ContentNode was, ContentNode made, SyntaxChange change, Asking kept)
+    {
+        var abbreviations = this.Abbreviations(out var every);
+        if (!Alike(every, kept.Abbreviations)) return null;
+
+        // What every piece the change left asked, asked again where that piece now stands — and the whole worked over where it answers otherwise.
+        var asked = new List<Asked>(kept.Asked.Length);
+
+        foreach (var (piece, name, answer) in kept.Asked)
+        {
+            if (SyntaxChange.Standing(change.Children, piece) is not (>= 0 and var stands)) continue;
+            if (!LinkTargets.Means(this.Named(name), answer)) return null;
+
+            asked.Add(new Asked(stands, name, answer));
+        }
+
+        var count = asked.Count;
+        if (SyntaxChange.Followed(tree.Children, was.Children, made.Children, change.Children,
+                                  (at, now, _, _, _) => this.Piece(now, at, abbreviations, asked)) is not { } pieces) return null;
+
+        // What the pieces worked over asked, among what the others asked, in the order the pieces stand.
+        if (asked.Count > count) asked.Sort(static (one, other) => one.Piece.CompareTo(other.Piece));
+
+        return new StagedTree(this.Kept(SyntaxChange.Remade(tree, pieces), asked, every), change.From(made));
+    }
+
+    /// <summary><paramref name="made"/>, kept with what was asked to make it, for the next tree to follow from.</summary>
+    private ContentNode Kept(ContentNode made, List<Asked> asked, IReadOnlyList<LinkTarget> every)
+    {
+        memory?.Keep(typeof(Asking), made, new Asking([.. asked], every));
+        return made;
+    }
+
+    /// <summary>The tree's own piece standing <paramref name="at"/> worked over, every name it asks about put in <paramref name="asked"/>.</summary>
+    private ContentNode Piece(ContentNode piece, int at, Dictionary<char, List<(string Name, string Meaning)>>? abbreviations, List<Asked> asked)
+    {
+        _asking = (asked, at);
+
+        try
+        {
+            var linked = this.Linked(piece);
+
+            return abbreviations is not null && Abbreviated(linked, abbreviations) is [var only] ? only : linked;
+        }
+        finally
+        {
+            _asking = null;
+        }
+    }
+
+    /// <summary>Whether two answers to every abbreviation a document defines say the same: what each is called and stands for, in the same order.</summary>
+    private static bool Alike(IReadOnlyList<LinkTarget> one, IReadOnlyList<LinkTarget> other)
+    {
+        if (one.Count != other.Count) return false;
+
+        for (var at = 0; at < one.Count; at++)
+            if (!LinkTargets.Means(one[at], other[at])) return false;
+
+        return true;
     }
 
     // ── Links ────────────────────────────────────────────────────────────────
@@ -104,18 +195,34 @@ public sealed class WithReferences(LinkTargets targets) : IAstStage
         return words.With(parts);
     }
 
-    /// <summary>The definition a link by <paramref name="name"/> — folded as labels are compared — goes where it says, or null where nothing defines it.</summary>
-    private LinkTarget? Defined(string name) => targets.Named(MarkdownKinds.Reference, name);
+    /// <summary>
+    /// The definition a link by <paramref name="name"/> — folded as labels are compared — goes where it says, or null where nothing defines it;
+    /// kept with the piece asking, where one is.
+    /// </summary>
+    private LinkTarget? Defined(string name)
+    {
+        var answer = this.Named(name);
+        if (_asking is (var asked, var piece)) asked.Add(new Asked(piece, name, answer));
+
+        return answer;
+    }
+
+    /// <summary>What the document says a link by <paramref name="name"/> goes to.</summary>
+    private LinkTarget? Named(string name) => targets.Named(MarkdownKinds.Reference, name);
 
     // ── Abbreviations ────────────────────────────────────────────────────────
 
-    /// <summary>Every abbreviation the document defines, by its first character, longest first — the first definition of each.</summary>
-    private Dictionary<char, List<(string Name, string Meaning)>>? Abbreviations()
+    /// <summary>
+    /// Every abbreviation the document defines, by its first character, longest first — the first definition of each — and, as
+    /// <paramref name="every"/>, each as the document said it.
+    /// </summary>
+    private Dictionary<char, List<(string Name, string Meaning)>>? Abbreviations(out IReadOnlyList<LinkTarget> every)
     {
         Dictionary<char, List<(string Name, string Meaning)>>? by = null;
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        every = [.. targets.Every(MarkdownKinds.Abbreviation)];
 
-        foreach (var target in targets.Every(MarkdownKinds.Abbreviation))
+        foreach (var target in every)
         {
             if (target.Name.Length == 0 || !seen.Add(target.Name)) continue;
 

@@ -223,7 +223,7 @@ internal sealed class PieEdits : IContentLanguage, IOnEdit, IOnMove
             foreach (var (part, start, end) in Places(edit.Part))
                 if (start <= from && to <= end)
                 {
-                    var now = state.Document.Slice(start, from - start) + edit.Text + state.Document.Slice(to, end - to);
+                    var now = part.PrintedBetween(start, from) + edit.Text + part.PrintedBetween(to, end);
                     return new ContentChange([ContentWrite.Words(part, start, end - start, now)], from + edit.Text.Length);
                 }
 
@@ -477,7 +477,7 @@ internal sealed class PieEdits : IContentLanguage, IOnEdit, IOnMove
     private static bool Ends(ContentPart line) => Ending(line) is not null;
 
     /// <summary>The line ending the chart is written with.</summary>
-    private static string Newline(ContentEdit edit) => edit.State.Document.LineEnding;
+    private static string Newline(ContentEdit edit) => edit.Root.PrintedLineEnding();
 
     /// <summary>Where <paramref name="offset"/> in the document as it stood is, once <paramref name="writes"/> are made.</summary>
     private static int After(IEnumerable<ContentWrite> writes, int offset) =>

@@ -54,7 +54,11 @@ public sealed class FeatureActivation
 
     /// <summary>Builds the catalogue's (cached) index — no feature assembly loads on the cache-hit path — and from then on takes
     /// in every feature assembly as it loads, Core's first.</summary>
-    public void Start() => _catalog.Initialize(OnAssemblyActivated);
+    public void Start()
+    {
+        _catalog.Initialize(OnAssemblyActivated);
+        VirtualFileSystem.Instance.HandlersFrom(BringInArchiveHandlers);
+    }
 
     /// <summary>The features taken in so far.</summary>
     public IReadOnlyCollection<ActivatedFeature> Activated => [.. _activated.Values];
@@ -71,6 +75,21 @@ public sealed class FeatureActivation
         foreach (var type in _catalog.TypesImplementing<ILocationProvider>())
             if (RegisterLocationProvider(type) is { } provider && _activated.Values.FirstOrDefault(f => f.Assembly == type.Assembly) is { } owner)
                 owner.Registered(provider);
+    }
+
+    /// <summary>
+    /// Takes in every feature assembly holding an archive handler or a stream codec, whose activation registers them — what the file
+    /// system asks the first time a path has to be read as an archive it has no handler for, so a package opened before the warm-up has
+    /// reached the Compressed feature reads as a folder all the same.
+    /// </summary>
+    private void BringInArchiveHandlers()
+    {
+        try
+        {
+            _ = _catalog.TypesImplementing<IArchiveHandler>();
+            _ = _catalog.TypesImplementing<IStreamCodec>();
+        }
+        catch (Exception ex) { _log.LogWarning(ex, "taking in the archive handlers"); }
     }
 
     /// <summary>Folds any pending feature theme contributions into the theme at once, on the UI thread — so a feature whose page is

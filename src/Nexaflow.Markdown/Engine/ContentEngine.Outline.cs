@@ -253,7 +253,7 @@ public sealed partial class ContentEngine
         // What the view of the document folded away in code, as whole lines, stands beside the sections the reader folded.
         if (_editor is { } view && ReferenceEquals(view.Document, _edited))
             foreach (var (start, end) in view.Folds.Ranges)
-                if (CodeFold(this.State.Document, start, end) is { } lines) folded.Add(lines);
+                if (CodeFold(this.Parser, start, end) is { } lines) folded.Add(lines);
 
         folded.Sort(static (a, b) => a.Start.CompareTo(b.Start));
 
@@ -269,13 +269,13 @@ public sealed partial class ContentEngine
     /// A fold from <paramref name="start"/> to <paramref name="end"/> as the lines it hides: from the start of the line its start is on, which
     /// stays, to the end of the line its end is on — or null where it is all on one line and hides nothing.
     /// </summary>
-    private static OutlineSection? CodeFold(ContentDocument document, int start, int end)
+    private static OutlineSection? CodeFold(SourceParser written, int start, int end)
     {
-        var (head, last) = (document.LineOf(start), document.LineOf(end));
+        var (head, last) = (written.LineOfWritten(start), written.LineOfWritten(end));
         if (last <= head) return null;
 
-        var from = document.OffsetOf(head);
-        return new OutlineSection($"{CodeFoldName}{from}", 0, from, document.LineAt(document.OffsetOf(last)).End, last - head);
+        var from = written.LineWrittenAt(head);
+        return new OutlineSection($"{CodeFoldName}{from}", 0, from, written.LineAroundWritten(written.LineWrittenAt(last)).End, last - head);
     }
 
     /// <summary>
@@ -288,16 +288,16 @@ public sealed partial class ContentEngine
 
         var (unit, start) = window.Listed[index];
         var end = start + unit.Width;
-        var document = window.ListedIn;
+        var written = window.Parser;
         var lines = 0;
 
         foreach (var section in _folded)
         {
             if (!section.Name.StartsWith(CodeFoldName, StringComparison.Ordinal) || section.End < start || section.Start >= end) continue;
 
-            var first = document.OffsetOf(document.LineOf(section.Start) + 1);
+            var first = written.LineWrittenAt(written.LineOfWritten(section.Start) + 1);
             var (low, high) = (Math.Max(first, start), Math.Min(section.End, end - 1));
-            if (high >= low) lines += document.LineOf(high) - document.LineOf(low) + 1;
+            if (high >= low) lines += written.LineOfWritten(high) - written.LineOfWritten(low) + 1;
         }
 
         return lines == 0 ? 0 : lines * LinedSetting.LineHeight(LinedSetting.Typed(style), _medium, style.DevicePixel);
@@ -322,5 +322,14 @@ public sealed partial class ContentEngine
         return section.Start == block.Start ? new LayoutFold(false, section.Name, section.Behind)
              : block.Start < section.End ? new LayoutFold(true)
              : default;
+    }
+
+    /// <summary>Whether a folded section starts in the stretch from <paramref name="from"/> up to <paramref name="to"/>, or reaches into it.</summary>
+    private bool FoldsReaching(int from, int to)
+    {
+        foreach (var section in _folded)
+            if (section.Start < to && section.End > from) return true;
+
+        return false;
     }
 }

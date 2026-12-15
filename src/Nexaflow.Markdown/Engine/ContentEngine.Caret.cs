@@ -21,14 +21,15 @@ public sealed partial class ContentEngine
         if (ViewHandedOver) return;
 
         var state = this.State;
-        Apply(state.MoveCaretTo(WhereReadingStarts(state.Document)), notify: false);
+        Apply(state.MoveCaretTo(WhereReadingStarts(this.Parser.LengthWritten)), notify: false);
     }
 
     /// <summary>
-    /// Where reading <paramref name="document"/> starts: its top for a document, for anything only read and for lines that wrap; its end for a
-    /// field holding one language, where the next thing written goes.
+    /// Where reading <paramref name="length"/> characters starts: its top for a document — markdown, or a language written in as what it draws, as a
+    /// word processor's is — for anything only read and for lines that wrap; its end for a field holding one language, where the next thing written goes.
     /// </summary>
-    private int WhereReadingStarts(ContentDocument document) => _named is null || _readOnly || _wrapsLines ? 0 : document.Length;
+    private int WhereReadingStarts(int length) =>
+        _named is null || _readOnly || _wrapsLines || Language(_named).Editing.ReadsAsDrawn ? 0 : length;
 
     /// <summary>
     /// What a right-click at <paramref name="point"/> means for the caret: a press outside what is picked out puts the caret where it landed
@@ -56,8 +57,10 @@ public sealed partial class ContentEngine
 
         SlideOnto(caret);
 
-        var at = _laid.Root.CaretRect(caret);
+        var at = CaretSeenAt(caret);
         if (at.IsEmpty) return null;
+
+        _caretSeen = at.Y;
 
         if (!View.Scrolls) return at;
 

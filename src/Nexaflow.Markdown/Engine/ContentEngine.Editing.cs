@@ -41,8 +41,8 @@ public sealed partial class ContentEngine
     /// </summary>
     /// <param name="from">The piece the edit applied to, where it is not the one the caret stands against — a right-click's.</param>
     /// <param name="pasted">For a paste, what was pasted as it is shown (<see cref="ContentEdit.PastedAsShown"/>).</param>
-    internal static EditState? Edited(EditKind kind, string text, Landing landing, LayoutPiece from = default, Lazy<ExportDocument>? pasted = null) =>
-        Said(kind, text, landing, from, pasted) is { } change ? landing.State.Made(change) : null;
+    internal static ContentChange? Edited(EditKind kind, string text, Landing landing, LayoutPiece from = default, Lazy<ExportDocument>? pasted = null) =>
+        Said(kind, text, landing, from, pasted);
 
     /// <summary>
     /// The same, as the change itself rather than the content it comes to — for the one caller that has to see what the language
@@ -56,29 +56,8 @@ public sealed partial class ContentEngine
         var language = edit.Part is null ? landing.WrittenIn : ContentLanguages.WrittenIn(edit.Root);
         var said = language?.Editing.OnEdit?.Edit(edit) ?? Ordinary(edit, language);
 
-        return said is { Asked: not null } ? said
-             : said is not null ? Spelling(said, landing.State, language!)
-             : kind is EditKind.Erasing or EditKind.Deleting ? Edges(edit)
-             : null;
+        return said ?? (kind is EditKind.Erasing or EditKind.Deleting ? Edges(edit) : null);
     }
-
-    /// <summary>
-    /// <paramref name="change"/> with the words in it spelled as the language's own source spells them
-    /// (<see cref="ITranspile"/>) — escaped, or denied where they cannot be written there at all.
-    ///
-    /// <para>
-    /// Only what is words as the reader means them (<see cref="ContentWrite.Meant"/>) is asked about, whether a handler named it
-    /// or the engine did: that is the one kind of write nobody has yet put into the language's own syntax. Everything else a
-    /// handler answers is already source — it wrote it in its own language — and goes as it stands.
-    /// </para>
-    /// <para>
-    /// A language whose parser says nothing about writing has nothing written for it: better a key that does nothing than
-    /// characters spliced into a syntax that nothing has vouched for.
-    /// </para>
-    /// </summary>
-    private static ContentChange Spelling(ContentChange change, EditState state, ContentLanguage language) =>
-        !change.Writes.Any(write => write.Meant) ? change
-        : language.Transpile?.Invoke(change) ?? ContentChange.Stay(state);
 
     /// <summary>
     /// The edit as the language it landed in is told it: the piece it applied to — <paramref name="from"/>, or else the one the caret
@@ -136,7 +115,7 @@ public sealed partial class ContentEngine
         // that language would have added to the ribbon, not the window.
         try
         {
-            var ask = new ContentAsk(edit.Root.Node is BlockNode block ? block.Language : string.Empty, state.Document)
+            var ask = new ContentAsk(edit.Root.Node is BlockNode block ? block.Language : string.Empty)
             {
                 Part = edit.Part,
                 Piece = edit.Piece,
@@ -174,7 +153,7 @@ public sealed partial class ContentEngine
             {
                 done();
                 return null;
-            }) { Shape = RibbonMarks.Marked(_medium, new LayoutIntent(verb)) };
+            }) { Shape = RibbonMarks.Marked(_medium, new LayoutIntent(verb)), Group = "clipboard" };
     }
 
     /// <summary>
@@ -184,7 +163,7 @@ public sealed partial class ContentEngine
     private static LayoutPiece Against(Landing landing)
     {
         var laid = landing.Laid;
-        if (landing.At >= 0 && landing.At < laid.Places.Count) return laid.Places[landing.At].Against;
+        if (landing.At is { } place) return place.Against;
 
         var caret = landing.State.Caret;
         if (laid.Root.WordsAt(caret) is { Exists: true } words) return words;
@@ -206,7 +185,7 @@ public sealed partial class ContentEngine
         if (state.HasSelection || Holder(edit) is not { } holder || holder.Part(Roles.Body) is not { } body) return null;
 
         // What is written in the language, not the marks a container put between its lines — read where it stands.
-        var inside = ContentSpace.Of(state.Document, body.Start, body.Node);
+        var inside = ContentSpace.Of(ContentDocument.Of(body.Node.Print()), 0, body.Node);
         var first = 0;
         while (first < inside.Length && char.IsWhiteSpace(inside[first])) first++;
 
@@ -226,6 +205,13 @@ public sealed partial class ContentEngine
     /// </summary>
     private static ContentChange? Ordinary(ContentEdit edit, ContentLanguage? language) =>
         language is { Editing.TakesTextOnlyInWords: true } ? OrdinaryEdits.Keyed(edit) : null;
+
+    /// <summary>
+    /// What a key doing <paramref name="kind"/>, writing <paramref name="text"/>, comes to where no language said — the engine's own answer
+    /// (<see cref="PlainEdits"/>), told the edit as a language is, landing on <paramref name="landing"/>.
+    /// </summary>
+    private static ContentChange ByDefault(EditKind kind, string text, Landing landing) =>
+        PlainEdits.Instance.Edit(Walked(kind, text, landing)) ?? ContentChange.Stay(landing.State);
 
     /// <summary>
     /// The first part on the way up from the caret — up the layout, and up each part's own tree — holding content in another

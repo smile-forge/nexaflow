@@ -37,7 +37,7 @@ public sealed partial class ContentEngine : IContentEditorView
     private bool _taking;
 
     /// <summary>The content as it stood after the last thing written, which is where the next step starts from.</summary>
-    private EditState _last = EditState.For(string.Empty);
+    private EditState _last = new(0);
 
     /// <summary>Whether the last key was a space already written, so the text it also arrives as is passed over.</summary>
     private bool _spaced;
@@ -153,7 +153,7 @@ public sealed partial class ContentEngine : IContentEditorView
         if (_readOnly) return false;
         if (Edited(up ? EditKind.Raising : EditKind.Lowering, string.Empty, Landing) is not { } stepped) return false;
 
-        Apply(stepped, notify: true);
+        Rewrite(stepped, notify: true);
         return true;
     }
 
@@ -166,12 +166,12 @@ public sealed partial class ContentEngine : IContentEditorView
                 return Commanded(ContentCommand.SelectAll);
 
             case EditingKey.Home or EditingKey.End:
-                MoveCaretTo(key == EditingKey.End ? this.State.Document.Length : 0, extend: shift);
+                MoveCaretTo(key == EditingKey.End ? this.Parser.LengthWritten : 0, extend: shift);
                 return true;
 
             // A word along, or back: to the next start of a word, a run of punctuation, or a line.
             case EditingKey.Left or EditingKey.Right:
-                MoveCaretTo(ContentWordEdges.Next(this.State.Document, this.State.Caret, forward: key == EditingKey.Right), extend: shift);
+                MoveCaretTo(this.WordStep(forward: key == EditingKey.Right), extend: shift);
                 return true;
 
             // Above the question of writing: what is only being looked at can still be picked out and copied.
@@ -256,41 +256,55 @@ public sealed partial class ContentEngine : IContentEditorView
     {
         if (Edited(kind, string.Empty, Landing) is not { } marked) return false;
 
-        Apply(marked, notify: true);
+        Rewrite(marked, notify: true);
         return true;
     }
 
     /// <summary>The word after the caret taken out, or the one before it — what is picked out, where anything is.</summary>
     private bool Worded(bool forward)
     {
-        if ((ReadsAsDrawn ? DrawnWordTaken(forward) : this.Editor.Words(forward)) is not { } taken) return true;
+        if (this.WordTaken(forward) is not { } taken) return true;
 
         // A word at a time is a step at a time to take back, never joined to the typing either side of it.
         this.History.Break();
-        Apply(taken, notify: true);
+        Rewrite(taken, notify: true);
         this.History.Break();
 
         return true;
     }
 
     /// <summary>
-    /// The same where the source is formatting nobody reads (<see cref="IContentLanguage.ReadsAsDrawn"/>): the word drawn on that side of the
-    /// caret, found in the words drawn rather than in the source, and taken as Backspace takes what is picked out — by the language, which
-    /// alone knows what of the source the words are. Past the end of a run of words, the end of it, as Backspace or Delete takes it.
+    /// What Ctrl+Backspace, or Ctrl+Delete, comes to: what is picked out taken, or the word from the caret to where a step by words lands — told
+    /// the language as taking out what is picked out, so a language whose words are not the source takes them as it writes them.
     /// </summary>
-    private EditState? DrawnWordTaken(bool forward)
+    private ContentChange? WordTaken(bool forward)
     {
         var over = this.State;
 
         if (!over.HasSelection)
         {
-            if (DrawnWords.WordEdge(over.Caret, forward) is not { } edge || edge == over.Caret)
-                return Edited(forward ? EditKind.Deleting : EditKind.Erasing, string.Empty, Landing);
+            var edge = this.WordStep(forward);
+            if (edge == over.Caret) return Edited(forward ? EditKind.Deleting : EditKind.Erasing, string.Empty, Landing);
 
             over = over.Select(Math.Min(edge, over.Caret), Math.Abs(edge - over.Caret));
         }
 
-        return Edited(EditKind.Erasing, string.Empty, new Landing(over, _laid, this.At) { Memories = this.MemoryOf });
+        var landing = this.LandingOn(over);
+        return Edited(EditKind.Erasing, string.Empty, landing) ?? ByDefault(EditKind.Erasing, string.Empty, landing);
+    }
+
+    /// <summary>
+    /// Where a step by words from the caret lands: in the words drawn, where the content reads as drawn; otherwise in what the content was read
+    /// from about the caret — and past the end of that, the next place the page has a stop.
+    /// </summary>
+    private int WordStep(bool forward)
+    {
+        var caret = this.State.Caret;
+        var to = ReadsAsDrawn
+            ? DrawnWords.WordEdge(caret, forward) ?? caret
+            : ContentWordEdges.Next(Reached(Landing, default).Root, caret, forward);
+
+        return to != caret ? to : _laid.Root.CaretPlacePast(caret, forward)?.Offset ?? caret;
     }
 
     /// <summary>Whether the content is laid line by line — code, or text shown as typed — where a block of columns can be picked out.</summary>
@@ -299,20 +313,19 @@ public sealed partial class ContentEngine : IContentEditorView
     /// <summary>The block of columns picked out stretched a column across or a line up or down — begun at the caret, where none is picked out.</summary>
     private void ColumnStep(EditingKey key)
     {
-        var tab = _style.TabWidth;
         var (anchor, caret) = this.State.Selected is ColumnRanges block
             ? (block.Anchor, block.Caret)
-            : (ColumnSelection.Place(this.State.Document, this.State.Caret, tab), ColumnSelection.Place(this.State.Document, this.State.Caret, tab));
+            : (this.BlockPlaceOf(this.State.Caret), this.BlockPlaceOf(this.State.Caret));
 
         caret = key switch
         {
-            EditingKey.Left => (caret.Line, Math.Max(0, caret.Column - 1)),
-            EditingKey.Right => (caret.Line, caret.Column + 1),
-            EditingKey.Up => (caret.Line - 1, caret.Column),
-            _ => (caret.Line + 1, caret.Column),
+            EditingKey.Left => (caret.Row, Math.Max(0, caret.Column - 1)),
+            EditingKey.Right => (caret.Row, caret.Column + 1),
+            EditingKey.Up => (caret.Row - 1, caret.Column),
+            _ => (caret.Row + 1, caret.Column),
         };
 
-        Apply(ColumnSelection.Between(this.State, anchor, caret, tab), notify: false);
+        Apply(this.ColumnsBetween(anchor, caret), notify: false);
     }
 
     /// <summary>Characters typed, written one at a time as the language they land in takes each.</summary>
@@ -338,7 +351,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// Picks out everything written. Exactly that, rather than grown out to the constructs it covers, which in content shown
     /// inside another would reach its delimiters too.
     /// </summary>
-    internal void SelectAll() => Apply(this.State.Select(0, this.State.Document.Length), notify: false);
+    internal void SelectAll() => Apply(this.State.Select(0, this.Parser.LengthWritten), notify: false);
 
     /// <summary>Home and End: the caret to the start or the end of the row it stands on (<see cref="LayoutQuery.RowEdge"/>).</summary>
     private void Along(bool end, bool extend)
@@ -371,7 +384,7 @@ public sealed partial class ContentEngine : IContentEditorView
         _holdsWritten = holds;
 
         // Let go of only what this held open: a command being spelled is the writer's, and stays shown as they spell it.
-        Apply(holds || this.State.Raw != Whole(this.State) ? this.State : this.State with { Raw = null }, notify: false);
+        Apply(holds || this.State.Raw != Whole() ? this.State : this.State with { Raw = null }, notify: false);
     }
 
     /// <summary>
@@ -381,9 +394,10 @@ public sealed partial class ContentEngine : IContentEditorView
     private bool _wrapsLines;
 
     /// <summary><paramref name="next"/>, held shown as written where the whole content is.</summary>
-    private EditState Held(EditState next) => _holdsWritten ? next with { Raw = Whole(next) } : next;
+    private EditState Held(EditState next) => _holdsWritten ? next with { Raw = Whole() } : next;
 
-    private static RawZone Whole(EditState state) => new(0, state.Document.Length);
+    /// <summary>All that is written, shown as written.</summary>
+    private RawZone Whole() => new(0, this.Parser.LengthWritten);
 
     // ── What was written ────────────────────────────────────────────────────
 
@@ -401,19 +415,25 @@ public sealed partial class ContentEngine : IContentEditorView
         {
             if (ReferenceEquals(value, _edited)) return;
 
-            if (_edited is not null) _edited.Changed -= this.Elsewhere;
+            if (_edited is not null)
+            {
+                _edited.Changed -= this.Elsewhere;
+                _edited.WritesThrough = null;
+            }
 
             var before = this.State;
+            var was = _source?.Source ?? value.Current;
             this.Holding(value);
             this.Unadopted(value);
+            var parser = this.Rooted(Language(_named), _named, value.Current);
 
             // Once the content is shown, taken up where reading starts — as a fresh start puts it (RaiseSourceChanged) — so the document is
             // laid once, there, rather than at its top and then again where the caret goes.
-            var caret = _shownAs is not null && !ViewHandedOver ? WhereReadingStarts(value.Current) : 0;
-            this.Apply(new EditState(value.Current, caret), notify: false, from: before);
+            var caret = _shownAs is not null && !ViewHandedOver ? WhereReadingStarts(parser.LengthWritten) : 0;
+            this.Apply(new EditState(caret), notify: false, from: before);
             _last = this.State;
 
-            RaiseSourceChanged(new ContentSourceChange(before, this.State, ContentChangeKind.Loaded));
+            RaiseSourceChanged(new ContentSourceChange(was, value.Current, this.State, ContentChangeKind.Loaded));
         }
     }
 
@@ -422,8 +442,23 @@ public sealed partial class ContentEngine : IContentEditorView
         _edited = edited;
         edited.Changed += this.Elsewhere;
 
+        // What the page writes in it is written here, through the source's parser.
+        edited.WritesThrough = this.FromPage;
+
         return edited;
     }
+
+    /// <summary>
+    /// The page wrote <paramref name="change"/> in the document: written through the source's parser as a step of its own that can be taken
+    /// back — whether or not anybody may write in what is shown, since the document is the page's — with the caret and what is picked out
+    /// standing as <paramref name="picked"/> says.
+    /// </summary>
+    private void FromPage(ContentChange change, PickedAfter picked) => this.Replacing(picked switch
+    {
+        PickedAfter.Kept => change with { Caret = this.State.Caret, PicksOut = this.State.Selection, Raw = null },
+        PickedAfter.Cleared => change with { Caret = 0, PicksOut = [], Raw = null },
+        _ => change with { Caret = change.Carried(this.State.Caret, leansAfter: true) },
+    });
 
     /// <summary>The view of the document this shows: a page's, where it handed one over (<see cref="Editor"/>), and otherwise one made here.</summary>
     private ContentEditor? _editor;
@@ -503,16 +538,23 @@ public sealed partial class ContentEngine : IContentEditorView
         _editor = null;
     }
 
-    void IContentEditorView.Take(EditState next, bool written)
+    void IContentEditorView.Take(EditState next)
     {
         var picked = this.State.Selection;
 
-        if (written) this.Replace(next);
-        else this.Apply(next, notify: false);
+        this.Apply(next, notify: false);
 
         // What the page picks out through its editor is said as what the reader picks out is: one report, whoever chose it.
-        if (!written && !this.State.Selection.SequenceEqual(picked)) Chosen();
+        if (!this.State.Selection.SequenceEqual(picked)) Chosen();
     }
+
+    void IContentEditorView.Write(ContentChange change) => this.Replace(change);
+
+    /// <summary>What the source comes to as its language counts it: asked of its root parser, which alone reads it, with where the caret stands.</summary>
+    SourceStats IContentEditorView.Stats() => this.Parser.Stats(this.State.Caret);
+
+    /// <summary>What is written, asked of the parser of the source it shows — what a view of it, its margins and a screen reader ask.</summary>
+    public IWrittenSource Written => this.Parser;
 
     void IContentEditorView.Make(ContentEditing edit)
     {
@@ -543,20 +585,46 @@ public sealed partial class ContentEngine : IContentEditorView
     void IContentEditorView.ShowLine(int line, ShownPlace place) => Tell(new ContentChanges(ContentChanged.Line) { Line = (line, place) });
 
     /// <summary>
-    /// The page wrote in the document, or loaded another into it: what it wrote is taken up, with the caret carried through the
-    /// change, and said again as this engine's change, so whatever shows the content hears it as it hears everything else.
+    /// The page loaded another document, or its window onto a file took in or let go of a stretch: what it holds now is taken up, with the
+    /// caret carried through the change, and said again as this engine's change, so whatever shows the content hears it as it hears everything
+    /// else. A version made from the source by a change of the window's is taken up by the source's parser, which reads again from that change
+    /// (<see cref="Rooted"/>); any other is another source, read from nothing.
     /// </summary>
     private void Elsewhere(object? sender, ContentSourceChange change)
     {
         if (_taking) return;
 
-        var before = this.State;
         var caret = change.Kind == ContentChangeKind.Loaded ? 0 : change.Change.Carried(this.State.Caret, leansAfter: true);
 
-        this.Apply(new EditState(change.After.Document, caret), notify: false);
+        // What was written elsewhere is taken up by the parser of what is shown — read again from the change, as anything written here is.
+        this.Rooted(Language(_named), _named, change.After);
+        this.Apply(new EditState(caret), notify: false);
         _last = this.State;
 
-        RaiseSourceChanged(new ContentSourceChange(before, this.State, change.Kind));
+        RaiseSourceChanged(new ContentSourceChange(change.Before, change.After, this.State, change.Kind));
+    }
+
+    /// <summary>
+    /// Has <paramref name="parser"/> take up <paramref name="written"/>, a version of its source the page's window onto a file made — every window
+    /// reading from it taking in what the background read of the version before first, and reading on from the new one after. False where the
+    /// parser cannot take it up, and reads nothing of it.
+    /// </summary>
+    private void Adopting(SourceParser parser, ContentDocument written)
+    {
+        ContentWindow?[] reading = [_window is { } window && parser.Keeps(window.Parser) ? window : null,
+                                    _whole is { } whole && parser.Keeps(whole.Parser) && !ReferenceEquals(whole, _window) ? whole : null];
+
+        foreach (var read in reading)
+        {
+            if (read is null) continue;
+
+            read.Reading?.Cancel();
+            Received(read);
+        }
+
+        parser.Adopted(written);
+
+        foreach (var read in reading) read?.Restarted();
     }
 
     /// <summary><paramref name="write"/>, done to the document as this engine's own writing, so the change it raises is not taken up again.</summary>
@@ -572,43 +640,62 @@ public sealed partial class ContentEngine : IContentEditorView
     {
         // A step outside the window onto a file is brought into it first, which is taken up as any change made elsewhere.
         this.EditedDocument.ReachUndo();
-        Back(this.Taking(() => this.EditedDocument.Undo(this.State)), ContentChangeKind.Undone);
+        Stepping(this.EditedDocument.Undoing(), ContentChangeKind.Undone);
     }
 
     /// <summary>Writes again what was last taken back.</summary>
     internal void Redo()
     {
         this.EditedDocument.ReachRedo();
-        Back(this.Taking(() => this.EditedDocument.Redo(this.State)), ContentChangeKind.Redone);
-    }
-
-    private void Back(EditState? state, ContentChangeKind kind)
-    {
-        if (state is null) return;
-
-        var before = this.State;
-        Apply(state, notify: false);
-        _last = this.State;
-
-        RaiseSourceChanged(new ContentSourceChange(before, this.State, kind));
+        Stepping(this.EditedDocument.Redoing(), ContentChangeKind.Redone);
     }
 
     /// <summary>
-    /// Writes <paramref name="next"/> as though it had been typed — one step to take back — for an edit made on the reader's
-    /// behalf: something dropped or pasted, a block put in by the host.
+    /// Takes <paramref name="step"/> back or forward: its change — the one the step keeps, the same object every time it is taken — written
+    /// through the source's parser as every change is, and the caret, what is picked out and what is shown as written put back as the step
+    /// had them.
     /// </summary>
-    internal void Replace(EditState next)
+    private void Stepping((ContentChange Change, EditState Place)? step, ContentChangeKind kind)
     {
-        if (_readOnly || ReferenceEquals(next.Document, this.State.Document)) return;
+        if (step is not var (change, place) || this.Rewrote(change) is not { } rewrite) return;
 
-        var before = this.State;
+        var was = this.EditedDocument.Current;
+        Apply(place, notify: false);
+
+        this.Taking(() =>
+        {
+            this.EditedDocument.TookStep(this.State, rewrite.Source, kind);
+            return true;
+        });
+
+        _last = this.State;
+        RaiseSourceChanged(new ContentSourceChange(was, rewrite.Source, this.State, kind));
+    }
+
+    /// <summary>
+    /// Writes <paramref name="change"/> as though it had been typed — one step to take back — for an edit made on the reader's behalf:
+    /// something dropped or pasted, a block put in by the host. <paramref name="then"/>, where given, is where the edit leaves the caret and
+    /// what is picked out, from what the change wrote.
+    /// </summary>
+    internal void Replace(ContentChange change, Func<EditState, EditState>? then = null)
+    {
+        if (_readOnly) return;
+
+        this.Replacing(change, then);
+    }
+
+    /// <summary>Writes <paramref name="change"/> as a step of its own (<see cref="Replace"/>), whoever may write in what is shown.</summary>
+    private void Replacing(ContentChange change, Func<EditState, EditState>? then = null)
+    {
+        var was = this.EditedDocument.Current;
+        if (change.Writes.Count == 0 || this.Rewritten(change) is not { } next) return;
 
         this.History.Break();
-        Apply(next, notify: false);
+        Apply(then?.Invoke(next) ?? next, notify: false);
         Recorded(ContentChangeKind.Replaced);
         this.History.Break();
 
-        RaiseSourceChanged(new ContentSourceChange(before, this.State, ContentChangeKind.Replaced));
+        RaiseSourceChanged(new ContentSourceChange(was, this.Parser.Source, this.State, ContentChangeKind.Replaced));
     }
 
     /// <summary>What is here now is where the next step starts from, whatever was written before it.</summary>
@@ -623,7 +710,7 @@ public sealed partial class ContentEngine : IContentEditorView
     {
         this.Taking(() =>
         {
-            this.EditedDocument.Wrote(_last, this.State, kind);
+            this.EditedDocument.Wrote(_last, this.State, this.Parser.Source, kind);
             return true;
         });
 
@@ -636,7 +723,8 @@ public sealed partial class ContentEngine : IContentEditorView
     /// </summary>
     private void Stayed()
     {
-        if (ReferenceEquals(this.State, _last) || !ReferenceEquals(this.State.Document, _last.Document)) return;
+        // Something written and not yet a step — written without being said — is still the step's: the place moving is not a step of its own.
+        if (ReferenceEquals(this.State, _last) || !ReferenceEquals(this.Parser.Source, this.EditedDocument.Current)) return;
 
         _last = this.State;
         this.History.Break();

@@ -142,6 +142,57 @@ internal sealed class DocxDiagrams(StageMemory? memory = null) : IAstStage
         return document.With(made);
     }
 
+    /// <summary>
+    /// The document with its diagrams' parts read and every drawing of a diagram given what they come to, told what changed in it since the document
+    /// read last: a diagram part the change reached read again, a part holding drawings followed down to the blocks it reached, and every other as it
+    /// was — while the facts are the ones they were and every diagram part comes to the very root it came to.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxDiagrams), tree, change, this.Run, (was, made) =>
+        {
+            if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts)) return null;
+
+            // A diagram's part written in is read again, not changed only where the change says: what draws it follows nothing.
+            if (SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, _, _, within) =>
+                !IsDiagramPart(part) ? part : within is null ? DocxKeeping.Part(memory, typeof(DocxDiagrams), part, null, () => Typed(part)) : null) is not { } typed) return null;
+
+            var roots = RootsIn(document.Children, typed);
+            if (roots.Count == 0) return ReferenceEquals(made, was) ? new StagedTree(tree, change.From(made)) : null;
+
+            var drawnFrom = DocxKeptEntries.Of(roots.Select(pair => new KeyValuePair<string, object?>(pair.Key, pair.Value)));
+            if (!drawnFrom.Equals(DocxKeptEntries.Of(RootsIn(was.Children, made.Children).Select(pair => new KeyValuePair<string, object?>(pair.Key, pair.Value))))) return null;
+
+            var diagrams = new Dictionary<DrawingDiagram, DocxDiagramUse>();
+            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change.Children, (at, part, stood, _, within) =>
+            {
+                if (part.Kind != DocxKinds.Part || DocxParts.NameOf(part) is not { } name || roots.ContainsKey(name)) return typed[at];
+
+                return DocxKeeping.Followed(memory, typeof(DocxDiagrams), part, stood, within, drawnFrom,
+                    used => AstRewrite.Each(part, stood!, used, within!, node => this.Used(node, roots, diagrams),
+                        block => DocxKeeping.Recalled(memory, typeof(DocxDiagrams), block, drawnFrom),
+                        (block, made) => DocxKeeping.Keep(memory, typeof(DocxDiagrams), block, drawnFrom, made)),
+                    () => AstRewrite.Each(part, node => this.Used(node, roots, diagrams),
+                        block => DocxKeeping.Recalled(memory, typeof(DocxDiagrams), block, drawnFrom),
+                        (block, made) => DocxKeeping.Keep(memory, typeof(DocxDiagrams), block, drawnFrom, made)));
+            });
+
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
+        });
+    }
+
+    /// <summary>The root each diagram part among <paramref name="parts"/> came to in <paramref name="typed"/>, by the part's name.</summary>
+    private static Dictionary<string, DocxElement> RootsIn(IReadOnlyList<ContentNode> parts, IReadOnlyList<ContentNode> typed)
+    {
+        var roots = new Dictionary<string, DocxElement>(StringComparer.OrdinalIgnoreCase);
+        for (var at = 0; at < parts.Count; at++)
+            if (IsDiagramPart(parts[at]) && DocxParts.NameOf(parts[at]) is { } name && DocxParts.Root(typed[at]) is { } root) roots[name] = root;
+
+        return roots;
+    }
+
     /// <summary>Whether <paramref name="part"/>'s root is one of a diagram's four, read or not.</summary>
     private static bool IsDiagramPart(ContentNode part) =>
         DocxParts.Root(part) is DocxElement { Ignored: false, Space: DocxSpaces.Dgm, Local: "dataModel" or "layoutDef" or "styleDef" or "colorsDef" };

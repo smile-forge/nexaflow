@@ -14,9 +14,15 @@ namespace Nexaflow.Markdown.Prose;
 /// the parse holds what it was written as among the trivia between blocks (<see cref="MarkdownParser"/>). Each is read out of
 /// that trivia here into a piece of its own — trivia still, which nothing draws — holding what it says.
 /// </para>
+/// <para>
+/// <strong>Told what changed, it works over only the pieces the change reached</strong> (<see cref="SyntaxChange"/>): every other of
+/// the tree's own pieces is what it made of that piece before, and what that piece defines is what it found there before, counted
+/// from where the piece now stands — so what it says the document defines is the whole of it either way.
+/// </para>
 /// </summary>
 /// <param name="targets">Where what the document defines is said, for the stages after this one and whatever shows it.</param>
-public sealed class WithTargets(LinkTargets targets) : IAstStage
+/// <param name="memory">What it keeps of what it made, to follow a change from — none, and every tree is worked over whole.</param>
+public sealed class WithTargets(LinkTargets targets, StageMemory? memory = null) : IAstStage
 {
     /// <inheritdoc/>
     public string Name => "markdown:targets";
@@ -24,12 +30,132 @@ public sealed class WithTargets(LinkTargets targets) : IAstStage
     /// <inheritdoc/>
     public ContentNode Run(ContentNode tree)
     {
-        var found = new List<LinkTarget>();
-        var worked = Worked(tree, found);
+        var made = new int[tree.Children.Count + 1];
+        var parts = new List<ContentNode>(tree.Children.Count);
+        var found = new List<Found>();
+        var index = 0;
 
-        targets.Report(Reached(tree), found);
+        foreach (var (piece, begins, counted) in tree.PartsPlaced(tree.Offset ?? 0, 0))
+        {
+            made[index] = parts.Count;
+            Piece(piece, index++, begins, counted, parts, found);
+        }
 
-        return worked;
+        made[^1] = parts.Count;
+        return this.Reported(tree, SyntaxChange.Remade(tree, [.. parts]), made, found);
+    }
+
+    /// <summary>
+    /// The tree worked over, told <paramref name="change"/> since the one it worked over last: each of its own pieces the change reached
+    /// worked over again, and every other what it made of it before — saying in turn which of what it made it made again.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(WithTargets), tree, change, this.Run,
+                        (was, made) => memory.Recalled<Defining>(typeof(Defining), made) is { } kept ? this.Followed(tree, was, made, change!, kept) : null);
+
+    /// <summary>
+    /// What the stage made of a tree: for each of the tree's own pieces where what it made of it starts among what it made — and, past the
+    /// last, how many it made — and every definition it found, by the piece holding it and counted from where that piece starts.
+    /// </summary>
+    private sealed record Defining(int[] Made, Found[] Found);
+
+    /// <summary>A definition found in the tree's own piece <paramref name="Piece"/>, <paramref name="Into"/> characters past where that piece starts.</summary>
+    private readonly record struct Found(int Piece, int Into, LinkTarget Target);
+
+    /// <summary>
+    /// <paramref name="tree"/> as <paramref name="change"/> leaves it, from <paramref name="was"/>, of which this made <paramref name="made"/>,
+    /// keeping <paramref name="kept"/> — or null where the change says something it cannot follow.
+    /// </summary>
+    private StagedTree? Followed(ContentNode tree, ContentNode was, ContentNode made, SyntaxChange change, Defining kept)
+    {
+        if (kept.Made.Length != was.Children.Count + 1) return null;
+
+        var changes = change.Children;
+        var at = new int[tree.Children.Count + 1];
+        var parts = new List<ContentNode>(made.Children.Count + 2);
+        var found = new List<Found>(kept.Found.Length);
+        var (index, next, grown, entry) = (0, 0, 0, 0);
+
+        foreach (var (piece, begins, counted) in tree.PartsPlaced(tree.Offset ?? 0, 0))
+        {
+            while (next < changes.Count && index >= changes[next].At + changes[next].Inserted)
+            {
+                grown += changes[next].Inserted - changes[next].Removed;
+                next++;
+            }
+
+            at[index] = parts.Count;
+            var stood = next < changes.Count && index >= changes[next].At ? -1 : index - grown;
+
+            if (stood < 0)
+            {
+                Piece(piece, index, begins, counted, parts, found);
+            }
+            else
+            {
+                // A piece the change did not reach is the one that stood there — anything else is a change nobody told.
+                if (!ReferenceEquals(piece, was.Children[stood])) return null;
+
+                for (var part = kept.Made[stood]; part < kept.Made[stood + 1]; part++) parts.Add(made.Children[part]);
+
+                while (entry < kept.Found.Length && kept.Found[entry].Piece < stood) entry++;
+                for (; entry < kept.Found.Length && kept.Found[entry].Piece == stood; entry++)
+                {
+                    var (_, into, target) = kept.Found[entry];
+                    found.Add(new Found(index, into, target.At == begins + into ? target : target with { At = begins + into }));
+                }
+            }
+
+            index++;
+        }
+
+        at[^1] = parts.Count;
+
+        // What it made again, among what it made: each run the change made again, as the runs of pieces it made of it.
+        var told = new ChildChange[changes.Count];
+        grown = 0;
+        for (var run = 0; run < changes.Count; run++)
+        {
+            var (start, removed, inserted) = (changes[run].At, changes[run].Removed, changes[run].Inserted);
+            var stood = start - grown;
+
+            told[run] = ChildChange.Spliced(at[start], kept.Made[stood + removed] - kept.Made[stood], at[start + inserted] - at[start]);
+            grown += inserted - removed;
+        }
+
+        return new StagedTree(this.Reported(tree, SyntaxChange.Remade(tree, [.. parts]), at, found), new SyntaxChange(made, told));
+    }
+
+    /// <summary>
+    /// <paramref name="made"/>, what was made of <paramref name="tree"/>, with what the document defines said, and what it was made with kept
+    /// for the next tree to follow from.
+    /// </summary>
+    private ContentNode Reported(ContentNode tree, ContentNode made, int[] at, List<Found> found)
+    {
+        var defined = new LinkTarget[found.Count];
+        for (var entry = 0; entry < defined.Length; entry++) defined[entry] = found[entry].Target;
+
+        targets.Report(Reached(tree), defined);
+        memory?.Keep(typeof(Defining), made, new Defining(at, [.. found]));
+
+        return made;
+    }
+
+    /// <summary>
+    /// One of the tree's own pieces, standing at <paramref name="begins"/>, worked over into <paramref name="parts"/>, and every definition in it
+    /// put in <paramref name="found"/> as the <paramref name="index"/>th piece's.
+    /// </summary>
+    private static void Piece(ContentNode piece, int index, int begins, int counted, List<ContentNode> parts, List<Found> found)
+    {
+        var defined = new List<LinkTarget>();
+
+        if (piece is { IsLeaf: true, Role: Roles.Trivia } && piece.Kind != Kinds.Unreached && Defined(piece, defined, begins) is { } read)
+            parts.AddRange(read);
+        else
+            parts.Add(Worked(piece, defined, begins, counted));
+
+        foreach (var target in defined) found.Add(new Found(index, target.At - begins, target));
     }
 
     /// <summary>
@@ -47,37 +173,37 @@ public sealed class WithTargets(LinkTargets targets) : IAstStage
         return (tree.Offset ?? 0) + tree.Width;
     }
 
-    /// <summary>A piece with every definition among its parts read out of the trivia they were held as.</summary>
-    private static ContentNode Worked(ContentNode node, List<LinkTarget> found)
+    /// <summary>A piece standing at <paramref name="stands"/> with every definition among its parts read out of the trivia they were held as.</summary>
+    /// <param name="shift">Where the offsets of its parts count from.</param>
+    private static ContentNode Worked(ContentNode node, List<LinkTarget> found, int stands, int shift)
     {
         if (node.IsLeaf || node.IsDerived || Elsewhere(node) || node.Kind == MarkdownKinds.Heading) return node;
 
         List<ContentNode>? parts = null;
+        var at = 0;
 
-        for (var at = 0; at < node.Children.Count; at++)
+        foreach (var (child, begins, counted) in node.PartsPlaced(stands, shift))
         {
-            var child = node.Children[at];
-
             IReadOnlyList<ContentNode>? now = child is { IsLeaf: true, Role: Roles.Trivia } && child.Kind != Kinds.Unreached
-                ? Defined(child, found)
-                : Worked(child, found) is var worked && !ReferenceEquals(worked, child) ? [worked] : null;
+                ? Defined(child, found, begins)
+                : Worked(child, found, begins, counted) is var worked && !ReferenceEquals(worked, child) ? [worked] : null;
 
-            if (now is null)
+            if (now is null) parts?.Add(child);
+            else
             {
-                parts?.Add(child);
-                continue;
+                parts ??= [.. node.Children.Take(at)];
+                parts.AddRange(now);
             }
 
-            parts ??= [.. node.Children.Take(at)];
-            parts.AddRange(now);
+            at++;
         }
 
         return parts is null ? node : node.With(parts);
     }
 
     /// <summary>
-    /// Whether a piece is written in something whose characters say nothing markdown defines: another language a fence or a
-    /// formula holds, code, raw HTML, front matter.
+    /// Whether a piece is written in something whose characters say nothing markdown defines: another language a fence or a formula
+    /// holds, code, raw HTML, front matter.
     /// </summary>
     private static bool Elsewhere(ContentNode node) =>
         node is BlockNode { Language: not MarkdownParser.Language }
@@ -88,17 +214,22 @@ public sealed class WithTargets(LinkTargets targets) : IAstStage
     // ── Definitions ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The trivia <paramref name="trivia"/> held, with every definition in it a piece of its own — or null where it holds none.
+    /// The trivia <paramref name="trivia"/> held, standing at <paramref name="stands"/>, with every definition in it a piece of its own — or
+    /// null where it holds none.
     ///
     /// <para>
     /// Nothing but a definition is ever trivia beside the marks of the blocks holding it — a quote's <c>&gt;</c>, an item's
     /// bullet, the space between two blocks — so whatever reads as a definition where a line starts in it is one.
     /// </para>
+    /// <para>
+    /// Each piece says where it stands as the trivia did: counted as the pieces round it count, or — for trivia that is an origin saying no
+    /// place of its own, following the piece before it — as an origin saying none too.
+    /// </para>
     /// </summary>
-    private static IReadOnlyList<ContentNode>? Defined(ContentNode trivia, List<LinkTarget> found)
+    private static IReadOnlyList<ContentNode>? Defined(ContentNode trivia, List<LinkTarget> found, int stands)
     {
         var text = trivia.Text;
-        var stands = trivia.Offset ?? 0;
+        var said = trivia.Offset;
         List<ContentNode>? parts = null;
         var taken = 0;
 
@@ -114,13 +245,14 @@ public sealed class WithTargets(LinkTargets targets) : IAstStage
             }
 
             parts ??= [];
-            if (start > taken) parts.Add(Gap(trivia, text[taken..start], stands + taken));
+            if (start > taken) parts.Add(Gap(trivia, text[taken..start], said + taken));
 
-            var written = text[start..definition.End];
-            parts.Add(ContentNode.Branch(MarkdownKinds.Reference, [ContentNode.Leaf(Kinds.Verbatim, written, Roles.Body, offset: stands + start)],
-                                         Roles.Trivia, stands + start)
-                                 .Holding(definition.Kind, definition.Role, definition.Meaning));
+            var written = ContentNode.Leaf(Kinds.Verbatim, text[start..definition.End], Roles.Body, offset: said is null ? 0 : said + start);
+            var reference = said is null
+                ? ContentNode.OriginBranch(MarkdownKinds.Reference, [written], Roles.Trivia)
+                : ContentNode.Branch(MarkdownKinds.Reference, [written], Roles.Trivia, said + start);
 
+            parts.Add(reference.Holding(definition.Kind, definition.Role, definition.Meaning));
             found.Add(new LinkTarget(definition.Kind, definition.Name, definition.Meaning, stands + start, definition.Title));
 
             line = taken = definition.End;
@@ -128,7 +260,7 @@ public sealed class WithTargets(LinkTargets targets) : IAstStage
 
         if (parts is null) return null;
 
-        if (taken < text.Length) parts.Add(Gap(trivia, text[taken..], stands + taken));
+        if (taken < text.Length) parts.Add(Gap(trivia, text[taken..], said + taken));
 
         return parts;
     }
@@ -241,7 +373,11 @@ public sealed class WithTargets(LinkTargets targets) : IAstStage
         return at;
     }
 
-    /// <summary>What falls between two definitions, held as the trivia it is.</summary>
-    private static ContentNode Gap(ContentNode trivia, string text, int at) =>
-        ContentNode.Leaf(text.AsSpan().IsWhiteSpace() ? Kinds.Space : trivia.Kind, text, Roles.Trivia, offset: at);
+    /// <summary>What falls between two definitions, held as the trivia it is — standing <paramref name="at"/>, or an origin following the piece before it where that says nothing.</summary>
+    private static ContentNode Gap(ContentNode trivia, string text, int? at)
+    {
+        var kind = text.AsSpan().IsWhiteSpace() ? Kinds.Space : trivia.Kind;
+
+        return at is { } stands ? ContentNode.Leaf(kind, text, Roles.Trivia, offset: stands) : ContentNode.OriginLeaf(kind, text, Roles.Trivia);
+    }
 }

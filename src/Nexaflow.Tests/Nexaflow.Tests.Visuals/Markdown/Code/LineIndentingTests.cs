@@ -26,7 +26,7 @@ public class LineIndentingTests
         engine.Input(new ContentKey(EditingKey.Enter));
         engine.Input(new ContentText("x"));
 
-        Assert.AreEqual("- one\n  - two\n  x\nthree", engine.State.Document.ToString());
+        Assert.AreEqual("- one\n  - two\n  x\nthree", engine.WrittenSource.ToString());
     });
 
     [TestMethod]
@@ -38,7 +38,7 @@ public class LineIndentingTests
 
         engine.Input(new ContentKey(EditingKey.Enter));
 
-        StringAssert.Contains(engine.State.Document.ToString(), "    indented();\n    \n```");
+        StringAssert.Contains(engine.WrittenSource.ToString(), "    indented();\n    \n```");
     });
 
     [TestMethod]
@@ -47,7 +47,7 @@ public class LineIndentingTests
         var engine = Typed("one\ntwo", caret: 4);
 
         Assert.IsTrue(engine.Input(new ContentKey(EditingKey.Tab)), "Tab was left to the window, to move on with");
-        Assert.AreEqual("one\n\ttwo", engine.State.Document.ToString());
+        Assert.AreEqual("one\n\ttwo", engine.WrittenSource.ToString());
     });
 
     [TestMethod]
@@ -58,10 +58,10 @@ public class LineIndentingTests
         engine.Apply(engine.State.Select(0, "one\ntwo\n".Length), notify: false);
 
         engine.Input(new ContentKey(EditingKey.Tab));
-        Assert.AreEqual("\tone\n\ttwo\nthree", engine.State.Document.ToString(), "a line picked out only to its start was indented");
+        Assert.AreEqual("\tone\n\ttwo\nthree", engine.WrittenSource.ToString(), "a line picked out only to its start was indented");
 
         engine.Input(new ContentKey(EditingKey.Tab));
-        Assert.AreEqual("\t\tone\n\t\ttwo\nthree", engine.State.Document.ToString(), "pressed again, it did not indent the same lines again");
+        Assert.AreEqual("\t\tone\n\t\ttwo\nthree", engine.WrittenSource.ToString(), "pressed again, it did not indent the same lines again");
 
         var picked = engine.State.Selection.Single();
         Assert.AreEqual((0, "\t\tone\n\t\ttwo\n".Length), (picked.Start, picked.End), "the lines indented are not what is picked out");
@@ -75,11 +75,11 @@ public class LineIndentingTests
         engine.Apply(engine.State.Select(0, text.Length), notify: false);
 
         engine.Input(new ContentKey(EditingKey.Tab, HeldKeys.Shift));
-        Assert.AreEqual("one\n  two\nthree\nfour", engine.State.Document.ToString());
+        Assert.AreEqual("one\n  two\nthree\nfour", engine.WrittenSource.ToString());
 
         var bare = Typed("four", caret: 2);
         Assert.IsTrue(bare.Input(new ContentKey(EditingKey.Tab, HeldKeys.Shift)), "with no indent to take off, Shift+Tab still moved on out of the code");
-        Assert.AreEqual("four", bare.State.Document.ToString());
+        Assert.AreEqual("four", bare.WrittenSource.ToString());
     });
 
     /// <summary><paramref name="text"/> laid to be written in, as typed unless a language is named, the caret at <paramref name="caret"/>.</summary>

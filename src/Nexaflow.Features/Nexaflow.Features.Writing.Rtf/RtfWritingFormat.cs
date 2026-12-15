@@ -54,15 +54,16 @@ public sealed class RtfWritingFormat : IWritingFormat
     /// <summary>No: what is typed is words among formatting, never the source as a whole.</summary>
     public bool WritesAsTyped => false;
 
-    public IWritingTally Tally() => new RtfWritingTally();
-
     /// <summary>As written: a line's end in RTF is a space between tokens, and the file keeps whichever it had.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
 
     /// <summary>A file that does not open the way every RTF document does is not drawn as one: its text would be drawn as a document's.</summary>
-    public string? ReasonNotOpened(string text) => Opens(text) ? null : Str.Get("Rtf.Error.NotRtf");
+    public string? ReasonNotOpened(ContentDocument source) => Opens(source) ? null : Str.Get("Rtf.Error.NotRtf");
 
     /// <summary>Whether <paramref name="source"/> opens as an RTF document — its outermost group and the control word naming the format.</summary>
     internal static bool Opens(string source) => source.StartsWith(@"{\rtf", StringComparison.Ordinal);
+
+    /// <summary>Whether <paramref name="source"/> opens as a Rich Text file does.</summary>
+    internal static bool Opens(ContentDocument source) => source.Length >= 5 && source.Slice(0, 5) == @"{\rtf";
 }
 

@@ -1,6 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 
 namespace Nexaflow.Markdown.Mermaid.Swimlane;
@@ -18,9 +19,10 @@ namespace Nexaflow.Markdown.Mermaid.Swimlane;
 /// (<see cref="FlowchartParser"/>) — its header, every statement, and where a quoted label carries a statement past its line.
 /// </para>
 /// </summary>
-public sealed class SwimlaneParser : ITranspile
+public sealed class SwimlaneParser : SourceParser
 {
-    private SwimlaneParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public SwimlaneParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -60,8 +62,11 @@ public sealed class SwimlaneParser : ITranspile
     public static bool Holds(ContentNode? holder, ContentNode node) => FlowchartParser.Holds(holder, node);
 
     /// <inheritdoc/>
-    /// <remarks>Spelled as a flowchart spells it (<see cref="FlowchartParser.Rewrite"/>).</remarks>
-    public static ContentChange? Rewrite(ContentChange change) => FlowchartParser.Rewrite(change);
+    /// <remarks>Spelled as a flowchart spells it (<see cref="FlowchartParser.Spell"/>).</remarks>
+    public static ContentChange? Spell(ContentChange change) => FlowchartParser.Spell(change);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     /// <summary>The next line of the block, read and added to <paramref name="lines"/> — or the rows it takes — and where the one after it starts.</summary>
     /// <param name="headed">Whether the first line saying anything has been read: only it may be the header.</param>

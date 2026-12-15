@@ -19,7 +19,7 @@ namespace Nexaflow.Markdown.Docx;
 /// exactly as it was written.
 /// </para>
 /// </summary>
-public sealed class DocxSpelling : ITranspile
+public sealed class DocxSpelling
 {
     private DocxSpelling()
     {
@@ -46,7 +46,7 @@ public sealed class DocxSpelling : ITranspile
     ];
 
     /// <summary>Words as the reader means them, written where a change puts them — inside the words of a run, the only place words are written.</summary>
-    public static ContentChange? Rewrite(ContentChange change) =>
+    public static ContentChange? Spell(ContentChange change) =>
         Transpiles.Spelling(change, static (part, words) => part.Kind is DocxKinds.Text ? Words(words, "w") : null);
 
     /// <summary>

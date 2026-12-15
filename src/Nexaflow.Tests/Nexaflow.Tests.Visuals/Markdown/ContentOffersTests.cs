@@ -77,10 +77,10 @@ public class ContentOffersTests
     public void ABlockSaysWhichOfTheUsualButtonsMakeSenseForIt()
     {
         // A picture of a diagram is worth keeping. A picture of a code fence is a worse copy of the code.
-        Assert.IsTrue(ContentLanguages.For("mermaid")!.Editing.Corner(Ask("mermaid", "pie\n")).Saves);
-        Assert.IsFalse(ContentLanguages.For("csharp")!.Editing.Corner(Ask("csharp", "var x = 1;\n")).Saves);
+        Assert.IsTrue(ContentLanguages.For("mermaid")!.Editing.Corner(Ask("mermaid")).Saves);
+        Assert.IsFalse(ContentLanguages.For("csharp")!.Editing.Corner(Ask("csharp")).Saves);
 
-        Assert.IsTrue(ContentLanguages.For("csharp")!.Editing.Corner(Ask("csharp", "var x = 1;\n")).Copies,
+        Assert.IsTrue(ContentLanguages.For("csharp")!.Editing.Corner(Ask("csharp")).Copies,
             "code is the one thing there most certainly is a point in copying");
     }
 
@@ -89,8 +89,8 @@ public class ContentOffersTests
     {
         // Nothing, rather than something guessed at — a language that has not been asked what its content
         // is made of has no business putting buttons in front of a reader.
-        Assert.AreEqual(0, ContentLanguages.For("qr")!.Editing.Ribbon(Ask("qr", "text: hello\n")).Count);
-        Assert.IsTrue(ContentLanguages.For("qr")!.Editing.Corner(Ask("qr", "text: hello\n")).Adds.Count == 0);
+        Assert.AreEqual(0, ContentLanguages.For("qr")!.Editing.Ribbon(Ask("qr")).Count);
+        Assert.IsTrue(ContentLanguages.For("qr")!.Editing.Corner(Ask("qr")).Adds.Count == 0);
     }
 
     [TestMethod]
@@ -241,7 +241,7 @@ public class ContentOffersTests
     [TestMethod]
     [CoversNode("markdown-context-menu")]
     public void NothingIsOfferedToAReaderWhoMayNotWrite() =>
-        Assert.AreEqual(0, ContentLanguages.Markdown.Editing.Ribbon(new ContentAsk(string.Empty, ContentDocument.Of("words\n")) { IsReadOnly = true, Medium = AvaloniaMedium.OnThisThread, Style = AvaloniaStyles.Dark }).Count);
+        Assert.AreEqual(0, ContentLanguages.Markdown.Editing.Ribbon(new ContentAsk(string.Empty) { IsReadOnly = true, Medium = AvaloniaMedium.OnThisThread, Style = AvaloniaStyles.Dark }).Count);
 
     [TestMethod]
     public void EveryOfferIsSomethingAReaderCanRead() => VisualsSession.OnUi(() =>
@@ -258,10 +258,15 @@ public class ContentOffersTests
     // ── Reading the answers ─────────────────────────────────────────────────
 
     /// <summary>What copying <paramref name="chosen"/> out of <paramref name="source"/> would put on a clipboard.</summary>
-    private static ContentCopy Copied(string source, (int Start, int Length)? chosen) =>
-        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).CopyOf(ContentDocument.Of(source), chosen);
+    private static ContentCopy Copied(string source, (int Start, int Length)? chosen)
+    {
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        engine.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Light, 480, readOnly: true);
 
-    private static ContentAsk Ask(string named, string source) => new(named, ContentDocument.Of(source)) { Medium = AvaloniaMedium.OnThisThread, Style = AvaloniaStyles.Dark };
+        return engine.CopyOfWritten(chosen);
+    }
+
+    private static ContentAsk Ask(string named) => new(named) { Medium = AvaloniaMedium.OnThisThread, Style = AvaloniaStyles.Dark };
 
     /// <summary>The handle a journey presses a button by.</summary>
     private static string Id(Button button) => Avalonia.Automation.AutomationProperties.GetAutomationId(button);

@@ -34,13 +34,11 @@ namespace Nexaflow.Markdown.Ast;
 /// </summary>
 public class ContentNode
 {
-    private static readonly ContentNode[] Childless = [];
-
-    private ContentNode(string kind, string role, string text, IReadOnlyList<ContentNode> children, int? offset,
+    private ContentNode(string kind, string role, string text, ContentList<ContentNode> children, int? offset,
                         string? trouble, object? held = null)
         : this(kind, role, text, null, children, offset, trouble, held) { }
 
-    private ContentNode(string kind, string role, string? text, Stretch? stretch, IReadOnlyList<ContentNode> children, int? offset,
+    private ContentNode(string kind, string role, string? text, Stretch? stretch, ContentList<ContentNode> children, int? offset,
                         string? trouble, object? held, bool origin = false)
     {
         this.IsOrigin = origin;
@@ -51,15 +49,16 @@ public class ContentNode
         this.Children = children;
         this.Offset = offset;
 
+        // Of a long list of children, asked of what each run of them keeps (ContentFlow), so a piece made again over runs it shares adds up only the runs made again.
+        var flow = children.Kept<ContentFlow, ContentFlow>();
+        this.Moves = offset is not null || (!origin && flow.Moves);
+
         // A derived node stands for nothing anybody wrote, so it takes up none of the source. Saying so
         // once, here, is what keeps every piece above it honest: a width is the sum of the widths under
         // it, so a zero here is a zero all the way up.
         if (this.IsDerived) { this.Width = 0; return; }
 
-        var width = stretch?.Length ?? text!.Length;
-        for (var i = 0; i < children.Count; i++) width += children[i].Width;
-
-        this.Width = width;
+        this.Width = (stretch?.Length ?? text!.Length) + flow.Width;
     }
 
     /// <summary>A language's own node, standing for exactly what <paramref name="shape"/> stands for.</summary>
@@ -84,7 +83,7 @@ public class ContentNode
     private sealed record Uncommon(Stretch? Stretch, string? Trouble, object? Held);
 
     /// <summary>This piece rebuilt with what it says changed, standing for the same characters the same way.</summary>
-    private ContentNode Rebuilt(string role, IReadOnlyList<ContentNode> children, int? offset, string? trouble) =>
+    private ContentNode Rebuilt(string role, ContentList<ContentNode> children, int? offset, string? trouble) =>
         this.Reshaped(new ContentNode(this.Kind, role, _text, StretchElsewhere, children, offset, trouble, this.Held, this.IsOrigin));
 
     /// <summary>
@@ -129,11 +128,27 @@ public class ContentNode
     public IEnumerable<ReadOnlyMemory<char>> CharacterRuns() =>
         StretchElsewhere is { } stretch ? stretch.Over.Chunks(stretch.Start, stretch.Start + stretch.Length) : [this.Text.AsMemory()];
 
+    /// <summary>
+    /// A leaf's characters copied into <paramref name="into"/>, as many as the leaf is wide: read where they are held, for a leaf standing for a
+    /// stretch held elsewhere, and kept by nothing — for what reads every character of many leaves through one buffer of its own.
+    /// </summary>
+    public void CopyTo(Span<char> into)
+    {
+        if (_text is { } text) text.AsSpan().CopyTo(into);
+        else if (StretchElsewhere is { } stretch) stretch.Over.CopyTo(stretch.Start, into[..stretch.Length]);
+    }
+
     /// <summary>The parts, in the order they were written.</summary>
-    public IReadOnlyList<ContentNode> Children { get; }
+    public ContentList<ContentNode> Children { get; }
 
     /// <summary>How many characters this piece prints as, itself and everything under it.</summary>
     public int Width { get; }
+
+    /// <summary>
+    /// Whether moving the reading along makes this piece again (<see cref="FurtherOn"/>): it names a place of its own, or — not being an origin, whose
+    /// pieces count from where it stands — something in it does. A piece that does not is the very piece wherever it stands.
+    /// </summary>
+    public bool Moves { get; }
 
     /// <summary>
     /// Where this piece begins in the source the parser read it from, or null for one that stands for no source — a piece a
@@ -175,7 +190,7 @@ public class ContentNode
         var start = this.Offset ?? throw new InvalidOperationException("An origin is made of a piece that says where it starts, so what is inside it can count from there.");
         return this.Reshaped(new ContentNode(this.Kind, this.Role, _text, StretchElsewhere, Rebased(this.Children, start), this.Offset, this.Trouble, this.Held, origin: true));
 
-        static IReadOnlyList<ContentNode> Rebased(IReadOnlyList<ContentNode> children, int by)
+        static ContentList<ContentNode> Rebased(ContentList<ContentNode> children, int by)
         {
             if (children.Count == 0) return children;
 
@@ -204,6 +219,23 @@ public class ContentNode
     /// </para>
     /// </summary>
     public string? Trouble => _uncommon?.Trouble;
+
+    /// <summary>
+    /// Whether it, or anything under it, has something wrong to say (<see cref="Trouble"/>) — asked of the pieces themselves, so nothing is
+    /// made to answer it, however much it holds.
+    /// </summary>
+    public bool HoldsTrouble
+    {
+        get
+        {
+            if (this.Trouble is not null) return true;
+
+            foreach (var child in this.Children)
+                if (child.HoldsTrouble) return true;
+
+            return false;
+        }
+    }
 
     /// <summary>
     /// Whether this piece stands for nothing anybody wrote.
@@ -239,16 +271,16 @@ public class ContentNode
 
     /// <summary>A piece holding something worked out that is not text — see <see cref="Held"/>.</summary>
     public static ContentNode Holding(string kind, string role, object held) =>
-        new(kind, role, string.Empty, Childless, null, null, held);
+        new(kind, role, string.Empty, default, null, null, held);
 
     // ── Making them ─────────────────────────────────────────────────────────
 
     /// <summary>A piece that stands for characters, beginning where <paramref name="offset"/> says the parser read them.</summary>
     public static ContentNode Leaf(string kind, string text, string role = Roles.Element, string? trouble = null, int? offset = null) =>
-        new(kind, role, text, Childless, offset, trouble);
+        new(kind, role, text, default, offset, trouble);
 
     /// <summary>A piece made of parts, beginning where <paramref name="offset"/> says the parser read them.</summary>
-    public static ContentNode Branch(string kind, IReadOnlyList<ContentNode> children, string role = Roles.Element, int? offset = null) =>
+    public static ContentNode Branch(string kind, ContentList<ContentNode> children, string role = Roles.Element, int? offset = null) =>
         new(kind, role, string.Empty, children, offset, null);
 
     /// <summary>
@@ -256,8 +288,16 @@ public class ContentNode
     /// where it starts, and it standing where <paramref name="offset"/> says, counting from the origin holding it — or, saying nothing,
     /// following the piece before it. For a parser that reads what is inside a piece counting from where the piece starts.
     /// </summary>
-    public static ContentNode OriginBranch(string kind, IReadOnlyList<ContentNode> children, string role = Roles.Element, int? offset = null) =>
+    public static ContentNode OriginBranch(string kind, ContentList<ContentNode> children, string role = Roles.Element, int? offset = null) =>
         new(kind, role, string.Empty, null, children, offset, null, null, origin: true);
+
+    /// <summary>
+    /// Characters that are an origin (<see cref="IsOrigin"/>) saying no place of their own: following the piece before them wherever that stands,
+    /// and the very piece they were wherever a move takes them, as a piece made of parts that is an origin is. For what stands between pieces
+    /// that are origins saying none, so a move leaves every one of them as it was.
+    /// </summary>
+    public static ContentNode OriginLeaf(string kind, string text, string role = Roles.Element) =>
+        new(kind, role, text, null, default, null, null, null, origin: true);
 
     /// <summary>
     /// A stretch shown as the characters it is written with rather than read, and what is wrong with it
@@ -269,7 +309,7 @@ public class ContentNode
     /// </para>
     /// </summary>
     public static ContentNode Shown(string text, string? trouble = null, string role = Roles.Element, int? offset = null) =>
-            new(Kinds.Verbatim, role, text, Childless, offset, trouble);
+            new(Kinds.Verbatim, role, text, default, offset, trouble);
 
         /// <summary>
         /// A piece standing for <paramref name="length"/> of <paramref name="characters"/> from <paramref name="start"/>, without
@@ -278,7 +318,7 @@ public class ContentNode
         /// </summary>
         public static ContentNode Leaf(string kind, IContentCharacters characters, int start, int length, string role = Roles.Element,
                                        int? offset = null) =>
-            new(kind, role, null, new Stretch(characters, start, length), Childless, offset, null, null);
+            new(kind, role, null, new Stretch(characters, start, length), default, offset, null, null);
 
         /// <summary>Whether this is a leaf standing for characters held elsewhere rather than holding them (<see cref="Leaf(string, IContentCharacters, int, int, string, int?)"/>).</summary>
         public bool Stands => StretchElsewhere is not null;
@@ -294,11 +334,11 @@ public class ContentNode
         role == this.Role ? this : this.Rebuilt(role, this.Children, this.Offset, this.Trouble);
 
     /// <summary>The same piece, made of different parts.</summary>
-    public ContentNode With(IReadOnlyList<ContentNode> children) =>
+    public ContentNode With(ContentList<ContentNode> children) =>
         this.Rebuilt(this.Role, children, this.Offset, this.Trouble);
 
     /// <summary>The same piece, made of different parts and standing where <paramref name="offset"/> says.</summary>
-    public ContentNode With(IReadOnlyList<ContentNode> children, int? offset) =>
+    public ContentNode With(ContentList<ContentNode> children, int? offset) =>
         this.Rebuilt(this.Role, children, offset, this.Trouble);
 
     /// <summary>The same piece, standing for other characters, where <paramref name="offset"/> says.</summary>
@@ -321,23 +361,16 @@ public class ContentNode
     /// <para>
     /// A piece that says nothing is left saying nothing: it follows whatever is printed in front of it, wherever that is. An origin is
     /// moved by its own offset alone, what is inside it counting from it wherever it stands — and one saying nothing is not moved at all.
+    /// Only what moves is made again: a piece naming no place of its own, none of whose pieces move, is the very piece it was.
     /// </para>
     /// </summary>
     public ContentNode FurtherOn(int by)
     {
-        if (by == 0) return this;
-        if (this.IsOrigin) return this.Offset is { } stood ? this.Rebuilt(this.Role, this.Children, stood + by, this.Trouble) : this;
+        if (by == 0 || !this.Moves) return this;
+        if (this.IsOrigin) return this.Rebuilt(this.Role, this.Children, this.Offset!.Value + by, this.Trouble);
 
-        var children = this.Children;
-
-        if (children.Count > 0)
-        {
-            var moved = new ContentNode[children.Count];
-            for (var at = 0; at < moved.Length; at++) moved[at] = children[at].FurtherOn(by);
-            children = moved;
-        }
-
-        return this.Rebuilt(this.Role, children, this.Offset is { } offset ? offset + by : null, this.Trouble);
+        // Only what moves is made again: a piece naming no place of its own, none of whose pieces move, is itself wherever it stands.
+        return this.Rebuilt(this.Role, this.Children.MovedAlong(0, by), this.Offset is { } offset ? offset + by : null, this.Trouble);
     }
 
     // ── Reading them ────────────────────────────────────────────────────────
@@ -481,6 +514,19 @@ public class ContentNode
     }
 
     /// <summary>
+    /// Whether this tree prints as the characters of <paramref name="text"/> from <paramref name="start"/> to <paramref name="end"/> — answered as
+    /// <see cref="Prints(string)"/> answers, without copying them out of it.
+    /// </summary>
+    public bool Prints(string text, int start, int end)
+    {
+        var last = int.MinValue;
+        if (!this.InOrder(ref last)) return this.Print().AsSpan().SequenceEqual(text.AsSpan(start, end - start));
+
+        var at = start;
+        return this.Matches(text, ref at) && at == end;
+    }
+
+    /// <summary>
     /// Whether every piece says it stands no earlier than the piece before it — so the tree prints in the order it holds them — each origin
     /// inside it in order among what holds it and what is inside it in order from its own start.
     /// </summary>
@@ -532,6 +578,21 @@ public class ContentNode
         }
 
         foreach (var chunk in stretch.Over.Chunks(stretch.Start, stretch.Start + stretch.Length)) text.Append(chunk.Span);
+    }
+
+    /// <summary>
+    /// A leaf's characters from <paramref name="from"/> to <paramref name="to"/>, counted from its first, appended to <paramref name="text"/>:
+    /// those and no more, read from where its characters are held — never the whole of a long leaf for a few of them.
+    /// </summary>
+    internal void AppendTextTo(StringBuilder text, int from, int to)
+    {
+        if (StretchElsewhere is not { } stretch)
+        {
+            text.Append(_text, from, to - from);
+            return;
+        }
+
+        foreach (var chunk in stretch.Over.Chunks(stretch.Start + from, stretch.Start + to)) text.Append(chunk.Span);
     }
 
     /// <summary>Whether a leaf's characters are <paramref name="text"/>, read where they are held.</summary>

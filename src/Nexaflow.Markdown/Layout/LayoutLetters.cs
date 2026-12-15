@@ -65,4 +65,28 @@ public sealed class LayoutLetters
 
         return low;
     }
+
+    /// <summary>
+    /// The place between letters one letter on from <paramref name="offset"/> — past every character the next letter is written as, and past every
+    /// letter one code sets with it — or null past the last letter going forward, or before the first going back.
+    /// </summary>
+    public int? Next(int offset, bool forward)
+    {
+        if (Count == 0) return null;
+        if (forward) return Before(offset) is var done && done < Count ? _to[done] : null;
+
+        return Begun(offset) is var begun && begun > 0 ? _from[begun - 1] : null;
+    }
+
+    /// <summary>The place between letters nearest <paramref name="offset"/>, or null where it lies before the first letter or past the last.</summary>
+    public int? Nearest(int offset)
+    {
+        if (Count == 0 || offset < _from[0] || offset > _to[^1]) return null;
+
+        var done = Before(offset);
+        var behind = done == 0 ? _from[0] : _to[done - 1];
+        if (done == Count) return behind;
+
+        return offset - behind <= _to[done] - offset ? behind : _to[done];
+    }
 }

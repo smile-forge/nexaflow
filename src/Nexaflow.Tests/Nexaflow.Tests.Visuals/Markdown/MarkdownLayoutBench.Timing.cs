@@ -101,7 +101,7 @@ public partial class MarkdownLayoutBench
 
         var row = new Dictionary<string, object>
         {
-            ["keyMiddle"] = Keys(surface, () => surface.Editor.MoveCaretTo(surface.Editor.State.Document.Length / 2), () => MarkdownEditorHarness.RaiseTextInput(surface, "x")),
+            ["keyMiddle"] = Keys(surface, () => surface.Editor.MoveCaretTo(surface.Document.Current.Length / 2), () => MarkdownEditorHarness.RaiseTextInput(surface, "x")),
         };
 
         window.Close();
@@ -165,8 +165,8 @@ public partial class MarkdownLayoutBench
             ["openMs"] = Math.Round(first, 1),
             ["openSettledMs"] = Math.Round(settled, 1),
             ["keyTop"] = Keys(surface, () => editor.MoveCaretTo(0), Typed),
-            ["keyMiddle"] = Keys(surface, () => editor.MoveCaretTo(editor.State.Document.Length / 2), Typed),
-            ["keyEnd"] = Keys(surface, () => editor.MoveCaretTo(editor.State.Document.Length), Typed),
+            ["keyMiddle"] = Keys(surface, () => editor.MoveCaretTo(editor.Document.Current.Length / 2), Typed),
+            ["keyEnd"] = Keys(surface, () => editor.MoveCaretTo(editor.Document.Current.Length), Typed),
             ["pageDownMs"] = PagesDown(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.PageDown, KeyModifiers.None)),
             ["toEndMs"] = Once(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.End, KeyModifiers.Control)),
         };

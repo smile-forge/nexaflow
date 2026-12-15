@@ -110,7 +110,7 @@ internal sealed class EventModelingEdits : IContentLanguage, IOnEdit
         if (edit.State.HasSelection || FrameOf(edit.Part) is not { } frame || InBlock(edit.Part)) return null;
         if (Unused(edit.Root) is not { } number) return ContentChange.Stay(edit.State);
 
-        var document = edit.State.Document;
+        var root = edit.Root;
         var numbered = frame.Part(EventModelingRoles.Frame)?.Length ?? 2;
         var frameWord = SpelledAs(frame.Part(Roles.Name)?.Text, (EventModelingParser.TimeFrameWord, EventModelingParser.TimeFrameLongWord));
 
@@ -119,7 +119,7 @@ internal sealed class EventModelingEdits : IContentLanguage, IOnEdit
         var typeWord = SpelledAs(written, (follows.Short, follows.Long));
 
         var at = RowEnd(frame);
-        var line = document.LineEnding + Indent(document, frame.Start) + frameWord + " "
+        var line = root.PrintedLineEnding() + Indent(root, frame.Start) + frameWord + " "
                    + number.ToString(CultureInfo.InvariantCulture).PadLeft(numbered, '0') + " " + typeWord + " ";
 
         return ContentChange.Write(at, 0, line);
@@ -136,21 +136,21 @@ internal sealed class EventModelingEdits : IContentLanguage, IOnEdit
         var name = part.Kind == EventModelingKinds.Name ? part : part.Ancestors().FirstOrDefault(up => up.Kind == EventModelingKinds.Name);
         if (name is not { Text.Length: 0, Parent: { Kind: EventModelingKinds.Frame } frame } || edit.State.Caret != name.Start) return null;
 
-        var document = edit.State.Document;
+        var root = edit.Root;
 
         var lead = frame.Start;
-        while (lead > 0 && document[lead - 1] is ' ' or '\t') lead--;
+        while (lead > root.Start && root.PrintedCharAt(lead - 1) is ' ' or '\t') lead--;
 
         var tail = frame.End;
-        while (tail < document.Length && document[tail] is ' ' or '\t') tail++;
+        while (tail < root.End && root.PrintedCharAt(tail) is ' ' or '\t') tail++;
 
-        var rowBefore = lead == 0 || document[lead - 1] is '\n' or '\r';
-        var rowAfter = tail == document.Length || document[tail] is '\r' or '\n';
+        var rowBefore = lead == root.Start || root.PrintedCharAt(lead - 1) is '\n' or '\r';
+        var rowAfter = tail == root.End || root.PrintedCharAt(tail) is '\r' or '\n';
 
         (int From, int To) taken = (rowBefore, rowAfter) switch
         {
-            (true, true) when lead > 0 => (lead - EndingBefore(document, lead), tail),
-            (true, true) => (lead, tail + EndingAt(document, tail)),
+            (true, true) when lead > root.Start => (lead - EndingBefore(root, lead), tail),
+            (true, true) => (lead, tail + EndingAt(root, tail)),
             (false, true) => (lead, tail),
             _ => (frame.Start, tail),
         };
@@ -248,24 +248,24 @@ internal sealed class EventModelingEdits : IContentLanguage, IOnEdit
     }
 
     /// <summary>How long the line ending just before <paramref name="at"/> is — none, where no row ends there.</summary>
-    private static int EndingBefore(ContentDocument document, int at) =>
-        at == 0 ? 0
-        : document[at - 1] == '\n' ? (at > 1 && document[at - 2] == '\r' ? 2 : 1)
-        : document[at - 1] == '\r' ? 1
+    private static int EndingBefore(ContentPart root, int at) =>
+        at == root.Start ? 0
+        : root.PrintedCharAt(at - 1) == '\n' ? (at - 1 > root.Start && root.PrintedCharAt(at - 2) == '\r' ? 2 : 1)
+        : root.PrintedCharAt(at - 1) == '\r' ? 1
         : 0;
 
     /// <summary>How long the line ending starting at <paramref name="at"/> is — none, where no row ends there.</summary>
-    private static int EndingAt(ContentDocument document, int at) =>
-        at >= document.Length ? 0
-        : document[at] == '\r' ? (at + 1 < document.Length && document[at + 1] == '\n' ? 2 : 1)
-        : document[at] == '\n' ? 1
+    private static int EndingAt(ContentPart root, int at) =>
+        at >= root.End ? 0
+        : root.PrintedCharAt(at) == '\r' ? (root.PrintedCharAt(at + 1) == '\n' ? 2 : 1)
+        : root.PrintedCharAt(at) == '\n' ? 1
         : 0;
 
     /// <summary>The space opening the row <paramref name="at"/> stands in.</summary>
-    private static string Indent(ContentDocument document, int at)
+    private static string Indent(ContentPart root, int at)
     {
-        var (row, _) = document.LineAt(at);
-        var opening = document.Slice(row, at - row);
+        var (row, _) = root.PrintedLineAround(at);
+        var opening = root.PrintedBetween(row, at);
         return opening[..(opening.Length - opening.TrimStart(' ', '\t').Length)];
     }
 

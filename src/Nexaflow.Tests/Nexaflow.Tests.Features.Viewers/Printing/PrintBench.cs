@@ -71,7 +71,7 @@ public class PrintBench
 
             // As the tab prints it: once the page has shown it, so what the document's reading keeps of all of it has been worked out already.
             UiThread.Run(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new SynchronizationContext())
-                                   .Lay("pdf", EditState.For(session.Text.Current), AvaloniaStyles.Light, Sheet.Width, readOnly: true));
+                                   .Lay("pdf", session.Text.Current, AvaloniaStyles.Light, Sheet.Width, readOnly: true));
             documents.Add(Timed(Path.GetFileName(pdf) + " (shown)", printed));
         }
 

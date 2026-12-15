@@ -34,6 +34,35 @@ internal sealed class ResolveStyles(StageMemory? memory = null) : IAstStage
     }
 
     /// <summary>
+    /// What <paramref name="tree"/> is worked out as, told <paramref name="change"/> since the tree worked out last: what that was worked out as, but down what
+    /// the change reached that holds the text's blocks, and every block it reached worked out afresh by the same sheet — or the whole worked out, where the sheet
+    /// is not the one that set it, or what the change made counts its notes on otherwise than what it replaced did.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(ResolveStyles), tree, change, this.Run, (was, made) =>
+        {
+            if (tree is not BlockNode root || made is not OdtDocumentNode before) return null;
+
+            var sheet = this.Sheet([.. root.Children.OfType<OdtElementNode>()]);
+            if (!ReferenceEquals(sheet, before.Sheet)) return null;
+
+            var walk = new Walk(sheet, this.Controls(root), memory);
+            if (SyntaxChange.Followed(root.Children, was.Children, made.Children, change!.Children, (_, part, stood, kept, within) =>
+                part is not OdtElementNode document ? part
+                : within is not null && stood is OdtElementNode read && kept is OdtElementNode worked
+                    ? walk.Followed(document, read, worked, within, OdtDocumentNode.PartOf(document), 0)
+                    : null) is not { } parts) return null;
+
+            // What the settings say, where they are the very settings they were.
+            var settings = ReferenceEquals(OdtSettings.Said(root.Children.OfType<OdtElementNode>()), OdtSettings.Said(was.Children.OfType<OdtElementNode>()))
+                ? before.Settings
+                : null;
+
+            return new StagedTree(OdtDocumentNode.Of((BlockNode)root.With(parts), sheet, settings), OdtFollowing.Told(change, made));
+        });
+
+    /// <summary>
     /// The style sheet <paramref name="documents"/> set, kept while the sections it is read from — each part's font faces, styles, automatic
     /// styles and master pages — are the very sections they were: so every block styled by it is styled by the same sheet.
     /// </summary>
@@ -123,9 +152,123 @@ internal sealed class ResolveStyles(StageMemory? memory = null) : IAstStage
         /// <summary>What an origin was worked out as, and the notes counted once it was.</summary>
         private sealed record Styled(OdtElementNode Made, int Footnotes, int Endnotes);
 
+        /// <summary>
+        /// <paramref name="element"/>, standing <paramref name="depth"/> deep, worked out as <paramref name="kept"/> was of <paramref name="stood"/> but where
+        /// <paramref name="within"/> says what it holds changed — followed into where it holds the text's blocks and is set as nothing more than what it holds,
+        /// and every piece the change made again worked out afresh: counting notes on from where what it replaced began counting them, and leaving them where
+        /// that left them. Null where that cannot be said: what it replaced was never kept to say where it counted them, or what replaced it counts otherwise.
+        /// </summary>
+        public OdtElementNode? Followed(OdtElementNode element, OdtElementNode stood, OdtElementNode kept, IReadOnlyList<ChildChange> within, OdtPart part, int depth)
+        {
+            if (!Holder(element.Name) || this.Spanned(stood.Children, within) is not { } spans) return null;
+
+            // Where the notes stand after the last piece put in by each run made again.
+            var left = new NotesMet?[within.Count];
+
+            var held = SyntaxChange.Followed(element.Children, stood.Children, kept.Children, within, (at, child, was, made, inner) =>
+            {
+                if (child is not OdtElementNode node) return child;
+
+                if (inner is not null && was is OdtElementNode read && made is OdtElementNode worked && Holder(node.Name) && OdtReading.AboveBlocks(depth + 1))
+                    return this.Followed(node, read, worked, inner, part, depth + 1);
+
+                // Standing for a piece that was: counted on from where that began, leaving the notes where that left them.
+                if (was is not null)
+                {
+                    if (this.Counted(was) is not { } counted) return null;
+
+                    this.Met = counted.Before;
+                    var again = this.Node(node, part, OdtProperties.None, inline: false);
+                    return this.Met == counted.After ? again : null;
+                }
+
+                // Put in by a run made again: counted on from where what the run took away began, or from the piece put in before it.
+                var run = 0;
+                while (at >= within[run].At + within[run].Inserted) run++;
+
+                this.Met = left[run] ?? spans[run].Before;
+                var put = this.Node(node, part, OdtProperties.None, inline: false);
+                left[run] = this.Met;
+                return put;
+            });
+
+            // Each run made again leaves the notes where what it took away left them, so every piece after it counts them as it did.
+            for (var run = 0; held is not null && run < within.Count; run++)
+                if (within[run].Within is null && (left[run] ?? spans[run].Before) != spans[run].After) held = null;
+
+            return held is { } followedParts ? (OdtElementNode)SyntaxChange.Remade(element, followedParts) : null;
+        }
+
+        /// <summary>
+        /// For each run <paramref name="within"/> makes again among <paramref name="was"/>, where the notes stood before what it took away and where that left
+        /// them — read from what was kept of each piece it took away, or of the piece before it where it took none; null where any of those was not kept.
+        /// </summary>
+        private (NotesMet Before, NotesMet After)[]? Spanned(IReadOnlyList<ContentNode> was, IReadOnlyList<ChildChange> within)
+        {
+            var spans = new (NotesMet Before, NotesMet After)[within.Count];
+            var grown = 0;
+
+            for (var run = 0; run < within.Count; run++)
+            {
+                var change = within[run];
+                var from = change.At - grown;
+                grown += change.Inserted - change.Removed;
+                if (change.Within is not null) continue;
+
+                NotesMet? before = null, after = null;
+                for (var at = from; at < from + change.Removed; at++)
+                {
+                    if (was[at] is not OdtElementNode) continue;
+                    if (this.Counted(was[at]) is not { } counted) return null;
+
+                    before ??= counted.Before;
+                    after = counted.After;
+                }
+
+                if (before is null)
+                {
+                    var at = from - 1;
+                    while (at >= 0 && was[at] is not OdtElementNode) at--;
+                    if (at < 0 || this.Counted(was[at]) is not { } counted) return null;
+
+                    before = counted.After;
+                }
+
+                spans[run] = (before.Value, after ?? before.Value);
+            }
+
+            return spans;
+        }
+
+        /// <summary>Where the notes stood before <paramref name="piece"/>, an origin worked out last time, and where working it out left them — or null where it was not kept.</summary>
+        private (NotesMet Before, NotesMet After)? Counted(ContentNode piece) =>
+            OdtKept.Last(memory, typeof(ResolveStyles), piece) is { Basis: Styling from, What: Styled made }
+                ? (new NotesMet(from.Footnotes, from.Endnotes), new NotesMet(made.Footnotes, made.Endnotes))
+                : null;
+
+        /// <summary>How many footnotes and endnotes the walk has met.</summary>
+        private NotesMet Met
+        {
+            get => new(_notes[0], _notes[1]);
+            set => (_notes[0], _notes[1]) = (value.Footnotes, value.Endnotes);
+        }
+
+        /// <summary>How many footnotes and endnotes a walk has met.</summary>
+        private readonly record struct NotesMet(int Footnotes, int Endnotes);
+
+        /// <summary>
+        /// Whether an element named <paramref name="name"/> is worked out as nothing more than what it holds, in the text round it — set by no style of its
+        /// own, counting no note: every element but those worked out for what they are (<see cref="Resolved"/>).
+        /// </summary>
+        private static bool Holder(OdtName name) =>
+            !(name == Text.P || name == Text.H || name == Text.A || name == Text.Span || name == Table.TableElement || name == Table.TableColumn
+              || name == Table.TableRow || name == Table.TableCell || name == Table.CoveredTableCell || name == Text.Section || Shaped(name)
+              || name == Text.Note || name == Office.Annotation || name == Text.NoteBody);
+
         private OdtElementNode Resolved(OdtElementNode element, OdtPart part, OdtProperties text, bool inline)
         {
             var name = element.Name;
+            if (Holder(name)) return Held(element, part, text, inline);
 
             if (name == Text.P || name == Text.H)
             {

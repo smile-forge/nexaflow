@@ -189,9 +189,15 @@ internal sealed class DocxReadPackage(StageMemory? memory = null) : IAstStage
         _ => tree,
     };
 
+    /// <summary>The package as a document, told what changed in it: the same parts where they stood, so the same change — while the facts its other parts say are the very facts they said.</summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(this.Run(tree), null)
+        : memory.Staged(typeof(DocxReadPackage), tree, change, this.Run, (_, made) =>
+            this.Run(tree) is DocxDocument now && made is DocxDocument before && ReferenceEquals(now.Facts, before.Facts) ? new StagedTree(now, change!.From(made)) : null);
+
     /// <summary>
-    /// What <paramref name="package"/>'s parts say of the whole of it — kept, and found again while every part but the main document, which
-    /// none of it is read from, is the part it was.
+    /// What <paramref name="package"/>'s parts say of the whole of it — kept for the document, and found again while every part but the main
+    /// document, which none of it is read from, is the part it was: a package of the main document alone says the same of it whatever it holds.
     /// </summary>
     private DocxFacts Facts(BlockNode package)
     {
@@ -199,13 +205,11 @@ internal sealed class DocxReadPackage(StageMemory? memory = null) : IAstStage
 
         var main = DocxParts.MainDocument(package);
         var others = package.Children.Where(part => !string.Equals(DocxParts.NameOf(part), main, StringComparison.OrdinalIgnoreCase)).ToArray();
-        var first = package.Children[0];
-
-        if (memory.Recalled<FactsAs>(typeof(DocxReadPackage), first) is { } kept && kept.Parts.SequenceEqual(others, ReferenceEqualityComparer.Instance))
+        if (memory.Recalled<FactsAs>(typeof(DocxReadPackage)) is { } kept && kept.Parts.SequenceEqual(others, ReferenceEqualityComparer.Instance))
             return kept.Facts;
 
         var facts = DocxFacts.Of(package);
-        memory.Keep(typeof(DocxReadPackage), first, new FactsAs(others, facts));
+        memory.Keep(typeof(DocxReadPackage), new FactsAs(others, facts));
         return facts;
     }
 

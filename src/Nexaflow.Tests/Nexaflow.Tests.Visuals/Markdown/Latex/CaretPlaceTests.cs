@@ -106,18 +106,16 @@ public class CaretPlaceTests
         var laid = Laid(latex);
 
         var afterTheFour = latex.IndexOf(@"c^4", StringComparison.Ordinal) + 3;
-        var inside = laid.Root.StopAt(afterTheFour);
-        Assert.IsTrue(inside >= 0, "the caret has somewhere to stand just inside the script");
+        var inside = laid.Root.CaretPlaceAt(afterTheFour);
+        Assert.IsNotNull(inside, "the caret has somewhere to stand just inside the script");
 
-        var stepped = laid.Step(inside, forward: true);
+        var stepped = laid.Root.CaretPlaceBeside(inside.Value, forward: true);
         Assert.IsNotNull(stepped);
-        Assert.AreEqual(afterTheFour, laid.Places[stepped!.Value].Offset,
-            "the first arrow steps out of the script, not across to the next cell");
-        Assert.IsTrue(laid.Places[stepped.Value].CaretRect().Height > laid.Places[inside].CaretRect().Height,
-            "and lands on the cell's own line");
+        Assert.AreEqual(afterTheFour, stepped.Value.Offset, "the first arrow steps out of the script, not across to the next cell");
+        Assert.IsTrue(stepped.Value.CaretRect().Height > inside.Value.CaretRect().Height, "and lands on the cell's own line");
 
-        var onwards = laid.Step(stepped.Value, forward: true);
-        Assert.IsTrue(laid.Places[onwards!.Value].Offset > afterTheFour, "the second one leaves for the next cell");
+        var onwards = laid.Root.CaretPlaceBeside(stepped.Value, forward: true);
+        Assert.IsTrue(onwards!.Value.Offset > afterTheFour, "the second one leaves for the next cell");
     });
 
     [TestMethod]
@@ -134,8 +132,8 @@ public class CaretPlaceTests
         var againstTheSix = laid.Places[atOne[0]].CaretRect();
         var againstThePlus = laid.Places[atOne[1]].CaretRect();
 
-        Assert.AreEqual(atOne[1], laid.StopNear(new LayoutPoint(againstThePlus.X - 0.2, againstThePlus.Y + 1)));
-        Assert.AreEqual(atOne[0], laid.StopNear(new LayoutPoint(againstTheSix.X + 0.2, againstTheSix.Y + 1)));
+        Assert.AreEqual(laid.Places[atOne[1]], laid.CaretPlaceNear(new LayoutPoint(againstThePlus.X - 0.2, againstThePlus.Y + 1)));
+        Assert.AreEqual(laid.Places[atOne[0]], laid.CaretPlaceNear(new LayoutPoint(againstTheSix.X + 0.2, againstTheSix.Y + 1)));
     });
 
     [TestMethod]
@@ -149,8 +147,8 @@ public class CaretPlaceTests
             var forwards = Walk(laid);
 
             var backwards = new List<CaretPlace> { forwards[^1] };
-            for (var at = laid.Places.Count - 1; laid.Step(at, forward: false) is { } previous; at = previous)
-                backwards.Add(laid.Places[previous]);
+            for (var at = forwards[^1]; laid.Root.CaretPlaceBeside(at, forward: false) is { } previous; at = previous)
+                backwards.Add(previous);
 
             backwards.Reverse();
             CollectionAssert.AreEqual(forwards, backwards, latex);
@@ -170,9 +168,9 @@ public class CaretPlaceTests
     {
 
         var places = new List<CaretPlace> { laid.Places[0] };
-        for (var at = 0; laid.Step(at, forward: true) is { } next; at = next)
+        for (var at = places[0]; laid.Root.CaretPlaceBeside(at, forward: true) is { } next; at = next)
         {
-            places.Add(laid.Places[next]);
+            places.Add(next);
             Assert.IsTrue(places.Count < 500, "the walk must finish");
         }
 

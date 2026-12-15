@@ -44,14 +44,19 @@ internal readonly record struct OdtPlace(int At, ContentPart? Opens);
 /// </summary>
 internal static class OdtDrawn
 {
-    /// <summary>The pieces of <paramref name="root"/> written anywhere from <paramref name="from"/> to <paramref name="to"/>, in order.</summary>
+    /// <summary>
+    /// The pieces of <paramref name="root"/> written anywhere from <paramref name="from"/> to <paramref name="to"/>, in order — walked from
+    /// <paramref name="from"/> (<see cref="OnwardFrom"/>) and no further than <paramref name="to"/>, so what it costs is what the stretch holds.
+    /// </summary>
     public static List<OdtPiece> Within(ContentPart root, int from, int to)
     {
         var pieces = new List<OdtPiece>();
 
-        foreach (var piece in All(root))
+        foreach (var piece in OnwardFrom(root, from))
         {
-            if (piece.End < from || piece.Start > to) continue;
+            // Pieces come in the order they start, so once one starts past the stretch every one after it does.
+            if (piece.Start > to) break;
+            if (piece.End < from) continue;
             if (piece.End == from && piece.Kind != OdtPieceKind.Letters && piece.Start != piece.End) continue;
             if (piece.Start == to && piece.Start != piece.End) continue;
 
@@ -66,7 +71,7 @@ internal static class OdtDrawn
     {
         OdtPiece? found = null;
 
-        foreach (var piece in All(root))
+        foreach (var piece in OnwardFrom(root, offset))
         {
             if (piece.Start >= offset) break;
             found = piece;
@@ -78,7 +83,7 @@ internal static class OdtDrawn
     /// <summary>The first piece of <paramref name="root"/> that ends after <paramref name="offset"/>, or null.</summary>
     public static OdtPiece? After(ContentPart root, int offset)
     {
-        foreach (var piece in All(root))
+        foreach (var piece in OnwardFrom(root, offset))
             if (piece.End > offset) return piece;
 
         return null;
@@ -99,8 +104,11 @@ internal static class OdtDrawn
         {
             ContentPart? inner = null;
 
-            foreach (var child in part.Children)
+            // Only a child standing over the offset can hold it — one ending before it or starting after it cannot — so the search starts at the
+            // first reaching it and stops past it, never reading the tags of the rest, nor making their parts.
+            for (var at = FirstPartReaching(part, offset); at < part.ChildCount && part.ChildSpan(at).Start <= offset; at++)
             {
+                var child = part.ChildAt(at);
                 if (child.Derived || child.Node is not OdtElementNode) continue;
 
                 var (open, close) = Tags(child);
@@ -136,16 +144,20 @@ internal static class OdtDrawn
     /// <summary>An element's opening and closing tags, as parts.</summary>
     public static (ContentPart? Open, ContentPart? Close) Tags(ContentPart element)
     {
+        // Its opening tag is the first it holds, its closing tag the last: each looked for from its own end, so an element holding thousands of
+        // others — the text, a long list — makes parts for its tags and none of what stands between them.
+        var held = element.Node.Children;
         ContentPart? open = null, close = null;
 
-        foreach (var child in element.Children)
-        {
-            if (child.Derived || child.Kind != OdtKinds.Tag) continue;
-            if (child.Role == Roles.Open && open is null) open = child;
-            else if (child.Role == Roles.Close) close = child;
-        }
+        for (var at = 0; at < held.Count && open is null; at++)
+            if (Tag(held[at], Roles.Open) && element.ChildAt(at) is { Derived: false } part) open = part;
+
+        for (var at = held.Count - 1; at >= 0 && close is null; at--)
+            if (Tag(held[at], Roles.Close) && element.ChildAt(at) is { Derived: false } part) close = part;
 
         return (open, close);
+
+        static bool Tag(ContentNode node, string role) => !node.IsDerived && node.Kind == OdtKinds.Tag && node.Role == role;
     }
 
     /// <summary>The <c>/&gt;</c> <paramref name="element"/> is written shut with — <c>&lt;text:p …/&gt;</c> — or null where it closes with a tag of its own.</summary>
@@ -238,6 +250,117 @@ internal static class OdtDrawn
         }
     }
 
+    /// <summary>
+    /// The pieces <see cref="All"/> gives, in the same order, from the paragraph ending before <paramref name="offset"/> on — made only as far as
+    /// the caller reads. Every piece standing at or after <paramref name="offset"/>, the one ending there, and the last starting before it are
+    /// among them: the paragraph before ends short of it, and what comes between that paragraph and the next starts where it ends. What is written
+    /// further back is never walked, so asking about a place costs what is written near it rather than the whole document.
+    /// </summary>
+    public static IEnumerable<OdtPiece> OnwardFrom(ContentPart root, int offset)
+    {
+        var last = ParagraphBefore(root, offset);
+        if (last is not null)
+            foreach (var piece in Drawn(last)) yield return piece;
+
+        foreach (var paragraph in ParagraphsOnward(root, offset))
+        {
+            if (last is not null) yield return Between(last, paragraph);
+
+            foreach (var piece in Drawn(paragraph)) yield return piece;
+
+            last = paragraph;
+        }
+    }
+
+    /// <summary>
+    /// The paragraphs <see cref="Paragraphs"/> gives of <paramref name="holder"/>, from the first ending at or after <paramref name="offset"/> on:
+    /// what holds them is found by where it stands, never walked past.
+    /// </summary>
+    private static IEnumerable<ContentPart> ParagraphsOnward(ContentPart holder, int offset)
+    {
+        for (var at = FirstPartReaching(holder, offset); at < holder.ChildCount; at++)
+        {
+            var child = holder.ChildAt(at);
+            if (child.Derived || child.Node is not OdtElementNode element) continue;
+
+            if (IsParagraph(child))
+            {
+                yield return child;
+                continue;
+            }
+
+            if (HoldsNoText(element)) continue;
+
+            foreach (var inner in ParagraphsOnward(child, offset)) yield return inner;
+        }
+    }
+
+    /// <summary>
+    /// The last paragraph <see cref="Paragraphs"/> gives of <paramref name="root"/> that ends before <paramref name="offset"/>, or null: down the
+    /// holders <paramref name="offset"/> stands in, the nearest one before at each — one found further in coming later than any further out.
+    /// </summary>
+    private static ContentPart? ParagraphBefore(ContentPart root, int offset)
+    {
+        ContentPart? found = null;
+
+        for (var holder = root; holder is not null;)
+        {
+            var reaching = FirstPartReaching(holder, offset);
+
+            for (var at = reaching - 1; at >= 0; at--)
+                if (LastParagraphIn(holder.ChildAt(at)) is { } before)
+                {
+                    found = before;
+                    break;
+                }
+
+            holder = reaching < holder.ChildCount && holder.ChildAt(reaching) is { Derived: false, Node: OdtElementNode element } next
+                     && !IsParagraph(next) && !HoldsNoText(element)
+                ? next
+                : null;
+        }
+
+        return found;
+    }
+
+    /// <summary>The last paragraph <see cref="Paragraphs"/> would give of <paramref name="part"/> — the part itself where it is one — or null.</summary>
+    private static ContentPart? LastParagraphIn(ContentPart part)
+    {
+        if (part.Derived || part.Node is not OdtElementNode element) return null;
+        if (IsParagraph(part)) return part;
+        if (HoldsNoText(element)) return null;
+
+        for (var at = part.ChildCount - 1; at >= 0; at--)
+            if (LastParagraphIn(part.ChildAt(at)) is { } found) return found;
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first of <paramref name="holder"/>'s parts ending at or after <paramref name="offset"/> — its count where none does — found by halves from
+    /// where each stands (<see cref="ContentPart.ChildSpan"/>), making none of them: a part's children stand one after another in the order written,
+    /// so where they end only grows.
+    /// </summary>
+    private static int FirstPartReaching(ContentPart holder, int offset)
+    {
+        var (low, high) = (0, holder.ChildCount);
+
+        while (low < high)
+        {
+            var middle = (low + high) >>> 1;
+            var (start, length) = holder.ChildSpan(middle);
+            if (start + length < offset) low = middle + 1;
+            else high = middle;
+        }
+
+        return low;
+    }
+
+    /// <summary>What holds no text anybody edits here: a document's styles, its fonts, its settings and its scripts, its master pages, and the changes it tracks.</summary>
+    private static bool HoldsNoText(OdtElementNode element) =>
+        element.Is(Office.Styles) || element.Is(Office.AutomaticStyles) || element.Is(Office.FontFaceDecls) || element.Is(Office.Meta)
+        || element.Is(Office.Settings) || element.Is(Office.Scripts) || element.Is(Office.MasterStyles) || element.Is(Text.TrackedChanges);
+
     /// <summary>The paragraphs of the document's flows in the order written — each note, frame and comment's paragraphs where they stand among the text's.</summary>
     private static IEnumerable<ContentPart> Paragraphs(ContentPart holder)
     {
@@ -251,10 +374,7 @@ internal static class OdtDrawn
                 continue;
             }
 
-            // A document's styles part and its master pages hold no text anybody edits here.
-            if (element.Is(Office.Styles) || element.Is(Office.AutomaticStyles) || element.Is(Office.FontFaceDecls) || element.Is(Office.Meta)
-                || element.Is(Office.Settings) || element.Is(Office.Scripts) || element.Is(Office.MasterStyles) || element.Is(Text.TrackedChanges))
-                continue;
+            if (HoldsNoText(element)) continue;
 
             foreach (var inner in Paragraphs(child)) yield return inner;
         }
@@ -364,16 +484,14 @@ internal static class OdtDrawn
     /// <summary>Whether nothing but white space stands between <paramref name="ending"/> and <paramref name="beginning"/> in <paramref name="holder"/>.</summary>
     private static bool Quiet(ContentPart holder, ContentPart ending, ContentPart beginning)
     {
-        var between = false;
+        // Both are among what it holds, so only what stands between them by where they come is read — never the rest of a holder of thousands.
+        if (!ReferenceEquals(ending.Parent, holder) || !ReferenceEquals(beginning.Parent, holder)) return false;
+        if (beginning.Order < ending.Order) return true;
 
-        foreach (var child in holder.Children)
-        {
-            if (child == ending) { between = true; continue; }
-            if (child == beginning) return true;
-            if (between && !child.Derived && !Blank(child)) return false;
-        }
+        for (var at = ending.Order + 1; at < beginning.Order; at++)
+            if (holder.ChildAt(at) is { Derived: false } child && !Blank(child)) return false;
 
-        return false;
+        return true;
     }
 
     private static bool Blank(ContentPart part) => part.Kind == OdtKinds.Text && string.IsNullOrWhiteSpace(part.Text);

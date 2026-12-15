@@ -34,7 +34,7 @@ public class SourceChangeTests
             var written = told.Where(change => change.Kind == ContentChangeKind.Written).ToList();
             Assert.AreEqual(4, written.Count, "a letter at a time");
             Assert.AreEqual(new ContentWrite("Some ".Length, 0, "n"), written[0].Change.Writes.Single());
-            Assert.IsTrue(written[0].After.Document.MadeFrom(written[0].Before.Document), "the version the letter made, not one compared to find it");
+            Assert.IsTrue(written[0].After.MadeFrom(written[0].Before), "the version the letter made, not one compared to find it");
 
             var undone = told.Single(change => change.Kind == ContentChangeKind.Undone);
             Assert.AreEqual(new ContentWrite("Some ".Length, 4, string.Empty), undone.Change.Writes.Single(), "the whole stretch typed, taken back");

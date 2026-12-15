@@ -150,7 +150,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Goes to a line, counting from one — and to the whole of whatever drew it, where a line is inside a picture.</summary>
-    internal bool GoToLine(int line) => ShowPlace(MarkdownFind.Line(this.State.Document, line), choose: false);
+    internal bool GoToLine(int line) => ShowPlace(MarkdownFind.Line(this.Parser, line), choose: false);
 
     /// <summary>
     /// Goes where a deep link leads (<see cref="ContentPath"/>) — a heading by the name it answers to, and what the link says under it in its
@@ -211,7 +211,7 @@ public sealed partial class ContentEngine
     /// Where what the page shows ends, <paramref name="height"/> tall: the character of the source the first thing below it was drawn from, or
     /// the end of the document where nothing is.
     /// </summary>
-    internal int ShownUntil(double height) => _laid.Root.StopBelow(View.Origin.Y + height) is >= 0 and var until ? until : this.State.Document.Length;
+    internal int ShownUntil(double height) => _laid.Root.StopBelow(View.Origin.Y + height) is >= 0 and var until ? until : this.Parser.LengthWritten;
 
     /// <summary>
     /// Puts the character at <paramref name="offset"/> at the top of the page, which is what <see cref="ShownFrom"/> then reads back — and
@@ -284,18 +284,18 @@ public sealed partial class ContentEngine
     /// </summary>
     internal LayoutRect? ScrollToLine(int line, ShownPlace place, double pageHeight)
     {
-        var document = this.State.Document;
-        var at = Math.Clamp(line, 0, document.LineCount - 1);
+        var written = this.Parser;
+        var at = Math.Clamp(line, 0, written.LinesWritten - 1);
 
         switch (place)
         {
             case ShownPlace.Top:
-                return StandFrom(document.OffsetOf(at)) is { } top && !View.Scrolls ? top : null;
+                return StandFrom(written.LineWrittenAt(at)) is { } top && !View.Scrolls ? top : null;
 
             // Half way down the page: the one top that stands the line there, worked out from where the line is — not from where standing it at
             // the top left the view, which the end of the content holds short of the line — and held where the content ends.
             case ShownPlace.Centre:
-                if (StandFrom(document.OffsetOf(at)) is not { } centre) return null;
+                if (StandFrom(written.LineWrittenAt(at)) is not { } centre) return null;
                 if (!View.Scrolls) return centre;
 
                 View.TopAt(centre.Y + (centre.Height / 2) - (pageHeight / 2));
@@ -344,5 +344,5 @@ public sealed partial class ContentEngine
     /// Whether the code shown is too long to be coloured, folded and read as code at the pace of typing, and is shown as written instead — for
     /// a host to say so where the reader would otherwise wonder where its colours went.
     /// </summary>
-    public bool ColoursWithheld => Lined && Language(_named).Syntax is not null && this.State.Document.Length > Code.CodeSyntax.ColoursUpTo;
+    public bool ColoursWithheld => Lined && Language(_named).Syntax is not null && this.Parser.LengthWritten > Code.CodeSyntax.ColoursUpTo;
 }

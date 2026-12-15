@@ -48,14 +48,15 @@ public class FileDocumentTests
         using var file = Opened(text, ContentFileAccess.Editable);
         var document = new EditedDocument(ContentDocument.Of(file));
 
-        var start = new EditState(document.Current, 0);
-        var cut = start.Made(new ContentChange([new ContentWrite(5000, 250000, "x")], 5001));
-        document.Wrote(start, cut);
+        var start = new WrittenState(document.Current, new EditState(0));
+        var cut = start.OnceWritten(new ContentChange([new ContentWrite(5000, 250000, "x")], 5001));
+        document.Wrote(start.State, cut.State, cut.Document);
 
-        var back = document.Undo(cut)!;
+        Assert.IsNotNull(document.Undo());
+        var back = document.Current;
 
-        Assert.AreEqual(text, back.Document.ToString());
-        Assert.IsTrue(back.Document.HeldCharacters < 20000, "what came back is the file's leaves again, not a string of them");
+        Assert.AreEqual(text, back.ToString());
+        Assert.IsTrue(back.HeldCharacters < 20000, "what came back is the file's leaves again, not a string of them");
     }
 
     [TestMethod]
@@ -84,16 +85,17 @@ public class FileDocumentTests
     public void GrowingAtTheEnd_KeepsWhatCanBeTakenBack_AndGrowingAtTheStart_LetsItGo()
     {
         var document = new EditedDocument("middle\n");
-        var start = new EditState(document.Current, 0);
-        var typed = start.Made(ContentChange.Write(0, 0, "> "));
-        document.Wrote(start, typed);
+        var start = new WrittenState(document.Current, new EditState(0));
+        var typed = start.OnceWritten(ContentChange.Write(0, 0, "> "));
+        document.Wrote(start.State, typed.State, typed.Document);
         document.MarkSaved();
 
         document.Grow(ContentDocument.Of("end\n"));
         Assert.IsTrue(document.CanUndo);
-        Assert.AreEqual("middle\nend\n", document.Undo(new EditState(document.Current, 2))!.Document.ToString());
+        Assert.IsNotNull(document.Undo());
+        Assert.AreEqual("middle\nend\n", document.Current.ToString());
 
-        document.Redo(new EditState(document.Current, 0));
+        document.Redo();
         document.MarkSaved();
         document.Grow(ContentDocument.Of("start\n"), atStart: true);
         Assert.IsFalse(document.CanUndo, "every offset a step was written at has moved");
@@ -120,9 +122,9 @@ public class FileDocumentTests
         var document = new EditedDocument(ContentDocument.Of(opened));
         Assert.AreEqual(ContentFileHold.Held, opened.HoldForEdit());
 
-        var start = new EditState(document.Current, 0);
-        var typed = start.Made(ContentChange.Write(0, 0, "saved "));
-        document.Wrote(start, typed);
+        var start = new WrittenState(document.Current, new EditState(0));
+        var typed = start.OnceWritten(ContentChange.Write(0, 0, "saved "));
+        document.Wrote(start.State, typed.State, typed.Document);
 
         var told = new List<ContentChangeKind>();
         document.Changed += (_, change) => told.Add(change.Kind);
@@ -136,8 +138,8 @@ public class FileDocumentTests
         CollectionAssert.AreEqual(new[] { ContentChangeKind.Rebased }, told);
         Assert.IsTrue(document.Current.HeldCharacters < 20000, "it stands over the file it was saved to");
 
-        var back = document.Undo(new EditState(document.Current, 6))!;
-        Assert.AreEqual(text, back.Document.ToString());
+        Assert.IsNotNull(document.Undo());
+        Assert.AreEqual(text, document.Current.ToString());
         Assert.IsTrue(document.IsDirty);
 
         opened.Dispose();

@@ -27,15 +27,20 @@ internal sealed record RtfCellDefinition
 /// <summary>A table as it is read: its rows, and the one being written.</summary>
 internal sealed class RtfTableBuild
 {
+    /// <summary>Where it starts in the source: where the first of its rows is read from.</summary>
+    public int Start { get; init; }
+
     public List<RtfRowBuild> Rows { get; } = [];
 
     public RtfRowBuild? Row { get; set; }
 
     /// <summary>
     /// The table, as markdown's table is: its rows, each of its cells covering as many squares as its definition merged
-    /// into it — and a cell merged into another written, but not a cell of its own.
+    /// into it — and a cell merged into another written, but not a cell of its own. One of the document's blocks
+    /// (<paramref name="origin"/>) is an origin saying no offset, each of its rows an origin standing where it starts counted
+    /// from where the table does, read counting from where it starts; one inside a cell counts from where what holds it does.
     /// </summary>
-    public ContentNode Built()
+    public ContentNode Built(bool origin = false)
     {
         var rows = new List<ContentNode>(Rows.Count);
 
@@ -70,10 +75,14 @@ internal sealed class RtfTableBuild
             if (built.Trailing.Count > 0)
                 parts.Add(ContentNode.Branch(RtfKinds.Between, built.Trailing, Roles.Trivia, RtfReading.Begins(built.Trailing)));
 
-            rows.Add(ContentNode.Branch(MarkdownKinds.Row, parts, Roles.Row, RtfReading.Begins(parts)));
+            rows.Add(origin
+                ? ContentNode.OriginBranch(MarkdownKinds.Row, parts, Roles.Row, built.Start - Start)
+                : ContentNode.Branch(MarkdownKinds.Row, parts, Roles.Row, RtfReading.Begins(parts)));
         }
 
-        return ContentNode.Branch(MarkdownKinds.Table, rows, Roles.Element, RtfReading.Begins(rows));
+        return origin
+            ? ContentNode.OriginBranch(MarkdownKinds.Table, rows, Roles.Element)
+            : ContentNode.Branch(MarkdownKinds.Table, rows, Roles.Element, RtfReading.Begins(rows));
     }
 
     /// <summary>How many columns the cell at <paramref name="at"/> covers: itself, and every cell after it merged into it.</summary>
@@ -116,6 +125,9 @@ internal sealed class RtfTableBuild
 /// <summary>A row as it is read: its cells, the one being written, and what follows the last of them.</summary>
 internal sealed class RtfRowBuild
 {
+    /// <summary>Where it starts in the source — what its pieces count their offsets from, for a row of one of the document's blocks.</summary>
+    public int Start { get; init; }
+
     public List<RtfCellBuild> Cells { get; } = [];
 
     public RtfCellBuild? Cell { get; set; }

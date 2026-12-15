@@ -80,8 +80,8 @@ public sealed class FoldMargin : ContentMargin
     {
         if (offered.Count == 0) return null;
 
-        var document = surface.Document.Current;
-        var (start, end) = document.LineAt(document.OffsetOf(line.Number - 1));
+        var written = surface.Editor.Written;
+        var (start, end) = written.LineAroundWritten(written.LineWrittenAt(line.Number - 1));
 
         // The first offered starting on or after the line's start; the outermost of those on the line is the one that reaches furthest.
         var (low, high) = (0, offered.Count);
@@ -94,7 +94,7 @@ public sealed class FoldMargin : ContentMargin
 
         (int Start, int End)? found = null;
         for (var index = low; index < offered.Count && offered[index].Start <= end; index++)
-            if (document.LineOf(offered[index].End) > line.Number - 1 && (found is null || offered[index].End > found.Value.End)) found = offered[index];
+            if (written.LineOfWritten(offered[index].End) > line.Number - 1 && (found is null || offered[index].End > found.Value.End)) found = offered[index];
 
         return found;
     }

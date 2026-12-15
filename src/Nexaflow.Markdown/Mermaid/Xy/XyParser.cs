@@ -1,6 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Markdown.Mermaid.Xy;
 
@@ -29,9 +30,10 @@ namespace Nexaflow.Markdown.Mermaid.Xy;
 /// closed, a value still to come — is read as far as it goes.
 /// </para>
 /// </summary>
-public sealed class XyParser : ITranspile
+public sealed class XyParser : SourceParser
 {
-    private XyParser()
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public XyParser(ContentDocument source, SourceReading reading) : base(source, reading)
     {
     }
 
@@ -82,7 +84,10 @@ public sealed class XyParser : ITranspile
 
     /// <inheritdoc/>
     /// <remarks>Spelled as Mermaid spells it: nothing an XY chart writes is spelled a way of its own.</remarks>
-    public static ContentChange? Rewrite(ContentChange change) => MermaidParser.Rewrite(change);
+    public static ContentChange? Spell(ContentChange change) => MermaidParser.Spell(change);
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => Spell(change);
 
     // ── Lines ───────────────────────────────────────────────────────────────
 

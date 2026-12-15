@@ -20,9 +20,10 @@ namespace Nexaflow.Markdown.Editing;
 /// </para>
 /// <para>
 /// <strong>One string while it is short, a rope once it is long.</strong> Under <see cref="RopeFrom"/> characters — a note, a
-/// reply, most documents — the characters are one string, and an edit makes another: a copy of what is short costs microseconds.
-/// From there they are a tree of short strings (<see cref="ContentRope"/>), and an edit makes new nodes only where it writes, so a
-/// keystroke costs the same in fifty megabytes as in two hundred kilobytes and a version kept costs only what its edit made. It
+/// reply, a page or two — the characters are one string, and an edit makes another: a copy of what is short costs microseconds and
+/// a few dozen kilobytes. From there they are a tree of short strings (<see cref="ContentRope"/>), and an edit makes new nodes only
+/// where it writes, so a keystroke costs the same in fifty megabytes as in twenty kilobytes and a version kept costs only what its
+/// edit made. It
 /// goes back to one string under <see cref="FlatBelow"/>, so writing back and forth across one length does not switch it on
 /// every keystroke. Nothing outside can tell which it is, except by how long things take: read it a stretch at a time
 /// (<see cref="Slice"/>, <see cref="CopyTo"/>, <see cref="Chunks"/>), and all of it only where all of it is wanted
@@ -48,10 +49,10 @@ namespace Nexaflow.Markdown.Editing;
 public sealed class ContentDocument : IEquatable<ContentDocument>, IContentCharacters
 {
     /// <summary>How long a document has to be before it is held as a rope rather than one string.</summary>
-    public const int RopeFrom = 128 * 1024;
+    public const int RopeFrom = 16 * 1024;
 
     /// <summary>How short a document held as a rope has to become before it is one string again.</summary>
-    public const int FlatBelow = 64 * 1024;
+    public const int FlatBelow = 8 * 1024;
 
     private static long _made;
 
@@ -147,14 +148,14 @@ public sealed class ContentDocument : IEquatable<ContentDocument>, IContentChara
 
     /// <summary>
     /// The characters from <paramref name="start"/> over <paramref name="length"/>, as a document of their own made from no other — for
-    /// a document held as a rope, sharing every leaf they stand in rather than copying them, so a stretch megabytes long costs the two
-    /// paths cut to it.
+    /// a document held as a rope, a rope sharing every leaf they stand in rather than copying them, however short, so a stretch costs the
+    /// two paths cut to it: a unit of a long document read again each keystroke reads its own stretch without copying it.
     /// </summary>
     public ContentDocument Stretch(int start, int length)
     {
         Checked(start, length);
 
-        if (_rope is not { } rope || length < FlatBelow) return Of(this.Slice(start, length));
+        if (_rope is not { } rope || length == 0) return Of(this.Slice(start, length));
 
         var from = start == 0 ? rope : ContentRope.From(rope, start)!;
         var cut = length == from.Length ? from : ContentRope.Before(from, length)!;
@@ -178,7 +179,7 @@ public sealed class ContentDocument : IEquatable<ContentDocument>, IContentChara
     /// <paramref name="parts"/>, one after another, as one version made from no other — the leaves of each held as they are, so joining stretches
     /// over a file reads none of them.
     /// </summary>
-    internal static ContentDocument Joined(IReadOnlyList<ContentDocument> parts)
+    public static ContentDocument Joined(IReadOnlyList<ContentDocument> parts)
     {
         if (parts.Count == 1) return parts[0];
 
@@ -414,6 +415,12 @@ public sealed class ContentDocument : IEquatable<ContentDocument>, IContentChara
         // What a write puts in a rope: the leaves of what it holds, or a tree of its string.
         static ContentRope? Inserted(ContentWrite write) => write.Held is { Rope: { } leaves } ? leaves : ContentRope.Of(write.Text);
     }
+
+    /// <summary>
+    /// The change that replaces all of this with <paramref name="text"/>: one write over every character, which makes of it a version of this
+    /// document, so whatever reads it reads it again as a change rather than as another document, and taking it back puts this back.
+    /// </summary>
+    public ContentChange ReplacedBy(string? text) => new([new ContentWrite(0, this.Length, text ?? string.Empty)], 0);
 
     /// <summary>
     /// A write from <paramref name="at"/> over <paramref name="over"/> characters of whatever it is written into, of this version's characters from

@@ -102,9 +102,7 @@
     "Source": "User",
     "Criteria": [
       { "Type": "Extension", "Value": "*.docx" },
-      { "Type": "Extension", "Value": "*.docm" },
-      { "Type": "Extension", "Value": "*.dotx" },
-      { "Type": "Extension", "Value": "*.dotm" }
+      { "Type": "Extension", "Value": "*.dotx" }
     ]
   },
   {

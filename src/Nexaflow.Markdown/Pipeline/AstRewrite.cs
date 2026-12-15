@@ -88,6 +88,37 @@ public static class AstRewrite
     }
 
     /// <summary>
+    /// What <see cref="Each(ContentNode, Func{ContentNode, ContentNode}, Func{ContentNode, ContentNode?}, Action{ContentNode, ContentNode})"/> makes
+    /// of <paramref name="now"/>, told <paramref name="changes"/> among its children since it was <paramref name="was"/>, of which it made
+    /// <paramref name="madeOf"/>: a child the change did not reach is what was made of it, and only the rest are rewritten — an origin changed
+    /// within followed down in turn, and kept by <paramref name="made"/> as there. Null where it cannot be followed: where <paramref name="of"/>
+    /// made the piece something else, whose children need not stand where the piece's did.
+    /// </summary>
+    public static ContentNode? Each(ContentNode now, ContentNode was, ContentNode madeOf, IReadOnlyList<ChildChange> changes, Func<ContentNode, ContentNode> of,
+                                    Func<ContentNode, ContentNode?> recalled, Action<ContentNode, ContentNode> made)
+    {
+        if (madeOf.GetType() != was.GetType()) return null;
+
+        var children = SyntaxChange.Followed(now.Children, was.Children, madeOf.Children, changes, (_, child, before, beforeMade, within) =>
+        {
+            if (within is not null && before is not null && beforeMade is not null && Each(child, before, beforeMade, within, of, recalled, made) is { } followed)
+            {
+                if (child.IsOrigin && !child.IsLeaf) made(child, followed);
+                return followed;
+            }
+
+            if (!child.IsOrigin || child.IsLeaf) return Each(child, of, recalled, made);
+            if (recalled(child) is { } kept) return kept;
+
+            var again = Each(child, of, recalled, made);
+            made(child, again);
+            return again;
+        });
+
+        return children is { } followedParts ? of(SyntaxChange.Remade(now, followedParts)) : null;
+    }
+
+    /// <summary>
     /// The same tree with every piece's children handed to <paramref name="regroup"/>, which returns the
     /// children it wants in their place, or null to leave them alone. Depth first, so a regrouping sees
     /// the groups made beneath it.
@@ -119,7 +150,7 @@ public static class AstRewrite
             if (rebuilt is not null) rebuilt[at] = seen;
         }
 
-        IReadOnlyList<ContentNode> now = rebuilt ?? children;
+        var now = rebuilt is null ? children : rebuilt;
 
         // What an earlier stage hung on THIS node is not among the children being regrouped: it explains
         // the node, so sweeping it into one of the groups made out of the node's contents would move an
@@ -128,11 +159,11 @@ public static class AstRewrite
         for (var at = 0; at < now.Count; at++)
             if (now[at].Role == Roles.Derived) facts++;
 
-        var contents = facts == 0 ? now : [.. now.Where(child => child.Role != Roles.Derived)];
+        IReadOnlyList<ContentNode> contents = facts == 0 ? now : [.. now.Where(child => child.Role != Roles.Derived)];
 
         var regrouped = regroup(node, contents);
         if (regrouped is not null)
-            return node.With(facts == 0 ? regrouped : [.. regrouped, .. now.Where(child => child.Role == Roles.Derived)]);
+            return node.With(facts == 0 ? [.. regrouped] : [.. regrouped, .. now.Where(child => child.Role == Roles.Derived)]);
 
         return rebuilt is null ? node : node.With(rebuilt);
     }
@@ -160,7 +191,7 @@ public static class AstRewrite
 
     /// <summary>The same piece with something worked out that is not text hung underneath it — see <see cref="ContentNode.Held"/>.</summary>
     public static ContentNode Holding(this ContentNode node, string kind, string role, object held) =>
-        node.With([.. node.Children, ContentNode.Branch(kind, [ContentNode.Holding(kind, role, held)], Roles.Derived)]);
+        node.With(node.Children.Concat([ContentNode.Branch(kind, [ContentNode.Holding(kind, role, held)], Roles.Derived)]));
 
     /// <summary>What was hung under this piece under <paramref name="role"/> that is not text, or null.</summary>
     public static object? HeldAs(this ContentNode node, string role) => node.Fact(role)?.Held;

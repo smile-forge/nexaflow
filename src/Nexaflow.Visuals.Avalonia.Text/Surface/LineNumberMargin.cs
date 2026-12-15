@@ -56,7 +56,7 @@ public sealed class LineNumberMargin : ContentMargin
     {
         if (Surface is not { } surface) return default;
 
-        var digits = Math.Max(FewestDigits, (FirstNumber - 1 + surface.Document.Current.LineCount).ToString(CultureInfo.InvariantCulture).Length);
+        var digits = Math.Max(FewestDigits, (FirstNumber - 1 + surface.Editor.Written.LinesWritten).ToString(CultureInfo.InvariantCulture).Length);
 
         return new Size(Lead + Numeral(surface, new string('0', digits), Brushes.Transparent).WidthIncludingTrailingWhitespace + Gap, 0);
     }

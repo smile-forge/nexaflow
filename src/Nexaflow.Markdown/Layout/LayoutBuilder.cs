@@ -5,26 +5,16 @@ namespace Nexaflow.Markdown.Layout;
 /// <summary>
 /// How a <see cref="LayoutTree"/> is made: open a piece, draw into it, put pieces inside it, close it. The anchor is fixed on
 /// open and the reach worked out on close, so a subtree means the same wherever it is put down.
+///
+/// <para>
+/// <strong>Laid in workings it lends back.</strong> What a builder lays into until it is sealed — its pieces, parts, marks and the rest — is
+/// lent by the thread it is made on, and handed back once the tree is sealed from it, for the next builder made there: so laying a tree
+/// allocates the tree, not what it was laid in. A builder sealed lays nothing more until it is cleared.
+/// </para>
 /// </summary>
 public sealed class LayoutBuilder
 {
-    private readonly List<LayoutStored> _pieces;
-    private readonly List<ISourcePart?> _parts;
-    private readonly List<string> _kinds;
-    private readonly List<LayoutPaint?> _paints;
-    private readonly List<LayoutShape?> _regions;
-    private readonly List<LayoutWords?> _words;
-    private readonly Dictionary<int, LayoutActions> _acts = [];
-    private readonly Dictionary<int, string> _tips = [];
-
-    /// <summary>The pieces that are each a page of their own, with their paper — made only once a builder lays one, since hardly any does.</summary>
-    private Dictionary<int, LayoutRect>? _pages;
-    private readonly Dictionary<int, LayoutMount> _mounts = [];
-    private readonly List<LayoutMark> _marks;
-    private readonly List<(int[] Members, bool Vertical)> _runs = [];
-    private readonly List<(int At, LayoutSide Side, double Clear)> _sides = [];
-    private readonly Stack<Frame> _open = new();
-    private readonly Stack<Frame> _spare = new();
+    private Workings? _workings;
     private readonly ILayoutMedium _medium;
 
     /// <param name="medium">What the tree is laid out for — what its shapes are resolved by.</param>
@@ -32,19 +22,11 @@ public sealed class LayoutBuilder
     public LayoutBuilder(ILayoutMedium medium, int pieces = 0)
     {
         _medium = medium;
-
-        var room = Math.Max(pieces, Fewest);
-
-        _pieces = new(room);
-        _parts = new(room);
-        _kinds = new(room);
-        _paints = new(room);
-        _regions = new(room);
-        _words = new(room);
-        _marks = new(room);
+        _workings = Workings.Lent(pieces);
     }
 
-    private const int Fewest = 32;
+    /// <summary>What it lays into — refused once the tree is sealed from it.</summary>
+    private Workings Laying => _workings ?? throw new InvalidOperationException("a sealed builder lays nothing more until it is cleared");
 
     /// <summary>What the layout is made in — what anything placing a piece of its own asks for a turn or an outline.</summary>
     public ILayoutMedium Medium => _medium;
@@ -72,12 +54,109 @@ public sealed class LayoutBuilder
         }
     }
 
+    /// <summary>
+    /// What a builder lays into until it seals its tree, lent by the thread it is made on and handed back once the tree is sealed: kept, a few at
+    /// a time, as long as none has grown past what a page of a document holds, so a thread laying keystroke after keystroke lays into the same few.
+    /// </summary>
+    private sealed class Workings
+    {
+        /// <summary>The most pieces workings handed back may have grown to hold and still be kept: past it, they are let go.</summary>
+        private const int MostKept = 4096;
+
+        /// <summary>How many workings a thread keeps: as many as builders are laid one inside another.</summary>
+        private const int Kept = 4;
+
+        /// <summary>The room workings start with when a builder is not told how many pieces it will hold: a line or a margin, which most of those are.</summary>
+        private const int Fewest = 4;
+
+        [ThreadStatic] private static List<Workings>? t_spare;
+
+        public readonly List<LayoutStored> Pieces;
+        public readonly List<ISourcePart?> Parts;
+        public readonly List<string> Kinds;
+        public readonly List<LayoutPaint?> Paints;
+        public readonly List<LayoutShape?> Regions;
+        public readonly List<LayoutWords?> Words;
+        public readonly List<LayoutMark> Marks;
+        public readonly Dictionary<int, LayoutActions> Acts = [];
+        public readonly Dictionary<int, string> Tips = [];
+
+        /// <summary>The pieces that are each a page of their own, with their paper.</summary>
+        public readonly Dictionary<int, LayoutRect> Pages = [];
+        public readonly Dictionary<int, LayoutMount> Mounts = [];
+        public readonly List<(int[] Members, bool Vertical)> Runs = [];
+        public readonly List<(int At, LayoutSide Side, double Clear)> Sides = [];
+        public readonly Stack<Frame> Open = new();
+        public readonly Stack<Frame> Spare = new();
+
+        private Workings(int room)
+        {
+            Pieces = new(room);
+            Parts = new(room);
+            Kinds = new(room);
+            Paints = new(room);
+            Regions = new(room);
+            Words = new(room);
+            Marks = new(room);
+        }
+
+        /// <summary>Workings for about <paramref name="pieces"/> pieces: the smallest the thread keeps that holds them, else its largest, else new.</summary>
+        public static Workings Lent(int pieces)
+        {
+            if (t_spare is not { Count: > 0 } spare) return new Workings(Math.Max(pieces, Fewest));
+
+            // The smallest that holds them leaves the larger to the larger trees laid around it; where none holds them, the largest grows least.
+            var chosen = 0;
+            for (var at = 1; at < spare.Count; at++)
+            {
+                var (room, best) = (spare[at].Pieces.Capacity, spare[chosen].Pieces.Capacity);
+                var better = best >= pieces ? room >= pieces && room < best : room > best;
+                if (better) chosen = at;
+            }
+
+            var lent = spare[chosen];
+            spare.RemoveAt(chosen);
+            return lent;
+        }
+
+        /// <summary>Hands these back, emptied, for the thread's next builder — or lets them go, where it keeps enough or they grew too large.</summary>
+        public void HandedBack()
+        {
+            if (Pieces.Capacity > MostKept || Marks.Capacity > MostKept * 4) return;
+
+            var spare = t_spare ??= new List<Workings>(Kept);
+            if (spare.Count >= Kept) return;
+
+            Emptied();
+            spare.Add(this);
+        }
+
+        /// <summary>Empties them, letting go of everything they held — nothing open in them, and every spare frame let go of what it held as it closed.</summary>
+        public void Emptied()
+        {
+            Pieces.Clear();
+            Parts.Clear();
+            Kinds.Clear();
+            Paints.Clear();
+            Regions.Clear();
+            Words.Clear();
+            Marks.Clear();
+            Acts.Clear();
+            Tips.Clear();
+            Pages.Clear();
+            Mounts.Clear();
+            Runs.Clear();
+            Sides.Clear();
+        }
+    }
+
     public int Open(string kind, ISourcePart? part = null, LayoutPoint at = default, LayoutStops stops = LayoutStops.Both,
                     bool gathers = true, LayoutPaint? paints = null)
     {
-        var frame = _spare.Count > 0 ? _spare.Pop() : new Frame();
+        var laying = Laying;
+        var frame = laying.Spare.Count > 0 ? laying.Spare.Pop() : new Frame();
 
-        frame.At = _pieces.Count;
+        frame.At = laying.Pieces.Count;
         frame.Offset = new LayoutVector(at.X, at.Y);
         frame.Box = LayoutRect.Empty;
         frame.Room = null;
@@ -86,19 +165,19 @@ public sealed class LayoutBuilder
         frame.Paints = paints is { Matters: true } ? paints : null;
         frame.Marks.Clear();
 
-        _pieces.Add(default);
-        _parts.Add(part);
-        _kinds.Add(kind);
-        _paints.Add(frame.Paints);
-        _regions.Add(null);
-        _words.Add(null);
+        laying.Pieces.Add(default);
+        laying.Parts.Add(part);
+        laying.Kinds.Add(kind);
+        laying.Paints.Add(frame.Paints);
+        laying.Regions.Add(null);
+        laying.Words.Add(null);
 
-        _open.Push(frame);
+        laying.Open.Push(frame);
         return frame.At;
     }
 
     /// <summary>Whether anything laid so far puts a tree down (<see cref="Mount"/>), copied in or mounted here.</summary>
-    internal bool PutsDown => _mounts.Count > 0;
+    internal bool PutsDown => Laying.Mounts.Count > 0;
 
     /// <summary>
     /// Says the piece open innermost is painted as <paramref name="paints"/> — for a builder that knows how only once it has laid what is
@@ -108,9 +187,10 @@ public sealed class LayoutBuilder
     {
         if (paints.Applies) throw new ArgumentException("a paint that places what it holds is said when the piece is opened", nameof(paints));
 
-        var frame = _open.Peek();
+        var laying = Laying;
+        var frame = laying.Open.Peek();
         frame.Paints = paints is { Matters: true } ? paints : null;
-        _paints[frame.At] = frame.Paints;
+        laying.Paints[frame.At] = frame.Paints;
     }
 
     public LayoutVector Anchor
@@ -118,49 +198,73 @@ public sealed class LayoutBuilder
         get
         {
             var anchor = default(LayoutVector);
-            foreach (var frame in _open) anchor += frame.Offset;
+            foreach (var frame in Laying.Open) anchor += frame.Offset;
             return anchor;
         }
     }
 
-    public LayoutRect Reached => _open.Count == 0 ? LayoutRect.Empty : _open.Peek().Box;
+    public LayoutRect Reached => _workings is { Open.Count: > 0 } laying ? laying.Open.Peek().Box : LayoutRect.Empty;
 
     public void Draw(LayoutMark mark)
     {
-        var frame = _open.Peek();
+        var frame = Laying.Open.Peek();
         frame.Marks.Add(mark);
         frame.Gathered(mark.Covers);
     }
 
-    public void Covers(LayoutRect what) => _open.Peek().Covers(what);
+    public void Covers(LayoutRect what) => Laying.Open.Peek().Covers(what);
 
     /// <summary>Says the piece being built stands in exactly this shape, resolved once so a press is cheap to answer.</summary>
-    public void Occupies(LayoutShape region) => _regions[_open.Peek().At] = _medium.Resolved(region);
+    public void Occupies(LayoutShape region)
+    {
+        var laying = Laying;
+        laying.Regions[laying.Open.Peek().At] = _medium.Resolved(region);
+    }
 
-    public void Words(LayoutWords words) => _words[_open.Peek().At] = words;
+    public void Words(LayoutWords words)
+    {
+        var laying = Laying;
+        laying.Words[laying.Open.Peek().At] = words;
+    }
 
     /// <summary>Says what the open piece answers to.</summary>
-    public void Acts(LayoutActions actions) => _acts[_open.Peek().At] = actions;
+    public void Acts(LayoutActions actions)
+    {
+        var laying = Laying;
+        laying.Acts[laying.Open.Peek().At] = actions;
+    }
 
     /// <summary>
     /// Puts what the open piece says while it is pointed at in the tree's tips — what an abbreviation stands for, a value with no room on
     /// its tile — kept beside the pieces by index, as what they answer to is.
     /// </summary>
-    public void Tip(string says) => _tips[_open.Peek().At] = says;
+    public void Tip(string says)
+    {
+        var laying = Laying;
+        laying.Tips[laying.Open.Peek().At] = says;
+    }
 
     /// <summary>
     /// Says the open piece is a page of its own, standing on <paramref name="paper"/> in its own frame — a PDF's page — so that on paper it
     /// is a sheet of its own, drawn whole, where content flowing onto paper is cut wherever a sheet fills.
     /// </summary>
-    public void PageOn(LayoutRect paper) => (_pages ??= [])[_open.Peek().At] = paper;
+    public void PageOn(LayoutRect paper)
+    {
+        var laying = Laying;
+        laying.Pages[laying.Open.Peek().At] = paper;
+    }
 
     /// <summary>Says the open piece leads somewhere: one press on it follows it.</summary>
     public void Links(string href, string? tip = null) =>
         Acts(new LayoutActions { Click = new LayoutAsk(LayoutVerbs.Navigate, href, tip) });
 
-    public void Reserves(double top, double height) => _open.Peek().Room = (top, height);
+    public void Reserves(double top, double height) => Laying.Open.Peek().Room = (top, height);
 
-    public void Against(LayoutSide side, double clear = 0) => _sides.Add((_open.Peek().At, side, clear));
+    public void Against(LayoutSide side, double clear = 0)
+    {
+        var laying = Laying;
+        laying.Sides.Add((laying.Open.Peek().At, side, clear));
+    }
 
     /// <summary>Puts a finished tree down inside whatever is open — a block copy, every index moved by the same amount.</summary>
     public int Graft(LayoutTree tree, LayoutPoint at = default, LayoutSide? against = null, double clear = 0,
@@ -168,33 +272,35 @@ public sealed class LayoutBuilder
     {
         if (tree.Count == 0) return -1;
 
-        var first = _pieces.Count;
-        var parent = _open.Count == 0 ? -1 : _open.Peek().At;
+        var laying = Laying;
+        var first = laying.Pieces.Count;
+        var parent = laying.Open.Count == 0 ? -1 : laying.Open.Peek().At;
 
         for (var piece = 0; piece < tree.Count; piece++)
         {
             var stored = tree.Piece(piece);
-            var marks = _marks.Count;
-            foreach (var mark in tree.MarksOf(piece)) _marks.Add(mark);
+            var marks = laying.Marks.Count;
+            foreach (var mark in tree.MarksOf(piece)) laying.Marks.Add(mark);
 
             var root = stored.Parent < 0;
 
-            _pieces.Add(stored with
+            laying.Pieces.Add(stored with
             {
                 Offset = root ? stored.Offset + new LayoutVector(at.X, at.Y) : stored.Offset,
                 Parent = root ? parent : stored.Parent + first,
                 Marks = marks,
             });
 
-            _parts.Add(parts is null ? tree.PartOf(piece) : parts[piece]);
-            _kinds.Add(tree.KindOf(piece));
-            _paints.Add(tree.PaintOf(piece));
-            _regions.Add(tree.RegionOf(piece));
-            _words.Add(tree.WordsOf(piece));
-            if (tree.ActsOf(piece) is { } acts) _acts[_pieces.Count - 1] = acts;
-            if (tree.MountOf(piece) is { } mount) _mounts[_pieces.Count - 1] = mount;
-            if (tree.TipOf(piece) is { } tip) _tips[_pieces.Count - 1] = tip;
-            if (tree.PaperOf(piece) is { } paper) (_pages ??= [])[_pieces.Count - 1] = paper;
+            var placed = laying.Pieces.Count - 1;
+            laying.Parts.Add(parts is null ? tree.PartOf(piece) : parts[piece]);
+            laying.Kinds.Add(tree.KindOf(piece));
+            laying.Paints.Add(tree.PaintOf(piece));
+            laying.Regions.Add(tree.RegionOf(piece));
+            laying.Words.Add(tree.WordsOf(piece));
+            if (tree.ActsOf(piece) is { } acts) laying.Acts[placed] = acts;
+            if (tree.MountOf(piece) is { } mount) laying.Mounts[placed] = mount;
+            if (tree.TipOf(piece) is { } tip) laying.Tips[placed] = tip;
+            if (tree.PaperOf(piece) is { } paper) laying.Pages[placed] = paper;
         }
 
         for (var run = 0; run < tree.RunCount; run++)
@@ -204,19 +310,19 @@ public sealed class LayoutBuilder
 
             var moved = new int[members.Length];
             for (var member = 0; member < members.Length; member++) moved[member] = members[member] + first;
-            _runs.Add((moved, tree.RunOf(members[0], vertical: true) == run));
+            laying.Runs.Add((moved, tree.RunOf(members[0], vertical: true) == run));
         }
 
-        if (_open.Count > 0)
-            for (var piece = first; piece < _pieces.Count; piece++)
+        if (laying.Open.Count > 0)
+            for (var piece = first; piece < laying.Pieces.Count; piece++)
             {
-                var top = _pieces[piece];
+                var top = laying.Pieces[piece];
                 if (top.Parent != parent || top.Box.IsEmpty) continue;
 
-                _open.Peek().Gathered(LayoutRect.Offset(top.Box, top.Offset));
+                laying.Open.Peek().Gathered(LayoutRect.Offset(top.Box, top.Offset));
             }
 
-        if (against is { } side) _sides.Add((first, side, clear));
+        if (against is { } side) laying.Sides.Add((first, side, clear));
         return first;
     }
 
@@ -230,41 +336,43 @@ public sealed class LayoutBuilder
         var tree = mount.Tree;
         if (tree.Count == 0) return -1;
 
+        var laying = Laying;
         var top = tree.Piece(0);
         var reach = top.Box.IsEmpty ? top.Box : LayoutRect.Offset(top.Box, top.Offset);
-        var placed = _pieces.Count;
+        var placed = laying.Pieces.Count;
         var offset = new LayoutVector(at.X, at.Y);
 
-        _pieces.Add(new LayoutStored
+        laying.Pieces.Add(new LayoutStored
         {
             Offset = offset,
             Box = reach,
-            Parent = _open.Count == 0 ? -1 : _open.Peek().At,
+            Parent = laying.Open.Count == 0 ? -1 : laying.Open.Peek().At,
             Extent = 1,
-            Marks = _marks.Count,
+            Marks = laying.Marks.Count,
             MarkCount = 0,
             Stops = LayoutStops.None,
         });
 
-        _parts.Add(null);
-        _kinds.Add(LayoutMount.Kind);
-        _paints.Add(null);
-        _regions.Add(null);
-        _words.Add(null);
-        _mounts[placed] = mount;
+        laying.Parts.Add(null);
+        laying.Kinds.Add(LayoutMount.Kind);
+        laying.Paints.Add(null);
+        laying.Regions.Add(null);
+        laying.Words.Add(null);
+        laying.Mounts[placed] = mount;
 
-        if (_open.Count > 0 && !reach.IsEmpty) _open.Peek().Gathered(LayoutRect.Offset(reach, offset));
+        if (laying.Open.Count > 0 && !reach.IsEmpty) laying.Open.Peek().Gathered(LayoutRect.Offset(reach, offset));
 
         return placed;
     }
 
     public int Close()
     {
-        var frame = _open.Pop();
+        var laying = Laying;
+        var frame = laying.Open.Pop();
         var at = frame.At;
-        var marks = _marks.Count;
+        var marks = laying.Marks.Count;
 
-        _marks.AddRange(frame.Marks);
+        laying.Marks.AddRange(frame.Marks);
 
         // A piece cut to a clip reaches no further than the clip: what lies past it is not painted, so it stands nowhere on the page.
         if (frame.Paints?.Clip is { } clip && !frame.Box.IsEmpty) frame.Box = LayoutRect.Intersect(frame.Box, clip.Bounds);
@@ -276,37 +384,42 @@ public sealed class LayoutBuilder
         if (frame.Room is { } room && !frame.Box.IsEmpty)
             frame.Box = new LayoutRect(frame.Box.X, room.Top, frame.Box.Width, room.Height);
 
-        _pieces[at] = new LayoutStored
+        laying.Pieces[at] = new LayoutStored
         {
             Offset = frame.Offset,
             Box = frame.Box,
-            Parent = _open.Count == 0 ? -1 : _open.Peek().At,
-            Extent = _pieces.Count - at,
+            Parent = laying.Open.Count == 0 ? -1 : laying.Open.Peek().At,
+            Extent = laying.Pieces.Count - at,
             Marks = marks,
             MarkCount = frame.Marks.Count,
             Stops = frame.Stops,
         };
 
-        if (_open.Count > 0 && !reach.IsEmpty)
-            _open.Peek().Gathered(LayoutRect.Offset(reach, frame.Offset));
+        if (laying.Open.Count > 0 && !reach.IsEmpty)
+            laying.Open.Peek().Gathered(LayoutRect.Offset(reach, frame.Offset));
 
-        _spare.Push(frame);
+        frame.Marks.Clear();
+        frame.Paints = null;
+        laying.Spare.Push(frame);
         return at;
     }
 
     public void Runs(IReadOnlyList<int> members, bool vertical)
     {
-        if (members.Count > 1) _runs.Add(([.. members], vertical));
+        if (members.Count > 1) Laying.Runs.Add(([.. members], vertical));
     }
 
+    /// <summary>The tree laid, its pieces aligned in <paramref name="block"/> as they asked — and the workings it was laid in handed back.</summary>
     public LayoutTree Seal(double block = 0)
     {
-        if (_open.Count > 0)
-            throw new InvalidOperationException($"{_open.Count} piece(s) were opened and never closed");
+        var laying = Laying;
 
-        Align(block);
+        if (laying.Open.Count > 0)
+            throw new InvalidOperationException($"{laying.Open.Count} piece(s) were opened and never closed");
 
-        var count = _pieces.Count;
+        if (laying.Sides.Count > 0) Align(laying, block);
+
+        var count = laying.Pieces.Count;
 
         var across = new int[count];
         var acrossAt = new int[count];
@@ -316,11 +429,11 @@ public sealed class LayoutBuilder
         Array.Fill(across, -1);
         Array.Fill(down, -1);
 
-        var runs = new int[_runs.Count][];
+        var runs = new int[laying.Runs.Count][];
 
-        for (var run = 0; run < _runs.Count; run++)
+        for (var run = 0; run < laying.Runs.Count; run++)
         {
-            var (members, vertical) = _runs[run];
+            var (members, vertical) = laying.Runs[run];
             runs[run] = members;
 
             for (var member = 0; member < members.Length; member++)
@@ -333,25 +446,33 @@ public sealed class LayoutBuilder
             }
         }
 
-        return new LayoutTree(_medium, [.. _pieces], [.. _marks], [.. _parts], [.. _kinds], [.. _paints], [.. _regions], [.. _words],
-                                _acts.Count == 0 ? null : new Dictionary<int, LayoutActions>(_acts),
-                                _tips.Count == 0 ? null : new Dictionary<int, string>(_tips),
-                                _pages is not { Count: > 0 } pages ? null : new Dictionary<int, LayoutRect>(pages),
-                                _mounts.Count == 0 ? null : new Dictionary<int, LayoutMount>(_mounts), across, acrossAt, down, downAt, runs);
+        var tree = new LayoutTree(_medium, [.. laying.Pieces], [.. laying.Marks], [.. laying.Parts], [.. laying.Kinds], [.. laying.Paints],
+                                  [.. laying.Regions], [.. laying.Words],
+                                  laying.Acts.Count == 0 ? null : new Dictionary<int, LayoutActions>(laying.Acts),
+                                  laying.Tips.Count == 0 ? null : new Dictionary<int, string>(laying.Tips),
+                                  laying.Pages.Count == 0 ? null : new Dictionary<int, LayoutRect>(laying.Pages),
+                                  laying.Mounts.Count == 0 ? null : new Dictionary<int, LayoutMount>(laying.Mounts), across, acrossAt, down, downAt, runs);
+
+        _workings = null;
+        laying.HandedBack();
+        return tree;
     }
 
-    private void Align(double block)
+    private static void Align(Workings laying, double block)
     {
-        foreach (var right in new[] { false, true })
-            foreach (var (at, side, clear) in _sides)
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var right = pass == 1;
+
+            foreach (var (at, side, clear) in laying.Sides)
             {
                 if ((side == LayoutSide.Right) != right) continue;
 
-                var piece = _pieces[at];
+                var piece = laying.Pieces[at];
                 if (piece.Box.IsEmpty) continue;
 
                 var box = LayoutRect.Offset(piece.Box, piece.Offset);
-                var beside = Beside(at);
+                var beside = Beside(laying, at);
                 var (x, y) = (box.X, box.Y);
 
                 switch (side)
@@ -374,51 +495,49 @@ public sealed class LayoutBuilder
                         break;
                 }
 
-                _pieces[at] = piece with { Offset = piece.Offset + new LayoutVector(x - box.X, y - box.Y) };
-                Regather(piece.Parent);
+                laying.Pieces[at] = piece with { Offset = piece.Offset + new LayoutVector(x - box.X, y - box.Y) };
+                Regather(laying, piece.Parent);
             }
+        }
     }
 
-    private LayoutRect Beside(int at)
+    private static LayoutRect Beside(Workings laying, int at)
     {
-        var holder = _pieces[at].Parent;
+        var pieces = laying.Pieces;
+        var holder = pieces[at].Parent;
         var union = LayoutRect.Empty;
 
-        for (var other = 0; other < _pieces.Count; other++)
-            if (other != at && _pieces[other].Parent == holder && !_pieces[other].Box.IsEmpty)
-                union = LayoutRect.Union(union, LayoutRect.Offset(_pieces[other].Box, _pieces[other].Offset));
+        for (var other = 0; other < pieces.Count; other++)
+            if (other != at && pieces[other].Parent == holder && !pieces[other].Box.IsEmpty)
+                union = LayoutRect.Union(union, LayoutRect.Offset(pieces[other].Box, pieces[other].Offset));
 
         return union;
     }
 
-    private void Regather(int holder)
+    private static void Regather(Workings laying, int holder)
     {
         if (holder < 0) return;
 
+        var pieces = laying.Pieces;
         var union = LayoutRect.Empty;
-        for (var child = 0; child < _pieces.Count; child++)
-            if (_pieces[child].Parent == holder && !_pieces[child].Box.IsEmpty)
-                union = LayoutRect.Union(union, LayoutRect.Offset(_pieces[child].Box, _pieces[child].Offset));
+        for (var child = 0; child < pieces.Count; child++)
+            if (pieces[child].Parent == holder && !pieces[child].Box.IsEmpty)
+                union = LayoutRect.Union(union, LayoutRect.Offset(pieces[child].Box, pieces[child].Offset));
 
-        if (!union.IsEmpty) _pieces[holder] = _pieces[holder] with { Box = union };
+        if (!union.IsEmpty) pieces[holder] = pieces[holder] with { Box = union };
     }
 
+    /// <summary>Empties it, to lay another tree — workings lent again where the last tree laid was sealed.</summary>
     public void Clear()
     {
-        if (_open.Count > 0) throw new InvalidOperationException($"{_open.Count} piece(s) were opened and never closed");
+        if (_workings is not { } laying)
+        {
+            _workings = Workings.Lent(0);
+            return;
+        }
 
-        _pieces.Clear();
-        _parts.Clear();
-        _kinds.Clear();
-        _paints.Clear();
-        _regions.Clear();
-        _words.Clear();
-        _acts.Clear();
-        _tips.Clear();
-        _pages?.Clear();
-        _mounts.Clear();
-        _marks.Clear();
-        _runs.Clear();
-        _sides.Clear();
+        if (laying.Open.Count > 0) throw new InvalidOperationException($"{laying.Open.Count} piece(s) were opened and never closed");
+
+        laying.Emptied();
     }
 }

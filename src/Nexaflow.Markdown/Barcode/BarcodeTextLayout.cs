@@ -290,7 +290,7 @@ internal static class BarcodeTextLayout
     /// (<c>From</c>), and its length. <c>At</c> is negative when none of the value is in it (e.g. ISBN's
     /// stripped hyphens, Pharmacode's dropped leading zero).
     /// </param>
-    private static IReadOnlyList<ContentNode>? Pieces(string run, int at, (int At, int From, int Length) window,
+    private static List<ContentNode>? Pieces(string run, int at, (int At, int From, int Length) window,
                                                       IReadOnlyList<ContentNode> characters)
     {
         if (run.Length == 0) return [];

@@ -126,7 +126,10 @@ public sealed record ContentChange(IReadOnlyList<ContentWrite> Writes, int Caret
 
     /// <summary><paramref name="text"/> written over one stretch, and the caret after it unless <paramref name="caret"/> says otherwise.</summary>
     public static ContentChange Write(int start, int length, string text, int? caret = null, RawZone? raw = null) =>
-        new([new ContentWrite(start, length, text)], caret ?? start + text.Length, raw);
+        // Writing nothing over nothing is no write — a character a place cannot hold, dropped — so the caret is placed and the source left as it is.
+        length == 0 && text.Length == 0
+            ? new([], caret ?? start, raw)
+            : new([new ContentWrite(start, length, text)], caret ?? start + text.Length, raw);
 
     /// <summary>
     /// <paramref name="text"/> written as typing writes it: over whatever is picked out, or at the caret, and the caret after it.
@@ -142,7 +145,7 @@ public sealed record ContentChange(IReadOnlyList<ContentWrite> Writes, int Caret
                        from + text.Length, shown);
         }
 
-        var caret = Math.Clamp(state.Caret, 0, state.Document.Length);
+        var caret = Math.Max(0, state.Caret);
         return new([new ContentWrite(caret, 0, text)], caret + text.Length, shown ?? Moved(state.Raw, caret, text.Length));
 
         // What is shown as written stays over the same characters: pushed along by what is written in front of it, and grown by

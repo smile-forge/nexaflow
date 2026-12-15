@@ -55,7 +55,7 @@ public sealed partial class ContentEngine
             if (inside.Count == 0)
             {
                 var words = _laid.Root.WordsAt(range.Start);
-                picks.Add(new ContentPick(range.Start, range.Length, this.State.Document.Slice(range.Start, range.Length),
+                picks.Add(new ContentPick(range.Start, range.Length, this.Parser.WrittenBetween(range.Start, range.Length),
                                           words.Exists ? words.Naming() as ContentPart : null, LanguageOf(words), null, null));
                 continue;
             }
@@ -65,7 +65,7 @@ public sealed partial class ContentEngine
                 var at = piece.Sits();
                 var (id, label) = Selecting(piece);
 
-                picks.Add(new ContentPick(at.Start, at.Length, this.State.Document.Slice(at.Start, at.Length),
+                picks.Add(new ContentPick(at.Start, at.Length, this.Parser.WrittenBetween(at.Start, at.Length),
                                           piece.Naming() as ContentPart, LanguageOf(piece), id, label));
             }
         }

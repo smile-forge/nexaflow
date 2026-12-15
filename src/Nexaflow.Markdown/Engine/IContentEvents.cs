@@ -71,10 +71,10 @@ public interface IContentEvents
     bool OnPage(bool up);
 
     /// <summary>
-    /// The content about to change, from <paramref name="from"/> to <paramref name="to"/>. False refuses it and the content
-    /// stays as it was — for a host that owns what is written and will not have it written over.
+    /// Asked before <paramref name="change"/> is written to what <paramref name="from"/> stands in — a key, a paste, a drop, a step taken back
+    /// or forward, a page's own write: false refuses it, and nothing is written. Asked only of a change that writes; the caret moving is not one.
     /// </summary>
-    bool OnBeforeChange(EditState from, EditState to);
+    bool OnBeforeChange(EditState from, ContentChange change);
 
     /// <summary>
     /// What is picked out, every time it changes — a stretch dragged over, a thing pressed, nothing left.

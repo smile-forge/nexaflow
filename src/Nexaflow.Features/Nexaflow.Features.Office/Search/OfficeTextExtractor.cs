@@ -25,7 +25,7 @@ public sealed class OfficeTextExtractor(IVirtualFileSystem vfs) : IFileTextExtra
 {
     // The four WordprocessingML package types. Not .doc: binary Word 97-2003 is another format entirely, and
     // claiming it would only swap the raw scan's real chance at its text for a guaranteed "couldn't tell".
-    private static readonly string[] WordExtensions = [".docx", ".docm", ".dotx", ".dotm"];
+    private static readonly string[] WordExtensions = [".docx", ".dotx"];
 
     // Asked for every candidate file in a sweep, so it stays an extension test and never opens anything.
     public bool CanExtract(string path)

@@ -42,19 +42,22 @@ internal sealed class RtfFontTable
     /// <summary><c>\fN</c>: an entry begins, ending any still being read.</summary>
     public void Begin(int number, int documentPage)
     {
+        _said = null;
         Commit(documentPage);
         _number = number;
     }
 
     /// <summary><c>\fcharsetN</c>.</summary>
-    public void Charset(int charset) => _charset = charset;
+    public void Charset(int charset) => (_charset, _said) = (charset, null);
 
     /// <summary><c>\cpgN</c>.</summary>
-    public void CodePage(int codePage) => _codePage = codePage;
+    public void CodePage(int codePage) => (_codePage, _said) = (codePage, null);
 
     /// <summary>Characters of the entry's name, up to the <c>;</c> that ends it.</summary>
     public void Text(ReadOnlySpan<char> text, int documentPage)
     {
+        _said = null;
+
         foreach (var c in text)
         {
             if (c == ';')
@@ -78,7 +81,10 @@ internal sealed class RtfFontTable
     /// <summary>A byte of the entry's name, spelled in hex.</summary>
     public void Byte(byte value)
     {
-        if (_number >= 0) _bytes.Add(value);
+        if (_number < 0) return;
+
+        _said = null;
+        _bytes.Add(value);
     }
 
     /// <summary>A character of the entry's name, spelled as a <c>\u</c>.</summary>
@@ -86,6 +92,7 @@ internal sealed class RtfFontTable
     {
         if (_number < 0) return;
 
+        _said = null;
         Pending(documentPage);
         _name.Append(unit);
     }
@@ -95,6 +102,7 @@ internal sealed class RtfFontTable
     {
         if (_number < 0) return;
 
+        _said = null;
         Pending(documentPage);
 
         var page = _codePage is > 0 ? _codePage : _charset is { } charset ? RtfCodePages.OfCharset(charset) : null;
@@ -131,8 +139,18 @@ internal sealed class RtfFontTable
 
     /// <summary>Whether <paramref name="other"/> declares the same fonts, and is part-way through the same entry.</summary>
     public bool Alike(RtfFontTable other) =>
-        _number == other._number && _charset == other._charset && _codePage == other._codePage
-        && _name.Equals(other._name) && _bytes.SequenceEqual(other._bytes)
-        && _fonts.Count == other._fonts.Count
-        && _fonts.All(entry => other._fonts.TryGetValue(entry.Key, out var font) && font == entry.Value);
+        ReferenceEquals(this, other)
+        || (_number == other._number && _charset == other._charset && _codePage == other._codePage
+            && _name.Equals(other._name) && _bytes.SequenceEqual(other._bytes)
+            && _fonts.Count == other._fonts.Count
+            && _fonts.All(entry => other._fonts.TryGetValue(entry.Key, out var font) && font == entry.Value));
+
+    /// <summary>
+    /// A copy of the table as it stands, made once until it changes: what every reading stopping before it changes again shares, and what nothing
+    /// writes in — a reading carrying on from one copies it (<see cref="Copy"/>).
+    /// </summary>
+    public RtfFontTable Said() => _said ??= Copy();
+
+    /// <summary>The table as <see cref="Said"/> last said it — null once it changes.</summary>
+    private RtfFontTable? _said;
 }

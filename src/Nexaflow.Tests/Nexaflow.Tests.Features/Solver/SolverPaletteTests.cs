@@ -176,7 +176,7 @@ public class SolverPaletteTests
 
                 var reading = OffScreen.Read(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "latex", formula, writing: true).Root;
                 var writing = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, editor)
-                    .Lay("latex", EditState.For(formula), AvaloniaStyles.Dark, double.PositiveInfinity, readOnly: false);
+                    .Lay("latex", ContentDocument.Of(formula), AvaloniaStyles.Dark, double.PositiveInfinity, readOnly: false);
 
                 var said = reading.SelfAndDescendants()
                     .Where(part => part.Trouble is not null && part.Kind != Kinds.Hole)

@@ -8,7 +8,7 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Markdown.Mermaid.Flowchart;
 
 /// <summary>
-/// What a chart lets be written into it (<see cref="FlowchartParser.Rewrite"/>): the reader means words, and the parser says
+/// What a chart lets be written into it (<see cref="FlowchartParser.Spell"/>): the reader means words, and the parser says
 /// how those words have to be spelled for the chart to read back as the same chart.
 ///
 /// <para>
@@ -62,7 +62,7 @@ public class FlowchartTranspileTests
     {
         var change = ContentChange.Write(0, 0, "anything");
 
-        Assert.AreSame(change, FlowchartParser.Rewrite(change), "a write nobody asked to be made safe is left alone");
+        Assert.AreSame(change, FlowchartParser.Spell(change), "a write nobody asked to be made safe is left alone");
     }
 
     /// <summary>The run of words <paramref name="said"/> was written as.</summary>
@@ -83,7 +83,7 @@ public class FlowchartTranspileTests
 
     /// <summary>What <paramref name="text"/> is written as into <paramref name="part"/>, or null where it cannot be.</summary>
     private static ContentChange? Rewritten(ContentPart part, string text) =>
-        FlowchartParser.Rewrite(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
+        FlowchartParser.Spell(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
 
     private static string Written(ContentPart part, string text)
     {

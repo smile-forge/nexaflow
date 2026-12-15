@@ -36,7 +36,7 @@ internal static class SurfaceHands
         public int SelectionLength => surface.Editor.State.SelectionLength;
 
         /// <summary>The selected text, or empty.</summary>
-        public string SelectedText => surface.Editor.State.SelectedText;
+        public string SelectedText => new WrittenState(surface.Document.Current, surface.Editor.State).SelectedText;
 
         /// <summary>Every stretch picked out.</summary>
         public IReadOnlyList<(int Start, int Length)> Selection => [.. surface.Editor.Selection.Select(range => (range.Start, range.Length))];

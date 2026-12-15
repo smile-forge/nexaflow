@@ -47,7 +47,7 @@ internal sealed class LatexBuilder : ContentBuilder, ITexLayer
         var placed = LayFormula(formula);
         if (placed.Tree is not { } laid) return null;
 
-        var wrong = Reading.Root.SelfAndDescendants().Where(part => part.Node.Trouble is not null).ToList();
+        var wrong = Reading.Root.PartsInTrouble().ToList();
         var undrawn = placed.Undrawn.ToList();
 
         if (IsReadOnly && wrong.Count > 0) return AsSource([.. wrong.Select(part => (part, part.Node.Trouble!))]);

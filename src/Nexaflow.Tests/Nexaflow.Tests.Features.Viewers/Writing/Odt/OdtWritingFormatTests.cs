@@ -122,8 +122,9 @@ public class OdtWritingFormatTests
         try
         {
             await vm.Loaded;
+            PageEngines.Show(vm.Editor, vm.WrittenIn);
 
-            var (words, paragraphs) = OdtWritingTally.Counted(OdtParser.Text(vm.Document.ToString()));
+            var (words, paragraphs) = (vm.Editor.Stats()!.Said[0].Count, vm.Editor.Stats()!.Said[1].Count);
             Assert.AreEqual(3, vm.StatusItems.Count, "words, paragraphs and the file's size");
             StringAssert.Contains(vm.StatusItems[0].Text, words.ToString("N0"));
             StringAssert.Contains(vm.StatusItems[1].Text, paragraphs.ToString("N0"));
@@ -174,7 +175,7 @@ public class OdtWritingFormatTests
         var change = units.Written(1, 1, "Rewritten words");
         Assert.IsNotNull(change);
 
-        var written = new EditState(OdtTexts.Document, 0).Made(change).Document.ToString();
+        var written = ContentDocument.Of(OdtTexts.Document).Apply(change).ToString();
         StringAssert.Contains(written, "<text:p text:style-name=\"P1\">");
         StringAssert.Contains(written, "Rewritten words");
         Assert.IsFalse(written.Contains("alpha42", StringComparison.Ordinal));

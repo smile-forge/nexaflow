@@ -43,9 +43,7 @@ public class FileTextExtractorResolutionTests
 
     [TestMethod]
     [DataRow(@"C:\x\report.docx")]
-    [DataRow(@"C:\x\macros.docm")]
     [DataRow(@"C:\x\letter.dotx")]
-    [DataRow(@"C:\x\letter.dotm")]
     public void WordPaths_ResolveToTheOfficeExtractor(string path)
     {
         var extractor = NewShell().GetFileTextExtractor(path);

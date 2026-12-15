@@ -20,13 +20,24 @@ namespace Nexaflow.Markdown.Prose;
 /// do (<see cref="OutlineEntry.Heads"/>).
 /// </para>
 /// </summary>
-public sealed class WithOutline : IOutlineStage
+public sealed class WithOutline(StageMemory? memory = null) : IOutlineStage
 {
     /// <inheritdoc/>
     public string Name => "markdown:outline";
 
     /// <inheritdoc/>
     public ContentNode Run(ContentNode tree) => Promoted(tree);
+
+    /// <summary>
+    /// The tree with its headings promoted, told <paramref name="change"/> since the one it promoted last: each of its own pieces the change
+    /// reached promoted again, and every other as it promoted it before — what a heading is called is its own words', so nothing else changes it.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change) => memory is null
+        ? new StagedTree(Promoted(tree), null)
+        : memory.Staged(typeof(WithOutline), tree, change, Promoted, (was, made) =>
+            SyntaxChange.Followed(tree.Children, was.Children, made.Children, change!.Children, static (_, now, _, _, _) => Promoted(now)) is { } pieces
+                ? new StagedTree(SyntaxChange.Remade(tree, pieces), change.From(made))
+                : null);
 
     /// <summary>
     /// What a heading written as <paramref name="written"/> says, as the outline titles it — so a heading named by its words as written,

@@ -863,7 +863,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     {
         _prompt.Text = Placeholder ?? string.Empty;
         _prompt.FontSize = Drawn.TextSize;
-        _prompt.IsVisible = !string.IsNullOrEmpty(Placeholder) && Document.Current.Length == 0;
+        _prompt.IsVisible = !string.IsNullOrEmpty(Placeholder) && Editor.Written.LengthWritten == 0;
     }
 
     /// <summary>What a screen reader is told of this, made the first time one asks.</summary>

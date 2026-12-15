@@ -64,6 +64,12 @@ public sealed class EditedDocument : INotifyPropertyChanged
     public EditHistory History { get; } = new();
 
     /// <summary>
+    /// What shows the document and writes in it — through the source's parser, the one way what it shows is written — which a change the page
+    /// writes is handed to (<see cref="Write"/>); null where nothing shows it, and the document takes the change itself.
+    /// </summary>
+    internal Action<ContentChange, PickedAfter>? WritesThrough { get; set; }
+
+    /// <summary>
     /// Whether what it holds differs from what was last saved or loaded — the characters, not the steps: a change written and then
     /// written back by hand is no change. Asked of the history first, which knows at no cost when every step since was taken back,
     /// then of the lengths, which differ after nearly every keystroke; only an edit that leaves the length as it was compares the
@@ -93,7 +99,7 @@ public sealed class EditedDocument : INotifyPropertyChanged
     /// <summary>Shows <paramref name="document"/> in its place, whole — a file opened over its blocks, say — as <see cref="Load(string?)"/> does.</summary>
     public void Load(ContentDocument document)
     {
-        var before = new EditState(_current, 0);
+        var before = _current;
 
         _current = _saved = document;
         this.History.Clear();
@@ -101,7 +107,7 @@ public sealed class EditedDocument : INotifyPropertyChanged
         // Loaded whole, it stands over no window onto a file — a window loads it and then says it stands over it.
         this.Window = null;
 
-        this.Told(before, new EditState(_current, 0), ContentChangeKind.Loaded);
+        this.Told(before, _current, new EditState(0), ContentChangeKind.Loaded);
         this.Restated();
     }
 
@@ -117,14 +123,14 @@ public sealed class EditedDocument : INotifyPropertyChanged
         if (more.Length == 0) return;
         if (_dirty) throw new InvalidOperationException("a document written in does not grow: saving it would write over what was added on disk");
 
-        var before = new EditState(_current, 0);
-        var after = before.Made(new ContentChange([new ContentWrite(atStart ? 0 : _current.Length, 0, more)], 0));
+        var before = _current;
+        var after = _current.Apply(new ContentChange([new ContentWrite(atStart ? 0 : _current.Length, 0, more)], 0));
 
         if (atStart) this.History.Clear();
-        else this.History.Restate(_current, after.Document);
+        else this.History.Restate(_current, after);
 
-        _current = _saved = after.Document;
-        this.Told(before, after, ContentChangeKind.Grown);
+        _current = _saved = after;
+        this.Told(before, after, new EditState(0), ContentChangeKind.Grown);
     }
 
     /// <summary>
@@ -133,14 +139,14 @@ public sealed class EditedDocument : INotifyPropertyChanged
     /// </summary>
     public void Rebase(ContentDocument same)
     {
-        var before = new EditState(_current, 0);
+        var before = _current;
         var restated = _current.Restated(same);
 
         this.History.Restate(_current, restated);
         if (ReferenceEquals(_saved, _current)) _saved = restated;
         _current = restated;
 
-        this.Told(before, new EditState(restated, 0), ContentChangeKind.Rebased);
+        this.Told(before, restated, new EditState(0), ContentChangeKind.Rebased);
     }
 
     /// <summary>The window onto a file too long for one document that this is the document of — or null for a document of its own.</summary>
@@ -168,34 +174,58 @@ public sealed class EditedDocument : INotifyPropertyChanged
     /// </summary>
     internal void Move(ContentChange change, long by)
     {
-        var before = new EditState(_current, 0);
-        var after = before.Made(change);
+        var before = _current;
+        var after = _current.Apply(change);
 
-        this.History.Moved(_current, after.Document, by);
-        _current = after.Document;
+        this.History.Moved(_current, after, by);
+        _current = after;
         _savedByHistory = true;
 
-        this.Told(before, after, ContentChangeKind.Moved);
+        this.Told(before, after, new EditState(0), ContentChangeKind.Moved);
     }
 
     /// <summary>
-    /// Writes <paramref name="change"/> on the reader's behalf — an edit an assistant made, a block a page put in — as a step of its
-    /// own that can be taken back. Whatever shows the document takes it up, carrying the caret through it.
+    /// Writes <paramref name="change"/> on the reader's behalf — an edit an assistant made, a block a page put in — as a step of its own that can
+    /// be taken back: through whatever shows the document, where anything does, which carries the caret and what is picked out through it.
     /// </summary>
-    public void Write(ContentChange change)
+    public void Write(ContentChange change) => this.Writing(change, PickedAfter.Carried);
+
+    /// <summary>
+    /// Replaces all of the document with <paramref name="text"/>, as a change to it (<see cref="ContentDocument.ReplacedBy"/>) — a step of its
+    /// own that can be taken back, read again as any change is — not as another document, which is read from nothing. The caret and what is
+    /// picked out stay where they stood where <paramref name="keepsPicked"/>, as far as the text reaches; otherwise the caret goes to the start
+    /// and nothing is picked out.
+    /// </summary>
+    public void WriteAs(string? text, bool keepsPicked) =>
+        this.Writing(_current.ReplacedBy(text), keepsPicked ? PickedAfter.Kept : PickedAfter.Cleared);
+
+    /// <summary>
+    /// Writes <paramref name="change"/> as a step of its own: through whatever shows the document, the caret and what is picked out standing as
+    /// <paramref name="picked"/> says; with nothing showing it, here.
+    /// </summary>
+    private void Writing(ContentChange change, PickedAfter picked)
     {
         if (change.Writes.Count == 0) return;
 
-        var before = new EditState(_current, change.Writes.Min(write => write.Start));
-        var after = before.Made(change);
-        if (ReferenceEquals(after.Document, _current)) return;
+        // Whatever shows the document writes it, through the source's parser.
+        if (this.WritesThrough is { } shown)
+        {
+            shown(change, picked);
+            return;
+        }
+
+        var before = _current;
+        var after = _current.Apply(change);
+        if (ReferenceEquals(after, _current)) return;
+
+        var placed = new EditState(Math.Clamp(change.Caret, 0, after.Length));
 
         this.History.Break();
-        this.History.Record(before, after);
+        this.History.Record(before, new EditState(change.Writes.Min(write => write.Start)), after, placed);
         this.History.Break();
 
-        _current = after.Document;
-        this.Told(before, after, ContentChangeKind.Replaced);
+        _current = after;
+        this.Told(before, after, placed, ContentChangeKind.Replaced);
     }
 
     /// <summary>Says that what it holds now has been saved: <see cref="IsDirty"/> is false here and until something else is written.</summary>
@@ -222,45 +252,70 @@ public sealed class EditedDocument : INotifyPropertyChanged
     // ── For whatever shows it ───────────────────────────────────────────────
 
     /// <summary>
-    /// What the reader wrote: the document went from <paramref name="before"/> to <paramref name="after"/>, a step to take back —
-    /// joining the step being written where it carries on from it.
+    /// What the reader wrote: the source's parser wrote what it held into <paramref name="written"/>, the reader standing at
+    /// <paramref name="before"/> and then <paramref name="after"/> — a step to take back, joining the step being written where it carries on
+    /// from it.
     /// </summary>
-    public void Wrote(EditState before, EditState after, ContentChangeKind kind = ContentChangeKind.Written)
+    public void Wrote(EditState before, EditState after, ContentDocument written, ContentChangeKind kind = ContentChangeKind.Written)
     {
-        if (ReferenceEquals(after.Document, _current) && ReferenceEquals(before.Document, _current)) return;
+        if (ReferenceEquals(written, _current)) return;
 
-        this.History.Record(before, after);
+        var was = _current;
+        this.History.Record(was, before, written, after);
 
-        _current = after.Document;
-        this.Told(before, after, kind);
+        _current = written;
+        this.Told(was, written, after, kind);
     }
 
-    /// <summary>The state to go back to from <paramref name="now"/>, now what it holds — or null where there is nothing to take back.</summary>
-    public EditState? Undo(EditState now) => this.Stepped(now, this.History.Undo(now), ContentChangeKind.Undone);
+    /// <summary>Where the reader stands with the last step taken back, now what it holds — or null where there is nothing to take back.</summary>
+    public EditState? Undo() => this.Stepped(this.History.Undo(_current), ContentChangeKind.Undone);
 
-    /// <summary>The state to go forward to again from <paramref name="now"/>, now what it holds — or null where nothing was taken back.</summary>
-    public EditState? Redo(EditState now) => this.Stepped(now, this.History.Redo(now), ContentChangeKind.Redone);
+    /// <summary>Where the reader stands with the last step taken back written again, now what it holds — or null where nothing was taken back.</summary>
+    public EditState? Redo() => this.Stepped(this.History.Redo(_current), ContentChangeKind.Redone);
 
-    private EditState? Stepped(EditState from, EditState? to, ContentChangeKind kind)
+    /// <summary>
+    /// The step the next undo takes back, for whatever shows the document to write through the source's parser (<see cref="EditHistory.Undoing"/>)
+    /// — then saying what it came to (<see cref="TookStep"/>).
+    /// </summary>
+    public (ContentChange Change, EditState Place)? Undoing() => this.History.Undoing(_current);
+
+    /// <summary>The step the next redo writes again, as <see cref="Undoing"/> takes one back.</summary>
+    public (ContentChange Change, EditState Place)? Redoing() => this.History.Redoing(_current);
+
+    /// <summary>
+    /// What shows the document wrote a step taken back or forward: the source's parser wrote what it held into <paramref name="written"/>, which
+    /// the history now leaves, the reader standing at <paramref name="placed"/>.
+    /// </summary>
+    public void TookStep(EditState placed, ContentDocument written, ContentChangeKind kind)
     {
-        if (to is null) return null;
+        this.History.Left(written);
 
-        _current = to.Document;
-        this.Told(from, to, kind);
-
-        return to;
+        var was = _current;
+        _current = written;
+        this.Told(was, written, placed, kind);
     }
 
-    private void Told(EditState before, EditState after, ContentChangeKind kind)
+    private EditState? Stepped((ContentDocument Source, EditState Place)? step, ContentChangeKind kind)
+    {
+        if (step is not var (source, place)) return null;
+
+        var was = _current;
+        _current = source;
+        this.Told(was, source, place, kind);
+
+        return place;
+    }
+
+    private void Told(ContentDocument before, ContentDocument after, EditState placed, ContentChangeKind kind)
     {
         if (_anchors.Any)
         {
-            if (kind == ContentChangeKind.Loaded) _anchors.Clamp(after.Document.Length);
-            else _anchors.Carry(Between(before.Document, after.Document));
+            if (kind == ContentChangeKind.Loaded) _anchors.Clamp(after.Length);
+            else _anchors.Carry(Between(before, after));
         }
 
         this.Restated();
-        this.Changed?.Invoke(this, new ContentSourceChange(before, after, kind));
+        this.Changed?.Invoke(this, new ContentSourceChange(before, after, placed, kind));
         this.Said(nameof(this.Current));
     }
 

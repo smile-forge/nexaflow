@@ -70,32 +70,35 @@ public class DiagramKeyTests
         {
             var what = Path.GetFileName(path);
             var document = File.ReadAllText(path).Replace("\r\n", "\n");
-            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, EditState.For(document), AvaloniaStyles.Dark, Room, readOnly: false);
+            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, ContentDocument.Of(document), AvaloniaStyles.Dark, Room, readOnly: false);
             var held = Held(document);
 
             // Only the stops inside a diagram: what a key does in the document's own prose is a different question.
             var inside = Diagrams(document);
 
-            foreach (var (place, index) in laid.Places.Select((place, index) => (place, index))
-                         .Where(one => inside.Any(span => one.place.Offset >= span.Start && one.place.Offset <= span.End)))
+            foreach (var place in laid.Places.Where(one => inside.Any(span => one.Offset >= span.Start && one.Offset <= span.End)))
             {
-                var at = new EditState(document, place.Offset);
+                var at = WrittenState.Of(document, place.Offset);
 
                 // The place the caret is at, not only the offset it is at: which piece it stands against is what says whether
                 // anything was written there, and two pieces can be drawn from the same stretch of source.
-                var landing = new Landing(at, laid, index);
+                var landing = new Landing(at.State, laid, place);
                 stops++;
 
                 // What the real caller does: the language's answer, and failing that what the key does to the characters.
-                Press("type a", () => ContentEngine.Edited(EditKind.Typing, "a", landing) ?? at.Write("a"));
-                Press("space", () => ContentEngine.Edited(EditKind.Settling, " ", landing) ?? at.Write(" "));
-                Press("enter", () => ContentEngine.Edited(EditKind.Settling, "\n", landing) ?? at.Write("\n"));
-                Press("backspace", () => ContentEngine.Edited(EditKind.Erasing, string.Empty, landing) ?? at.Backspace());
-                Press(Control, () => at.Write("\""));
+                Press("type a", () => Answered(ContentEngine.Edited(EditKind.Typing, "a", landing)) ?? at.OnceWritten(w => w.Writing("a")));
+                Press("space", () => Answered(ContentEngine.Edited(EditKind.Settling, " ", landing)) ?? at.OnceWritten(w => w.Writing(" ")));
+                Press("enter", () => Answered(ContentEngine.Edited(EditKind.Settling, "\n", landing)) ?? at.OnceWritten(w => w.Writing("\n")));
+                Press("backspace", () => Answered(ContentEngine.Edited(EditKind.Erasing, string.Empty, landing)) ?? at.OnceWritten(w => w.ErasingBack()));
+                Press(Control, () => at.OnceWritten(w => w.Writing("\"")));
 
-                void Press(string key, Func<EditState> press)
+                // The language's answer as the document's parser writes it, spelled where it lands — the source as it was where the parser refuses
+                // it, as the engine leaves it — and null where there is no answer.
+                WrittenState? Answered(ContentChange? answer) => answer is null ? null : at.OnceRewritten(answer, ContentLanguages.Markdown) ?? at;
+
+                void Press(string key, Func<WrittenState> press)
                 {
-                    EditState after;
+                    WrittenState after;
                     try { after = press(); }
                     catch (Exception trouble) { Blame(key, $"{what} @{place.Offset}: {trouble.GetType().Name}"); return; }
 

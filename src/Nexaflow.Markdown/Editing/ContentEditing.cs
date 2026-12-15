@@ -9,8 +9,8 @@ public abstract record ContentEditing
 {
     private protected ContentEditing() { }
 
-    /// <summary>What the edit plainly comes to from <paramref name="state"/>, with no language to say otherwise — and whether it writes.</summary>
-    internal abstract (EditState Next, bool Written) Plainly(EditState state);
+    /// <summary>What the edit plainly comes to from <paramref name="state"/>, with no language to say otherwise: the change it makes.</summary>
+    internal abstract ContentChange Plainly(EditState state);
 
     /// <summary>
     /// <paramref name="Text"/> written at the caret over what is picked out — how a palette key types itself; <paramref name="CaretBack"/>
@@ -18,13 +18,13 @@ public abstract record ContentEditing
     /// </summary>
     public sealed record Insert(string Text, int CaretBack = 0) : ContentEditing
     {
-        internal override (EditState Next, bool Written) Plainly(EditState state) => (state.Insert(Text, CaretBack), true);
+        internal override ContentChange Plainly(EditState state) => state.Inserting(Text, CaretBack);
     }
 
     /// <summary>What is picked out wrapped in <paramref name="Before"/> and <paramref name="After"/>, or the pair written at the caret.</summary>
     public sealed record Wrap(string Before, string After) : ContentEditing
     {
-        internal override (EditState Next, bool Written) Plainly(EditState state) => (state.Wrap(Before, After), true);
+        internal override ContentChange Plainly(EditState state) => state.Wrapping(Before, After);
     }
 
     /// <summary>
@@ -33,19 +33,18 @@ public abstract record ContentEditing
     /// </summary>
     public sealed record Paste(string Words, string Markdown) : ContentEditing
     {
-        internal override (EditState Next, bool Written) Plainly(EditState state) =>
-            (state.Insert((Words.Length > 0 ? Words : Markdown).ReplaceLineEndings("\n")), true);
+        internal override ContentChange Plainly(EditState state) => state.Inserting((Words.Length > 0 ? Words : Markdown).ReplaceLineEndings("\n"));
     }
 
     /// <summary><paramref name="Change"/> written as it was given — another view of the document, or a host, writing it — the caret after it.</summary>
     public sealed record WriteAsGiven(ContentChange Change) : ContentEditing
     {
-        internal override (EditState Next, bool Written) Plainly(EditState state) => (state.Made(Change), Change.Writes.Count > 0);
+        internal override ContentChange Plainly(EditState state) => Change;
     }
 
     /// <summary>The content takes the caret at <paramref name="Offset"/>, where it is shown writing.</summary>
     public sealed record TakeCaret(int Offset) : ContentEditing
     {
-        internal override (EditState Next, bool Written) Plainly(EditState state) => (state.MoveCaretTo(Offset), false);
+        internal override ContentChange Plainly(EditState state) => new([], Offset);
     }
 }

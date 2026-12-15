@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Markdown.Editing;
@@ -21,7 +22,7 @@ public class ContentMarksTests
         marks.Show([(0, 3), (100, 5), (500, 2), (90, 40)]);
 
         var into = new List<ContentMark>();
-        marks.Mark(new ContentMarkRequest(ContentDocument.Of(new string('x', 1000)), 95, 120), into);
+        marks.Mark(new ContentMarkRequest(SourceParser.Plain(ContentDocument.Of(new string('x', 1000))), 95, 120), into);
 
         CollectionAssert.AreEquivalent(new[] { (90, 40), (100, 5) }, into.Select(mark => (mark.Start, mark.Length)).ToArray());
     }
@@ -72,7 +73,7 @@ public class ContentMarksTests
         found.Show([(0, 2), (5, 2), (9, 2)], (5, 2));
 
         var into = new List<ContentMark>();
-        found.Mark(new ContentMarkRequest(ContentDocument.Of("ab ab ab ab"), 0, 11), into);
+        found.Mark(new ContentMarkRequest(SourceParser.Plain(ContentDocument.Of("ab ab ab ab")), 0, 11), into);
 
         Assert.AreEqual(3, into.Count(mark => mark.Kind == ContentMarkKind.Wash));
         Assert.AreEqual((5, 2), into.Where(mark => mark.Kind == ContentMarkKind.Outline).Select(mark => (mark.Start, mark.Length)).Single());
@@ -95,7 +96,7 @@ public class ContentMarksTests
 
         // Only the lines the stretch drawn touches are asked about: here the third and fourth.
         var into = new List<ContentMark>();
-        matches.Mark(new ContentMarkRequest(document.Current, 13, 21), into);
+        matches.Mark(new ContentMarkRequest(SourceParser.Plain(document.Current), 13, 21), into);
         CollectionAssert.AreEqual(new[] { "foo two", "foo three" }, asked);
         CollectionAssert.AreEqual(new[] { 12, 20 }, into.Where(mark => mark.Kind == ContentMarkKind.Wash).Select(mark => mark.Start).ToArray());
         Assert.AreEqual(12, into.Single(mark => mark.Kind == ContentMarkKind.Outline).Start);
@@ -120,7 +121,7 @@ public class ContentMarksTests
         matches.Show(new LineQuery(line => line.Contains("foo") && line.Contains("bar"), line => [.. Foo(line), .. Bar(line)]), line => line != 0);
 
         var into = new List<ContentMark>();
-        matches.Mark(new ContentMarkRequest(document, 0, document.Length), into);
+        matches.Mark(new ContentMarkRequest(SourceParser.Plain(document), 0, document.Length), into);
 
         CollectionAssert.AreEqual(new[] { (12, 3), (16, 3) }, into.Select(mark => (mark.Start, mark.Length)).ToArray(),
             "the third line alone: the first is not kept, and the second and fourth are not lines it finds");
@@ -144,7 +145,7 @@ public class ContentMarksTests
 
         // From the middle of the second line to the start of the fourth.
         var into = new List<ContentMark>();
-        levels.Mark(new ContentMarkRequest(document.Current, 14, 34), into);
+        levels.Mark(new ContentMarkRequest(SourceParser.Plain(document.Current), 14, 34), into);
 
         CollectionAssert.AreEqual(new[] { 1, 2, 3 }, asked);
         CollectionAssert.AreEqual(new[] { (11, 11), (33, 11) }, into.Select(mark => (mark.Start, mark.Length)).ToArray(), "each line it names, which is washed across its rows");
@@ -169,7 +170,7 @@ public class ContentMarksTests
         levels.Show(parsed, (_, _, level) => level == "ERROR" ? "Log.Error" : null);
         veil.Show(parsed, (_, text, level) => level == "INFO" && text.EndsWith("more", StringComparison.Ordinal) ? "Log.Filter" : null);
 
-        var request = new ContentMarkRequest(document.Current, 0, document.Current.Length);
+        var request = new ContentMarkRequest(SourceParser.Plain(document.Current), 0, document.Current.Length);
         var sliced = request.Lines;
         var marks = editor.Marks.Mark(request);
 
@@ -192,7 +193,7 @@ public class ContentMarksTests
         Assert.AreEqual((11, 3), editor.Found.LookedAt, "the one looked at is still the one looked at");
 
         var into = new List<ContentMark>();
-        editor.Found.Mark(new ContentMarkRequest(document.Current, 12, 13), into);
+        editor.Found.Mark(new ContentMarkRequest(SourceParser.Plain(document.Current), 12, 13), into);
         Assert.AreEqual(1, into.Count(mark => mark.Kind == ContentMarkKind.Wash), "only the place reaching into the stretch drawn");
     }
 
@@ -208,7 +209,7 @@ public class ContentMarksTests
 
         // Drawn from well past where the place was ever as long as it was found.
         var into = new List<ContentMark>();
-        editor.Found.Mark(new ContentMarkRequest(document.Current, 20, 30), into);
+        editor.Found.Mark(new ContentMarkRequest(SourceParser.Plain(document.Current), 20, 30), into);
         Assert.AreEqual(1, into.Count, "a place grown long reaches into a stretch past its old end");
     }
 

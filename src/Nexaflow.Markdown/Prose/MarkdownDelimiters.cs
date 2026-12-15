@@ -647,7 +647,7 @@ internal sealed class MarkdownDelimiters
 
             this.Emphasise(_pieces[opener].Bottom);
 
-            IReadOnlyList<ContentNode> words = this.Pieces(_pieces[opener].Next, -1, open.End, close.Start);
+            ContentList<ContentNode> words = this.Pieces(_pieces[opener].Next, -1, open.End, close.Start);
             (ContentNode Written, MarkdownPictureSize Size)? sized = null;
 
             // A picture's words can end in the size it asks to be drawn at, which is no part of what they say.

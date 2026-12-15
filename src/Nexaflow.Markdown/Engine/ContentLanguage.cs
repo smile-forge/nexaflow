@@ -68,6 +68,14 @@ public sealed record ContentLanguage(
     public Func<Func<ContentStretch, ContentParse>>? Windowed { get; init; }
 
     /// <summary>
+    /// Whether content in it, laid whole as it is shown, is laid only where the reader reaches (<see cref="LayoutHost.Reach"/>) — the screen and
+    /// a screen either side of it, the caret and what is picked out — by a builder that says what it laid (<see cref="Laid.Reached"/>): a
+    /// document's pages, poured from what was kept, put together only where a reader looks. Laid again as the reader moves on to more of it. A
+    /// picture of the content — to print, or to keep — is laid whole whatever this says.
+    /// </summary>
+    public bool LaidWhereSeen { get; init; }
+
+    /// <summary>
     /// A parser for content read whole that reads its characters where they are held (<see cref="ContentStretch.Characters"/>), and, read
     /// again after a change, only what the change reached — told what it was read as and where the change wrote
     /// (<see cref="ContentStretch.ReadBefore"/>, <see cref="ContentStretch.WrittenSince"/>) — rather than handed a copy of every character
@@ -153,16 +161,10 @@ public sealed record ContentLanguage(
     }
 
     /// <summary>
-    /// How this language's parser writes back to its own source (<see cref="ITranspile"/>), or null where it cannot be
-    /// written in.
-    ///
-    /// <para>
-    /// Every change the engine is about to make goes through it — a gesture handler's answer and the engine's own default
-    /// alike — so what reaches the source is always what the language said it writes. Null is not "write it as given": it is
-    /// "this cannot be written in", and the engine writes nothing.
-    /// </para>
+    /// Makes the root parser of a source in this language (<see cref="SourceParser"/>) — the one way anything is written to it — or null for a
+    /// language read as this description says, which spells nothing of its own: words as the reader means them cannot be written in it.
     /// </summary>
-    public Func<ContentChange, ContentChange?>? Transpile { get; init; }
+    public Func<ContentDocument, SourceReading, SourceParser>? Source { get; init; }
 
     /// <summary>
     /// What it is known by among the languages, the same in every language the window speaks: which one a host's replaces, and what

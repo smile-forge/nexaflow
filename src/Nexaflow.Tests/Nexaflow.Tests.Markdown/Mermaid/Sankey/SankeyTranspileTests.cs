@@ -9,7 +9,7 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Markdown.Mermaid.Sankey;
 
 /// <summary>
-/// What a sankey diagram lets be written into it (<see cref="SankeyParser.Rewrite"/>): the reader means words, and the
+/// What a sankey diagram lets be written into it (<see cref="SankeyParser.Spell"/>): the reader means words, and the
 /// parser says how those words have to be spelled for the diagram to read back as the same diagram.
 ///
 /// <para>
@@ -54,8 +54,8 @@ public class SankeyTranspileTests
         var part = Bare();
         var change = new ContentChange([ContentWrite.Words(part, part.End, 0, ",")], part.End + 1);
 
-        Assert.IsNull(Transpiles.By<SankeyParser>()(change), "a sankey refuses the comma");
-        Assert.IsNotNull(Transpiles.By<MermaidParser>()(change), "where the shared spelling writes it");
+        Assert.IsNull(SankeyParser.Spell(change), "a sankey refuses the comma");
+        Assert.IsNotNull(MermaidParser.Spell(change), "where the shared spelling writes it");
     }
 
     [TestMethod]
@@ -63,7 +63,7 @@ public class SankeyTranspileTests
     {
         var change = ContentChange.Write(0, 0, "anything");
 
-        Assert.AreSame(change, SankeyParser.Rewrite(change), "a write nobody asked to be made safe is left alone");
+        Assert.AreSame(change, SankeyParser.Spell(change), "a write nobody asked to be made safe is left alone");
     }
 
     /// <summary>A name written as it is, with no quotes round it.</summary>
@@ -79,7 +79,7 @@ public class SankeyTranspileTests
 
     /// <summary>What <paramref name="text"/> is written as into <paramref name="part"/>, or null where it cannot be.</summary>
     private static ContentChange? Rewritten(ContentPart part, string text) =>
-        SankeyParser.Rewrite(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
+        SankeyParser.Spell(new ContentChange([ContentWrite.Words(part, part.End, 0, text)], part.End + text.Length));
 
     private static string Written(ContentPart part, string text)
     {

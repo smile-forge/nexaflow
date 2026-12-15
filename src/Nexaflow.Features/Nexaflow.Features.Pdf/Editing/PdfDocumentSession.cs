@@ -370,12 +370,12 @@ internal sealed class PdfDocumentSession : IDisposable
 
     public void Undo()
     {
-        if (Text.CanUndo) Text.Undo(EditState.For(Text.Current));
+        if (Text.CanUndo) Text.Undo();
     }
 
     public void Redo()
     {
-        if (Text.CanRedo) Text.Redo(EditState.For(Text.Current));
+        if (Text.CanRedo) Text.Redo();
     }
 
     /// <summary>

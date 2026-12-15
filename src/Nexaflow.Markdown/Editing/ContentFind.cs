@@ -469,7 +469,7 @@ public sealed class FileFind : ContentFind
     /// <summary>Where line <paramref name="line"/> of the whole file stands once <paramref name="change"/> to the document is made.</summary>
     private long Carried(long line, ContentSourceChange change)
     {
-        var (before, after) = (change.Before.Document, change.After.Document);
+        var (before, after) = (change.Before, change.After);
         var shown = line - _file.LinesBefore;
 
         if (shown < 0) return line;
@@ -518,14 +518,14 @@ public sealed class FileFind : ContentFind
 /// </summary>
 public sealed class PlaceFind : ContentFind
 {
-    private readonly Func<ContentDocument> _current;
+    private readonly Func<IWrittenSource> _written;
     private readonly Func<FoundMarks?> _marks;
     private readonly Action<(int Start, int Length)> _goTo;
 
     private List<(int Start, int Length)> _places = [];
 
-    /// <summary>The version of the document the places stand in.</summary>
-    private ContentDocument? _foundIn;
+    /// <summary>The version of what is written the places stand in (<see cref="IWrittenSource.VersionWritten"/>).</summary>
+    private object? _foundIn;
 
     /// <summary>What was looked for a line at a time, found again after an edit only where it wrote — or null.</summary>
     private LineQuery? _query;
@@ -533,11 +533,11 @@ public sealed class PlaceFind : ContentFind
     /// <summary>What reads the whole document for what was looked for, found again whole — or null.</summary>
     private Func<IReadOnlyList<(int Start, int Length)>>? _finder;
 
-    /// <param name="current">The document as it reads now.</param>
+    /// <param name="written">What is written as it reads now, asked of the parser holding it.</param>
     /// <param name="marks">What marks what it finds — the view's, as it is when marked; null, where the host shows the places itself.</param>
     /// <param name="goTo">Brings a place found before the reader.</param>
-    public PlaceFind(Func<ContentDocument> current, Func<FoundMarks?> marks, Action<(int Start, int Length)> goTo) =>
-        (_current, _marks, _goTo) = (current, marks, goTo);
+    public PlaceFind(Func<IWrittenSource> written, Func<FoundMarks?> marks, Action<(int Start, int Length)> goTo) =>
+        (_written, _marks, _goTo) = (written, marks, goTo);
 
     /// <summary>Every place found, in the order a reader comes to them — the order written, for a document searched a line at a time.</summary>
     public IReadOnlyList<(int Start, int Length)> Places => _places;
@@ -551,7 +551,7 @@ public sealed class PlaceFind : ContentFind
     public int Find(LineQuery query, int from = 0)
     {
         (_query, _finder) = (query, null);
-        return this.Found(ContentSearch.Lines(_current(), query.On), from);
+        return this.Found(_written().FoundOnLines(query.On), from);
     }
 
     /// <summary>Finds what <paramref name="finder"/> reads the whole document for, and goes to the first at or after <paramref name="from"/>; how many.</summary>
@@ -567,7 +567,7 @@ public sealed class PlaceFind : ContentFind
     /// </summary>
     public void Show(IReadOnlyList<(int Start, int Length)> places, int at)
     {
-        (_query, _finder, _foundIn) = (null, null, _current());
+        (_query, _finder, _foundIn) = (null, null, _written().VersionWritten);
         _places = [.. places];
         this.At = _places.Count == 0 ? -1 : Math.Clamp(at, -1, _places.Count - 1);
         this.IsShowing = true;
@@ -598,14 +598,15 @@ public sealed class PlaceFind : ContentFind
     {
         if (_foundIn is not { } before || !this.IsShowing) return;
 
-        var now = _current();
+        var written = _written();
+        var now = written.VersionWritten;
         if (ReferenceEquals(before, now)) return;
 
-        var change = ContentDocument.Between(before, now);
-        var was = this.LookedAt is { } looked ? change is null ? looked.Start : Carried(change, before, looked.Start) : 0;
+        var change = written.ChangeWrittenSince(before);
+        var was = this.LookedAt is { } looked ? written.CarriedSince(before, looked.Start) : 0;
 
         _foundIn = now;
-        _places = _query is { } query ? ContentSearch.Again(before, now, _places, query.On)
+        _places = _query is { } query ? written.FoundAgain(before, _places, query.On)
                 : _finder is { } finder ? [.. finder()]
                 : change is null ? []
                 : Carried(_places, change);
@@ -613,31 +614,6 @@ public sealed class PlaceFind : ContentFind
 
         this.Marked();
         this.Said();
-    }
-
-    /// <summary>
-    /// Where <paramref name="offset"/> in <paramref name="before"/> stands once <paramref name="change"/> is made — the write over it narrowed
-    /// first to what it really changed, so a document written whole, as one write, keeps the reader where its text is the same.
-    /// </summary>
-    private static int Carried(ContentChange change, ContentDocument before, int offset)
-    {
-        if (!change.Writes.Any(write => write.Start <= offset && offset < write.End)) return change.Carried(offset);
-
-        var writes = change.Writes.Select(write => write.Start <= offset && offset < write.End ? Narrowed(write, before) : write).ToList();
-        return new ContentChange(writes, change.Caret).Carried(offset);
-    }
-
-    /// <summary><paramref name="write"/> over <paramref name="before"/> without what it writes again as it was, at either end.</summary>
-    private static ContentWrite Narrowed(ContentWrite write, ContentDocument before)
-    {
-        var (was, text) = (before.Slice(write.Start, write.Length), write.Text);
-        var start = was.AsSpan().CommonPrefixLength(text);
-        var room = Math.Min(was.Length, text.Length) - start;
-
-        var same = 0;
-        while (same < room && was[was.Length - 1 - same] == text[text.Length - 1 - same]) same++;
-
-        return new ContentWrite(write.Start + start, write.Length - start - same, text[start..(text.Length - same)]);
     }
 
     public override void Clear()
@@ -657,7 +633,7 @@ public sealed class PlaceFind : ContentFind
 
     private int Found(IReadOnlyList<(int Start, int Length)> places, int from)
     {
-        _foundIn = _current();
+        _foundIn = _written().VersionWritten;
         _places = [.. places];
         this.IsShowing = true;
         this.At = -1;

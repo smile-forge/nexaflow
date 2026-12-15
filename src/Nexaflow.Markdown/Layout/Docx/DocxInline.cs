@@ -29,6 +29,12 @@ internal sealed record DocxWordsInline(ContentPart Part, DocxRunLook Look, strin
 /// <summary>A tab, reaching to the next stop.</summary>
 internal sealed record DocxTabInline(ContentPart Part, DocxRunLook Look) : DocxInline(Part, Look);
 
+/// <summary>
+/// Somewhere to stand where nothing is written yet: a run's text written empty — as Enter and Tab leave the caret in, set as the words before
+/// it — <paramref name="At"/> characters into it, between its tags, so what is typed there is written in it.
+/// </summary>
+internal sealed record DocxStandInline(ContentPart Text, DocxRunLook Look, int At) : DocxInline(Text, Look);
+
 /// <summary>A break: the line's (<c>textWrapping</c>), the page's or the column's.</summary>
 internal sealed record DocxBreakInline(ContentPart Part, DocxRunLook Look, string Kind) : DocxInline(Part, Look);
 
@@ -48,6 +54,14 @@ internal sealed record DocxObjectInline(ContentPart Part, DocxRunLook Look, doub
     /// </summary>
     public string? Justification { get; init; }
 }
+
+/// <summary>
+/// Words with their reading written over them (<c>w:ruby</c>), as Japanese and Chinese write a reading: the base set on the line and the
+/// reading above it, its baseline <paramref name="Raise"/> points over the base's, set across the base as <paramref name="Align"/> says. One
+/// piece of a line, never broken.
+/// </summary>
+internal sealed record DocxRubyInline(ContentPart Part, DocxRunLook Look, IReadOnlyList<DocxWordsInline> Base, IReadOnlyList<DocxWordsInline> Over,
+                                      double Raise, string Align) : DocxInline(Part, Look);
 
 /// <summary>
 /// The things a paragraph sets on its lines, gathered from its runs and from whatever holds them — a link, a tracked change, a field's
@@ -164,17 +178,52 @@ internal static class DocxInlines
 
             DocxInline? made = element.Space != DocxSpaces.W ? context.Objects.Inline(child, element, look, context.Part) : element.Local switch
             {
-                "t" or "delText" => Words(child, element, look),
+                "t" => (DocxInline?)Words(child, element, look) ?? Stand(child, look),
+                "delText" => Words(child, element, look),
                 "tab" => new DocxTabInline(child, look),
                 "br" => new DocxBreakInline(child, look, element.Attribute(DocxSpaces.W, "type") ?? "textWrapping"),
                 "cr" => new DocxBreakInline(child, look, "textWrapping"),
                 "noBreakHyphen" => Whole(child, look, "\u2011"),
                 "sym" => Symbol(child, element, look),
+                "ruby" => Ruby(child, look, context),
                 _ => context.Objects.Inline(child, element, look, context.Part),
             };
 
             if (made is not null) items.Add(made with { Link = context.Link, Tracked = context.Tracked });
         }
+    }
+
+    /// <summary>Where a <c>w:t</c> written empty — an opening tag and a closing one, nothing between — is stood in; null for any other.</summary>
+    private static DocxStandInline? Stand(ContentPart text, DocxRunLook look) =>
+        text.Children is [{ Kind: DocxKinds.Tag } opening, { Kind: DocxKinds.Tag }]
+            ? new DocxStandInline(text, look, opening.Start - text.Start + opening.Length)
+            : null;
+
+    /// <summary>
+    /// A ruby's base and its reading, each the words of the runs written in it, with how far the reading is raised and how it is set across the
+    /// base (<c>w:rubyPr</c>); null where it holds no base to set.
+    /// </summary>
+    private static DocxRubyInline? Ruby(ContentPart ruby, DocxRunLook look, Context context)
+    {
+        List<DocxWordsInline> Written(string local)
+        {
+            var made = new List<DocxInline>();
+            if (ruby.Children.FirstOrDefault(part => part.Node is DocxElement { Local: var name } && name == local) is { } holder)
+                foreach (var child in holder.Children)
+                    if (child.Node is DocxRun { Look.Hidden: not true } run)
+                        RunContent(child, run.Look, context, made);
+
+            return [.. made.OfType<DocxWordsInline>()];
+        }
+
+        var written = Written("rubyBase");
+        if (written.Count == 0) return null;
+
+        var properties = ruby.Children.FirstOrDefault(part => part.Node is DocxElement { Local: "rubyPr" })?.Node as DocxElement;
+        var raise = DocxValues.Integer(DocxValues.Val(properties?.Child(DocxSpaces.W, "hpsRaise"))) is { } halves
+            ? halves / 2.0
+            : look.Size ?? DocxTypesetting.UsualSize;
+        return new DocxRubyInline(ruby, look, written, Written("rt"), raise, DocxValues.Val(properties?.Child(DocxSpaces.W, "rubyAlign")) ?? "center");
     }
 
     /// <summary>A <c>w:t</c>'s words as drawn, each character mapped to what it was written as.</summary>

@@ -299,13 +299,13 @@ public class TextViewModelTests
             Assert.AreEqual(0, CaretLine(vm), "the search goes to the first match");
 
             var document = vm.Document.Current;
-            var marks = vm.Editor.Marks.Mark(new ContentMarkRequest(document, 0, document.Length));
+            var marks = vm.Editor.Marks.Mark(new ContentMarkRequest(vm.Editor.Written, 0, vm.Editor.Written.LengthWritten));
             CollectionAssert.AreEqual(new[] { 0, 12, 24 }, marks.Where(m => m.Kind == ContentMarkKind.Wash).Select(m => m.Start).ToArray(), "every match is marked");
             Assert.AreEqual(0, marks.Single(m => m.Kind == ContentMarkKind.Outline).Start, "the match gone to is outlined");
 
             vm.FindNextCommand.Execute(null);
             Assert.AreEqual(2, CaretLine(vm), "Find Next advances to the next matching line");
-            Assert.AreEqual(12, vm.Editor.Marks.Mark(new ContentMarkRequest(document, 0, document.Length)).Single(m => m.Kind == ContentMarkKind.Outline).Start);
+            Assert.AreEqual(12, vm.Editor.Marks.Mark(new ContentMarkRequest(vm.Editor.Written, 0, vm.Editor.Written.LengthWritten)).Single(m => m.Kind == ContentMarkKind.Outline).Start);
 
             vm.FindPreviousCommand.Execute(null);
             Assert.AreEqual(0, CaretLine(vm), "Find Previous steps back to the earlier matching line");

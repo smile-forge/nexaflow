@@ -54,7 +54,7 @@ public class SmartArtAgainstWordsDrawing
         {
             said.AppendLine($"#### {Path.GetFileNameWithoutExtension(path)}");
             var folder = Nexaflow.Tests.Fixtures.TestTemp.CreateSubdirectory("smartart-word-").FullName;
-            var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, folder).GetAwaiter().GetResult();
+            var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, folder).GetAwaiter().GetResult().Document.ToString();
             var tree = Shipped.Docx.Parser()(text).Tree;
             var showing = new ContentShowing("docx", AvaloniaStyles.Light, false, null, 0, ContentInputs.None) { Reads = ContentLanguages.Reads };
             foreach (var stage in Shipped.Docx.Stages(tree, showing).OfType<IAstStage>()) tree = stage.Run(tree);

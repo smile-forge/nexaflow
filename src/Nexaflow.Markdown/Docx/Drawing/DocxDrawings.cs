@@ -173,13 +173,7 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
             var part = parts[at];
             var unfound = _unfound;
             var read = DocxKeeping.Part(memory, typeof(DocxDrawings), part, (relationships, pictures),
-                () => AstRewrite.Each(part, node => node switch
-                    {
-                        DocxDrawing => node,
-                        DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing => Drawn(drawing, relationships),
-                        DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "pict" or "object" } vml => VmlDrawn(vml, relationships),
-                        _ => node,
-                    },
+                () => AstRewrite.Each(part, node => this.Drawing(node, relationships),
                     block => this.Recalled(block, relationships),
                     (block, made) => this.Kept(block, made, relationships)),
                 keeps: () => _unfound == unfound);
@@ -191,6 +185,51 @@ internal sealed class DocxDrawings(Func<string, LayoutPicture?>? pictures, Stage
         }
 
         return made is null ? tree : document.With(made);
+    }
+
+    /// <summary>What a piece of a part comes to: a drawing, or a VML picture or object, read as one — anything else as it is.</summary>
+    private ContentNode Drawing(ContentNode node, DocxRelationships relationships) => node switch
+    {
+        DocxDrawing => node,
+        DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "drawing" } drawing => Drawn(drawing, relationships),
+        DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "pict" or "object" } vml => VmlDrawn(vml, relationships),
+        _ => node,
+    };
+
+    /// <summary>
+    /// The document with every drawing read, told what changed in it since the document read last: each part the change reached followed down to
+    /// the blocks it reached, and every other as it was read — while the document's facts are the very facts they were.
+    /// </summary>
+    public StagedTree Run(ContentNode tree, SyntaxChange? change)
+    {
+        if (memory is null || tree is not DocxDocument document) return new StagedTree(this.Run(tree), null);
+
+        return memory.Staged(typeof(DocxDrawings), tree, change, this.Run, (was, made) =>
+        {
+            if (was is not DocxDocument before || !ReferenceEquals(before.Facts, document.Facts)) return null;
+
+            (_document, _shapeTypes) = (document, null);
+            var parts = SyntaxChange.Followed(document.Children, was.Children, made.Children, change!.Children, (_, part, stood, _, within) =>
+            {
+                if (DocxParts.NameOf(part) is not { } name) return part;
+
+                var relationships = document.Facts.RelationshipsOf(name);
+                var unfound = _unfound;
+
+                // A block followed down to is kept only where no picture it asks for went unfound while the part was read.
+                void Keep(ContentNode block, ContentNode drawn)
+                {
+                    if (_unfound == unfound) memory.Keep(typeof(DocxDrawings), block, new DrawnAs(relationships, pictures, drawn));
+                }
+
+                return DocxKeeping.Followed(memory, typeof(DocxDrawings), part, stood, within, (relationships, pictures),
+                    drawn => AstRewrite.Each(part, stood!, drawn, within!, node => this.Drawing(node, relationships), block => this.Recalled(block, relationships), Keep),
+                    () => AstRewrite.Each(part, node => this.Drawing(node, relationships), block => this.Recalled(block, relationships), (block, drawn) => this.Kept(block, drawn, relationships)),
+                    keeps: () => _unfound == unfound);
+            });
+
+            return parts is { } followedParts ? new StagedTree(document.With(followedParts), change.From(made)) : null;
+        });
     }
 
     /// <summary>

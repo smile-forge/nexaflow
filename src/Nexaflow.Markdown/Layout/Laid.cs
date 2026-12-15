@@ -83,26 +83,19 @@ public sealed record Laid(LayoutTree Tree, double Width, double Height, IReadOnl
     /// <summary>Where a caret is allowed to rest, ascending (<see cref="LayoutTree.Stops"/>).</summary>
     public IReadOnlyList<int> Stops => Tree.Stops;
 
-    /// <summary>Moves <paramref name="offset"/> to the nearest place a caret may rest.</summary>
+    /// <summary>Moves <paramref name="offset"/> to the nearest place a caret may rest — the earlier of the two either side where both are as near.</summary>
     public int NearestStop(int offset)
     {
-        var stops = Stops;
-        if (stops.Count == 0) return 0;
+        var spans = Tree.Spans;
+        if (spans.PlacesStandingAt(offset).Count > 0) return offset;
 
-        // The stops are in order, so the nearest is one of the two either side of where the offset would go — the earlier of them
-        // where both are as near.
-        var (low, high) = (0, stops.Count);
-        while (low < high)
+        return (spans.StopPast(offset, forward: false), spans.StopPast(offset, forward: true)) switch
         {
-            var middle = low + ((high - low) / 2);
-            if (stops[middle] < offset) low = middle + 1;
-            else high = middle;
-        }
-
-        if (low == stops.Count) return stops[^1];
-        if (low == 0) return stops[0];
-
-        return offset - stops[low - 1] <= stops[low] - offset ? stops[low - 1] : stops[low];
+            ({ } before, { } after) => offset - before <= after - offset ? before : after,
+            ({ } before, null) => before,
+            (null, { } after) => after,
+            _ => 0,
+        };
     }
 
     /// <summary>
@@ -151,8 +144,8 @@ public sealed record Laid(LayoutTree Tree, double Width, double Height, IReadOnl
     /// </summary>
     public int OffsetAt(LayoutPoint point)
     {
-        if (point.X > Width) return Stops.Count > 0 ? Stops[^1] : 0;
-        if (point.X < 0) return Stops.Count > 0 ? Stops[0] : 0;
+        if (point.X > Width) return Tree.Spans.Last ?? 0;
+        if (point.X < 0) return Tree.Spans.First ?? 0;
 
         var hit = Root.PieceAt(point);
         if (!hit.Exists) return 0;
@@ -165,18 +158,15 @@ public sealed record Laid(LayoutTree Tree, double Width, double Height, IReadOnl
         return NearestStop(offset);
     }
 
-    /// <summary>Everywhere a caret may rest, in the order the right arrow visits them. A caret is an index into this.</summary>
+    /// <summary>
+    /// Everywhere a caret may rest, in the order the right arrow visits them — every place of the content put together, for what walks them all.
+    /// A caret is one of them, found and stepped by going down into only what stands where it is (<see cref="LayoutQuery.CaretPlaceAt"/>,
+    /// <see cref="LayoutQuery.CaretPlaceBeside"/>), which puts none of this together.
+    /// </summary>
     public IReadOnlyList<CaretPlace> Places => Tree.Places;
 
-    /// <summary>Which stop a press means — see <see cref="LayoutQuery.StopNear"/>. -1 for nowhere to stand.</summary>
-    public int StopNear(LayoutPoint point) => Root.StopNear(point);
-
-    /// <summary>One step along the places, or null at either end.</summary>
-    public int? Step(int at, bool forward)
-    {
-        var to = at + (forward ? 1 : -1);
-        return to >= 0 && to < Places.Count ? to : null;
-    }
+    /// <summary>Which place a press means — see <see cref="LayoutQuery.CaretPlaceNear"/>. Null for nowhere to stand.</summary>
+    public CaretPlace? CaretPlaceNear(LayoutPoint point) => Root.CaretPlaceNear(point);
 
     /// <summary>
     /// Whether this piece was shown rather than understood — inside a stretch the reader gave up on, so it stands for characters

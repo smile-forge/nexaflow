@@ -160,7 +160,7 @@ public class MarkdownOutlineTests
         for (var index = from; index < to; index++)
         {
             var end = start + units[index].Length;
-            var parts = tree.Children.Where(part => !part.IsDerived && part.Offset >= start && part.Offset < end).ToList();
+            var parts = Placed(tree).Where(placed => !placed.Part.IsDerived && placed.Start >= start && placed.Start < end).Select(placed => placed.Part).ToList();
 
             gathered.Add(OutlineUnit.Of(parts, units[index].Length, start));
             start = end;
@@ -187,9 +187,15 @@ public class MarkdownOutlineTests
             Assert.AreEqual(whole.Section(read[at].Unit, read[at].Entry), outline.Section(kept[at].Unit, kept[at].Entry),
                             $"entry {at} heads the same section, {when}");
 
-        foreach (var block in tree.Children.Where(part => !part.IsDerived && part.Role != Roles.Trivia))
-            CollectionAssert.AreEqual(whole.Holding(block.Offset!.Value).ToList(), outline.Holding(block.Offset!.Value).ToList(),
-                                      $"the block at {block.Offset} stands in the same sections, {when}");
+        foreach (var (block, start) in Placed(tree).Where(placed => !placed.Part.IsDerived && placed.Part.Role != Roles.Trivia))
+            CollectionAssert.AreEqual(whole.Holding(start).ToList(), outline.Holding(start).ToList(),
+                                      $"the block at {start} stands in the same sections, {when}");
+    }
+
+    /// <summary>Each of a document's own pieces, with where it stands in the document.</summary>
+    private static IEnumerable<(ContentNode Part, int Start)> Placed(ContentNode tree)
+    {
+        foreach (var (part, start, _) in tree.PartsPlaced(tree.Offset ?? 0, 0)) yield return (part, start);
     }
 
     private static IEnumerable<(int Unit, int Entry)> Entries(ContentOutline outline)

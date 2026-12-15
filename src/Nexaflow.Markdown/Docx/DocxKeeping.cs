@@ -24,6 +24,22 @@ internal static class DocxKeeping
         return made;
     }
 
+    /// <summary>
+    /// What <paramref name="stage"/> makes of <paramref name="part"/>, where it stands for <paramref name="was"/> changed only as <paramref name="within"/>
+    /// says: followed by <paramref name="follow"/> from what it made of <paramref name="was"/> with the same <paramref name="basis"/> — handed that — and
+    /// kept; or null where it cannot be followed, since made whole it could come out changed beyond what the change says. A part the change did not reach
+    /// within — moved along, or made again — is made as <see cref="Part"/> makes it.
+    /// </summary>
+    public static ContentNode? Followed(StageMemory? memory, Type stage, ContentNode part, ContentNode? was, IReadOnlyList<ChildChange>? within, object? basis,
+                                        Func<ContentNode, ContentNode?> follow, Func<ContentNode> make, Func<bool>? keeps = null)
+    {
+        if (within is null || was is null) return Part(memory, stage, part, basis, make, keeps);
+        if (Recalled(memory, stage, was, basis) is not { } before || follow(before) is not { } followed) return null;
+
+        Keep(memory, stage, part, basis, followed);
+        return followed;
+    }
+
     /// <summary>What <paramref name="stage"/> made of <paramref name="piece"/> with <paramref name="basis"/> as it is now, or null.</summary>
     public static ContentNode? Recalled(StageMemory? memory, Type stage, ContentNode piece, object? basis) =>
         memory?.Recalled<PartAs>(stage, piece) is { } kept && Equals(kept.Basis, basis) ? kept.Made : null;

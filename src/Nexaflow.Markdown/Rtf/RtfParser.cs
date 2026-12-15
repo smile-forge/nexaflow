@@ -1,4 +1,6 @@
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Markdown.Rtf;
@@ -23,14 +25,15 @@ namespace Nexaflow.Markdown.Rtf;
 /// past, and a group left open at the end is closed there.
 /// </para>
 /// </summary>
-public static class RtfParser
+public sealed class RtfParser : SourceParser
 {
     /// <summary>The word naming what a document is written in — what its root says it is (<see cref="BlockNode"/>).</summary>
     public const string Language = "rtf";
 
     /// <summary>
     /// A parse for one document, which hands back what it read last time while the document is the same — so laying it out
-    /// again, as a page does whenever its room changes, reads none of it again and keeps every picture it already decoded.
+    /// again, as a page does whenever its room changes, reads none of it again and keeps every picture it already decoded — and,
+    /// once it has changed, reads again only from the nearest block before the change, saying which blocks it read again.
     /// </summary>
     public static Func<string, ContentParse> Parsing()
     {
@@ -39,11 +42,20 @@ public static class RtfParser
 
         return source =>
         {
-            if (read is not null && string.Equals(source, last, StringComparison.Ordinal)) return read;
+            if (read is not null && last is not null)
+            {
+                if (string.Equals(source, last, StringComparison.Ordinal)) return read with { Change = new SyntaxChange(read.Tree, []) };
+
+                var written = ContentStretch.Written(last, source);
+                last = source;
+
+                return read = RtfReading.Again(source, null, read.Tree, written, int.MaxValue, ends: true)
+                              ?? new RtfReading(source, keeping: true).Read();
+            }
 
             last = source;
 
-            return read = ContentParse.Of(Parse(source));
+            return read = new RtfReading(source, keeping: true).Read();
         };
     }
 
@@ -53,10 +65,14 @@ public static class RtfParser
     /// <summary>
     /// A parse for one large document read a stretch at a time (<see cref="ContentStretch"/>): each stretch read on from where the
     /// one before it stopped, in what that one stopped in, and stopped at the end of the first paragraph past its length that
-    /// leaves nothing open but the groups round the text — so the stretches together read exactly as the whole document does.
+    /// leaves nothing open but the groups round the text — so the stretches together read exactly as the whole document does. A
+    /// stretch read again after a change is read again only from the nearest block before the change (<see cref="ContentStretch.ReadBefore"/>).
     /// </summary>
     public static Func<ContentStretch, ContentParse> Windowed() =>
-        stretch => new RtfReading(stretch.Window, 0, stretch.Resume as RtfResume).Read(stretch.SoftMaxLength, stretch.Ends);
+        stretch => stretch.ReadBefore is { } before && stretch.WrittenSince is { } written
+                   && RtfReading.Again(stretch.Window, stretch.Resume as RtfResume, before, written, stretch.SoftMaxLength, stretch.Ends) is { } again
+            ? again
+            : new RtfReading(stretch.Window, 0, stretch.Resume as RtfResume, keeping: true).Read(stretch.SoftMaxLength, stretch.Ends);
 
     /// <summary>
     /// The words of an RTF document as plain text — what a reader of it reads, for whatever wants its words without drawing
@@ -119,6 +135,40 @@ public static class RtfParser
 
             foreach (var child in piece.Children) Words(child, text);
         }
+    }
+
+    /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
+    public RtfParser(ContentDocument source, SourceReading reading) : base(source, reading)
+    {
+    }
+
+    /// <inheritdoc/>
+    protected override ContentChange? AsSpelled(ContentChange change) => RtfSpelling.Spell(change);
+
+    /// <summary>
+    /// The source read whole, as one unit: read again, after a change, from the nearest block before where it was written
+    /// (<see cref="ContentStretch.ReadBefore"/>, <see cref="ContentStretch.WrittenSince"/>), and read from nothing the first time.
+    /// </summary>
+    protected override Func<ContentStretch, ContentParse> WholeParse() =>
+        static stretch => stretch.ReadBefore is { } before && stretch.WrittenSince is { } written
+                          && RtfReading.Again(stretch.Window, null, before, written, int.MaxValue, ends: true) is { } again
+            ? again
+            : new RtfReading(stretch.Window, keeping: true).Read();
+
+    /// <summary>What the document is counted as for a footer — the words and paragraphs it draws — kept for the version counted.</summary>
+    private (long Version, SourceStats Stats)? _counted;
+
+    /// <summary>
+    /// The words and paragraphs the document draws: read from its drawn text once asked, and kept until it changes — so a footer asking once a run
+    /// of changes has settled pays for one reading, not one a key.
+    /// </summary>
+    public override SourceStats Stats(int caret)
+    {
+        if (_counted is { } counted && counted.Version == this.Source.Version) return counted.Stats;
+
+        var stats = WordsAndLines.OfDrawn(Text(this.Source.ToString()));
+        _counted = (this.Source.Version, stats);
+        return stats;
     }
 }
 
