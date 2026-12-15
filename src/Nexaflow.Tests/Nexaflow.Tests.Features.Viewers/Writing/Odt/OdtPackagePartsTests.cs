@@ -7,6 +7,8 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Odt;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.IO.Documents.Writing;
 
 namespace Nexaflow.Tests.Features.Writing.Odt;
 
@@ -66,7 +68,7 @@ public class OdtPackagePartsTests
         Assert.AreEqual(OdtTexts.Styles, parts.Styles);
         Assert.AreEqual(OdtTexts.Content, parts.Content);
         Assert.AreEqual(Settings, parts.Settings);
-        Assert.IsTrue(OdtWritingFormat.Opens(text));
+        Assert.IsTrue(OdtWritingFormat.Opens(ContentDocument.Of(text)));
     }
 
     [TestMethod]
@@ -84,12 +86,41 @@ public class OdtPackagePartsTests
         await File.WriteAllBytesAsync(package, Package());
         var unpacked = Path.Combine(_folder, "unpacked");
 
-        var text = await OdtPackage.UnpackAsync(VirtualFileSystem.Instance, package, unpacked);
-        await OdtPackage.PackAsync(VirtualFileSystem.Instance, text.Replace(">false<", ">true<", StringComparison.Ordinal), unpacked, package);
+        var opened = await OdtPackage.UnpackAsync(VirtualFileSystem.Instance, package, unpacked);
+        var edited = ContentDocument.Of(opened.Document.ToString().Replace(">false<", ">true<", StringComparison.Ordinal));
+        await OdtPackage.PackAsync(VirtualFileSystem.Instance, edited, opened.Parts, opened.Folder, package);
 
         using var zip = ZipFile.OpenRead(package);
         using var reader = new StreamReader(zip.GetEntry(OdtPackage.Settings)!.Open(), Encoding.UTF8);
         StringAssert.Contains(await reader.ReadToEndAsync(), ">true</config:config-item>");
+    }
+
+    [TestMethod]
+    public async Task SavedAsOpened_EveryEntryIsTheBytesItWas_WhatThePackageIsFirstAndStored()
+    {
+        var package = Path.Combine(_folder, "report.odt");
+        await File.WriteAllBytesAsync(package, Package());
+
+        var opened = await OdtPackage.UnpackAsync(VirtualFileSystem.Instance, package, Path.Combine(_folder, "draft"));
+        Assert.AreEqual(package, opened.Folder, "what the document names is read from inside the package");
+
+        var saved = Path.Combine(_folder, "saved.odt");
+        await OdtPackage.PackAsync(VirtualFileSystem.Instance, opened.Document, opened.Parts, opened.Folder, saved);
+
+        using var was = ZipFile.OpenRead(package);
+        using var now = ZipFile.OpenRead(saved);
+        Assert.AreEqual(OdtPackage.MimeType, now.Entries[0].FullName, "what the package is, first");
+        Assert.AreEqual(now.Entries[0].Length, now.Entries[0].CompressedLength, "and stored");
+
+        foreach (var entry in was.Entries)
+        {
+            using var before = new MemoryStream();
+            using var after = new MemoryStream();
+            using (var read = entry.Open()) read.CopyTo(before);
+            using (var read = now.GetEntry(entry.FullName)!.Open()) read.CopyTo(after);
+
+            CollectionAssert.AreEqual(before.ToArray(), after.ToArray(), $"{entry.FullName} is the bytes it was");
+        }
     }
 
     [TestMethod]

@@ -2,11 +2,15 @@ using System.IO;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
 using Nexaflow.IO.Documents.Writing;
+using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Packaging;
 
 namespace Nexaflow.Features.Writing.Markdown;
 
-/// <summary>A Markdown Package (*.mdz) as the Writing page works on one: unpacked into a folder of its own while open, packed again on each save.</summary>
+/// <summary>
+/// A Markdown Package (*.mdz) as the Writing page works on one: unpacked into a folder of its own while open — where what the document
+/// names is read and written beside it — and packed again from that folder on each save.
+/// </summary>
 internal sealed class MarkdownWritingPackage : IWritingPackage
 {
     public static MarkdownWritingPackage Instance { get; } = new();
@@ -15,11 +19,12 @@ internal sealed class MarkdownWritingPackage : IWritingPackage
 
     public bool Names(string path) => MarkdownPackage.Names(path);
 
-    public Task<string> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct) =>
-        MarkdownPackage.UnpackAsync(vfs, package, folder, ct);
+    public async Task<WritingUnpacked> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct) =>
+        new(ContentDocument.Of(await MarkdownPackage.UnpackAsync(vfs, package, folder, ct)), folder, []);
 
-    public Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, string text, string folder, string package, CancellationToken ct) =>
-        MarkdownPackage.PackAsync(vfs, text, folder, package, ct);
+    public Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, ContentDocument document, IReadOnlyList<PackageTextPart> read, string folder,
+                                                 string package, CancellationToken ct) =>
+        MarkdownPackage.PackAsync(vfs, document.ToString(), folder, package, ct);
 }
 
 /// <summary>

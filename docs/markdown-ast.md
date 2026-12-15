@@ -1250,7 +1250,8 @@ how many, where each is written, how large each is shown, what each is drawn fro
 ### OpenDocument text
 
 **An OpenDocument is read as the XML it is written as**: a package's styles part, its content part, then its settings part, as
-the Writing page hands it over (`OdtPackage`, which parts them again to save), or a flat document whole. The settings come last so
+the Writing page hands it over — each read where it stands inside the package, as a Word document's parts are (`OdtPackage`,
+which parts them again to save, writing a part nobody changed as the bytes it was read from) — or a flat document whole. The settings come last so
 the parts written in stand where they did, and say how the document is shown (`OdtSettings`): whether its tracked changes are. `OdtParser` reads XML and nothing else — every element, attribute,
 run of text, reference, comment and instruction a piece standing where it was read from, the character a reference spells hung
 beneath it — and reads the whole document as one unit. A document's parts, each part's sections and its text's blocks are origins saying no
@@ -1364,9 +1365,13 @@ writes again; a note, a frame or a shape — they are written beside it, and fur
 ### Word documents (DOCX)
 
 **A Word document is held as text too: its package's parts, each behind a line naming it.** `DocxPackage` (IO.Documents)
-unpacks the file into a folder of its own and writes its text parts out as the `docx` language reads them, each behind a
-`<?docx-part ?>` line saying which part it is and how its bytes were written (`DocxPackageText`); a picture stays in the
-folder, found by its name (`IContentPictures`), and saving packs the folder again with the parts as the text now says them.
+reads the file's text parts as the `docx` language reads them, each behind a `<?docx-part ?>` line saying which part it is and
+how its bytes were written (`DocxPackageText`). Nothing of the package is laid out anywhere: a package is a folder to the file
+system, so each part is read where it stands (`PackageTextPart`) — copied out to this disk on its own the first time it is
+reached, and read from there a block at a time as something reaches it (`ContentFile`), so a long document costs what is read
+of it — and a picture is found by its name inside the package (`IContentPictures`). Saving writes the package whole through
+the file system, a stretch at a time: each part as the text now says it, a part nobody changed as the bytes it was read from —
+which costs next to nothing to tell, since it still shares every leaf it was read into — and every other entry as it was.
 `DocxParser` reads the text into a copying tree of elements, so the WordprocessingML is the document and every edit is a
 change to it — what is typed is written into a run's `w:t`, spelled as Word spells it, and nothing nobody typed is touched.
 

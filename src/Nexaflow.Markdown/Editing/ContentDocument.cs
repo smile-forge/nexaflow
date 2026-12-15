@@ -179,7 +179,7 @@ public sealed class ContentDocument : IEquatable<ContentDocument>, IContentChara
     /// <paramref name="parts"/>, one after another, as one version made from no other — the leaves of each held as they are, so joining stretches
     /// over a file reads none of them.
     /// </summary>
-    internal static ContentDocument Joined(IReadOnlyList<ContentDocument> parts)
+    public static ContentDocument Joined(IReadOnlyList<ContentDocument> parts)
     {
         if (parts.Count == 1) return parts[0];
 

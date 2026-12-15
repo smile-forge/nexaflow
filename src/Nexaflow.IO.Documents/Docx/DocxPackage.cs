@@ -10,17 +10,18 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
+using Nexaflow.IO.Documents.Writing;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.IO.Documents.Docx;
 
 /// <summary>
 /// A Word document (<c>.docx</c>) as the text the <c>docx</c> language reads (<see cref="DocxParser"/>), and back: every part of the package
-/// written in XML held in the text, each behind the line naming it, and every other part — a picture, an embedded workbook, a font — laid
-/// out in a folder of its own, where the document finds it by its name. The text is the only truth for what it holds, and the folder for
-/// what it holds: packing writes each from where it is.
+/// written in XML held in the text, each behind the line naming it. A package is a folder to the file system, so nothing of it is laid out
+/// anywhere: each part is read where it stands, a block at a time as it is reached (<see cref="PackageTextPart"/>), and every other part — a
+/// picture, an embedded workbook, a font — is read from inside the package by its name when the document asks for it.
 /// <para>
-/// A package is a zip to the file system, so it is reached the way any archive is — in a folder, in a zip, on a location — and read and
-/// written back through it.
+/// A package is reached the way any archive is — in a folder, in a zip, on a location — and written back through it, whole.
 /// </para>
 /// </summary>
 public static class DocxPackage
@@ -37,68 +38,49 @@ public static class DocxPackage
     public static bool Names(string path) => Extensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Lays the package at <paramref name="package"/> — wherever <paramref name="vfs"/> reaches it — out in <paramref name="folder"/>, every
-    /// part not written in XML at its name under it, and gives the text of every part that is. An entry that would land outside the folder is
-    /// not written.
+    /// Reads the package at <paramref name="package"/> — wherever <paramref name="vfs"/> reaches it — as the text of every part written in
+    /// XML, each behind the line naming it, read where it stands; the files it names are read from inside it. <paramref name="folder"/> is a
+    /// folder of the reader's own, where a package nothing on this disk holds is copied to be read.
     /// </summary>
     /// <exception cref="InvalidDataException">It is no package: it says nothing of what its parts are.</exception>
-    public static async Task<string> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct = default)
+    public static async Task<WritingUnpacked> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct = default)
     {
-        var root = Path.GetFullPath(folder);
-        await vfs.CreateDirectoryAsync(root, ct);
+        var source = await PackageTextPart.WhereReadAsync(vfs, package, folder, ct);
 
-        var entries = new List<(string Name, byte[] Bytes)>();
+        var entries = new List<(string Name, string Path)>();
         try
         {
-            using var zip = new ZipArchive(new MemoryStream(await vfs.ReadAllBytesAsync(package, ct), writable: false), ZipArchiveMode.Read);
-            foreach (var entry in zip.Entries)
-            {
-                if (entry.FullName.EndsWith('/')) continue;
-
-                await using var read = entry.Open();
-                using var whole = new MemoryStream();
-                await read.CopyToAsync(whole, ct);
-                entries.Add(("/" + entry.FullName.Replace('\\', '/').TrimStart('/'), whole.ToArray()));
-            }
+            await GatherAsync(vfs, source, string.Empty, entries, ct);
         }
-        catch (InvalidDataException error)
+        catch (Exception error) when (error is InvalidDataException or IOException or NotSupportedException)
         {
             throw new InvalidDataException($"{Path.GetFileName(package)} is not a Word document: {error.Message}", error);
         }
 
-        var types = entries.FirstOrDefault(entry => string.Equals(entry.Name, ContentTypes, StringComparison.OrdinalIgnoreCase));
-        if (types.Bytes is null) throw new InvalidDataException($"{Path.GetFileName(package)} is not a Word document: it says nothing of what its parts are.");
+        var typesName = entries.Select(entry => entry.Name).FirstOrDefault(name => string.Equals(name, ContentTypes, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException($"{Path.GetFileName(package)} is not a Word document: it says nothing of what its parts are.");
 
-        var kinds = DocxContentTypes.Read(Decoded(types.Bytes, out _));
+        var types = await PackageTextPart.ReadAsync(vfs, source, typesName, ct);
+        var kinds = DocxContentTypes.Read(types.Read.ToString());
 
-        var parts = new List<(string Name, string Text, DocxPartBytes Bytes)>();
-        foreach (var (name, bytes) in entries)
+        var parts = new List<PackageTextPart>();
+        foreach (var name in entries.Select(entry => entry.Name).Where(kinds.IsXml).OrderBy(name => Rank(name, kinds)).ThenBy(name => name, StringComparer.Ordinal))
         {
-            if (kinds.IsXml(name))
-            {
-                var text = Decoded(bytes, out var written);
-                if (text.Contains("\n" + DocxPackageText.Opening, StringComparison.Ordinal))
-                    throw new InvalidDataException($"The part {name} holds the line a Word document's parts are named by, and cannot be held as text.");
+            var part = ReferenceEquals(name, typesName) ? types : await PackageTextPart.ReadAsync(vfs, source, name, ct);
+            if (part.Read.IndexOf("\n" + DocxPackageText.Opening) >= 0)
+                throw new InvalidDataException($"The part {name} holds the line a Word document's parts are named by, and cannot be held as text.");
 
-                parts.Add((name, text, written));
-                continue;
-            }
-
-            var target = Path.GetFullPath(Path.Combine(root, name.TrimStart('/')));
-            if (!target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-
-            await vfs.CreateDirectoryAsync(Path.GetDirectoryName(target)!, ct);
-            await vfs.WriteAllBytesAsync(target, bytes, ct);
+            parts.Add(part);
         }
 
-        var held = new StringBuilder();
-        foreach (var (name, text, written) in parts.OrderBy(part => Rank(part.Name, kinds)).ThenBy(part => part.Name, StringComparer.Ordinal))
+        var pieces = new List<ContentDocument>(parts.Count * 2);
+        foreach (var part in parts)
         {
-            held.Append(DocxPackageText.Header(name, written, first: held.Length == 0));
-            held.Append(text);
+            pieces.Add(ContentDocument.Of(DocxPackageText.Header(part.Name, BytesOf(part), first: pieces.Count == 0)));
+            pieces.Add(part.Read);
         }
 
-        return held.ToString();
+        return new WritingUnpacked(ContentDocument.Joined(pieces), source, parts);
     }
 
     /// <summary>Every file under <paramref name="from"/>, by its name in the package — <c>/word/document.xml</c> — and where it is.</summary>
@@ -137,109 +119,101 @@ public static class DocxPackage
         return 6;
     }
 
-    /// <summary>The characters <paramref name="bytes"/> say, in the encoding their mark or their declaration names, and how they were written.</summary>
-    private static string Decoded(byte[] bytes, out DocxPartBytes written)
-    {
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-        {
-            written = DocxPartBytes.Mark;
-            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        }
-
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-        {
-            written = DocxPartBytes.Utf16 | DocxPartBytes.Mark;
-            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-        }
-
-        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-        {
-            written = DocxPartBytes.Utf16 | DocxPartBytes.BigEndian | DocxPartBytes.Mark;
-            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-        }
-
-        if (bytes.Length >= 2 && bytes[0] == '<' && bytes[1] == 0)
-        {
-            written = DocxPartBytes.Utf16;
-            return Encoding.Unicode.GetString(bytes);
-        }
-
-        if (bytes.Length >= 2 && bytes[0] == 0 && bytes[1] == '<')
-        {
-            written = DocxPartBytes.Utf16 | DocxPartBytes.BigEndian;
-            return Encoding.BigEndianUnicode.GetString(bytes);
-        }
-
-        written = DocxPartBytes.Utf8;
-        return Encoding.UTF8.GetString(bytes);
-    }
-
-    /// <summary><paramref name="text"/> as the bytes <paramref name="written"/> says the part was written in.</summary>
-    private static byte[] Encoded(string text, DocxPartBytes written)
-    {
-        Encoding encoding = written.HasFlag(DocxPartBytes.Utf16)
-            ? new UnicodeEncoding(bigEndian: written.HasFlag(DocxPartBytes.BigEndian), byteOrderMark: false)
-            : new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-
-        var body = encoding.GetBytes(text);
-        if (!written.HasFlag(DocxPartBytes.Mark)) return body;
-
-        byte[] mark = written.HasFlag(DocxPartBytes.Utf16)
-            ? written.HasFlag(DocxPartBytes.BigEndian) ? [0xFE, 0xFF] : [0xFF, 0xFE]
-            : [0xEF, 0xBB, 0xBF];
-
-        return [.. mark, .. body];
-    }
+    /// <summary>How the line naming <paramref name="part"/> says its bytes are written: as they were read.</summary>
+    private static DocxPartBytes BytesOf(PackageTextPart part) =>
+        (part.Marked ? DocxPartBytes.Mark : DocxPartBytes.Utf8)
+        | (part.Utf16Written ? DocxPartBytes.Utf16 : DocxPartBytes.Utf8)
+        | (part.BigEndian ? DocxPartBytes.BigEndian : DocxPartBytes.Utf8);
 
     /// <summary>
-    /// Writes <paramref name="text"/> — the parts of a document written in XML — and every file under <paramref name="folder"/> as the
-    /// package <paramref name="package"/>, put in place whole, so a save that fails leaves it as it was. Both ends go through
-    /// <paramref name="vfs"/>; the package is built in memory first. Nothing a document held as text names is ever missing.
+    /// Writes <paramref name="document"/> — the parts of a Word document written in XML, each behind the line naming it, read as
+    /// <paramref name="read"/> — and every other file under <paramref name="folder"/> as the package <paramref name="package"/>, put in place
+    /// whole, so a save that fails leaves it as it was. A part nothing changed is written as the bytes it was read from; a file the folder holds
+    /// that is a part the text held when read — the package it was read from, say — is the text's to write, or to leave out. Both ends go
+    /// through <paramref name="vfs"/>, a stretch at a time.
     /// </summary>
     /// <exception cref="NotSupportedException">Where the package is cannot be written — inside a disc image.</exception>
-    public static async Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, string text, string folder, string package, CancellationToken ct = default)
+    public static async Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, ContentDocument document, IReadOnlyList<PackageTextPart> read, string folder,
+                                                              string package, CancellationToken ct = default)
     {
-        var parts = Parts(text);
+        var parts = Parted(document);
+        var asRead = new Dictionary<string, PackageTextPart>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in read) asRead.TryAdd(part.Name, part);
 
         var files = new List<(string Name, string Path)>();
         if (await vfs.ExistsAsync(folder, ct)) await GatherAsync(vfs, folder, string.Empty, files, ct);
 
-        var entries = new List<(string Name, byte[] Bytes)>(parts.Count + files.Count);
-        var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using var write = await vfs.BeginWriteAsync(package, WriteMode.Replace, ct: ct);
+        using (var zip = new ZipArchive(write.Content, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var written = new HashSet<string>(asRead.Keys, StringComparer.OrdinalIgnoreCase);
+            var held = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (name, content, bytes) in parts)
-            if (written.Add(name)) entries.Add((name.TrimStart('/'), Encoded(content, bytes)));
-
-        foreach (var (name, path) in files.OrderBy(file => file.Name, StringComparer.Ordinal))
-            if (written.Add(name)) entries.Add((name.TrimStart('/'), await vfs.ReadAllBytesAsync(path, ct)));
-
-        using var packed = new MemoryStream();
-        using (var zip = new ZipArchive(packed, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var (name, bytes) in entries)
+            foreach (var (name, start, end, bytes) in parts)
             {
-                await using var write = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
-                await write.WriteAsync(bytes, ct);
+                if (!held.Add(name)) continue;
+
+                written.Add(name);
+                var now = document.Stretch(start, end - start);
+                var wasRead = asRead.TryGetValue(name, out var part) && BytesOf(part) == bytes ? part : null;
+
+                await using var entry = zip.CreateEntry(name.TrimStart('/'), CompressionLevel.Optimal).Open();
+                await Task.Run(() =>
+                {
+                    if (wasRead is not null) wasRead.WriteTo(entry, now, ct);
+                    else PackageTextPart.Written(entry, now, PackageTextPart.EncodingOf(bytes.HasFlag(DocxPartBytes.Utf16), bytes.HasFlag(DocxPartBytes.BigEndian)),
+                                                 bytes.HasFlag(DocxPartBytes.Mark), ct);
+                }, ct);
             }
 
-        await vfs.ReplaceAsync(package, packed.ToArray(), ct);
+            foreach (var (name, path) in files.OrderBy(file => file.Name, StringComparer.Ordinal))
+            {
+                if (!written.Add(name)) continue;
+
+                await using var entry = zip.CreateEntry(name.TrimStart('/'), CompressionLevel.Optimal).Open();
+                await using var from = await vfs.OpenReadAsync(path, ReadIntent.Sequential, ct);
+                await from.CopyToAsync(entry, ct);
+            }
+        }
+
+        await write.CommitAsync(CancellationToken.None);
         return [];
     }
 
     /// <summary>The parts <paramref name="text"/> holds, in the order it holds them: each by its name, as its characters, and how its bytes are written.</summary>
     public static IReadOnlyList<(string Name, string Content, DocxPartBytes Bytes)> Parts(string text)
     {
-        var parts = new List<(string, string, DocxPartBytes)>();
-        foreach (var part in DocxParser.Parse(text).Children)
+        var document = ContentDocument.Of(text);
+
+        return [.. Parted(document).Select(part => (part.Name, text[part.Start..part.End], part.Bytes))];
+    }
+
+    /// <summary>
+    /// The parts <paramref name="document"/> holds, in the order it holds them: each by its name, where its characters start and end, and how
+    /// its bytes are written — found by the line naming each, which opens the text and every line after a part.
+    /// </summary>
+    private static List<(string Name, int Start, int End, DocxPartBytes Bytes)> Parted(ContentDocument document)
+    {
+        const string Opening = DocxPackageText.Opening;
+        var parts = new List<(string, int, int, DocxPartBytes)>();
+        var line = document.Length >= Opening.Length && document.Slice(0, Opening.Length) == Opening ? 0 : document.IndexOf("\n" + Opening) is >= 0 and var first ? first + 1 : -1;
+
+        while (line >= 0)
         {
-            if (part.Kind != DocxKinds.Part || part.Children.Count == 0) continue;
+            var close = document.IndexOf(DocxPackageText.Closing, line + Opening.Length);
+            if (close < 0) break;
 
-            var header = part.Children[0];
-            if (header.Part(Roles.Name) is not { Kind: DocxKinds.PartName } name) continue;
+            var said = document.Slice(line + Opening.Length, close - line - Opening.Length).Trim();
+            var space = said.IndexOf(' ');
+            var (name, flags) = space < 0 ? (said, (string?)null) : (said[..space], said[(space + 1)..]);
 
-            var content = new StringBuilder();
-            for (var at = 1; at < part.Children.Count; at++) content.Append(part.Children[at].Print());
+            var start = close + DocxPackageText.Closing.Length;
+            if (start < document.Length && document[start] == '\n') start++;
 
-            parts.Add((name.Text, content.ToString(), DocxPackageText.BytesOf(header.Part(Roles.Trivia) is { Kind: DocxKinds.PartFlags } flags ? flags.Text : null)));
+            var next = document.IndexOf("\n" + Opening, start);
+            parts.Add((name, start, next < 0 ? document.Length : next, DocxPackageText.BytesOf(flags)));
+
+            line = next < 0 ? -1 : next + 1;
         }
 
         return parts;

@@ -76,8 +76,8 @@ public partial class MarkdownLayoutBench
     {
         var unpacked = TestTemp.CreateSubdirectory("nexaflow-docx-bench-").FullName;
 
-        // Unpacked off the window's thread, as the page does, so its file reading never waits on the thread it would post back to.
-        var text = Task.Run(() => DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked)).GetAwaiter().GetResult();
+        // Read off the window's thread, as the page does, so its file reading never waits on the thread it would post back to.
+        var document = Task.Run(() => DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked)).GetAwaiter().GetResult().Document;
 
         var surface = new NexaTextSurface
         {
@@ -101,9 +101,10 @@ public partial class MarkdownLayoutBench
             Settle();
 
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            surface.Document.Load(text);
+            surface.Document.Load(document);
             Settle();
             var opened = clock.Elapsed;
+            var text = document.ToString();
             object readAll = PageSettled(surface) is { } grew ? Round((opened + grew).TotalMilliseconds) : $"still growing after {ReadBudget.TotalMinutes:0} min";
             Settle();
 

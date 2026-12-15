@@ -45,16 +45,17 @@ public class DocxPageFigures
             var unpacked = TestTemp.CreateSubdirectory("docx-figures-").FullName;
             try
             {
-                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+                var opened = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+                var text = opened.Document.ToString();
 
                 UiThread.Run(() =>
                 {
-                    // The pictures it names are read from where it was unpacked, as a Writing page reads them.
+                    // The pictures it names are read from inside the package, as a Writing page reads them.
                     // What the process holds before the document is read, so what reading, laying and typing in it holds is what it adds.
                     var floor = GC.GetTotalMemory(forceFullCollection: true);
                     var floorPrivate = Process.GetCurrentProcess().PrivateMemorySize64;
 
-                    var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, unpacked));
+                    var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, opened.Folder));
                     var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(Pictures: pictures));
                     var watch = Stopwatch.StartNew();
                     var state = WrittenState.AtEnd(text);
@@ -123,7 +124,7 @@ public class DocxPageFigures
             var unpacked = TestTemp.CreateSubdirectory("docx-figures-").FullName;
             try
             {
-                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult().Document.ToString();
 
                 UiThread.Run(() =>
                 {

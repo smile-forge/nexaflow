@@ -33,7 +33,7 @@ public class DocxKeptLayingCorpusTests
             var unpacked = TestTemp.CreateSubdirectory("docx-typed-").FullName;
             try
             {
-                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult();
+                var text = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, path, unpacked).GetAwaiter().GetResult().Document.ToString();
                 UiThread.Run(() => Typed(Path.GetFileNameWithoutExtension(path), text));
             }
             finally

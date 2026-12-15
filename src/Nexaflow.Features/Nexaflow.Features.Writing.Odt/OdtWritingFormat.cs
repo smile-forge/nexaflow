@@ -80,17 +80,21 @@ public sealed class OdtWritingFormat : IWritingFormat
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
 
     /// <summary>A file that is no OpenDocument is not drawn as one: its text would be drawn as a document's.</summary>
-    public string? ReasonNotOpened(string text) => Opens(text) ? null : Str.Get("Odt.Error.NotOdt");
+    public string? ReasonNotOpened(ContentDocument source) => Opens(source) ? null : Str.Get("Odt.Error.NotOdt");
 
     /// <summary>
     /// Whether <paramref name="source"/> is an OpenDocument: whether its content part — what follows the styles part, or all of a flat document —
     /// binds OpenDocument's office namespace, as every part does.
     /// </summary>
-    internal static bool Opens(string source) =>
-        OdtPackage.Parts(source).Content.Contains("urn:oasis:names:tc:opendocument:xmlns:office:1.0", StringComparison.Ordinal);
+    internal static bool Opens(ContentDocument source)
+    {
+        var (start, end) = OdtPackage.ContentOf(source);
+
+        return source.IndexOf("urn:oasis:names:tc:opendocument:xmlns:office:1.0", start, end) >= 0;
+    }
 }
 
-/// <summary>An OpenDocument package, unpacked to be worked on and packed again (<see cref="OdtPackage"/>).</summary>
+/// <summary>An OpenDocument package, its parts read where they stand while open and written whole on each save (<see cref="OdtPackage"/>).</summary>
 internal sealed class OdtWritingPackage : IWritingPackage
 {
     public static OdtWritingPackage Instance { get; } = new();
@@ -99,9 +103,10 @@ internal sealed class OdtWritingPackage : IWritingPackage
 
     public bool Names(string path) => OdtPackage.Names(path);
 
-    public Task<string> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct) =>
+    public Task<WritingUnpacked> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct) =>
         OdtPackage.UnpackAsync(vfs, package, folder, ct);
 
-    public Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, string text, string folder, string package, CancellationToken ct) =>
-        OdtPackage.PackAsync(vfs, text, folder, package, ct);
+    public Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, ContentDocument document, IReadOnlyList<PackageTextPart> read, string folder,
+                                                 string package, CancellationToken ct) =>
+        OdtPackage.PackAsync(vfs, document, read, folder, package, ct);
 }

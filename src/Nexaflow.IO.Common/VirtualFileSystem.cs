@@ -68,6 +68,32 @@ public sealed partial class VirtualFileSystem : IVirtualFileSystem
         return null;
     }
 
+    // The handlers not registered yet: brought in once, the first time a path must be read as an archive and none is registered for it.
+    private System.Lazy<bool>? _handlersBroughtIn;
+
+    /// <summary>
+    /// Where the archive handlers and codecs not registered yet come from — the session's feature catalogue, whose features register theirs
+    /// as they are taken in. Run once, the first time a path has to be read as an archive and no handler is registered for it: a package
+    /// opened before the features holding the handlers have been taken in reads as a folder all the same. Asking alone — whether a name is
+    /// an archive, whether one can be made — never runs it, so listing a folder takes nothing in.
+    /// </summary>
+    public void HandlersFrom(System.Action bringIn) =>
+        Volatile.Write(ref _handlersBroughtIn, new System.Lazy<bool>(() => { bringIn(); return true; }, LazyThreadSafetyMode.ExecutionAndPublication));
+
+    /// <summary>Brings in the handlers not registered yet, the first time it is asked, waiting for it where another thread is; false when nothing can bring any in.</summary>
+    private bool BringHandlersIn()
+    {
+        if (Volatile.Read(ref _handlersBroughtIn) is not { } bring) return false;
+        _ = bring.Value;
+        return true;
+    }
+
+    /// <summary>The handler a path that has to be read as an archive is read by: one registered, or one brought in for it.</summary>
+    private IArchiveHandler? HandlerNeeded(string fileName) => HandlerFor(fileName) ?? (BringHandlersIn() ? HandlerFor(fileName) : null);
+
+    /// <summary>Whether the real file <paramref name="real"/>, which has to be read as an archive, is one — a handler brought in for it where none is registered.</summary>
+    private bool ContainerNeeded(string real) => IsContainer(real) || (File.Exists(real) && BringHandlersIn() && IsContainer(real));
+
     // ── Single-stream codec registry (gzip / brotli / zstd / lz4 / bzip2 …) ────
 
     private readonly List<IStreamCodec> _codecs = [];
@@ -280,7 +306,7 @@ public sealed partial class VirtualFileSystem : IVirtualFileSystem
     public ArchiveSummary? DescribeArchive(string containerPath)
     {
         containerPath = ToReal(containerPath);
-        if (!IsContainer(containerPath)) return null;
+        if (!ContainerNeeded(containerPath)) return null;
         var handler = HandlerFor(Path.GetFileName(containerPath))!;
         using var session = OpenSession(containerPath, Path.GetFileName(containerPath));
         return new ArchiveSummary(handler.Name, handler.Capabilities, session.Entries, session.Comment, session.IsEncrypted);
@@ -300,7 +326,7 @@ public sealed partial class VirtualFileSystem : IVirtualFileSystem
 
         var (realFile, remainder) = FindFirstRealFile(path);
         if (realFile is null || string.IsNullOrEmpty(remainder)) return (path, null);
-        if (HandlerFor(Path.GetFileName(realFile)) is null) return (path, null); // real file, but not an archive
+        if (HandlerNeeded(Path.GetFileName(realFile)) is null) return (path, null); // real file, but not an archive
         return (realFile, remainder);
     }
 
@@ -665,7 +691,7 @@ public sealed partial class VirtualFileSystem : IVirtualFileSystem
 
     private IArchiveSession OpenSession(string realContainer, string containerFileName)
     {
-        var handler = HandlerFor(containerFileName)
+        var handler = HandlerNeeded(containerFileName)
             ?? throw new System.NotSupportedException($"No archive handler for '{containerFileName}'.");
         var stream = new FileStream(realContainer, FileMode.Open, FileAccess.Read, FileShare.Read);
         return handler.Open(stream, containerFileName);
@@ -897,7 +923,7 @@ public sealed partial class VirtualFileSystem : IVirtualFileSystem
     {
         var real    = ToReal(archivePath);
         var name    = Path.GetFileName(real);
-        var handler = HandlerFor(name) ?? throw new System.NotSupportedException($"No archive handler for '{name}'.");
+        var handler = HandlerNeeded(name) ?? throw new System.NotSupportedException($"No archive handler for '{name}'.");
         if (!handler.CanWrite(name))
             throw new System.NotSupportedException($"{handler.Name} cannot create '{Path.GetExtension(name)}' archives.");
         return (real, handler, name);
@@ -986,6 +1012,7 @@ public sealed partial class VirtualFileSystem : IVirtualFileSystem
     {
         var name  = Path.GetFileName(targetPath);
         var lower = name.ToLowerInvariant();
+        if (CompressingCodecFor(lower) is null && HandlerFor(name) is null) BringHandlersIn();
         var codec = CompressingCodecFor(lower);
         bool isTar = lower.EndsWith(".tar", System.StringComparison.Ordinal);
 
@@ -1069,7 +1096,7 @@ public sealed partial class VirtualFileSystem : IVirtualFileSystem
     public void AddFiles(string containerPath, IReadOnlyList<(string SourcePath, string EntryName)> files)
     {
         containerPath = ToReal(containerPath);
-        if (!IsContainer(containerPath)) throw new System.NotSupportedException("Not a recognised archive.");
+        if (!ContainerNeeded(containerPath)) throw new System.NotSupportedException("Not a recognised archive.");
         var name = Path.GetFileName(containerPath);
         var handler = HandlerFor(name) ?? throw new System.NotSupportedException("No archive handler.");
         if (!handler.Capabilities.HasFlag(ArchiveCapabilities.Modify))

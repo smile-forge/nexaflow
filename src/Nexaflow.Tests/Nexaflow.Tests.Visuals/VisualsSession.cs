@@ -6,6 +6,8 @@ using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Nexaflow.Features.Compressed.Handlers;
+using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
@@ -30,6 +32,10 @@ public static class VisualsSession
     {
         Str.Source = new Table(EnglishStringTable.Load());
         Start();
+
+        // As the app's session does: the zip handler is brought in the first time a path has to be read as an archive — a Word package
+        // read where it stands — rather than registered before anything asks for it.
+        VirtualFileSystem.Instance.HandlersFrom(static () => VirtualFileSystem.Instance.RegisterHandler(new ZipArchiveHandler()));
     }
 
     private sealed class Table(IReadOnlyDictionary<string, string> strings) : ILocalizedStringSource

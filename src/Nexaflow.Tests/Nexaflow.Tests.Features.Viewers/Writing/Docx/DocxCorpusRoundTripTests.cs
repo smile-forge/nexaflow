@@ -14,6 +14,7 @@ using System.Xml;
 
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents.Docx;
+using Nexaflow.IO.Documents.Writing;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
@@ -165,11 +166,11 @@ public class DocxCorpusRoundTripTests
         var vfs = VirtualFileSystem.Instance;
 
         Dictionary<string, byte[]> original;
-        string text;
+        WritingUnpacked opened;
         try
         {
             original = Entries(File.ReadAllBytes(file));
-            text = DocxPackage.UnpackAsync(vfs, file, Path.Combine(scratch, "unchanged")).GetAwaiter().GetResult();
+            opened = DocxPackage.UnpackAsync(vfs, file, Path.Combine(scratch, "unchanged")).GetAwaiter().GetResult();
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
@@ -178,16 +179,16 @@ public class DocxCorpusRoundTripTests
             return trip;
         }
 
-        Unchanged(trip, text, original, scratch);
-        Edited(trip, file, text, original, scratch, saved);
+        Unchanged(trip, opened, original, scratch);
+        Edited(trip, opened, original, scratch, saved);
         return trip;
     }
 
     /// <summary>Saved as opened: every entry back, the parts the same text, everything else the same bytes.</summary>
-    private static void Unchanged(Trip trip, string text, Dictionary<string, byte[]> original, string scratch)
+    private static void Unchanged(Trip trip, WritingUnpacked opened, Dictionary<string, byte[]> original, string scratch)
     {
         var package = Path.Combine(scratch, "unchanged.docx");
-        if (Packed(trip, "unchanged", text, Path.Combine(scratch, "unchanged"), package, original) is not { } again) return;
+        if (Packed(trip, "unchanged", opened.Document, opened, package, original) is not { } again) return;
 
         Held(trip, "unchanged", original, again, written: new HashSet<string>());
     }
@@ -196,8 +197,9 @@ public class DocxCorpusRoundTripTests
     /// Saved after a run of a reader's edits: every entry back, each part nobody wrote in the same text and every other entry the same bytes; the
     /// parts written in reading as XML, naming only relationships there are, reading no worse than they did; and read back as the page held them.
     /// </summary>
-    private static void Edited(Trip trip, string file, string text, Dictionary<string, byte[]> original, string scratch, string saved)
+    private static void Edited(Trip trip, WritingUnpacked opened, Dictionary<string, byte[]> original, string scratch, string saved)
     {
+        var text = opened.Document.ToString();
         string edited;
         try
         {
@@ -215,19 +217,8 @@ public class DocxCorpusRoundTripTests
             return;
         }
 
-        var folder = Path.Combine(scratch, "edited");
-        try
-        {
-            DocxPackage.UnpackAsync(VirtualFileSystem.Instance, file, folder).GetAwaiter().GetResult();
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException)
-        {
-            trip.Lose("edited", $"not opened again: {ex.Message}");
-            return;
-        }
-
         var package = Path.Combine(saved, trip.Id + ".docx");
-        if (Packed(trip, "edited", edited, folder, package, original) is not { } again) return;
+        if (Packed(trip, "edited", ContentDocument.Of(edited), opened, package, original) is not { } again) return;
         trip.Saved = package;
 
         var before = DocxPackage.Parts(text).ToDictionary(static part => Entry(part.Name), static part => part.Content, StringComparer.Ordinal);
@@ -243,7 +234,7 @@ public class DocxCorpusRoundTripTests
         try
         {
             var back = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, package, Path.Combine(scratch, "back")).GetAwaiter().GetResult();
-            var read = DocxPackage.Parts(back).ToDictionary(static part => Entry(part.Name), static part => part.Content, StringComparer.Ordinal);
+            var read = DocxPackage.Parts(back.Document.ToString()).ToDictionary(static part => Entry(part.Name), static part => part.Content, StringComparer.Ordinal);
             foreach (var (name, content) in after)
                 if (!read.TryGetValue(name, out var said)) trip.Lose("edited", $"{name} not read back");
                 else if (said != content) trip.Lose("edited", $"{name} read back as other than the page held");
@@ -504,12 +495,16 @@ public class DocxCorpusRoundTripTests
 
     // ── What a save is held to ──────────────────────────────────────────────
 
-    /// <summary>The package <paramref name="text"/> packs into from <paramref name="folder"/>, read back — or null, the loss said, where it cannot be.</summary>
-    private static Dictionary<string, byte[]>? Packed(Trip trip, string name, string text, string folder, string package, Dictionary<string, byte[]> original)
+    /// <summary>
+    /// The package <paramref name="document"/> packs into — with the package <paramref name="opened"/> read, its parts and its files — read back, or
+    /// null, the loss said, where it cannot be.
+    /// </summary>
+    private static Dictionary<string, byte[]>? Packed(Trip trip, string name, ContentDocument document, WritingUnpacked opened, string package,
+                                                      Dictionary<string, byte[]> original)
     {
         try
         {
-            DocxPackage.PackAsync(VirtualFileSystem.Instance, text, folder, package).GetAwaiter().GetResult();
+            DocxPackage.PackAsync(VirtualFileSystem.Instance, document, opened.Parts, opened.Folder, package).GetAwaiter().GetResult();
             var again = Entries(File.ReadAllBytes(package));
 
             // Every part that is XML reads as XML — unless it did not as it was opened, which is the original's fault, not the save's.

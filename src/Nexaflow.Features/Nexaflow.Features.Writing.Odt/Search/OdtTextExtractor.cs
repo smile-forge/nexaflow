@@ -3,6 +3,7 @@ using System.Text;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
+using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Odt;
 
 namespace Nexaflow.Features.Writing.Odt.Search;
@@ -39,7 +40,7 @@ public sealed class OdtTextExtractor(IVirtualFileSystem vfs) : IFileTextExtracto
             if (bytes.LongLength > maxBytes) return null;
 
             var source = OdtPackage.Names(path) ? OdtPackage.Read(bytes) : Encoding.UTF8.GetString(bytes);
-            return source is not null && OdtWritingFormat.Opens(source) ? OdtParser.Text(source) : null;
+            return source is not null && OdtWritingFormat.Opens(ContentDocument.Of(source)) ? OdtParser.Text(source) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {

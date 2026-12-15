@@ -111,6 +111,11 @@
         {
           "type": "markdown",
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/Docx.md"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Writing/PackageTextPart.cs",
+          "class": "PackageTextPart"
         }
       ]
     },
@@ -610,16 +615,72 @@
           "method": "BodyParser"
         }
       ]
+    },
+    "writing-odt": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/OdtWritingFormat.cs",
+          "class": "OdtWritingFormat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/OdtPackage.cs",
+          "class": "OdtPackage"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Odt/OdtParagraphUnits.cs",
+          "class": "OdtParagraphUnits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Odt/OdtWritingRespelling.cs",
+          "class": "OdtWritingRespelling"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/OdtFlat.cs",
+          "class": "OdtFlat"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Writing/IWritingRespelling.cs",
+          "class": "IWritingRespelling"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Writing/PackageTextPart.cs",
+          "class": "PackageTextPart"
+        }
+      ]
+    },
+    "iocommon-vfs": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Common/VirtualFileSystem.cs",
+          "class": "VirtualFileSystem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/VirtualFileSystem.cs",
+          "class": "VirtualFileSystem",
+          "method": "HandlersFrom"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 19,
+  "changed_sets": 21,
   "touched_nodes": [
     "code-folding",
     "content-column-selection",
     "content-editor",
     "diagram-nesting",
     "docx-editing",
+    "iocommon-vfs",
     "latex-writable-ast",
     "markdown-caret-crossing",
     "markdown-doc-stats",
@@ -629,6 +690,7 @@
     "md-plain-text",
     "odt-drawing",
     "writing-docx",
+    "writing-odt",
     "writing-rtf"
   ]
 }

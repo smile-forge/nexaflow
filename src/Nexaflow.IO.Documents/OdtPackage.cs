@@ -10,6 +10,8 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Odt;
+using Nexaflow.IO.Documents.Writing;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.IO.Documents;
 
@@ -17,10 +19,12 @@ namespace Nexaflow.IO.Documents;
 /// An OpenDocument package (*.odt): a zip holding the document's parts — its content, its styles, its pictures, its manifest — under a
 /// first entry naming what it is, stored as it is so it can be read without unzipping anything.
 /// <para>
-/// <strong>Worked on unpacked, as the text the document is read as.</strong> <see cref="UnpackAsync"/> lays every entry out in a folder and
-/// gives the styles part followed by the content part as one text — what the <c>odt</c> language reads, and what the document's pictures
-/// are found beside. <see cref="PackAsync"/> cuts the text where the styles part's root element ends, writes each part back, and zips the
-/// folder again: the <c>mimetype</c> entry first and stored, every other entry as it was laid out.
+/// <strong>Read where it stands, as the text the document is read as.</strong> A package is a folder to the file system, so nothing of it is
+/// laid out anywhere: <see cref="UnpackAsync"/> gives the styles part, the content part and the settings part as one text, each read a block
+/// at a time as it is reached (<see cref="PackageTextPart"/>) — what the <c>odt</c> language reads — and the document's pictures are read
+/// from inside the package. <see cref="PackAsync"/> parts the text where each part's root element starts, and writes the package whole: the
+/// <c>mimetype</c> entry first and stored, each part as the text now says it — as it was read, where nothing changed it — and every other
+/// entry as it was.
 /// </para>
 /// </summary>
 public static class OdtPackage
@@ -59,44 +63,35 @@ public static class OdtPackage
     public static bool Names(string path) => Extensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Lays the package at <paramref name="package"/> — wherever <paramref name="vfs"/> reaches it — out in <paramref name="folder"/>, and gives
-    /// its styles part followed by its content part. An entry that would land outside the folder is not written.
+    /// Reads the package at <paramref name="package"/> — wherever <paramref name="vfs"/> reaches it — as its styles part, its content part and its
+    /// settings part, each read where it stands; the files it names are read from inside it. <paramref name="folder"/> is a folder of the
+    /// reader's own, where a package nothing on this disk holds is copied to be read.
     /// </summary>
-    /// <exception cref="InvalidDataException">It is no zip, or holds no content part.</exception>
-    public static async Task<string> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct = default)
+    /// <exception cref="InvalidDataException">It is no zip, holds no content part, or its parts are encrypted.</exception>
+    public static async Task<WritingUnpacked> UnpackAsync(IVirtualFileSystem vfs, string package, string folder, CancellationToken ct = default)
     {
-        var root = Path.GetFullPath(folder);
-        await vfs.CreateDirectoryAsync(root, ct);
+        var source = await PackageTextPart.WhereReadAsync(vfs, package, folder, ct);
 
-        var bytes = await vfs.ReadAllBytesAsync(package, ct);
-        string? styles = null, content = null, settings = null;
-
-        using (var zip = Opened(bytes, package))
+        List<string> files;
+        try
         {
-            foreach (var entry in zip.Entries)
-            {
-                var target = Path.GetFullPath(Path.Combine(root, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
-                if (!target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-
-                if (entry.FullName.EndsWith('/'))
-                {
-                    await vfs.CreateDirectoryAsync(target, ct);
-                    continue;
-                }
-
-                var read = await Read(entry, ct);
-                await vfs.CreateDirectoryAsync(Path.GetDirectoryName(target)!, ct);
-                await vfs.WriteAllBytesAsync(target, read, ct);
-
-                if (entry.FullName == Styles) styles = Decoded(read);
-                else if (entry.FullName == Content) content = Decoded(read);
-                else if (entry.FullName == Settings) settings = Decoded(read);
-            }
+            files = await FilesAsync(vfs, source, source, ct);
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or NotSupportedException)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(package)} is not an OpenDocument: it is not a package.", error);
         }
 
-        return content is null
-            ? throw new InvalidDataException($"{Path.GetFileName(package)} is not an OpenDocument: it holds no {Content}.")
-            : Joined(styles, content, settings);
+        if (files.Contains(Manifest) && Encrypted(await vfs.ReadAllBytesAsync(PackageTextPart.Within(source, Manifest), ct)))
+            throw new InvalidDataException($"{Path.GetFileName(package)} is protected by a password: its parts are encrypted, and are not opened.");
+
+        if (!files.Contains(Content)) throw new InvalidDataException($"{Path.GetFileName(package)} is not an OpenDocument: it holds no {Content}.");
+
+        var parts = new List<PackageTextPart>(3);
+        foreach (var name in new[] { Styles, Content, Settings })
+            if (files.Contains(name)) parts.Add(await PackageTextPart.ReadAsync(vfs, source, name, ct));
+
+        return new WritingUnpacked(ContentDocument.Joined([.. parts.Select(part => part.Read)]), source, parts);
     }
 
     /// <summary>
@@ -117,50 +112,65 @@ public static class OdtPackage
         }
 
         return content is null ? null : Joined(styles, content, settings);
-
-        static byte[] ReadNow(ZipArchiveEntry entry)
-        {
-            using var stream = entry.Open();
-            using var read = new MemoryStream();
-            stream.CopyTo(read);
-
-            return read.ToArray();
-        }
     }
 
     /// <summary>
-    /// Writes <paramref name="text"/> — the styles part followed by the content part, the rest of the package laid out in
-    /// <paramref name="folder"/> — as the package <paramref name="package"/>, put in place whole, so a save that fails leaves it as it was. It
-    /// names no file it could not find: everything it holds is in the folder.
+    /// Writes <paramref name="document"/> — the styles part, the content part and the settings part, read as <paramref name="read"/>, the rest of
+    /// the package under <paramref name="folder"/> — as the package <paramref name="package"/>, put in place whole, so a save that fails leaves
+    /// it as it was. A part nothing changed is written as the bytes it was read from. It names no file it could not find: everything it holds is
+    /// in the folder.
     /// </summary>
-    public static async Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, string text, string folder, string package, CancellationToken ct = default)
+    public static async Task<IReadOnlyList<string>> PackAsync(IVirtualFileSystem vfs, ContentDocument document, IReadOnlyList<PackageTextPart> read, string folder,
+                                                              string package, CancellationToken ct = default)
     {
-        var (styles, content, settings) = Parts(text);
-        var root = Path.GetFullPath(folder);
+        var (content, settings) = Cut(document);
+        var texts = new Dictionary<string, (int Start, int End)>(StringComparer.Ordinal) { [Content] = (content, settings) };
+        if (content > 0) texts[Styles] = (0, content);
+        if (settings < document.Length) texts[Settings] = (settings, document.Length);
 
-        await vfs.WriteAllBytesAsync(Path.Combine(root, Content), Utf8.GetBytes(content), ct);
-        if (styles is not null) await vfs.WriteAllBytesAsync(Path.Combine(root, Styles), Utf8.GetBytes(styles), ct);
-        if (settings is not null) await vfs.WriteAllBytesAsync(Path.Combine(root, Settings), Utf8.GetBytes(settings), ct);
+        var files = await vfs.ExistsAsync(folder, ct) ? await FilesAsync(vfs, folder, folder, ct) : [];
+        var type = MimeTypeOf(package);
 
-        using var packed = new MemoryStream();
-
-        using (var zip = new ZipArchive(packed, ZipArchiveMode.Create, leaveOpen: true))
+        await using var write = await vfs.BeginWriteAsync(package, WriteMode.Replace, ct: ct);
+        using (var zip = new ZipArchive(write.Content, ZipArchiveMode.Create, leaveOpen: true))
         {
             // What the package is goes first, stored as it is, as ODF asks of every package: what the file it is written to is named as — a text
             // saved as a template is a template — and its manifest says the same of it.
-            var type = MimeTypeOf(package);
             await Written(zip, MimeType, Encoding.ASCII.GetBytes(type), CompressionLevel.NoCompression, ct);
 
-            foreach (var file in await FilesAsync(vfs, root, root, ct))
+            foreach (var file in Ordered(files.Union(texts.Keys)))
             {
                 if (file == MimeType) continue;
 
-                var bytes = await vfs.ReadAllBytesAsync(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)), ct);
-                await Written(zip, file, file == Manifest ? Typed(bytes, type) : bytes, CompressionLevel.Optimal, ct);
+                if (texts.TryGetValue(file, out var said))
+                {
+                    var now = document.Stretch(said.Start, said.End - said.Start);
+                    var wasRead = read.FirstOrDefault(part => part.Name == file);
+
+                    await using var entry = zip.CreateEntry(file, CompressionLevel.Optimal).Open();
+                    await Task.Run(() =>
+                    {
+                        if (wasRead is not null) wasRead.WriteTo(entry, now, ct);
+                        else PackageTextPart.Written(entry, now, Utf8, marked: false, ct);
+                    }, ct);
+
+                    continue;
+                }
+
+                var path = PackageTextPart.Within(folder, file);
+                if (file == Manifest)
+                {
+                    await Written(zip, file, Typed(await vfs.ReadAllBytesAsync(path, ct), type), CompressionLevel.Optimal, ct);
+                    continue;
+                }
+
+                await using var copied = zip.CreateEntry(file, CompressionLevel.Optimal).Open();
+                await using var from = await vfs.OpenReadAsync(path, ReadIntent.Sequential, ct);
+                await from.CopyToAsync(copied, ct);
             }
         }
 
-        await vfs.ReplaceAsync(package, packed.ToArray(), ct);
+        await write.CommitAsync(CancellationToken.None);
         return [];
     }
 
@@ -168,28 +178,41 @@ public static class OdtPackage
     /// The parts <paramref name="text"/> holds, as <see cref="Read(byte[])"/> joins them: its styles part where it opens with one, its content,
     /// and its settings part where one follows the content — each with the XML declaration written before it. A text that is one document —
     /// a flat one — is all content.
-    /// <para>
-    /// Parted where each part's root element starts, not where the one before it ends: a part written broken — a styles part cut short —
-    /// keeps to itself, rather than taking the parts after it in with it.
-    /// </para>
     /// </summary>
     public static OdtTextParts Parts(string text)
     {
+        var (content, settings) = Cut(ContentDocument.Of(text));
+
+        return new OdtTextParts(content > 0 ? text[..content] : null, text[content..settings], settings < text.Length ? text[settings..] : null);
+    }
+
+    /// <summary>Where the content part of <paramref name="text"/> starts and ends, as <see cref="Parts"/> parts it.</summary>
+    public static (int Start, int End) ContentOf(ContentDocument text) => Cut(text);
+
+    /// <summary>
+    /// Where <paramref name="text"/>'s content part starts, and where its settings part starts — its end, where it has none.
+    /// <para>
+    /// Parted where each part's root element starts, not where the one before it ends: a part written broken — a styles part cut short —
+    /// keeps to itself, rather than taking the parts after it in with it. Found by searching the text, so a part is read only as far as finding
+    /// where the next starts takes.
+    /// </para>
+    /// </summary>
+    private static (int Content, int Settings) Cut(ContentDocument text)
+    {
         var content = Opening(text, "document-content", 0);
-        if (content < 0) return Unnamed(text);
+        if (content < 0) return (StylesEnd(text.ToString()), text.Length);
 
-        var start = Declared(text, content);
+        var start = Declared(text, content, 0);
         var settings = Opening(text, "document-settings", content);
-        var stop = settings < 0 ? text.Length : Declared(text, settings);
 
-        return new OdtTextParts(start > 0 ? text[..start] : null, text[start..stop], stop < text.Length ? text[stop..] : null);
+        return (start, settings < 0 ? text.Length : Declared(text, settings, content));
     }
 
     /// <summary>
-    /// The parts of a text holding no content part by name — a flat document, or a package whose content is no OpenDocument: its styles part
-    /// where it opens with one, parted where that ends, and the rest its content.
+    /// Where the styles part of a text holding no content part by name ends — a flat document, or a package whose content is no OpenDocument:
+    /// where a styles root it opens with closes, and nought where it opens with none.
     /// </summary>
-    private static OdtTextParts Unnamed(string text)
+    private static int StylesEnd(string text)
     {
         foreach (var part in ContentPart.Of(OdtParser.Parse(text)).Children)
         {
@@ -201,27 +224,50 @@ public static class OdtPackage
             var end = part.End;
             while (end < text.Length && text[end] != '<') end++;
 
-            return new OdtTextParts(text[..end], text[end..], null);
+            return end;
         }
 
-        return new OdtTextParts(null, text, null);
+        return 0;
     }
 
-    /// <summary>Where the first root element named <paramref name="local"/> — under whatever prefix — opens at or after <paramref name="from"/>, or less than nought.</summary>
-    private static int Opening(string text, string local, int from) =>
-        RootOpening(local).Match(text, from) is { Success: true } found ? found.Index : -1;
+    /// <summary>
+    /// Where the first root element named <paramref name="local"/> — under whatever prefix — opens at or after <paramref name="from"/>, or less
+    /// than nought: a <c>&lt;</c>, a prefix and its colon where it has one, the name, and then a space, a <c>/</c>, a <c>&gt;</c> or the end.
+    /// </summary>
+    private static int Opening(ContentDocument text, string local, int from)
+    {
+        for (var at = text.IndexOf(local, from); at >= 0; at = text.IndexOf(local, at + 1))
+        {
+            var after = at + local.Length;
+            if (after < text.Length && !(char.IsWhiteSpace(text[after]) || text[after] is '/' or '>')) continue;
 
-    private static System.Text.RegularExpressions.Regex RootOpening(string local) =>
-        new($"<(?:[A-Za-z_][\\w.-]*:)?{local}(?=[\\s/>]|$)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            if (at > 0 && text[at - 1] == '<') return at - 1;
+            if (at == 0 || text[at - 1] != ':') continue;
+
+            var prefix = at - 1;
+            while (prefix > 0 && (char.IsLetterOrDigit(text[prefix - 1]) || text[prefix - 1] is '_' or '.' or '-')) prefix--;
+
+            if (prefix < at - 1 && prefix > 0 && text[prefix - 1] == '<' && (char.IsAsciiLetter(text[prefix]) || text[prefix] == '_')) return prefix - 1;
+        }
+
+        return -1;
+    }
 
     /// <summary>
     /// Where the part whose root opens at <paramref name="root"/> starts: at the XML declaration written before it, where nothing but a document
-    /// type, comments, instructions and space stand between the two.
+    /// type, comments, instructions and space stand between the two — looked for back from the root no further than <paramref name="floor"/>.
     /// </summary>
-    private static int Declared(string text, int root)
+    private static int Declared(ContentDocument text, int root, int floor)
     {
-        var before = text.LastIndexOf("<?xml", root, StringComparison.Ordinal);
-        return before >= 0 && Prolog.IsMatch(text.AsSpan(before, root - before)) ? before : root;
+        for (var reach = 1024; ; reach *= 2)
+        {
+            var from = Math.Max(floor, root - reach);
+            var before = text.Slice(from, root - from);
+            var declared = before.LastIndexOf("<?xml", StringComparison.Ordinal);
+
+            if (declared >= 0) return Prolog.IsMatch(before.AsSpan(declared)) ? from + declared : root;
+            if (from == floor) return root;
+        }
     }
 
     /// <summary>An XML declaration and what may follow it before the root: a document type, comments, instructions, space.</summary>
@@ -248,7 +294,7 @@ public static class OdtPackage
             throw new InvalidDataException($"{Path.GetFileName(package)} is not an OpenDocument: it is not a package.");
         }
 
-        if (zip.GetEntry(Manifest) is { } manifest && Encrypted(manifest))
+        if (zip.GetEntry(Manifest) is { } manifest && Encrypted(ReadNow(manifest)))
         {
             zip.Dispose();
             throw new InvalidDataException($"{Path.GetFileName(package)} is protected by a password: its parts are encrypted, and are not opened.");
@@ -258,20 +304,13 @@ public static class OdtPackage
     }
 
     /// <summary>Whether a manifest says any of its package's files is encrypted.</summary>
-    private static bool Encrypted(ZipArchiveEntry manifest)
+    private static bool Encrypted(byte[] manifest) => Decoded(manifest).Contains(":encryption-data", StringComparison.Ordinal);
+
+    private static byte[] ReadNow(ZipArchiveEntry entry)
     {
-        using var stream = manifest.Open();
+        using var stream = entry.Open();
         using var read = new MemoryStream();
         stream.CopyTo(read);
-
-        return Decoded(read.ToArray()).Contains(":encryption-data", StringComparison.Ordinal);
-    }
-
-    private static async Task<byte[]> Read(ZipArchiveEntry entry, CancellationToken ct)
-    {
-        await using var stream = entry.Open();
-        using var read = new MemoryStream();
-        await stream.CopyToAsync(read, ct);
 
         return read.ToArray();
     }
@@ -319,7 +358,10 @@ public static class OdtPackage
             else files.Add(Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/'));
         }
 
-        // The manifest and the parts first after what the package is, as an office suite writes them, then the rest.
-        return [.. files.OrderBy(file => file switch { "META-INF/manifest.xml" => 0, Content => 1, Styles => 2, _ => 3 })];
+        return Ordered(files);
     }
+
+    /// <summary>The manifest and the parts first after what the package is, as an office suite writes them, then the rest — each in the order it came.</summary>
+    private static List<string> Ordered(IEnumerable<string> files) =>
+        [.. files.OrderBy(file => file switch { Manifest => 0, Content => 1, Styles => 2, _ => 3 })];
 }

@@ -368,7 +368,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     private async Task OpenFileAsync()
     {
         var folder = DocumentFolder;
-        string? text;
+        ContentDocument? text;
         try
         {
             text = await _session.ReadAsync();

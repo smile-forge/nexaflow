@@ -136,8 +136,8 @@ public class OdtSaveAsTests
     {
         var flat = Path.Combine(_folder, "flat.fodt");
         var unpacked = Path.Combine(_folder, "unpacked");
-        var parts = await OdtPackage.UnpackAsync(VirtualFileSystem.Instance, Package(), unpacked);
-        File.WriteAllText(flat, await OdtFlat.FlattenAsync(VirtualFileSystem.Instance, parts, unpacked), new UTF8Encoding(false));
+        var opened = await OdtPackage.UnpackAsync(VirtualFileSystem.Instance, Package(), unpacked);
+        File.WriteAllText(flat, await OdtFlat.FlattenAsync(VirtualFileSystem.Instance, opened.Document.ToString(), opened.Folder), new UTF8Encoding(false));
 
         var target = Path.Combine(_folder, "again.odt");
         var vm = await SavedAs(flat, target);

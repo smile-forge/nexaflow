@@ -12,8 +12,8 @@ namespace Nexaflow.Features.Writing.Model;
 /// in, how it ends its lines and what it is packed in (<see cref="IWritingFormat"/>).
 /// <para>
 /// <strong>Read whole.</strong> A document a page lays out is read whole: through the runtime's file system, so one in an archive or on a
-/// location opens too, decoded in the format's encoding or the one found from the file, its mark kept as it was found. A package is unpacked
-/// into a folder of its own while it is open. A file longer than <see cref="MostCharacters"/> is refused, with the reason.
+/// location opens too, decoded in the format's encoding or the one found from the file, its mark kept as it was found. A package is read
+/// as its format reads one: its parts where they stand, or unpacked into a folder of its own while it is open. A file longer than <see cref="MostCharacters"/> is refused, with the reason.
 /// </para>
 /// <para>
 /// <strong>Held while edited.</strong> A file on this disk is held against other writers while it is edited (<see cref="FileHold"/>) — after
@@ -43,8 +43,14 @@ public sealed class WritingSession : IDisposable
 
     private FileHold? _hold;
 
-    /// <summary>The folder a package was unpacked into to be worked on, let go of with the document.</summary>
+    /// <summary>
+    /// The folder of the page's own a package was read with — what it was unpacked into, or copied into from a location — let go of with the
+    /// document.
+    /// </summary>
     private string? _unpacked;
+
+    /// <summary>The parts of a package read as text, as they were read: what a save writes back as the bytes they were read from where nothing changed them.</summary>
+    private IReadOnlyList<PackageTextPart> _parts = [];
 
     public WritingSession(IVirtualFileSystem vfs, IWritingFormat format, string path)
     {
@@ -61,8 +67,8 @@ public sealed class WritingSession : IDisposable
     public string Path { get; private set; }
 
     /// <summary>
-    /// Where the files the document shows or links to are read from: the file's own folder, or the folder a package is unpacked in while it is
-    /// open. Null for a file named without one.
+    /// Where the files the document shows or links to are read from: the file's own folder; for a package, the package itself — a folder to the
+    /// file system — or the folder it is unpacked in while it is open. Null for a file named without one.
     /// </summary>
     public string? Folder { get; private set; }
 
@@ -88,37 +94,39 @@ public sealed class WritingSession : IDisposable
     private string? OnDisk => _vfs.ResolveOnDisk(Path);
 
     /// <summary>
-    /// Reads the document: unpacked, for a package; decoded, for anything else — its line ends made line feeds where the format reads them so.
-    /// Null where there is no file there, which is a new document.
+    /// Reads the document: as its package reads it, for a package; decoded, for anything else — its line ends made line feeds where the format
+    /// reads them so. Null where there is no file there, which is a new document.
     /// </summary>
     /// <exception cref="WritingTooLongException">The file is longer than a page lays out.</exception>
     /// <exception cref="WritingRefusedException">The file is not a document of its format.</exception>
-    public async Task<string?> ReadAsync(CancellationToken ct = default)
+    public async Task<ContentDocument?> ReadAsync(CancellationToken ct = default)
     {
         if (!await _vfs.ExistsAsync(Path, ct)) return null;
 
-        string text;
+        ContentDocument document;
         if (Format.Package is { } package && IsPackage)
         {
-            // A working copy, as a draft is kept: Windows' clean-up of the temp folder would take its attachments while it is open, and the
-            // next save would pack it without them.
+            // A folder of the page's own, as a draft is kept, for whatever the package has to have on this disk to be read: Windows' clean-up of
+            // the temp folder would take it while it is open.
             Release();
             var unpacked = _unpacked = DraftLocation.NewFolder();
-            text = await package.UnpackAsync(_vfs, Path, unpacked, ct);
-            Folder = unpacked;
+            var read = await package.UnpackAsync(_vfs, Path, unpacked, ct);
+            (Folder, _parts) = (read.Folder, read.Parts);
+            document = Ended(read.Document);
         }
         else
         {
             var bytes = await _vfs.ReadAllBytesAsync(Path, ct);
-            text = Decoded(bytes);
+            document = ContentDocument.Of(Ended(Decoded(bytes)));
             Bytes = bytes.LongLength;
+            _parts = [];
         }
 
-        if (text.Length > MostCharacters) throw new WritingTooLongException(Path, text.Length);
-        if (Format.ReasonNotOpened(text) is { } refused) throw new WritingRefusedException(refused);
+        if (document.Length > MostCharacters) throw new WritingTooLongException(Path, document.Length);
+        if (Format.ReasonNotOpened(document) is { } refused) throw new WritingRefusedException(refused);
 
         await StampAsync(ct);
-        return Ended(text);
+        return document;
     }
 
     /// <summary>
@@ -143,21 +151,21 @@ public sealed class WritingSession : IDisposable
     }
 
     /// <summary>
-    /// Writes <paramref name="text"/> to the file — packed, for a package — held again afterwards where it was held; and the names of files the
-    /// document names that could not be found, so were not packed with it.
+    /// Writes <paramref name="document"/> to the file — packed, for a package — held again afterwards where it was held; and the names of files
+    /// the document names that could not be found, so were not packed with it.
     /// </summary>
-    public async Task<IReadOnlyList<string>> WriteAsync(string text, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> WriteAsync(ContentDocument document, CancellationToken ct = default)
     {
         var held = IsHeld;
         IReadOnlyList<string> missing;
 
         if (Format.Package is { } package && IsPackage)
         {
-            missing = await package.PackAsync(_vfs, text, Folder!, Path, ct);
+            missing = await package.PackAsync(_vfs, document, _parts, Folder!, Path, ct);
         }
         else
         {
-            await WriteFileAsync(Path, Spelled(text), ct);
+            await WriteFileAsync(Path, Spelled(document.ToString()), ct);
             missing = [];
         }
 
@@ -166,16 +174,15 @@ public sealed class WritingSession : IDisposable
     }
 
     /// <summary>
-    /// Writes <paramref name="text"/> to <paramref name="target"/> and makes the document that file: packed, as a package, the files it names
-    /// in it; or written beside them, carried there by the format. A file type that holds the document written another way — a flat
-    /// OpenDocument saved as a package — has it written as that file reads it, and the document is that text from then on. What it held is let
-    /// go of, and the new file held where the old one was. Nothing changes where the write throws.
+    /// Writes <paramref name="document"/> as <paramref name="target"/>, which it is from then on: respelled where that file type writes it
+    /// another way, packed where it is a package. A package whose files are read from inside itself has them read from the one just written.
     /// </summary>
-    public async Task<WritingSavedAs> WriteAsAsync(string text, string target, CancellationToken ct = default)
+    public async Task<WritingSavedAs> WriteAsAsync(ContentDocument document, string target, CancellationToken ct = default)
     {
         var held = IsHeld;
         var packs = Format.Package?.Names(target) == true;
         var folder = Folder;
+        var parts = _parts;
         string? respelled = null;
         string? unpacked = null;
         IReadOnlyList<string> missing;
@@ -186,17 +193,19 @@ public sealed class WritingSession : IDisposable
             {
                 // Written into a working copy of its own, for a package — as one read is unpacked — else beside the new file.
                 var into = packs ? unpacked = DraftLocation.NewFolder() : FolderOf(target) ?? string.Empty;
-                text = respelled = await respelling.RespellAsync(_vfs, text, Path, folder, target, into, ct);
+                respelled = await respelling.RespellAsync(_vfs, document.ToString(), Path, folder, target, into, ct);
+                (document, parts) = (ContentDocument.Of(respelled), []);
                 if (packs) folder = into;
             }
 
             if (packs)
             {
-                missing = await Format.Package!.PackAsync(_vfs, text, folder ?? FolderOf(target) ?? string.Empty, target, ct);
+                missing = await Format.Package!.PackAsync(_vfs, document, parts, folder ?? FolderOf(target) ?? string.Empty, target, ct);
             }
             else
             {
                 var to = FolderOf(target);
+                var text = document.ToString();
                 missing = Folder is { } from && to is not null && Format.Attachments is { } attachments
                     ? await attachments.CarryAsync(_vfs, text, from, to, ct)
                     : [];
@@ -216,7 +225,12 @@ public sealed class WritingSession : IDisposable
             Release();
             _unpacked = Folder = unpacked;
         }
+        else if (packs && Folder == Path)
+        {
+            Folder = target;
+        }
 
+        _parts = parts;
         LetGo();
         Path = target;
         await RestampAsync(held, ct);
@@ -256,6 +270,10 @@ public sealed class WritingSession : IDisposable
         _lineEnd = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         return text.ReplaceLineEndings("\n");
     }
+
+    /// <summary><paramref name="document"/> as the document holds it: as <see cref="Ended(string)"/> says, where the format reads its line ends as line feeds.</summary>
+    private ContentDocument Ended(ContentDocument document) =>
+        Format.LineEnds == WritingLineEnds.LineFeeds ? ContentDocument.Of(Ended(document.ToString())) : document;
 
     /// <summary><paramref name="text"/> as the file writes it: its line ends as the file ended them, where the document holds them as line feeds.</summary>
     private string Spelled(string text) =>
@@ -307,7 +325,7 @@ public sealed class WritingSession : IDisposable
         if (hold) Hold();
     }
 
-    /// <summary>Lets go of the folder a package was unpacked in, if it was.</summary>
+    /// <summary>Lets go of the folder of the page's own a package was read with, if it was.</summary>
     private void Release()
     {
         if (_unpacked is not { } unpacked) return;
