@@ -60,14 +60,68 @@ public sealed class DocxParser : SourceParser
     }
 
     /// <summary>
-    /// A package read where its characters are held (<see cref="ContentLanguage.ReadsInPlace"/>): read whole the first time, and read again
-    /// after a change only where the change reached, from what it was read as and where the change wrote — never a copy of every character —
-    /// saying what it read again.
+    /// A package read where its characters are held, as one unit: read from its start only as far as the first pages want — stopping before a block of
+    /// the main document's body once it has read a stretch of them, what it has not read held as one leaf among the body's blocks, before the body's own
+    /// section, which is read where it stands at the package's end (<see cref="ContentParse.ReadTo"/>) — and read on from the tree it stopped in as the
+    /// reader comes to more (<see cref="ContentStretch.ReadingOn"/>); after a change only where the change reached, from what it was read as and where the
+    /// change wrote, never a copy of every character — saying what it read again. Read whole where asked to read all of it at once.
     /// </summary>
     public static Func<ContentStretch, ContentParse> InPlace() => static stretch =>
-        stretch is { From: 0, ReadBefore: { } before, WrittenSince: { } written }
-            ? Reread(before, written.From, written.To, written.By, stretch.Characters)
-            : ContentParse.Of(Parse(stretch.Window));
+    {
+        if (stretch.From != 0) return new ContentParse(new BlockNode(Language, [], DocxKinds.Package, offset: 0)) { NeedsMore = true };
+
+        if (stretch.ReadingOn is { } on)
+            return DocxReading.OnFromWhereItStopped(on.Tree, on.ReadTo, stretch.Characters, stretch.SoftMaxLength) is { } further
+                ? new ContentParse(further.Tree) { Change = further.Change, ReadTo = further.ReadTo }
+                : ContentParse.Of(Parse(stretch.Characters.Slice(0, stretch.Characters.Length)));
+
+        if (stretch is { ReadBefore: { } before, WrittenSince: { } written })
+        {
+            if (DocxReading.Unread(before) is null) return Reread(before, written.From, written.To, written.By, stretch.Characters);
+            if (Unreached(before, written.From, written.To, written.By, stretch.Characters) is { } again) return again with { ReadTo = DocxReading.UnreadFrom(again.Tree) };
+        }
+
+        if (stretch.SoftMaxLength == int.MaxValue)
+            return stretch.Ends ? ContentParse.Of(Parse(stretch.Window)) : new ContentParse(new BlockNode(Language, [], DocxKinds.Package, offset: 0)) { NeedsMore = true };
+
+        var (tree, readTo) = DocxReading.StoppingInTheBody(stretch.Characters, stretch.SoftMaxLength);
+        return new ContentParse(tree) { ReadTo = readTo };
+    };
+
+    /// <summary>
+    /// The package <paramref name="read"/> was read as so far — it stopped among the body's blocks — read again once the characters from
+    /// <paramref name="changedFrom"/> up to <paramref name="changedTo"/> were written over, leaving <paramref name="now"/> <paramref name="by"/> characters
+    /// longer: a change wholly within what it has not read reads nothing, that leaf standing for as many characters as it now holds; one before it or after
+    /// it is read again as any change is, the leaf moved along; and one reaching into it from what was read is read from nothing — null.
+    /// </summary>
+    private static ContentParse? Unreached(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now)
+    {
+        var (leaf, start, path) = DocxReading.Unread(read)!.Value;
+        var end = start + leaf.Width;
+
+        if (changedFrom >= start && changedTo <= end)
+        {
+            var (holder, at) = path[3];
+            var made = holder.With(Moved(holder.Children, at, 1, [ContentNode.Leaf(Kinds.Unreached, now, start, leaf.Width + by, Roles.Trivia, leaf.Offset)], by));
+            List<ChildChange> told = [ChildChange.Spliced(at, 1, 1)];
+
+            for (var level = 2; level >= 0; level--)
+            {
+                (holder, at) = path[level];
+                var children = Moved(holder.Children, at, 1, [made], by);
+                made = level == 0 ? new BlockNode(Language, children, DocxKinds.Package, offset: 0) : holder.With(children);
+                told = [ChildChange.Inside(at, told)];
+            }
+
+            return ContentParse.Of(made) with { Change = new SyntaxChange(read, told) };
+        }
+
+        if (changedTo > start && changedFrom < end) return null;
+
+        return Inside(read, 0, 0, 0, 0, changedFrom, changedTo, by, now) is { } within
+            ? ContentParse.Of(new BlockNode(Language, within.Children, DocxKinds.Package, offset: 0)) with { Change = new SyntaxChange(read, [within.Change]) }
+            : null;
+    }
 
     /// <summary><paramref name="source"/> — a package as its text — as the parts it holds.</summary>
     public static ContentNode Parse(string? source) => new DocxReading(source ?? string.Empty).Package();

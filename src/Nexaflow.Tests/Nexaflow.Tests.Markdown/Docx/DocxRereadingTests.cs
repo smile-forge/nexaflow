@@ -67,6 +67,86 @@ public class DocxRereadingTests
         }
     }
 
+    /// <summary>The sample with the body's own section last, holding the section it was before a tracked change — a section written inside a section.</summary>
+    private static readonly string Sections = Sample.Replace("</w:body>", "\n<w:sectPr><w:pgSz w:w=\"12240\"/><w:sectPrChange w:id=\"1\"><w:sectPr><w:pgSz w:w=\"11906\"/></w:sectPr></w:sectPrChange></w:sectPr>\n</w:body>", StringComparison.Ordinal);
+
+    private static readonly string[] Stopped = [Sample, Sections, Sample.Replace("</w:body>", "<w:sectPr/></w:body>", StringComparison.Ordinal)];
+
+    [TestMethod]
+    public void ReadAStretchOfBlocksAtATime_TheBlocksReadBeforeKept_ItIsTheDocumentReadWhole()
+    {
+        foreach (var sample in Stopped)
+        {
+            var whole = Shape(DocxParser.Parse(sample));
+
+            for (var stretch = 1; stretch < sample.Length; stretch += 5)
+            {
+                var read = DocxParser.InPlace();
+                var first = read(Stopping(sample, stretch));
+                if (stretch < 40) Assert.IsNotNull(first.ReadTo, $"read {stretch} characters of blocks, the reading stops short");
+                Assert.AreEqual(sample, first.Tree.Print(), "what is not read stands for its characters");
+
+                var (tree, readTo) = (first.Tree, first.ReadTo);
+                while (readTo is { } to)
+                {
+                    var on = read(new ContentStretch(ContentDocument.Of(sample), 0, sample.Length, ends: true, softMaxLength: stretch) { ReadingOn = (tree, to) });
+                    Assert.IsNotNull(on.Change, "reading on says what it added");
+                    Assert.IsTrue(on.ReadTo is null || on.ReadTo > to, "reading on reads further");
+
+                    var after = new HashSet<ContentNode>(Blocks(on.Tree), ReferenceEqualityComparer.Instance);
+                    foreach (var block in Blocks(tree)) Assert.IsTrue(after.Contains(block), "a block read before is the block it was");
+
+                    (tree, readTo) = (on.Tree, on.ReadTo);
+                }
+
+                Assert.AreEqual(sample, tree.Print(), $"read {stretch} characters of blocks at a time");
+                Assert.AreEqual(whole, Shape(tree), $"read {stretch} characters of blocks at a time");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void ReadOnlySoFar_ThenChangedAnywhere_ReadsOnAsTheDocumentReadFromNothing()
+    {
+        var read = DocxParser.InPlace();
+        var first = read(Stopping(Sections, 30));
+        Assert.IsNotNull(first.ReadTo);
+
+        var end = first.ReadTo + DocxReadingUnread(first.Tree);
+        for (var at = 0; at <= Sections.Length; at++)
+        {
+            foreach (var typed in new[] { "x", "<", "</w:p>" })
+            {
+                var after = Sections.Insert(at, typed);
+                var again = read(Again(after, first.Tree, at, at, typed.Length));
+                if (at > first.ReadTo && at <= end) Assert.AreEqual(first.ReadTo, again.ReadTo, $"'{typed}' typed in what is not read reads nothing");
+
+                Assert.AreEqual(Shape(DocxParser.Parse(after)), Shape(ReadToTheEnd(read, after, again)), $"'{typed}' typed at {at}, read on");
+            }
+
+            if (at + 6 > Sections.Length) continue;
+
+            var taken = Sections.Remove(at, 6);
+            var without = read(Again(taken, first.Tree, at, at + 6, -6));
+            Assert.AreEqual(Shape(DocxParser.Parse(taken)), Shape(ReadToTheEnd(read, taken, without)), $"six letters from {at} taken away, read on");
+        }
+    }
+
+    /// <summary>How many characters what a reading that stopped has not read stands for.</summary>
+    private static int DocxReadingUnread(ContentNode tree) => tree.SelfAndDescendants().First(node => node.Kind == Kinds.Unreached).Width;
+
+    /// <summary>All of <paramref name="text"/> handed to a reading that stops once it has read <paramref name="stretch"/> characters of the body's blocks.</summary>
+    private static ContentStretch Stopping(string text, int stretch) => new(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: stretch);
+
+    /// <summary><paramref name="read"/>, a reading of <paramref name="text"/>, read on a stretch of blocks at a time to its end.</summary>
+    private static ContentNode ReadToTheEnd(Func<ContentStretch, ContentParse> parse, string text, ContentParse read)
+    {
+        while (read.ReadTo is { } to)
+            read = parse(new ContentStretch(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: 30) { ReadingOn = (read.Tree, to) });
+
+        return read.Tree;
+    }
+
     /// <summary>All of <paramref name="text"/> as the engine hands a reading read whole to its parser the first time: where its characters are held.</summary>
     private static ContentStretch Whole(string text) => new(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: int.MaxValue);
 

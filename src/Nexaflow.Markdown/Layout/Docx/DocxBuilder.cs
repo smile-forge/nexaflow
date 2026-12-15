@@ -71,7 +71,8 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         // as they come to, counted with them; only the pages the reader reaches are put together — a page kept holding what was laid from the reading it
         // was poured for, its notes laid again from this one.
         var pages = poured.Pages;
-        var unpoured = PagesUnpoured(poured, root.ChildAt(tail).Start);
+        // Only to what is read: what a reading that stopped has not read yet — the last thing before the tail — is the engine's to leave room for.
+        var unpoured = PagesUnpoured(poured, root.ChildAt(tail - 1 > head && nodes[tail - 1].Kind == Kinds.Unreached ? tail - 1 : tail).Start);
         var count = pages.Count + unpoured;
         var seen = this.Seen(pages, headers, sections, notes, out var reached);
 
@@ -547,16 +548,19 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
             tall = to;
         }
 
+        // A place no page draws — in a part of the package nothing shows, before the body or after it — is reached all the same: laying again lays it nowhere.
+        var nowhere = new List<(int Start, int End)>();
         foreach (var place in reach.Places)
-            for (var index = 0; index < pages.Count; index++)
-                if (held[index].Exists(span => place >= span.Start && place <= span.End))
                 {
-                    seen[index] = true;
-                    break;
+                    var drawn = false;
+                    for (var index = 0; index < pages.Count && !drawn; index++)
+                        if (held[index].Exists(span => place >= span.Start && place <= span.End)) (seen[index], drawn) = (true, true);
+
+                    if (!drawn) nowhere.Add((place, place));
                 }
 
         var stretches = new List<(int Start, int End)>();
-        foreach (var span in Enumerable.Range(0, pages.Count).Where(index => seen[index]).SelectMany(index => held[index]).OrderBy(span => span.Start))
+        foreach (var span in Enumerable.Range(0, pages.Count).Where(index => seen[index]).SelectMany(index => held[index]).Concat(nowhere).OrderBy(span => span.Start))
             if (stretches.Count > 0 && span.Start <= stretches[^1].End) stretches[^1] = (stretches[^1].Start, Math.Max(stretches[^1].End, span.End));
             else stretches.Add(span);
 

@@ -103,6 +103,9 @@ public sealed partial class ContentEngine
     /// <summary>How many units of a document shown a stretch at a time are read now — what it holds of what it shows — and none for content laid whole.</summary>
     internal int UnitsRead => _window is { } window ? window.Units.From(0).Count(unit => !unit.Unit.Skipped) : 0;
 
+    /// <summary>Whether the reading stopped short of the end of what is written, read on only as the reader comes to more (<see cref="ContentUnits.ReadsOn"/>) — a test's hook.</summary>
+    internal bool ReadingStopped => _window is { } window && window.Units.ReadsOn;
+
     /// <summary>
     /// <paramref name="state"/>'s source laid out where the reader is: reading on where the page reaches past what is read, laying the
     /// units the screen, the caret and what the reader went to reach, and again while that moved what the screen reaches — keeping what

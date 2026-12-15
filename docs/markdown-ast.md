@@ -1390,6 +1390,15 @@ the file system, a stretch at a time: each part as the text now says it, a part 
 which costs next to nothing to tell, since it still shares every leaf it was read into — and every other entry as it was.
 `DocxParser` reads the text into a copying tree of elements, so the WordprocessingML is the document and every edit is a
 change to it — what is typed is written into a run's `w:t`, spelled as Word spells it, and nothing nobody typed is touched.
+The package holds its main document last (`DocxPackage.Rank`), so the parser reads every other part whole and the main
+document's body only as far as it is wanted: as one unit, it stops before the first of the body's blocks past the stretch the
+engine asks for (`DocxReading.StoppingInTheBody`), holds what it has not read as one leaf of the package's characters among the
+body's blocks (`Kinds.Unreached`, `ContentParse.ReadTo`), and reads the body's own section, its end and the document's where they
+stand, found from the package's end — so the last section's pages are set out before the body is read. Handed that tree again it
+reads on a stretch of blocks at a time (`DocxReading.OnFromWhereItStopped`), saying what it added down the part, the document and
+the body. A change wholly within what it has not read reads nothing, one before or after it is read again as any change is, and
+one reaching into it reads the document from its start again (`DocxParser.InPlace`). A package that does not end with its main
+document's body is read whole.
 
 What an element means is the stages': `DocxNaming` names each by its vocabulary, takes the branch of each choice the markup
 offers (`mc:AlternateContent`) that this reader understands and passes the others over; `DocxReadPackage` reads what the

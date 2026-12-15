@@ -203,7 +203,7 @@ internal static class Shipped
         };
 
     /// <summary>
-    /// A Word document, held as the text of its package's parts (<see cref="DocxParser"/>): read whole, and laid as its pages
+    /// A Word document, held as the text of its package's parts (<see cref="DocxParser"/>): read as far as the reader reaches, and laid as its pages
     /// (<see cref="DocxBuilder"/>), poured only as far as the reader reaches, each block laid as the pouring comes to it and laid again only where it changed.
     /// </summary>
     public static readonly ContentLanguage Docx = new(
@@ -234,6 +234,9 @@ internal static class Shipped
         {
             Writable = true,
             LaidWhereSeen = true,
+
+            // Read as one unit, so its pages follow one another, only as far as the reader reaches and read on as they come to more.
+            Windowed = DocxParser.InPlace,
             ReadsInPlace = DocxParser.InPlace,
             Editing = DocxEdits.Instance,
             Source = static (source, reading) => new DocxParser(source, reading),

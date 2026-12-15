@@ -214,9 +214,11 @@ public sealed class OdtParser : SourceParser
     {
         if (stretch.From != 0) return new ContentParse(new BlockNode(Language, [])) { NeedsMore = true };
 
-        if (stretch.ReadingOn is { } on
-            && OdtReading.OnFromWhereItStopped(on.Tree, on.ReadTo, stretch.Characters, stretch.SoftMaxLength) is { } further)
-            return new ContentParse(further.Tree) { Change = further.Change, ReadTo = further.ReadTo };
+        // Read on from where it stopped; where that tree does not stop as a reading of this parser stops, the rest is read whole, so reading on ends.
+        if (stretch.ReadingOn is { } on)
+            return OdtReading.OnFromWhereItStopped(on.Tree, on.ReadTo, stretch.Characters, stretch.SoftMaxLength) is { } further
+                ? new ContentParse(further.Tree) { Change = further.Change, ReadTo = further.ReadTo }
+                : ContentParse.Of(Parse(stretch.Characters.Slice(0, stretch.Characters.Length)));
 
         if (stretch is { ReadingOn: null, ReadBefore: { } before, WrittenSince: { } written }
             && Reread(before, written.From, written.To, written.By, stretch.Characters) is { } again)
