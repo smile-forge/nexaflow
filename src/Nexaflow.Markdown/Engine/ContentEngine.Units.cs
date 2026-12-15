@@ -328,11 +328,12 @@ public sealed partial class ContentEngine
     {
         if (language.LineHeight is not { } line) return width * perCharacter;
 
-        var document = window.ListedIn;
+        // Listed from what the parser now holds, just before it is placed: its lines are the parser's to say.
+        var written = window.Parser;
         var end = start + width;
 
         // A stretch ends where a line starts, so its lines are the breaks in it — and the last line too, where it runs to the end.
-        var lines = document.LineOf(end) - document.LineOf(start) + (end >= document.Length ? 1 : 0);
+        var lines = written.LineOfWritten(end) - written.LineOfWritten(start) + (end >= written.LengthWritten ? 1 : 0);
         var rows = (double)lines;
 
         if (showing.WrapsLines)

@@ -49,8 +49,8 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner)
     {
         get
         {
-            var document = owner.Document.Current;
-            return document.Length <= ContentDocument.RopeFrom ? document.ToString() : document.Slice(0, ContentDocument.RopeFrom);
+            var written = owner.Editor.Written;
+            return written.LengthWritten <= ContentDocument.RopeFrom ? written.AllWritten() : written.WrittenBetween(0, ContentDocument.RopeFrom);
         }
     }
 
@@ -62,7 +62,7 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner)
     {
         if (owner.IsReadOnly) throw new ElementNotEnabledException();
 
-        owner.Replace(0, owner.Document.Current.Length, value ?? string.Empty);
+        owner.Replace(0, owner.Editor.Written.LengthWritten, value ?? string.Empty);
     }
 
     // ── The links in it ─────────────────────────────────────────────────────
@@ -168,7 +168,7 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner)
     internal NexaTextSurface TextSurface => owner;
 
     /// <inheritdoc/>
-    public ITextPatternRange DocumentRange => new SurfaceTextRange(this, 0, owner.Document.Current.Length);
+    public ITextPatternRange DocumentRange => new SurfaceTextRange(this, 0, owner.Editor.Written.LengthWritten);
 
     /// <inheritdoc/>
     public TextSelectionSupport SupportedTextSelection => TextSelectionSupport.Single;
@@ -186,12 +186,12 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner)
     public IReadOnlyList<ITextPatternRange> GetVisibleRanges()
     {
         var lines = owner.LinesShown();
-        var document = owner.Document.Current;
+        var written = owner.Editor.Written;
 
-        if (lines.Count == 0) return [new SurfaceTextRange(this, 0, Math.Min(document.Length, ContentDocument.FlatBelow))];
+        if (lines.Count == 0) return [new SurfaceTextRange(this, 0, Math.Min(written.LengthWritten, ContentDocument.FlatBelow))];
 
-        var start = document.OffsetOf(lines[0].Number - 1);
-        var end = document.LineAt(document.OffsetOf(lines[^1].Number - 1)).End;
+        var start = written.LineWrittenAt(lines[0].Number - 1);
+        var end = written.LineAroundWritten(written.LineWrittenAt(lines[^1].Number - 1)).End;
 
         return [new SurfaceTextRange(this, start, end)];
     }
@@ -205,7 +205,7 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner)
     {
         var window = TopLevel.GetTopLevel(owner);
         var onSurface = window is not null && window.TranslatePoint(point, owner) is { } at ? at : point;
-        var offset = Math.Clamp(owner.LaidOut.OffsetAt(owner.InContent(onSurface)), 0, owner.Document.Current.Length);
+        var offset = Math.Clamp(owner.LaidOut.OffsetAt(owner.InContent(onSurface)), 0, owner.Editor.Written.LengthWritten);
 
         return new SurfaceTextRange(this, offset, offset);
     }
@@ -313,14 +313,15 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     private int _start = start;
     private int _end = end;
 
-    private ContentDocument Document => peer.TextSurface.Document.Current;
+    /// <summary>What is written, asked of the parser of what the surface shows.</summary>
+    private IWrittenSource Written => peer.TextSurface.Editor.Written;
 
     /// <summary>Both ends kept inside the document as it now reads, and in order.</summary>
     private (int Start, int End) Ends
     {
         get
         {
-            var length = Document.Length;
+            var length = Written.LengthWritten;
             var (low, high) = (Math.Clamp(_start, 0, length), Math.Clamp(_end, 0, length));
 
             return low <= high ? (low, high) : (high, low);
@@ -338,7 +339,7 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
         return Endpoint(endpoint).CompareTo(other.Endpoint(targetEndpoint));
     }
 
-    public void ExpandToEnclosingUnit(TextRangeUnit unit) => (_start, _end) = ContentTextUnits.Enclosing(Document, Ends.Start, Unit(unit));
+    public void ExpandToEnclosingUnit(TextRangeUnit unit) => (_start, _end) = ContentTextUnits.Enclosing(Written, Ends.Start, Unit(unit));
 
     public ITextPatternRange? FindAttribute(TextRangeAttribute attribute, object? value, bool backward) => null;
 
@@ -346,7 +347,7 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     {
         var (from, to) = Ends;
 
-        return ContentTextUnits.Found(Document, from, to, text, backward, ignoreCase) is { } found ? new SurfaceTextRange(peer, found.Start, found.End) : null;
+        return ContentTextUnits.Found(Written, from, to, text, backward, ignoreCase) is { } found ? new SurfaceTextRange(peer, found.Start, found.End) : null;
     }
 
     public object? GetAttributeValue(TextRangeAttribute attribute) =>
@@ -380,23 +381,23 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
         var (from, to) = Ends;
         var length = maxLength < 0 ? to - from : Math.Min(maxLength, to - from);
 
-        return Document.Slice(from, length);
+        return Written.WrittenBetween(from, length);
     }
 
     public int Move(TextRangeUnit unit, int count)
     {
         // A range moved is first made one unit wide, then moved that many units, as UI Automation says.
-        var (document, read) = (Document, Unit(unit));
-        var start = ContentTextUnits.Enclosing(document, Ends.Start, read).Start;
-        var (at, moved) = ContentTextUnits.Stepped(document, start, read, count);
+        var (written, read) = (Written, Unit(unit));
+        var start = ContentTextUnits.Enclosing(written, Ends.Start, read).Start;
+        var (at, moved) = ContentTextUnits.Stepped(written, start, read, count);
 
-        (_start, _end) = ContentTextUnits.Enclosing(document, at, read);
+        (_start, _end) = ContentTextUnits.Enclosing(written, at, read);
         return moved;
     }
 
     public int MoveEndpointByUnit(TextRangeEndpoint endpoint, TextRangeUnit unit, int count)
     {
-        var (at, moved) = ContentTextUnits.Stepped(Document, Endpoint(endpoint), Unit(unit), count);
+        var (at, moved) = ContentTextUnits.Stepped(Written, Endpoint(endpoint), Unit(unit), count);
 
         Set(endpoint, at);
         return moved;
@@ -420,7 +421,7 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     public void RemoveFromSelection() => throw new InvalidOperationException("Only one stretch is picked out at a time.");
 
     public void ScrollIntoView(bool alignToTop) =>
-        peer.TextSurface.ScrollToLine(Document.LineOf(Ends.Start), alignToTop ? ShownPlace.Top : ShownPlace.Nearest);
+        peer.TextSurface.ScrollToLine(Written.LineOfWritten(Ends.Start), alignToTop ? ShownPlace.Top : ShownPlace.Nearest);
 
     public IReadOnlyList<AutomationPeer> GetChildren() => [];
 

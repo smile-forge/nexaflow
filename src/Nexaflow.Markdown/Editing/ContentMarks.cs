@@ -45,15 +45,15 @@ public readonly record struct ContentMark(ContentMarkKind Kind, int Start, int L
 /// however many layers read them (<see cref="Lines"/>), and what any layer works out from each of those lines, worked out once for them all
 /// (<see cref="Read{T}"/>).
 /// </summary>
-public sealed class ContentMarkRequest(ContentDocument document, int start, int end)
+public sealed class ContentMarkRequest(IWrittenSource written, int start, int end)
 {
     private IReadOnlyList<DrawnLine>? _lines;
 
     /// <summary>What has been made of the lines drawn, by the reading that made it.</summary>
     private Dictionary<object, object>? _readings;
 
-    /// <summary>The document drawn.</summary>
-    public ContentDocument Document { get; } = document;
+    /// <summary>What is written where it is drawn, asked of the parser holding it.</summary>
+    public IWrittenSource Written { get; } = written;
 
     /// <summary>Where the stretch drawn starts.</summary>
     public int Start { get; } = start;
@@ -89,16 +89,17 @@ public sealed class ContentMarkRequest(ContentDocument document, int start, int 
 
     private List<DrawnLine> Sliced()
     {
-        var document = this.Document;
-        var (start, end) = (Math.Clamp(this.Start, 0, document.Length), Math.Clamp(this.End, 0, document.Length));
+        var written = this.Written;
+        var length = written.LengthWritten;
+        var (start, end) = (Math.Clamp(this.Start, 0, length), Math.Clamp(this.End, 0, length));
         var lines = new List<DrawnLine>();
 
-        for (var line = document.LineOf(start); line < document.LineCount; line++)
+        for (var line = written.LineOfWritten(start); line < written.LinesWritten; line++)
         {
-            var (from, to) = document.LineAt(document.OffsetOf(line));
+            var (from, to) = written.LineAroundWritten(written.LineWrittenAt(line));
             if (from > end) break;
 
-            lines.Add(new DrawnLine(line, from, to, document.Slice(from, to - from).TrimEnd('\r', '\n')));
+            lines.Add(new DrawnLine(line, from, to, written.WrittenBetween(from, to - from).TrimEnd('\r', '\n')));
         }
 
         return lines;

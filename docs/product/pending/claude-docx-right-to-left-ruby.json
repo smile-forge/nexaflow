@@ -533,13 +533,50 @@
           "class": "KeptRegions"
         }
       ]
+    },
+    "content-editor": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentEditor.cs",
+          "class": "ContentEditor"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentAnchor.cs",
+          "class": "ContentAnchors"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentWordEdges.cs",
+          "class": "ContentWordEdges"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentChange.cs",
+          "class": "ContentChange",
+          "method": "Carried"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Keys.cs",
+          "class": "ContentEngine",
+          "method": "Commanded"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/IWrittenSource.cs",
+          "class": "IWrittenSource"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 17,
+  "changed_sets": 18,
   "touched_nodes": [
     "code-folding",
     "content-column-selection",
+    "content-editor",
     "docx-editing",
     "latex-writable-ast",
     "markdown-caret-crossing",

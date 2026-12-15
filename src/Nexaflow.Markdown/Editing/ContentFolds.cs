@@ -17,9 +17,12 @@ namespace Nexaflow.Markdown.Editing;
 public sealed class ContentFolds : IDisposable
 {
     private readonly EditedDocument _document;
+
+    /// <summary>What is written in the document, asked of the parser of what shows it — which line a fold's ends are on.</summary>
+    private readonly Func<IWrittenSource> _written;
     private readonly List<(ContentAnchor Start, ContentAnchor End)> _folds = [];
 
-    internal ContentFolds(EditedDocument document) => _document = document;
+    internal ContentFolds(EditedDocument document, Func<IWrittenSource> written) => (_document, _written) = (document, written);
 
     /// <summary>Raised when something is folded away or opened again.</summary>
     public event EventHandler? Changed;
@@ -46,8 +49,8 @@ public sealed class ContentFolds : IDisposable
     {
         this.Pruned();
 
-        var document = _document.Current;
-        return _folds.Any(fold => Hides(document, fold.Start.Offset, fold.End.Offset, offset));
+        var written = _written();
+        return _folds.Any(fold => Hides(written, fold.Start.Offset, fold.End.Offset, offset));
     }
 
     /// <summary>Folds away the lines after the one <paramref name="start"/> is on, up to the one <paramref name="end"/> is on — false where there are none.</summary>
@@ -74,8 +77,8 @@ public sealed class ContentFolds : IDisposable
     /// <summary>Opens every fold hiding the line <paramref name="offset"/> is on — what a caret, a match or a jump landing there does.</summary>
     public bool Reveal(int offset)
     {
-        var document = _document.Current;
-        if (!this.Opened(fold => Hides(document, fold.Start.Offset, fold.End.Offset, offset))) return false;
+        var written = _written();
+        if (!this.Opened(fold => Hides(written, fold.Start.Offset, fold.End.Offset, offset))) return false;
 
         this.Changed?.Invoke(this, EventArgs.Empty);
         return true;
@@ -99,15 +102,15 @@ public sealed class ContentFolds : IDisposable
     }
 
     /// <summary>
-    /// Whether a fold from <paramref name="start"/> to <paramref name="end"/> hides the line <paramref name="offset"/> is on in
-    /// <paramref name="document"/>: a line after the one its start is on, up to and with the one its end is on.
+    /// Whether a fold from <paramref name="start"/> to <paramref name="end"/> hides the line <paramref name="offset"/> is on in what
+    /// <paramref name="written"/> holds: a line after the one its start is on, up to and with the one its end is on.
     /// </summary>
-    public static bool Hides(ContentDocument document, int start, int end, int offset)
+    public static bool Hides(IWrittenSource written, int start, int end, int offset)
     {
-        var (head, last) = (document.LineOf(start), document.LineOf(end));
+        var (head, last) = (written.LineOfWritten(start), written.LineOfWritten(end));
         if (last <= head) return false;
 
-        var line = document.LineOf(offset);
+        var line = written.LineOfWritten(offset);
         return line > head && line <= last;
     }
 
@@ -124,8 +127,8 @@ public sealed class ContentFolds : IDisposable
 
     private bool Folded(int start, int end)
     {
-        var document = _document.Current;
-        if (end <= start || document.LineOf(end) <= document.LineOf(start) || this.IsFolded(start)) return false;
+        var written = _written();
+        if (end <= start || written.LineOfWritten(end) <= written.LineOfWritten(start) || this.IsFolded(start)) return false;
 
         _folds.Add((_document.Anchor(start), _document.Anchor(end, leansAfter: true)));
         return true;
@@ -151,7 +154,7 @@ public sealed class ContentFolds : IDisposable
     /// <summary>Lets go of every fold whose characters were all taken out, or whose lines came to be one.</summary>
     private void Pruned()
     {
-        var document = _document.Current;
-        this.Opened(fold => fold.End.Offset <= fold.Start.Offset || document.LineOf(fold.End.Offset) <= document.LineOf(fold.Start.Offset));
+        var written = _written();
+        this.Opened(fold => fold.End.Offset <= fold.Start.Offset || written.LineOfWritten(fold.End.Offset) <= written.LineOfWritten(fold.Start.Offset));
     }
 }

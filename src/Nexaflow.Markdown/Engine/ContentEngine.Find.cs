@@ -150,7 +150,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Goes to a line, counting from one — and to the whole of whatever drew it, where a line is inside a picture.</summary>
-    internal bool GoToLine(int line) => ShowPlace(MarkdownFind.Line(this.WrittenSource, line), choose: false);
+    internal bool GoToLine(int line) => ShowPlace(MarkdownFind.Line(this.Parser, line), choose: false);
 
     /// <summary>
     /// Goes where a deep link leads (<see cref="ContentPath"/>) — a heading by the name it answers to, and what the link says under it in its

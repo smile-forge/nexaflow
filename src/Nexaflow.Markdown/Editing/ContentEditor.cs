@@ -41,6 +41,9 @@ public interface IContentEditorView
 
     /// <summary>What the source comes to as its language counts it, asked of the parser of the source it shows — what a footer says.</summary>
     Nexaflow.Markdown.Engine.SourceStats Stats();
+
+    /// <summary>What is written, asked of the parser of the source it shows.</summary>
+    IWrittenSource Written { get; }
 }
 
 /// <summary>
@@ -76,7 +79,7 @@ public sealed class ContentEditor : IDisposable
         _state = new EditState(0);
 
         this.Marks.Add(this.Found);
-        this.Folds = new ContentFolds(this.Document);
+        this.Folds = new ContentFolds(this.Document, () => this.Written);
         this.Document.Changed += this.Elsewhere;
     }
 
@@ -122,13 +125,28 @@ public sealed class ContentEditor : IDisposable
     /// <summary>Raised when which lines are on the page changes.</summary>
     public event EventHandler? Scrolled;
 
-    /// <summary>What is picked out, joined in order — a block of columns a line of it a line — read from the document when asked.</summary>
+    /// <summary>What is picked out, joined in order — a block of columns a line of it a line — asked of what is written when asked.</summary>
     public string SelectedText()
     {
-        var document = this.Document.Current;
+        var written = this.Written;
         return _state.Selected is ColumnRanges block
-            ? ColumnSelection.Text(document, block)
-            : string.Concat(_state.Selection.Select(range => document.Slice(range.Start, Math.Max(0, Math.Min(range.End, document.Length) - range.Start))));
+            ? written.ColumnsWritten(block)
+            : string.Concat(_state.Selection.Select(range => written.WrittenBetween(range.Start, range.Length)));
+    }
+
+    /// <summary>
+    /// What is written, asked of the parser of the source what shows it shows — of the document read as plain text while nothing shows it. Nothing
+    /// here reads the characters: a source is read only by the parser holding it.
+    /// </summary>
+    public IWrittenSource Written => _view?.Written ?? this.PlainlyWritten();
+
+    /// <summary>The parser asked while nothing shows it: of the document as it now reads, made again only when it is written in.</summary>
+    private Nexaflow.Markdown.Engine.SourceParser? _plain;
+
+    private IWrittenSource PlainlyWritten()
+    {
+        var current = this.Document.Current;
+        return _plain is { } plain && ReferenceEquals(plain.Source, current) ? plain : _plain = Nexaflow.Markdown.Engine.SourceParser.Plain(current);
     }
 
     // ── What a host asks ────────────────────────────────────────────────────
@@ -141,15 +159,15 @@ public sealed class ContentEditor : IDisposable
     public void Select(int start, int length) => this.Take(_state.Select(start, length));
 
     /// <summary>Picks out everything written.</summary>
-    public void SelectAll() => this.Select(0, this.Document.Current.Length);
+    public void SelectAll() => this.Select(0, this.Written.LengthWritten);
 
     /// <summary>Picks out lines <paramref name="first"/> to <paramref name="last"/>, counting from nought, line breaks and all.</summary>
     public void SelectLines(int first, int last)
     {
-        var document = this.Document.Current;
+        var written = this.Written;
         var (from, to) = (Math.Min(first, last), Math.Max(first, last));
-        var start = document.OffsetOf(from);
-        var end = to + 1 < document.LineCount ? document.OffsetOf(to + 1) : document.Length;
+        var start = written.LineWrittenAt(from);
+        var end = to + 1 < written.LinesWritten ? written.LineWrittenAt(to + 1) : written.LengthWritten;
 
         this.Select(start, end - start);
     }
@@ -282,7 +300,7 @@ public sealed class ContentEditor : IDisposable
                  : _state.Caret == _state.Selection[0].Start ? _state.Selection[^1].End
                  : _state.Selection[0].Start;
 
-        var to = Math.Clamp(offset, 0, this.Document.Current.Length);
+        var to = Math.Clamp(offset, 0, this.Written.LengthWritten);
         var picked = _state.Select(Math.Min(from, to), Math.Abs(to - from));
 
         return picked with { Caret = to };
@@ -329,8 +347,7 @@ public sealed class ContentEditor : IDisposable
             _taking = false;
         }
 
-        var document = this.Document.Current;
-        this.Stood(new EditState(Math.Clamp(change.Caret, 0, document.Length), change.Chooses ?? change.PicksOut, change.Raw));
+        this.Stood(new EditState(Math.Clamp(change.Caret, 0, this.Written.LengthWritten), change.Chooses ?? change.PicksOut, change.Raw));
     }
 
     /// <summary>

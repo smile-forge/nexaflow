@@ -425,11 +425,11 @@ public sealed partial class ContentEngine : IContentEditorView
             var was = _source?.Source ?? value.Current;
             this.Holding(value);
             this.Unadopted(value);
-            this.Rooted(Language(_named), _named, value.Current);
+            var parser = this.Rooted(Language(_named), _named, value.Current);
 
             // Once the content is shown, taken up where reading starts — as a fresh start puts it (RaiseSourceChanged) — so the document is
             // laid once, there, rather than at its top and then again where the caret goes.
-            var caret = _shownAs is not null && !ViewHandedOver ? WhereReadingStarts(value.Current.Length) : 0;
+            var caret = _shownAs is not null && !ViewHandedOver ? WhereReadingStarts(parser.LengthWritten) : 0;
             this.Apply(new EditState(caret), notify: false, from: before);
             _last = this.State;
 
@@ -552,6 +552,9 @@ public sealed partial class ContentEngine : IContentEditorView
 
     /// <summary>What the source comes to as its language counts it: asked of its root parser, which alone reads it, with where the caret stands.</summary>
     SourceStats IContentEditorView.Stats() => this.Parser.Stats(this.State.Caret);
+
+    /// <summary>What is written, asked of the parser of the source it shows — what a view of it, its margins and a screen reader ask.</summary>
+    public IWrittenSource Written => this.Parser;
 
     void IContentEditorView.Make(ContentEditing edit)
     {

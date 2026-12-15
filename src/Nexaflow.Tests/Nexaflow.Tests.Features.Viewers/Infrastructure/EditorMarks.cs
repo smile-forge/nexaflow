@@ -8,7 +8,7 @@ public static class EditorMarks
     /// <summary>The marks <paramref name="editor"/>'s layers make with <paramref name="token"/> over the whole of its document: where each starts and how far it runs.</summary>
     public static IReadOnlyList<(int Start, int Length)> MarkedBy(ContentEditor editor, string token)
     {
-        var document = editor.Document.Current;
-        return [.. editor.Marks.Mark(new ContentMarkRequest(document, 0, document.Length)).Where(mark => mark.Token == token).Select(mark => (mark.Start, mark.Length))];
+        var written = editor.Written;
+        return [.. editor.Marks.Mark(new ContentMarkRequest(written, 0, written.LengthWritten)).Where(mark => mark.Token == token).Select(mark => (mark.Start, mark.Length))];
     }
 }

@@ -289,7 +289,10 @@ public sealed partial class ContentEngine
     /// </summary>
     private SourceParser Parser => this.Rooted(Language(_named), _named, _source?.Source ?? this.EditedDocument.Current);
 
-    /// <summary>What is written, as the parser of what is shown holds it — handed to what searches, marks or folds it, never read here.</summary>
+    /// <summary>
+    /// The source its parser holds, as it now stands — for the tests that look at what was written. Nothing in the engine reads it: what is written
+    /// is asked of the parser (<see cref="Written"/>).
+    /// </summary>
     internal ContentDocument WrittenSource => this.Parser.Source;
 
     /// <summary>The version of what is written the last state stood in was laid from — how a state tells a change written from a caret moved.</summary>

@@ -42,4 +42,6 @@ public sealed class ScrollRecorder : IContentEditorView
 
     public Nexaflow.Markdown.Engine.SourceStats Stats() => new([]);
 
+    public IWrittenSource Written => Nexaflow.Markdown.Engine.SourceParser.Plain(_editor.Document.Current);
+
 }

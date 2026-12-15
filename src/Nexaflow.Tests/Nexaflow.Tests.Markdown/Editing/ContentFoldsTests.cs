@@ -1,6 +1,7 @@
 using System.Linq;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Markdown.Editing;
@@ -15,7 +16,7 @@ public class ContentFoldsTests
     [TestMethod]
     public void AFold_HidesTheLinesAfterTheOneItStartsOn_UpToTheOneItEndsOn()
     {
-        var document = ContentDocument.Of(Code);
+        var document = SourceParser.Plain(ContentDocument.Of(Code));
         var (start, end) = (Code.IndexOf('{'), Code.LastIndexOf('}'));
 
         Assert.IsFalse(ContentFolds.Hides(document, start, end, Code.IndexOf("class", System.StringComparison.Ordinal)), "the line before it");

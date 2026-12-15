@@ -42,7 +42,7 @@ public sealed record SourceReading(ContentLanguage Language, string Named, int W
 /// this; one that does neither is read by this as it stands, with the reading its description gives (<see cref="ContentLanguage"/>).
 /// </para>
 /// </summary>
-public class SourceParser : ITranspile
+public class SourceParser : ITranspile, IWrittenSource
 {
     /// <summary>What has been read of the source, or null before anything has.</summary>
     private ContentUnits? _units;
@@ -440,6 +440,58 @@ public class SourceParser : ITranspile
 
     /// <summary>What a block of columns picks out, a line of it a line, as what is written ends its lines.</summary>
     public string ColumnsWritten(ColumnRanges block) => ColumnSelection.Text(this.Source, block);
+
+    /// <inheritdoc/>
+    public int WordEdgeWritten(int at, bool forward) => ContentWordEdges.Next(this.Source, at, forward);
+
+    /// <inheritdoc/>
+    public object VersionWritten => this.Source;
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<(int Start, int Length)> FoundWritten(Func<string, IReadOnlyList<(int Index, int Length)>> occurrences) =>
+        MarkdownFind.Every(this.Source.ToString(), occurrences);
+
+    /// <inheritdoc/>
+    public List<(int Start, int Length)> FoundOnLines(Func<string, IReadOnlyList<(int Index, int Length)>> occurrences) =>
+        ContentSearch.Lines(this.Source, occurrences);
+
+    /// <inheritdoc/>
+    public List<(int Start, int Length)> FoundAgain(object version, IReadOnlyList<(int Start, int Length)> found,
+                                                    Func<string, IReadOnlyList<(int Index, int Length)>> occurrences) =>
+        version is ContentDocument before ? ContentSearch.Again(before, this.Source, found, occurrences) : ContentSearch.Lines(this.Source, occurrences);
+
+    /// <inheritdoc/>
+    public ContentChange? ChangeWrittenSince(object version) => version is ContentDocument before ? ContentDocument.Between(before, this.Source) : null;
+
+    /// <inheritdoc/>
+    public int CarriedSince(object version, int offset)
+    {
+        if (version is not ContentDocument before || ContentDocument.Between(before, this.Source) is not { } change) return offset;
+        if (!change.Writes.Any(write => write.Start <= offset && offset < write.End)) return change.Carried(offset);
+
+        var writes = change.Writes.Select(write => write.Start <= offset && offset < write.End ? Narrowed(write, before) : write).ToList();
+        return new ContentChange(writes, change.Caret).Carried(offset);
+    }
+
+    /// <summary><paramref name="write"/> over <paramref name="before"/> without what it writes again as it was, at either end.</summary>
+    private static ContentWrite Narrowed(ContentWrite write, ContentDocument before)
+    {
+        var (was, text) = (before.Slice(write.Start, write.Length), write.Text);
+        var start = was.AsSpan().CommonPrefixLength(text);
+        var room = Math.Min(was.Length, text.Length) - start;
+
+        var same = 0;
+        while (same < room && was[was.Length - 1 - same] == text[text.Length - 1 - same]) same++;
+
+        return new ContentWrite(write.Start + start, write.Length - start - same, text[start..(text.Length - same)]);
+    }
+
+    /// <summary>
+    /// A parser of <paramref name="source"/> read as plain text, read only when something asks — what is written in a document nothing shows,
+    /// asked as a view of it asks the parser of what shows it.
+    /// </summary>
+    public static SourceParser Plain(ContentDocument source) =>
+        new(source, new SourceReading(Languages.Shipped.Text, string.Empty, int.MaxValue, int.MaxValue));
 
     /// <summary>
     /// Told that <paramref name="change"/> wrote <paramref name="before"/> into the source this now holds — for what a parser carries through each

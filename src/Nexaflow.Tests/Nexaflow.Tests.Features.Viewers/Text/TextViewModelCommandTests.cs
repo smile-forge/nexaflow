@@ -141,6 +141,6 @@ public class TextViewModelCommandTests
         Assert.AreEqual(0, vm.SearchMatchCount);
         Assert.AreEqual(string.Empty, vm.CurrentSearchTerm);
         Assert.AreEqual(0, vm.MiniMapMarks.Count);
-        Assert.AreEqual(0, vm.Editor.Marks.Mark(new ContentMarkRequest(vm.Document.Current, 0, vm.Document.Current.Length)).Count, "nothing is marked");
+        Assert.AreEqual(0, vm.Editor.Marks.Mark(new ContentMarkRequest(vm.Editor.Written, 0, vm.Editor.Written.LengthWritten)).Count, "nothing is marked");
     }
 }

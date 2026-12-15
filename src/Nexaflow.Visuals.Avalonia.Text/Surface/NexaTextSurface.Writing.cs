@@ -21,7 +21,7 @@ public sealed partial class NexaTextSurface : IDropTarget
     public void BeginEdit()
     {
         Focus();
-        Editor.TakeCaret(Editor.Document.Current.Length);
+        Editor.TakeCaret(Editor.Written.LengthWritten);
     }
 
     /// <summary>

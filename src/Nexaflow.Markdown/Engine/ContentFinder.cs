@@ -28,7 +28,7 @@ public sealed class ContentFinder
 
     internal ContentFinder(ContentEngine engine) => _engine = engine;
 
-    private PlaceFind Finding => _finding ??= new PlaceFind(() => _engine.WrittenSource, () => _engine.Editor.Found, place => _engine.ShowPlace(place));
+    private PlaceFind Finding => _finding ??= new PlaceFind(() => _engine.Written, () => _engine.Editor.Found, place => _engine.ShowPlace(place));
 
     /// <summary>Everywhere the document says what was looked for, in the order a reader comes to them.</summary>
     public IReadOnlyList<(int Start, int Length)> Found => _finding?.Places ?? [];
@@ -42,7 +42,7 @@ public sealed class ContentFinder
     /// </summary>
     public int Word(string? term) => Finding.Find(() => _engine.ReadsAsDrawn
         ? MarkdownFind.Drawn(_engine.DrawnWords, term)
-        : MarkdownFind.In(_engine.Laid, _engine.WrittenSource.ToString(), term));
+        : MarkdownFind.In(_engine.Laid, _engine.Written, term));
 
     /// <summary>
     /// The same, for a question more complicated than a word — what a search box worked out — going to the first place at or after
@@ -54,7 +54,7 @@ public sealed class ContentFinder
             ? Finding.Find(new LineQuery(inLines), from)
             : Finding.Find(() => _engine.ReadsAsDrawn
                 ? _engine.DrawnWords.Every(occurrences)
-                : MarkdownFind.In(_engine.Laid, _engine.WrittenSource.ToString(), occurrences), from);
+                : MarkdownFind.In(_engine.Laid, _engine.Written, occurrences), from);
 
     /// <summary>
     /// What was found, found again in the document as it now reads — written in here, written in somewhere else, taken back — with the one
@@ -96,10 +96,10 @@ public sealed class ContentFinder
         var (start, _) = Found[at];
 
         if (_engine.ReadsAsDrawn) return _engine.DrawnWords.LineAt(start);
-        var document = _engine.WrittenSource;
-        var (from, length) = MarkdownFind.Line(document, MarkdownFind.LineAt(document, start));
+        var written = _engine.Written;
+        var (from, length) = MarkdownFind.Line(written, MarkdownFind.LineAt(written, start));
 
-        return document.Slice(from, length).Trim();
+        return written.WrittenBetween(from, length).Trim();
     }
 
     /// <summary>

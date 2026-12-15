@@ -306,5 +306,7 @@ public class ContentEditorTests
         public void Make(ContentEditing edit) => this.Made.Add(edit);
 
         public Nexaflow.Markdown.Engine.SourceStats Stats() => new([]);
+
+        public IWrittenSource Written => Nexaflow.Markdown.Engine.SourceParser.Plain(this.Editor?.Document.Current ?? ContentDocument.Of(string.Empty));
     }
 }

@@ -122,7 +122,7 @@ public sealed partial class ContentEngine
         foreach (var layer in layers) any |= !layer.IsEmpty;
         if (!any) return null;
 
-        return layers.Mark(new ContentMarkRequest(this.WrittenSource, near.Start, near.End) { Syntax = ShownSyntax });
+        return layers.Mark(new ContentMarkRequest(this.Parser, near.Start, near.End) { Syntax = ShownSyntax });
     }
 
     /// <summary>

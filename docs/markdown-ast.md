@@ -40,8 +40,8 @@ permissions are unremarkable.
 languages and their parsers, stages and builders, and under `Engine/` the engine itself — `ContentEngine`, the language
 table and each language's edits and ribbon models, the stages the engine adds, find, the view's numbers (the room content
 is laid in, where the page stands, which lines, marks and carets stand near the screen), what a copy holds, and the walk
-that writes a document out — with each view's editing state (`ContentEditor`, `ContentFind`) and a document read by
-characters, words and lines (`ContentTextUnits`) in `Editing/`. What draws it is `Nexaflow.Visuals.Avalonia.Text`: the surface
+that writes a document out — with each view's editing state (`ContentEditor`, `ContentFind`) and what is written read by
+characters, words and lines (`ContentTextUnits`, asked of the parser through `IWrittenSource`) in `Editing/`. What draws it is `Nexaflow.Visuals.Avalonia.Text`: the surface
 (`NexaTextSurface`), turning Avalonia's keys, pointer, properties, scrolling, commands and the screen reader's text pattern into
 the engine's calls; the element, which paints; the margins; the clipboard's formats; and the medium and painter (`Painting/`).
 Its medium sets words as Windows sets them — a face's lines stood as DirectWrite stands them, a character the face lacks set in
@@ -753,7 +753,16 @@ surface makes one of its own. The engine showing it is its view (`IContentEditor
 there, pick that out, write this over it, bring line forty half way down — goes to the engine and is made as a key is made,
 and the engine says back where it now stands (`ContentEditor.Stood`), so the editor stands wherever the engine does and says
 so once (`CaretMoved`, `SelectionChanged`, `Scrolled`). With nothing showing it the editor makes what it is asked itself, and
-a line asked for waits for something to show it, so a view-model drives it, and is tested, with no control at all. A place
+a line asked for waits for something to show it, so a view-model drives it, and is tested, with no control at all.
+
+**What is written is the parser's to say.** Nothing but the parser holding a source reads its characters: the editor, its folds,
+the margins' line numbers and fold marks, the marks laid over the screen, go to line, a copy, find and the screen reader's text
+pattern all ask it (`IWrittenSource`, which `SourceParser` is) — how long it is, its lines, a stretch of it, where a word ends,
+the places a query finds and where they went after a change. The view hands it out (`ContentEditor.Written`, the engine's
+parser); with nothing showing it, the editor asks a parser of the document read as plain text (`SourceParser.Plain`). A find
+holds only places and the version they were found in (`IWrittenSource.VersionWritten`) and asks the parser to find them again
+or carry them, so the characters a change wrote over are compared only by the parser. The file a long page stands over is read by
+what holds it (`ShownFile`, `ContentFileWindow`, `FileFind`), which is that file's source. A place
 held in the document — a fold's ends, a mark, a bookmark — is a `ContentAnchor` (`EditedDocument.Anchor`), carried through
 every change and every step taken back before the change is said, by the one rule every place is carried by
 (`ContentChange.Carried`): what is written in front of it pushes it along, and a stretch written over that holds it leaves it
@@ -777,8 +786,8 @@ lines of a file a page shows (`FileFind`, through `ShownFile`, so a window onto 
 whole file) it reads a line at a time off the page, finds the lines a query (`LineQuery`) finds, marks the query's matches on the
 lines drawn and no others, steps from the line looked at or from the caret, narrows to lines chosen, and runs again once writing
 pauses, the reader kept on the match they were on. Over a document held whole (`PlaceFind`) it finds a place at a time — by a
-query asked of each line, found again after an edit only on the lines it touched, or by a finder reading what a page draws — and
-is found again when the page says the document has come to read. The Text and log viewers, the code editor, the Markdown page and
+query the parser asks of each line, found again after an edit only on the lines it touched, or by a finder reading what a page
+draws — and is found again when the page says the document has come to read. The Text and log viewers, the code editor, the Markdown page and
 the surface all drive it.
 
 What happened is the engine's to say, and the surface says it again to the page as routed events: `SourceChanged` (what

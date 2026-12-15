@@ -286,7 +286,7 @@ public sealed partial class ContentEngine
 
         foreach (var place in places)
         {
-            var at = window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Document.Length - 1, 0)));
+            var at = window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Parser.LengthWritten - 1, 0)));
             if (at < 0 || !window.Units[at].Unit.Skipped) continue;
 
             window.Parser.ReadInto(at, place, most: 4);
@@ -307,7 +307,7 @@ public sealed partial class ContentEngine
         }
 
         foreach (var place in this.ReaderPlaces(state))
-            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Document.Length - 1, 0))) is >= 0 and var at && window.Units[at].Unit.Skipped)
+            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Parser.LengthWritten - 1, 0))) is >= 0 and var at && window.Units[at].Unit.Skipped)
                 return true;
 
         return false;
@@ -352,7 +352,7 @@ public sealed partial class ContentEngine
 
         var held = new HashSet<int>();
         foreach (var place in this.ReaderPlaces(state))
-            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Document.Length - 1, 0))) is >= 0 and var at) held.Add(window.Units[at].Start);
+            if (window.Units.IndexAt(Math.Clamp(place, 0, Math.Max(window.Parser.LengthWritten - 1, 0))) is >= 0 and var at) held.Add(window.Units[at].Start);
 
         foreach (var start in read.Where(start => !held.Contains(start)).OrderByDescending(start => Math.Abs((long)start - centre)).Take(read.Count - KeptRead).ToList())
         {
@@ -430,7 +430,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal bool Uncover(int offset)
     {
-        if ((_window ?? _seen) is not { } window || offset < 0 || offset > window.Document.Length) return false;
+        if ((_window ?? _seen) is not { } window || offset < 0 || offset > window.Parser.LengthWritten) return false;
         if (this.LaidAt(window, offset)) return false;
 
         Uncovering(offset);

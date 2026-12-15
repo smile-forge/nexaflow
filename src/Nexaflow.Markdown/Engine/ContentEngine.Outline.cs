@@ -288,16 +288,16 @@ public sealed partial class ContentEngine
 
         var (unit, start) = window.Listed[index];
         var end = start + unit.Width;
-        var document = window.ListedIn;
+        var written = window.Parser;
         var lines = 0;
 
         foreach (var section in _folded)
         {
             if (!section.Name.StartsWith(CodeFoldName, StringComparison.Ordinal) || section.End < start || section.Start >= end) continue;
 
-            var first = document.OffsetOf(document.LineOf(section.Start) + 1);
+            var first = written.LineWrittenAt(written.LineOfWritten(section.Start) + 1);
             var (low, high) = (Math.Max(first, start), Math.Min(section.End, end - 1));
-            if (high >= low) lines += document.LineOf(high) - document.LineOf(low) + 1;
+            if (high >= low) lines += written.LineOfWritten(high) - written.LineOfWritten(low) + 1;
         }
 
         return lines == 0 ? 0 : lines * LinedSetting.LineHeight(LinedSetting.Typed(style), _medium, style.DevicePixel);

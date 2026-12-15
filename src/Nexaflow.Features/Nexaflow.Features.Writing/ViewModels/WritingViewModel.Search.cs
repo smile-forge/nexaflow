@@ -111,7 +111,7 @@ public sealed partial class WritingViewModel : ISearchable
         {
             if (_sourceFind is { } find) return find;
 
-            _sourceFind = new PlaceFind(() => Document.Current, () => null, Reveal);
+            _sourceFind = new PlaceFind(() => Editor.Written, () => null, Reveal);
             _sourceFind.Changed += OnSourceFound;
             return _sourceFind;
         }

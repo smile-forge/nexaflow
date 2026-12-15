@@ -137,7 +137,7 @@ public sealed partial class ContentEngine
     private Laid LaidFrom(ContentLanguage language, string? named, ContentWindow window, EditState state, LayoutStyle style, double room,
                           bool readOnly, Keeping holding, Func<double[], IReadOnlyCollection<int>> wanted) =>
         this.Laying(window, language, this.ShowingFor(language, named, window, state.Raw, style, readOnly), room, readOnly, holding,
-                    LayoutStanding.Alone, wanted, window.Units.Done ? 0 : window.Document.Length - window.Units.Reached);
+                    LayoutStanding.Alone, wanted, window.Units.Done ? 0 : window.Parser.LengthWritten - window.Units.Reached);
 
     /// <summary>
     /// What <paramref name="window"/> has read, taken in to be worked over (<see cref="Listing"/>) with what the reader opened in each diagram, or in
