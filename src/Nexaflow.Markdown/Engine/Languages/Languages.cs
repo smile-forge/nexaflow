@@ -203,8 +203,8 @@ internal static class Shipped
         };
 
     /// <summary>
-    /// A Word document, held as the text of its package's parts (<see cref="DocxParser"/>): read whole, since where its pages break is only
-    /// known by laying all of it, and laid as its pages (<see cref="DocxBuilder"/>), each block kept and laid again only where it changed.
+    /// A Word document, held as the text of its package's parts (<see cref="DocxParser"/>): read whole, and laid as its pages
+    /// (<see cref="DocxBuilder"/>), poured only as far as the reader reaches, each block laid as the pouring comes to it and laid again only where it changed.
     /// </summary>
     public static readonly ContentLanguage Docx = new(
         Reads: static word => DocxParser.Language.Equals(word?.Trim(), StringComparison.OrdinalIgnoreCase),
@@ -284,7 +284,8 @@ internal static class Shipped
         ],
     Builder: ContentLayouts.Odt)
         {
-            // Read whole as one unit, so its pages follow one another, and laid where the reader is: only the pages they reach are set.
+            // Read as one unit, so its pages follow one another, only as far as the reader reaches and read on as they come to more; laid where the reader
+            // is: only the pages they reach are filled and set.
             Windowed = Nexaflow.Markdown.Odt.OdtParser.InPlace,
             ReadsInPlace = Nexaflow.Markdown.Odt.OdtParser.InPlace,
             Writable = true,

@@ -954,7 +954,8 @@ it read again, never on a guess about what an edit touched:
   worked over whole. `DocxRereadingTests`, `OdtRereadingTests`, `RtfRereadingTests` and `MarkdownRereadingTests` hold what a parse
   says against what it read, and `DocxKeptStagesTests`, `OdtKeptStagesTests` and `MarkdownRereadingTests` every stage's following
   against its tree worked over from nothing.
-- **A Word document lays only what a change reached, and pours its pages again only from where it landed.** A table is laid
+- **A Word document lays only what a change reached and what the reader reaches, and pours its pages again only from where
+  it landed.** A table is laid
   as its rows (`DocxTableLaid`): a row written in is laid again in the columns the table has, every other row kept, and the
   paging puts the rows down one by one. A block kept is put down as it was laid, and what it names is found in the reading
   as it now is only on a page a reader reaches (`DocxPlaced`, `DocxBlockAt`). The pouring is kept (`DocxPoured`): the pages
@@ -962,7 +963,12 @@ it read again, never on a guess about what an edit touched:
   it from the first page that starts as one of them did, after everything poured otherwise. The body's blocks are flowed
   again only where the reading's change lands (`DocxBuilder.SectionsFollowed`): each section's blocks are spliced through
   the change and the blocks after it moved along (`DocxBlockAt.MovedBy`), each standing in the body as the laying finds it
-  (`DocxBodyAt`); a change touching a paragraph that ends a section flows the body whole. The pages are put down sixteen at a
+  (`DocxBodyAt`); a change touching a paragraph that ends a section flows the body whole, and laid again for a reader who moved,
+  nothing written, the sections and the pouring are the very ones laid before. A block nothing laid before is laid only once the
+  pouring comes to it (`DocxFlowBlock.LaidBy`), and the pouring stops before the first block of a page starting past what the reader
+  reaches, every place the reader names behind it, never short of what the kept pouring poured (`DocxPaging.Enough`); poured on from
+  where it stopped once the reader comes past it, the blocks it has not come to leave room for about as many pages as they come to,
+  counted with the pages for a page count (`DocxBuilder.PagesUnpoured`). The pages are put down sixteen at a
   time (`PageRuns`), each run a tree of its own, mounted at its first page's top: a run holding the same pages at the same
   heights, in the same paper, with none of them put together this time, is mounted again as it was. `DocxKeptLayingTests` holds a
   document typed in to the same document laid from nothing, and `DocxKeptLayingCorpusTests` real documents

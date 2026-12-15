@@ -8,10 +8,12 @@ namespace Nexaflow.Markdown.Layout.Docx;
 /// then the next column, then a new page — with each section starting where its kind says, a paragraph's space above and below it, a page
 /// broken before a paragraph that asks, a paragraph kept with the next or kept whole, no line of a paragraph left alone at the top or bottom
 /// of a page where it asks for that, a table's heading rows set again at the top of every page it runs onto, and the breaks written in the
-/// text obeyed.
+/// text obeyed. Asked for what a reader reaches (<paramref name="asked"/>), it pours only until a page starts past it, every place it names
+/// behind it, and never short of what the kept pouring poured — laying each block only as it comes to it (<see cref="DocxFlowBlock.LaidBy"/>);
+/// the pages stand <paramref name="pageMargin"/> apart either side.
 /// </summary>
 internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, string story, Func<DocxPage, bool, (LayoutTree Tree, double Height)?> margins, DocxNotesLaying notes,
-                                 DocxPoured? kept = null)
+                                 DocxPoured? kept = null, LayoutReach? asked = null, double pageMargin = 0)
 {
     private readonly List<DocxPage> _pages = [];
 
@@ -42,6 +44,19 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// <summary>The paragraphs drawn round as one: their borders and shading, and the stretch of the column they cover.</summary>
     private Group? _group;
 
+    /// <summary>How many sections the body has: what is poured past them is the endnotes, which the pouring never stops in.</summary>
+    private int _body;
+
+    /// <summary>Where the pouring stopped, once its pages passed what the reader reaches — null where it poured on to the end.</summary>
+    private (int Section, int Block)? _stopped;
+
+    /// <summary>As far as the pouring pours, whatever the reader reaches: as far as the kept pouring poured.</summary>
+    private (int Section, int Block) _fillTo;
+
+    /// <summary>How tall the first of the pages poured stand, with the room round each, and how many that is.</summary>
+    private double _tall;
+    private int _measured;
+
     private sealed class Group
     {
         public required DocxParagraphLook Look;
@@ -55,10 +70,13 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// <summary>
     /// Every section poured onto pages, in order, then the endnotes — poured again only from the page a change reaches where the pouring before is kept
     /// (<see cref="Resumed"/>): its pages before that taken as they were, and its pages after the change taken as they were from the first page that starts
-    /// as one of them did, at the same place among the pages, after everything poured otherwise.
+    /// as one of them did, at the same place among the pages, after everything poured otherwise. Poured as far as a reader reaches, it stops before the
+    /// first block of a page starting past the reach (<see cref="Enough"/>), and pours on from where a kept pouring stopped once the reader comes past it.
     /// </summary>
     public DocxPoured Pages(IReadOnlyList<DocxFlowSection> sections, IReadOnlyList<DocxFlowBlock> endnotes)
     {
+        (_body, _fillTo) = (sections.Count, FillTo(kept, sections));
+
         var resumed = kept is not null ? this.Resumed(kept, sections, endnotes) : null;
         var (fromSection, fromBlock, fromItem) = (0, 0, 0);
         var pouredFrom = 0;
@@ -66,7 +84,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         if (resumed is { } resume)
         {
             // Nothing is poured otherwise: every page is the page it was.
-            if (resume.Page >= kept!.Pages.Count) return new DocxPoured(kept.Pages, kept.Starts, sections, endnotes);
+            if (resume.Page >= kept!.Pages.Count) return new DocxPoured(kept.Pages, kept.Starts, sections, endnotes) { Stopped = kept.Stopped };
 
             for (var at = 0; at < resume.Page; at++)
             {
@@ -85,7 +103,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         }
 
         var number = 1;
-        for (var s = fromSection; s < sections.Count && _joined is null; s++)
+        for (var s = fromSection; s < sections.Count && _joined is null && _stopped is null; s++)
         {
             var section = sections[s].Section;
             var resuming = resumed is not null && s == fromSection;
@@ -98,7 +116,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         }
 
         // The endnotes follow the document's text, on from where it ends.
-        if (_joined is null && endnotes.Count > 0 && sections.Count > 0)
+        if (_joined is null && _stopped is null && endnotes.Count > 0 && sections.Count > 0)
         {
             var resuming = resumed is not null && fromSection == sections.Count;
             Flow(new DocxFlowSection(sections[^1].Section, [.. endnotes]), sections.Count, resuming ? fromBlock : 0, resuming ? fromItem : 0);
@@ -108,11 +126,12 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         {
             Close();
             if (_page is null) NewPage(sections.Count > 0 ? sections[0].Section : DocxSection.Usual, 0, 1, first: true);
-            if (_fresh) _starts[^1] = this.Start(placed: false) with { Section = sections.Count + 1, Block = 0, Item = 0 };
+            // A page left holding nothing starts with what would be poured next: past the end, or where the pouring stopped.
+            if (_fresh) _starts[^1] = _stopped is not null ? this.Start(placed: false) : this.Start(placed: false) with { Section = sections.Count + 1, Block = 0, Item = 0 };
         }
 
         for (var at = pouredFrom; at < (_joined ?? _pages.Count); at++) Aligned(_pages[at]);
-        return new DocxPoured(_pages, _starts, sections, endnotes);
+        return new DocxPoured(_pages, _starts, sections, endnotes) { Stopped = _joined is null ? _stopped : kept!.Stopped };
     }
 
     /// <summary>Begins section <paramref name="s"/>, where its kind says — on from the page before, on a new page, an odd or an even one — and hands back the count of pages.</summary>
@@ -199,8 +218,9 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// <summary>
     /// Where pouring begins again from the kept pouring (<paramref name="kept"/>): the page holding what stands just before the first thing poured otherwise —
     /// where what follows it was decided — moved back to where the paragraph it starts inside starts, and to where a paragraph kept with the next is; with the
-    /// last thing poured otherwise. Every kept page where nothing is poured otherwise; null where everything is poured again: the sections or their blocks are
-    /// more or fewer than kept, set otherwise, or the first page is the one to pour again from.
+    /// last thing poured otherwise. A kept pouring that stopped short of what the reader now reaches is poured on as though what it stopped at were poured
+    /// otherwise. Every kept page where nothing is poured otherwise; null where everything is poured again: the sections or their blocks are more or fewer than
+    /// kept, set otherwise, or the first page is the one to pour again from.
     /// </summary>
     private (int Page, (int Section, int Block, int Item) OtherwiseTo)? Resumed(DocxPoured kept, IReadOnlyList<DocxFlowSection> sections, IReadOnlyList<DocxFlowBlock> endnotes)
     {
@@ -215,11 +235,20 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
             for (var b = 0; b < now.Count; b++)
             {
-                if (Otherwise(was[b], now[b]) is not { } items) continue;
+                if (this.Otherwise(was[b], now[b]) is not { } items) continue;
 
                 first ??= (s, b, items.First);
                 last = (s, b, items.Last);
             }
+        }
+
+        // Past where a kept pouring stopped there is no kept page to take, so nothing is taken from it on.
+        if (kept.Stopped is { } stopped)
+        {
+            var poured = (stopped.Section, stopped.Block, 0);
+            if (first is null && this.Covers(kept, sections, stopped)) return (kept.Pages.Count, last);
+            if (first is not { } otherwise || poured.CompareTo(otherwise) < 0) first = poured;
+            if (last.CompareTo((stopped.Section, stopped.Block, int.MaxValue)) < 0) last = (stopped.Section, stopped.Block, int.MaxValue);
         }
 
         if (first is not { } from) return (kept.Pages.Count, last);
@@ -254,10 +283,14 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
     /// <summary>
     /// The first and the last of what <paramref name="now"/> pours otherwise than <paramref name="was"/> did — the rows of a table that are not the rows they
-    /// were; the whole of any other block not laid as it was — or null where it pours all of it as it did.
+    /// were; the whole of any other block not laid as it was — or null where it pours all of it as it did, or the kept pouring never came to it. A block the
+    /// kept pouring laid is laid to be told, as the pouring would lay it.
     /// </summary>
-    private static (int First, int Last)? Otherwise(DocxFlowBlock was, DocxFlowBlock now)
+    private (int First, int Last)? Otherwise(DocxFlowBlock was, DocxFlowBlock now)
     {
+        if (ReferenceEquals(was, now) || !was.IsLaid) return null;
+
+        now.LaidBy(blocks);
         if (was.Table is { } then && now.Table is { } table && was.Node is DocxTable { HeaderRows: var heading } && now.Node is DocxTable { HeaderRows: var heads }
             && heading == heads && then.Rows.Count == table.Rows.Count)
         {
@@ -274,6 +307,63 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         }
 
         return was.Table is null && now.Table is null && ReferenceEquals(was.Tree, now.Tree) ? null : (0, int.MaxValue);
+    }
+
+    /// <summary>
+    /// Whether the kept pouring, stopped at <paramref name="stopped"/>, poured as far as the reader now reaches: the page it was filling when it stopped starts
+    /// past the reach, and every place the reader names stands before the block it stopped at.
+    /// </summary>
+    private bool Covers(DocxPoured kept, IReadOnlyList<DocxFlowSection> sections, (int Section, int Block) stopped)
+    {
+        if (asked is null) return false;
+
+        var top = pageMargin;
+        for (var at = 0; at < kept.Pages.Count - 1; at++) top += kept.Pages[at].Height + (2 * pageMargin);
+        if (top <= asked.Bottom) return false;
+
+        var start = sections[stopped.Section].Blocks[stopped.Block].Start;
+        foreach (var place in asked.Places)
+            if (place >= start) return false;
+
+        return true;
+    }
+
+    /// <summary>
+    /// How far a pouring pours whatever the reader reaches: as far as the kept pouring did — the block it stopped at moved along by as many blocks as its
+    /// section gained since — so pouring again never takes back pages a reader was shown; to the end where it poured every block, and nowhere for a first.
+    /// </summary>
+    private static (int Section, int Block) FillTo(DocxPoured? kept, IReadOnlyList<DocxFlowSection> sections)
+    {
+        if (kept is null) return (0, 0);
+        if (kept.Stopped is not { } stopped) return (int.MaxValue, 0);
+        if (kept.Sections.Count != sections.Count || stopped.Section >= sections.Count) return stopped;
+
+        return (stopped.Section, Math.Max(stopped.Block + sections[stopped.Section].Blocks.Count - kept.Sections[stopped.Section].Blocks.Count, 0));
+    }
+
+    /// <summary>
+    /// Whether the pouring has poured enough to stop before <paramref name="block"/>, block <paramref name="at"/> of section <paramref name="section"/>: asked
+    /// for what a reader reaches, past what the kept pouring poured, with the page being filled starting below the reach and every place the reader names
+    /// behind it. The endnotes are poured whole.
+    /// </summary>
+    private bool Enough(int section, int at, DocxFlowBlock block)
+    {
+        if (asked is null || section >= _body || (section, at).CompareTo(_fillTo) < 0 || _page is null || this.Top() <= asked.Bottom) return false;
+
+        var start = block.Start;
+        foreach (var place in asked.Places)
+            if (place >= start) return false;
+
+        return true;
+    }
+
+    /// <summary>Where the page being filled stands: below every page before it, each with the room round it.</summary>
+    private double Top()
+    {
+        if (_measured > _pages.Count - 1) (_tall, _measured) = (0, 0);
+        for (; _measured < _pages.Count - 1; _measured++) _tall += _pages[_measured].Height + (2 * pageMargin);
+
+        return _tall + pageMargin;
     }
 
     // ── Pages and columns ───────────────────────────────────────────────────
@@ -359,16 +449,27 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
     // ── Flowing ─────────────────────────────────────────────────────────────
 
-    /// <summary>The blocks of <paramref name="section"/>, the <paramref name="index"/>th poured, from block <paramref name="fromBlock"/>'s line or row <paramref name="fromItem"/>.</summary>
+    /// <summary>
+    /// The blocks of <paramref name="section"/>, the <paramref name="index"/>th poured, from block <paramref name="fromBlock"/>'s line or row
+    /// <paramref name="fromItem"/> — each laid as the pouring comes to it, one that lays as nothing passed over — stopping before a block once enough is
+    /// poured (<see cref="Enough"/>).
+    /// </summary>
     private void Flow(DocxFlowSection section, int index, int fromBlock = 0, int fromItem = 0)
     {
         DocxParagraph? above = fromBlock > 0 ? section.Blocks[fromBlock - 1].Node as DocxParagraph : null;
         for (var at = fromBlock; at < section.Blocks.Count && _joined is null; at++)
         {
-            var block = section.Blocks[at];
-            var below = at + 1 < section.Blocks.Count ? section.Blocks[at + 1] : null;
             _at = (index, at, 0);
+            if ((at > fromBlock || fromItem == 0) && this.Enough(index, at, section.Blocks[at]))
+            {
+                _stopped = (index, at);
+                return;
+            }
 
+            var block = section.Blocks[at].LaidBy(blocks);
+            if (block.LaysNothing) continue;
+
+            var below = this.Below(section, at);
             switch (block.Node)
             {
                 case DocxParagraph paragraph:
@@ -387,6 +488,15 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                     break;
             }
         }
+    }
+
+    /// <summary>The first block after block <paramref name="at"/> of <paramref name="section"/> that lays as something, laid — or null where none does.</summary>
+    private DocxFlowBlock? Below(DocxFlowSection section, int at)
+    {
+        for (var next = at + 1; next < section.Blocks.Count; next++)
+            if (section.Blocks[next].LaidBy(blocks) is { LaysNothing: false } block) return block;
+
+        return null;
     }
 
     /// <summary>The space a paragraph leaves above it, in device-independent pixels — none against one of its own style where it says so.</summary>

@@ -21,6 +21,17 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     /// <summary>The usual room either side of a cell's words, where its table says none: a little under a tenth of an inch.</summary>
     private const double UsualCellMargin = 5.4;
 
+    /// <summary>
+    /// Whether <paramref name="node"/> is a block that lays as something (<see cref="Lay"/>): a paragraph, a table, or what holds blocks of its own — told
+    /// from what it is, before anything is laid.
+    /// </summary>
+    public static bool MayLay(ContentNode node) => node switch
+    {
+        DocxParagraph or DocxTable => true,
+        DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "sdt" or "customXml" or "ins" or "moveTo" or "del" or "moveFrom" } => true,
+        _ => false,
+    };
+
     /// <summary><paramref name="block"/>, in the part named <paramref name="inPart"/>, laid <paramref name="width"/> wide — or null for nothing that lays.</summary>
     /// <summary>
     /// <paramref name="block"/> laid <paramref name="width"/> wide, where <paramref name="place"/> says it stands on a page — a header's, a

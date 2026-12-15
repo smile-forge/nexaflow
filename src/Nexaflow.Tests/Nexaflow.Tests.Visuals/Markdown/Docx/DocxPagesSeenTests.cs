@@ -5,8 +5,9 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Visuals.Markdown.Docx;
 
 /// <summary>
-/// A long Word document as it is shown: every page poured, so it stands as long as it is, but only the pages the reader reaches put
-/// together — and each other one once the caret goes to it, or the screen comes to it.
+/// A long Word document as it is shown: poured only as far as the reader reaches, the rest leaving room for about the pages it comes to, and
+/// only the pages the reader reaches put together — each other one once the caret goes to it, or the screen comes to it, and every one once the
+/// reader comes to the end.
 /// </summary>
 [TestClass]
 [CoversNode("docx-editing")]
@@ -26,7 +27,9 @@ public class DocxPagesSeenTests
             bool Laid(string words) => shown.Laid.Root.WordsAt(Long.IndexOf(words, StringComparison.Ordinal) + 1).Exists;
             List<LayoutPiece> Sheets() => [.. shown.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == DocxPieceKinds.Page)];
 
-            Assert.AreEqual(Pages, Sheets().Count, "every page stands where it stands, put together or not");
+            var (first, stride) = (Sheets()[0].Bounds, Sheets()[1].Bounds.Y - Sheets()[0].Bounds.Y);
+            Assert.IsTrue(Sheets().Count < Pages, $"only the pages the reader reaches are poured: {Sheets().Count} of {Pages}");
+            Assert.AreEqual(Pages * stride, shown.Laid.Height, Pages * stride / 5, "and the rest leave room for about the pages they come to");
             Assert.IsTrue(Laid("Page1 line1"), "the first page, where the reader is, is put together");
             Assert.IsFalse(Laid("Page9 line3"), "a page far down is not, until the reader comes to it");
 
@@ -35,11 +38,21 @@ public class DocxPagesSeenTests
             Assert.IsTrue(Laid("Page9 line3"), "the caret put on it puts it together");
             Assert.AreEqual(Long.IndexOf("Page9 line3", StringComparison.Ordinal) + 2, shown.Engine.Editor.Caret, "and stands where it was put");
 
-            var eleventh = Sheets()[10].Bounds;
-            shown.Engine.View.OnScreen = new LayoutRect(0, eleventh.Y, eleventh.Width, 400);
+            shown.Engine.View.OnScreen = new LayoutRect(0, first.Y + (10 * stride), first.Width, 400);
             MarkdownEditorHarness.Pump();
             Assert.IsTrue(Laid("Page11 line4"), "the screen come to it puts it together");
-            Assert.AreEqual(Pages, Sheets().Count, "and the document is as long as it was");
+
+            // Down to the end, as far as the document stands once the reader is there.
+            for (var (step, was) = (0, -1.0); step < 20 && shown.Laid.Height != was; step++)
+            {
+                was = shown.Laid.Height;
+                shown.Engine.View.OnScreen = new LayoutRect(0, Math.Max(shown.Laid.Height - 400, 0), first.Width, 400);
+                MarkdownEditorHarness.Pump();
+
+            }
+
+            Assert.AreEqual(Pages, Sheets().Count, "come to the end, every page is poured");
+            Assert.AreEqual(Pages * stride, shown.Laid.Height, 1, "and the document is as long as it was");
         }, language: "docx");
     });
 
@@ -54,6 +67,7 @@ public class DocxPagesSeenTests
 
             MarkdownEditorHarness.PlaceCaret(shown, At("Page9 line3") + "Page9 line3".Length);
             MarkdownEditorHarness.Pump();
+            var (poured, tall) = (Sheets(), shown.Laid.Height);
             foreach (var letter in "xyz")
             {
                 MarkdownEditorHarness.Type(shown, letter.ToString());
@@ -62,7 +76,8 @@ public class DocxPagesSeenTests
 
             Assert.IsTrue(Laid("Page9 line3xyz"), "the letters typed are laid where they were typed");
             Assert.AreEqual(At("Page9 line3xyz") + "Page9 line3xyz".Length, shown.Engine.Editor.Caret, "the caret stands after them");
-            Assert.AreEqual(Pages, Sheets(), "every page stands where it stood");
+            Assert.AreEqual(poured, Sheets(), "every page poured stands where it stood");
+            Assert.AreEqual(tall, shown.Laid.Height, 1, "and the document is as long as it was");
 
             MarkdownEditorHarness.PlaceCaret(shown, At("Page3 line2") + 2);
             MarkdownEditorHarness.Pump();

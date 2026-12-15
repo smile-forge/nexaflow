@@ -19,4 +19,10 @@ internal sealed class DocxPoured(IReadOnlyList<DocxPage> pages, IReadOnlyList<Do
     public IReadOnlyList<DocxFlowBlock> Endnotes { get; } = endnotes;
 
     public ContentNode? Read { get; init; }
+
+    /// <summary>
+    /// Where the pouring stopped, short of the body's end, once its pages passed what the reader reaches: the section and the block of it poured next — or
+    /// null where it poured every block.
+    /// </summary>
+    public (int Section, int Block)? Stopped { get; init; }
 }
