@@ -211,11 +211,17 @@ public sealed class ContentUnits
     /// <summary>The unit at <paramref name="index"/>, and where it starts in the reading.</summary>
     public (ContentUnit Unit, int Start) this[int index] => _units[index];
 
-    /// <summary>Whether the last unit read reached the end of the reading.</summary>
-    public bool Done => this.Count > 0 && _units[this.Count - 1].Item.Last;
+    /// <summary>Whether the last unit read reached the end of the reading, and read all of it.</summary>
+    public bool Done => this.Count > 0 && _units[this.Count - 1].Item is { Last: true, ReadTo: null };
 
-    /// <summary>Where what has been read ends: where the next unit starts.</summary>
-    public int Reached => _units.Width;
+    /// <summary>Where what has been read ends: where the next unit starts — or, where the last unit stopped short, where it stopped.</summary>
+    public int Reached => this.Count > 0 && _units[this.Count - 1] is ({ ReadTo: { } to }, var start) ? start + to : _units.Width;
+
+    /// <summary>
+    /// Whether the last unit stopped short of its end (<see cref="ContentUnit.ReadTo"/>), so reading on reads on into it rather than reading another:
+    /// a reading read as one tree that is read only as far as it is wanted.
+    /// </summary>
+    public bool ReadsOn => this.Count > 0 && _units[this.Count - 1].Item.ReadTo is not null;
 
     /// <summary>The unit holding <paramref name="offset"/> — the last, at or past the end of what is read — or -1 for none.</summary>
     public int IndexAt(int offset) => _units.IndexAt(offset);
@@ -258,17 +264,33 @@ public sealed class ContentUnits
         return (this.Holding(at, body), body);
     }
 
-    /// <summary>The same, with <paramref name="unit"/> after the last read; it must not follow one that read to the end.</summary>
+    /// <summary>The same, with <paramref name="unit"/> after the last read; it must not follow one that reached the end of the reading.</summary>
     public ContentUnits Added(ContentUnit unit)
     {
-        if (this.Done) throw new InvalidOperationException("A unit cannot follow one that read to the end of the reading.");
+        if (this.Count > 0 && _units[this.Count - 1].Item.Last) throw new InvalidOperationException("A unit cannot follow one that reached the end of the reading.");
 
         return this.With(_units.Added(unit), this.Syntax);
     }
 
-    /// <summary>The same, with the next unit of <paramref name="characters"/> read by <paramref name="parse"/> — or itself, once everything is read.</summary>
-    public ContentUnits ReadOn(Func<ContentStretch, ContentParse> parse, IContentCharacters characters, int softMaxLength) =>
-        this.Done ? this : this.Added(ContentUnit.Read(parse, characters, this.Reached, softMaxLength, this.Count == 0 ? null : _units[this.Count - 1].Item.Ended));
+    /// <summary>
+    /// The same, with the next unit of <paramref name="characters"/> read by <paramref name="parse"/> — or, where the last stopped short, that unit read
+    /// on, the tree it stopped in handed back with more of it read — or itself, once everything is read.
+    /// </summary>
+    public ContentUnits ReadOn(Func<ContentStretch, ContentParse> parse, IContentCharacters characters, int softMaxLength)
+    {
+        if (this.Done) return this;
+
+        if (this.ReadsOn)
+        {
+            var index = this.Count - 1;
+            var (unit, start) = _units[index];
+            var grown = ContentUnit.Read(parse, characters, start, softMaxLength, unit.Begun, readingOn: (unit.Tree, unit.ReadTo!.Value)) with { Bodies = unit.Bodies };
+
+            return this.With(_units.Replaced(index, index + 1, [grown]), this.Syntax);
+        }
+
+        return this.Added(ContentUnit.Read(parse, characters, this.Reached, softMaxLength, this.Count == 0 ? null : _units[this.Count - 1].Item.Ended));
+    }
 
     /// <summary>
     /// The reading of <paramref name="characters"/> as one tree: the own parts of the first <paramref name="count"/> units — all

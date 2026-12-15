@@ -86,6 +86,73 @@ public class OdtRereadingTests
         }
     }
 
+    [TestMethod]
+    public void ReadAStretchOfBlocksAtATime_TheBlocksReadBeforeKept_ItIsTheDocumentReadWhole()
+    {
+        var read = OdtParser.InPlace();
+        var whole = Shape(OdtParser.Parse(Sample));
+
+        for (var stretch = 1; stretch < Sample.Length; stretch += 5)
+        {
+            var first = read(Stopping(Sample, stretch));
+            if (stretch < 40) Assert.IsNotNull(first.ReadTo, $"read {stretch} characters of blocks, the reading stops short");
+
+            var (tree, readTo) = (first.Tree, first.ReadTo);
+            while (readTo is { } to)
+            {
+                var on = read(new ContentStretch(ContentDocument.Of(Sample), 0, Sample.Length, ends: true, softMaxLength: stretch) { ReadingOn = (tree, to) });
+                Assert.IsNotNull(on.Change, "reading on says what it added");
+                Assert.IsTrue(on.ReadTo is null || on.ReadTo > to, "reading on reads further");
+
+                var (before, after) = (Blocks(tree), Blocks(on.Tree));
+                for (var block = 0; block < before.Count; block++) Assert.AreSame(before[block], after[block], "a block read before is the block it was");
+
+                (tree, readTo) = (on.Tree, on.ReadTo);
+            }
+
+            Assert.AreEqual(Sample, tree.Print(), $"read {stretch} characters of blocks at a time");
+            Assert.AreEqual(whole, Shape(tree), $"read {stretch} characters of blocks at a time");
+        }
+    }
+
+    [TestMethod]
+    public void ReadOnlySoFar_ThenChangedAnywhere_ReadsOnAsTheDocumentReadFromNothing()
+    {
+        var read = OdtParser.InPlace();
+        var first = read(Stopping(Sample, 30));
+        Assert.IsNotNull(first.ReadTo);
+
+        for (var at = 0; at <= Sample.Length; at++)
+        {
+            foreach (var typed in Typed)
+            {
+                var after = Sample.Insert(at, typed);
+                var again = read(Again(after, first.Tree, at, at, typed.Length));
+                if (at > first.ReadTo) Assert.AreEqual(first.ReadTo, again.ReadTo, $"'{typed}' typed past where the reading stopped reads nothing");
+
+                Assert.AreEqual(Shape(OdtParser.Parse(after)), Shape(ReadToTheEnd(read, after, again)), $"'{typed}' typed at {at}, read on");
+            }
+
+            if (at + 6 > Sample.Length) continue;
+
+            var taken = Sample.Remove(at, 6);
+            var without = read(Again(taken, first.Tree, at, at + 6, -6));
+            Assert.AreEqual(Shape(OdtParser.Parse(taken)), Shape(ReadToTheEnd(read, taken, without)), $"six letters from {at} taken away, read on");
+        }
+    }
+
+    /// <summary>All of <paramref name="text"/> handed to a reading that stops once it has read <paramref name="stretch"/> characters of the text's blocks.</summary>
+    private static ContentStretch Stopping(string text, int stretch) => new(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: stretch);
+
+    /// <summary><paramref name="read"/>, a reading of <paramref name="text"/>, read on a stretch of blocks at a time to its end.</summary>
+    private static ContentNode ReadToTheEnd(Func<ContentStretch, ContentParse> parse, string text, ContentParse read)
+    {
+        while (read.ReadTo is { } to)
+            read = parse(new ContentStretch(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: 30) { ReadingOn = (read.Tree, to) });
+
+        return read.Tree;
+    }
+
     /// <summary>All of <paramref name="text"/> as the engine hands it to its parser the first time: where its characters are held.</summary>
     private static ContentStretch Whole(string text) => new(ContentDocument.Of(text), 0, text.Length, ends: true, softMaxLength: int.MaxValue);
 

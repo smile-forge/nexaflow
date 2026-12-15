@@ -66,7 +66,7 @@ public sealed class OdtParser : SourceParser
         var tail = 0;
         while (tail < shortest - head && before[before.Length - 1 - tail] == now[now.Length - 1 - tail]) tail++;
 
-        return Reread(read, head, before.Length - tail, now.Length - before.Length, ContentDocument.Of(now));
+        return Reread(read, head, before.Length - tail, now.Length - before.Length, ContentDocument.Of(now)) ?? ContentParse.Of(Parse(now));
     }
 
     /// <summary>
@@ -74,12 +74,42 @@ public sealed class OdtParser : SourceParser
     /// <paramref name="changedTo"/> were written over, leaving <paramref name="now"/> <paramref name="by"/> characters longer: only the innermost
     /// stretch of parts the change reached read again, from the characters where they are held, every other piece kept as it was and what follows
     /// moved along — told with what changed, the parts down to that stretch (<see cref="SyntaxChange"/>), so the stages and the builder work from
-    /// there; or all of it read again, nothing told, where no stretch short of the whole reads on its own as it would where it stands.
+    /// there; or null where no stretch short of the whole reads on its own as it would where it stands, and all of it is to be read again. A
+    /// change wholly past where a reading that stopped stopped reads nothing: what is not read stands for as many characters as it now holds.
     /// </summary>
-    private static ContentParse Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now) =>
-        Within(read, 0, 0, 0, [], changedFrom, changedTo, by, now) is { } within
+    private static ContentParse? Reread(ContentNode read, int changedFrom, int changedTo, int by, IContentCharacters now)
+    {
+        if (OdtReading.UnreadFrom(read) is { } unread && changedFrom >= unread)
+        {
+            var (tree, change) = Unread(read, 0, by, now);
+            return new ContentParse(tree) { Change = new SyntaxChange(read, [change]) };
+        }
+
+        return Within(read, 0, 0, 0, [], changedFrom, changedTo, by, now) is { } within
             ? new ContentParse(read.With(within.Parts)) { Change = new SyntaxChange(read, [within.Change]) }
-            : ContentParse.Of(Parse(now.Slice(0, now.Length)));
+            : null;
+    }
+
+    /// <summary>
+    /// <paramref name="node"/>, standing at <paramref name="stands"/>, a reading that stopped, with what it has not read — the last thing it holds, as deep
+    /// as that stands — standing for <paramref name="by"/> characters more of <paramref name="now"/>: and what changed among its children, down to it.
+    /// </summary>
+    private static (ContentNode Node, ChildChange Change) Unread(ContentNode node, int stands, int by, IContentCharacters now)
+    {
+        var children = node.Children;
+        var at = children.Count - 1;
+        var last = children[at];
+        var start = stands + node.Width - last.Width;
+
+        if (last.Kind == Kinds.Unreached)
+        {
+            var unread = ContentNode.Leaf(Kinds.Unreached, now, start, last.Width + by, Roles.Trivia, last.Offset);
+            return (node.With(Spliced(children, at, at, [unread], by)), ChildChange.Spliced(at, 1, 1));
+        }
+
+        var (held, change) = Unread(last, start, by, now);
+        return (node.With(Spliced(children, at, at, [held], by)), ChildChange.Inside(at, [change]));
+    }
 
     /// <summary>
     /// The parts of <paramref name="node"/> once the change was written into it, and what changed among them: the one part standing wholly round the
@@ -101,6 +131,13 @@ public sealed class OdtParser : SourceParser
         foreach (var (child, start, counted, index) in node.PartsPlacedFrom(stands, shift, changedFrom))
         {
             var end = start + child.Width;
+
+            // What a reading that stopped has not read, the last thing the text holds — reached into from what was read, the whole is read again.
+            if (child.Kind == Kinds.Unreached)
+            {
+                if (changedTo > start) return null;
+                break;
+                }
 
             // One element standing wholly round the change, its first and last characters untouched: the change is written into it.
             if (child.Kind == OdtKinds.Element && start < changedFrom && changedTo < end)
@@ -167,16 +204,30 @@ public sealed class OdtParser : SourceParser
     public static string Text(string? source) => Nexaflow.Markdown.Engine.DrawnText.Of(Worked(source)).Text;
 
     /// <summary>
-    /// A parse the engine reads the document through where its characters are held, as one unit, the whole of it, since every page stands where
-    /// the pages before it end — asking for more until what it is handed reaches the end; reading all of it the first time, and after a change
-    /// only what the change reached, from what it was read as and where the change wrote.
+    /// A parse the engine reads the document through where its characters are held, as one unit, since every page stands where the pages before
+    /// it end: read from its start only as far as the first pages want — stopping before a block of its text once it has read a stretch of them,
+    /// what it has not read held as one leaf the text holds (<see cref="ContentParse.ReadTo"/>) — and read on from the tree it stopped in as the
+    /// reader comes to more (<see cref="ContentStretch.ReadingOn"/>); after a change only what the change reached, from what it was read as and
+    /// where the change wrote. Read whole where asked to read all of it at once.
     /// </summary>
     public static Func<ContentStretch, ContentParse> InPlace() => static stretch =>
-        !stretch.Ends || stretch.From != 0
-            ? new ContentParse(new BlockNode(Language, [])) { NeedsMore = true }
-            : stretch is { ReadBefore: { } before, WrittenSince: { } written }
-                ? Reread(before, written.From, written.To, written.By, stretch.Characters)
-                : ContentParse.Of(Parse(stretch.Window));
+    {
+        if (stretch.From != 0) return new ContentParse(new BlockNode(Language, [])) { NeedsMore = true };
+
+        if (stretch.ReadingOn is { } on
+            && OdtReading.OnFromWhereItStopped(on.Tree, on.ReadTo, stretch.Characters, stretch.SoftMaxLength) is { } further)
+            return new ContentParse(further.Tree) { Change = further.Change, ReadTo = further.ReadTo };
+
+        if (stretch is { ReadingOn: null, ReadBefore: { } before, WrittenSince: { } written }
+            && Reread(before, written.From, written.To, written.By, stretch.Characters) is { } again)
+            return again with { ReadTo = OdtReading.UnreadFrom(again.Tree) };
+
+        if (stretch.SoftMaxLength == int.MaxValue)
+            return stretch.Ends ? ContentParse.Of(Parse(stretch.Window)) : new ContentParse(new BlockNode(Language, [])) { NeedsMore = true };
+
+        var (tree, readTo) = OdtReading.StoppingInTheText(stretch.Characters, stretch.SoftMaxLength);
+        return new ContentParse(tree) { ReadTo = readTo };
+    };
 
     /// <summary>The root parser of <paramref name="source"/>, shown as <paramref name="reading"/> says: it holds the source, and writes every change to it.</summary>
     public OdtParser(ContentDocument source, SourceReading reading) : base(source, reading)

@@ -274,4 +274,12 @@ public sealed record ContentParse(ContentNode Tree)
     /// where — null where it read the whole of it, or cannot say.
     /// </summary>
     public Pipeline.SyntaxChange? Change { get; init; }
+
+    /// <summary>
+    /// Where, counted from where the stretch it was handed starts, a parse asked to stop softly stopped reading short of the end of the reading
+    /// though nowhere it could hand on to another unit — inside a document's text, whose blocks are one tree — or null where it read all it stands for.
+    /// The tree stands for every character to the end of the reading all the same: what is past here is held as not read yet (<see cref="Kinds.Unreached"/>),
+    /// inside whatever stands open round it, and is read on from here when the parse is handed this tree again (<see cref="ContentStretch.ReadingOn"/>).
+    /// </summary>
+    public int? ReadTo { get; init; }
 }

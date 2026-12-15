@@ -201,13 +201,28 @@ public class OdtKeptLayingTests
         }
     });
 
-    /// <summary>An engine showing <paramref name="text"/> as a page does, with the screen <paramref name="top"/> down it.</summary>
+    /// <summary>
+    /// <paramref name="text"/> shown with the screen at <paramref name="top"/>, every page filled first: the screen taken to the end of the pages until
+    /// they reach no further, so what is compared is pages filled whole, as a reader who has been through the document has them.
+    /// </summary>
     private static ContentEngine Shown(string text, LayoutStyle style, double top)
     {
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
         engine.EditedDocument = new EditedDocument(text);
         engine.Show(new ShownAs(style) { Language = OdtParser.Language });
         engine.Fit(Room);
+        engine.View.OnScreen = new LayoutRect(0, 0, Room, 800);
+        engine.Relay();
+
+        for (var step = 0; step < 20; step++)
+        {
+            var height = engine.Laid.Height;
+            engine.View.OnScreen = new LayoutRect(0, Math.Max(height - 800, 0), Room, 800);
+            engine.Relay();
+
+            if (Math.Abs(engine.Laid.Height - height) < 0.5) break;
+        }
+
         engine.View.OnScreen = new LayoutRect(0, top, Room, 800);
         engine.Relay();
         return engine;

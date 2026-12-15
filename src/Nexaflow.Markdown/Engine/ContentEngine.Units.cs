@@ -282,7 +282,8 @@ public sealed partial class ContentEngine
             if (!this.Shows(window, index) || this.Standing(window, index, showing, room, readOnly) is not { } standing) continue;
 
             laid[index] = standing;
-            if (Drew(language, standing)) (high, wide) = (high + standing.Laid.Height, wide + window.Listed[index].Unit.Width);
+            // A unit read only so far is laid for what is read of it: the rest is the unread characters the reading leaves room for.
+            if (Drew(language, standing)) (high, wide) = (high + standing.Laid.Height, wide + (window.Listed[index].Unit is var unit && unit.ReadTo is { } readTo ? readTo : unit.Width));
         }
 
         var perCharacter = wide > 0 ? high / wide : Unsaid(showing.Style, room);

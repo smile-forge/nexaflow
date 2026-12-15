@@ -86,12 +86,12 @@ public sealed partial class ContentEngine
     private int? _revealed;
 
     /// <summary>
-    /// Whether content shown a stretch at a time has more to lay than it has laid — a unit not laid, or not read — false once it is all
-    /// laid, and for content laid whole.
+    /// Whether a long document shown a stretch at a time has anything not laid: something not read, a unit read since the last laying, or a unit
+    /// listed that shows something and is not laid.
     /// </summary>
     internal bool Unlaid =>
         _window is { } window
-        && (!window.Units.Done || window.Standing.Length != window.Listed.Count
+        && (!window.Units.Done || window.Listed.Count != window.Units.Count || window.Standing.Length != window.Listed.Count
             || Enumerable.Range(0, window.Listed.Count).Any(index => !window.Standing[index] && this.Shows(window, index)));
 
     /// <summary>
@@ -159,7 +159,7 @@ public sealed partial class ContentEngine
         // What a background reading done since this began handed back is taken in by the next laying, not here: the units are listed
         // already, and taken in now they would be read past what is listed, so the window would count as laid with only this much laid.
         if (window.Read is { IsCompleted: true } && (!window.Arrived.IsEmpty || !window.Worked.IsEmpty)) Grow();
-        else if (window.Read is not { IsCompleted: false } && (!window.Units.Done || this.Unworked(window))) Background(window, style);
+        else if (window.Read is not { IsCompleted: false } && ((!window.Units.Done && !window.Units.ReadsOn) || this.Unworked(window))) Background(window, style);
         if (shifted != 0) Tell(new ContentChanges(ContentChanged.Shifted) { Shift = shifted });
         if (shifted != 0 && View.Scrolls) Tell(ContentChanged.View);
 
@@ -544,7 +544,7 @@ public sealed partial class ContentEngine
     private bool Unworked(ContentWindow window)
     {
         foreach (var (unit, _) in window.Listed)
-            if (!unit.Skipped && !_facts.TryGetValue(unit.Tree, out _)) return true;
+            if (!unit.Skipped && unit.ReadTo is null && !_facts.TryGetValue(unit.Tree, out _)) return true;
 
         return false;
     }
@@ -705,7 +705,8 @@ public sealed partial class ContentEngine
     /// <summary>
     /// Reads the rest of <paramref name="window"/> away from the thread that lays content out — its tree only, a stretch at a time,
     /// each handed back as it is read — and works every unit read that nothing has worked over yet over on its own, in order, for what
-    /// it says to the rest of the document, handing that back too. Says so when it is done.
+    /// it says to the rest of the document, handing that back too. Says so when it is done. A reading whose last unit stopped short
+    /// (<see cref="ContentUnits.ReadsOn"/>) is read on only where it is laid.
     /// </summary>
     private void Background(ContentWindow window, LayoutStyle style)
     {
@@ -732,13 +733,16 @@ public sealed partial class ContentEngine
                     if (cancel.IsCancellationRequested) return;
 
                     looked++;
-                    if (unit.Skipped || facts.TryGetValue(unit.Tree, out _)) continue;
+                    // A unit read only so far is worked over where it is laid, from what reading on added, as it grows.
+                    if (unit.Skipped || unit.ReadTo is not null || facts.TryGetValue(unit.Tree, out _)) continue;
 
                     working.Enqueue((unit.Tree, Worked(language, named, style, unit, start)));
                     if (++worked % WorkedBetween == 0) Grow();
                 }
 
-                if (read.Done) break;
+                // A reading read as one tree, read only as far as it is wanted, is read on here, where it is wanted — not into a tree of its own
+                // there, which this one would have to take whole.
+                if (read.Done || read.ReadsOn) break;
 
                 var reached = read.Reached;
                 read = read.ReadOn(parse, document, length);

@@ -14,7 +14,8 @@ public sealed partial class OdtBuilder
     /// <summary>
     /// The document's text laid into slices, a block at a time at the width of the page it starts on, and the slices into pages — filled again
     /// only from a page an edit can reach, where the last filling of the document is kept (<see cref="KeptFilling"/>), and taking that filling's
-    /// pages after the edit as they were once a page starts as one of them did.
+    /// pages after the edit as they were once a page starts as one of them did. Where the host asks for only what the reader reaches, the pages
+    /// are filled only until they pass it, and a later laying reaching further goes on from there.
     /// </summary>
     private List<OdtPage> Paginate(OdtDocumentNode document)
     {
@@ -22,8 +23,9 @@ public sealed partial class OdtBuilder
         var basis = new FillingBasis(K, IsReadOnly, document.Sheet, document.Settings, Pictures, Changes, Style, Medium);
         var kept = Memory?.Recalled<KeptFilling>(typeof(Filling));
 
-        var filled = new Filling(this, document.Sheet, kept is { Spent: false } && kept.Basis.Equals(basis) ? kept : null)
+        var filled = new Filling(this, document.Sheet, kept is { Spent: false } && kept.Basis.Equals(basis) ? kept : null, ReaderReach)
             .Fill(new OdtBlocks(text, kept?.Blocks), () => _endnotes, basis);
+
 
         Memory?.Keep(typeof(Filling), filled);
         _pagesFilled = filled;
@@ -92,9 +94,10 @@ public sealed partial class OdtBuilder
     /// <summary>
     /// One filling of pages with slices, a slice at a time — going on from the last filling of the document where it is kept (<see cref="KeptFilling"/>):
     /// its pages before the first an edit can reach taken as they were, the pages filled again from there, and its pages after the edit taken as they
-    /// were from the first page that starts as one of them did.
+    /// were from the first page that starts as one of them did. Asked for only what the reader reaches (<paramref name="asked"/>), it stops before a
+    /// block once the page it would start on stands wholly below that and no place asked for is in that block or past it.
     /// </summary>
-    private sealed class Filling(OdtBuilder builder, OdtStyleSheet sheet, KeptFilling? kept)
+    private sealed class Filling(OdtBuilder builder, OdtStyleSheet sheet, KeptFilling? kept, LayoutReach? asked)
     {
         private readonly List<OdtPage> _pages = [];
         private OdtPage _page = null!;
@@ -138,6 +141,19 @@ public sealed partial class OdtBuilder
         /// <summary>The kept page this filling took the pages from, where it took them.</summary>
         private int? _joined;
 
+        /// <summary>The first block no page was filled with, where the filling stopped short of the text's end.</summary>
+        private int? _stopped;
+
+        /// <summary>
+        /// The block before which the filling may not stop: as far as the kept filling filled, so pages a reader has been to stay filled and a laying
+        /// with nothing changed fills what it filled — none, where nothing is kept.
+        /// </summary>
+        private int _fillTo;
+
+        /// <summary>How tall the first <see cref="_measured"/> pages stand, each with its margins — what says where the page being filled stands.</summary>
+        private double _tall;
+        private int _measured;
+
         /// <summary>
         /// The pages <paramref name="blocks"/> fill: each block's breaks taken before it is laid, so it is laid at the width of the column it
         /// starts in, and its slices placed in turn — then <paramref name="last"/>, the endnotes gathered while laying them, on a page of their own.
@@ -166,9 +182,19 @@ public sealed partial class OdtBuilder
                 from++;
             }
 
-            for (var at = from; at < blocks.Count && _joined is null; at++) Lay(at, waiting);
+            for (var at = from; at < blocks.Count && _joined is null; at++)
+            {
+                if (Enough(at))
+                {
+                    _stopped = at;
+                    break;
+                }
 
-            if (_joined is null)
+                Lay(at, waiting);
+            }
+
+            // The endnotes stand after the last block, and a frame goes to the page its number names, only once every block is on a page.
+            if (_joined is null && _stopped is null)
             {
                 if (last() is { Count: > 0 } notes)
                 {
@@ -202,7 +228,39 @@ public sealed partial class OdtBuilder
                 Endnotes = endnotes,
                 Basis = basis,
                 Settled = builder._trouble.Count == 0 && !_anchored && endnotes.TrueForAll(held => held.Note.OfKeptBlock),
+
+                // Pages taken from a kept filling that stopped stop where it did.
+                Stopped = _joined is not null ? kept!.Stopped + _along : _stopped,
             };
+        }
+
+        /// <summary>
+        /// Whether the pages filled so far are enough for what the host asked for, before block <paramref name="at"/>: the kept filling's blocks are on
+        /// pages again (<see cref="_fillTo"/>), the page the block would start on stands wholly below the height asked for, and every place asked for
+        /// stands before the block.
+        /// </summary>
+        private bool Enough(int at)
+        {
+            if (asked is null || at < _fillTo || Top() <= asked.Bottom) return false;
+
+            var start = _blocks[at].Start;
+            foreach (var place in asked.Places)
+                if (place >= start) return false;
+
+            return true;
+        }
+
+        /// <summary>
+        /// Where the paper of the page being filled stands, as the pages are put down one under another — the pages before it summed once each, a
+        /// page taken away being only ever the last.
+        /// </summary>
+        private double Top()
+        {
+            if (_measured > _pages.Count - 1) (_tall, _measured) = (0, 0);
+
+            for (; _measured < _pages.Count - 1; _measured++) _tall += builder.PageTall(_pages[_measured]);
+
+            return _tall + PageMargin;
         }
 
         /// <summary>
@@ -213,7 +271,7 @@ public sealed partial class OdtBuilder
         /// </summary>
         private (int Block, int Slice) Resumed()
         {
-            if (kept is not { Settled: true } || kept.Pages.Count == 0)
+            if (kept is null)
             {
                 Begin(sheet.FirstMaster, 1);
                 return (0, 0);
@@ -224,6 +282,16 @@ public sealed partial class OdtBuilder
             // The blocks the edit left as they were, before it and after it: the very blocks they were.
             var same = 0;
             while (same < was.Count && same < now.Count && ReferenceEquals(was.Node(same), now.Node(same))) same++;
+
+            // As far as the kept filling filled: there still, where the edit came after it, else moved along by the blocks the edit made or took away.
+            var filledTo = kept.Stopped ?? was.Count;
+            _fillTo = Math.Clamp(same >= filledTo ? filledTo : filledTo + (now.Count - was.Count), 0, now.Count);
+
+            if (!kept.Settled || kept.Pages.Count == 0)
+            {
+                Begin(sheet.FirstMaster, 1);
+                return (0, 0);
+            }
 
             var tail = 0;
             while (tail < was.Count - same && tail < now.Count - same && ReferenceEquals(was.Node(was.Count - 1 - tail), now.Node(now.Count - 1 - tail))) tail++;
@@ -723,6 +791,12 @@ public sealed partial class OdtBuilder
         /// </summary>
         public required bool Settled { get; init; }
 
+        /// <summary>
+        /// The first block no page was filled with, where the filling stopped once its pages passed what the reader reaches — or null where every
+        /// block is on a page. A filling reaching further goes on from its last pages.
+        /// </summary>
+        public required int? Stopped { get; init; }
+
         /// <summary>Whether it handed what it says of its blocks to a filling that followed it (<see cref="Handed"/>): no filling goes on from it after.</summary>
         public bool Spent => Volatile.Read(ref _spent) != 0;
 
@@ -800,7 +874,8 @@ public sealed partial class OdtBuilder
     /// <summary>
     /// The pages put down one under another. Where the host asks for only what the reader reaches (<see cref="ContentBuilder.ReaderReach"/>),
     /// only the pages it reaches — and those holding a place it names — are laid whole; every other is its paper alone, as tall as it is, and
-    /// none of its lines is set. What was laid is said as the stretches of source its pages were drawn from.
+    /// none of its lines is set. What was laid is said as the stretches of source its pages were drawn from. The blocks no page was filled with
+    /// leave room for the pages they would come to (<see cref="PagesUnfilled"/>), and are counted among the document's pages.
     /// </summary>
     private Laid Emit(List<OdtPage> pages)
     {
@@ -824,6 +899,11 @@ public sealed partial class OdtBuilder
             tall += paper.Height + (2 * PageMargin);
         }
 
+        var unfilled = PagesUnfilled(pages);
+        if (unfilled > 0) tall += unfilled * PageTall(pages[^1]);
+
+        var count = pages.Count + unfilled;
+
         var into = new LayoutBuilder(Medium, (pages.Count / PageRuns.RunLength) + 2);
         into.Open(OdtPieceKinds.Pages, Reading.Root, stops: LayoutStops.None);
 
@@ -836,7 +916,7 @@ public sealed partial class OdtBuilder
 
         // A page stands as the page it was filled as: one the reader reaches none of draws only its paper, which a later reading's view of it draws the same.
         runs.PutDown(into, Medium, pages.Count, index => new PageRuns.Standing(pages[index].Filled, tops[index], laid[index], Pieces(pages[index], laid[index])), null,
-                     (build, index, top) => this.PageSet(build, pages, index, top, laid[index], placed, asked, stretches));
+                     (build, index, top) => this.PageSet(build, pages, count, index, top, laid[index], placed, asked, stretches));
 
         into.Close();
 
@@ -846,11 +926,49 @@ public sealed partial class OdtBuilder
         };
     }
 
+    /// <summary>How tall <paramref name="page"/> stands put down among the pages: its paper and the margin above and below it.</summary>
+    private double PageTall(OdtPage page) => (page.Look.Height * K) + (2 * PageMargin);
+
+    /// <summary>
+    /// About how many pages the blocks no page was filled with come to, where the filling stopped short of the text's end: the characters read from the
+    /// last page's first block on, at as many characters a page as the whole pages before it hold, less the last page itself — none where every block
+    /// read is on a page.
+    /// </summary>
+    private int PagesUnfilled(List<OdtPage> pages)
+    {
+        if (_pagesFilled is not { Stopped: { } stopped } filled || pages.Count == 0 || TextPart() is not { } text) return 0;
+
+        var blocks = filled.Blocks;
+        var first = blocks[0].Start;
+
+        // The last page is filled only as far as the filling went, so the whole pages before it say how much a page holds.
+        var (whole, from) = (pages.Count - 1, first);
+        if (whole > 0 && FirstBlockOn(pages[^1]) is { } opening) from = blocks[opening].Start;
+        if (from <= first) (whole, from) = (pages.Count, blocks[stopped].Start);
+
+        var perPage = Math.Max(from - first, 1) / (double)whole;
+
+    // Only what is read: what a reading that stopped has not read yet is the engine's to leave room for.
+        var end = text.End;
+        if (text.Node.Children is { Count: > 0 } held && held[^1].Kind == Kinds.Unreached) end = text.ChildAt(held.Count - 1).Start;
+
+        return Math.Max((int)Math.Ceiling((end - from) / perPage) - (pages.Count - whole), 0);
+
+        static int? FirstBlockOn(OdtPage page)
+        {
+            foreach (var (slice, _, _) in page.Placed)
+                if (slice.PlacedFor >= 0) return slice.PlacedFor;
+
+            return null;
+        }
+    }
+
     /// <summary>
     /// The page at <paramref name="index"/> of <paramref name="pages"/> set into <paramref name="into"/>, its top <paramref name="top"/> down: its paper, and
     /// — where the reader reaches it (<paramref name="laid"/>) — everything on it, the stretch of the reading it shows said in <paramref name="stretches"/>.
+    /// Its header, footer and text say <paramref name="count"/> pages to the document.
     /// </summary>
-    private void PageSet(LayoutBuilder into, List<OdtPage> pages, int index, double top, bool laid, Dictionary<int, List<int>>? placed, LayoutReach? asked,
+    private void PageSet(LayoutBuilder into, List<OdtPage> pages, int count, int index, double top, bool laid, Dictionary<int, List<int>>? placed, LayoutReach? asked,
                          List<(int Start, int End)> stretches)
     {
         var page = pages[index];
@@ -869,10 +987,10 @@ public sealed partial class OdtBuilder
 
             foreach (var drift in page.Floats.Where(drift => drift.Behind)) page.PutDown(drift, into);
 
-            Region(into, page, pages.Count, header: true);
+            Region(into, page, count, header: true);
 
             // The body and its notes are laid knowing the page they stand on, for the page numbers written in them.
-            _fields = (page.Number, pages.Count);
+            _fields = (page.Number, count);
 
             into.Open(OdtPieceKinds.Body, stops: LayoutStops.None);
             foreach (var (slice, x, y) in page.Placed) page.PutDown(slice, into, new LayoutPoint(x, y));
@@ -881,7 +999,7 @@ public sealed partial class OdtBuilder
 
             Noted(into, page);
             _fields = null;
-            Region(into, page, pages.Count, header: false);
+            Region(into, page, count, header: false);
 
             foreach (var drift in page.Floats.Where(drift => !drift.Behind)) page.PutDown(drift, into);
 

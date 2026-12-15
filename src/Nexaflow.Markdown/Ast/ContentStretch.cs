@@ -68,6 +68,13 @@ public sealed class ContentStretch(IContentCharacters characters, int from, int 
     public (int From, int To, int By)? WrittenSince { get; init; }
 
     /// <summary>
+    /// The tree a parse that stopped short read the unit as (<see cref="ContentParse.ReadTo"/>), and where in it the parse stopped — handed back so it
+    /// reads on from there, handing back that tree with more of it read and saying what it added (<see cref="ContentParse.Change"/>); null where the
+    /// stretch is not read on.
+    /// </summary>
+    public (ContentNode Tree, int ReadTo)? ReadingOn { get; init; }
+
+    /// <summary>
     /// Where <paramref name="now"/> was written over from <paramref name="before"/>, as <see cref="WrittenSince"/> says it: from the first character
     /// the two differ at, to where the characters both end with start in <paramref name="before"/>, and how much longer <paramref name="now"/> is —
     /// for a parse handed the whole of a document again, which is told nothing of what changed in it.
@@ -111,6 +118,7 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
         this.Tree = original.Tree;
         this.Bodies = original.Bodies;
         this.Skipped = original.Skipped;
+        this.ReadTo = original.ReadTo;
     }
 
     /// <summary>
@@ -124,6 +132,12 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
     /// reading that can start at any line start (<see cref="ContentUnits.Skips"/>) leaves between the stretches it read where the reader was.
     /// </summary>
     public bool Skipped { get; init; }
+
+    /// <summary>
+    /// Where in it its parse stopped reading, short of its end, though its tree stands for every character of it (<see cref="ContentParse.ReadTo"/>) —
+    /// what is past here is not read yet, and reading on reads on into it (<see cref="ContentUnits.ReadOn"/>) — or null where it is read to its end.
+    /// </summary>
+    public int? ReadTo { get; init; }
 
     /// <summary>
     /// What the parser changed in the tree the unit was read as before to make <see cref="Tree"/>, where it could say — null where it read the
@@ -188,13 +202,16 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
     /// The unit of <paramref name="characters"/> starting at <paramref name="from"/>, read by <paramref name="parse"/> from
     /// <paramref name="begun"/>: handed a window a little past <paramref name="softMaxLength"/>, and one twice as long each time it
     /// says it needs more — and, read again after a change, told what the unit read from <paramref name="from"/> was read as before and
-    /// where the change wrote (<paramref name="rereading"/>, counted from <paramref name="from"/>).
+    /// where the change wrote (<paramref name="rereading"/>, counted from <paramref name="from"/>); or, read on where its parse stopped short
+    /// (<paramref name="readingOn"/>), handed the rest of the reading with the tree it stopped in. A parse that stops short stands for the rest of
+    /// the reading: the unit is its last.
     /// </summary>
     public static ContentUnit Read(Func<ContentStretch, ContentParse> parse, IContentCharacters characters, int from, int softMaxLength,
-                                   object? begun, (ContentNode ReadBefore, int From, int To, int By)? rereading = null)
+                                   object? begun, (ContentNode ReadBefore, int From, int To, int By)? rereading = null,
+                                   (ContentNode Tree, int ReadTo)? readingOn = null)
     {
         var left = characters.Length - from;
-        var length = (int)Math.Min(left, (long)Math.Max(softMaxLength, 1) + Slack);
+        var length = readingOn is not null ? left : (int)Math.Min(left, (long)Math.Max(softMaxLength, 1) + Slack);
 
         while (true)
         {
@@ -203,6 +220,7 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
             {
                 ReadBefore = rereading?.ReadBefore,
                 WrittenSince = rereading is { } change ? (change.From, change.To, change.By) : null,
+                ReadingOn = readingOn,
             });
 
             if (read.NeedsMore && !ends)
@@ -211,17 +229,25 @@ public sealed record ContentUnit(int Width, object? Begun, object? Ended, bool L
                 continue;
             }
 
-            if (read.Stopped is null && !ends)
+            // A parse reading the characters where they are held may read past its window: a tree standing for the rest of the reading — read to
+            // its end, or stopped short of it — is the reading's last unit.
+            var toTheEnd = read.Stopped is null && (read.ReadTo is not null || read.Tree.Width == left);
+
+            if (read.Stopped is null && !toTheEnd && !ends)
                 throw new InvalidOperationException($"A windowed parse read to the end of a window short of the end, from {from}, and neither stopped nor said it needs more.");
 
             // Read as one unit, a reading is held as it was read; read a unit at a time, what a body holds stands for its characters — only in
             // what the parser says it read again, where it says, since every other piece is one the unit was read as before, standing already.
-            var told = read.Change is { } said && rereading is { } again && ReferenceEquals(said.Before, again.ReadBefore) ? said : null;
+            var before = rereading?.ReadBefore ?? readingOn?.Tree;
+            var told = read.Change is { } said && before is not null && ReferenceEquals(said.Before, before) ? said : null;
             var tree = softMaxLength == int.MaxValue ? read.Tree : Standing(read.Tree, characters, from, told?.Children);
 
-            return new ContentUnit(read.Stopped ?? length, begun, read.Resume, read.Stopped is null, tree)
+        var width = read.Stopped ?? (toTheEnd ? left : length);
+
+            return new ContentUnit(width, begun, read.Resume, read.Stopped is null, tree)
             {
                 Change = told is not null || ReferenceEquals(tree, read.Tree) ? read.Change : null,
+                ReadTo = read.ReadTo,
             };
         }
     }

@@ -32,25 +32,45 @@ public class OdtPagesTests
     }
 
     [TestMethod]
-    public void OnlyThePagesTheScreenReachesAreSet_TheRestStandAsTheirPaper_AsManyAsLaidWhole()
+    public void OnlyThePagesTheScreenReachesAreFilledAndSet_AndGoingToTheEndFillsTheRest_AsLaidWhole()
     {
-        var source = Long(300);
+        var source = Long(900);
         var whole = Laying.Lay(OdtParser.Language, source, 900, AvaloniaStyles.Light);
+        var wholePages = Count(whole, OdtPieceKinds.Page);
 
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        engine.View.OnScreen = new LayoutRect(0, 0, 900, 800);
         engine.EditedDocument = new EditedDocument(source);
         engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = OdtParser.Language });
         engine.Fit(900);
-        engine.View.OnScreen = new LayoutRect(0, 0, 900, 800);
         engine.Relay();
 
-        var pages = Count(engine.Laid, OdtPieceKinds.Page);
-        var bodies = Count(engine.Laid, OdtPieceKinds.Body);
+        var filled = Count(engine.Laid, OdtPieceKinds.Page);
+        Assert.IsTrue(wholePages > 20, $"{wholePages} pages laid whole");
+        Assert.IsTrue(filled <= 4, $"only the pages the screen and a screen either side reach are filled: {filled} of {wholePages}");
+    Assert.AreEqual(whole.Height, engine.Laid.Height, whole.Height / 5, $"the pages not filled leave about the room they come to: {engine.Laid.Height:0} of {whole.Height:0}");
+        Assert.IsTrue(Count(engine.Laid, OdtPieceKinds.Body) <= 3, "only the pages the screen reaches are set");
 
-        Assert.AreEqual(Count(whole, OdtPieceKinds.Page), pages, "the same pages as the document laid whole");
-        Assert.IsTrue(pages > 10, $"{pages} pages");
-        Assert.IsTrue(bodies < pages / 2, $"only the pages the screen reaches are set: {bodies} of {pages}");
-        Assert.AreEqual(whole.Height, engine.Laid.Height, 1, "as tall as laid whole: every page its paper");
+        // Going to the end, as far as the page now reaches, until it reaches no further.
+        for (var step = 0; step < 10; step++)
+        {
+            var height = engine.Laid.Height;
+            engine.View.OnScreen = new LayoutRect(0, Math.Max(height - 800, 0), 900, 800);
+            engine.Relay();
+
+            if (Math.Abs(engine.Laid.Height - height) < 0.5) break;
+        }
+
+        Assert.AreEqual(wholePages, Count(engine.Laid, OdtPieceKinds.Page), "every page filled once the reader reaches the end");
+    Assert.AreEqual(whole.Height, engine.Laid.Height, 1, "as tall as laid whole");
+
+        // Back at the top, and laid again there twice: what the reader filled stays filled.
+        engine.View.OnScreen = new LayoutRect(0, 0, 900, 800);
+        engine.Relay();
+        engine.Relay();
+
+        Assert.AreEqual(wholePages, Count(engine.Laid, OdtPieceKinds.Page), "the pages filled on the way down stay filled");
+        Assert.AreEqual(whole.Height, engine.Laid.Height, 1, "and as tall");
     }
 
     [TestMethod]
