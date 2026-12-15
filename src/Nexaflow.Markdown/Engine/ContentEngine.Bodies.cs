@@ -22,9 +22,6 @@ public sealed partial class ContentEngine
     /// <summary>How many times the engine was told that nothing laid is to be set down again as it was (<see cref="Forget"/>).</summary>
     private int _forgotten;
 
-    /// <summary>Each body's stretch of the document, as a document of its own: made the first time it is laid, and kept as long as the body is.</summary>
-    private readonly ConditionalWeakTable<ContentBody, ContentDocument> _stretches = new();
-
     /// <summary>
     /// What each tree laid is the root of, by the tree: which reading (<see cref="Keeping.Address"/>), so a carry knows the content it was
     /// picked up in, and what that reading's stages keep of their own work, which an edit landing in it is handed. One entry for both, since
@@ -85,11 +82,6 @@ public sealed partial class ContentEngine
         return ContentBody.Read(named, ContentSpace.Whole(own), 0, body.Length, Reader(language, own.Length));
     }
 
-    /// <summary>The stretch of the document <paramref name="body"/>'s own characters stand in, as a document of its own — made once for each reading.</summary>
-    private ContentDocument Stretched(ContentBody reading, ContentDocument document, ContentPart body) =>
-        _stretches.GetValue(reading, _ => body.Supplied ? ContentDocument.Of(body.Node.Print()[..ContentNested.Own(body).Length])
-                                                        : document.Stretch(body.Start, ContentNested.Own(body).Length));
-
     /// <summary>
     /// A body read a stretch at a time, laid as the content is (<see cref="Laying"/>): its window kept against the body, the units near the
     /// screen worked over and laid on their own — every unit, where the content is laid whole — the rest standing at their heights, and the
@@ -99,20 +91,29 @@ public sealed partial class ContentEngine
     private Laid BodyLaid(ContentBody reading, ContentLanguage language, string named, ContentPart holder, ContentPart body, ContentSpace placed,
                           Keeping within, Keeping holding, LayoutStyle style, RawZone? shown, bool writing, LayoutStanding standing, double room)
     {
-        var characters = Stretched(reading, holding.Document, body);
+        // The body's parser is its holder's to make and keep: what it read before is told apart from what it reads now.
+        _bodies.TryGetValue(reading.Continuity, out var window);
+        var read = window?.Units;
+        var parser = holding.Parser.BodyParser(reading, language, named, body);
 
-        if (!_bodies.TryGetValue(reading.Continuity, out var window) || !ReferenceEquals(window.Language, language))
+        if (window is null || !ReferenceEquals(window.Language, language))
         {
-            window = new ContentWindow(language, new HeldParser(characters, language, named, reading.Reader, reading.Units))
+            window = new ContentWindow(language, parser)
             {
                 Targets = new LinkTargets(),
             };
 
             _bodies.AddOrUpdate(reading.Continuity, window);
         }
-        else if (!ReferenceEquals(window.Units, reading.Units))
+        else if (!ReferenceEquals(window.Parser, parser))
+            {
+                // Another parser holds the source now — the one reading all of it at once, or the next document's — and keeps a parser of the body
+                // of its own: what was laid of the body stands, read from that one from now on.
+                window.ReadBy(parser);
+        }
+        else if (!ReferenceEquals(read, parser.Units))
         {
-            window.Became(characters, reading.Units);
+            window.Restarted();
         }
 
         window.Placing = (placed, holding.Document);
@@ -288,10 +289,13 @@ public sealed partial class ContentEngine
     /// A reading the bodies written inside it are kept in: the content's own, or a body's. Each is found from where its holder starts,
     /// and every place it is asked about is a place in the document, which the trees laid name.
     /// </summary>
-    private abstract class Keeping(ContentDocument document)
+    private abstract class Keeping
     {
-        /// <summary>The document being laid.</summary>
-        public ContentDocument Document { get; } = document;
+        /// <summary>The parser holding the source the reading is of — which makes and keeps the parser of every body written in it.</summary>
+        public abstract SourceParser Parser { get; }
+
+        /// <summary>The document being laid: what that parser holds.</summary>
+        public ContentDocument Document => this.Parser.Source;
 
         /// <summary>What the reading is to a carry: the same through every laying out of the same content, and different for every other reading.</summary>
         public abstract object Address { get; }
@@ -313,9 +317,11 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>The content's own reading: what a window, or the content read whole, has read.</summary>
-    private sealed class KeptInContent(ContentWindow window, ContentDocument document) : Keeping(document)
+    private sealed class KeptInContent(ContentWindow window) : Keeping
     {
         public override object Address => Itself;
+
+        public override SourceParser Parser => window.Parser;
 
         public override int At(int place) => place;
 
@@ -331,9 +337,11 @@ public sealed partial class ContentEngine
     /// <paramref name="start"/> in the document — <paramref name="placed"/> saying where its own characters stand there, past the
     /// marks of every container they are written in.
     /// </summary>
-    private sealed class KeptInBody(Keeping holder, int at, int start, ContentSpace placed) : Keeping(holder.Document)
+    private sealed class KeptInBody(Keeping holder, int at, int start, ContentSpace placed) : Keeping
     {
         public override object Address { get; } = (holder.Address, at);
+
+        public override SourceParser Parser => holder.Parser;
 
         /// <summary>The body, as its holder keeps it now.</summary>
         private ContentBody Body => holder.Held(at) ?? throw new InvalidOperationException($"No reading is kept for the body held at {at}.");
@@ -354,9 +362,11 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>What nothing holds — content a binding supplied — keeps nothing, and is found again by nothing.</summary>
-    private sealed class KeptNowhere(ContentDocument document) : Keeping(document)
+    private sealed class KeptNowhere(SourceParser parser) : Keeping
     {
         public override object Address { get; } = new();
+
+        public override SourceParser Parser => parser;
 
         public override int At(int place) => place;
 

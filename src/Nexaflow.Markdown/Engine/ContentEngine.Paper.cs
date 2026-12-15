@@ -36,7 +36,7 @@ public sealed partial class ContentEngine
         var language = Language(named);
         var (window, unit) = this.SettledPage(language, named, document, page, style, ct);
 
-        this.LaidFrom(language, named, window, new EditState(document.Length), style, room, readOnly: true, new KeptInContent(window, document), _ => [unit]);
+        this.LaidFrom(language, named, window, new EditState(document.Length), style, room, readOnly: true, new KeptInContent(window), _ => [unit]);
 
         return window.Staged[window.Units[unit].Unit.Tree].Laid?.Laid ?? throw new InvalidOperationException("A page asked for is laid.");
     }

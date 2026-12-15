@@ -569,14 +569,56 @@
           "class": "IWrittenSource"
         }
       ]
+    },
+    "diagram-nesting": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentLanguages.cs",
+          "class": "ContentLanguages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentLink.cs",
+          "class": "ContentLink"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/LayoutProse.cs",
+          "class": "LayoutInset"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentBody.cs",
+          "class": "ContentBody"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentSpace.cs",
+          "class": "ContentSpace"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Bodies.cs",
+          "class": "ContentEngine",
+          "method": "Body"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/SourceParser.cs",
+          "class": "SourceParser",
+          "method": "BodyParser"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 18,
+  "changed_sets": 19,
   "touched_nodes": [
     "code-folding",
     "content-column-selection",
     "content-editor",
+    "diagram-nesting",
     "docx-editing",
     "latex-writable-ast",
     "markdown-caret-crossing",

@@ -882,8 +882,12 @@ gathering places, walk what a piece holds as drawn (`LayoutPiece.DrawnChildren`)
 every other walk goes straight through it. A block that puts trees down keeps no picture of its own; the trees it puts down
 keep theirs, so only those near the screen are painted, however much the block holds.
 
-**A body read a stretch at a time is laid a unit at a time too** (`ContentEngine.BodyLaid`). It has a window of its own,
-kept against the body through every version of it (`ContentBody.Continuity`), laid by the same methods as the content's: its
+**A body read a stretch at a time is laid a unit at a time too** (`ContentEngine.BodyLaid`). Its parser is the holder's: the
+parser holding the source the body is written in makes it, keeps it against the body through every version of it
+(`ContentBody.Continuity`), and tells it what it now reads (`SourceParser.BodyParser`), as it says where the body's own
+characters stand and hands them out as a document of their own (`BodySpace`, `BodyCharacters`) — the engine reads a body only
+from that. The engine keeps a window over it, kept against the body the same way and read from whichever parser holds the
+source now, laid by the same methods as the content's: its
 units worked over in its own characters and placed in the document through its space, a container's marks put back unit
 by unit (`ContentNested.Spliced`), and put together into a tree as tall as all of it — exact for code, estimated for prose
 — that its holder copies in: that tree's top, which stands for the whole body as the top of a body laid whole does, and a

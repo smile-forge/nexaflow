@@ -125,7 +125,7 @@ public sealed partial class ContentEngine
         var language = Language(named);
         var whole = _shown = ReadAgain(language, parser);
 
-        return LaidFrom(language, named, whole, state, style, room, readOnly, new KeptInContent(whole, parser.Source), static tops => [.. Enumerable.Range(0, tops.Length - 1)]);
+        return LaidFrom(language, named, whole, state, style, room, readOnly, new KeptInContent(whole), static tops => [.. Enumerable.Range(0, tops.Length - 1)]);
     }
 
     /// <summary>
@@ -417,9 +417,8 @@ public sealed partial class ContentEngine
             var reading = (readHere ? null : Body(holding, at, named, language, body.Length)) ?? Unheld(named, language, body);
 
             // Where its own characters stand in the document: past the marks of every container they are written in, at every level up.
-            var placed = body.Supplied ? ContentSpace.Of(ContentDocument.Of(body.Node.Print()), 0, body.Node)
-                                       : ContentSpace.Of(holding.Document, body.Start, body.Node);
-            Keeping within = holding.Held(at) == reading ? new KeptInBody(holding, at, body.Start, placed) : new KeptNowhere(holding.Document);
+            var placed = holding.Parser.BodySpace(body);
+            Keeping within = holding.Held(at) == reading ? new KeptInBody(holding, at, body.Start, placed) : new KeptNowhere(holding.Parser);
 
             // Its own openings, or those of the diagram holding it.
             if (Opened(holder) is { } view) style = this.OpenedIn(style, view);
@@ -441,7 +440,7 @@ public sealed partial class ContentEngine
                                   };
 
             // What it read is given those marks back where they stand, so every part names its characters in the document.
-            var read = new Parsed(language, named, Stretched(reading, holding.Document, body), reading.Tree);
+            var read = new Parsed(language, named, holding.Parser.BodyCharacters(reading, body), reading.Tree);
             var root = ContentNested.Spliced(Staged(read, showing), placed);
             _readings.AddOrUpdate(root, new RootLaid(within.Address, null));
 

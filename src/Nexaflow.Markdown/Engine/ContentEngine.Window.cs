@@ -132,7 +132,7 @@ public sealed partial class ContentEngine
                 this.ReadFurther(window, state);
 
                 var anchor = View.Moving ? null : this.StillPoint(window);
-                laid = LaidFrom(language, _named, window, state, style, room, readOnly, new KeptInContent(window, parser.Source), tops => this.Wanted(window, state, tops));
+                laid = LaidFrom(language, _named, window, state, style, room, readOnly, new KeptInContent(window), tops => this.Wanted(window, state, tops));
 
                 // Where each body laid a stretch at a time stands on the page now, so what of it the screen reaches is asked of that.
                 this.FoundOnPage(laid.Tree);
@@ -876,15 +876,6 @@ public sealed partial class ContentEngine
         public void ReadBy(SourceParser parser)
         {
             this.Parser = parser;
-            this.Restarted();
-        }
-
-        /// <summary>
-        /// For a body: its characters are now <paramref name="characters"/>, read by the parser holding it into <paramref name="units"/>.
-        /// </summary>
-        public void Became(ContentDocument characters, ContentUnits units)
-        {
-            ((HeldParser)this.Parser).Became(characters, units);
             this.Restarted();
         }
 

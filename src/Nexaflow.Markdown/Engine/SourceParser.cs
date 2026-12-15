@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using System.Runtime.CompilerServices;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 
@@ -401,6 +402,47 @@ public class SourceParser : ITranspile, IWrittenSource
 
         _units = units;
         return body;
+    }
+
+    /// <summary>Each body's own characters, by the reading of it: made the first time the body is laid, and kept as long as the reading is.</summary>
+    private readonly ConditionalWeakTable<ContentBody, ContentDocument> _bodyCharacters = new();
+
+    /// <summary>The parser of each body read a stretch at a time, kept against the body through every version of it (<see cref="ContentBody.Continuity"/>).</summary>
+    private readonly ConditionalWeakTable<object, HeldParser> _bodyParsers = new();
+
+    /// <summary>
+    /// The characters of <paramref name="body"/>, a body this source holds that <paramref name="reading"/> reads — its own, as many as it has —
+    /// as a document of their own: what is laid of it, and what its parser reads. Content a binding supplied, written nowhere in the source, is
+    /// the characters it prints. Made once for each reading.
+    /// </summary>
+    internal ContentDocument BodyCharacters(ContentBody reading, ContentPart body) =>
+        _bodyCharacters.GetValue(reading, _ => body.Supplied ? ContentDocument.Of(body.Node.Print()[..ContentNested.Own(body).Length])
+                                                             : this.Source.Stretch(body.Start, ContentNested.Own(body).Length));
+
+    /// <summary>Where <paramref name="body"/>'s own characters stand in this source: past the marks of every container they are written in, at every level up.</summary>
+    internal ContentSpace BodySpace(ContentPart body) =>
+        body.Supplied ? ContentSpace.Of(ContentDocument.Of(body.Node.Print()), 0, body.Node) : ContentSpace.Of(this.Source, body.Start, body.Node);
+
+    /// <summary>
+    /// The parser of <paramref name="body"/>, in <paramref name="language"/>, read as <paramref name="reading"/> says: made by this parser — the one
+    /// holding the source the body is written in — the first time the body is read a stretch at a time, kept through every version of the body,
+    /// and told what it now reads whenever its reading changes. Nothing writes to it: what is written in the body is written here.
+    /// </summary>
+    internal HeldParser BodyParser(ContentBody reading, ContentLanguage language, string named, ContentPart body)
+    {
+        var characters = this.BodyCharacters(reading, body);
+
+        if (!_bodyParsers.TryGetValue(reading.Continuity, out var parser) || !ReferenceEquals(parser.Shown.Language, language))
+        {
+            parser = new HeldParser(characters, language, named, reading.Reader, reading.Units);
+            _bodyParsers.AddOrUpdate(reading.Continuity, parser);
+        }
+        else if (!ReferenceEquals(parser.Units, reading.Units))
+        {
+            parser.Became(characters, reading.Units);
+        }
+
+        return parser;
     }
 
     // ── What it says of itself ──────────────────────────────────────────────
