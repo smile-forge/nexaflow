@@ -8,8 +8,7 @@
     is this view, so they read and behave alike. It reaches no file system and no feature: what it shows comes through the engine.
   -->
   <PropertyGroup>
-    <!-- Windows, as the icons library it draws with is: a file's shell icon is Windows' to draw. -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

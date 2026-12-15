@@ -11,11 +11,11 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 
 | Step | Required | What |
 |------|----------|------|
-| Create project | yes | `net10.0-windows` class library over `Nexaflow.Visuals.Avalonia.Common`, reference `Features.Common` |
+| Create project | yes | `net10.0` class library over `Nexaflow.Visuals.Avalonia.Common`, reference `Features.Common` — `net10.0-windows` only for a feature that is Windows' own, listed in `windows-targets.txt` |
 | `IPageRegistration` | yes | Factory that produces a `Page` (expose `static string StaticPageKind`) |
 | `IPageViewModel` on your ViewModel | yes | What the page is: `GetContext`, `GetClientTools`, `GetContextObject`, `GetContextGrant`, `Reinitialize` |
 | `[ViewFor(typeof(YourViewModel))]` on your view | yes | The view that draws it, with one constructor taking the view-model |
-| Add project reference from the app — `Nexaflow.Shell.csproj` | yes | So the feature DLL ships beside that app and `FeatureManager` reflection-discovers it at startup — the app never uses a feature's types (`Apps_never_use_a_feature`) |
+| List it in the app's plugins — `src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets` | yes | A `ShippedPlugin` line (`Os="windows"` while it is built for Windows alone), and `<RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>` in its csproj, so the feature DLL and all it brings ship beside the app and `FeatureManager` reflection-discovers it at startup — the app never compiles against a feature (`Apps_never_use_a_feature`) |
 | Add a default-button entry in `src/Nexaflow.Session/Ribbon/default-ribbon.json` | optional | Puts a button on the default toolbar (loaded by `RibbonLayoutService.LoadDefaults`) |
 | `IFeatureConfig` | optional | Persisted settings, free Options panel UI |
 | Help page | recommended | `Localization/en/help/<StaticPageKind>.md` in your project — what the page can do, shown by the Help pane beside it; snaplink it as the feature's `docs` concern ([localization.md](localization.md#help-pages)) |
@@ -23,9 +23,10 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 | `IFileAction` / `IFolderAction` | optional | File browser context actions |
 | `IKeyboardHandler` / `IDropTarget` / `IPasteTarget` | optional | Global keyboard shortcuts / what can be dropped, or pasted, on the page |
 
-The wiring steps that used to fail silently are now **enforced**: `Nexaflow.Tests.Features/Architecture/FeatureTouchPointTests`
-goes red naming any feature directory missing the app's (`Nexaflow.Shell.csproj`) or
-`Nexaflow.Tests.Features.csproj` ProjectReference, and any viewer sample extension missing from `default-filemap.json`; the layering rules
+The wiring steps that would otherwise fail silently are **enforced**: `Nexaflow.Tests.Features/Architecture/FeatureTouchPointTests`
+goes red naming any feature directory missing its line in the app's plugin list (`Nexaflow.Plugins.Deploy.targets`) or a test
+suite's ProjectReference, and any viewer sample extension missing from `default-filemap.json`; the app's build fails on a listed
+project built for another runtime or operating system than its listing says; the layering rules
 (no reference to the app, no dispatcher outside a feature's views) are enforced by `ArchitectureRulesTests` in the same folder. Also update
 the **product tree** — add the feature's node(s) under `features` in `.product/tree.json` (see the
 product-folder skill); the docs deliberately don't keep a feature inventory anywhere else.
@@ -34,14 +35,22 @@ product-folder skill); the docs deliberately don't keep a feature inventory anyw
 
 ## Project setup
 
-A `net10.0-windows` class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
+A `net10.0` class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
 `Nexaflow.IO.Common` shared libs when needed), its views `.axaml` over `Nexaflow.Visuals.Avalonia.Common`, marked with that
-library's `[ViewFor]`. Add a `<ProjectReference>` to it from `Nexaflow.Shell.csproj` so the DLL ships and `FeatureManager`
-reflection-discovers it at startup; a feature that draws nothing — a converter, a codec backend — uses no UI toolkit and
+library's `[ViewFor]`. List it in `src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets` and give it
+`<RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>`, so the DLL ships and `FeatureManager`
+reflection-discovers it at startup. It builds for every operating system: what only an OS answers reaches it through an
+`IShellServices` or `IO.Common` interface. A feature that is Windows' own — the registry, a USB device — targets
+`net10.0-windows`, is listed in `src/Nexaflow.Tests/Nexaflow.Tests.Features.Architecture/Architecture/windows-targets.txt`
+(`WindowsTargetRatchetTests`) and in the plugin list with `Os="windows"`, and an app built for another OS never ships it. A
+feature that draws nothing — a converter, a codec backend — uses no UI toolkit and
 ships the same way. A feature names no Avalonia package of
 its own: Avalonia, and its XAML compiler, come through `Nexaflow.Visuals.Avalonia.Common`, at the one `$(AvaloniaVersion)` that
-`Directory.Build.props` sets for every Avalonia project. An app references the features it ships only so each lands beside it
-and is published, precompiled, with it — the catalog is the only way it reaches one (`Apps_never_use_a_feature`). Convention:
+`Directory.Build.props` sets for every Avalonia project. The app never references a feature: each listed project is built for the
+app's runtime and its publish list - its assembly, its packages' assemblies and native libraries, its content - is merged beside
+the app and published, precompiled, with it. Where two bring the same file the app's own copy wins, then the newest package
+version, and a feature needing a newer package than the app ships fails the build naming it. The catalog is the only way the app
+reaches one (`Apps_never_use_a_feature`). Convention:
 `*TabRegistration.cs` (a few are `*PageRegistration.cs`) at the root, `ViewModels/`, `Views/`. Copy the csproj from a sibling
 feature (e.g. `Nexaflow.Features.Text`; for Avalonia views, `Nexaflow.Features.WindowsRegistry`).
 
@@ -418,8 +427,8 @@ its `Value` is read.
 
 - **Where the contract lives.** No feature references another — a plug-in its host included — so the contract sits in a leaf
   both reference: `Nexaflow.IO.Network` for Network's probes, `Nexaflow.IO.Documents` for Writing's `IWritingFormat`.
-- **Shipping one.** The app references the plug-in's project beside its host's (`Nexaflow.Shell.csproj`), and so does the test
-  suite of its subject. Its `Localization/` folder is packed into the language packs as any project's is.
+- **Shipping one.** The app lists the plug-in's project beside its host's (`Nexaflow.Plugins.Deploy.targets`), and the test
+  suite of its subject references it. Its `Localization/` folder is packed into the language packs as any project's is.
 - **Its id is stable.** It keys the reader's choice to turn a plug-in off, anything kept for it, and whatever the host names it
   by — a Writing tab's `format` parameter is a format's id.
 - **Guarded** by the host's plug-in rules (`NetworkPluginRulesTests`, `WritingPluginRulesTests`): every plug-in assembly

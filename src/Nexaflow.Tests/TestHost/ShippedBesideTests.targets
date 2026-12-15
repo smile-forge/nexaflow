@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- What the app ships beside it, beside a suite that runs the app's catalog over it - its features, providers and location
+       backends, as src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets lists them for this operating system.
+
+       The copy of a shared assembly that loads is the suite's own, and a suite resolves its own differently from the app: it carries
+       test packages the app does not (NSubstitute brings Castle.Core, which brings System.Diagnostics.EventLog 6.0.0; FlaUI brings
+       System.Management 8.0.0), and it compiles
+       against features whose packages settle older than other shipped projects need (Dicom's fo-dicom brings
+       Microsoft.Extensions.Configuration.Abstractions 8.0.0). So it carries what the shipped projects need of those. The shipped-files
+       check fails the build naming any other, and names these again when a shipped project needs them newer. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\Nexaflow.Shell\Nexaflow.Plugins.Deploy.targets" />
+
+  <ItemGroup>
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.16" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.10" />
+  </ItemGroup>
+
+</Project>

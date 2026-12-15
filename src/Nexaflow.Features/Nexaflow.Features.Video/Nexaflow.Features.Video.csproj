@@ -9,6 +9,7 @@
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The frame sink copies decoded rows between native buffers. -->
@@ -41,6 +42,15 @@
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- IconGlyph: the transport's icons, tinted in the text colour as the shell draws every icon. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+  </ItemGroup>
+
+  <!-- The VLC plugins an embedded player of local files never loads, left out of the package's copy (~68 MB, ~25 MB off the
+       installer): VLC's own desktop UI (gui), transcoding and streaming output (stream_out, access_output), network discovery
+       (services_discovery), audio visualizers (the Audio feature has its own) and the AV1 encoder (playback decodes AV1 through
+       avcodec and dav1d). Kept: every codec and demuxer, file and http access, video and audio output, filters, subtitles, metadata
+       and hardware decoding, so a change here wants a playback check: a local file, a seek, subtitles and a couple of formats. -->
+  <ItemGroup>
+    <VlcWindowsX64ExcludeFiles Include="plugins\gui\%2A%2A;plugins\stream_out\%2A%2A;plugins\access_output\%2A%2A;plugins\services_discovery\%2A%2A;plugins\visualization\%2A%2A;plugins\codec\libaom_plugin.dll" />
   </ItemGroup>
 
   <ItemGroup>

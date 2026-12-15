@@ -12,6 +12,10 @@
     <IsPackable>false</IsPackable>
     <!-- Directory.Build.props makes x64 the platform, which places the output; the IL stays AnyCPU so whatever machine builds runs it. -->
     <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- Run with `dotnet` on the machine that builds, never shipped, so it is built for no runtime whoever references it. The SDK
+         counts an Exe as built for one and hands it a referrer's runtime - the CLI's publish for win-x64 reached it through
+         Nexaflow.Markdown - asking for a runtime this project is never restored for. -->
+    <IsRidAgnostic>true</IsRidAgnostic>
   </PropertyGroup>
 
   <ItemGroup>

@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
-    <!-- The app, whose platform the session is built over here as it is there, and the features it ships. -->
+    <!-- The app, whose platform the session is built over here as it is there. -->
     <ProjectReference Include="..\..\Nexaflow.Shell\Nexaflow.Shell.csproj" />
   </ItemGroup>
 

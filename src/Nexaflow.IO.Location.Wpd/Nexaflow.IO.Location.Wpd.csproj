@@ -4,6 +4,7 @@
        devices and reached through Windows Portable Devices (MTP). IO.Common is the one assembly it reaches. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>

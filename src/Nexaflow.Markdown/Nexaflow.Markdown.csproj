@@ -21,7 +21,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+
     <!-- Hyphenation\HyphenationPatterns.cs: a language's patterns are read in place, through spans over the mapped assembly. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

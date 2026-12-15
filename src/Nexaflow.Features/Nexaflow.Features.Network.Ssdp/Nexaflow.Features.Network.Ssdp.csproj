@@ -9,14 +9,15 @@
     when to send and what a reply means. If this needs a C# change to support another discovery protocol,
     the engine has failed at its one job.
 
-    UseWPF off, like every Nexaflow.Features.Network.* plugin: a probe must be headless-testable, and
-    NetworkPluginRulesTests asserts it.
+    Headless, like every Nexaflow.Features.Network.* plugin: a probe must be testable without a window, and
+    NetworkPluginRulesTests asserts it references no WPF.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>false</UseWPF>
+
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>

@@ -12,6 +12,7 @@
     <!-- Win10 SDK moniker enables the WinRT projections (Windows.Management.Deployment.PackageManager)
          used to enumerate / remove Microsoft Store (MSIX) packages. -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>$(NexaflowRuntime)</RuntimeIdentifier>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

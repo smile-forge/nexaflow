@@ -568,6 +568,7 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
 
     /// <summary>The operating system is signing out or shutting down: recorded first, since what follows may be the process ended
     /// without an <see cref="End"/>.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private void OnSessionEnding(object? sender, SessionEndingEventArgs e)
         => _log.LogInformation("Windows is ending the session ({Reason})", e.Reason);
 }

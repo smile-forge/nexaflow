@@ -26,11 +26,16 @@ public class NativeCallsRatchetTests
     [
         "Nexaflow.Features.PortableDevices",
         "Nexaflow.Features.SystemInfo",
+        "Nexaflow.Features.UsbProbe.AudioTools",
         "Nexaflow.Features.UsbProbe.PortableTools",
+        "Nexaflow.Features.VirtualDisk",
         "Nexaflow.Features.WindowsFileSystem",
+        "Nexaflow.Features.WindowsRegistry",
+        "Nexaflow.Features.WindowsSearch",
         "Nexaflow.IO.Location.Wpd",
         "Nexaflow.IO.Location.Wsl",
         "Nexaflow.IO.Terminal",
+        "Nexaflow.IO.Usb",
         "Nexaflow.Providers.AiHost",
         "Nexaflow.WslHelper",
     ];

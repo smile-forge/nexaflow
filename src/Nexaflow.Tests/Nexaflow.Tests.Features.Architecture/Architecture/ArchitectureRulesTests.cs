@@ -48,9 +48,10 @@ public class ArchitectureRulesTests
     [TestMethod]
     public void Apps_never_use_a_feature()
     {
-        // An app references the features it ships only so each lands beside it, where the catalog finds it. The compiler records
-        // a reference only to an assembly whose types the code names, so one here means the app reached past the catalog into a
-        // feature — which the publish, the installer's payload check and lazy loading all assume it never does.
+        // An app lists the features it ships (Nexaflow.Plugins.Deploy.targets) and compiles against none: each lands beside it,
+        // where the catalog finds it. The compiler records a reference only to an assembly whose types the code names, so one here
+        // means the app reached past the catalog into a feature — which the publish, the installer's payload check, lazy loading and
+        // an app built for one OS shipping only that OS's features all assume it never does.
         var offenders = Apps
             .SelectMany(app => app.GetReferencedAssemblies()
                 .Where(reference => reference.Name!.StartsWith("Nexaflow.Features.", StringComparison.Ordinal)
