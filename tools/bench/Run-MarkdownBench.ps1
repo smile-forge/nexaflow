@@ -79,7 +79,8 @@ $asked = switch ($Part) {
 if ($asked -contains 'Word' -and $WordDocuments.Count -eq 0) { throw "-Part Word needs -WordDocuments" }
 
 function Built($checkout) {
-    dotnet build (Join-Path $checkout "$suite/Nexaflow.Tests.Visuals.csproj") -c $Configuration -v q -nologo
+    # Shown rather than returned: what the build prints is not the path this hands back.
+    dotnet build (Join-Path $checkout "$suite/Nexaflow.Tests.Visuals.csproj") -c $Configuration -v q -nologo | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "the $Configuration build in $checkout failed" }
     Join-Path $checkout "$suite/bin/x64/$Configuration/net10.0-windows/Nexaflow.Tests.Visuals.exe"
 }
