@@ -65,4 +65,19 @@ public class DocxLetterSpacingTests
         Assert.AreEqual(plain.Bounds.Width * 2, scaled.Bounds.Width, 2, "twice as wide");
         Assert.AreEqual(scaled.Bounds.Right, after.Bounds.X, 2, "the words after it start where it ends");
     });
+
+    [TestMethod]
+    public void ALineSpacedAsAMultiple_HasItsWordsWhereSingleSpacingPutsThem_AndTheRoomItGainsBelowThem() => UiThread.Run(() =>
+    {
+        static List<LayoutPiece> Spaced(int line) => Words(
+            DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true)
+            + $"<w:document xmlns:w=\"{W}\"><w:body><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{line}\" w:lineRule=\"auto\"/></w:pPr>"
+            + "<w:r><w:t>first</w:t></w:r><w:br/><w:r><w:t>second</w:t></w:r></w:p></w:body></w:document>");
+
+        var (single, wider) = (Spaced(240), Spaced(480));
+        Assert.AreEqual(single[0].Bounds.Y, wider[0].Bounds.Y, 0.5, "the first line's words stand where single spacing puts them");
+
+        var pitch = single[1].Bounds.Y - single[0].Bounds.Y;
+        Assert.AreEqual(pitch * 2, wider[1].Bounds.Y - wider[0].Bounds.Y, 1, "the second a line twice as tall further down");
+    });
 }

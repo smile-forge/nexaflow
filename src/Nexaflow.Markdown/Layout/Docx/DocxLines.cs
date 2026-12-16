@@ -638,7 +638,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     /// <summary>
     /// How tall a line of <paramref name="natural"/> height comes to by the paragraph's line spacing, and where its baseline stands. Spaced as a
     /// multiple, the line gains that multiple of its <paramref name="text"/>'s height, less the text's own — a picture on the line is as tall as
-    /// it is, as Word sets it, and only the words' line is spaced.
+    /// it is, as Word sets it, and only the words' line is spaced — all of it below the words, which stand where a line singly spaced would put them.
     /// </summary>
     private static (double Height, double Baseline) Spaced(DocxParagraphLook look, double natural, double ascent, double text)
     {
@@ -654,8 +654,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 return (least, ascent + (least - natural));
 
             default:
-                var multiple = natural + (text * (Math.Max(line, 0.06) - 1));
-                return (multiple, ascent + Math.Max(0, (multiple - natural) * 0.8));
+                return (natural + (text * (Math.Max(line, 0.06) - 1)), ascent);
         }
     }
 
