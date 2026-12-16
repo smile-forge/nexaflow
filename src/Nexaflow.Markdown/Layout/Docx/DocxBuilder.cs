@@ -400,7 +400,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     {
         var anchors = new List<DocxAnchorAt>(page.Anchors);
         anchors.AddRange(DocxFloating.InMargins(page));
-        return [.. anchors.OrderBy(anchor => anchor.Drawing.Placement.Order).Select(anchor => (anchor, DocxFloating.Box(page, anchor)))];
+        return [.. anchors.OrderBy(anchor => anchor.Drawing.Placement.Order).Select(anchor => (anchor, page.Placed(anchor)))];
     }
 
     /// <summary>

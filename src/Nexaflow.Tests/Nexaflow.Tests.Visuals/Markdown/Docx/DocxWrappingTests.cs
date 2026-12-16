@@ -244,4 +244,20 @@ public class DocxWrappingTests
         Assert.IsTrue(second.Box.Y - first.Box.Bottom < 20, "the second row follows the first");
         Assert.IsTrue(drawings[0].Bottom > second.Box.Y, "though the drawing reaches past it");
     });
+
+    [DataTestMethod]
+    [DataRow(false, DisplayName = "may not overlap")]
+    [DataRow(true, DisplayName = "may overlap")]
+    public void ADrawingThatMayNotOverlapAnother_IsMovedDownPastIt_OneThatMayStaysWhereItSays(bool mayOverlap) => UiThread.Run(() =>
+    {
+        var first = Floating($"<wp:posOffset>{Inch}</wp:posOffset>", "<wp:wrapSquare wrapText=\"bothSides\"/>");
+        var second = Floating($"<wp:posOffset>{Inch}</wp:posOffset>", "<wp:wrapSquare wrapText=\"bothSides\"/>")
+            .Replace("allowOverlap=\"1\"", $"allowOverlap=\"{(mayOverlap ? 1 : 0)}\"", StringComparison.Ordinal)
+            .Replace("relativeHeight=\"1\"", "relativeHeight=\"2\"", StringComparison.Ordinal);
+        var (drawings, _) = LaidAll(Body($"<w:p>{first}<w:r><w:t>one</w:t></w:r></w:p><w:p>{second}<w:r><w:t>two</w:t></w:r></w:p><w:p><w:r><w:t>{Long}</w:t></w:r></w:p>"));
+
+        var (upper, lower) = drawings[0].Y <= drawings[1].Y ? (drawings[0], drawings[1]) : (drawings[1], drawings[0]);
+        if (mayOverlap) Assert.IsTrue(lower.Y < upper.Bottom, "the two overlap, as they say they may");
+        else Assert.IsTrue(lower.Y >= upper.Bottom - 0.5, $"the second stands under the first: {lower.Y} against {upper.Bottom}");
+    });
 }

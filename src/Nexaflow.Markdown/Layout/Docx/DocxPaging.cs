@@ -639,7 +639,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         void Moved()
         {
-            _page!.KeepOffs.RemoveAll(kept => keptOff.Contains(kept.Source));
+            _page!.Retract(keptOff);
             keptOff.Clear();
             Next();
             before = 0;
