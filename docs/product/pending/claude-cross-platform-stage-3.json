@@ -484,10 +484,19 @@
           }
         ]
       }
+    },
+    "visuals-icons": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/FontProgramOutlines.cs",
+          "class": "FontProgramOutlines"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 14,
+  "changed_sets": 15,
   "touched_nodes": [
     "ai-host",
     "images-decode",
@@ -497,6 +506,7 @@
     "media-sound-playback",
     "pdf-page-insert-image",
     "sysinfo-elevation",
+    "visuals-icons",
     "voice-session",
     "vtext-printing"
   ]

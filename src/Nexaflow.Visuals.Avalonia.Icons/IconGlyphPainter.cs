@@ -11,7 +11,7 @@ namespace Nexaflow.Visuals.Avalonia.Icons;
 /// colours. The layout and the outline are kept until the glyph, its family or its size changes, so a redraw is a fill.
 /// <para>
 /// The outline is each shaped run's, in the face the run landed in: Skia's path for it, or — for a colour face, whose glyphs Skia
-/// gives no path — the font's own outline read through GDI (<see cref="GdiGlyphOutlines"/>).
+/// gives no path — the font's own outline, read from its glyf or CFF table (<see cref="FontProgramOutlines"/>).
 /// </para>
 /// </summary>
 internal sealed class IconGlyphPainter
@@ -81,7 +81,7 @@ internal sealed class IconGlyphPainter
                         drawn.Transform = new TranslateTransform(x, baseline - glyphs.BaselineOrigin.Y);
                         outline.Children.Add(drawn);
                     }
-                    else if (OperatingSystem.IsWindows() && GdiGlyphOutlines.Of(glyphs, x, baseline) is { } read)
+                    else if (FontProgramOutlines.Of(glyphs, x, baseline) is { } read)
                     {
                         outline.Children.Add(read);
                     }

@@ -20,4 +20,4 @@ src/Nexaflow.Services.Initiatives.Cli/Daemon/DaemonServer.cs
 src/Nexaflow.Visuals.Avalonia.Automation/Interop/UiaCore.cs
 src/Nexaflow.Visuals.Avalonia.Automation/Interop/WindowApi.cs
 src/Nexaflow.Visuals.Avalonia.Automation/Marshalling/OleAut32.cs
-src/Nexaflow.Visuals.Avalonia.Icons/GdiGlyphOutlines.cs
+
