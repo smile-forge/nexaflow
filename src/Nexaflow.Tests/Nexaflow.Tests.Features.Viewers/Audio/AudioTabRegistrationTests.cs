@@ -12,7 +12,7 @@ namespace Nexaflow.Tests.Features.Audio;
 public class AudioTabRegistrationTests
 {
     private static AudioTabRegistration Make()
-        => new(Substitute.For<IShellServices>(), new AudioConfig(), VirtualFileSystem.Instance);
+        => new(Substitute.For<IShellServices>(), new AudioConfig(), VirtualFileSystem.Instance, ViewersSuiteSetup.Native.Sound, ViewersSuiteSetup.Native.SoundDecoder);
 
     [TestMethod]
     public void WholeFolderQueue_IsTitledForTheFolder_NotTheFirstTrack()

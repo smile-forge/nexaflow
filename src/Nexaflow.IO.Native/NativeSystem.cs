@@ -7,6 +7,8 @@ using Nexaflow.IO.Common.Imaging;
 using Nexaflow.IO.Common.Listing;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Common.Shell;
+using Nexaflow.IO.Common.Sound;
+using Nexaflow.IO.Common.Video;
 using Nexaflow.IO.Native.Windows;
 
 namespace Nexaflow.IO.Native;
@@ -33,6 +35,9 @@ namespace Nexaflow.IO.Native;
 /// <param name="DesktopWindows">The other applications' windows open on the desktop.</param>
 /// <param name="LoginStartup">Whether the app starts when the user signs in.</param>
 /// <param name="Colour">The colour engine a document's ICC profiles are drawn through, and the profiles installed with the system.</param>
+/// <param name="Sound">The speakers and microphones sound is played to and recorded from.</param>
+/// <param name="SoundDecoder">Sound files decoded by the OS's own codecs.</param>
+/// <param name="Video">Clips encoded as MP4 by the OS's own encoders.</param>
 public sealed record NativeSystem(
     IDirectoryLister Listing,
     IFileTypeNames FileTypes,
@@ -48,7 +53,10 @@ public sealed record NativeSystem(
     IKnownFolders KnownFolders,
     IDesktopWindowList DesktopWindows,
     ILoginStartup LoginStartup,
-    IColourEngine Colour)
+    IColourEngine Colour,
+    ISoundDevices Sound,
+    ISoundDecoder SoundDecoder,
+    IMp4Encoder Video)
 {
     /// <summary>The OS this process runs on, as its folder implements it.</summary>
     public static NativeSystem ForThisMachine()
@@ -63,7 +71,8 @@ public sealed record NativeSystem(
         var shell = new SystemShellIconSource();
         return new(new DirectoryListing(), new ShellFileTypes(), shell, shell, new ProviderCloudStatusSource(), new CredentialManagerStore(), new DpapiSecretProtector(),
                    new Windows.ComputeHardware(), new PictureDecoder(), new SerialPortCatalog(), new ShellChangeNotices(),
-                                      new ShellKnownFolders(), new DesktopWindowList(), new RunKeyLoginStartup(), new MscmsColourEngine());
+                                      new ShellKnownFolders(), new DesktopWindowList(), new RunKeyLoginStartup(), new MscmsColourEngine(),
+                                      new WasapiSoundDevices(), new MediaFoundationSoundDecoder(), new MediaFoundationMp4Encoder());
     }
 
     /// <summary>

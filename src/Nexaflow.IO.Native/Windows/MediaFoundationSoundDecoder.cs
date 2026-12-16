@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Nexaflow.Media.Video;
+using Nexaflow.IO.Common.Sound;
 
-namespace Nexaflow.Media.Audio;
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// A sound Windows reads — MP3, AAC, WMA, FLAC, WAV, whatever Media Foundation has a decoder for — through its source reader, decoded
@@ -11,6 +11,21 @@ namespace Nexaflow.Media.Audio;
 /// from the start for MP3, whose timestamps after a seek run a little apart from it. The buffer the decoded sound is held in grows
 /// to the largest the reader hands over and is kept, so reading allocates nothing past the first few buffers.
 /// </summary>
+[SupportedOSPlatform("windows")]
+internal sealed class MediaFoundationSoundDecoder : ISoundDecoder
+{
+    public ISoundSource Open(string path)
+    {
+        try { return new MediaFoundationSound(path); }
+        catch (COMException failure) { throw Undecodable(path, failure); }
+    }
+
+    /// <summary>What Media Foundation refusing a file says to a caller: the file is not sound it can read.</summary>
+    internal static InvalidDataException Undecodable(string path, COMException failure) =>
+        new($"Windows cannot read '{Path.GetFileName(path)}' as sound: {failure.Message}", failure);
+}
+
+/// <summary>One sound Media Foundation decodes (<see cref="MediaFoundationSoundDecoder"/>); its failures said as the file being unreadable.</summary>
 [SupportedOSPlatform("windows")]
 internal sealed class MediaFoundationSound : ISoundSource
 {
@@ -29,9 +44,12 @@ internal sealed class MediaFoundationSound : ISoundSource
 
     private bool _ended, _disposed;
 
+    private readonly string _path;
+
     /// <exception cref="COMException">Windows cannot read the file as sound.</exception>
     public MediaFoundationSound(string path)
     {
+        _path = path;
         // Made in the multithreaded apartment whatever thread opens it, so the thread that reads it — a player's decoding thread —
         // calls it directly: a source reader made on an STA thread (a window's) cannot be reached from another apartment.
         (_reader, SampleRate, Channels, Frames, _held, _heldCount, _ended) = Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA
@@ -115,6 +133,18 @@ internal sealed class MediaFoundationSound : ISoundSource
 
     public int Read(Span<float> interleaved)
     {
+        try { return ReadDecoded(interleaved); }
+        catch (COMException failure) { throw MediaFoundationSoundDecoder.Undecodable(_path, failure); }
+    }
+
+    public void Seek(long frame)
+    {
+        try { SeekDecoded(frame); }
+        catch (COMException failure) { throw MediaFoundationSoundDecoder.Undecodable(_path, failure); }
+    }
+
+    private int ReadDecoded(Span<float> interleaved)
+    {
         ObjectDisposedException.ThrowIf(_disposed, this);
         int wanted = interleaved.Length - interleaved.Length % Channels, written = 0;
         while (written < wanted)
@@ -129,7 +159,7 @@ internal sealed class MediaFoundationSound : ISoundSource
         return written;
     }
 
-    public void Seek(long frame)
+    private void SeekDecoded(long frame)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         frame = Math.Max(0, frame);

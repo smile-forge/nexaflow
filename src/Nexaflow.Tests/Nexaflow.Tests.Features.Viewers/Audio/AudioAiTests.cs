@@ -35,7 +35,7 @@ public class AudioAiTests
     }
 
     private static AudioViewModel NewPlayer(IReadOnlyList<string> paths, int startIndex = 0)
-        => new(paths, startIndex, Shell(), VirtualFileSystem.Instance, new AudioConfig());
+        => new(paths, startIndex, Shell(), VirtualFileSystem.Instance, new AudioConfig(), ViewersSuiteSetup.Native.Sound, ViewersSuiteSetup.Songs);
 
     private static Task<ToolResult> Invoke(AudioViewModel vm, string tool, JsonObject? args = null)
         => vm.GetClientTools().Single(t => t.Name == tool).InvokeAsync(args ?? new JsonObject(), CancellationToken.None);

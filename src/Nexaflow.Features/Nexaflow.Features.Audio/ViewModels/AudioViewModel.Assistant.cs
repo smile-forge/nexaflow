@@ -146,7 +146,7 @@ public sealed partial class AudioViewModel
 
         (byte[] Wav, TimeSpan Length) clip;
         var local = await _files.LocalCopyOf(path);
-        try { clip = await Task.Run(() => TrackClip.Read(local, start, length), ct); }
+        try { clip = await Task.Run(() => TrackClip.Read(_songs, local, start, length), ct); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return ToolResult.Error("couldn't read the track", $"The track couldn't be decoded: {ex.Message}");

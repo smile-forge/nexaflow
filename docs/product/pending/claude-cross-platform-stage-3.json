@@ -180,14 +180,187 @@
           "class": "PictureFileReading"
         }
       ]
+    },
+    "media-sound-files": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundFiles.cs",
+          "class": "SoundFiles"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/MediaFoundationSoundDecoder.cs",
+          "class": "MediaFoundationSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/VorbisSound.cs",
+          "class": "VorbisSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/OpusSound.cs",
+          "class": "OpusSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Sound/ISoundDecoder.cs",
+          "class": "ISoundDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Sound/ISoundSource.cs",
+          "class": "ISoundSource"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/MediaFoundationSoundDecoder.cs",
+          "class": "MediaFoundationSoundDecoder"
+        }
+      ]
+    },
+    "media-sound-playback": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundPlayback.cs",
+          "class": "SoundPlayback"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundFeed.cs",
+          "class": "SoundFeed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundTap.cs",
+          "class": "SoundTap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Sound/ISoundDevices.cs",
+          "class": "ISoundDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/WasapiSoundDevices.cs",
+          "class": "WasapiSoundDevices"
+        }
+      ]
+    },
+    "voice-session": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/VoiceSession.cs",
+          "class": "VoiceSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/SpokenConversation.cs",
+          "class": "SpokenConversation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/PageVoiceAgent.cs",
+          "class": "PageVoiceAgent"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechDevices.cs",
+          "class": "ISpeechDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechDevices.cs",
+          "class": "SystemSpeechDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechAudio.cs",
+          "class": "SpeakerPlayback"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechAudio.cs",
+          "class": "CommunicationsCapture"
+        }
+      ]
+    },
+    "images-film": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureSlideshow.cs",
+          "class": "PictureSlideshow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "KenBurns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "SlideshowOrder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/SlideshowVideo.cs",
+          "class": "SlideshowVideo"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/ConvertedSound.cs",
+          "class": "ConvertedSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundPlayback.cs",
+          "class": "SoundPlayback"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Localization/en/help/Images.md",
+          "title_path": [
+            "Images",
+            "Films"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/SlideshowMedia.cs",
+          "class": "SlideshowMedia"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Video/Mp4Encoder.cs",
+          "class": "Mp4Encoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Video/IMp4Encoder.cs",
+          "class": "IMp4Encoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/MediaFoundationMp4Encoder.cs",
+          "class": "MediaFoundationMp4Encoder"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 7,
+  "changed_sets": 11,
   "touched_nodes": [
     "images-decode",
     "images-encode",
+    "images-film",
+    "media-sound-files",
+    "media-sound-playback",
     "pdf-page-insert-image",
+    "voice-session",
     "vtext-printing"
   ]
 }

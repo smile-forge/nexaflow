@@ -1,4 +1,5 @@
 using System;
+using Nexaflow.IO.Common.Sound;
 using Nexaflow.Media.Audio;
 
 namespace Nexaflow.Features.Audio.Services;
@@ -13,6 +14,9 @@ namespace Nexaflow.Features.Audio.Services;
 /// </summary>
 public sealed class AudioPlaybackEngine : IDisposable
 {
+    private readonly ISoundDevices _speakers;
+    private readonly SoundFiles _songs;
+
     private readonly SoundSpectrum _spectrum = new();
     private readonly float[] _heard;
 
@@ -22,7 +26,14 @@ public sealed class AudioPlaybackEngine : IDisposable
     private SoundPlayback? _playback;
     private float _volume = 0.8f;
 
-    public AudioPlaybackEngine() => _heard = new float[_spectrum.WindowLength];
+    /// <param name="speakers">The speakers a track is played to.</param>
+    /// <param name="songs">How a track's file is opened as sound.</param>
+    public AudioPlaybackEngine(ISoundDevices speakers, SoundFiles songs)
+    {
+        _speakers = speakers;
+        _songs = songs;
+        _heard = new float[_spectrum.WindowLength];
+    }
 
     /// <summary>Raised on the playback thread when a track plays to its end (drives auto-advance).</summary>
     public event Action? PlaybackEnded;
@@ -54,7 +65,7 @@ public sealed class AudioPlaybackEngine : IDisposable
     public void Load(string path, int bandCount)
     {
         Release();
-        var playback = new SoundPlayback(SoundFiles.Open(path), tapped: true) { Volume = _volume };
+        var playback = new SoundPlayback(_speakers, _songs.Open(path), tapped: true) { Volume = _volume };
         playback.Ended += OnEnded;
         playback.Failed += OnFailed;
         _playback = playback;

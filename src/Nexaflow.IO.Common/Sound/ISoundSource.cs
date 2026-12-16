@@ -1,4 +1,4 @@
-namespace Nexaflow.Media.Audio;
+namespace Nexaflow.IO.Common.Sound;
 
 /// <summary>
 /// A sound as it is decoded: interleaved float samples in [-1, 1] — a frame is one sample for each channel — at the sound's own

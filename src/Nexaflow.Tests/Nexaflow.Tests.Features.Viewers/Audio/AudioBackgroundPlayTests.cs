@@ -20,7 +20,7 @@ namespace Nexaflow.Tests.Features.Audio;
 public class AudioBackgroundPlayTests
 {
     private static AudioViewModel Make(IShellServices shell, AudioConfig config, params string[] paths)
-        => new(paths, 0, shell, VirtualFileSystem.Instance, config);
+        => new(paths, 0, shell, VirtualFileSystem.Instance, config, ViewersSuiteSetup.Native.Sound, ViewersSuiteSetup.Songs);
 
     private static IShellServices ShellReturningHandle(out IDisposable handle)
     {

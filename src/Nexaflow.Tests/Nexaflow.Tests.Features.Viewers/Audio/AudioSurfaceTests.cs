@@ -28,7 +28,7 @@ namespace Nexaflow.Tests.Features.Audio;
 public class AudioSurfaceTests
 {
     private static AudioViewModel Make(params string[] paths)
-        => new(paths, 0, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new AudioConfig());
+        => new(paths, 0, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new AudioConfig(), ViewersSuiteSetup.Native.Sound, ViewersSuiteSetup.Songs);
 
     private static string Sample(string name) => Path.Combine(TestSampleData.Path("audio"), name);
 
@@ -312,7 +312,7 @@ public class AudioSurfaceTests
     [CoversNode("audio-waveform-analysis")]
     public void WaveformEnvelope_IsBucketedAndNormalised()
     {
-        var peaks = WaveformAnalyzer.Analyze(Sample("tone_stereo.wav"), 64);
+        var peaks = WaveformAnalyzer.Analyze(ViewersSuiteSetup.Songs, Sample("tone_stereo.wav"), 64);
 
         Assert.AreEqual(64, peaks.Length, "one peak per requested bucket");
         Assert.IsTrue(peaks.All(p => p is >= 0 and <= 1));

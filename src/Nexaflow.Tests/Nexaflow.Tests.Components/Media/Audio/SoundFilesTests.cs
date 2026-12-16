@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Nexaflow.IO.Common.Sound;
 using Nexaflow.Media.Audio;
 using Nexaflow.Tests.Fixtures;
 
@@ -21,7 +22,7 @@ public class SoundFilesTests
     [DataRow("tone-440hz-44100-stereo.mp3", 44100, 2, 0.0884, DisplayName = "MP3, through Media Foundation")]
     public void AFile_ReadsWhole_AtItsRateAndChannels_AsTheToneItHolds(string name, int rate, int channels, double level)
     {
-        using var sound = SoundFiles.Open(Fixture(name));
+        using var sound = SystemMedia.Songs.Open(Fixture(name));
 
         Assert.AreEqual((rate, channels), (sound.SampleRate, sound.Channels));
         Assert.AreEqual(2.0, sound.Length.TotalSeconds, 0.1, "it says how long it lasts");
@@ -39,7 +40,7 @@ public class SoundFilesTests
     [DataRow("tone-440hz-44100-stereo.ogg", 256, DisplayName = "Ogg Vorbis: within a short block, as NVorbis seeks")]
     public void ASeek_ReadsOnFromTheFrameAskedFor_AsNearAsItsDecoderSeeks(string name, int within)
     {
-        using var sound = SoundFiles.Open(Fixture(name));
+        using var sound = SystemMedia.Songs.Open(Fixture(name));
         var whole = ReadAll(sound);
         int channels = sound.Channels;
 
@@ -74,7 +75,7 @@ public class SoundFilesTests
     [TestMethod]
     public void AWav_IsReadThroughWindows()
     {
-        using var sound = SoundFiles.Open(TestSampleData.Path("audio", "tone_stereo.wav"));
+        using var sound = SystemMedia.Songs.Open(TestSampleData.Path("audio", "tone_stereo.wav"));
 
         Assert.AreEqual((44100, 2), (sound.SampleRate, sound.Channels));
         Assert.AreEqual((long)(44100 * 0.3), ReadAll(sound).Length / 2, 1, "a lossless file reads exactly as long as it is");
@@ -86,7 +87,7 @@ public class SoundFilesTests
         var path = Path.Combine(TestTemp.CreateSubdirectory("nexaflow-sound-").FullName, "not.mp3");
         File.WriteAllText(path, "this is not a song");
 
-        Assert.ThrowsExactly<COMException>(() => SoundFiles.Open(path).Dispose());
+        Assert.ThrowsExactly<InvalidDataException>(() => SystemMedia.Songs.Open(path).Dispose());
     }
 
     [TestMethod]
@@ -96,7 +97,7 @@ public class SoundFilesTests
         var path = Path.Combine(TestTemp.CreateSubdirectory("nexaflow-sound-").FullName, "damaged.ogg");
         File.WriteAllBytes(path, good[..120]);   // its first page, and nothing of the headers that follow
 
-        Assert.ThrowsExactly<InvalidDataException>(() => SoundFiles.Open(path).Dispose());
+        Assert.ThrowsExactly<InvalidDataException>(() => SystemMedia.Songs.Open(path).Dispose());
     }
 
     internal static float[] ReadAll(ISoundSource sound)

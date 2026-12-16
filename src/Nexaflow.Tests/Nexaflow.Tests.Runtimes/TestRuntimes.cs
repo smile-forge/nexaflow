@@ -164,6 +164,9 @@ internal static class TestRuntimes
         // What the OS answers that a feature may ask for, as the host provides it.
         features.ProvideTool(Native.SerialPorts);
         features.ProvideTool(Native.Pictures);
+        features.ProvideTool(Native.Sound);
+        features.ProvideTool(Native.SoundDecoder);
+        features.ProvideTool(Native.Video);
         return features;
     });
 

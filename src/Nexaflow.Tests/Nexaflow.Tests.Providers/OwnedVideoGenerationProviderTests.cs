@@ -33,7 +33,7 @@ public class OwnedVideoGenerationProviderTests
     }
 
     private static OwnedVideoGenerationProvider Provider(string modelId, FakeModelStore store, FakeAiHost host, FakeActivityManager? activities = null)
-        => new(activities ?? new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), new ProviderModel(modelId));
+        => new(activities ?? new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), MachineCodecs.Pictures, MachineCodecs.Films, new ProviderModel(modelId));
 
     /// <summary>Both models' files and the CUDA pack they run from.</summary>
     private static FakeModelStore Here() => new([.. Files(FastWan).Concat(Files(Wan)).DistinctBy(f => f.RelativePath), .. CudaRuntimePack.Files]);
@@ -69,7 +69,7 @@ public class OwnedVideoGenerationProviderTests
     public void OnAMachineWithoutCuda_ThereIsNoModelToFilmWith()
     {
         var host = new FakeAiHost();
-        var provider = new OwnedVideoGenerationProvider(new FakeActivityManager(), Here(), host, new HostHolds(host), Amd(), new ProviderModel(FastWan));
+        var provider = new OwnedVideoGenerationProvider(new FakeActivityManager(), Here(), host, new HostHolds(host), Amd(), MachineCodecs.Pictures, MachineCodecs.Films, new ProviderModel(FastWan));
 
         Assert.AreEqual(0, provider.Catalog.Count, "the models are built for CUDA alone");
         Assert.IsFalse(provider.IsAvailable);

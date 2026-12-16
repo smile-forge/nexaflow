@@ -25,7 +25,7 @@ public class OwnedImageGenerationProviderTests
     private static MachineCards Amd() => MachineCards.None;
 
     private static OwnedImageGenerationProvider Provider(FakeModelStore store, FakeAiHost host, FakeActivityManager? activities = null)
-        => new(activities ?? new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), new ProviderModel(ModelId));
+        => new(activities ?? new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), MachineCodecs.Pictures, new ProviderModel(ModelId));
 
     /// <summary>The model's files and the CUDA pack it runs from.</summary>
     private static FakeModelStore Here() => new([.. Files, .. CudaRuntimePack.Files]);
@@ -60,7 +60,7 @@ public class OwnedImageGenerationProviderTests
     public void EachCard_ListsThePictureModelsItHolds(int gigabytes, string[] listed)
     {
         var card = new MachineCards([new MachineCard("gpu", (long)gigabytes << 30)], CudaRuntimePack.MinimumDriver);
-        var provider = new OwnedImageGenerationProvider(new FakeActivityManager(), new FakeModelStore(), new FakeAiHost(), new HostHolds(new FakeAiHost()), card, new ProviderModel(ModelId));
+        var provider = new OwnedImageGenerationProvider(new FakeActivityManager(), new FakeModelStore(), new FakeAiHost(), new HostHolds(new FakeAiHost()), card, MachineCodecs.Pictures, new ProviderModel(ModelId));
 
         CollectionAssert.AreEqual(listed, provider.Catalog.Select(m => m.Id).ToArray());
     }
@@ -69,7 +69,7 @@ public class OwnedImageGenerationProviderTests
     public void OnAMachineWithoutCuda_ThereIsNoModelToDraw()
     {
         var host = new FakeAiHost();
-        var provider = new OwnedImageGenerationProvider(new FakeActivityManager(), new FakeModelStore(Files), host, new HostHolds(host), Amd(), new ProviderModel(ModelId));
+        var provider = new OwnedImageGenerationProvider(new FakeActivityManager(), new FakeModelStore(Files), host, new HostHolds(host), Amd(), MachineCodecs.Pictures, new ProviderModel(ModelId));
 
         Assert.AreEqual(0, provider.Catalog.Count, "the model is built for CUDA alone");
         Assert.IsFalse(provider.IsAvailable, "even with its files here, nothing of it runs on this machine");
@@ -186,7 +186,7 @@ public class OwnedImageGenerationProviderTests
     }
 
     private static OwnedImageGenerationProvider Moss(FakeModelStore store, FakeAiHost host)
-        => new(new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), new ProviderModel("moss-image"));
+        => new(new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), MachineCodecs.Pictures, new ProviderModel("moss-image"));
 
     /// <summary>MOSS-Image's files and the CUDA pack — none of its LoRAs.</summary>
     private static FakeModelStore MossHere() =>
@@ -271,7 +271,7 @@ public class OwnedImageGenerationProviderTests
     private const string KleinId = "flux2-klein-4b";
 
     private static OwnedImageGenerationProvider Klein(FakeModelStore store, FakeAiHost host)
-        => new(new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), new ProviderModel(KleinId));
+        => new(new FakeActivityManager(), store, host, new HostHolds(host), Nvidia(), MachineCodecs.Pictures, new ProviderModel(KleinId));
 
     /// <summary>FLUX.2 [klein]'s files and the CUDA pack.</summary>
     private static FakeModelStore KleinHere() =>

@@ -1,11 +1,11 @@
-using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
+using Nexaflow.IO.Common.Sound;
 
 namespace Nexaflow.Media.Audio;
 
 /// <summary>
-/// A sound played to the speakers: the default multimedia device, followed when Windows makes another the default or the one in use
-/// goes away. It plays through a shared WASAPI stream at the sound's own rate and channel count, which Windows brings to the device's.
+/// A sound played to the speakers: the default device for media, followed when the system makes another the default or the one in use
+/// goes away. It plays through a shared stream of the OS's (<see cref="ISoundDevices"/>) at the sound's own rate and channel count,
+/// which the system brings to the device's.
 /// <para>
 /// Decoding runs ahead on a thread of its own (<see cref="SoundFeed"/>); a second thread, woken by the device every period, moves
 /// what is decoded into the device's buffer. The two meet only at the feed's counters, so neither takes a lock, and nothing is
@@ -17,7 +17,6 @@ namespace Nexaflow.Media.Audio;
 /// that has just been heard — by the device's clock, not what was last decoded, which runs ahead of it. Made paused. Owns the sound.
 /// </para>
 /// </summary>
-[SupportedOSPlatform("windows")]
 public sealed class SoundPlayback : IDisposable
 {
     /// <summary>How long the device's buffer is: what a pause leaves queued and a seek drops.</summary>
@@ -32,6 +31,7 @@ public sealed class SoundPlayback : IDisposable
     /// <summary>How often a playing stream is looked at when the device's own wake-up does not come.</summary>
     private const int PlayingWakeMs = 20;
 
+    private readonly ISoundDevices _devices;
     private readonly SoundFeed _feed;
     private readonly Thread _thread;
     private readonly AutoResetEvent _deviceReady = new(false), _wake = new(false);
@@ -47,9 +47,10 @@ public sealed class SoundPlayback : IDisposable
     /// <summary>Held while a seek is asked for and while the listener's place is said, so that neither speaks over the other.</summary>
     private readonly Lock _heardGate = new();
 
-    /// <exception cref="COMException">There are no speakers to play to.</exception>
-    public SoundPlayback(ISoundSource sound, bool loop = false, bool tapped = false)
+    /// <exception cref="SoundDeviceException">There are no speakers to play to.</exception>
+    public SoundPlayback(ISoundDevices devices, ISoundSource sound, bool loop = false, bool tapped = false)
     {
+        _devices = devices;
         try { _feed = new SoundFeed(sound, loop, AheadSeconds, tapped, TapSeconds); }
         catch
         {
@@ -60,7 +61,6 @@ public sealed class SoundPlayback : IDisposable
         _heardFrame = sound.Position;
         _waits = [_deviceReady, _wake];
         _thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.Highest, Name = "sound playback" };
-        _thread.SetApartmentState(ApartmentState.MTA);
         _thread.Start();
         try { _opened.Task.GetAwaiter().GetResult(); }
         catch
@@ -152,13 +152,13 @@ public sealed class SoundPlayback : IDisposable
 
     private void Run()
     {
-        using var scheduling = WasapiStreams.JoinPlaybackScheduling();
-        DefaultDeviceWatch? watch = null;
+        using var scheduling = _devices.SchedulePlayback();
+        IDisposable? watch = null;
         Device? device = null;
         try
         {
-            watch = new DefaultDeviceWatch(() => { _deviceChanged = true; Wake(); });
-            device = Device.Open(_feed.SampleRate, _feed.Channels, _deviceReady);
+            watch = _devices.WatchDefaultOutput(SoundRole.Media, () => { _deviceChanged = true; Wake(); });
+            device = Device.Open(_devices, _feed.SampleRate, _feed.Channels, _deviceReady);
             _opened.TrySetResult();
         }
         catch (Exception failure)
@@ -185,7 +185,7 @@ public sealed class SoundPlayback : IDisposable
                     }
                     if (device is not null) Serve(device);
                 }
-                catch (COMException e) when (e.HResult == WasapiStreams.DeviceInvalidated)
+                catch (SoundDeviceLostException)
                 {
                     _deviceChanged = true;   // the device went away mid-call: open the new default on the next pass
                     Wake();
@@ -275,12 +275,12 @@ public sealed class SoundPlayback : IDisposable
         device?.Dispose();
         try
         {
-            var opened = Device.Open(_feed.SampleRate, _feed.Channels, _deviceReady);
+            var opened = Device.Open(_devices, _feed.SampleRate, _feed.Channels, _deviceReady);
             _volumeChanged = true;
             _feed.RequestSeek(Volatile.Read(ref _heardFrame));
             return opened;
         }
-        catch (COMException failure)
+        catch (SoundDeviceException failure)
         {
             if (_playing)
             {
@@ -299,120 +299,57 @@ public sealed class SoundPlayback : IDisposable
         _wake.Dispose();
     }
 
-    /// <summary>The shared stream on one device: its buffer, clock and volume, and whether it is running.</summary>
-    private sealed class Device : IDisposable
+    /// <summary>The shared stream on one device, the ring frame its clock counts from, and whether it is running.</summary>
+    private sealed class Device(ISoundOutput output) : IDisposable
     {
-        private readonly IAudioClient2 _client;
-        private readonly IAudioRenderClient _render;
-        private readonly IAudioClock _clock;
-        private readonly IAudioStreamVolume _volume;
-        private readonly float[] _levels;
-        private readonly ulong _frequency;
-        private readonly int _rate;
         private bool _running;
 
-        private Device(IAudioClient2 client, int rate, int channels)
-        {
-            _client = client;
-            _rate = rate;
-            WasapiStreams.Check(client.GetBufferSize(out uint frames));
-            BufferFrames = (int)frames;
-            _render = WasapiStreams.Render(client);
-            _clock = WasapiStreams.Clock(client);
-            _volume = WasapiStreams.StreamVolume(client);
-            WasapiStreams.Check(_clock.GetFrequency(out _frequency));
-            // The stream's volume has a level per channel of what Windows converts the sound to — the device's channels, which a
-            // mono sound on stereo speakers is not.
-            WasapiStreams.Check(_volume.GetChannelCount(out uint levels));
-            _levels = new float[levels];
-        }
+        public static Device Open(ISoundDevices devices, int rate, int channels, AutoResetEvent ready) =>
+            new(devices.OpenOutput(SoundRole.Media, rate, channels, TimeSpan.FromMilliseconds(BufferMs), ready));
 
-        public static Device Open(int rate, int channels, AutoResetEvent ready)
-        {
-            var endpoint = WasapiStreams.DefaultEndpoint(WasapiStreams.RenderFlow, WasapiStreams.MultimediaRole);
-            var client = WasapiStreams.Open(endpoint, communications: false, rate, BufferMs, channels, eventDriven: true);
-            try
-            {
-                WasapiStreams.Check(client.SetEventHandle(ready.SafeWaitHandle.DangerousGetHandle()));
-                return new Device(client, rate, channels);
-            }
-            catch
-            {
-                Marshal.ReleaseComObject(client);
-                throw;
-            }
-        }
-
-        public int BufferFrames { get; }
+        public int BufferFrames => output.BufferFrames;
 
         /// <summary>The ring frame the stream's clock counts from: where the sound stood when it was last dropped.</summary>
         public long RingAtStart { get; set; }
 
         /// <summary>Frames the device has room for.</summary>
-        public int Room
-        {
-            get
-            {
-                WasapiStreams.Check(_client.GetCurrentPadding(out uint padding));
-                return BufferFrames - (int)padding;
-            }
-        }
+        public int Room => output.Room;
 
         /// <summary>Frames played since the stream was last dropped, by its clock.</summary>
-        public long PlayedFrames
-        {
-            get
-            {
-                WasapiStreams.Check(_clock.GetPosition(out ulong position, out _));
-                return (long)(position * (ulong)_rate / _frequency);
-            }
-        }
+        public long PlayedFrames => output.PlayedFrames;
 
         /// <summary>Moves up to <paramref name="room"/> frames of the feed into the device's buffer.</summary>
         public void Write(SoundFeed feed, int room)
         {
             int frames = Math.Min(room, feed.Available);
             if (frames == 0) return;
-            WasapiStreams.Check(_render.GetBuffer((uint)frames, out IntPtr data));
-            int taken = feed.Take(data, frames);
-            WasapiStreams.Check(_render.ReleaseBuffer((uint)taken, 0));
+            int taken = feed.Take(output.BeginWrite(frames));
+            output.EndWrite(taken);
         }
 
         public void Start()
         {
             if (_running || Room == BufferFrames) return;   // nothing queued: starting would only play silence
-            WasapiStreams.Check(_client.Start());
+            output.Start();
             _running = true;
         }
 
         public void Stop()
         {
             if (!_running) return;
-            WasapiStreams.Check(_client.Stop());
+            output.Stop();
             _running = false;
         }
 
         /// <summary>Stops and drops what the device still holds; its clock starts again from zero.</summary>
         public void Drop()
         {
-            Stop();
-            WasapiStreams.Check(_client.Reset());
+            output.Reset();
+            _running = false;
         }
 
-        public void SetVolume(float level)
-        {
-            Array.Fill(_levels, level);
-            WasapiStreams.Check(_volume.SetAllVolumes((uint)_levels.Length, _levels));
-        }
+        public void SetVolume(float level) => output.SetVolume(level);
 
-        public void Dispose()
-        {
-            try { _client.Stop(); }
-            catch (COMException) { }   // the device may already be gone
-            Marshal.ReleaseComObject(_volume);
-            Marshal.ReleaseComObject(_clock);
-            Marshal.ReleaseComObject(_render);
-            Marshal.ReleaseComObject(_client);
-        }
+        public void Dispose() => output.Dispose();
     }
 }

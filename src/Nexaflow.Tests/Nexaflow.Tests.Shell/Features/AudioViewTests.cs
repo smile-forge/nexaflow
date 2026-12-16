@@ -52,7 +52,7 @@ public class AudioViewTests
 
     /// <summary>The player on the sample tracks — two of them, so the queue's own controls show.</summary>
     private static AudioViewModel Player() =>
-        new(TestSampleData.Files("audio").ToList(), 0, Shell(), VirtualFileSystem.Instance, new AudioConfig());
+        new(TestSampleData.Files("audio").ToList(), 0, Shell(), VirtualFileSystem.Instance, new AudioConfig(), HeadlessShell.Native.Sound, HeadlessShell.Songs);
 
     private static Window Show(Control view)
     {
@@ -245,7 +245,7 @@ public class AudioViewTests
     [CoversNode("audio-playlist-reorder")]
     public void ARowDroppedInAGap_MovesThere_AndWhatIsPlayingStaysCurrent()
     {
-        var page = new AudioViewModel(["a.mp3", "b.mp3", "c.mp3"], 0, Shell(), VirtualFileSystem.Instance, new AudioConfig());
+        var page = new AudioViewModel(["a.mp3", "b.mp3", "c.mp3"], 0, Shell(), VirtualFileSystem.Instance, new AudioConfig(), HeadlessShell.Native.Sound, HeadlessShell.Songs);
 
         // The drop's gap counts the list as it stood: gap 3 is after the last row.
         page.ReorderCommand.Execute(new ReorderRequest(page.Playlist[0], 3));
@@ -284,7 +284,7 @@ public class AudioViewTests
     public void ThePreview_RemindsOfTheTrack_FreshEachTime_AndALineWithNothingToSayTakesNoRoom() => HeadlessShell.RunAsync(async () =>
     {
         var files = TestSampleData.Files("audio").ToList();
-        var page = new AudioViewModel(files, 1, Shell(), VirtualFileSystem.Instance, new AudioConfig())
+        var page = new AudioViewModel(files, 1, Shell(), VirtualFileSystem.Instance, new AudioConfig(), HeadlessShell.Native.Sound, HeadlessShell.Songs)
         {
             FileName = Path.GetFileName(files[1]),
             Title    = "Tone",

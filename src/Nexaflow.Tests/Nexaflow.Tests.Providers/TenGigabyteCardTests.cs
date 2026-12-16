@@ -36,9 +36,9 @@ public class TenGigabyteCardTests
         Assert.AreNotEqual(0, new OwnedLlmProvider(activities, store, host, holds, Card, First(ModelKind.Language)).Catalog.Count, "a language model");
         Assert.AreNotEqual(0, new OwnedSpeechToTextProvider(activities, store, host, holds, Card, First(ModelKind.SpeechToText)).Catalog.Count, "speech in");
         Assert.AreNotEqual(0, new OwnedTextToSpeechProvider(activities, store, host, holds, Card, First(ModelKind.TextToSpeech)).Catalog.Count, "speech out");
-        Assert.AreNotEqual(0, new OwnedVideoGenerationProvider(activities, store, host, holds, Card, First(ModelKind.VideoGeneration)).Catalog.Count, "a clip");
+        Assert.AreNotEqual(0, new OwnedVideoGenerationProvider(activities, store, host, holds, Card, MachineCodecs.Pictures, MachineCodecs.Films, First(ModelKind.VideoGeneration)).Catalog.Count, "a clip");
 
-        var pictures = new OwnedImageGenerationProvider(activities, store, host, holds, Card, First(ModelKind.ImageGeneration)).Catalog.Select(m => m.Id).ToHashSet();
+        var pictures = new OwnedImageGenerationProvider(activities, store, host, holds, Card, MachineCodecs.Pictures, First(ModelKind.ImageGeneration)).Catalog.Select(m => m.Id).ToHashSet();
         var images = OwnedModels.OfKind(ModelKind.ImageGeneration).Where(m => pictures.Contains(m.Id)).ToList();
         Assert.IsTrue(images.Any(m => m.Sampler!.Sizes.Count > 0), "a picture drawn from a prompt");
         Assert.IsTrue(images.Any(m => m.Sampler!.Editing is not null), "a picture changed");
@@ -58,7 +58,7 @@ public class TenGigabyteCardTests
             new OwnedPictureSelection(activities, store, host, holds, Card),
             new OwnedPageReading(activities, store, host, holds, Card),
             new OwnedPictureErasing(activities, store, host, holds, Card),
-            new OwnedPictureChecking(activities, store, host, holds, Card),
+            new OwnedPictureChecking(activities, store, host, holds, Card, MachineCodecs.Pictures),
             new OwnedSceneDepth(activities, store, host, holds, Card),
         ];
         foreach (var tool in tools) Assert.IsTrue(tool.RunsHere, tool.GetType().Name);

@@ -1,4 +1,5 @@
 using Nexaflow.Features.Images.Model;
+using Nexaflow.IO.Common.Video;
 using Nexaflow.Media.Audio;
 using Nexaflow.Media.Video;
 using SkiaSharp;
@@ -34,7 +35,7 @@ public static class SlideshowVideo
     /// <param name="pictures">Each picture to show, in order, made when the film reaches it; the film disposes of what each makes.</param>
     /// <param name="music">The song it plays to; none where null.</param>
     /// <param name="into">Where the MP4 is written: a stream that can seek.</param>
-    public static async Task WriteAsync(IReadOnlyList<Func<CancellationToken, Task<SKImage>>> pictures, SlideshowFilm film, string? music, Stream into,
+    public static async Task WriteAsync(SlideshowMedia media, IReadOnlyList<Func<CancellationToken, Task<SKImage>>> pictures, SlideshowFilm film, string? music, Stream into,
                                         IProgress<double>? progress, CancellationToken ct)
     {
         if (pictures.Count == 0) throw new ArgumentException("A film has at least one picture.", nameof(pictures));
@@ -45,8 +46,8 @@ public static class SlideshowVideo
         var held = new Dictionary<int, Task<SKImage>>();
         Task<SKImage> Picture(int index) => held.TryGetValue(index, out var made) ? made : held[index] = pictures[index](ct);
 
-        using var song = music is null ? null : new ConvertedSound(SoundFiles.Open(music), MusicRate, MusicChannels);
-        using var encoder = new Mp4Encoder(into, film.Width, film.Height, film.FramesPerSecond,
+        using var song = music is null ? null : new ConvertedSound(media.Songs.Open(music), MusicRate, MusicChannels);
+        using var encoder = new Mp4Encoder(media.Films, into, film.Width, film.Height, film.FramesPerSecond,
                                            song is null ? null : new Mp4Audio(MusicRate, MusicChannels));
         using var frame = new SKBitmap(new SKImageInfo(film.Width, film.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(frame);

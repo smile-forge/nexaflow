@@ -1,3 +1,5 @@
+using Nexaflow.IO.Common.Sound;
+
 namespace Nexaflow.Media.Audio;
 
 /// <summary>

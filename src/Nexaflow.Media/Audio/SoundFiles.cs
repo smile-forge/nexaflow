@@ -1,28 +1,26 @@
-using System.Runtime.Versioning;
+using Nexaflow.IO.Common.Sound;
 
 namespace Nexaflow.Media.Audio;
 
 /// <summary>
 /// A sound file opened as an <see cref="ISoundSource"/>, whatever it is stored as: Ogg Vorbis through NVorbis and Ogg Opus through
-/// Concentus — which Windows does not read — and everything else (MP3, AAC, WMA, FLAC, WAV, …) through Media Foundation. What an
-/// Ogg file carries is read from its first page, not guessed from its name. Every caller that hears or reads a song opens it here:
-/// the audio player, its waveform and the clip a model listens to, and a slideshow's music and the film made of it. The path is a
-/// file on this disk.
+/// Concentus — which Windows does not read — and everything else (MP3, AAC, WMA, FLAC, WAV, …) through the OS's own decoders
+/// (<see cref="ISoundDecoder"/>). What an Ogg file carries is read from its first page, not guessed from its name. Every caller that
+/// hears or reads a song opens it here: the audio player, its waveform and the clip a model listens to, and a slideshow's music and the
+/// film made of it. The path is a file on this disk.
 /// </summary>
-[SupportedOSPlatform("windows")]
-public static class SoundFiles
+public sealed class SoundFiles(ISoundDecoder system)
 {
     /// <summary>An Ogg page's fixed header, ahead of its segment table.</summary>
     private const int OggPageHeader = 27;
 
-    /// <exception cref="System.Runtime.InteropServices.COMException">Windows cannot read the file as sound.</exception>
-    /// <exception cref="InvalidDataException">An Ogg Vorbis or Opus file that cannot be decoded.</exception>
+    /// <exception cref="InvalidDataException">The file cannot be decoded as sound.</exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
-    public static ISoundSource Open(string path) => OggCodecOf(path) switch
+    public ISoundSource Open(string path) => OggCodecOf(path) switch
     {
         OggCodec.Vorbis => Decoded(path, static p => new VorbisSound(p)),
         OggCodec.Opus   => Decoded(path, static p => new OpusSound(p)),
-        _               => new MediaFoundationSound(path),
+        _               => system.Open(path),
     };
 
     /// <summary>A decoder of our own opened on <paramref name="path"/>, its complaints about the file's contents as one exception.</summary>

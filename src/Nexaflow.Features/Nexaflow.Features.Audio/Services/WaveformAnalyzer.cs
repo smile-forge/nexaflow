@@ -10,13 +10,13 @@ namespace Nexaflow.Features.Audio.Services;
 /// </summary>
 public static class WaveformAnalyzer
 {
-    public static float[] Analyze(string path, int buckets)
+    public static float[] Analyze(SoundFiles songs, string path, int buckets)
     {
         if (buckets <= 0) return [];
 
         try
         {
-            using var sound = SoundFiles.Open(path);
+            using var sound = songs.Open(path);
             int channels = Math.Max(1, sound.Channels);
             long totalFrames = Math.Max(1, sound.Frames);
 

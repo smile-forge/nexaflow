@@ -4,7 +4,7 @@ using Nexaflow.AiHost.Contracts;
 
 using Nexaflow.AiHost.Provisioning;
 using Nexaflow.IO.Common.Imaging;
-using Nexaflow.IO.Native.Windows;
+
 using Nexaflow.Providers.Common;
 
 namespace Nexaflow.Providers.AiHost;
@@ -18,14 +18,17 @@ public sealed record PictureVerdict(float Gore, float Sexual, float Neither);
 /// </summary>
 public sealed class OwnedPictureChecking : OwnedToolFront
 {
-    public OwnedPictureChecking(IBackgroundActivityManager activities, IModelAssetStore assets, IAiHost host, HostHolds holds, MachineCards hardware)
-        : this(new OwnedModelRuntime(activities, assets, host, holds, hardware), OwnedModels.Tools.FirstOrDefault(t => t.Kind == HostedToolKind.PictureChecking))
+    /// <param name="pictures">The OS's codecs a picture to check is decoded by.</param>
+    public OwnedPictureChecking(IBackgroundActivityManager activities, IModelAssetStore assets, IAiHost host, HostHolds holds, MachineCards hardware,
+                                IPictureDecoder pictures)
+        : this(new OwnedModelRuntime(activities, assets, host, holds, hardware), OwnedModels.Tools.FirstOrDefault(t => t.Kind == HostedToolKind.PictureChecking),
+               pictures)
     {
     }
 
-    internal OwnedPictureChecking(OwnedModelRuntime runtime, HostedTool? tool) : base(runtime, tool)
-    {
-    }
+    internal OwnedPictureChecking(OwnedModelRuntime runtime, HostedTool? tool, IPictureDecoder pictures) : base(runtime, tool) => _pictures = pictures;
+
+    private readonly IPictureDecoder _pictures;
 
     /// <summary>How fit <paramref name="picture"/> — encoded as PNG, JPEG, WebP or whatever Windows reads — is for a
     /// general audience. Never downloads: the tool is fetched when a person asks for it.</summary>
@@ -35,7 +38,7 @@ public sealed class OwnedPictureChecking : OwnedToolFront
         try
         {
             RgbPicture rgb;
-            try { rgb = new PictureDecoder().DecodeRgb(picture); }
+            try { rgb = _pictures.DecodeRgb(picture); }
             catch (InvalidDataException ex) { throw new InvalidOperationException($"The picture to check could not be read: {ex.Message}", ex); }
             var tool = ToolId();
             using var shared = await Owned.Host.ShareAsync(rgb.Rgb, ct);

@@ -22,7 +22,7 @@ public class AudioFormatSamplesTests
     [DataRow("tone.wma")]
     public void AnAudioSample_DecodesAsTheToneItHolds(string name)
     {
-        using var sound = SoundFiles.Open(TestSampleData.Path("audio-formats", name));
+        using var sound = SystemMedia.Songs.Open(TestSampleData.Path("audio-formats", name));
         Assert.IsTrue(sound.SampleRate > 0 && sound.Channels > 0, $"{name}: {sound.SampleRate} Hz, {sound.Channels} channel(s)");
 
         var buffer = new float[sound.Channels * 4096];

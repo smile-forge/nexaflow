@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- WPF-free media: the codecs Nexaflow carries as its own source — decoders inherited from elsewhere, kept memory-safe
-       managed code and grown here rather than wrapped as native libraries, each in a folder of its own with its licence
-       beside it — and the sound and video Windows plays and makes, through its own media stack: Audio (WASAPI speech
-       capture and playback; any sound file decoded — through Media Foundation, and through NVorbis and Concentus for the
-       Ogg Vorbis and Opus Windows does not read — converted, measured and played), Video (an MP4 written, its sound as AAC). -->
+  <!-- WPF-free media, on every OS: the codecs Nexaflow carries as its own source — decoders inherited from elsewhere, kept
+  memory-safe managed code and grown here rather than wrapped as native libraries, each in a folder of its own with its
+  licence beside it — and what is played and made over the OS's own media stack, reached through IO.Common's sound and video
+  contracts: Audio (speech capture and playback; any sound file decoded — through the OS's decoders, and through NVorbis and
+  Concentus for Ogg Vorbis and Opus — converted, measured and played), Video (an MP4 written, its sound as AAC). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -26,15 +26,21 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Ogg Vorbis and Opus, which Media Foundation cannot decode (Audio/VorbisSound, Audio/OpusSound): pure managed decoders. Opus
+    <!-- Ogg Vorbis and Opus, which Windows cannot decode (Audio/VorbisSound, Audio/OpusSound): pure managed decoders. Opus
          packets are read from the Ogg pages by our own reader (Audio/OggPackets), which seeks by granule position exactly. -->
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <PackageReference Include="Concentus" Version="2.2.3" />
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The sound and video contracts the OS's media stack is reached through (ISoundDevices, ISoundDecoder, IMp4Encoder), and the
+         decoded sound every decoder here is (ISoundSource). -->
+    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
-    <!-- The decoders, the decode-ahead feed and the Media Foundation and WASAPI interop, which their tests drive. -->
+    <!-- The decoders and the decode-ahead feed, which their tests drive. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Components" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
   </ItemGroup>

@@ -7,7 +7,7 @@ using Nexaflow.Media.Video;
 using Nexaflow.Providers.Common;
 using Nexaflow.Providers.Local;
 using Nexaflow.AiHost.Catalog;
-using Nexaflow.IO.Native.Windows;
+using Nexaflow.IO.Common.Video;
 
 namespace Nexaflow.Providers.AiHost;
 
@@ -23,9 +23,16 @@ public sealed class OwnedVideoGenerationProvider : IVideoGenerationProvider, ILo
     private readonly OwnedModelRuntime _runtime;
     private readonly HostedModel?       _model;
 
+    private readonly IPictureDecoder _pictures;
+    private readonly IMp4Encoder _films;
+
+    /// <param name="pictures">The OS's codecs the picture a clip starts from is decoded by.</param>
+    /// <param name="films">The OS's encoders a clip is written as an MP4 through.</param>
     public OwnedVideoGenerationProvider(IBackgroundActivityManager activities, IModelAssetStore assets, IAiHost host, HostHolds holds,
-                                        MachineCards hardware, ProviderModel model)
+                                        MachineCards hardware, IPictureDecoder pictures, IMp4Encoder films, ProviderModel model)
     {
+    _pictures = pictures;
+    _films = films;
         _runtime = new OwnedModelRuntime(activities, assets, host, holds, hardware);
         _model   = OwnedModels.OfKind(ModelKind.VideoGeneration).FirstOrDefault(m => m.Id == model.Model);
         assets.Changed += OnAssetChanged;
@@ -104,7 +111,7 @@ public sealed class OwnedVideoGenerationProvider : IVideoGenerationProvider, ILo
             if (!filming.StartsFromPictures)
                 throw new ArgumentException($"{_model.Catalog.DisplayName} makes clips from a description alone.", nameof(request));
             RgbPicture rgb;
-            try { rgb = new PictureDecoder().DecodeRgb(picture.Bytes); }
+            try { rgb = _pictures.DecodeRgb(picture.Bytes); }
             catch (InvalidDataException ex) { throw new ArgumentException($"The picture to start from cannot be read: {ex.Message}", nameof(request), ex); }
             if ((rgb.Width, rgb.Height) != (width, height))
                 throw new ArgumentException($"The picture to start from is {rgb.Width}x{rgb.Height}, not the clip's {width}x{height}.", nameof(request));
@@ -124,7 +131,7 @@ public sealed class OwnedVideoGenerationProvider : IVideoGenerationProvider, ILo
         {
             // Encoded frame by frame as the host sends them, so the clip is never held whole as pictures.
             using var mp4 = new MemoryStream();
-            using var encoder = new Mp4Encoder(mp4, width, height, filming.FramesPerSecond);
+            using var encoder = new Mp4Encoder(_films, mp4, width, height, filming.FramesPerSecond);
             using var start = firstFrame is null ? null : await host.ShareAsync(firstFrame, ct);
             int frameBytes = width * height * 3;
             await foreach (var reply in host.SendAsync(id => new Film(id, model, request.Prompt, width, height, filming.Frames(request.Seconds),

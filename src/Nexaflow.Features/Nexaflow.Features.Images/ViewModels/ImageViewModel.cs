@@ -534,7 +534,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public ImageViewModel(IReadOnlyList<string> paths, IShellServices shell, ImageViewMode initialMode, ImageEditingServices editing,
     IAIService? ai = null, IPictureTools? pictures = null, IPictureSelection? selection = null,
     IPageReading? reading = null, IPictureErasing? erasing = null, IPrinting? printing = null,
-    IContentConversions? conversions = null, IPageTexts? texts = null)
+    IContentConversions? conversions = null, IPageTexts? texts = null, SlideshowMedia? slideshowMedia = null)
     {
         _paths      = [.. paths];   // mutable copy — images can be deleted from the viewer
         _shell      = shell;
@@ -551,7 +551,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Timeline = new PictureTimeline(_facts, shell, _cts.Token);
         Map = new PictureMap(_facts, shell, _cts.Token);
         Slideshow = new PictureSlideshow(() => Thumbnails, index => CurrentIndex = index, _facts, () => _shotLooks ??= new ShotLooks(_editing, _facts),
-                                         _editing, Stage.KeptByTools, shell, _cts.Token);
+                                         _editing, Stage.KeptByTools, slideshowMedia, shell, _cts.Token);
         Slideshow.PropertyChanged += OnSlideshowChanged;
         Stage.SessionShown    += OnSessionShown;
         Stage.FrameShown      += OnFrameShownForPreview;

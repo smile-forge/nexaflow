@@ -80,14 +80,14 @@ public class PictureSlideshowTests
 
             using var withSong = new MemoryStream();
             var reported = new List<double>();
-            await SlideshowVideo.WriteAsync(pictures, film, song, withSong, new Collecting(reported), CancellationToken.None);
+            await SlideshowVideo.WriteAsync(ViewersSuiteSetup.Slideshow,pictures, film, song, withSong, new Collecting(reported), CancellationToken.None);
             var clip = Mp4Reader.Read(withSong.ToArray());
             Assert.AreEqual(2, clip.Tracks, "its frames and its song");
             Assert.AreEqual((int)Math.Ceiling(film.SecondsFor(3) * film.FramesPerSecond), clip.Frames, "three pictures, each dissolving into the next");
             Assert.AreEqual(1.0, reported[^1], 1e-9, "its progress told to the end");
 
             using var silent = new MemoryStream();
-            await SlideshowVideo.WriteAsync(pictures, film, music: null, silent, null, CancellationToken.None);
+            await SlideshowVideo.WriteAsync(ViewersSuiteSetup.Slideshow,pictures, film, music: null, silent, null, CancellationToken.None);
             Assert.AreEqual(1, Mp4Reader.Read(silent.ToArray()).Tracks, "no song, no sound");
         }
         finally { Directory.Delete(dir, recursive: true); }

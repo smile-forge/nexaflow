@@ -1,3 +1,4 @@
+using Nexaflow.IO.Common.Sound;
 using Nexaflow.Media.Audio;
 using Nexaflow.Tests.Fixtures;
 
@@ -15,7 +16,7 @@ public class SpeechAudioDeviceTests
     [TestMethod]
     public async Task Playback_CountsWhatIsHeard_AndSaysWhenItIsDone()
     {
-        using var speakers = new SpeakerPlayback();
+        using var speakers = new SpeakerPlayback(SystemMedia.Sound);
         var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         speakers.Drained += (_, _) => drained.TrySetResult();
 
@@ -30,7 +31,7 @@ public class SpeechAudioDeviceTests
     [TestMethod]
     public async Task Playback_StoppedPartWay_HasHeardOnlyPartOfIt()
     {
-        using var speakers = new SpeakerPlayback();
+        using var speakers = new SpeakerPlayback(SystemMedia.Sound);
         speakers.Enqueue(new byte[ISpeechPlayback.SampleRate * 2 * 2]);   // two seconds
         await Task.Delay(300);
 
@@ -44,10 +45,10 @@ public class SpeechAudioDeviceTests
     [TestMethod]
     public async Task TheMicrophone_DeliversAudio_ThroughTheCommunicationsPath()
     {
-        using var speakers = new SpeakerPlayback();
-        using var microphone = new CommunicationsCapture(speakers.EndpointId);
+        using var speakers = new SpeakerPlayback(SystemMedia.Sound);
+        using var microphone = new CommunicationsCapture(SystemMedia.Sound, speakers.EndpointId);
         try { await microphone.StartAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
-        catch (System.Runtime.InteropServices.COMException ex) { Assert.Inconclusive($"no microphone here: {ex.Message}"); }
+        catch (SoundDeviceException ex) { Assert.Inconclusive($"no microphone here: {ex.Message}"); }
 
         long bytes = 0;
         using var enough = new CancellationTokenSource(TimeSpan.FromSeconds(1));

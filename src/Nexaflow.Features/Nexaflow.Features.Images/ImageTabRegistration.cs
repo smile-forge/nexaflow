@@ -1,9 +1,13 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Images.Editing;
+using Nexaflow.Features.Images.Services;
 using Nexaflow.Features.Images.ViewModels;
+using Nexaflow.IO.Common.Sound;
+using Nexaflow.IO.Common.Video;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Media.Audio;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -32,6 +36,8 @@ public sealed class ImageTabRegistration : IPageRegistration
     /// <summary>The editing engine this workspace's Images and Artist tabs share: codecs, renderer and the recipe store.</summary>
     private readonly ImageEditingServices _editing;
 
+    private readonly SlideshowMedia _slideshowMedia;
+
     /// <param name="ai">The workspace's AI, which makes a video from the picture on screen where it has a model for it.</param>
     /// <param name="pictures">The picture tools, which restore a photo whose edits ask for it, where the app has them.</param>
     /// <param name="selection">Picture selection, which removes the background a photo's edits ask to, where the app has it.</param>
@@ -41,10 +47,15 @@ public sealed class ImageTabRegistration : IPageRegistration
     /// <param name="erasing">Picture erasing, which fills what a photo's edits erase, where the app has it.</param>
     /// <param name="editing">The runtime's editing engine, shared by its Images and Artist tabs: codecs, renderer and the recipe store.</param>
     /// <param name="printing">The platform's printer, which prints the picture shown.</param>
+    /// <param name="speakers">The OS's speakers a slideshow's music is played to.</param>
+    /// <param name="songDecoder">The OS's decoders, for the songs Nexaflow does not decode itself.</param>
+    /// <param name="films">The OS's video encoders a slideshow is saved as a film through.</param>
     public ImageTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPrinting printing, IContentConversions conversions,
+                                ISoundDevices speakers, ISoundDecoder songDecoder, IMp4Encoder films,
                                 IPictureTools? pictures = null, IPictureSelection? selection = null, IPageReading? reading = null,
                                 IPictureErasing? erasing = null, IPageTexts? texts = null)
     {
+    _slideshowMedia = new SlideshowMedia(speakers, new SoundFiles(songDecoder), films);
         _conversions = conversions;
         _texts     = texts;
         _editing   = editing;
@@ -104,7 +115,7 @@ public sealed class ImageTabRegistration : IPageRegistration
         };
         page.ViewModelFactory = () =>
         {
-            var viewer = new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing, _conversions, _texts) { Host = page };
+            var viewer = new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing, _conversions, _texts, _slideshowMedia) { Host = page };
             if (around) viewer.WalkFolderAround();
             return viewer;
         };

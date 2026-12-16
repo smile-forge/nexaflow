@@ -1,6 +1,5 @@
-using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using System.Threading.Channels;
+using Nexaflow.IO.Common.Sound;
 
 namespace Nexaflow.Media.Audio;
 
@@ -15,7 +14,7 @@ public interface ISpeechCapture : IDisposable
     /// <summary>Captured audio in pieces of about 10 ms. Completes when capture stops.</summary>
     ChannelReader<byte[]> Audio { get; }
 
-    /// <summary>Whether Windows reports echo cancellation on the stream — without it, the assistant hears itself.</summary>
+    /// <summary>Whether the system reports echo cancellation on the stream — without it, the assistant hears itself.</summary>
     bool CancelsEcho { get; }
 }
 
@@ -52,13 +51,12 @@ public interface ISpeechPlayback : IDisposable
 }
 
 /// <summary>
-/// Capture through Windows' communications path — echo cancellation, noise suppression and gain control, which took
-/// ~50 dB of the assistant's own voice off a webcam microphone over monitor speakers, leaving the recogniser nothing to
-/// hear of it — with the playback endpoint as the echo canceller's reference. COM is opened and polled on a thread of
-/// its own.
+/// Capture through the system's voice path (<see cref="ISoundDevices.OpenVoiceCapture"/>) — on Windows echo cancellation, noise
+/// suppression and gain control, which took ~50 dB of the assistant's own voice off a webcam microphone over monitor speakers,
+/// leaving the recogniser nothing to hear of it — with the playback endpoint as the echo canceller's reference. The device is opened
+/// and polled on a thread of its own.
 /// </summary>
-[SupportedOSPlatform("windows")]
-public sealed class CommunicationsCapture(string echoReferenceEndpointId) : ISpeechCapture
+public sealed class CommunicationsCapture(ISoundDevices devices, string echoReferenceEndpointId) : ISpeechCapture
 {
     private readonly Channel<byte[]> _audio = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleWriter = true, SingleReader = true });
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,41 +72,32 @@ public sealed class CommunicationsCapture(string echoReferenceEndpointId) : ISpe
         if (_thread is not null) return _started.Task;
         _running = true;
         _thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.Highest, Name = "speech capture" };
-        _thread.SetApartmentState(ApartmentState.MTA);
         _thread.Start();
         return _started.Task;
     }
 
     private void Run()
     {
-        IAudioClient2? client = null;
-        IAudioCaptureClient? capture = null;
+        ISoundCapture? microphone = null;
         try
         {
-            string microphone = WasapiStreams.DefaultEndpoint(WasapiStreams.CaptureFlow, WasapiStreams.CommunicationsRole);
-            client  = WasapiStreams.Open(microphone, communications: true, ISpeechCapture.SampleRate, bufferMs: 100);
-            WasapiStreams.SetEchoReference(client, echoReferenceEndpointId);
-            CancelsEcho = WasapiStreams.CancelsEcho(client);
-            capture = WasapiStreams.Capture(client);
-            WasapiStreams.Check(client.Start());
+            microphone = devices.OpenVoiceCapture(ISpeechCapture.SampleRate, TimeSpan.FromMilliseconds(100), echoReferenceEndpointId);
+            CancelsEcho = microphone.CancelsEcho;
+            microphone.Start();
             _started.TrySetResult();
 
             var samples = new float[ISpeechCapture.SampleRate / 10];
             while (_running)
             {
                 Thread.Sleep(5);
-                while (capture.GetNextPacketSize(out uint packet) == 0 && packet > 0)
+                for (int n; (n = microphone.NextPacketFrames()) > 0;)
                 {
-                    WasapiStreams.Check(capture.GetBuffer(out IntPtr data, out uint frames, out uint flags, out _, out _));
-                    int n = (int)frames;
                     if (samples.Length < n) samples = new float[n];
-                    if ((flags & 1) != 0) Array.Clear(samples, 0, n);   // AUDCLNT_BUFFERFLAGS_SILENT
-                    else Marshal.Copy(data, samples, 0, n);
-                    WasapiStreams.Check(capture.ReleaseBuffer(frames));
+                    microphone.ReadPacket(samples);
                     _audio.Writer.TryWrite(Pcm16.FromSamples(samples.AsSpan(0, n)));
                 }
             }
-            client.Stop();
+            microphone.Stop();
             _audio.Writer.TryComplete();
         }
         catch (Exception ex)
@@ -118,11 +107,9 @@ public sealed class CommunicationsCapture(string echoReferenceEndpointId) : ISpe
         }
         finally
         {
-            if (capture is not null) Marshal.ReleaseComObject(capture);
-            if (client is not null) Marshal.ReleaseComObject(client);
+            microphone?.Dispose();
         }
     }
-
     public void Dispose()
     {
         _running = false;
@@ -131,13 +118,14 @@ public sealed class CommunicationsCapture(string echoReferenceEndpointId) : ISpe
 }
 
 /// <summary>
-/// Playback on the default speakers through a shared-mode stream with a 60 ms buffer, fed from a queue on a thread of
-/// its own: a pause takes effect at the next buffer, a stop at once — the speaker is 6 dB down about 50 ms later. The
-/// stream's clock says how much has been heard.
+/// Playback on the default speakers for a voice through a shared stream with a 60 ms buffer (<see cref="ISoundDevices.OpenOutput"/>),
+/// fed from a queue on a thread of its own: a pause takes effect at the next buffer, a stop at once — the speaker is 6 dB down about
+/// 50 ms later. The stream's clock says how much has been heard.
 /// </summary>
-[SupportedOSPlatform("windows")]
 public sealed class SpeakerPlayback : ISpeechPlayback
 {
+    private readonly ISoundDevices _devices;
+    private ISoundOutput? _output;
     private readonly object _gate = new();
     private readonly Queue<float[]> _queue = new();
     private readonly Thread _thread;
@@ -149,16 +137,15 @@ public sealed class SpeakerPlayback : ISpeechPlayback
     private long _clockSamples;    // heard since then, by the stream's clock
     private bool _paused, _stopRequested, _streaming, _disposed;
 
-    public SpeakerPlayback()
+    /// <exception cref="SoundDeviceException">There are no speakers to play to.</exception>
+    public SpeakerPlayback(ISoundDevices devices)
     {
-        EndpointId = WasapiStreams.DefaultEndpoint(WasapiStreams.RenderFlow, WasapiStreams.ConsoleRole);
+        _devices = devices;
         _thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.Highest, Name = "speech playback" };
-        _thread.SetApartmentState(ApartmentState.MTA);
         _thread.Start();
         _opened.Task.GetAwaiter().GetResult();
     }
-
-    public string EndpointId { get; }
+    public string EndpointId { get; private set; } = "";
 
     public long QueuedSamples { get { lock (_gate) return _queued; } }
 
@@ -184,18 +171,13 @@ public sealed class SpeakerPlayback : ISpeechPlayback
 
     public void Stop()    { lock (_gate) _stopRequested = true; }
 
+    /// <summary>The stream opened and served on the playback thread, which owns it from start to end.</summary>
     private void Run()
     {
-        IAudioClient2? client = null;
-        IAudioRenderClient? render = null;
-        IAudioClock? clock = null;
         try
         {
-            client = WasapiStreams.Open(EndpointId, communications: false, ISpeechPlayback.SampleRate, bufferMs: 60);
-            WasapiStreams.Check(client.GetBufferSize(out uint bufferFrames));
-            render = WasapiStreams.Render(client);
-            clock  = WasapiStreams.Clock(client);
-            WasapiStreams.Check(clock.GetFrequency(out ulong frequency));
+            var output = _output = _devices.OpenOutput(SoundRole.Voice, ISpeechPlayback.SampleRate, 1, TimeSpan.FromMilliseconds(60));
+            EndpointId = output.EndpointId;
             _opened.TrySetResult();
 
             bool started = false;
@@ -212,8 +194,7 @@ public sealed class SpeakerPlayback : ISpeechPlayback
 
                 if (stop)
                 {
-                    client.Stop();
-                    client.Reset();
+                    output.Reset();
                     started = false;
                     lock (_gate)
                     {
@@ -229,22 +210,21 @@ public sealed class SpeakerPlayback : ISpeechPlayback
 
                 if (pause)
                 {
-                    if (started) { client.Stop(); started = false; }
+                    if (started) { output.Stop(); started = false; }
                     continue;
                 }
 
-                Fill(client, render, bufferFrames);
-                WasapiStreams.Check(client.GetCurrentPadding(out uint padding));
-                if (padding > 0 && !started) { WasapiStreams.Check(client.Start()); started = true; }
-                if (clock.GetPosition(out ulong position, out _) == 0)
-                    lock (_gate) _clockSamples = (long)(position * (ulong)ISpeechPlayback.SampleRate / frequency);
+                Fill(output);
+                int queued = output.BufferFrames - output.Room;
+                if (queued > 0 && !started) { output.Start(); started = true; }
+                long heard = output.PlayedFrames;
+                lock (_gate) _clockSamples = heard;
 
                 bool drained;
-                lock (_gate) drained = _streaming && padding == 0 && _current is null && _queue.Count == 0;
+                lock (_gate) drained = _streaming && queued == 0 && _current is null && _queue.Count == 0;
                 if (drained)
                 {
-                    client.Stop();
-                    client.Reset();
+                    output.Reset();
                     started = false;
                     lock (_gate)
                     {
@@ -255,7 +235,7 @@ public sealed class SpeakerPlayback : ISpeechPlayback
                     Drained?.Invoke(this, EventArgs.Empty);
                 }
             }
-            client.Stop();
+            output.Stop();
         }
         catch (Exception ex)
         {
@@ -263,17 +243,14 @@ public sealed class SpeakerPlayback : ISpeechPlayback
         }
         finally
         {
-            if (clock is not null) Marshal.ReleaseComObject(clock);
-            if (render is not null) Marshal.ReleaseComObject(render);
-            if (client is not null) Marshal.ReleaseComObject(client);
+            _output?.Dispose();
         }
     }
 
     /// <summary>Writes as much of the queue as the stream's buffer has room for.</summary>
-    private void Fill(IAudioClient2 client, IAudioRenderClient render, uint bufferFrames)
+    private void Fill(ISoundOutput output)
     {
-        WasapiStreams.Check(client.GetCurrentPadding(out uint padding));
-        int room = (int)(bufferFrames - padding);
+        int room = output.Room;
         while (room > 0)
         {
             float[] samples;
@@ -290,9 +267,8 @@ public sealed class SpeakerPlayback : ISpeechPlayback
                 at = _currentAt;
             }
             int n = Math.Min(room, samples.Length - at);
-            WasapiStreams.Check(render.GetBuffer((uint)n, out IntPtr data));
-            Marshal.Copy(samples, at, data, n);
-            WasapiStreams.Check(render.ReleaseBuffer((uint)n, 0));
+            samples.AsSpan(at, n).CopyTo(output.BeginWrite(n));
+            output.EndWrite(n);
             room -= n;
             lock (_gate)
             {
@@ -301,7 +277,6 @@ public sealed class SpeakerPlayback : ISpeechPlayback
             }
         }
     }
-
     public void Dispose()
     {
         lock (_gate) _disposed = true;

@@ -1,7 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Nexaflow.IO.Common.Sound;
 
-namespace Nexaflow.Media.Audio;
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// Just enough WASAPI for a spoken conversation and for music: shared-mode streams on the default endpoints, in the
@@ -182,9 +183,16 @@ internal static class WasapiStreams
         return (T)o;
     }
 
+    /// <summary>
+    /// A failed call as the portable code hears of it: a device that went away as <see cref="SoundDeviceLostException"/>, anything
+    /// else WASAPI refuses — no device, a format it will not take — as <see cref="SoundDeviceException"/>, Windows' own error inside.
+    /// </summary>
     public static void Check(int hr)
     {
-        if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+        if (hr >= 0) return;
+        var cause = Marshal.GetExceptionForHR(hr)!;
+        if (hr == DeviceInvalidated) throw new SoundDeviceLostException(cause.Message, cause);
+        throw new SoundDeviceException(cause.Message, cause);
     }
 
     /// <summary>Puts the calling thread in Windows' multimedia scheduling class for playback, so its wake-ups come on time under

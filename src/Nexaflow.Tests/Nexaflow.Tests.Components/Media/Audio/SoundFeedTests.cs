@@ -1,3 +1,4 @@
+using Nexaflow.IO.Common.Sound;
 using Nexaflow.Media.Audio;
 using Nexaflow.Tests.Fixtures;
 
@@ -111,7 +112,7 @@ public class SoundFeedTests
         // A page opens a track on its window's thread, an STA; the feed reads it on a thread of its own. A Media Foundation reader
         // made in the STA could not be reached from there.
         ISoundSource? song = null;
-        var opener = new Thread(() => song = SoundFiles.Open(Path.Combine(AppContext.BaseDirectory, "Media", "Audio", "Fixtures", "tone-440hz-44100-stereo.mp3")));
+        var opener = new Thread(() => song = SystemMedia.Songs.Open(Path.Combine(AppContext.BaseDirectory, "Media", "Audio", "Fixtures", "tone-440hz-44100-stereo.mp3")));
         opener.SetApartmentState(ApartmentState.STA);
         opener.Start();
         opener.Join();
