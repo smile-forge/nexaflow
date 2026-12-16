@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Nexaflow.Elevation.Contracts;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Interaction;
@@ -48,7 +49,7 @@ public sealed record RuntimeSessionServices(
     Func<Task> FirstDiscovery,
     IUiThread Ui,
     FolderActivity Folders,
-    ElevatedBridgeLauncher Elevation,
+    IElevatedRunner? Elevation,
     IShellClipboard Clipboard,
     IFilePickers Pickers,
     IDesktopWindowList DesktopWindows,

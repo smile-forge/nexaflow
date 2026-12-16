@@ -100,7 +100,7 @@ internal static class TestRuntimes
     /// in a file dialog.</summary>
     public static WorkspaceRuntimeFactory FactoryWith(BackgroundActivityManager? tasks, Action<NotificationItem> notify,
                                                       WorkspaceManager? savedWorkspaces = null, ISpeechDevices? speech = null,
-                                                                                                        IDesktopWindowList? desktop = null)
+                                                                                                        IDesktopWindowList? desktop = null, bool canElevate = true)
     {
         var ui        = UiTurns.Ui;
         var locations = new LocationProviderRegistry();
@@ -112,7 +112,7 @@ internal static class TestRuntimes
             Config, shell, security,
             Providers, savedWorkspaces ?? SavedListOf(), Features, tasks, notify, VirtualFileSystem.Instance, locations,
             new DiscoveredLocations(locations), Substitute.For<ICredentialSource>(), FirstDiscovery: () => Task.CompletedTask,
-            ui, new FolderActivity(ui, Native.FolderChanges), new ElevatedBridgeLauncher(), Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
+            ui, new FolderActivity(ui, Native.FolderChanges), canElevate ? new ElevatedBridgeLauncher() : null, Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
             desktop ?? Native.DesktopWindows,
             dependencies, language,
             PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));

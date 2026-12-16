@@ -5,6 +5,7 @@ using Nexaflow.AiHost.Catalog;
 using Nexaflow.AiHost.Contracts;
 using Nexaflow.AiHost.Service;
 using Nexaflow.AiHost.Store;
+using Nexaflow.AiHost.Windows;
 
 namespace Nexaflow.AiHost;
 
@@ -74,7 +75,7 @@ internal static class HostProgram
                 ? share : policy.MemoryShare ?? AiHostProtocol.DefaultMemoryShare;
             using var broker = new HostBroker(store, memoryShare, policy, log);
 
-            var listener = new HostListener(new OwnPipes(pipeName), token, broker.Handlers, policy, log, endsWithLastClient: true, memory: broker.Memory);
+            var listener = new HostListener(new WindowsAiHostSystem(), new OwnPipes(pipeName), token, broker.Handlers, policy, log, endsWithLastClient: true, memory: broker.Memory);
             // Every client hears of the store's files as they come and go, whoever fetched them.
             store.Changed += (_, path) => listener.Tell(new ModelFilesChanged([path]));
             await listener.RunAsync();
@@ -101,7 +102,7 @@ internal static class HostProgram
             using var broker = new HostBroker(store, policy.MemoryShare ?? AiHostProtocol.DefaultMemoryShare, policy, log);
 
             using var control = new StreamReader(Console.OpenStandardInput());
-            var listener = new HostListener(new HandedPipes(control), token: null, broker.Handlers, policy, log, endsWithLastClient: false,
+            var listener = new HostListener(new WindowsAiHostSystem(), new HandedPipes(control), token: null, broker.Handlers, policy, log, endsWithLastClient: false,
                                             welcomeAs: supervisor, memory: broker.Memory);
             store.Changed += (_, path) => listener.Tell(new ModelFilesChanged([path]));
             using var stop = new CancellationTokenSource();
@@ -152,7 +153,7 @@ internal static class HostProgram
         if (unreadable is not null) log.Write($"the policy file cannot be read, and no worker can start until it can: {unreadable}");
 
         var pipes = new ServicePipes(AiHostProtocol.ServicePipeName, ServicePipes.For(WindowsIdentity.GetCurrent().User!));
-        var launcher = new ProcessWorkerLauncher(Environment.ProcessPath!, [.. args.Where(a => a != ServiceArgument)], log);
+        var launcher = new ProcessWorkerLauncher(new WindowsAiHostSystem(), Environment.ProcessPath!, [.. args.Where(a => a != ServiceArgument)], log);
         var restarts = WorkerRestarts.Default;
         using var service = new HostWindowsService(new WorkerSupervisor(pipes.AcceptAsync, launcher, log, restarts, TimeProvider.System), log, restarts);
         ServiceBase.Run(service);

@@ -35,7 +35,7 @@ public class AiHostClientTests
     public async Task TheHostStartsOnTheFirstRequest_AndServesTheNext()
     {
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         Assert.IsFalse(client.IsRunning, "nothing is started before it is needed");
 
         var first  = await Describe(client);
@@ -51,7 +51,7 @@ public class AiHostClientTests
     public async Task AHostIdleWithNothingHeld_IsClosed_AndTheNextRequestStartsAnother()
     {
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         int exits = 0;
         client.HostExited += (_, _) => Interlocked.Increment(ref exits);
         client.RetireWhenIdle(TimeSpan.FromMilliseconds(100), holding: () => false);
@@ -71,7 +71,7 @@ public class AiHostClientTests
     public async Task AHostHoldingModels_IsNeverClosedForStandingIdle()
     {
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         client.RetireWhenIdle(TimeSpan.FromMilliseconds(100), holding: () => true);
 
         await Describe(client);
@@ -85,7 +85,7 @@ public class AiHostClientTests
     public async Task TheApp_SaysHelloWithTheTokenItStartedTheHostWith_AndItsName()
     {
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, app: "a test app");
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, app: "a test app");
 
         await Describe(client);
 
@@ -97,7 +97,7 @@ public class AiHostClientTests
     public async Task AnAnswerFromAProcessTheAppDidNotStart_IsRefused()
     {
         var host = new FakeHost { WelcomesAs = 9999 };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
 
@@ -109,7 +109,7 @@ public class AiHostClientTests
     public async Task AHostThatTurnsTheAppAway_IsUnavailable_SayingWhy()
     {
         var host = new FakeHost { RefusesWith = "it speaks another protocol" };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
 
@@ -118,10 +118,24 @@ public class AiHostClientTests
     }
 
     [TestMethod]
+    public async Task OnASystemWithNoWayToRunAHost_TheClientIsUnreachable_AndStartsNone()
+    {
+        var host = new FakeHost();
+        await using var client = new AiHostClient(null, host, Fast);
+
+        Assert.AreEqual(AiHostClient.NoSystem, client.Unreachable, "said before any request, as a stopped service is");
+        var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
+
+        Assert.AreEqual(AiHostFailure.Unavailable, ex.Failure);
+        Assert.AreEqual(AiHostClient.NoSystem, ex.Message);
+        Assert.AreEqual(0, host.Starts, "nothing is started where nothing could tie it to the app");
+    }
+
+    [TestMethod]
     public async Task ARequestTheHostFails_ThrowsWithItsKind()
     {
         var host = new FakeHost { Serve = (r, c) => c.SendAsync(new Failed(r.RequestId, HostErrorKind.Refused, "over budget")) };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
 
@@ -133,7 +147,7 @@ public class AiHostClientTests
     public async Task AHostThatStopsAnsweringItsHeartbeat_IsKilled_AndTheNextRequestStartsAnother()
     {
         var host = new FakeHost { AnswerPings = false, Serve = FakeHost.Silent };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         var exited = new TaskCompletionSource<AiHostExitedEventArgs>();
         client.HostExited += (_, e) => exited.TrySetResult(e);
 
@@ -154,7 +168,7 @@ public class AiHostClientTests
     {
         var clock = new SteppingClock();
         var host = new FakeHost { Serve = FakeHost.Describe };
-        await using var client = new AiHostClient(host, Fast, clock);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, clock);
         await Describe(client);
 
         // The app wakes from a pause far longer than the host is allowed to be silent: by its clock every answer it has is old.
@@ -180,7 +194,7 @@ public class AiHostClientTests
     public async Task ARequestSilentPastItsStallLimit_KillsTheHost()
     {
         var host = new FakeHost { Serve = FakeHost.Silent };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client, TimeSpan.FromMilliseconds(300)));
 
@@ -192,7 +206,7 @@ public class AiHostClientTests
     public async Task CancellingARequest_StopsItInTheHost_WhichKeepsServing()
     {
         var host = new FakeHost { Serve = FakeHost.Silent };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         using var cts = new CancellationTokenSource();
 
         var describing = Describe(client, ct: cts.Token);
@@ -212,7 +226,7 @@ public class AiHostClientTests
         {
             Serve = (r, c) => c.SendAsync(new Progress(r.RequestId, "loading", 1, 10)),   // and never ends
         };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
 
         await foreach (var _ in client.SendAsync(id => new DescribeHost(id), Generous))
             break;
@@ -224,7 +238,7 @@ public class AiHostClientTests
     public async Task ACancelTheHostIgnores_KillsItAfterTheGrace()
     {
         var host = new FakeHost { Serve = FakeHost.Silent, HonourCancel = false };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         using var cts = new CancellationTokenSource();
 
         var describing = Describe(client, ct: cts.Token);
@@ -240,7 +254,7 @@ public class AiHostClientTests
     public async Task AHostThatKeepsCrashing_IsNotRestartedUntilTheWindowPasses()
     {
         var host = new FakeHost { CrashAfterHandshake = true, Serve = FakeHost.Silent };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         int exits = 0;
         client.HostExited += (_, _) => Interlocked.Increment(ref exits);
 
@@ -267,7 +281,7 @@ public class AiHostClientTests
         const int FastFail = unchecked((int)0xC0000409);
         string[] lastWords = ["CUDA error: an illegal memory access was encountered", "ggml aborted: ggml-cuda.cu:88: CUDA error"];
         var host = new FakeHost { FaultOnRequest = (FastFail, lastWords) };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         var exited = new TaskCompletionSource<AiHostExitedEventArgs>();
         client.HostExited += (_, e) => exited.TrySetResult(e);
 
@@ -298,7 +312,7 @@ public class AiHostClientTests
         {
             Serve = async (r, c) => { await release.Task; await FakeHost.Describe(r, c); },
         };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         var pack = AiHostEnvironment.OnCuda;
 
         var running = Describe(client);                    // in flight on the CPU host
@@ -321,7 +335,7 @@ public class AiHostClientTests
     public async Task AHostLostWithARequestStillOpen_IsReplacedOnTheNextRequest_NotWaitedOn()
     {
         var host = new FakeHost { Serve = FakeHost.Silent };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         // Kept open, as a hold is until its owner lets it go.
         await using var held = await client.OpenStreamAsync(id => new DescribeHost(id), Generous);
         await host.RequestArrived.WaitAsync(Generous);
@@ -347,7 +361,7 @@ public class AiHostClientTests
                 _                => Task.CompletedTask,
             },
         };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
 
         await using var stream = await client.OpenStreamAsync(id => new DescribeHost(id), Generous);
         await stream.WriteAsync(new AudioInput(stream.RequestId, [1, 2, 3]));
@@ -363,7 +377,7 @@ public class AiHostClientTests
     public async Task InputForAnotherRequest_IsRefused()
     {
         var host = new FakeHost { Serve = FakeHost.Silent };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         await using var stream = await client.OpenStreamAsync(id => new DescribeHost(id), Generous);
 
         await Assert.ThrowsExactlyAsync<ArgumentException>(() => stream.WriteAsync(new InputEnd(stream.RequestId + 1)));
@@ -373,7 +387,7 @@ public class AiHostClientTests
     public async Task WritingToAStreamWhoseHostHasGone_IsALostHost()
     {
         var host = new FakeHost { Serve = FakeHost.Silent };
-        await using var client = new AiHostClient(host, Fast);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast);
         await using var stream = await client.OpenStreamAsync(id => new DescribeHost(id), Generous);
 
         host.Last!.Kill();

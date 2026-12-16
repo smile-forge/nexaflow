@@ -349,17 +349,154 @@
           "class": "MediaFoundationMp4Encoder"
         }
       ]
+    },
+    "ai-host": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/Nexaflow.AiHost.Contracts.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Client/Nexaflow.AiHost.Client.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Nexaflow.AiHost.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Generation/CircleWatch.cs",
+          "class": "CircleWatch"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Llama/LlamaSampler.cs",
+          "class": "LlamaSampler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Generation/TokenRounds.cs",
+          "class": "TokenRounds"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Llama/LlamaScores.cs",
+          "class": "LlamaScores"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Providers/Nexaflow.Providers.Local/Nexaflow.Providers.Local.csproj"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/HostListener.cs",
+          "class": "HostListener"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/SessionOutbox.cs",
+          "class": "SessionOutbox"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/ClientIdentity.cs",
+          "class": "ClientIdentity"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/HostPolicy.cs",
+          "class": "HostPolicy"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Generation/ClientShares.cs",
+          "class": "ClientShares"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Client/AiHostService.cs",
+          "class": "AiHostService"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/IAiHostSystem.cs",
+          "class": "IAiHostSystem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Windows/WindowsAiHostSystem.cs",
+          "class": "WindowsAiHostSystem"
+        }
+      ]
+    },
+    "sysinfo-elevation": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServicesViewModel.cs",
+          "class": "ServicesViewModel",
+          "method": "ControlAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/EnvironmentVariablesViewModel.cs",
+          "class": "EnvironmentVariablesViewModel",
+          "method": "SetVariableAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Elevation/Nexaflow.Elevation.Contracts/IElevatedRunner.cs",
+          "class": "IElevatedRunner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/Elevation/ElevatedBridgeLauncher.cs",
+          "class": "ElevatedBridgeLauncher"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Elevation/ElevationContractsTests.cs",
+            "class": "ElevationContractsTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Elevation/ElevatedBridgeLauncherTests.cs",
+            "class": "ElevatedBridgeLauncherTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Elevation/SessionElevationTests.cs",
+            "class": "SessionElevationTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 11,
+  "changed_sets": 14,
   "touched_nodes": [
+    "ai-host",
     "images-decode",
     "images-encode",
     "images-film",
     "media-sound-files",
     "media-sound-playback",
     "pdf-page-insert-image",
+    "sysinfo-elevation",
     "voice-session",
     "vtext-printing"
   ]

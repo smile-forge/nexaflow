@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What the AI host and its apps need of Windows (WindowsAiHostSystem, behind Nexaflow.AiHost.Contracts' IAiHostSystem): the named
+    sections large blocks cross in, the kill-on-close job a started host is bound to, and the service manager's word on the AI host
+    service. One OS's, and nothing else: the host executable and the app's composition root hand it to the SDK where it runs on Windows.
+    net10.0 rather than -windows, so a portable composition root can reference it and choose it on Windows alone.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <!-- SharedSection: a mapped section is read in place through a span over its view. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.AiHost.Contracts\Nexaflow.AiHost.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

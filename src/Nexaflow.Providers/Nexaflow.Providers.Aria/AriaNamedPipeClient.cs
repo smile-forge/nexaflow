@@ -1,6 +1,6 @@
 using System.IO.Pipes;
 using System.Net.Mime;
-using System.Security.Principal;
+
 using System.Text.Json;
 
 namespace Nexaflow.Providers.Aria
@@ -38,7 +38,7 @@ namespace Nexaflow.Providers.Aria
         private CancellationTokenSource? _cts;
         private bool _disposed;
 
-        // Windows identity captured at connect time; stamped on every outbound frame
+        // The account's name captured at connect time; stamped on every outbound frame
         private string _windowsUserId = string.Empty;
 
         // Serialises concurrent sends so frames never interleave on the wire
@@ -84,17 +84,12 @@ namespace Nexaflow.Providers.Aria
             if (_pipe is not null)
                 throw new InvalidOperationException("Already connected. Dispose and recreate to reconnect.");
 
-            // Stamp frames with the Windows account name only — a stable, non-PII identifier.
-            // (This used to be upgraded to the user's e-mail via an AccountManagement lookup;
-            // dropped: it put PII on every frame and pulled in a directory-services dependency.)
-            WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            if (identity == null)
-            {
-                return;
-            }
-            string accountName = identity.Name; // e.g. "DOMAIN\\jones"
-            string[] parts = accountName.Split('\\');
-            _windowsUserId = parts.Length > 1 ? parts[1] : parts[0];
+            // Aria's service frames its replies as Windows pipe messages, which a pipe elsewhere (a Unix socket) has no notion of.
+            if (!OperatingSystem.IsWindows())
+                throw new PlatformNotSupportedException("The Aria service runs on Windows alone.");
+
+            // Stamp frames with the account name only, without its domain: a stable, non-PII identifier.
+            _windowsUserId = Environment.UserName;
 
             _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 

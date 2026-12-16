@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.AiHost.Client\Nexaflow.AiHost.Client.csproj" />
+    <!-- What the SDK needs of Windows, handed to it as an app hands it. -->
+    <ProjectReference Include="..\Nexaflow.AiHost.Windows\Nexaflow.AiHost.Windows.csproj" />
   </ItemGroup>
 
 </Project>

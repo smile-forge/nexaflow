@@ -229,6 +229,9 @@
     <Project Path="src/Nexaflow.AiHost/Nexaflow.AiHost.Client/Nexaflow.AiHost.Client.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/Nexaflow.AiHost/Nexaflow.AiHost.Windows/Nexaflow.AiHost.Windows.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/Nexaflow.AiHost/Nexaflow.AiHost.Provisioning/Nexaflow.AiHost.Provisioning.csproj">
       <Platform Project="x64" />
     </Project>

@@ -15,6 +15,8 @@ using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Features.Common.Help;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.IO.Native;
+using Nexaflow.AiHost.Contracts;
+using Nexaflow.AiHost.Windows;
 
 namespace Nexaflow.Host;
 
@@ -343,7 +345,7 @@ public sealed class ShellHost : IAsyncDisposable
             Config, Shell, Security, Providers, SavedWorkspaces, Features, Activities, Inbox.Post, VirtualFileSystem.Instance,
             LocationProviders, Discovered,
             new StoredCredentialSource(Native.Secrets), () => _firstDiscovery,
-            platform.Ui, Folders, new ElevatedBridgeLauncher(), platform.Clipboard, platform.Pickers, Native.DesktopWindows,
+            platform.Ui, Folders, OperatingSystem.IsWindows() ? new ElevatedBridgeLauncher() : null, platform.Clipboard, platform.Pickers, Native.DesktopWindows,
             Dependencies, Language, Views,
             new WorkspaceAssistants(Features, Providers, Shell, Security, Language, platform.Framing, new SystemSpeechDevices(Native.Sound),
                                     Activities, Inbox.Post).Create,
@@ -479,7 +481,9 @@ public sealed class ShellHost : IAsyncDisposable
         // A run on a store of its own, or under a UI test, keeps to a host of its own: the service's store is the machine's. A journey of
         // the service itself joins it as the app does.
         bool joins = testStore is null && !uiTest || Environment.GetEnvironmentVariable("NEXAFLOW_TEST_JOIN_SERVICE") == "1";
-        var host = new AiHostClient(launcher, app: "Nexaflow", service: joins ? AiHostService.Machine : null);
+        // What a host needs of the OS, where Nexaflow runs one: elsewhere the client is unreachable, and says why.
+        IAiHostSystem? system = OperatingSystem.IsWindows() ? new WindowsAiHostSystem() : null;
+        var host = new AiHostClient(system, launcher, app: "Nexaflow", service: joins && system is not null ? AiHostService.OnThisMachine(system) : null);
         // A host's end is recorded only while the user keeps logs; the request it took down fails on its own.
         host.HostExited += (_, e) => RecordAiHostEnded(log, e);
         return host;

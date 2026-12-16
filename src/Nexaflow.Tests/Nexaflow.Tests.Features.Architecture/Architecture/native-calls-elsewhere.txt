@@ -1,12 +1,11 @@
 # P/Invokes into the OS outside Nexaflow.IO.Native, Shell/Platform/ and the one-OS projects (NativeCallsRatchetTests).
 # This list only shrinks: move a file's OS calls behind an IO.Common interface implemented in IO.Native, then delete its line.
 
-src/Nexaflow.AiHost/Nexaflow.AiHost.Client/AiHostService.cs
-src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/SharedSection.cs
+
 src/Nexaflow.AiHost/Nexaflow.AiHost/Llama/OnDemandPages.cs
 src/Nexaflow.AiHost/Nexaflow.AiHost/Service/PipeHandover.cs
 src/Nexaflow.AiHost/Nexaflow.AiHost/Service/ServicePipes.cs
-src/Nexaflow.AiHost/Shared/HostProcessJob.cs
+
 src/Nexaflow.Elevation/Nexaflow.PrivilegeBridge/Operations/EnvironmentBroadcast.cs
 src/Nexaflow.Elevation/Nexaflow.PrivilegeBridge/Operations/NativeVirtualDisk.cs
 src/Nexaflow.Elevation/Nexaflow.PrivilegeBridge/Operations/ProcessNative.cs

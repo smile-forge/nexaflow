@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.Versioning;
@@ -29,6 +30,8 @@ internal sealed class HostSections : ISectionHolder, IDisposable
 
     private readonly Lock _gate = new();
     private readonly Dictionary<long, Section> _sections = [];
+    private readonly IAiHostSystem _system;
+
     private readonly string _prefix;
     private readonly string _descriptor;
     private readonly TimeProvider _clock;
@@ -40,13 +43,13 @@ internal sealed class HostSections : ISectionHolder, IDisposable
     private enum Use { Idle, Filling, Lent, Named }
 
     /// <summary>One section: its mapping, held for as long as the section is, and what it is for now — <see cref="Bytes"/>, this use of it.</summary>
-    private sealed class Section(long id, string name, SharedSection mapping)
+    private sealed class Section(long id, string name, MemoryManager<byte> mapping)
     {
         public long Id => id;
 
         public string Name => name;
 
-        public SharedSection Mapping => mapping;
+        public MemoryManager<byte> Mapping => mapping;
 
         public int Capacity => mapping.Memory.Length;
 
@@ -57,13 +60,15 @@ internal sealed class HostSections : ISectionHolder, IDisposable
         public long IdleSince { get; set; }
     }
 
+    /// <param name="system">Where the sections are made.</param>
     /// <param name="client">The account the app runs as, which alone besides the host may open these sections.</param>
     /// <param name="tell">Sends the app a message on this connection: the sections closed.</param>
-    public HostSections(SecurityIdentifier client, TimeProvider clock, Func<HostMessage, Task> tell)
+    public HostSections(IAiHostSystem system, SecurityIdentifier client, TimeProvider clock, Func<HostMessage, Task> tell)
     {
+        _system = system;
         var host = WindowsIdentity.GetCurrent().User!;
         _descriptor = $"D:P(A;;GA;;;{host.Value})(A;;GA;;;{client.Value})";
-        _prefix = Namespace(_descriptor);
+        _prefix = Namespace(system, _descriptor);
         _clock = clock;
         _tell = tell;
         _trimming = clock.CreateTimer(_ => Trim(), null, IdleClose, IdleClose);
@@ -177,7 +182,7 @@ internal sealed class HostSections : ISectionHolder, IDisposable
     {
         long id = RandomNumberGenerator.GetInt32(1, int.MaxValue) * (long)int.MaxValue + RandomNumberGenerator.GetInt32(int.MaxValue);
         string name = $"{_prefix}SmileForge.AiHost.{Guid.NewGuid():N}";
-        var section = new Section(id, name, SharedSection.Create(name, capacity, _descriptor));
+        var section = new Section(id, name, _system.CreateSection(name, capacity, _descriptor));
         _sections[id] = section;
         _held += capacity;
         return section;
@@ -213,14 +218,14 @@ internal sealed class HostSections : ISectionHolder, IDisposable
     }
 
     /// <summary>The namespace this host makes sections in: the global one where it may — a service — else its session's.</summary>
-    private static string Namespace(string descriptor)
+    private static string Namespace(IAiHostSystem system, string descriptor)
     {
         try
         {
-            using var probe = SharedSection.Create($@"Global\SmileForge.AiHost.{Guid.NewGuid():N}", 1, descriptor);
+            using var probe = system.CreateSection($@"Global\SmileForge.AiHost.{Guid.NewGuid():N}", 1, descriptor);
             return @"Global\";
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (IOException)
         {
             return @"Local\";
         }

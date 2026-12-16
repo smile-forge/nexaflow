@@ -54,7 +54,7 @@ internal static class TestStore
         return client;
     }
 
-    private static AiHostClient Launch(string root) => new(new ProcessAiHostLauncher(HostPath, store: root, downloads: false));
+    private static AiHostClient Launch(string root) => new(MachineSystem.Instance, new ProcessAiHostLauncher(HostPath, store: root, downloads: false));
 
     /// <summary>What a test says when <see cref="HostAsync"/> gave it no host.</summary>
     public static string Missing(bool gpu = true)

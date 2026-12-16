@@ -24,6 +24,7 @@ public class NativeCallsRatchetTests
     /// </summary>
     internal static readonly string[] OneOsProjects =
     [
+        "Nexaflow.AiHost.Windows",
         "Nexaflow.Features.PortableDevices",
         "Nexaflow.Features.SystemInfo",
         "Nexaflow.Features.UsbProbe.AudioTools",

@@ -13,7 +13,7 @@ public class WaveformAnalyzerTests
     {
         var path = TestSampleData.Path("audio", "tone_stereo.wav");
 
-        var peaks = WaveformAnalyzer.Analyze(ViewersSuiteSetup.Songs,path, buckets: 64);
+        var peaks = WaveformAnalyzer.Analyze(ViewersSuiteSetup.Songs, path, buckets: 64);
 
         Assert.AreEqual(64, peaks.Length);
         Assert.IsTrue(peaks.Any(p => p > 0), "A loud tone should produce non-zero peaks.");
@@ -24,7 +24,7 @@ public class WaveformAnalyzerTests
     [TestMethod]
     public void Analyze_MissingFile_ReturnsEmpty()
     {
-        var peaks = WaveformAnalyzer.Analyze(ViewersSuiteSetup.Songs,@"c:\does\not\exist.wav", buckets: 64);
+        var peaks = WaveformAnalyzer.Analyze(ViewersSuiteSetup.Songs, @"c:\does\not\exist.wav", buckets: 64);
         Assert.AreEqual(0, peaks.Length);
     }
 }

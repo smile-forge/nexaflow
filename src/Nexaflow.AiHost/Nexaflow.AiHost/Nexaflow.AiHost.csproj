@@ -42,6 +42,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.AiHost.Contracts\Nexaflow.AiHost.Contracts.csproj" />
+    <!-- What it needs of Windows: the sections it makes, and the job its worker is bound to (WindowsAiHostSystem). -->
+    <ProjectReference Include="..\Nexaflow.AiHost.Windows\Nexaflow.AiHost.Windows.csproj" />
     <!-- The models it runs, and the store it keeps them in: it alone fetches and reads them. -->
     <ProjectReference Include="..\Nexaflow.AiHost.Catalog\Nexaflow.AiHost.Catalog.csproj" />
   </ItemGroup>
@@ -51,8 +53,7 @@
     <Compile Include="..\Shared\AiHostLogFile.cs" Link="AiHostLogFile.cs" />
     <!-- The cards as their driver reads them: budgets follow what is free on each. -->
     <Compile Include="..\Shared\Nvml.cs" Link="Nvml.cs" />
-    <!-- The kill-on-close job the service binds its worker to, as the SDK binds the hosts it starts. -->
-    <Compile Include="..\Shared\HostProcessJob.cs" Link="HostProcessJob.cs" />
+
   </ItemGroup>
 
   <ItemGroup>

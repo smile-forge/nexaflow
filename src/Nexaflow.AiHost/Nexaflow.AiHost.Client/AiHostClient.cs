@@ -16,6 +16,11 @@ namespace Nexaflow.AiHost.Client;
 /// </summary>
 public sealed class AiHostClient : IAiHost, IAsyncDisposable
 {
+    private readonly IAiHostSystem? _system;
+
+    /// <summary>Why an app on a system with no <see cref="IAiHostSystem"/> has no host.</summary>
+    internal const string NoSystem = "This system offers no way to run Nexaflow's own models.";
+
     private readonly IAiHostLauncher _launcher;
     private readonly IAiHostService? _service;
     private readonly string _app;
@@ -32,9 +37,13 @@ public sealed class AiHostClient : IAiHost, IAsyncDisposable
     /// <param name="app">The app's name for itself, which the host keeps this app's conversations apart by — its process's name
     /// where it gives none.</param>
     /// <param name="service">The machine's AI host service, joined rather than starting a host where it runs; none to always start one.</param>
-    public AiHostClient(IAiHostLauncher launcher, AiHostTimings? timings = null, TimeProvider? time = null, string? app = null,
+    /// <param name="system">What a host needs of the OS; none on a system Nexaflow runs no host on, where this client is
+    /// <see cref="Unreachable"/> and says why.</param>
+    public AiHostClient(IAiHostSystem? system, IAiHostLauncher launcher, AiHostTimings? timings = null, TimeProvider? time = null, string? app = null,
                         IAiHostService? service = null)
     {
+        _system   = system;
+        _unreachable = system is null ? NoSystem : null;
         _launcher = launcher;
         _service  = service;
         _app      = app ?? System.Diagnostics.Process.GetCurrentProcess().ProcessName;
@@ -126,6 +135,7 @@ public sealed class AiHostClient : IAiHost, IAsyncDisposable
     private async Task<HostConnection> ConnectAsync(CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_system is not { } system) throw new AiHostException(AiHostFailure.Unavailable, NoSystem);
         var environment = Environment;
         if (_connection is { IsServing: true } live && Serves(live, environment)) return live;
 
@@ -151,7 +161,7 @@ public sealed class AiHostClient : IAiHost, IAsyncDisposable
                 {
                     try
                     {
-                        joined = await Task.Run(() => HostConnection.JoinAsync(service, _app, _timings, _time, OnEnded, ct), ct).ConfigureAwait(false);
+                        joined = await Task.Run(() => HostConnection.JoinAsync(system, service, _app, _timings, _time, OnEnded, ct), ct).ConfigureAwait(false);
                         break;
                     }
                     catch (AiHostException ex) when (ex.Failure == AiHostFailure.Lost && attempt == 1)
@@ -175,7 +185,7 @@ public sealed class AiHostClient : IAiHost, IAsyncDisposable
                 throw new AiHostException(AiHostFailure.Unavailable,
                     $"The AI host stopped unexpectedly {recent} times in {_timings.CrashWindow.TotalMinutes:0.#} minutes; it is not restarted until that eases.");
 
-            var own = await Task.Run(() => HostConnection.StartAsync(_launcher, environment, _app, _timings, _time, OnEnded, ct), ct).ConfigureAwait(false);
+            var own = await Task.Run(() => HostConnection.StartAsync(system, _launcher, environment, _app, _timings, _time, OnEnded, ct), ct).ConfigureAwait(false);
             _joinedLast = false;
             return Keep(own);
         }
@@ -183,8 +193,9 @@ public sealed class AiHostClient : IAiHost, IAsyncDisposable
     }
 
     /// <summary>
-    /// Why this app's models cannot run now: the machine's AI host service, which is installed and so the only host, is stopped, does not
-    /// answer, is not what answers, speaks another protocol, or turned this app away. Null where they can — the service joined, or none
+    /// Why this app's models cannot run now: the system offers no way to run a host, or the machine's AI host service, which is installed
+    /// and so the only host, is stopped, does not answer, is not what answers, speaks another protocol, or turned this app away. Null where
+    /// they can — the service joined, or none
     /// installed and this app starting a host of its own. Kept current without a request: an app says its models cannot run before the
     /// user asks one to.
     /// </summary>

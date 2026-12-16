@@ -19,7 +19,7 @@ public class Mp4EncoderTests
     {
         const int width = 320, height = 192, rate = 24, frames = 30;
         using var file = new MemoryStream();
-        using (var encoder = new Mp4Encoder(SystemMedia.Video,file, width, height, rate))
+        using (var encoder = new Mp4Encoder(SystemMedia.Video, file, width, height, rate))
         {
             var rgb = new byte[width * height * 3];
             for (int f = 0; f < frames; f++)
@@ -53,7 +53,7 @@ public class Mp4EncoderTests
         const int width = 64, height = 64, rate = 25, seconds = 2, sampleRate = 48_000, channels = 2;
         var path = Path.Combine(TestTemp.CreateSubdirectory("nexaflow-mp4-").FullName, "tone.mp4");
         using (var file = File.Create(path))
-        using (var encoder = new Mp4Encoder(SystemMedia.Video,file, width, height, rate, new Mp4Audio(sampleRate, channels)))
+        using (var encoder = new Mp4Encoder(SystemMedia.Video, file, width, height, rate, new Mp4Audio(sampleRate, channels)))
         {
             var rgb = new byte[width * height * 3];
             int perFrame = sampleRate / rate;
@@ -97,13 +97,13 @@ public class Mp4EncoderTests
     public void AFrameThatIsNotWidthTimesHeightTimesThree_IsRefused()
     {
         using var file = new MemoryStream();
-        using var encoder = new Mp4Encoder(SystemMedia.Video,file, 64, 64, 24);
+        using var encoder = new Mp4Encoder(SystemMedia.Video, file, 64, 64, 24);
         Assert.ThrowsExactly<ArgumentException>(() => encoder.AddFrame(new byte[64 * 64 * 3 - 1]));
     }
 
     [TestMethod]
     public void OddSides_AreRefused() =>
-        Assert.ThrowsExactly<ArgumentException>(() => new Mp4Encoder(SystemMedia.Video,new MemoryStream(), 63, 64, 24));
+        Assert.ThrowsExactly<ArgumentException>(() => new Mp4Encoder(SystemMedia.Video, new MemoryStream(), 63, 64, 24));
 
     [TestMethod]
     [DataRow(255, 255, 255, 235, 128, 128, DisplayName = "white")]

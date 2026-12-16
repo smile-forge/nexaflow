@@ -1,17 +1,15 @@
 using System.Buffers;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
 
-namespace Nexaflow.AiHost.Contracts;
+namespace Nexaflow.AiHost.Windows;
 
 /// <summary>
-/// A named shared memory section, mapped whole: the host makes one for each large block of bytes a message carries, readable
+/// A named section of the paging file, mapped whole: the host makes one for each large block of bytes a message carries, readable
 /// and writable only by the accounts its descriptor names, and the app opens it by name. Its handles are safe handles, so a
 /// section dropped without being disposed is still closed.
 /// </summary>
-[SupportedOSPlatform("windows")]
 internal sealed unsafe class SharedSection : MemoryManager<byte>
 {
     private const uint PageReadWrite = 0x04, FileMapWrite = 0x0002, FileMapRead = 0x0004;
