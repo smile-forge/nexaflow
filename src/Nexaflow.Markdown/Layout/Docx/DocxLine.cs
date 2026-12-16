@@ -12,6 +12,7 @@ internal sealed record DocxLine(LayoutTree Tree, double Height, double Baseline,
 
 /// <summary>
 /// Where in what a paragraph sets a line starts: the piece of it — a word, a tab, a label — counted from the paragraph's first, and the character
-/// of that piece's words it starts at, where a word too wide for its line was cut. The paragraph's first line starts at nothing counted.
+/// of that piece's words it starts at, where a word was cut or hyphenated — and how many lines in a row before it ended in a hyphen, which a
+/// document may limit. The paragraph's first line starts at nothing counted.
 /// </summary>
-internal readonly record struct DocxResume(int Atom, int From);
+internal readonly record struct DocxResume(int Atom, int From, int Hyphens = 0);

@@ -16,6 +16,8 @@ lays it out, and you can write in it there. A document or template carrying macr
   other fields Word fills in, and its line numbers.
 - Paragraphs and their styles — alignment, indents, spacing, tab stops, borders and shading — and the fonts, sizes, colours,
   highlighting and effects of the words in them.
+- Words hyphenated at a line's end where the document asks Word to, by the rules of their language, and at any optional hyphen
+  written in them.
 - Right-to-left writing — Hebrew, Arabic and the like — read from the right, with numbers and left-to-right words among it in
   their own order; a right-to-left paragraph or table is set from its right edge.
 - Readings written over East Asian words (ruby), set across the words they read.

@@ -1,5 +1,7 @@
+using System.Text;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
+using Nexaflow.Markdown.Hyphenation;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
@@ -31,6 +33,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         public bool Label;
         public BidiKind Kind = BidiKind.Neutral;
 
+        /// <summary>How wide the hyphen drawn after it is, where a line ends inside a word after it — nought where none is.</summary>
+        public double Hyphen;
+
         /// <summary>Which of the paragraph's pieces it is — the same for the rest of a word cut where its line was full.</summary>
         public int Origin;
     }
@@ -52,6 +57,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             Paragraph = paragraph, Node = node, Width = width, Behind = behind, Room = room, Atoms = this.Resumed(Atoms(items, behind), resume),
             Start = DocxUnits.Dip(look.Start ?? 0), End = width - DocxUnits.Dip(look.End ?? 0), FirstLine = DocxUnits.Dip(look.FirstLineIndent),
             RightToLeft = look.RightToLeft == true, First = resume == default,
+            Hyphenates = types.Facts.Settings.AutoHyphenation && look.SuppressAutoHyphens != true, Hyphens = resume.Hyphens,
         };
 
         var guess = room is null ? 0 : this.MarkHeight(node, behind);
@@ -66,6 +72,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 (line, next) = this.Row(setting, at, top, line.Height - setting.Gap);
 
             lines.Add(line);
+            setting.Hyphens = setting.Hyphenated ? setting.Hyphens + 1 : 0;
             guess = line.Height - setting.Gap;
             top += line.Height;
             setting.First = false;
@@ -100,6 +107,14 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
         /// <summary>The room a band of the page leaves, from the paragraph's left, as the room asked says it.</summary>
         public readonly List<(double Start, double End)> Free = [];
+
+        /// <summary>
+        /// Whether its words are hyphenated where its patterns say, as the document asks and the paragraph lets it; how many lines in a row before
+        /// the line being set ended in a hyphen; and whether that line does.
+        /// </summary>
+        public required bool Hyphenates;
+        public int Hyphens;
+        public bool Hyphenated;
     }
 
     /// <summary>
@@ -112,6 +127,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var line = new List<Atom>();
         var rowStart = at;
         setting.Gap = gap;
+        setting.Hyphenated = false;
         while (!this.Roomed(setting, top + setting.Gap, height, setting.Rooms)) setting.Gap = setting.Below - top;
 
         setting.Opens.Clear();
@@ -119,7 +135,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var spot = 0;
         var x = setting.Rooms[0].Start;
         string? breaks = null;
-        var resume = setting.First || at >= atoms.Count ? default : new DocxResume(atoms[at].Origin, atoms[at].From);
+        var resume = setting.First || at >= atoms.Count ? default : new DocxResume(atoms[at].Origin, atoms[at].From, setting.Hyphens);
 
         DocxLine Laid(bool last) => this.Laid(setting, line, last, breaks, resume);
 
@@ -180,6 +196,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
             if (x + atom.Width > end + 0.01)
             {
+                // A word that does not fit in the line's last stretch of room is hyphenated where it may be, as far along as fits with its hyphen.
+                if (spot + 1 >= setting.Rooms.Count && atom is { Item: DocxWordsInline, Space: false } && this.Hyphenating(setting, line, atoms, at, x, end) is { } after)
+                    return (Laid(last: false), after);
                 // A word that does not fit goes on in the line's next stretch of room, or on the next line — with what it is glued to, from the
                 // stretch's last chance to break; glued to all the line holds, it is cut where the line is full.
                 var opens = setting.Opens[spot];
@@ -243,6 +262,110 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         }
 
         return (Laid(last: true), at);
+    }
+
+    /// <summary>
+    /// Where the word that does not fit at <paramref name="at"/> breaks with a hyphen, as Word breaks it: at a soft hyphen written in it, or — where the
+    /// document hyphenates and the paragraph lets it — where its language's patterns may break it, so long as leaving it whole would leave more than
+    /// the hyphenation zone empty at the line's end. Not on a line one too many in a row ending in a hyphen. The furthest place that fits with its
+    /// hyphen ends the line, which is cut there; what is returned is where the next line starts — null where the word does not break here.
+    /// </summary>
+    private int? Hyphenating(LineSetting setting, List<Atom> line, List<Atom> atoms, int at, double x, double end)
+    {
+        var settings = types.Facts.Settings;
+        if (settings.ConsecutiveHyphenLimit > 0 && setting.Hyphens >= settings.ConsecutiveHyphenLimit) return null;
+
+        // The word: what the line holds of it since its last chance to break, the piece that does not fit, and what is glued on after that.
+        var opens = setting.Opens[^1];
+        var begins = line.Count;
+        while (begins > opens && line[begins - 1] is { Item: DocxWordsInline, BreaksAfter: false, Space: false }) begins--;
+        var ends = at;
+        while (ends + 1 < atoms.Count && !atoms[ends].BreaksAfter && atoms[ends + 1] is { Item: DocxWordsInline, Space: false }) ends++;
+
+        var parts = new List<Atom>(line.Count - begins + ends - at + 1);
+        parts.AddRange(line.GetRange(begins, line.Count - begins));
+        parts.AddRange(atoms.GetRange(at, ends - at + 1));
+
+        var written = new StringBuilder();
+        var starts = new int[parts.Count];
+        for (var each = 0; each < parts.Count; each++)
+        {
+            starts[each] = written.Length;
+            written.Append(((DocxWordsInline)parts[each].Item).Text, parts[each].From, parts[each].To - parts[each].From);
+        }
+
+        var word = written.ToString();
+
+        // A soft hyphen written in the word is where it breaks, and nowhere else.
+        var places = new List<int>();
+        for (var letter = 1; letter < word.Length; letter++)
+            if (word[letter - 1] == '\u00AD') places.Add(letter);
+
+        if (places.Count == 0)
+        {
+            if (!setting.Hyphenates) return null;
+
+            var kept = begins > opens ? line[begins - 1] : null;
+            var empty = end - (kept is null ? setting.Rooms[^1].Start : kept.X + kept.Width);
+            if (empty < DocxUnits.Dip(settings.HyphenationZone)) return null;
+
+            var first = 0;
+            while (first < word.Length && !char.IsLetter(word[first])) first++;
+            var last = word.Length;
+            while (last > first && !char.IsLetter(word[last - 1])) last--;
+            if (last - first < 2) return null;
+
+            var letters = word.AsSpan(first, last - first);
+            if (settings.DoNotHyphenateCaps && AllCapitals(letters)) return null;
+
+            var speaking = parts[Array.FindLastIndex(starts, start => start <= first)].Type.Look.Language ?? settings.ThemeLanguage;
+            if (speaking is null) return null;
+
+            var dash = speaking.IndexOf('-');
+            if (Hyphenator.For(dash < 0 ? speaking : speaking[..dash], dash < 0 ? null : speaking[(dash + 1)..]) is not { } hyphenator) return null;
+            foreach (var place in hyphenator.Points(letters)) places.Add(first + place);
+        }
+
+        // The furthest place that fits with its hyphen: in what the line holds of the word, or in the piece that does not fit — any further
+        // along would need that piece whole.
+        var placed = line.Count - begins;
+        for (var choice = places.Count - 1; choice >= 0; choice--)
+        {
+            var place = places[choice];
+            var part = Array.FindLastIndex(starts, start => start < place);
+            if (part > placed) continue;
+
+            var piece = parts[part];
+            var cut = piece.From + (place - starts[part]);
+            var left = part < placed ? piece.X : x;
+            var head = cut == piece.To ? piece.Width : Measured(new Atom { Item = piece.Item, Type = piece.Type, From = piece.From, To = cut }).Width;
+            var hyphen = Medium.Measuring(piece.Type.Face, piece.Type.Size, piece.Type.Features).Of("-").Width;
+            if (left + head + hyphen > end + 0.01) continue;
+
+            var index = part < placed ? atoms.LastIndexOf(piece, at) : at;
+            if (part < placed) line.RemoveRange(begins + part + 1, line.Count - begins - part - 1);
+            else
+            {
+                piece.X = x;
+                line.Add(piece);
+            }
+
+            if (cut < piece.To) atoms.Insert(index + 1, Split(piece, cut));
+            piece.Hyphen = hyphen;
+            setting.Hyphenated = true;
+            return index + 1;
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether <paramref name="letters"/> are written all in capitals: none of them small.</summary>
+    private static bool AllCapitals(ReadOnlySpan<char> letters)
+    {
+        foreach (var letter in letters)
+            if (char.IsLower(letter)) return false;
+
+        return true;
     }
 
     /// <summary>
@@ -648,6 +771,16 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         foreach (var segment in Segments(drawn))
             Segment(build, segment, baseline, behind);
 
+        // The hyphen a line breaking a word ends with, after its letters — drawn, not written: nothing in the document stands for it.
+        if (drawn.Find(atom => atom.Hyphen > 0) is { } broken)
+        {
+            var hyphen = Medium.Shape("-", broken.Type.Face, broken.Type.Size, broken.Type.Ink, features: broken.Type.Features);
+            var left = broken.Kind == BidiKind.RightToLeft ? broken.X - broken.Hyphen : broken.X + broken.Width;
+            build.Open(DocxPieceKinds.Words, at: new LayoutPoint(left, baseline - hyphen.Baseline - broken.Type.Lift), stops: LayoutStops.None);
+            build.Draw(new TextMark(hyphen, default, broken.Type.Ink));
+            build.Close();
+        }
+
         // A break draws nothing, and is somewhere to stand either side of; it ends the line, in its last stretch of room.
         foreach (var atom in atoms)
         {
@@ -706,7 +839,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var last = drawn[^1];
         if (last.Space || last.IsTab) return last.X + (last.IsTab ? last.Advance : 0);
 
-        return last.X + last.Width;
+        return last.X + last.Width + last.Hyphen;
     }
 
     /// <summary>Spreads <paramref name="widen"/> over the line's spaces, and moves every atom by <paramref name="shift"/>.</summary>
