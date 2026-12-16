@@ -1,13 +1,12 @@
 using System.IO;
 using System.Runtime.InteropServices;
 
-using Nexaflow.Media.Pictures;
 using Nexaflow.Media.Png;
 
 namespace Nexaflow.Features.Images.Editing.Codecs;
 
 /// <summary>
-/// PNGs of 16 bits a channel, read exactly through Windows Imaging Component (<see cref="WindowsPictures"/>) and written by
+/// PNGs of 16 bits a channel, read exactly by <see cref="PngDecoder"/> and written by
 /// <see cref="PngEncoder"/>: Skia writes a 16-bit colour PNG but reads one back only as half floats, which hold fewer values, and
 /// writes no 16-bit grey at all.
 /// </summary>
@@ -28,14 +27,8 @@ public static class DeepPng
 
     /// <summary>A PNG's pixels as 16-bit red, green, blue and alpha, not premultiplied — grey spread to all three, an 8-bit
     /// PNG's values widened exactly — and its size.</summary>
-    /// <exception cref="InvalidDataException">It is not a PNG Windows reads.</exception>
-    public static (ushort[] Rgba, int Width, int Height) Read(byte[] png)
-    {
-        var frame = WindowsPictures.DeepFrame(png) ?? throw new InvalidDataException("A layer's pixels are not a picture.");
-        var rgba = new ushort[frame.Width * frame.Height * 4];
-        Buffer.BlockCopy(frame.Pixels, 0, rgba, 0, frame.Pixels.Length);
-        return (rgba, frame.Width, frame.Height);
-    }
+    /// <exception cref="InvalidDataException">It is not a PNG.</exception>
+    public static (ushort[] Rgba, int Width, int Height) Read(byte[] png) => PngDecoder.DecodeRgba16(png);
 
     /// <summary>
     /// 16-bit pixels as a 16-bit PNG: <paramref name="rgba"/> — red, green, blue and alpha, not premultiplied — as colour; or,

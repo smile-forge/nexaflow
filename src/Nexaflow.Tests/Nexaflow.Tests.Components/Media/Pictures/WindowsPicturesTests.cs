@@ -5,9 +5,8 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Components.Media;
 
 /// <summary>
-/// Pictures read whole and written through the Windows Imaging Component for an editor: a 16-bit PNG written by <see cref="PngEncoder"/>
-/// reads back exactly at its depth, a shallow one at eight bits (or widened exactly when asked), and a picture written as a BMP or a
-/// GIF reads back as it was.
+/// Pictures read whole through the Windows Imaging Component for an editor: a 16-bit PNG written by <see cref="PngEncoder"/> reads back
+/// exactly at its depth, and a shallow one at eight bits.
 /// </summary>
 [TestClass]
 [CoversNode("images-codecs")]
@@ -46,24 +45,16 @@ public class WindowsPicturesTests
     }
 
     [TestMethod]
-    public void AnEightBitPng_ReadsAtEightBits_AndWidensExactlyWhenAskedDeep()
+    public void AnEightBitPng_ReadsAtEightBits()
     {
         var rgb = new byte[Width * Height * 3];
         for (int i = 0; i < rgb.Length; i++) rgb[i] = (byte)(i * 7);
-        var png = PngEncoder.EncodeRgb(rgb, Width, Height);
 
-        var shallow = WindowsPictures.Frame(png);
-        var deep = WindowsPictures.DeepFrame(png);
+        var frame = WindowsPictures.Frame(PngEncoder.EncodeRgb(rgb, Width, Height));
 
-        Assert.IsNotNull(shallow);
-        Assert.IsFalse(shallow.IsDeep, "an 8-bit PNG is read at eight bits");
-        Assert.AreEqual((rgb[2], rgb[1], rgb[0], (byte)255), (shallow.Pixels[0], shallow.Pixels[1], shallow.Pixels[2], shallow.Pixels[3]), "blue, green, red, alpha");
-        Assert.IsNotNull(deep);
-        Assert.IsTrue(deep.IsDeep);
-        var samples = Samples(deep);
-        for (int i = 0; i < Width * Height; i++)
-            for (int c = 0; c < 3; c++)
-                Assert.AreEqual(rgb[i * 3 + c] * 257, samples[i * 4 + c], $"pixel {i}, channel {c}");
+        Assert.IsNotNull(frame);
+        Assert.IsFalse(frame.IsDeep, "an 8-bit PNG is read at eight bits");
+        Assert.AreEqual((rgb[2], rgb[1], rgb[0], (byte)255), (frame.Pixels[0], frame.Pixels[1], frame.Pixels[2], frame.Pixels[3]), "blue, green, red, alpha");
     }
 
     [TestMethod]
@@ -77,27 +68,10 @@ public class WindowsPicturesTests
     }
 
     [TestMethod]
-    [DataRow(WindowsContainer.Bmp)]
-    [DataRow(WindowsContainer.Gif)]
-    public void APictureOfFewColours_WrittenAsBmpOrGif_ReadsBackAsItWas(WindowsContainer container)
-    {
-        var bgra = new byte[Width * Height * 4];
-        byte[][] colours = [[0, 0, 255, 255], [0, 200, 0, 255], [90, 30, 10, 255]];
-        for (int i = 0; i < Width * Height; i++) colours[i % colours.Length].CopyTo(bgra, i * 4);
-
-        var written = WindowsPictures.Encode(new BgraPicture(Width, Height, bgra), container);
-        var read = WindowsPictures.Pixels(written);
-
-        Assert.IsNotNull(read);
-        Assert.AreEqual((Width, Height), (read.Width, read.Height));
-        CollectionAssert.AreEqual(bgra, read.Bgra);
-    }
-
-    [TestMethod]
     public void BytesThatAreNoPicture_ReadAsNone()
     {
         Assert.IsNull(WindowsPictures.Frame([1, 2, 3, 4]));
-        Assert.IsNull(WindowsPictures.DeepFrame([]));
+        Assert.IsNull(WindowsPictures.Frame([]));
     }
 
     private static ushort[] Samples(WindowsFrame frame)
