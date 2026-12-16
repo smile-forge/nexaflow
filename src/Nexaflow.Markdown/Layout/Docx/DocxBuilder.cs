@@ -399,17 +399,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     private static List<(DocxAnchorAt Anchor, LayoutRect Box)> Floating(DocxPage page)
     {
         var anchors = new List<DocxAnchorAt>(page.Anchors);
-        var anchored = new List<(ContentPart Part, Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, LayoutPoint Line, double X)>();
-        foreach (var margin in (ReadOnlySpan<(LayoutTree Tree, LayoutPoint At)?>)[page.Header, page.Footer])
-        {
-            if (margin is not var (tree, at)) continue;
-
-            anchored.Clear();
-            DocxFloating.Anchored(tree, at, anchored);
-            foreach (var (part, drawing, line, x) in anchored)
-                anchors.Add(new DocxAnchorAt(part, drawing, line.Y, line.Y, x, at.X, DocxUnits.Dip(page.Section.TextWidth), DocxParts.Holding(part) ?? string.Empty));
-        }
-
+        anchors.AddRange(DocxFloating.InMargins(page));
         return [.. anchors.OrderBy(anchor => anchor.Drawing.Placement.Order).Select(anchor => (anchor, DocxFloating.Box(page, anchor)))];
     }
 

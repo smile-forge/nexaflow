@@ -1415,7 +1415,14 @@ line setter of its own (`DocxLineSetter`), because Word's spacing, tab stops and
 as written and then set in the order it is read, right-to-left words from the right, by the bidirectional algorithm's reordering
 (`BidiReordering`, which reading a PDF's right-to-left text back runs the other way); floating
 drawings are placed on the page their anchor's line lands on (`DocxFloating`), and WordArt's text is bent to the guides its
-shape draws (`DrawingTextWarp`). A block that cannot be set is shown as written (§7) and costs only itself. Word's own saved
+shape draws (`DrawingTextWarp`). Text is kept off a floating drawing as it says (`DocxKeepOff`): beside its box, along its outline
+or into its open parts, or above and below it only; on both sides, on one, or on the wider. A page keeps what its drawings keep
+text off: its header's and footer's from the start, and each drawing a block anchors once the block comes to it. A paragraph
+anchoring one has that drawing's room taken before its own lines are set. Only a paragraph that meets what a page keeps text off is
+set again where it stands (`DocxBlockLaying.LinesAround`). The line setter then asks for the room each line has (`IDocxLineRoom`):
+it fills each stretch in turn, and moves a line with no stretch wide enough down past what narrows it. Each line says where it
+starts (`DocxResume`), so a paragraph running onto the next page is set from there in that page's room; every other paragraph is
+put down as it was laid. A block that cannot be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
 
 ## The oracles

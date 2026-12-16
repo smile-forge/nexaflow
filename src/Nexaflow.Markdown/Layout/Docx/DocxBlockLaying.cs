@@ -164,6 +164,39 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     }
 
     /// <summary>
+    /// The lines of <paramref name="block"/>, a paragraph of the part named <paramref name="inPart"/>, set <paramref name="width"/> wide from
+    /// <paramref name="resume"/> in the room <paramref name="room"/> leaves each — what floats beside it on its page keeping text off — with where each
+    /// starts, so a page it runs onto can set what follows in its own room. Laid from what the block was laid from, so each line is put down through
+    /// the block as its own lines are. Null where the block is no paragraph, or cannot be set: it is put down as it was laid.
+    /// </summary>
+    public (List<(LayoutMount Line, double Top, double Height, string? Breaks)> Lines, List<DocxResume> Resumes)? LinesAround(DocxFlowBlock block, string inPart, double width,
+                                                                                                                         IDocxLineRoom? room, DocxResume resume)
+    {
+        if (block.LaidFrom is not { Node: DocxParagraph node } part) return null;
+
+        try
+        {
+            var behind = DocxColours.Shaded(node.Look.Shade, types.Facts.Theme, 0xFF000000);
+            var set = _lines.Set(part, node, DocxInlines.Of(part, node, types.Facts, inPart, objects, null), width, behind, room, resume);
+            var lines = new List<(LayoutMount Line, double Top, double Height, string? Breaks)>(set.Count);
+            var resumes = new List<DocxResume>(set.Count);
+            var top = 0.0;
+            foreach (var line in set)
+            {
+                lines.Add((new LayoutMount(line.Tree), top, line.Height, line.Breaks));
+                resumes.Add(line.Resume);
+                top += line.Height;
+            }
+
+            return (lines, resumes);
+        }
+        catch (Exception error) when (asWritten is not null && error is not (OutOfMemoryException or OperationCanceledException))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The lines of a paragraph laid as <see cref="Paragraph"/> lays it: each line's tree, where it stands in the paragraph, how tall it is,
     /// and whether a page or a column ends after it — read back off the tree, so a paragraph kept from the last laying gives them the same way.
     /// </summary>

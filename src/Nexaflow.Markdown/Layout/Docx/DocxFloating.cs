@@ -65,6 +65,27 @@ internal static class DocxFloating
         return new LayoutRect(x, y, width, height);
     }
 
+    /// <summary>
+    /// The drawings floating from <paramref name="page"/>'s header and footer, each where its anchor lands on the page — anchored in the margin's own
+    /// lines, against the page's text width.
+    /// </summary>
+    public static List<DocxAnchorAt> InMargins(DocxPage page)
+    {
+        var anchors = new List<DocxAnchorAt>();
+        var anchored = new List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)>();
+        foreach (var margin in (ReadOnlySpan<(LayoutTree Tree, LayoutPoint At)?>)[page.Header, page.Footer])
+        {
+            if (margin is not var (tree, at)) continue;
+
+            anchored.Clear();
+            Anchored(tree, at, anchored);
+            foreach (var (part, drawing, line, x) in anchored)
+                anchors.Add(new DocxAnchorAt(part, drawing, line.Y, line.Y, x, at.X, DocxUnits.Dip(page.Section.TextWidth), DocxParts.Holding(part) ?? string.Empty));
+        }
+
+        return anchors;
+    }
+
     /// <summary>Where a drawing <paramref name="size"/> long stands from what it is placed against, from <paramref name="from"/> for <paramref name="span"/>.</summary>
     private static double Along(DrawingPosition? position, double from, double span, double size, bool even)
     {

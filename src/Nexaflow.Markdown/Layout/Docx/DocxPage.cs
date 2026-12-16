@@ -40,6 +40,44 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     /// <summary>The drawings floating among its body's text, each where its anchor landed on it.</summary>
     public List<DocxAnchorAt> Anchors { get; } = [];
 
+    /// <summary>
+    /// What the drawings floating on it keep its body's text off — its header's and footer's among them — each with the drawing keeping it off, so
+    /// a drawing keeps text off once however often its anchor is come to.
+    /// </summary>
+    public List<(Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, DocxKeepOff KeepOff)> KeepOffs { get; } = [];
+
+    /// <summary>What <see cref="KeepOffs"/> keeps text off, without the drawings.</summary>
+    public IReadOnlyList<DocxKeepOff> KeptOff => _keptOff ??= new KeptOffView(this.KeepOffs);
+
+    private KeptOffView? _keptOff;
+
+    /// <summary>The keep-offs of a page read without the drawings keeping them, as the list changes.</summary>
+    private sealed class KeptOffView(List<(Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, DocxKeepOff KeepOff)> keepOffs) : IReadOnlyList<DocxKeepOff>
+    {
+        public DocxKeepOff this[int index] => keepOffs[index].KeepOff;
+
+        public int Count => keepOffs.Count;
+
+        public IEnumerator<DocxKeepOff> GetEnumerator()
+        {
+            foreach (var (_, keepOff) in keepOffs) yield return keepOff;
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => this.GetEnumerator();
+    }
+
+    /// <summary>Keeps text off what <paramref name="anchor"/>'s drawing, placed on this page, keeps it off — once for each drawing; false where it keeps none or already does.</summary>
+    public bool KeepOff(DocxAnchorAt anchor)
+    {
+        foreach (var (drawing, _) in this.KeepOffs)
+            if (ReferenceEquals(drawing, anchor.Drawing)) return false;
+
+        if (DocxKeepOff.Of(anchor.Drawing.Placement, DocxFloating.Box(this, anchor)) is not { } keepOff) return false;
+
+        this.KeepOffs.Add((anchor.Drawing, keepOff));
+        return true;
+    }
+
     /// <summary>The numbers its section gives its lines: each the number, and where its baseline ends, against the right of where it is set.</summary>
     public List<(string Number, LayoutPoint At)> Numbered { get; } = [];
 

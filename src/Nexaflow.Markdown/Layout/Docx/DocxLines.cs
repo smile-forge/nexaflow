@@ -30,53 +30,135 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         public double X;
         public bool Label;
         public BidiKind Kind = BidiKind.Neutral;
+
+        /// <summary>Which of the paragraph's pieces it is — the same for the rest of a word cut where its line was full.</summary>
+        public int Origin;
     }
 
-    /// <summary>The lines <paramref name="items"/> come to in a paragraph set as <paramref name="node"/> says, in <paramref name="width"/> device-independent pixels.</summary>
-    public List<DocxLine> Set(ContentPart paragraph, DocxParagraph node, IReadOnlyList<DocxInline> items, double width, uint? behind)
+    /// <summary>
+    /// The lines <paramref name="items"/> come to in a paragraph set as <paramref name="node"/> says, in <paramref name="width"/> device-independent
+    /// pixels — from <paramref name="resume"/>, where a line set before was left off, as lines after the paragraph's first. Where <paramref name="room"/>
+    /// says what stands beside the paragraph keeps text off, each line is set in the room it leaves the line, as Word sets text round something
+    /// floating: in each stretch left either side of it, in turn, a line with no stretch wide enough for its next word moved down to where the room
+    /// changes. A line found taller than the room was asked for is set again in the room a line that tall has.
+    /// </summary>
+    public List<DocxLine> Set(ContentPart paragraph, DocxParagraph node, IReadOnlyList<DocxInline> items, double width, uint? behind,
+                              IDocxLineRoom? room = null, DocxResume resume = default)
     {
         var look = node.Look;
-        var start = DocxUnits.Dip(look.Start ?? 0);
-        var end = width - DocxUnits.Dip(look.End ?? 0);
-        var firstLine = DocxUnits.Dip(look.FirstLineIndent);
-
-        var atoms = Atoms(items, behind);
         var lines = new List<DocxLine>();
-        var line = new List<Atom>();
-        var x = start + firstLine;
-        var first = true;
-        string? breaks = null;
-
-        void Finish(bool last)
+        var setting = new LineSetting
         {
-            lines.Add(Laid(paragraph, node, line, first ? start + firstLine : start, end, width, last, breaks, behind));
-            line = [];
-            first = false;
-            breaks = null;
-            x = start;
+            Paragraph = paragraph, Node = node, Width = width, Behind = behind, Room = room, Atoms = this.Resumed(Atoms(items, behind), resume),
+            Start = DocxUnits.Dip(look.Start ?? 0), End = width - DocxUnits.Dip(look.End ?? 0), FirstLine = DocxUnits.Dip(look.FirstLineIndent),
+            RightToLeft = look.RightToLeft == true, First = resume == default,
+        };
+
+        var guess = room is null ? 0 : this.MarkHeight(node, behind);
+        var top = 0.0;
+        var at = 0;
+        while (at < setting.Atoms.Count || lines.Count == 0)
+        {
+            var (line, next) = this.Row(setting, at, top, guess);
+
+            // A line taller than the room was asked for is set again in the room a line as tall has, once, where that room is otherwise.
+            if (room is not null && line.Height - setting.Gap > guess + 0.5 && this.Otherwise(setting, top, line.Height - setting.Gap))
+                (line, next) = this.Row(setting, at, top, line.Height - setting.Gap);
+
+            lines.Add(line);
+            guess = line.Height - setting.Gap;
+            top += line.Height;
+            setting.First = false;
+            at = next;
         }
 
-        for (var at = 0; at < atoms.Count; at++)
+        return lines;
+    }
+
+    /// <summary>What setting one paragraph's lines works from, and the line being set.</summary>
+    private sealed class LineSetting
+    {
+        public required ContentPart Paragraph;
+        public required DocxParagraph Node;
+        public required double Width;
+        public required uint? Behind;
+        public required IDocxLineRoom? Room;
+        public required List<Atom> Atoms;
+        public required double Start;
+        public required double End;
+        public required double FirstLine;
+        public required bool RightToLeft;
+        public required bool First;
+
+        /// <summary>The line's stretches of room, from the paragraph's start side, and where among the line's atoms each stretch's own start.</summary>
+        public readonly List<(double Start, double End)> Rooms = [];
+        public readonly List<int> Opens = [];
+
+        /// <summary>How far the line was moved down past what left it no room, and where down the paragraph its room next changes.</summary>
+        public double Gap;
+        public double Below;
+
+        /// <summary>The room a band of the page leaves, from the paragraph's left, as the room asked says it.</summary>
+        public readonly List<(double Start, double End)> Free = [];
+    }
+
+    /// <summary>
+    /// One line of <paramref name="setting"/>'s paragraph from atom <paramref name="at"/>, <paramref name="top"/> down it — and <paramref name="gap"/>
+    /// further, moved down past what left it no room — taken as <paramref name="height"/> tall to find its room, and the atom the next line starts at.
+    /// </summary>
+    private (DocxLine Line, int Next) Row(LineSetting setting, int at, double top, double height, double gap = 0)
+    {
+        var atoms = setting.Atoms;
+        var line = new List<Atom>();
+        var rowStart = at;
+        setting.Gap = gap;
+        while (!this.Roomed(setting, top + setting.Gap, height, setting.Rooms)) setting.Gap = setting.Below - top;
+
+        setting.Opens.Clear();
+        setting.Opens.Add(0);
+        var spot = 0;
+        var x = setting.Rooms[0].Start;
+        string? breaks = null;
+        var resume = setting.First || at >= atoms.Count ? default : new DocxResume(atoms[at].Origin, atoms[at].From);
+
+        DocxLine Laid(bool last) => this.Laid(setting, line, last, breaks, resume);
+
+        // Words go on in the line's next stretch of room, where it has one.
+        bool NextRoom()
+        {
+            if (spot + 1 >= setting.Rooms.Count) return false;
+
+            spot++;
+            setting.Opens.Add(line.Count);
+            x = setting.Rooms[spot].Start;
+            return true;
+        }
+
+        bool HoldsWords(int from)
+        {
+            for (var each = from; each < line.Count; each++)
+                if (!line[each].Space && line[each].Break is null) return true;
+
+            return false;
+        }
+
+        for (; at < atoms.Count; at++)
         {
             var atom = atoms[at];
+            var end = setting.Rooms[spot].End;
 
             if (atom.Break is { } kind)
             {
                 atom.X = x;
                 line.Add(atom);
                 if (kind is "page" or "column") breaks = kind;
-                Finish(last: false);
-                continue;
+                return (Laid(last: false), at + 1);
             }
 
             if (atom.IsTab)
             {
-                var stop = Stop(look, x, start, firstLine, atom.Label || line.All(placed => placed.Label));
-                if (stop.At > end + 0.5 && line.Count > 0 && stop.Kind is "left" or "start")
-                {
-                    Finish(last: false);
-                    stop = Stop(look, x, start, firstLine, false);
-                }
+                var stop = Stop(setting.Node.Look, x, setting.Start, setting.FirstLine, atom.Label || line.All(placed => placed.Label));
+                if (stop.At > end + 0.5 && line.Count > 0 && stop.Kind is "left" or "start") return (Laid(last: false), at);
 
                 atom.X = x;
                 atom.Width = atom.Advance = Math.Max(0, stop.At - x);
@@ -86,25 +168,29 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 continue;
             }
 
-            // A word that does not fit goes to the next line — or, alone on one and wider than it, is cut where the line is full.
-            if (x + atom.Width > end + 0.01 && line.Any(placed => !placed.Space && placed.Break is null))
+            if (x + atom.Width > end + 0.01)
             {
-                var trailing = line.Count > 0 && !line[^1].BreaksAfter;
-                if (!trailing)
+                // A word that does not fit goes on in the line's next stretch of room, or on the next line — unless it is glued to what stands before it.
+                var glued = line.Count > setting.Opens[spot] && !line[^1].BreaksAfter;
+                if (!glued || !HoldsWords(setting.Opens[spot]))
                 {
-                    Finish(last: false);
-                    at--;
-                    continue;
-                }
-            }
+                    if (NextRoom())
+                    {
+                        at--;
+                        continue;
+                    }
 
-            if (x + atom.Width > end + 0.01 && atom.Item is DocxWordsInline && atom.To - atom.From > 1)
-            {
-                var fits = Fitting(atom, end - x);
-                if (fits > atom.From && fits < atom.To)
+                    if (HoldsWords(0)) return (Laid(last: false), at);
+
+                    // Alone on a line something floating narrows, it moves the line down past it; alone on a line nothing narrows, it is cut below.
+                    if (!double.IsPositiveInfinity(setting.Below)) return this.Row(setting, rowStart, top, height, setting.Below - top);
+                }
+
+                // A word alone on its line and wider than it is cut where the line is full.
+                if (atom.Item is DocxWordsInline && atom.To - atom.From > 1)
                 {
-                    var rest = Split(atom, fits);
-                    atoms.Insert(at + 1, rest);
+                    var fits = Fitting(atom, end - x);
+                    if (fits > atom.From && fits < atom.To) atoms.Insert(at + 1, Split(atom, fits));
                 }
             }
 
@@ -113,8 +199,75 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             x += atom.Advance;
         }
 
-        if (line.Count > 0 || lines.Count == 0) Finish(last: true);
-        return lines;
+        return (Laid(last: true), at);
+    }
+
+    /// <summary>
+    /// The stretches of room a line <paramref name="top"/> down the paragraph and <paramref name="height"/> tall is set in, onto <paramref name="into"/>,
+    /// from the paragraph's start side, each within the paragraph's indents — the first from where the first line starts, unless something floating
+    /// pushes it further in — and where down the paragraph that room next changes (<see cref="LineSetting.Below"/>). False where it leaves none wide
+    /// enough to set words in, so the line moves down.
+    /// </summary>
+    private bool Roomed(LineSetting setting, double top, double height, List<(double Start, double End)> into)
+    {
+        into.Clear();
+        var opening = setting.First ? setting.Start + setting.FirstLine : setting.Start;
+        if (setting.Room is not { } room)
+        {
+            setting.Below = double.PositiveInfinity;
+            into.Add((opening, setting.End));
+            return true;
+        }
+
+        setting.Below = room.Free(top, height, setting.Width, setting.Free);
+        foreach (var (left, right) in setting.Free) into.Add(setting.RightToLeft ? (setting.Width - right, setting.Width - left) : (left, right));
+        into.Sort(static (one, other) => one.Start.CompareTo(other.Start));
+
+        var kept = 0;
+        for (var at = 0; at < into.Count; at++)
+        {
+            var (start, end) = (Math.Max(into[at].Start, setting.Start), Math.Min(into[at].End, setting.End));
+            if (kept == 0) start = into[at].Start <= setting.Start ? opening : Math.Max(into[at].Start, opening);
+            if (end - start < DocxWrapping.Narrowest) continue;
+
+            into[kept++] = (start, end);
+        }
+
+        into.RemoveRange(kept, into.Count - kept);
+        if (into.Count > 0) return true;
+
+        // Nothing keeps it off, the indents alone narrowing it: set within them however narrow.
+        if (!double.IsPositiveInfinity(setting.Below)) return false;
+
+        into.Add((opening, setting.End));
+        return true;
+    }
+
+    /// <summary>Whether a line <paramref name="height"/> tall, standing where the line just set stands, has other room than it was set in.</summary>
+    private bool Otherwise(LineSetting setting, double top, double height)
+    {
+        var below = setting.Below;
+        var taller = new List<(double Start, double End)>();
+        var found = this.Roomed(setting, top + setting.Gap, height, taller);
+        setting.Below = below;
+        return !found || !taller.SequenceEqual(setting.Rooms);
+    }
+
+    /// <summary>How tall a line holding only the paragraph's mark is — what a line is taken as tall as to find its room, before its words say.</summary>
+    private double MarkHeight(DocxParagraph node, uint? behind)
+    {
+        var (above, below) = this.Metrics(types.Type(node.Mark, DocxScript.Ascii, behind));
+        return Spaced(node.Look, above + below, above, above + below).Height;
+    }
+
+    /// <summary><paramref name="atoms"/> from where <paramref name="resume"/> says a line starts: the rest of a word cut there, and everything after it.</summary>
+    private List<Atom> Resumed(List<Atom> atoms, DocxResume resume)
+    {
+        if (resume == default) return atoms;
+
+        var at = Math.Min(resume.Atom, atoms.Count);
+        if (at < atoms.Count && atoms[at].Item is DocxWordsInline && resume.From > atoms[at].From && resume.From < atoms[at].To) atoms[at] = Split(atoms[at], resume.From);
+        return atoms.GetRange(at, atoms.Count - at);
     }
 
     /// <summary>
@@ -176,6 +329,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             }
         }
 
+        for (var at = 0; at < atoms.Count; at++) atoms[at].Origin = at;
         return atoms;
     }
 
@@ -259,7 +413,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
     private Atom Split(Atom atom, int at)
     {
-        var rest = new Atom { Item = atom.Item, Type = atom.Type, From = at, To = atom.To };
+        var rest = new Atom { Item = atom.Item, Type = atom.Type, From = at, To = atom.To, Origin = atom.Origin };
         atom.To = at;
         Measured(atom);
         return Measured(rest);
@@ -352,8 +506,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
     // ── Laying a line ───────────────────────────────────────────────────────
 
-    private DocxLine Laid(ContentPart paragraph, DocxParagraph node, List<Atom> atoms, double lineStart, double end, double width, bool last, string? breaks, uint? behind)
+    private DocxLine Laid(LineSetting setting, List<Atom> atoms, bool last, string? breaks, DocxResume resume)
     {
+        var (paragraph, node, width, behind) = (setting.Paragraph, setting.Node, setting.Width, setting.Behind);
         var look = node.Look;
 
         // What stands against a right, centre or decimal tab is set against it once the line holds it all.
@@ -397,20 +552,31 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var natural = ascent + descent;
         var (height, baseline) = Spaced(look, natural, ascent, Math.Min(text, natural));
 
-        // Alignment: the room left on the line, shared out as the paragraph says.
-        var used = drawn.Count == 0 ? lineStart : TrimmedEnd(drawn);
-        var room = Math.Max(0, end - used);
+        // A line moved down past what left it no room stands that much lower in a line that much taller.
+        height += setting.Gap;
+        baseline += setting.Gap;
+
+        // Alignment: in each stretch of room the line has, the room left shared out as the paragraph says — every stretch but the line's last full.
         // A line holding only something that stands on its line as it says itself — a display formula — is set as it says.
         var justification = drawn is [{ Item: DocxObjectInline { Justification: { } own } }] ? own : look.Justification ?? "left";
-        var shift = justification switch
+        var shifts = new double[setting.Opens.Count];
+        for (var spot = 0; spot < setting.Opens.Count; spot++)
         {
-            "center" => room / 2,
-            "right" or "end" => room,
-            _ => 0,
-        };
+            var upTo = spot + 1 < setting.Opens.Count ? setting.Opens[spot + 1] : atoms.Count;
+            var inRoom = atoms.GetRange(setting.Opens[spot], upTo - setting.Opens[spot]).Where(atom => atom.Break is null).ToList();
+            var (start, end) = setting.Rooms[spot];
+            var room = Math.Max(0, end - (inRoom.Count == 0 ? start : TrimmedEnd(inRoom)));
+            shifts[spot] = justification switch
+            {
+                "center" => room / 2,
+                "right" or "end" => room,
+                _ => 0,
+            };
 
-        var widen = justification is "both" or "distribute" && (!last || justification == "distribute") && breaks is null ? room : 0;
-        Justified(drawn, widen, shift);
+            var ends = spot == setting.Opens.Count - 1;
+            var widen = justification is "both" or "distribute" && (!ends || ((!last || justification == "distribute") && breaks is null)) ? room : 0;
+            Justified(inRoom, widen, shifts[spot]);
+        }
 
         // Laid out as written from the paragraph's start; now set in the order the line is read, from its right in a right-to-left paragraph.
         var rightToLeft = look.RightToLeft == true;
@@ -428,23 +594,23 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         foreach (var segment in Segments(drawn))
             Segment(build, segment, baseline, behind);
 
-        // A break draws nothing, and is somewhere to stand either side of.
+        // A break draws nothing, and is somewhere to stand either side of; it ends the line, in its last stretch of room.
         foreach (var atom in atoms)
         {
             if (atom.Break is null || atom.Item.Part is null) continue;
 
-            build.Open(DocxPieceKinds.Break, atom.Item.Part, new LayoutPoint(Standing(atom.X + shift), 0), LayoutStops.Both);
+            build.Open(DocxPieceKinds.Break, atom.Item.Part, new LayoutPoint(Standing(atom.X + shifts[^1]), 0), LayoutStops.Both);
             build.Covers(new LayoutRect(0, 0, 0.5, height));
             build.Close();
         }
 
         // A line holding nothing is still somewhere to stand: at the paragraph's end, where its words would be written.
-        if (atoms.Count == 0) Empty(build, paragraph, node, Standing(lineStart + shift), height, behind);
+        if (atoms.Count == 0) Empty(build, paragraph, node, Standing(setting.Rooms[0].Start + shifts[0]), height, behind);
 
-        build.Covers(new LayoutRect(0, 0, Math.Max(end, 1), height));
+        build.Covers(new LayoutRect(0, 0, Math.Max(setting.End, 1), height));
         build.Close();
 
-        return new DocxLine(build.Seal(), height, baseline, breaks);
+        return new DocxLine(build.Seal(), height, baseline, breaks, resume);
     }
 
     /// <summary>The ascent and descent of <paramref name="type"/>'s face at its size, read off one space set in it.</summary>

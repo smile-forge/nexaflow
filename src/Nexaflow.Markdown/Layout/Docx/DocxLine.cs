@@ -3,6 +3,14 @@ using Nexaflow.Markdown.Docx;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
-/// <summary>One line of a paragraph as laid: its own tree, how tall it is and where its baseline stands, and whether a page or a column ends after it.</summary>
-/// <param name="Breaks"><c>page</c> or <c>column</c> where a break written on the line ends what it stands in after it; else null.</param>
-internal sealed record DocxLine(LayoutTree Tree, double Height, double Baseline, string? Breaks);
+/// <summary>
+/// One line a paragraph's words are set on: its tree, how tall it is, where its baseline stands, the page or column break that ends it where one
+/// does, and where in what the paragraph sets it starts (<see cref="DocxResume"/>), so what follows it can be set again from there.
+/// </summary>
+internal sealed record DocxLine(LayoutTree Tree, double Height, double Baseline, string? Breaks, DocxResume Resume = default);
+
+/// <summary>
+/// Where in what a paragraph sets a line starts: the piece of it — a word, a tab, a label — counted from the paragraph's first, and the character
+/// of that piece's words it starts at, where a word too wide for its line was cut. The paragraph's first line starts at nothing counted.
+/// </summary>
+internal readonly record struct DocxResume(int Atom, int From);
