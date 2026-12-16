@@ -486,6 +486,9 @@
   <Project Path="src/Nexaflow.Visuals.Avalonia.Automation/Nexaflow.Visuals.Avalonia.Automation.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.Visuals.Avalonia.Automation.Windows/Nexaflow.Visuals.Avalonia.Automation.Windows.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.Visuals.Avalonia.Text/Nexaflow.Visuals.Avalonia.Text.csproj">
     <Platform Project="x64" />
   </Project>

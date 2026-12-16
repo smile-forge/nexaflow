@@ -25,6 +25,7 @@ internal static class WindowsPlatform
             new WindowsSystemInput(),
             new WindowsScreenSampling(monitors),
             new WindowsPrintSpooler(),
-            new WindowsSurfacePictures(new PictureDecoder()));
+            new WindowsSurfacePictures(new PictureDecoder()),
+            new WindowsAccessibilityBridge());
     }
 }

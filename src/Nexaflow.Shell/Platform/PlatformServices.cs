@@ -13,7 +13,7 @@ namespace Nexaflow.Shell.Platform;
 /// pointer is, whether the machine runs on battery, when the clipboard changes, the taskbar's jump list, handing the foreground
 /// to the instance a launch is forwarded to, a window's placement as the user meant it, hiding a built window from sight, and how
 /// long the user has been away from the machine, how the user has text smoothed, how they have input and motion set, sampling the screen,
-/// its printers, and the pictures only it reads.
+/// its printers, the pictures only it reads, and answering screen readers.
 /// One per process, picked by <see cref="ForThisMachine"/>; nothing outside <c>Platform/</c> knows which operating system answers.
 /// </summary>
 /// <param name="Placement">Makes the placement tracking of one window, installed before it is first shown.</param>
@@ -24,6 +24,7 @@ namespace Nexaflow.Shell.Platform;
 /// <param name="ScreenSampling">Sampling a pixel off the screen for the colour picker's eyedropper; null where the system offers none.</param>
 /// <param name="PrintSpooler">The printers a print is offered and where its job goes; null where the system prints nowhere.</param>
 /// <param name="Pictures">The picture formats and metafiles the text surface draws that Avalonia does not read; null where the system reads none.</param>
+/// <param name="Accessibility">Screen readers answered by Nexaflow's own bridge; null where Avalonia's own answers them.</param>
 public sealed record PlatformServices(
     IMonitors Monitors,
     IPowerSource Power,
@@ -38,7 +39,8 @@ public sealed record PlatformServices(
     ISystemInput Input,
     IScreenSampling? ScreenSampling,
     IPrintSpooler? PrintSpooler,
-    ISystemPictures? Pictures)
+    ISystemPictures? Pictures,
+    IAccessibilityBridge? Accessibility)
 {
     /// <summary>The implementations for the operating system this process runs on.</summary>
     public static PlatformServices ForThisMachine()

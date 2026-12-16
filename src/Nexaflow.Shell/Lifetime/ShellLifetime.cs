@@ -5,7 +5,7 @@ using Avalonia.Threading;
 
 using Nexaflow.Shell.Platform;
 using Nexaflow.Shell.Windows;
-using Nexaflow.Visuals.Avalonia.Automation;
+
 using Nexaflow.Visuals.Avalonia.Common.Controls;
 using Nexaflow.Visuals.Avalonia.Common.Input;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
@@ -82,9 +82,9 @@ public sealed class ShellLifetime
         SystemInput.Use(Platform.Input);
         if (Platform.ScreenSampling is { } sampling) ScreenEyedropper.Use(sampling);
         if (Platform.Pictures is { } pictures) SystemPictures.Use(pictures);
-        // UI Automation is answered by Nexaflow's own bridge for every window and popup the app opens — the text a screen reader reads as a
-        // document among what it answers, which Avalonia's own bridge has no pattern for.
-        AutomationBridge.FollowEveryTopLevel();
+        // Where the system has Nexaflow's own bridge, screen readers are answered by it for every window and popup the app opens — the text
+        // a screen reader reads as a document among what it answers, which Avalonia's own bridge has no pattern for.
+        Platform.Accessibility?.FollowEveryTopLevel();
         Window.WindowOpenedEvent.AddClassHandler(typeof(Window), OnWindowOpened, RoutingStrategies.Direct, handledEventsToo: true);
         Window.WindowClosedEvent.AddClassHandler(typeof(Window), OnWindowClosed, RoutingStrategies.Direct, handledEventsToo: true);
         // A tooltip only says what is under the pointer: its window lets the pointer through, so a press where one stands — a tab's ✕

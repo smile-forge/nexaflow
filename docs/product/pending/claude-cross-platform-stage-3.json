@@ -493,12 +493,42 @@
           "class": "FontProgramOutlines"
         }
       ]
+    },
+    "content-text-automation": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurfaceAutomationPeer.cs",
+          "class": "NexaTextSurfaceAutomationPeer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurfaceAutomationPeer.cs",
+          "class": "SurfaceTextRange"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentTextUnits.cs",
+          "class": "ContentTextUnits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Automation.Windows/AutomationBridge.cs",
+          "class": "AutomationBridge"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/IAccessibilityBridge.cs",
+          "class": "IAccessibilityBridge"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 15,
+  "changed_sets": 16,
   "touched_nodes": [
     "ai-host",
+    "content-text-automation",
     "images-decode",
     "images-encode",
     "images-film",

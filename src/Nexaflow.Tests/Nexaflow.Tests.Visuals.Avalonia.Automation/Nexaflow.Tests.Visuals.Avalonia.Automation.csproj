@@ -37,7 +37,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Automation\Nexaflow.Visuals.Avalonia.Automation.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Automation.Windows\Nexaflow.Visuals.Avalonia.Automation.Windows.csproj" />
     <!-- The [CoversNode] / [NoCoverage] attributes every test class declares its coverage with. -->
     <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
   </ItemGroup>

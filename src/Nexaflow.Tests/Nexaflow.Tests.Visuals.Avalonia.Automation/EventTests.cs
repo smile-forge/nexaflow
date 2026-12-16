@@ -3,7 +3,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Avalonia.Automation.Interop;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Interop;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Automation;
 

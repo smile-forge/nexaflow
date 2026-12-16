@@ -1,4 +1,4 @@
-using Nexaflow.Visuals.Avalonia.Automation.Interop;
+
 
 namespace Nexaflow.Visuals.Avalonia.Automation;
 
@@ -13,5 +13,8 @@ public sealed class ElementNotAvailableException : Exception
     {
     }
 
-    public ElementNotAvailableException(string message) : base(message) => HResult = UiaErrors.ElementNotAvailable;
+    public ElementNotAvailableException(string message) : base(message) => HResult = ElementNotAvailable;
+
+    /// <summary><c>UIA_E_ELEMENTNOTAVAILABLE</c>, which a Windows bridge's providers hand back through COM as this exception's HRESULT.</summary>
+    private const int ElementNotAvailable = unchecked((int)0x80040201);
 }

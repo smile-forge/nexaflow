@@ -2,8 +2,8 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.Themes.Simple;
-using Nexaflow.Visuals.Avalonia.Automation.Bridge;
-using Nexaflow.Visuals.Avalonia.Automation.Nodes;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Bridge;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Nodes;
 using Avalonia.Headless;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Automation;

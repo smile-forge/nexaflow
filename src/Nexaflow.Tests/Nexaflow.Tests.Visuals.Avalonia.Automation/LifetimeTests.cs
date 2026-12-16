@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Avalonia.Automation;
-using Nexaflow.Visuals.Avalonia.Automation.Bridge;
-using Nexaflow.Visuals.Avalonia.Automation.Interop;
+using Nexaflow.Visuals.Avalonia.Automation.Windows;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Bridge;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Interop;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Automation;
 

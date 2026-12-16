@@ -38,6 +38,7 @@ public class NativeCallsRatchetTests
         "Nexaflow.IO.Terminal",
         "Nexaflow.IO.Usb",
         "Nexaflow.Providers.AiHost",
+        "Nexaflow.Visuals.Avalonia.Automation.Windows",
         "Nexaflow.WslHelper",
     ];
 
