@@ -8,6 +8,7 @@ using Nexaflow.Shell.Windows;
 using Nexaflow.Visuals.Avalonia.Automation;
 using Nexaflow.Visuals.Avalonia.Common.Controls;
 using Nexaflow.Visuals.Avalonia.Common.Input;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Shell.Lifetime;
 
@@ -80,6 +81,7 @@ public sealed class ShellLifetime
         // Every control reads the wheel, motion and button settings from the system's answer, so it is in place before the first is built.
         SystemInput.Use(Platform.Input);
         if (Platform.ScreenSampling is { } sampling) ScreenEyedropper.Use(sampling);
+        if (Platform.Pictures is { } pictures) SystemPictures.Use(pictures);
         // UI Automation is answered by Nexaflow's own bridge for every window and popup the app opens — the text a screen reader reads as a
         // document among what it answers, which Avalonia's own bridge has no pattern for.
         AutomationBridge.FollowEveryTopLevel();
