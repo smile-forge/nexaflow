@@ -210,4 +210,38 @@ public class DocxWrappingTests
         Assert.IsFalse(words.Exists(word => Over(word.Box, drawing)), "no word is set over it");
         Assert.IsTrue(words.Exists(word => word.Box.Y >= drawing.Bottom - 0.5), "the paragraph goes on under it");
     });
+
+    /// <summary>A table of one column <paramref name="width"/> twentieths of a point wide, a row a cell, each holding the words given.</summary>
+    private static string Table(int width, params string[] cells) =>
+        $"<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"{width}\"/></w:tblGrid>"
+        + string.Concat(cells.Select(cell => $"<w:tr><w:tc><w:tcPr><w:tcW w:w=\"{width}\" w:type=\"dxa\"/></w:tcPr><w:p>{cell}</w:p></w:tc></w:tr>"))
+        + "</w:tbl>";
+
+    private static string Body(string body) =>
+        DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true) + $"<w:document {Spaces}><w:body>{body}</w:body></w:document>";
+
+    [TestMethod]
+    public void ATableWithinTheSpaceADrawingKeepsBesideIt_StaysBesideIt_AndOneCrossingItsBox_IsMovedDownPastIt() => UiThread.Run(() =>
+    {
+        // Two inches across with a quarter inch kept either side; the narrow table reaches into that quarter inch, the wide one into the box.
+        var floating = Floating($"<wp:posOffset>{Inch * 2}</wp:posOffset>", "<wp:wrapSquare wrapText=\"bothSides\"/>", distance: $"distT=\"0\" distB=\"0\" distL=\"{Inch / 4}\" distR=\"{Inch / 4}\"");
+        var (drawings, words) = LaidAll(Body($"<w:p>{floating}<w:r><w:t>anchor</w:t></w:r></w:p>{Table(2800, "<w:r><w:t>narrow</w:t></w:r>")}"
+                                             + $"<w:p><w:r><w:t>between</w:t></w:r></w:p>{Table(4320, "<w:r><w:t>wide</w:t></w:r>")}"));
+
+        var drawing = drawings[0];
+        var narrow = words.First(word => word.Words == "narrow");
+        Assert.IsTrue(narrow.Box.Y < drawing.Bottom, "the narrow table stands beside it");
+        Assert.IsTrue(words.First(word => word.Words == "wide").Box.Y >= drawing.Bottom - 0.5, "the wide one under it");
+    });
+
+    [TestMethod]
+    public void ADrawingFloatingFromATablesRow_LeavesTheTablesNextRowsWhereTheyStand() => UiThread.Run(() =>
+    {
+        var floating = Floating("<wp:posOffset>0</wp:posOffset>", "<wp:wrapTopAndBottom/>").Replace("layoutInCell=\"1\"", "layoutInCell=\"0\"", StringComparison.Ordinal);
+        var (drawings, words) = LaidAll(Body(Table(4320, $"{floating}<w:r><w:t>first</w:t></w:r>", "<w:r><w:t>second</w:t></w:r>") + "<w:p><w:r><w:t>after</w:t></w:r></w:p>"));
+
+        var (first, second) = (words.First(word => word.Words == "first"), words.First(word => word.Words == "second"));
+        Assert.IsTrue(second.Box.Y - first.Box.Bottom < 20, "the second row follows the first");
+        Assert.IsTrue(drawings[0].Bottom > second.Box.Y, "though the drawing reaches past it");
+    });
 }

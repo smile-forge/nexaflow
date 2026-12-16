@@ -558,7 +558,8 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
         // Alignment: in each stretch of room the line has, the room left shared out as the paragraph says — every stretch but the line's last full.
         // A line holding only something that stands on its line as it says itself — a display formula — is set as it says.
-        var justification = drawn is [{ Item: DocxObjectInline { Justification: { } own } }] ? own : look.Justification ?? "left";
+    var justification = drawn is [{ Item: DocxObjectInline { Justification: { } own } }] ? own : look.Justification ?? "left";
+        var reach = drawn.Count == 0 ? setting.Rooms[0].Start : TrimmedEnd(drawn);
         var shifts = new double[setting.Opens.Count];
         for (var spot = 0; spot < setting.Opens.Count; spot++)
         {
@@ -610,7 +611,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         build.Covers(new LayoutRect(0, 0, Math.Max(setting.End, 1), height));
         build.Close();
 
-        return new DocxLine(build.Seal(), height, baseline, breaks, resume);
+        return new DocxLine(build.Seal(), height, baseline, breaks, resume, reach);
     }
 
     /// <summary>The ascent and descent of <paramref name="type"/>'s face at its size, read off one space set in it.</summary>

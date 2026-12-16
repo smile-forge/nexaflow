@@ -400,6 +400,9 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         // What floats from the header and footer keeps the body's text off it.
         foreach (var anchor in DocxFloating.InMargins(page)) page.KeepOff(anchor);
+        foreach (var margin in (ReadOnlySpan<(LayoutTree Tree, LayoutPoint At)?>)[page.Header, page.Footer])
+            if (margin is var (tree, _))
+                foreach (var keepOff in DocxFraming.KeepOffsOf(tree)) page.KeepOffs.Add((keepOff, keepOff));
 
         _pages.Add(page);
         _starts.Add(default);
@@ -475,6 +478,26 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
             var below = this.Below(section, at);
             switch (block.Node)
             {
+                case DocxParagraph { Look.Frame: { DropCap: "drop" or "margin" } cap } paragraph when below?.Node is DocxParagraph:
+                    if (!this.Dropped(block, cap, below)) Paragraph(block, paragraph, above, below);
+                    above = null;
+                    break;
+
+                case DocxParagraph { Look.Frame: { DropCap: null or "none" } frame } paragraph:
+                    // Paragraphs one after another framed alike stand in one frame.
+                    var run = new List<DocxFlowBlock> { block };
+                    while (at + 1 < section.Blocks.Count && section.Blocks[at + 1].LaidBy(blocks) is { Node: DocxParagraph { Look.Frame: { } next } } alike && Equals(next, frame))
+                    {
+                        run.Add(alike);
+                        at++;
+                    }
+
+                    if (!this.Framed(run, frame))
+                        foreach (var each in run) Paragraph(each, (DocxParagraph)each.Node, null, this.Below(section, at));
+
+                    above = null;
+                    break;
+
                 case DocxParagraph paragraph:
                     Paragraph(block, paragraph, above, below);
                     above = paragraph;
@@ -491,6 +514,68 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                     break;
             }
         }
+    }
+
+    /// <summary>The frames this pouring lays its framed paragraphs in.</summary>
+    private readonly DocxFraming _framing = new(types, blocks);
+
+    /// <summary>
+    /// <paramref name="run"/>, paragraphs framed alike as <paramref name="frame"/> says, set apart in their frame on the page being filled: their lines put
+    /// down where it stands, what it draws round them drawn behind the page's text, and the text after it kept off it — on to the next page first where it
+    /// is anchored to the text and would run past the page's foot. False where it cannot be set, so they are set where they stand among the text.
+    /// </summary>
+    private bool Framed(List<DocxFlowBlock> run, DocxFrame frame)
+    {
+        Close();
+        if (((DocxParagraph)run[0].Node).Look.PageBreakBefore == true && !AtTop) Next();
+
+        var parts = run.ConvertAll(block => block.LaidFrom);
+        if (_framing.Framed(parts, frame, _page!, (ColumnX, ColumnWidth), _y, story) is not { } framed) return false;
+
+        if (frame.DownFrom == "text" && framed.Box.Bottom > _page!.Bottom && !AtTop)
+        {
+            Next();
+            if (_framing.Framed(parts, frame, _page!, (ColumnX, ColumnWidth), _y, story) is not { } moved) return false;
+            framed = moved;
+        }
+
+        this.PutDown(framed, run);
+        return true;
+    }
+
+    /// <summary>
+    /// <paramref name="cap"/>, a drop cap's paragraph framed as <paramref name="frame"/> says, set beside the first lines of <paramref name="below"/>, the
+    /// paragraph it drops into, as that paragraph is about to stand — so that paragraph's lines are set round it. False where it cannot be set.
+    /// </summary>
+    private bool Dropped(DocxFlowBlock cap, DocxFrame frame, DocxFlowBlock below)
+    {
+        Close();
+        var lines = DocxBlockLaying.Lines(below.Tree!);
+        if (lines.Count == 0) return false;
+
+        var top = _y + (_natural && AtTop ? 0 : Before((DocxParagraph)below.Node, null, first: false));
+        var first = lines[0];
+        if (_framing.Dropped(cap.LaidFrom, frame, (ColumnX, ColumnWidth), top, first.Height, DocxBlockLaying.Baseline(first.Line.Tree), story) is not { } framed) return false;
+
+        this.PutDown(framed, [cap]);
+        return true;
+    }
+
+    /// <summary>What <paramref name="framed"/> lays of <paramref name="run"/>, put down on the page being filled, standing for what the pouring is about to pour.</summary>
+    private void PutDown(DocxFramed framed, List<DocxFlowBlock> run)
+    {
+        if (Placing()) return;
+
+        foreach (var (line, paragraph, at) in framed.Lines)
+        {
+            var placed = new DocxPlaced(line, run[paragraph], at);
+            _page!.Body.Add(placed);
+            Anchors(placed, at.Y);
+            Noted(line.Tree);
+        }
+
+        if (framed.KeepOff is { } keepOff) _page!.KeepOffs.Add((run[0].Node, keepOff));
+        if (_framing.Decorated(framed)) _page!.Behind.Add(build => _framing.Decorate(build, framed, default));
     }
 
     /// <summary>The first block after block <paramref name="at"/> of <paramref name="section"/> that lays as something, laid — or null where none does.</summary>
@@ -535,7 +620,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         if (_natural && AtTop) before = 0;
 
         // Set round what floats beside it where it is about to stand — what it anchors itself among that — and set again where it moves on.
-        var keptOff = new List<Nexaflow.Markdown.Docx.Drawing.DocxDrawing>();
+        var keptOff = new List<object>();
         void Around()
         {
             this.KeepOffAnchored(block, _y + before, keptOff);
@@ -544,7 +629,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         void Moved()
         {
-            _page!.KeepOffs.RemoveAll(kept => keptOff.Contains(kept.Drawing));
+            _page!.KeepOffs.RemoveAll(kept => keptOff.Contains(kept.Source));
             keptOff.Clear();
             Next();
             before = 0;
@@ -656,7 +741,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// own lines are set, so they are set round it, as Word sets them: each drawing placed as its anchor's line in the paragraph as laid says, where
     /// that line falls on this page. Each drawing it keeps text off for is noted onto <paramref name="keptOff"/>, so the paragraph moving on takes it along.
     /// </summary>
-    private void KeepOffAnchored(DocxFlowBlock block, double top, List<Nexaflow.Markdown.Docx.Drawing.DocxDrawing> keptOff)
+    private void KeepOffAnchored(DocxFlowBlock block, double top, List<object> keptOff)
     {
         if (block.Tree is not { } tree || !DocxFloating.HoldsAnchors(tree)) return;
 
@@ -804,7 +889,8 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     {
         Close();
 
-        var rows = block.Table!.Rows;
+    var rows = block.Table!.Rows;
+        var own = new HashSet<object>(ReferenceEqualityComparer.Instance);
         if (from > 0)
         {
             _at = (_at.Section, _at.Block, from);
@@ -816,6 +902,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         {
             _at = (_at.Section, _at.Block, at);
             var row = rows[at];
+            _y = this.PastKeptOff(row, own);
             if (row.Height + Noting(row.Tree) > Room && !AtTop)
             {
                 Next();
@@ -823,17 +910,31 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
                 // The rows heading the table head every page it runs onto — copies, standing for nothing written, so the caret stays in the first.
                 if (at >= table.HeaderRows) Headed(rows, table);
+                _y = this.PastKeptOff(row, own);
             }
 
             if (Placing()) return;
 
             var placed = new DocxPlaced(row, block, new LayoutPoint(ColumnX, _y));
             _page!.Body.Add(placed);
+            var kept = _page.KeepOffs.Count;
             Anchors(placed, _y);
+            for (var added = kept; added < _page.KeepOffs.Count; added++) own.Add(_page.KeepOffs[added].Source);
             Noted(row.Tree);
             _y += row.Height;
             _natural = false;
         }
+    }
+
+    /// <summary>
+    /// Where <paramref name="row"/> stands down the page being filled: where the pouring has come to, or below what floats there that it would meet —
+    /// but for what its own table's rows float, <paramref name="own"/>, which Word sets the table over.
+    /// </summary>
+    private double PastKeptOff(DocxRowLaid row, HashSet<object> own)
+    {
+        var bounds = row.Tree.Root.Bounds;
+        var keepOffs = own.Count == 0 ? _page!.KeptOff : _page!.KeepOffs.Where(kept => !own.Contains(kept.Source)).Select(kept => kept.KeepOff).ToList();
+        return DocxWrapping.Past(keepOffs, _y, row.Height, ColumnX + bounds.X, ColumnX + bounds.Right);
     }
 
     /// <summary>Copies of a table's heading rows put down at the top of a page it runs onto.</summary>

@@ -1422,7 +1422,13 @@ anchoring one has that drawing's room taken before its own lines are set. Only a
 set again where it stands (`DocxBlockLaying.LinesAround`). The line setter then asks for the room each line has (`IDocxLineRoom`):
 it fills each stretch in turn, and moves a line with no stretch wide enough down past what narrows it. Each line says where it
 starts (`DocxResume`), so a paragraph running onto the next page is set from there in that page's room; every other paragraph is
-put down as it was laid. A block that cannot be set is shown as written (§7) and costs only itself. Word's own saved
+put down as it was laid. A table's row is never set round a float: it is moved down past what it would meet (`DocxWrapping.Past`).
+Paragraphs set in a frame (`w:framePr`) are set apart (`DocxFraming`): those one after another framed alike stand in one frame, its
+settings laid over their style's one by one (`DocxFrame.Over`) — what it names nothing of standing against the column and where the
+text has come to. It is as wide and as tall as it says, or as its words come to, placed against the page, its margins or the text,
+and keeps the text round it off as a float does; a header's or footer's frames keep the body's text off from the start of every
+page. A drop cap is a frame set beside the first lines of the paragraph after it, or in the margin before them. A block that cannot
+be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
 
 ## The oracles

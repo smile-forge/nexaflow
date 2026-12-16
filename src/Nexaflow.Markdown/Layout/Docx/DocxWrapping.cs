@@ -120,6 +120,33 @@ internal static class DocxWrapping
         return below;
     }
 
+    /// <summary>
+    /// How far down a block <paramref name="height"/> tall, across from <paramref name="left"/> to <paramref name="right"/>, standing from
+    /// <paramref name="top"/>, comes to past everything in <paramref name="keepOffs"/> whose box it would cross — as Word moves a table's row down past
+    /// what floats beside it rather than set it round it, the space a float keeps round it no reason to: a table stands in it — to below the space kept
+    /// under it; or <paramref name="top"/> where it crosses none.
+    /// </summary>
+    public static double Past(IReadOnlyList<DocxKeepOff> keepOffs, double top, double height, double left, double right)
+    {
+        for (var moved = true; moved;)
+        {
+            moved = false;
+            foreach (var keepOff in keepOffs)
+            {
+                var box = keepOff.Box;
+                if (box.Right <= left + Hair || box.X >= right - Hair || box.Bottom <= top + Hair || box.Y >= top + height - Hair || keepOff.Bottom <= top) continue;
+
+                top = keepOff.Bottom;
+                moved = true;
+            }
+        }
+
+        return top;
+    }
+
+    /// <summary>How near two edges come and still not cross: what floating rounding leaves where one stands on the other.</summary>
+    private const double Hair = 0.01;
+
     /// <summary>Takes <paramref name="from"/> to <paramref name="to"/> out of the stretches <paramref name="room"/> holds.</summary>
     private static void Taken(List<(double Start, double End)> room, double from, double to)
     {

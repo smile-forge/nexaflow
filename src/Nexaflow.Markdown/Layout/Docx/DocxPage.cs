@@ -41,10 +41,10 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     public List<DocxAnchorAt> Anchors { get; } = [];
 
     /// <summary>
-    /// What the drawings floating on it keep its body's text off — its header's and footer's among them — each with the drawing keeping it off, so
-    /// a drawing keeps text off once however often its anchor is come to.
+    /// What the drawings and frames floating on it keep its body's text off — its header's and footer's among them — each with what keeps it off: the
+    /// drawing, or the frame's first paragraph — so each keeps text off once however often it is come to.
     /// </summary>
-    public List<(Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, DocxKeepOff KeepOff)> KeepOffs { get; } = [];
+    public List<(object Source, DocxKeepOff KeepOff)> KeepOffs { get; } = [];
 
     /// <summary>What <see cref="KeepOffs"/> keeps text off, without the drawings.</summary>
     public IReadOnlyList<DocxKeepOff> KeptOff => _keptOff ??= new KeptOffView(this.KeepOffs);
@@ -52,7 +52,7 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     private KeptOffView? _keptOff;
 
     /// <summary>The keep-offs of a page read without the drawings keeping them, as the list changes.</summary>
-    private sealed class KeptOffView(List<(Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, DocxKeepOff KeepOff)> keepOffs) : IReadOnlyList<DocxKeepOff>
+    private sealed class KeptOffView(List<(object Source, DocxKeepOff KeepOff)> keepOffs) : IReadOnlyList<DocxKeepOff>
     {
         public DocxKeepOff this[int index] => keepOffs[index].KeepOff;
 
@@ -69,8 +69,8 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     /// <summary>Keeps text off what <paramref name="anchor"/>'s drawing, placed on this page, keeps it off — once for each drawing; false where it keeps none or already does.</summary>
     public bool KeepOff(DocxAnchorAt anchor)
     {
-        foreach (var (drawing, _) in this.KeepOffs)
-            if (ReferenceEquals(drawing, anchor.Drawing)) return false;
+        foreach (var (source, _) in this.KeepOffs)
+            if (ReferenceEquals(source, anchor.Drawing)) return false;
 
         if (DocxKeepOff.Of(anchor.Drawing.Placement, DocxFloating.Box(this, anchor)) is not { } keepOff) return false;
 

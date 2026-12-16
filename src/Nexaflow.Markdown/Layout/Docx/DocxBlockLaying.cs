@@ -18,6 +18,9 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     /// <summary>What it lays in.</summary>
     public ILayoutMedium Medium => types.Medium;
 
+    /// <summary>What it sets words in.</summary>
+    public DocxTypesetting Types => types;
+
     /// <summary>The usual room either side of a cell's words, where its table says none: a little under a tenth of an inch.</summary>
     private const double UsualCellMargin = 5.4;
 
@@ -169,10 +172,17 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
     /// starts, so a page it runs onto can set what follows in its own room. Laid from what the block was laid from, so each line is put down through
     /// the block as its own lines are. Null where the block is no paragraph, or cannot be set: it is put down as it was laid.
     /// </summary>
-    public (List<(LayoutMount Line, double Top, double Height, string? Breaks)> Lines, List<DocxResume> Resumes)? LinesAround(DocxFlowBlock block, string inPart, double width,
-                                                                                                                         IDocxLineRoom? room, DocxResume resume)
+    public DocxSetLines? LinesAround(DocxFlowBlock block, string inPart, double width, IDocxLineRoom? room, DocxResume resume) =>
+        this.LinesAround(block.LaidFrom, inPart, width, room, resume);
+
+    /// <summary>
+    /// The lines of <paramref name="part"/>, a paragraph of the part named <paramref name="inPart"/>, set <paramref name="width"/> wide from
+    /// <paramref name="resume"/> in the room <paramref name="room"/> leaves each, or as wide as it is where there is no room to ask. Null where it is no
+    /// paragraph, or cannot be set.
+    /// </summary>
+    public DocxSetLines? LinesAround(ContentPart part, string inPart, double width, IDocxLineRoom? room, DocxResume resume)
     {
-        if (block.LaidFrom is not { Node: DocxParagraph node } part) return null;
+        if (part.Node is not DocxParagraph node) return null;
 
         try
         {
@@ -180,15 +190,17 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
             var set = _lines.Set(part, node, DocxInlines.Of(part, node, types.Facts, inPart, objects, null), width, behind, room, resume);
             var lines = new List<(LayoutMount Line, double Top, double Height, string? Breaks)>(set.Count);
             var resumes = new List<DocxResume>(set.Count);
+            var reaches = new List<double>(set.Count);
             var top = 0.0;
             foreach (var line in set)
             {
                 lines.Add((new LayoutMount(line.Tree), top, line.Height, line.Breaks));
                 resumes.Add(line.Resume);
+                reaches.Add(line.Reach);
                 top += line.Height;
             }
 
-            return (lines, resumes);
+            return new DocxSetLines(lines, resumes, reaches);
         }
         catch (Exception error) when (asWritten is not null && error is not (OutOfMemoryException or OperationCanceledException))
         {
@@ -932,3 +944,10 @@ internal sealed class DocxBlockLaying(DocxTypesetting types, IDocxObjects object
         build.Draw(new GeometryMark(line, null, Medium.Stroke(ink, width, dashes)));
     }
 }
+
+/// <summary>
+/// A paragraph's lines as set again where it stands (<see cref="DocxBlockLaying.LinesAround(ContentPart, string, double, IDocxLineRoom?, DocxResume)"/>):
+/// each line's tree, where it stands down the paragraph, how tall it is and the break ending it — and, line for line, where each starts and how far
+/// its words reach.
+/// </summary>
+internal sealed record DocxSetLines(List<(LayoutMount Line, double Top, double Height, string? Breaks)> Lines, List<DocxResume> Resumes, List<double> Reaches);

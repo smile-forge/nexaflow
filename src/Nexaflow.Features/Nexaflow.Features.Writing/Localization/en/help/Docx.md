@@ -24,6 +24,7 @@ lays it out, and you can write in it there. A document or template carrying macr
 - Footnotes and endnotes.
 - Pictures — PNG, JPEG, GIF, bitmaps and Windows metafiles — placed on their line or floating where the document puts them,
   with the text kept off them as it says.
+- Paragraphs set in a frame, standing where the frame places them with the text going round them, and drop capitals.
 - Shapes, text boxes and WordArt, whichever way the document was written: in a Word of today or in an older one.
 - Charts, drawn from the numbers they hold.
 - SmartArt diagrams, laid out from what they say.
@@ -31,7 +32,7 @@ lays it out, and you can write in it there. A document or template carrying macr
 - Tracked changes, marked as Word marks them.
 
 ## What isn't shown yet
-- A paragraph set in a frame is shown where it stands in the text, not where the frame places it.
+
 - A shape or line sized as a share of the page — a horizontal rule across the text, say — is not drawn at that size.
 - A picture kept only as EMF+ draws nothing; one Word also keeps as an ordinary metafile is shown.
 - Text brought in whole from another file (an HTML or RTF chunk) is not shown.
