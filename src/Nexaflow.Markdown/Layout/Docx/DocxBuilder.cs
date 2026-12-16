@@ -698,28 +698,37 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
 
     /// <summary>
     /// <paramref name="story"/>, a header — or, where not <paramref name="header"/>, a footer — laid <paramref name="width"/> wide for <paramref name="page"/>:
-    /// its blocks one under another, and its paragraphs set in frames placed where they say on the page, apart from the rest — what each keeps text off
-    /// kept with the tree (<see cref="DocxFraming.KeepOffsOf"/>), for the page's body to be set round.
+    /// its blocks one under another, and its paragraphs set in frames placed where they say on the page, apart from the rest — one set in line with the
+    /// text taking its height among them — what each keeps text off kept with the tree (<see cref="DocxFraming.KeepOffsOf"/>), for the page's body to be
+    /// set round.
     /// </summary>
     private (LayoutTree, double)? Lay(ContentPart story, string name, double width, DocxPlace place, DocxPage page, bool header)
     {
         var build = new LayoutBuilder(laying.Medium);
         build.Open(DocxPieceKinds.Header, story, stops: LayoutStops.None);
 
+        var section = page.Section;
+        var left = DocxUnits.Dip(section.Start + section.Gutter);
         var y = 0.0;
         DocxParagraph? above = null;
-        var frames = new List<(List<ContentPart> Run, DocxFrame Frame, double FlowY)>();
+
+        // Each frame and where the story had come to at it; one set in line is laid as it is come to — measured from the story's top, since only once
+        // the story's height is known is where it stands on the page — the rest once it is.
+        var frames = new List<(List<ContentPart> Run, DocxFrame Frame, double FlowY, DocxFramed? InLine)>();
         var blocks = story.Children.Where(child => child.Node is DocxElement { Ignored: false } and not { Role: Roles.Open or Roles.Close }).ToList();
         for (var at = 0; at < blocks.Count; at++)
         {
             var block = blocks[at];
 
-            // Paragraphs one after another framed alike stand in one frame, apart from the story's text: placed once the story's height says where it stands.
+            // Paragraphs one after another framed alike stand in one frame, apart from the story's text.
             if (block.Node is DocxParagraph { Look.Frame: { DropCap: null or "none" } frame })
             {
                 var run = new List<ContentPart> { block };
                 while (at + 1 < blocks.Count && blocks[at + 1].Node is DocxParagraph { Look.Frame: { } next } && Equals(next, frame)) run.Add(blocks[++at]);
-                frames.Add((run, frame, y));
+
+                var inLine = frame.YAlign == "inline" ? _framing.Framed(run, frame, page, (left, width), y, name) : null;
+                frames.Add((run, frame, y, inLine));
+                if (inLine is not null) y += inLine.Box.Height;
                 above = null;
                 continue;
             }
@@ -741,13 +750,14 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
         }
 
         // Where the story stands on the page, as the page puts it down: a header its distance from the top, a footer its height above its distance from the foot.
-        var section = page.Section;
-        var origin = new LayoutPoint(DocxUnits.Dip(section.Start + section.Gutter), header ? DocxUnits.Dip(section.Header) : page.Height - DocxUnits.Dip(section.Footer) - y);
-        var by = new LayoutPoint(-origin.X, -origin.Y);
+        var top = header ? DocxUnits.Dip(section.Header) : page.Height - DocxUnits.Dip(section.Footer) - y;
         var keptOff = new List<DocxKeepOff>();
-        foreach (var (run, frame, flowY) in frames)
+        foreach (var (run, frame, flowY, inLine) in frames)
         {
-            if (_framing.Framed(run, frame, page, (origin.X, width), origin.Y + flowY, name) is not { } framed)
+            // One set in line stands where the story put it, measured from the story's top; the rest where they say on the page.
+            var framed = inLine ?? _framing.Framed(run, frame, page, (left, width), top + flowY, name);
+            var by = new LayoutPoint(-left, inLine is null ? -top : 0);
+            if (framed is null)
             {
                 // A frame that cannot be set is set where it stands among the story's text, over what follows it.
                 var down = flowY;
@@ -763,7 +773,7 @@ internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLa
 
             if (_framing.Decorated(framed)) _framing.Decorate(build, framed, by);
             foreach (var (line, _, at) in framed.Lines) build.Mount(line, new LayoutPoint(at.X + by.X, at.Y + by.Y));
-            if (framed.KeepOff is { } keepOff) keptOff.Add(keepOff);
+            if (framed.KeepOff is { } keepOff) keptOff.Add(inLine is null ? keepOff : keepOff with { Box = LayoutRect.Offset(keepOff.Box, 0, top) });
         }
 
         build.Covers(new LayoutRect(0, 0, width, Math.Max(y, 1)));

@@ -522,7 +522,8 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// <summary>
     /// <paramref name="run"/>, paragraphs framed alike as <paramref name="frame"/> says, set apart in their frame on the page being filled: their lines put
     /// down where it stands, what it draws round them drawn behind the page's text, and the text after it kept off it — on to the next page first where it
-    /// is anchored to the text and would run past the page's foot. False where it cannot be set, so they are set where they stand among the text.
+    /// is anchored to the text, or set in line with it, and would run past the page's foot; one set in line taking its height among the text. False
+    /// where it cannot be set, so they are set where they stand among the text.
     /// </summary>
     private bool Framed(List<DocxFlowBlock> run, DocxFrame frame)
     {
@@ -532,7 +533,8 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         var parts = run.ConvertAll(block => block.LaidFrom);
         if (_framing.Framed(parts, frame, _page!, (ColumnX, ColumnWidth), _y, story) is not { } framed) return false;
 
-        if (frame.DownFrom == "text" && framed.Box.Bottom > _page!.Bottom && !AtTop)
+    var inLine = frame.YAlign == "inline";
+        if ((inLine || frame.DownFrom == "text") && framed.Box.Bottom > _page!.Bottom && !AtTop)
         {
             Next();
             if (_framing.Framed(parts, frame, _page!, (ColumnX, ColumnWidth), _y, story) is not { } moved) return false;
@@ -540,6 +542,14 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         }
 
         this.PutDown(framed, run);
+
+        // One set in line with the text takes its height among it, as a paragraph does.
+        if (inLine)
+        {
+            _y = framed.Box.Bottom;
+            _natural = false;
+        }
+
         return true;
     }
 

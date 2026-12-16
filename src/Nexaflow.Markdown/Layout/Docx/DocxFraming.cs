@@ -41,8 +41,10 @@ internal sealed class DocxFraming(DocxTypesetting types, DocxBlockLaying blocks)
         var even = page.Number % 2 == 0;
         var x = Along(frame.XAlign, frame.X, fromX, spanX, room, even, "left", "center", "right");
         var (fromY, spanY) = Down(frame, page, flowY);
-        // Against the text a frame is only ever offset, an alignment saying nothing there; one set in line with the text stands where the text has come to.
-        var y = frame.DownFrom == "text" || frame.YAlign == "inline" ? flowY + DocxUnits.Dip(frame.Y ?? 0)
+        // One set in line with the text stands where the text has come to, whatever offset it is given; against the text a frame is only ever offset, an
+        // alignment saying nothing there.
+        var y = frame.YAlign == "inline" ? flowY
+              : frame.DownFrom == "text" ? flowY + DocxUnits.Dip(frame.Y ?? 0)
               : Along(frame.YAlign, frame.Y, fromY, spanY, height, even, "top", "center", "bottom");
 
         var box = new LayoutRect(x, y, room, height);

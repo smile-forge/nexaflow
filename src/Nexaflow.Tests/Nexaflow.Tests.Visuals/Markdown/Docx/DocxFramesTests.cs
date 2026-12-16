@@ -186,4 +186,15 @@ public class DocxFramesTests
 
         Assert.IsFalse(words.Exists(word => word.Words.StartsWith("framed", StringComparison.Ordinal)), "not on the first page");
     });
+
+    [TestMethod]
+    public void AFrameSetInLineWithTheText_StandsWhereTheTextHasComeTo_WhateverItsOffset_AndTakesItsHeightAmongIt() => UiThread.Run(() =>
+    {
+        var frame = $"<w:framePr w:w=\"{Inch * 3}\" w:wrap=\"auto\" w:vAnchor=\"page\" w:hAnchor=\"text\" w:xAlign=\"left\" w:yAlign=\"inline\" w:y=\"{Inch * 5}\"/>";
+        var words = Laid(Document(Paragraph("before"), Paragraph("inline one", frame), Paragraph("inline two", frame), Paragraph("after")));
+
+        var (before, one, two, after) = (Word(words, "before"), Word(words, "inline one"), Word(words, "inline two"), Word(words, "after"));
+        Assert.IsTrue(one.Box.Y >= before.Box.Bottom - 0.5 && one.Box.Y < before.Box.Bottom + 20, $"where the text has come to, not five inches down: {one.Box.Y}");
+        Assert.IsTrue(after.Box.Y >= two.Box.Bottom - 0.5, "the text after it goes on under it");
+    });
 }
