@@ -1,3 +1,4 @@
+using Nexaflow.IO.Common.Colour;
 using Nexaflow.IO.Documents.Pdf.Resources;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig.Graphics.Core;
@@ -5,7 +6,7 @@ using UglyToad.PdfPig.Graphics.Core;
 namespace Nexaflow.Tests.IO.Documents.Pdf;
 
 /// <summary>
-/// Windows' colour engine as a PDF's pages are coloured through it: device CMYK through the press it means, under the rendering intent
+/// The system's colour engine as a PDF's pages are coloured through it: device CMYK through the press it means, under the rendering intent
 /// asked for, a relatively rendered press black compensated to the screen's black, white left white, and a CIELAB profile read with
 /// its own ranges.
 /// </summary>
@@ -72,6 +73,6 @@ public class IccColourEngineTests
 
     private static void RequirePress()
     {
-        if (IccColourEngine.Shared.Installed("RSWOP.icm") is null) Assert.Inconclusive("Windows has no RSWOP.icm here");
+        if (IccColourEngine.Shared.Installed(SystemProfile.PressCmyk) is null) Assert.Inconclusive("this system installs no press profile");
     }
 }

@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Cloud;
+using Nexaflow.IO.Common.Colour;
 using Nexaflow.IO.Common.Hardware;
 using Nexaflow.IO.Common.Imaging;
 using Nexaflow.IO.Common.Listing;
@@ -31,6 +32,7 @@ namespace Nexaflow.IO.Native;
 /// <param name="KnownFolders">Where the user's known folders are.</param>
 /// <param name="DesktopWindows">The other applications' windows open on the desktop.</param>
 /// <param name="LoginStartup">Whether the app starts when the user signs in.</param>
+/// <param name="Colour">The colour engine a document's ICC profiles are drawn through, and the profiles installed with the system.</param>
 public sealed record NativeSystem(
     IDirectoryLister Listing,
     IFileTypeNames FileTypes,
@@ -45,7 +47,8 @@ public sealed record NativeSystem(
     IFolderChangeNotices FolderChanges,
     IKnownFolders KnownFolders,
     IDesktopWindowList DesktopWindows,
-    ILoginStartup LoginStartup)
+    ILoginStartup LoginStartup,
+    IColourEngine Colour)
 {
     /// <summary>The OS this process runs on, as its folder implements it.</summary>
     public static NativeSystem ForThisMachine()
@@ -60,13 +63,13 @@ public sealed record NativeSystem(
         var shell = new SystemShellIconSource();
         return new(new DirectoryListing(), new ShellFileTypes(), shell, shell, new ProviderCloudStatusSource(), new CredentialManagerStore(), new DpapiSecretProtector(),
                    new Windows.ComputeHardware(), new PictureDecoder(), new SerialPortCatalog(), new ShellChangeNotices(),
-                                      new ShellKnownFolders(), new DesktopWindowList(), new RunKeyLoginStartup());
+                                      new ShellKnownFolders(), new DesktopWindowList(), new RunKeyLoginStartup(), new MscmsColourEngine());
     }
 
     /// <summary>
-    /// Hands IO.Common's process-wide parts — the file system's listing, the shell's type names, icons and sync statuses, and the
-    /// known folders —
+    /// Hands IO.Common's process-wide parts — the file system's listing, the shell's type names, icons and sync statuses, the
+    /// known folders and the colour engine —
     /// what they read (<see cref="NativeBinding"/>). Made once, as the process starts.
     /// </summary>
-    public void Bind() => NativeBinding.Bind(Listing, FileTypes, ShellIcons, ResourceIcons, CloudStatuses, KnownFolders);
+    public void Bind() => NativeBinding.Bind(Listing, FileTypes, ShellIcons, ResourceIcons, CloudStatuses, KnownFolders, Colour);
 }
