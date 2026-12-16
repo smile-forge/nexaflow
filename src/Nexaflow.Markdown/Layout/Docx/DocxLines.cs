@@ -157,8 +157,18 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
             if (atom.IsTab)
             {
+                // A tab reaching past its stretch of room goes on in the line's next stretch, to the first stop there; with none left, on the next line.
                 var stop = Stop(setting.Node.Look, x, setting.Start, setting.FirstLine, atom.Label || line.All(placed => placed.Label));
-                if (stop.At > end + 0.5 && line.Count > 0 && stop.Kind is "left" or "start") return (Laid(last: false), at);
+                if (stop.At > end + 0.5 && stop.Kind is "left" or "start")
+                {
+                    if (NextRoom())
+                    {
+                        at--;
+                        continue;
+                    }
+
+                    if (line.Count > 0) return (Laid(last: false), at);
+                }
 
                 atom.X = x;
                 atom.Width = atom.Advance = Math.Max(0, stop.At - x);

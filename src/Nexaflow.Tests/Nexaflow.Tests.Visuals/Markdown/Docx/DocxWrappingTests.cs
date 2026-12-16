@@ -260,4 +260,15 @@ public class DocxWrappingTests
         if (mayOverlap) Assert.IsTrue(lower.Y < upper.Bottom, "the two overlap, as they say they may");
         else Assert.IsTrue(lower.Y >= upper.Bottom - 0.5, $"the second stands under the first: {lower.Y} against {upper.Bottom}");
     });
+
+    [TestMethod]
+    public void TabsReachingPastADrawingInTheMiddle_GoOnBesideItsOtherSide_BeforeTheLineBreaks() => UiThread.Run(() =>
+    {
+        var floating = Floating("<wp:align>center</wp:align>", "<wp:wrapSquare wrapText=\"bothSides\"/>", width: Inch);
+        var tabs = string.Concat(Enumerable.Repeat("<w:tab/>", 10));
+        var (drawings, words) = LaidAll(Body($"<w:p>{floating}<w:r>{tabs}<w:t>end</w:t></w:r></w:p>"));
+
+        var end = words.First(word => word.Words == "end");
+        Assert.IsTrue(end.Box.Y < drawings[0].Bottom && end.Box.X >= drawings[0].Right, $"the tabs carry on past the drawing, on the line beside it: {end.Box}");
+    });
 }
