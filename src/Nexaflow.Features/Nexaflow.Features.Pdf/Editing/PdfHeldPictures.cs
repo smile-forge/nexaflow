@@ -9,8 +9,8 @@ namespace Nexaflow.Features.Pdf.Editing;
 /// <summary>
 /// Picture files held beside a document as images of it (<see cref="PdfHeldImages"/>): one made a page of its own, or put in the place
 /// of one of the document's images. A JPEG of grey or colour samples is held as it is; any other picture is decoded and held as its
-/// samples, its transparency kept, and a picture in colours a PDF image does not carry here — CMYK — is held as their RGB. Windows'
-/// imaging reads them (<see cref="WindowsPictures"/>), so whatever codec the machine has is a picture here.
+/// samples, its transparency kept, and a picture in colours a PDF image does not carry here — CMYK — is held as their RGB. They are read
+/// alike on every system (<see cref="PictureFileReading"/>).
 /// </summary>
 internal static class PdfHeldPictures
 {
@@ -18,30 +18,38 @@ internal static class PdfHeldPictures
     /// The picture <paramref name="bytes"/> made a page <paramref name="page"/> points large, scaled to fit it and centred, standing as
     /// its EXIF orientation says; <paramref name="description"/> is what it shows, for a tagged document's figure.
     /// </summary>
-    /// <exception cref="NotSupportedException">The file is not a picture this machine can decode.</exception>
+    /// <exception cref="NotSupportedException">The file is not a picture that can be read.</exception>
     public static PdfPicturePage Page(PdfHeldStreams held, byte[] bytes, LayoutSize page, string description)
     {
-        var facts = WindowsPictures.Facts(bytes) ?? throw new NotSupportedException("The file is not a picture this machine can decode.");
+        var file = PictureFileReading.Read(bytes) ?? throw new NotSupportedException("The file is not a picture that can be read.");
+        var facts = file.Facts;
 
         // A JPEG held as it is is turned as it is drawn; any other is turned before it is held, and drawn as it stands.
         if (IsPlainJpeg(facts)) return new PdfPicturePage(Jpeg(held, bytes, facts), page, facts.Orientation, description);
 
-        var pixels = WindowsPictures.Pixels(bytes) ?? throw new NotSupportedException("The file is not a picture this machine can decode.");
+        BgraPicture pixels;
+        try
+        {
+            pixels = file.Pixels();
+        }
+        catch (InvalidDataException damaged)
+        {
+            throw new NotSupportedException("The file is not a picture that can be read.", damaged);
+        }
         return new PdfPicturePage(Samples(held, pixels.Upright(facts.Orientation), facts.Colours), page, 1, description);
     }
 
     /// <summary>The picture <paramref name="bytes"/>, a JPEG or PNG file, as an image to put in the place of one of the document's.</summary>
-    /// <exception cref="InvalidDataException">The bytes are no JPEG or PNG file this machine can decode.</exception>
+    /// <exception cref="InvalidDataException">The bytes are no JPEG or PNG file that can be read.</exception>
     public static PdfHeldImage Replacement(PdfHeldStreams held, byte[] bytes)
     {
         if (!IsJpeg(bytes) && !IsPng(bytes))
             throw new InvalidDataException("Only a JPEG or PNG picture can be put in the place of a document's image.");
 
-        var facts = WindowsPictures.Facts(bytes) ?? throw new InvalidDataException("The picture cannot be decoded.");
-        if (IsPlainJpeg(facts)) return Jpeg(held, bytes, facts);
+        var file = PictureFileReading.Read(bytes) ?? throw new InvalidDataException("The picture cannot be decoded.");
+        if (IsPlainJpeg(file.Facts)) return Jpeg(held, bytes, file.Facts);
 
-        var pixels = WindowsPictures.Pixels(bytes) ?? throw new InvalidDataException("The picture cannot be decoded.");
-        return Samples(held, pixels, facts.Colours);
+        return Samples(held, file.Pixels(), file.Facts.Colours);
     }
 
     /// <summary>Whether the picture is a JPEG a PDF draws as it is: of grey, or of RGB, samples.</summary>

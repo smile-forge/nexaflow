@@ -100,6 +100,16 @@
           "type": "code",
           "doc": "src/Nexaflow.Media/Png/PngDecoder.cs",
           "class": "PngDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Tiff/TiffDecoder.cs",
+          "class": "TiffDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Codecs/TiffImageDecoder.cs",
+          "class": "TiffImageDecoder"
         }
       ],
       "concerns": {
@@ -120,16 +130,64 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Pictures/PngDecoderTests.cs",
             "class": "PngDecoderTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Pictures/TiffDecoderTests.cs",
+            "class": "TiffDecoderTests"
           }
         ]
       }
+    },
+    "pdf-page-insert-image": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PdfDocumentSession.cs",
+          "class": "PdfDocumentSession",
+          "method": "InsertImagesAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PdfHeldPictures.cs",
+          "class": "PdfHeldPictures",
+          "method": "Page"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pdf/Editing/PdfPageEdits.cs",
+          "class": "PdfPageEdits",
+          "method": "PicturesInserted"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pdf/Editing/PdfPictures.cs",
+          "class": "PdfPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Pdf/PdfHeldImages.cs",
+          "class": "PdfHeldImages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Pdf/PdfPictureTests.cs",
+          "class": "PdfPictureTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PictureFileReading.cs",
+          "class": "PictureFileReading"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 6,
+  "changed_sets": 7,
   "touched_nodes": [
     "images-decode",
     "images-encode",
+    "pdf-page-insert-image",
     "vtext-printing"
   ]
 }
