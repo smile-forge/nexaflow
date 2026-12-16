@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Nexaflow.Markdown.Layout;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Painting;
 
@@ -18,17 +19,21 @@ public static class TextWidths
 {
     private const int Most = 1 << 16;
 
-    private static readonly ConcurrentDictionary<(Typeface Face, double Size), In> Faces = new();
+    private static readonly ConcurrentDictionary<(Typeface Face, double Size, LayoutFontFeatures Features), In> Faces = new();
 
     private static int _known;
 
     /// <summary>How wide <paramref name="text"/> is set in <paramref name="face"/> at <paramref name="size"/>, trailing space left off.</summary>
     public static double Of(string text, AvaloniaFace face, double size) => Set(face, size).Of(text).Width;
 
-    /// <summary>What measures text set in <paramref name="face"/> at <paramref name="size"/> — found once for a run of words, not once a word.</summary>
-    public static In Set(AvaloniaFace face, double size) => Faces.GetOrAdd((face.Typeface, size), static (_, made) => new In(made.Face, made.Size), (Face: face, Size: size));
+    /// <summary>
+    /// What measures text set in <paramref name="face"/> at <paramref name="size"/>, shaped with <paramref name="features"/> of the font's own —
+    /// found once for a run of words, not once a word.
+    /// </summary>
+    public static In Set(AvaloniaFace face, double size, LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) =>
+        Faces.GetOrAdd((face.Typeface, size, features), static (_, made) => new In(made.Face, made.Size, made.Features), (Face: face, Size: size, Features: features));
 
-    /// <summary>The widths of one face at one size.</summary>
+    /// <summary>The widths of one face at one size, shaped with the same features.</summary>
     public sealed class In
     {
         private readonly TextRunProperties _run;
@@ -36,9 +41,9 @@ public static class TextWidths
         private readonly ConcurrentDictionary<string, (double Width, double Advance)> _widths = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, (double Width, double Advance)>.AlternateLookup<ReadOnlySpan<char>> _looking;
 
-        internal In(AvaloniaFace face, double size)
+        internal In(AvaloniaFace face, double size, LayoutFontFeatures features)
         {
-            _run = AvaloniaLine.Run(face, size);
+            _run = AvaloniaLine.Run(face, size, features);
             _line = new LineSetting(_run, TextAlignment.Left, TextWrapping.NoWrap);
             _looking = _widths.GetAlternateLookup<ReadOnlySpan<char>>();
         }

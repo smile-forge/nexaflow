@@ -80,4 +80,17 @@ public class DocxLetterSpacingTests
         var pitch = single[1].Bounds.Y - single[0].Bounds.Y;
         Assert.AreEqual(pitch * 2, wider[1].Bounds.Y - wider[0].Bounds.Y, 1, "the second a line twice as tall further down");
     });
+
+    [TestMethod]
+    public void ARunIsKerned_OnlyFromTheSizeItsKernSays() => UiThread.Run(() =>
+    {
+        static double Width(string look) => Words(
+            DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: true)
+            + $"<w:document xmlns:w=\"{W}\"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/><w:sz w:val=\"24\"/>{look}</w:rPr>"
+            + "<w:t>AVAVAVAVAVAVAVAV To Ty Yo</w:t></w:r></w:p></w:body></w:document>")[0].Bounds.Width;
+
+        var (plain, kerned, tooSmall) = (Width(""), Width("<w:kern w:val=\"2\"/>"), Width("<w:kern w:val=\"48\"/>"));
+        Assert.IsTrue(kerned < plain - 2, $"kerned from 1pt, a 12pt run's pairs close up ({kerned} against {plain})");
+        Assert.AreEqual(plain, tooSmall, 0.01, "kerned only from 24pt, a 12pt run is not");
+    });
 }

@@ -58,6 +58,12 @@ internal sealed record DocxRunLook
     /// <summary>The size in points from which its letters are kerned.</summary>
     public double? Kern { get; init; }
 
+    /// <summary>Which of its font's ligatures join its letters, as <c>w14:ligatures</c> names them — <c>none</c>, <c>all</c>, or those it lists.</summary>
+    public string? Ligatures { get; init; }
+
+    /// <summary>Whether its letters take the forms the letters beside them choose (<c>w14:cntxtAlts</c>).</summary>
+    public bool? ContextualAlternates { get; init; }
+
     /// <summary>The mark over or under each letter for emphasis: <c>dot</c>, <c>comma</c>, <c>circle</c>, <c>underDot</c>.</summary>
     public string? Emphasis { get; init; }
 
@@ -98,6 +104,8 @@ internal sealed record DocxRunLook
         Spacing = Spacing ?? under.Spacing,
         Stretch = Stretch ?? under.Stretch,
         Kern = Kern ?? under.Kern,
+        Ligatures = Ligatures ?? under.Ligatures,
+        ContextualAlternates = ContextualAlternates ?? under.ContextualAlternates,
         Emphasis = Emphasis ?? under.Emphasis,
         Effect = Effect ?? under.Effect,
         Language = Language ?? under.Language,
@@ -140,6 +148,17 @@ internal sealed record DocxRunLook
         var look = new DocxRunLook();
         foreach (var property in properties.Elements())
         {
+            if (property.Space == DocxSpaces.W14)
+            {
+                look = property.Local switch
+                {
+                    "ligatures" => look with { Ligatures = property.Attribute(DocxSpaces.W14, "val") },
+                    "cntxtAlts" => look with { ContextualAlternates = property.Attribute(DocxSpaces.W14, "val") is not ("false" or "0" or "off") },
+                    _ => look,
+                };
+                continue;
+            }
+
             if (property.Space != DocxSpaces.W) continue;
 
             look = property.Local switch

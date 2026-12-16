@@ -68,15 +68,18 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
     public AvaloniaFace Face(Typeface typeface) => new(typeface);
 
     public IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
-                             IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0) =>
+                             IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0,
+                             LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) =>
         new AvaloniaText(text, (AvaloniaFace)face, size, ((AvaloniaInk)ink).Brush, lines, ((AvaloniaInk?)dots)?.Brush,
-                         faces?.Select(stretch => (stretch.Start, stretch.Length, (AvaloniaFace)stretch.Face)).ToList(), CultureInfo.CurrentCulture, letterSpacing);
+                         faces?.Select(stretch => (stretch.Start, stretch.Length, (AvaloniaFace)stretch.Face)).ToList(), CultureInfo.CurrentCulture, letterSpacing,
+                         features);
 
     /// <summary>The same, said in Avalonia's own terms by something that already holds them.</summary>
     public AvaloniaText Shape(string text, AvaloniaFace face, double size, IBrush ink, TextLines lines = TextLines.None, IBrush? dots = null) =>
         new(text, face, size, ink, lines, dots, null, CultureInfo.CurrentCulture);
 
-    public TextMeasure Measuring(LayoutFace face, double size) => new AvaloniaMeasure(TextWidths.Set((AvaloniaFace)face, size));
+    public TextMeasure Measuring(LayoutFace face, double size, LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) =>
+        new AvaloniaMeasure(TextWidths.Set((AvaloniaFace)face, size, features));
 
     public ShapedLine Line(string line, LayoutFace face, double size) => new AvaloniaLine(line, (AvaloniaFace)face, size);
 

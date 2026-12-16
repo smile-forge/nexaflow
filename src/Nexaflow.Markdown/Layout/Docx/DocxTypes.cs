@@ -39,6 +39,30 @@ internal sealed record DocxType(LayoutFace Face, double Size, double Lift, uint 
 
     /// <summary>Whether its small letters are drawn as smaller capitals.</summary>
     public bool SmallCapitals => Look.SmallCaps == true && Look.Caps != true;
+
+    /// <summary>
+    /// Which of its font's own features its letters are shaped with, as Word shapes them: kerned only from the size <c>w:kern</c> names, joined
+    /// only by the ligatures <c>w14:ligatures</c> names, and their forms chosen by the letters beside them only where <c>w14:cntxtAlts</c> says.
+    /// </summary>
+    public LayoutFontFeatures Features { get; } = Shaped(Look, Size);
+
+    private static LayoutFontFeatures Shaped(DocxRunLook look, double size)
+    {
+        var features = LayoutFontFeatures.None;
+        if (look.Kern is > 0 and var from && size >= DocxUnits.Dip(from) - 0.001) features |= LayoutFontFeatures.Kerning;
+        if (look.ContextualAlternates == true) features |= LayoutFontFeatures.ContextualAlternates;
+
+        if (look.Ligatures is { } ligatures && ligatures != "none")
+        {
+            var all = ligatures == "all";
+            if (all || ligatures.Contains("standard", StringComparison.OrdinalIgnoreCase)) features |= LayoutFontFeatures.StandardLigatures;
+            if (all || ligatures.Contains("contextual", StringComparison.OrdinalIgnoreCase)) features |= LayoutFontFeatures.ContextualLigatures;
+            if (all || ligatures.Contains("historical", StringComparison.OrdinalIgnoreCase)) features |= LayoutFontFeatures.HistoricalLigatures;
+            if (all || ligatures.Contains("discretional", StringComparison.OrdinalIgnoreCase)) features |= LayoutFontFeatures.DiscretionalLigatures;
+        }
+
+        return features;
+    }
 }
 
 /// <summary>

@@ -24,13 +24,14 @@ internal sealed class HeadlessMedium : ILayoutMedium
     public LayoutFace Face(string family, int weight = 400, bool italic = false) => new Faced(family, weight, italic);
 
     public IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
-                             IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0)
+                             IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0,
+                             LayoutFontFeatures features = LayoutFontFeatures.FontsOwn)
     {
         Shaped.Add(text);
         return new SetText(text, size, letterSpacing);
     }
 
-    public TextMeasure Measuring(LayoutFace face, double size) => new Measure(size);
+    public TextMeasure Measuring(LayoutFace face, double size, LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) => new Measure(size);
 
     public ShapedLine Line(string line, LayoutFace face, double size) => new SetLine(line, size);
 

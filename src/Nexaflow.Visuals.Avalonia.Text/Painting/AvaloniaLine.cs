@@ -109,8 +109,33 @@ internal sealed class AvaloniaLine : ShapedLine
     public override void Dispose() => _line.Dispose();
 
     /// <summary>How a line's characters are set: one face, one size, in no colour of their own — only where they stand is asked.</summary>
-    internal static TextRunProperties Run(AvaloniaFace face, double size) =>
-        new GenericTextRunProperties(face.Typeface, size, null, Brushes.Black, null, BaselineAlignment.Baseline, CultureInfo.CurrentCulture, null);
+    internal static TextRunProperties Run(AvaloniaFace face, double size, LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) =>
+        new GenericTextRunProperties(face.Typeface, size, null, Brushes.Black, null, BaselineAlignment.Baseline, CultureInfo.CurrentCulture, Features(features));
+
+    /// <summary>
+    /// What Avalonia is told of <paramref name="features"/>: each a font turns on of itself and that is not wanted, turned off, and each wanted
+    /// that it does not, turned on — nothing at all for the font's own. One collection for each, shared by every run shaped with it.
+    /// </summary>
+    internal static FontFeatureCollection? Features(LayoutFontFeatures features) =>
+        features == LayoutFontFeatures.FontsOwn ? null : Told.GetOrAdd(features, static wanted =>
+        {
+            var told = new FontFeatureCollection();
+            foreach (var (feature, tag) in Tags)
+            {
+                var on = wanted.HasFlag(feature);
+                if (on != LayoutFontFeatures.FontsOwn.HasFlag(feature)) told.Add(new FontFeature { Tag = tag, Value = on ? 1 : 0 });
+            }
+
+            return told;
+        });
+
+    private static readonly (LayoutFontFeatures Feature, string Tag)[] Tags =
+    [
+        (LayoutFontFeatures.Kerning, "kern"), (LayoutFontFeatures.StandardLigatures, "liga"), (LayoutFontFeatures.ContextualLigatures, "clig"),
+        (LayoutFontFeatures.DiscretionalLigatures, "dlig"), (LayoutFontFeatures.HistoricalLigatures, "hlig"), (LayoutFontFeatures.ContextualAlternates, "calt"),
+    ];
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<LayoutFontFeatures, FontFeatureCollection> Told = new();
 }
 
 /// <summary>Words measured by the same cache every Avalonia builder measures words by.</summary>

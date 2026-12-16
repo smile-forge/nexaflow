@@ -180,8 +180,28 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
             if (x + atom.Width > end + 0.01)
             {
-                // A word that does not fit goes on in the line's next stretch of room, or on the next line — unless it is glued to what stands before it.
-                var glued = line.Count > setting.Opens[spot] && !line[^1].BreaksAfter;
+                // A word that does not fit goes on in the line's next stretch of room, or on the next line — with what it is glued to, from the
+                // stretch's last chance to break; glued to all the line holds, it is cut where the line is full.
+                var opens = setting.Opens[spot];
+                var glued = line.Count > opens && !line[^1].BreaksAfter;
+                if (glued && HoldsWords(opens))
+                {
+                    var chance = line.FindLastIndex(line.Count - 1, line.Count - opens, placed => placed.BreaksAfter);
+                    var from = chance >= opens ? chance + 1 : opens;
+                    var kept = line.Take(from).Any(placed => !placed.Space && placed.Break is null);
+                    if (from > 0 && (kept || spot + 1 < setting.Rooms.Count))
+                    {
+                        var carried = atoms.IndexOf(line[from], rowStart);
+                        line.RemoveRange(from, line.Count - from);
+                        if (NextRoom())
+                        {
+                            at = carried - 1;
+                            continue;
+                        }
+
+                        return (Laid(last: false), carried);
+                    }
+                }
                 if (!glued || !HoldsWords(setting.Opens[spot]))
                 {
                     if (NextRoom())
@@ -196,11 +216,24 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                     if (!double.IsPositiveInfinity(setting.Below)) return this.Row(setting, rowStart, top, height, setting.Below - top);
                 }
 
-                // A word alone on its line and wider than it is cut where the line is full.
-                if (atom.Item is DocxWordsInline && atom.To - atom.From > 1)
+                // A word wider than its line is cut where the line is full: before this run of it, where none of the run fits beside what the line
+                // holds, and otherwise after the last of its letters that fits — at least one, on a line of its own.
+                if (atom.Item is DocxWordsInline)
                 {
                     var fits = Fitting(atom, end - x);
-                    if (fits > atom.From && fits < atom.To) atoms.Insert(at + 1, Split(atom, fits));
+                    if (fits == atom.From && HoldsWords(setting.Opens[spot]))
+                    {
+                        if (NextRoom())
+                        {
+                            at--;
+                            continue;
+                        }
+
+                        return (Laid(last: false), at);
+                    }
+
+                    fits = Math.Max(fits, atom.From + 1);
+                    if (fits < atom.To) atoms.Insert(at + 1, Split(atom, fits));
                 }
             }
 
@@ -339,6 +372,15 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             }
         }
 
+        // A word written as two runs, or in two scripts, is still one word: a line breaks inside it only where its letters would let it.
+        for (var at = 0; at + 1 < atoms.Count; at++)
+            if (atoms[at] is { Item: DocxWordsInline before } ending && atoms[at + 1] is { Item: DocxWordsInline after } starting
+                && ending.To > ending.From && starting.To > starting.From
+                && !char.IsWhiteSpace(before.Text[ending.To - 1]) && !char.IsWhiteSpace(after.Text[starting.From]))
+                ending.BreaksAfter = Breaking(before.Text, ending.To, ending.From)
+                                     || DocxTypesetting.ScriptOf(before.Text[ending.To - 1], before.Look.Fonts?.Hint) == DocxScript.EastAsia
+                                     || DocxTypesetting.ScriptOf(after.Text[starting.From], after.Look.Fonts?.Hint) == DocxScript.EastAsia;
+
         for (var at = 0; at < atoms.Count; at++) atoms[at].Origin = at;
         return atoms;
     }
@@ -387,7 +429,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         // Punctuation and spaces written in a right-to-left run read with it.
         var kind = BidiReordering.Of(atom.Text);
         atom.Kind = kind is BidiKind.Neutral && words.Look.RightToLeft == true ? BidiKind.RightToLeft : kind;
-        var (width, advance) = Medium.Measuring(atom.Type.Face, atom.Type.Size).Of(atom.Text);
+        var (width, advance) = Medium.Measuring(atom.Type.Face, atom.Type.Size, atom.Type.Features).Of(atom.Text);
 
         var spacing = DocxUnits.Dip(atom.Type.Look.Spacing ?? 0) * atom.Text.Length;
         var stretch = atom.Type.Look.Stretch ?? 1;
@@ -410,7 +452,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     private int Fitting(Atom atom, double room)
     {
         var words = (DocxWordsInline)atom.Item;
-        var measure = Medium.Measuring(atom.Type.Face, atom.Type.Size);
+        var measure = Medium.Measuring(atom.Type.Face, atom.Type.Size, atom.Type.Features);
         var fits = atom.From;
         for (var at = atom.From + 1; at <= atom.To; at++)
         {
@@ -418,13 +460,14 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             fits = at;
         }
 
-        return Math.Max(fits, atom.From + 1);
+        return fits;
     }
 
     private Atom Split(Atom atom, int at)
     {
-        var rest = new Atom { Item = atom.Item, Type = atom.Type, From = at, To = atom.To, Origin = atom.Origin };
+        var rest = new Atom { Item = atom.Item, Type = atom.Type, From = at, To = atom.To, Origin = atom.Origin, BreaksAfter = atom.BreaksAfter };
         atom.To = at;
+        atom.BreaksAfter = true;
         Measured(atom);
         return Measured(rest);
     }
@@ -432,7 +475,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     private void Label(DocxLabelInline label, uint? behind, List<Atom> atoms)
     {
         var type = types.Type(label.Look, DocxScript.Ascii, behind);
-        var (width, advance) = Medium.Measuring(type.Face, type.Size).Of(label.Label.Text);
+        var (width, advance) = Medium.Measuring(type.Face, type.Size, type.Features).Of(label.Label.Text);
         atoms.Add(new Atom
         {
             Item = label, Type = type, Text = label.Label.Text, Width = width, Advance = advance, Label = true, BreaksAfter = false,
@@ -475,7 +518,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             if (each.Text.Length == 0) continue;
 
             var type = types.Type(each.Look, DocxTypesetting.ScriptOf(each.Text[0], each.Look.Fonts?.Hint), behind);
-            var glyphs = Medium.Shape(Drawn(each.Text, type), type.Face, type.Size, type.Ink);
+            var glyphs = Medium.Shape(Drawn(each.Text, type), type.Face, type.Size, type.Ink, features: type.Features);
             set.Add((each, type, glyphs));
             width += glyphs.WidthWithSpace;
         }
@@ -921,7 +964,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         // Its letters drawn as wide as the run's scale says (w:w), the room after each as its spacing says (w:spacing) — that room drawn through the
         // scale too, so it is shaped as much narrower as the scale widens it.
         var scale = type.Look.Stretch ?? 1;
-        var glyphs = Medium.Shape(text, type.Face, type.Size, type.Ink, letterSpacing: DocxUnits.Dip(type.Look.Spacing ?? 0) / scale);
+        var glyphs = Medium.Shape(text, type.Face, type.Size, type.Ink, letterSpacing: DocxUnits.Dip(type.Look.Spacing ?? 0) / scale, features: type.Features);
         var at = new LayoutPoint(atoms[0].X, baseline - glyphs.Baseline - type.Lift);
 
         var letters = new LayoutLetters(words.From[from..to], words.To[from..to]);
@@ -953,7 +996,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
     private void Label(LayoutBuilder build, Atom atom, double baseline)
     {
-        var glyphs = Medium.Shape(atom.Text.Length == 0 ? " " : atom.Text, atom.Type.Face, atom.Type.Size, atom.Type.Ink);
+        var glyphs = Medium.Shape(atom.Text.Length == 0 ? " " : atom.Text, atom.Type.Face, atom.Type.Size, atom.Type.Ink, features: atom.Type.Features);
         var label = ((DocxLabelInline)atom.Item).Label;
 
         // A label stands against where the item's first line starts as its level justifies it.
