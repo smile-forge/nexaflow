@@ -28,14 +28,14 @@ src/Nexaflow.Visuals.Avalonia.Automation/Interop/UiaCore.cs
 src/Nexaflow.Visuals.Avalonia.Automation/Interop/WindowApi.cs
 src/Nexaflow.Visuals.Avalonia.Automation/Marshalling/OleAut32.cs
 
-src/Nexaflow.Visuals.Avalonia.Common/Controls/ScreenEyedropper.cs
-src/Nexaflow.Visuals.Avalonia.Common/Dropping/HeldButtons.cs
-src/Nexaflow.Visuals.Avalonia.Common/Theming/MotionPolicy.cs
+
+
+
 src/Nexaflow.Visuals.Avalonia.Icons/GdiGlyphOutlines.cs
 src/Nexaflow.Visuals.Avalonia.Text/Printing/InstalledPrinters.cs
 src/Nexaflow.Visuals.Avalonia.Text/Printing/PrinterTickets.cs
 src/Nexaflow.Visuals.Avalonia.Text/Printing/XpsSpooling.cs
 src/Nexaflow.Visuals.Avalonia.Text/Surface/EmbeddedPictures.cs
 
-src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurface.cs
+
 src/Nexaflow.Visuals.Avalonia.Text/Surface/PictureDecoding.cs

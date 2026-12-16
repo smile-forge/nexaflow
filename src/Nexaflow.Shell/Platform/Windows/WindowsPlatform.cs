@@ -19,6 +19,8 @@ internal static class WindowsPlatform
             window => new WindowsCloak(window),
             new WindowsUserIdleClock(),
             new WindowsFontSmoothing(),
-            new WindowsPointerPassThrough());
+            new WindowsPointerPassThrough(),
+            new WindowsSystemInput(),
+            new WindowsScreenSampling(monitors));
     }
 }

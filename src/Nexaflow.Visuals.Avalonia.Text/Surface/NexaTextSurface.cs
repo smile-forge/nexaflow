@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Runtime.InteropServices;
+
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -21,6 +21,7 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Prose;
+using Nexaflow.Visuals.Avalonia.Common.Input;
 using Nexaflow.Visuals.Avalonia.Common.Theming;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 
@@ -272,14 +273,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     internal static double Notch => Math.Max(1, WheelScrollLines) * 16;
 
     /// <summary>How many lines Windows says a notch of the wheel scrolls — less than nothing for a screen at a time.</summary>
-    internal static int WheelScrollLines
-    {
-        get
-        {
-            var lines = 3;
-            return Native.SystemParametersInfo(Native.GetWheelScrollLines, 0, ref lines, 0) ? (lines == unchecked((int)uint.MaxValue) ? -1 : lines) : 3;
-        }
-    }
+    internal static int WheelScrollLines => SystemInput.Current.WheelScrollLines;
 
     /// <summary>
     /// The wheel turned over the page: content that scrolls itself scrolls by it — sideways with Shift held, where it slides — until it can go
@@ -926,15 +920,5 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         var dpi = 96 * Scaling;
 
         return AvaloniaPainter.Painted(_shown.Laid.Root, box, scale, (_drawnIn ?? Drawn).Text.Brush(), ground, dpi, dpi);
-    }
-
-    private static class Native
-    {
-        /// <summary><c>SPI_GETWHEELSCROLLLINES</c>: how many lines a notch of the wheel scrolls.</summary>
-        public const uint GetWheelScrollLines = 0x0068;
-
-        [DllImport("user32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool SystemParametersInfo(uint action, uint parameter, ref int value, uint update);
     }
 }

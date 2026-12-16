@@ -89,7 +89,7 @@
                     Theme="{StaticResource PickerTextButton}"
                     Content="{loc:Str Common.ColorPicker.Eyedropper}"
                     ToolTip.Tip="{loc:Str Common.ColorPicker.EyedropperTip}"
-                    IsVisible="{Binding $parent[local:ColorPicker].AllowScreenSample}"
+                    IsVisible="{Binding $parent[local:ColorPicker].ShowsScreenSample}"
                     AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].EyedropperAutomationId}"
                     Click="Eyedropper_Click"/>
         </WrapPanel>

@@ -85,6 +85,14 @@ public partial class ColorPicker : UserControl
         set => SetValue(AllowScreenSampleProperty, value);
     }
 
+    /// <summary>Whether the eyedropper is shown: asked for here, and offered by this system (<see cref="ScreenEyedropper.IsAvailable"/>).</summary>
+    public static readonly DirectProperty<ColorPicker, bool> ShowsScreenSampleProperty =
+        AvaloniaProperty.RegisterDirect<ColorPicker, bool>(nameof(ShowsScreenSample), picker => picker.ShowsScreenSample);
+
+    private bool _showsScreenSample = ScreenEyedropper.IsAvailable;
+
+    public bool ShowsScreenSample { get => _showsScreenSample; private set => SetAndRaise(ShowsScreenSampleProperty, ref _showsScreenSample, value); }
+
     /// <summary>What "Theme default" looks like where this colour is used, so the square can start from it.</summary>
     public static readonly StyledProperty<Color> DefaultColorProperty =
         AvaloniaProperty.Register<ColorPicker, Color>(nameof(DefaultColor), Colors.Gray);
@@ -129,6 +137,10 @@ public partial class ColorPicker : UserControl
         {
             _hasOriginal = false;
             LoadFrom(Value);
+        }
+        else if (change.Property == AllowScreenSampleProperty)
+        {
+            ShowsScreenSample = change.GetNewValue<bool>() && ScreenEyedropper.IsAvailable;
         }
         else if (change.Property == AutomationPrefixProperty)
         {

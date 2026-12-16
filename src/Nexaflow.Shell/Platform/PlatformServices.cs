@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 
 using Nexaflow.Shell.Platform.Windows;
+using Nexaflow.Visuals.Avalonia.Common.Controls;
+using Nexaflow.Visuals.Avalonia.Common.Input;
 
 namespace Nexaflow.Shell.Platform;
 
@@ -8,13 +10,16 @@ namespace Nexaflow.Shell.Platform;
 /// What the shell asks of the operating system that Avalonia does not answer: the monitors by their stable ids and where the
 /// pointer is, whether the machine runs on battery, when the clipboard changes, the taskbar's jump list, handing the foreground
 /// to the instance a launch is forwarded to, a window's placement as the user meant it, hiding a built window from sight, and how
-/// long the user has been away from the machine, and how the user has text smoothed.
+/// long the user has been away from the machine, how the user has text smoothed, how they have input and motion set, and sampling the
+/// screen.
 /// One per process, picked by <see cref="ForThisMachine"/>; nothing outside <c>Platform/</c> knows which operating system answers.
 /// </summary>
 /// <param name="Placement">Makes the placement tracking of one window, installed before it is first shown.</param>
 /// <param name="Cloak">Makes the means of hiding one window from sight while it is laid out and drawn.</param>
 /// <param name="UserIdle">How long since the user last touched the machine — an idle text box stops its caret blinking.</param>
 /// <param name="FontSmoothing">Subpixel or grayscale text, which every window the shell builds follows.</param>
+/// <param name="Input">The wheel's lines, whether windows animate, and the buttons held, which every control reads.</param>
+/// <param name="ScreenSampling">Sampling a pixel off the screen for the colour picker's eyedropper; null where the system offers none.</param>
 public sealed record PlatformServices(
     IMonitors Monitors,
     IPowerSource Power,
@@ -25,7 +30,9 @@ public sealed record PlatformServices(
     Func<Window, IWindowCloak> Cloak,
     IUserIdleClock UserIdle,
     IFontSmoothing FontSmoothing,
-    IPointerPassThrough PointerPassThrough)
+    IPointerPassThrough PointerPassThrough,
+    ISystemInput Input,
+    IScreenSampling? ScreenSampling)
 {
     /// <summary>The implementations for the operating system this process runs on.</summary>
     public static PlatformServices ForThisMachine()
