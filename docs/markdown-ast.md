@@ -1426,7 +1426,8 @@ put down as it was laid. A table's row is never set round a float: it is moved d
 Paragraphs set in a frame (`w:framePr`) are set apart (`DocxFraming`): those one after another framed alike stand in one frame, its
 settings laid over their style's one by one (`DocxFrame.Over`) — what it names nothing of standing against the column and where the
 text has come to. It is as wide and as tall as it says, or as its words come to, placed against the page, its margins or the text,
-and keeps the text round it off as a float does; a header's or footer's frames keep the body's text off from the start of every
+and keeps the text round it off as a float does — one set in line with the text (`yAlign="inline"`) standing where the text has
+come to and taking its height among it, as a paragraph does; a header's or footer's frames keep the body's text off from the start of every
 page. A drop cap is a frame set beside the first lines of the paragraph after it, or in the margin before them. A block that cannot
 be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
