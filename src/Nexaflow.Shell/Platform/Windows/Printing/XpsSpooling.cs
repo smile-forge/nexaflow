@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
-namespace Nexaflow.Visuals.Avalonia.Text.Printing;
+using Nexaflow.Visuals.Avalonia.Text.Printing;
+
+namespace Nexaflow.Shell.Platform.Windows.Printing;
 
 /// <summary>
 /// One print job in Windows' spooler, through the XPS Print API, which takes an XPS document as the bytes it is and asks nothing of the reader:
@@ -8,7 +11,8 @@ namespace Nexaflow.Visuals.Avalonia.Text.Printing;
 /// spooler, so nothing of a long document is held on its way there — and finished once the document is, waiting for the spooler to say it has
 /// the job.
 /// </summary>
-internal sealed class XpsSpooling : IDisposable
+[SupportedOSPlatform("windows")]
+internal sealed class XpsSpooling : IPrintJob
 {
     private readonly EventWaitHandle _completed;
     private readonly Native.IXpsPrintJob _job;

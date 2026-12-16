@@ -1052,7 +1052,8 @@ dialog: its view-model hands an `IPrintable` to the `IPrinting` it was given, an
 - **`IPrinting`** — the platform's printer, supplied by the UI app in `ShellPlatform.Printing` and given to features as an
   app-wide tool. The app's is `ForemostWindowPrinting` over `AvaloniaPrinting`: the print panel, then `XpsSheets`, which
   paints each sheet with `AvaloniaPainter`, the painter the screen uses, into an XPS document written straight into the
-  Windows spooler.
+  system's spooler — an `IPrintSpooler` from the app's platform services (`WindowsPrintSpooler`: the Print Ticket service and the
+  XPS Print API), and where the system has none a print says so.
 
 A new kind of page that prints writes an `IPrintable` and takes `IPrinting` in its registration; a new UI toolkit writes an
 `IPrinting` and nothing else changes.

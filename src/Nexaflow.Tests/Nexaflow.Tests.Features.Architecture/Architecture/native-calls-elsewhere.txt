@@ -32,9 +32,7 @@ src/Nexaflow.Visuals.Avalonia.Automation/Marshalling/OleAut32.cs
 
 
 src/Nexaflow.Visuals.Avalonia.Icons/GdiGlyphOutlines.cs
-src/Nexaflow.Visuals.Avalonia.Text/Printing/InstalledPrinters.cs
-src/Nexaflow.Visuals.Avalonia.Text/Printing/PrinterTickets.cs
-src/Nexaflow.Visuals.Avalonia.Text/Printing/XpsSpooling.cs
+
 src/Nexaflow.Visuals.Avalonia.Text/Surface/EmbeddedPictures.cs
 
 

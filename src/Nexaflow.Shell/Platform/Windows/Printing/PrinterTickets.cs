@@ -1,27 +1,31 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Xml.Linq;
-using Nexaflow.Markdown.Layout;
 
-namespace Nexaflow.Visuals.Avalonia.Text.Printing;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Visuals.Avalonia.Text.Printing;
+
+namespace Nexaflow.Shell.Platform.Windows.Printing;
 
 /// <summary>
 /// One printer as Windows' Print Ticket service describes it, asked without any of the system's dialogs: the papers it prints on, and — for a
 /// paper, a way up and a number of copies — the print ticket that asks for them, with the area of the sheet the printer can print on and how
-/// finely it prints, both read back from the printer's own capabilities under that ticket.
+/// finely it prints, both read back from the printer's own capabilities under that ticket. A paper's id is its Print Schema name, written whole.
 ///
 /// <para>
 /// <strong>Over the printer's own settings.</strong> What the reader does not choose stays as the printer is set: every ticket is the printer's
 /// default ticket with the choices merged over it and checked by its driver, so a duplex or a tray set as its default is kept.
 /// </para>
 /// </summary>
-internal sealed class PrinterTickets : IDisposable
+[SupportedOSPlatform("windows")]
+internal sealed class PrinterTickets : IPrinterTickets
 {
     private static readonly XNamespace Framework = "http://schemas.microsoft.com/windows/2003/08/printing/printschemaframework";
     private static readonly XNamespace Keywords = "http://schemas.microsoft.com/windows/2003/08/printing/printschemakeywords";
-    private static readonly XNamespace Instance = "http://www.w3.org/2001/XMLSchema-instance";
+    private static readonly XNamespace SchemaInstance = "http://www.w3.org/2001/XMLSchema-instance";
     private static readonly XNamespace Schema = "http://www.w3.org/2001/XMLSchema";
 
     /// <summary>A micron, in device-independent pixels: the Print Schema measures in microns, the layout in 96ths of an inch.</summary>
@@ -86,10 +90,10 @@ internal sealed class PrinterTickets : IDisposable
             var shown = option.Elements(Framework + "Property").FirstOrDefault(property => Is(property, Keywords + "DisplayName"))
                               ?.Element(Framework + "Value")?.Value ?? name.LocalName;
 
-            papers.Add(new PrintPaper(name, shown, new LayoutSize(width.Value * DipsPerMicron, height.Value * DipsPerMicron)));
+            papers.Add(new PrintPaper(name.ToString(), shown, new LayoutSize(width.Value * DipsPerMicron, height.Value * DipsPerMicron)));
         }
 
-        return [.. papers.OrderBy(paper => paper.Name == current ? 0 : 1)];
+        return [.. papers.OrderBy(paper => paper.Id == current?.ToString() ? 0 : 1)];
     }
 
     /// <summary>
@@ -98,18 +102,19 @@ internal sealed class PrinterTickets : IDisposable
     /// </summary>
     public PrintTicketed Ticket(PrintPaper paper, bool landscape, int copies)
     {
+        var media = XName.Get(paper.Id);
         var delta = new XDocument(
             new XElement(Framework + "PrintTicket",
                 new XAttribute(XNamespace.Xmlns + "psf", Framework.NamespaceName),
                 new XAttribute(XNamespace.Xmlns + "psk", Keywords.NamespaceName),
-                new XAttribute(XNamespace.Xmlns + "xsi", Instance.NamespaceName),
+                new XAttribute(XNamespace.Xmlns + "xsi", SchemaInstance.NamespaceName),
                 new XAttribute(XNamespace.Xmlns + "xsd", Schema.NamespaceName),
-                new XAttribute(XNamespace.Xmlns + "n0", paper.Name.NamespaceName),
+                new XAttribute(XNamespace.Xmlns + "n0", media.NamespaceName),
                 new XAttribute("version", 1),
-                Choice("PageMediaSize", paper.Name),
+                Choice("PageMediaSize", media),
                 Choice("PageOrientation", Keywords + (landscape ? "Landscape" : "Portrait")),
                 new XElement(Framework + "ParameterInit", new XAttribute("name", "psk:JobCopiesAllDocuments"),
-                    new XElement(Framework + "Value", new XAttribute(Instance + "type", "xsd:integer"), Math.Max(1, copies)))));
+                    new XElement(Framework + "Value", new XAttribute(SchemaInstance + "type", "xsd:integer"), Math.Max(1, copies)))));
 
         var merged = Streams.Empty();
         var error = IntPtr.Zero;
@@ -286,14 +291,3 @@ internal sealed class PrinterTickets : IDisposable
     }
 }
 
-/// <summary>A paper a printer prints on: the Print Schema's name for it, what its driver calls it, and how large it is in device-independent pixels.</summary>
-internal sealed record PrintPaper(XName Name, string Shown, LayoutSize Size)
-{
-    public override string ToString() => Shown;
-}
-
-/// <summary>A page as the printer prints it: the whole sheet, and the area on it the printer can print on, both in device-independent pixels.</summary>
-internal sealed record PrintedPage(LayoutSize Sheet, LayoutRect Printable);
-
-/// <summary>A print ticket checked by the printer's driver, the page it prints, and how many dots an inch it prints at.</summary>
-internal sealed record PrintTicketed(byte[] Ticket, PrintedPage Page, double Dpi);

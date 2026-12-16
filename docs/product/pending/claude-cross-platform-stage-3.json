@@ -1,0 +1,58 @@
+{
+  "branch": "claude/cross-platform-stage-3",
+  "nodes": {
+    "vtext-printing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Printing/Printing.cs",
+          "class": "IPrinting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Printing/Printing.cs",
+          "class": "IPrintable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Printing/AvaloniaPrinting.cs",
+          "class": "AvaloniaPrinting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Printing/XpsSheets.cs",
+          "class": "XpsSheets"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Printing/IPrintSpooler.cs",
+          "class": "IPrintSpooler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/Windows/Printing/WindowsPrintSpooler.cs",
+          "class": "WindowsPrintSpooler"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Printing/MarkdownPaperTests.cs",
+            "class": "MarkdownPaperTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Text/Printing/AvaloniaPrintingTests.cs",
+            "class": "AvaloniaPrintingTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 2,
+  "touched_nodes": [
+    "vtext-printing"
+  ]
+}

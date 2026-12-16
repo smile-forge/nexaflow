@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using Nexaflow.Shell.Platform.Windows.Printing;
 
 namespace Nexaflow.Shell.Platform.Windows;
 
@@ -21,6 +22,7 @@ internal static class WindowsPlatform
             new WindowsFontSmoothing(),
             new WindowsPointerPassThrough(),
             new WindowsSystemInput(),
-            new WindowsScreenSampling(monitors));
+            new WindowsScreenSampling(monitors),
+            new WindowsPrintSpooler());
     }
 }

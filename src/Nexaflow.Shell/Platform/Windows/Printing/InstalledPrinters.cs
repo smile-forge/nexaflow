@@ -1,13 +1,15 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Text;
 
-namespace Nexaflow.Visuals.Avalonia.Text.Printing;
+namespace Nexaflow.Shell.Platform.Windows.Printing;
 
 /// <summary>
 /// The printers Windows' spooler knows — the machine's own and the connections the reader has made — by name, and which of them is the
 /// reader's default. Asked of the spooler each time a print is asked for, so a printer added since is offered.
 /// </summary>
+[SupportedOSPlatform("windows")]
 internal static class InstalledPrinters
 {
     /// <summary>Every printer the spooler offers, the default first, then by name.</summary>
