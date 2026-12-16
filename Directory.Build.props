@@ -32,6 +32,15 @@
     <NoWarn>$(NoWarn);MVVMTK0045</NoWarn>
   </PropertyGroup>
 
+  <!-- CA1416: a call to an API only some operating systems have, from code that does not say it runs on them alone. The app and its
+       portable libraries build for every OS, so such a call fails the build: it goes behind a seam (an IO.Common interface answered
+       in IO.Native, the Shell's Platform/, a one-OS project) or into code marked [SupportedOSPlatform]. A project whose target
+       framework names an OS is marked by it, so only an API another OS alone has trips it there. Native imports, which CA1416 cannot
+       see, are NativeCallsRatchetTests'. -->
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);CA1416</WarningsAsErrors>
+  </PropertyGroup>
+
   <!-- The one Avalonia every Avalonia project builds against: the app, the Visuals libraries and the test suites name it by
        this, so a bump is one line and no two of them can disagree. A feature names none of its own: it takes Avalonia, and its
        XAML compiler, from Nexaflow.Visuals.Avalonia.Common, and the app it ships in carries the same. -->
