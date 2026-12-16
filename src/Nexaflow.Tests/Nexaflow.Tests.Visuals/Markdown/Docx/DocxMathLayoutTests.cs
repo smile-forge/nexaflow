@@ -282,7 +282,8 @@ public class DocxMathLayoutTests
         public LayoutInk Ink(LayoutColor color) => inner.Ink(color);
         public LayoutFace Face(string family, int weight = 400, bool italic = false) => inner.Face(family, weight, italic);
         public IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
-                                 IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null) => inner.Shape(text, face, size, ink, lines, dots, faces);
+                                 IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0) =>
+            inner.Shape(text, face, size, ink, lines, dots, faces, letterSpacing);
         public TextMeasure Measuring(LayoutFace face, double size) => inner.Measuring(face, size);
         public ShapedLine Line(string line, LayoutFace face, double size) => inner.Line(line, face, size);
         public IShapedGlyphs Glyphs(LayoutFace face, double size, LayoutPoint origin, ushort[] indices, double[] advances, LayoutVector[]? offsets = null) =>

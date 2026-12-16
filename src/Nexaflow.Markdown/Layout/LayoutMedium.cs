@@ -34,8 +34,12 @@ public interface ILayoutMedium
     /// Stretches set in a face of their own, from where each starts and for how many characters — a chord's flat at a lighter
     /// weight than its letter — so the run is still one run, shaped and kerned as a whole.
     /// </param>
+    /// <param name="letterSpacing">
+    /// Room added after each letter, at the layout's density — a run spaced out, or drawn closer where it is less than nought — still shaped
+    /// and kerned as a whole, every letter's box and the run's width taking it in.
+    /// </param>
     IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
-                      IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null);
+                      IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0);
 
     /// <summary>
     /// What measures words set in <paramref name="face"/> at <paramref name="size"/> without setting a run of them — found once

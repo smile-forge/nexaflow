@@ -909,12 +909,23 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var type = atoms[0].Type;
         var text = Drawn(words.Text.AsSpan(from, to - from), type);
 
-        var glyphs = Medium.Shape(text, type.Face, type.Size, type.Ink);
+        // Its letters drawn as wide as the run's scale says (w:w), the room after each as its spacing says (w:spacing) — that room drawn through the
+        // scale too, so it is shaped as much narrower as the scale widens it.
+        var scale = type.Look.Stretch ?? 1;
+        var glyphs = Medium.Shape(text, type.Face, type.Size, type.Ink, letterSpacing: DocxUnits.Dip(type.Look.Spacing ?? 0) / scale);
         var at = new LayoutPoint(atoms[0].X, baseline - glyphs.Baseline - type.Lift);
 
         var letters = new LayoutLetters(words.From[from..to], words.To[from..to]);
 
-        build.Open(DocxPieceKinds.Words, words.Part, at, LayoutStops.Both);
+        if (Math.Abs(scale - 1) < 0.001) build.Open(DocxPieceKinds.Words, words.Part, at, LayoutStops.Both);
+        else
+        {
+            var scaled = new LayoutPaint([Medium.Turn(LayoutMatrix.Scaling(scale, 1))]);
+            var reach = LayoutRect.Transform(new LayoutRect(0, 0, glyphs.WidthWithSpace, glyphs.Height), scaled.Turn![0].Matrix);
+            build.Open(DocxPieceKinds.Words, words.Part, at, LayoutStops.Both, gathers: false, paints: scaled);
+            build.Covers(reach);
+            build.Occupies(Medium.Rectangle(reach));
+        }
         if (type.Wash is { } wash) build.Draw(new WashMark(new LayoutRect(0, 0, glyphs.WidthWithSpace, glyphs.Height), types.Ink(wash)));
 
         build.Draw(new TextMark(glyphs, default, type.Ink));

@@ -41,6 +41,9 @@ public sealed class AvaloniaText : IShapedText
     private readonly IReadOnlyList<(int Start, int Length, AvaloniaFace Face)> _faces;
     private readonly CultureInfo _culture;
 
+    /// <summary>Room added after each letter (<see cref="ILayoutMedium.Shape"/>).</summary>
+    private readonly double _letterSpacing;
+
     private double _room = double.PositiveInfinity;
     private LayoutAlign _align = LayoutAlign.Left;
     private Laying? _set;
@@ -49,8 +52,9 @@ public sealed class AvaloniaText : IShapedText
 
     /// <param name="faces">Stretches set in a face of their own, from where each starts and for how many characters.</param>
     public AvaloniaText(string text, AvaloniaFace face, double size, IBrush ink, TextLines lines, IBrush? dots,
-                        IReadOnlyList<(int Start, int Length, AvaloniaFace Face)>? faces, CultureInfo culture)
+                        IReadOnlyList<(int Start, int Length, AvaloniaFace Face)>? faces, CultureInfo culture, double letterSpacing = 0)
     {
+        _letterSpacing = letterSpacing;
         Text = text;
         _face = face;
         _size = size;
@@ -321,8 +325,8 @@ public sealed class AvaloniaText : IShapedText
         var source = new RunSource(Text, stretches);
         var bounded = double.IsFinite(room);
         var width = bounded ? room : double.PositiveInfinity;
-        var paragraph = new LineSetting(setting, Alignment(align), bounded ? TextWrapping.Wrap : TextWrapping.NoWrap);
-        var unbroken = new LineSetting(setting, Alignment(align), TextWrapping.NoWrap);
+        var paragraph = new LineSetting(setting, Alignment(align), bounded ? TextWrapping.Wrap : TextWrapping.NoWrap, _letterSpacing);
+        var unbroken = new LineSetting(setting, Alignment(align), TextWrapping.NoWrap, _letterSpacing);
 
         TextLineBreak? previous = null;
 
