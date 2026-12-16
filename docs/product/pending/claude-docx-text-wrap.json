@@ -1,0 +1,39 @@
+{
+  "branch": "claude/docx-text-wrap",
+  "nodes": {
+    "docx-pages": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxPaging.cs",
+          "class": "DocxPaging"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxLines.cs",
+          "class": "DocxLineSetter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxFloating.cs",
+          "class": "DocxFloating"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxFraming.cs",
+          "class": "DocxFraming"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxWrapping.cs",
+          "class": "DocxKeepOff"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 1,
+  "touched_nodes": [
+    "docx-pages"
+  ]
+}
