@@ -22,7 +22,9 @@ lays it out, and you can write in it there. A document or template carrying macr
   their own order; a right-to-left paragraph or table is set from its right edge.
 - Readings written over East Asian words (ruby), set across the words they read.
 - Lists, numbered and bulleted, as the document numbers them.
-- Tables, including cells merged across or down, tables inside cells, and their borders and shading.
+- Tables, including cells merged across or down, tables inside cells, and their borders and shading; a table floating among
+  the text stands where the document places it, the text going round it, and runs on onto the next page where it reaches
+  past its page's foot. A picture laid out in a table's cell is placed against the cell.
 - Footnotes and endnotes.
 - Pictures — PNG, JPEG, GIF, bitmaps and Windows metafiles — placed on their line or floating where the document puts them,
   with the text kept off them as it says.

@@ -362,7 +362,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
     /// </summary>
     private static void Reanchored(DocxPage page)
     {
-        var found = new List<(ContentPart Part, Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, LayoutPoint Line, double X)>();
+        var found = new List<(ContentPart Part, Nexaflow.Markdown.Docx.Drawing.DocxDrawing Drawing, LayoutPoint Line, double X, LayoutRect? Cell)>();
         foreach (var placed in page.Body)
             if (DocxFloating.HoldsAnchors(placed.Tree)) DocxFloating.Anchored(placed.Mount(), placed.At, found);
 

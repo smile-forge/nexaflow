@@ -90,7 +90,8 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
     {
         var box = DocxFloating.Box(this, anchor);
         var placement = anchor.Drawing.Placement;
-        if (placement.AllowOverlap || DocxKeepOff.Of(placement, box) is null) return box;
+        // One laid out in its table cell stands in the cell, whatever floats beside the table.
+        if (placement.AllowOverlap || (placement.LayoutInCell && anchor.Cell is not null) || DocxKeepOff.Of(placement, box) is null) return box;
 
         var before = this.KeepOffs.FindIndex(kept => ReferenceEquals(kept.Source, anchor.Drawing));
         if (before < 0) before = this.KeepOffs.Count;

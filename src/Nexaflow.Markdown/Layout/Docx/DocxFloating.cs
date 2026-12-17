@@ -6,10 +6,11 @@ namespace Nexaflow.Markdown.Layout.Docx;
 
 /// <summary>
 /// Where a drawing floating among the text is anchored on a page: the drawing, the top of the line holding its anchor and of the paragraph
-/// that line is in, where across the page the anchor stands, and the column it stands in — all in the page's own device-independent pixels.
+/// that line is in, where across the page the anchor stands, the column it stands in, and the table cell it is in, where it is in one — all in the
+/// page's own device-independent pixels.
 /// </summary>
 internal sealed record DocxAnchorAt(ContentPart Part, DocxDrawing Drawing, double LineTop, double ParagraphTop, double AnchorX, double ColumnX,
-                                    double ColumnWidth, string InPart);
+                                    double ColumnWidth, string InPart, LayoutRect? Cell = null);
 
 /// <summary>
 /// Places drawings floating among the text on their page, as Word places them (20.4.3): from the page, a margin, the column, the paragraph,
@@ -34,8 +35,12 @@ internal static class DocxFloating
         // Facing pages swap their inside and outside on even pages.
         var even = page.Number % 2 == 0;
 
+        // Laid out in the table cell its anchor is in, a drawing is placed against the cell where it says the page, a margin or the column.
+        var cell = placement.LayoutInCell ? anchor.Cell : null;
+
         var (fromX, spanX) = placement.Horizontal?.From switch
         {
+            not "character" when cell is { } inCell => (inCell.X, inCell.Width),
             "page" => (0, page.Width),
             "margin" => (left, right - left),
             "column" => (anchor.ColumnX, anchor.ColumnWidth),
@@ -49,6 +54,7 @@ internal static class DocxFloating
 
         var (fromY, spanY) = placement.Vertical?.From switch
         {
+            "page" or "margin" or "topMargin" or "bottomMargin" or "insideMargin" or "outsideMargin" when cell is { } inCell => (inCell.Y, inCell.Height),
             "page" => (0, page.Height),
             "margin" => (top, bottom - top),
             "paragraph" => (anchor.ParagraphTop, 0),
@@ -72,15 +78,15 @@ internal static class DocxFloating
     public static List<DocxAnchorAt> InMargins(DocxPage page)
     {
         var anchors = new List<DocxAnchorAt>();
-        var anchored = new List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)>();
+        var anchored = new List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X, LayoutRect? Cell)>();
         foreach (var margin in (ReadOnlySpan<(LayoutTree Tree, LayoutPoint At)?>)[page.Header, page.Footer])
         {
             if (margin is not var (tree, at)) continue;
 
             anchored.Clear();
             Anchored(tree, at, anchored);
-            foreach (var (part, drawing, line, x) in anchored)
-                anchors.Add(new DocxAnchorAt(part, drawing, line.Y, line.Y, x, at.X, DocxUnits.Dip(page.Section.TextWidth), DocxParts.Holding(part) ?? string.Empty));
+            foreach (var (part, drawing, line, x, cell) in anchored)
+                anchors.Add(new DocxAnchorAt(part, drawing, line.Y, line.Y, x, at.X, DocxUnits.Dip(page.Section.TextWidth), DocxParts.Holding(part) ?? string.Empty, cell));
         }
 
         return anchors;
@@ -111,26 +117,27 @@ internal static class DocxFloating
     /// <paramref name="at"/> being where <paramref name="tree"/> itself is put down — onto <paramref name="into"/>. A tree holding no anchor, through
     /// whatever it puts down, is passed over once that is known of it, so a table of rows holding none costs a look at each row.
     /// </summary>
-    public static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into)
+    public static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X, LayoutRect? Cell)> into)
     {
         if (!HoldsAnchors(tree)) return;
-        Anchored(tree, at, into, []);
+        Anchored(tree, at, into, [], null);
     }
 
     /// <summary>The same, of the tree <paramref name="mount"/> puts down — each part said as it stands now through the mount, a row laid from a reading before.</summary>
-    public static void Anchored(LayoutMount mount, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into)
+    public static void Anchored(LayoutMount mount, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X, LayoutRect? Cell)> into)
     {
         if (!HoldsAnchors(mount.Tree)) return;
-        Anchored(mount.Tree, at, into, [mount]);
+        Anchored(mount.Tree, at, into, [mount], null);
     }
 
     /// <summary>
     /// The same, each part a piece names said as it stands now through every mount walked through on the way down (<paramref name="through"/>),
     /// innermost first, as a piece's part is (<see cref="LayoutPiece.Part"/>) — so a drawing in a block put down again lazily is anchored where its
-    /// part stands now, not where it stood when the block was laid — said only for a piece anchoring a drawing.
+    /// part stands now, not where it stood when the block was laid — said only for a piece anchoring a drawing; with the box of the innermost table
+    /// cell holding it, <paramref name="cell"/> being that of the one holding <paramref name="tree"/>.
     /// </summary>
-    private static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X)> into,
-                                 List<LayoutMount> through)
+    private static void Anchored(LayoutTree tree, LayoutPoint at, List<(ContentPart Part, DocxDrawing Drawing, LayoutPoint Line, double X, LayoutRect? Cell)> into,
+                                 List<LayoutMount> through, LayoutRect? cell)
     {
         for (var piece = 0; piece < tree.Count; piece++)
         {
@@ -139,14 +146,29 @@ internal static class DocxFloating
                 if (!HoldsAnchors(mount.Tree)) continue;
 
                 through.Add(mount);
-                Anchored(mount.Tree, Origin(tree, piece, at), into, through);
+                Anchored(mount.Tree, Origin(tree, piece, at), into, through, CellAround(tree, piece, at) ?? cell);
                 through.RemoveAt(through.Count - 1);
                 continue;
             }
 
             if (tree.KindOf(piece) == DocxPieceKinds.Anchor && Restated(tree.PartOf(piece), through)?.TreePart() is { Node: DocxDrawing drawing } part)
-                into.Add((part, drawing, Origin(tree, 0, at), Origin(tree, piece, at).X));
+                into.Add((part, drawing, Origin(tree, 0, at), Origin(tree, piece, at).X, CellAround(tree, piece, at) ?? cell));
         }
+    }
+
+    /// <summary>The box of the innermost table cell of <paramref name="tree"/> holding its piece <paramref name="piece"/>, the tree put down at <paramref name="at"/> — null where none does.</summary>
+    private static LayoutRect? CellAround(LayoutTree tree, int piece, LayoutPoint at)
+    {
+        for (var up = tree.Piece(piece).Parent; up >= 0; up = tree.Piece(up).Parent)
+        {
+            if (tree.KindOf(up) != DocxPieceKinds.Cell) continue;
+
+            var origin = Origin(tree, up, at);
+            var box = tree.Piece(up).Box;
+            return new LayoutRect(origin.X + box.X, origin.Y + box.Y, box.Width, box.Height);
+        }
+
+        return null;
     }
 
     /// <summary><paramref name="part"/> said as it stands now, through each mount of <paramref name="through"/>, innermost first.</summary>

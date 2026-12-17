@@ -27,6 +27,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxWrapping.cs",
           "class": "DocxKeepOff"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxTableFloating.cs",
+          "class": "DocxTableFloating"
         }
       ]
     }

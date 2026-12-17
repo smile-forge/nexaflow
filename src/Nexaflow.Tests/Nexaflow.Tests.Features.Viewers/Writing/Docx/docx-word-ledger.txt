@@ -87,7 +87,6 @@ docspec_3a8bdff78d18 words not yet looked at
 docspec_3bc15974bf52 words not yet looked at; holds text-box, vml, vml-text
 docspec_3c80c6396e96 words not yet looked at
 docspec_3dc841b95268 words not yet looked at
-docspec_3e2426dfa194 words not yet looked at
 docspec_3f1cf82dad0c words not yet looked at
 docspec_3f4c2905289d words not yet looked at
 docspec_3f95549c9302 words not yet looked at
