@@ -162,11 +162,9 @@ read a file you can name with `graph cat` rather than searching for it. `| like`
 repository ("does anything still call X"), and then print `files` or `count`. Fanning out agents, hand each its
 files and its scope, or their sweeps slow each other down.
 
-The graph keeps up with your tree on its own — changed files are folded in before a query answers, and silence means
-current. The exception is a file deleted outside `graph edit` — by a pull, a merge, a checkout or by hand: its nodes
-keep answering until `nfi graph --no-incremental` rescans the tree, so run that after pulling or merging, and whenever
-an answer names a file that is not there. Each worktree has its own graph. Node ids: `product:<slug>` · `code:<relpath>#<astpath>` ·
-`file:<relpath>` · `external:<name>`.
+The graph keeps up with your tree on its own — files changed, added or deleted, by an edit, a pull, a merge or by hand,
+are folded in before a query answers, and silence means current. Each worktree has its own graph. Node ids:
+`product:<slug>` · `code:<relpath>#<astpath>` · `file:<relpath>` · `external:<name>`.
 
 ### Change — `graph edit`
 

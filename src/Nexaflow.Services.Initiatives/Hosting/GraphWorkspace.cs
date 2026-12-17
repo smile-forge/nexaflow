@@ -171,15 +171,6 @@ public sealed class GraphWorkspace : IDisposable
     /// <summary>Where source is actually read from, with the null meaning resolved.</summary>
     public string SourceRoot => CodeRoot ?? ProductRoot;
 
-    /// <summary>
-    /// Whether this graph is its tree's alone, so a file absent from the tree is one the tree no longer has. The main
-    /// checkout's graph is read on behalf of other trees too (<c>--main</c>), and there an absence proves nothing.
-    /// </summary>
-    public bool OwnsItsFiles => CodeRoot is { Length: > 0 } code
-                             && !string.Equals(Path.GetFullPath(code).TrimEnd('\\', '/'),
-                                               Path.GetFullPath(ProductRoot).TrimEnd('\\', '/'),
-                                               StringComparison.OrdinalIgnoreCase);
-
     /// <summary>Whether a graph has been built for this tree at all. False on a first run, and the one condition the
     /// caller has to handle rather than wait through.</summary>
     public bool Exists => Volatile.Read(ref _published) is not null || File.Exists(Store.GraphFilePath);
@@ -536,7 +527,7 @@ public sealed class GraphWorkspace : IDisposable
 
         List<string> toRead = [.. stale.Keys, .. drift.Added];
         var read    = GraphBuilder.RefreshFiles(draft, ProductRoot, toRead, CodeRoot, cancellation, progress);
-        var dropped = OwnsItsFiles ? drift.Absent.Where(rel => GraphBuilder.ForgetFile(draft, rel)).ToList() : [];
+        var dropped = drift.Absent.Where(rel => GraphBuilder.ForgetFile(draft, rel)).ToList();
 
         // With git just asked, the graph now describes the working tree — read or vouched — so the anchor moves to HEAD,
         // departing wherever the tree does and wherever a file could not be read.

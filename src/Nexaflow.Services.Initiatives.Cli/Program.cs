@@ -1876,8 +1876,7 @@ internal static class Program
         // costs more than parsing the files that changed. Deliberately no "now rebuild the graph": the files just edited
         // have already been merged back in, and saying it anyway only teaches the caller to distrust the tool between
         // builds. A full `graph build` is for the cross-file passes, not for editing.
-        // A file the edit took away is dropped rather than re-read: an absence on its own is no evidence, which is why
-        // RefreshFile leaves one alone, but this tree took this one away itself.
+        // A file the edit took away is dropped rather than re-read: RefreshFile only ever reads, so it is told to forget.
         // Not cancellable: the files are written, and a graph left describing them as they were is worse than an answer late.
         var forgotten = run.Refresh && held
             ? workspace.Update([.. outcome.Files.Where(f => f.After is not null).Select(f => f.RelativePath)],

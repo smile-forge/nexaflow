@@ -25,8 +25,8 @@ namespace Nexaflow.Services.Initiatives.Graph;
 /// <para>
 /// Additions need a walk, and a full scan narrows it to the directories the solution's projects live in: the whole
 /// repository is 17,038 files, 14,849 of them pinned submodule test corpora that cannot gain a file without a
-/// deliberate pin bump. Absences are reported, not acted on — whether an absent file is gone or was only ever
-/// another tree's is the graph's owner's call.
+/// deliberate pin bump. Absences are reported for the graph's owner to drop: every tree has a graph of its own, so a
+/// file the graph knows and the tree lacks is one the tree no longer has.
 /// </para>
 /// </summary>
 public static class GraphFreshness
