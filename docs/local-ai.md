@@ -244,12 +244,14 @@ flowchart LR
 ### One host process on one stack
 
 Local models run in `Nexaflow.AiHost`, a helper executable beside the app, as `Nexaflow.PrivilegeBridge` is. The app's
-`AiHostClient` starts it on the first request for a model, under a pipe name and a token only it knows, and binds it to a
-kill-on-close job object of the SDK's own (`HostProcessJob`) so it dies with the app. The host opens the pipe, only its own
+`AiHostClient` starts it on the first request for a model, under a pipe name and a token only it knows, and ties it to the
+app through what the app hands the SDK of the OS (`IAiHostSystem` — on Windows `WindowsAiHostSystem` in
+`Nexaflow.AiHost.Windows`, a kill-on-close job object, `HostProcessJob`) so it dies with the app; a client handed none is
+unreachable and says why (`AiHostClient.Unreachable`). The host opens the pipe, only its own
 account may open it, and serves every client that connects with the token (`HostListener`), each in a session of its own
 (`HostServer`); it ends once the last has gone. The SDK and the
 host keep their logs with one writer compiled into each (`AiHostLogFile`), and the host executable references nothing
-of Nexaflow's but its contracts. Another app joins the machine's service, or runs a host of its own, the same way, through
+of Nexaflow's but its contracts and what it needs of Windows (`Nexaflow.AiHost.Windows`). Another app joins the machine's service, or runs a host of its own, the same way, through
 the SDK alone — `Nexaflow.AiHost.Sample` is the shortest one, and `StandaloneSdkTests` holds the SDK to referencing nothing
 else of Nexaflow's and runs the sample against a real model. Every reason is something the test beds hit:
 
@@ -328,9 +330,9 @@ the app would give a host of its own, saying the PC's AI host service sets it (`
 `ConfigManager.RulingFor`, which any setting decided outside the app can use); the app's own share is kept, for a host it starts.
 
 **The service where it is installed, else a host of the app's own.** Where the machine has the host installed as its service
-(`SmileForgeAiHost`, on the pipe `SmileForge.AiHost`), a client joins it and uses nothing else: it asks Windows' service
-manager which process runs the service (`IAiHostService`, `AiHostService.Machine`), and speaks only where the process
-answering on the pipe is that one (`GetNamedPipeServerProcessId`) and welcomes it as that one — so something that took the
+(`SmileForgeAiHost`, on the pipe `SmileForge.AiHost`), a client joins it and uses nothing else: it asks the system's service
+manager which process runs the service (`IAiHostService`, `AiHostService.OnThisMachine`), and speaks only where the process
+answering on the pipe is that one (`IAiHostSystem.ServerProcessIdOf`) and welcomes it as that one — so something that took the
 pipe's name is never spoken to. A service that is not running, does not answer, is not what answers, speaks another protocol
 (`HelloRefused.Protocol` names the one it speaks) or turns the app away is no host: the request fails saying which
 (`AiHostFailure.Unavailable`), and no host of the app's own is started in its place. Where no service is installed, the app

@@ -44,7 +44,7 @@ internal sealed class ServiceUnderTest : IAsyncDisposable
         File.WriteAllText(policy, $$"""{ "logFolder": {{System.Text.Json.JsonSerializer.Serialize(logs)}} }""");
         string pipeName = "nexaflow-test-service-" + Guid.NewGuid().ToString("N");
         var log = new HostLog(logs, modelCalls: true);
-        var workers = new Recording(new ProcessWorkerLauncher(TestStore.HostPath, [AiHostProtocol.StoreArgument, store ?? Path.Combine(folder, "store"),
+        var workers = new Recording(new ProcessWorkerLauncher(MachineSystem.Instance, TestStore.HostPath, [AiHostProtocol.StoreArgument, store ?? Path.Combine(folder, "store"),
                                                                                     AiHostProtocol.PolicyArgument, policy], log));
         var pipes = new ServicePipes(pipeName, ServicePipes.For(WindowsIdentity.GetCurrent().User!));
         var supervisor = new WorkerSupervisor(pipes.AcceptAsync, workers, log, WorkerRestarts.Default, TimeProvider.System);
@@ -55,7 +55,7 @@ internal sealed class ServiceUnderTest : IAsyncDisposable
     /// <summary>An app joining the service as <paramref name="app"/>. It never starts a host of its own: a join that fails fails its
     /// request, saying so.</summary>
     public AiHostClient Join(string app, AiHostTimings? timings = null)
-        => new(new NoPrivateHost(), timings ?? AiHostTimings.Default, app: app, service: new ServiceInThisProcess(PipeName));
+        => new(MachineSystem.Instance, new NoPrivateHost(), timings ?? AiHostTimings.Default, app: app, service: new ServiceInThisProcess(PipeName));
 
     /// <summary>Stops the service — its worker as asked, or killed past the grace.</summary>
     public async ValueTask DisposeAsync()
@@ -89,7 +89,7 @@ internal sealed class ServiceUnderTest : IAsyncDisposable
     /// <summary>What an app joining the test's service starts in its place: nothing.</summary>
     private sealed class NoPrivateHost : IAiHostLauncher
     {
-        public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment)
+        public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment, IAiHostSystem system)
             => throw new AiHostException(AiHostFailure.Unavailable, "The test's service was not joined, and its apps start no host of their own.");
 
         public HostMemory Memory => HostMemory.Unbounded;

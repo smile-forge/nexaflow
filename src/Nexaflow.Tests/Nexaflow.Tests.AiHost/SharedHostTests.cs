@@ -38,7 +38,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService();
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, app: "Aria", service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, app: "Aria", service: service);
 
         await Describe(client);
         await Describe(client);
@@ -54,7 +54,7 @@ public class SharedHostTests
     {
         var share = HostMemory.Of(64L << 30, 35);
         await using var service = new FakeService { Memory = share };
-        await using var client = new AiHostClient(new FakeHost(), Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, new FakeHost(), Fast, service: service);
         Assert.IsNull(client.ServiceMemory, "nothing is known of the service before the app joins it");
 
         await Describe(client);
@@ -67,7 +67,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService { Installed = false };
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, service: service);
 
         await Describe(client);
 
@@ -80,7 +80,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService { Running = false };
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, service: service);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
 
@@ -94,7 +94,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService { Running = false };
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast with { ServiceCheck = TimeSpan.FromMilliseconds(50) }, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast with { ServiceCheck = TimeSpan.FromMilliseconds(50) }, service: service);
         bool toldBack = false;
         client.ReachabilityChanged += (_, _) => toldBack |= client.Unreachable is null;
 
@@ -113,7 +113,7 @@ public class SharedHostTests
     public async Task WithNoServiceInstalled_TheAppsModelsAreInReach()
     {
         await using var service = new FakeService { Installed = false };
-        await using var client = new AiHostClient(new FakeHost(), Fast with { ServiceCheck = TimeSpan.FromMilliseconds(50) }, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, new FakeHost(), Fast with { ServiceCheck = TimeSpan.FromMilliseconds(50) }, service: service);
 
         await Task.Delay(200);
 
@@ -132,7 +132,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService { ReportsProcessId = System.Environment.ProcessId + 1 };
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, service: service);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
 
@@ -146,7 +146,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService { SpeaksProtocol = AiHostProtocol.Version - 1 };
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, service: service);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
 
@@ -160,7 +160,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService { RefusesWith = "not granted" };
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, service: service);
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(() => Describe(client));
 
@@ -177,7 +177,7 @@ public class SharedHostTests
         {
             Serve = (request, channel) => Interlocked.Increment(ref served) == 1 ? FakeHost.Silent(request, channel) : FakeHost.Describe(request, channel),
         };
-        await using var client = new AiHostClient(new FakeHost(), Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, new FakeHost(), Fast, service: service);
         int exits = 0;
         client.HostExited += (_, _) => Interlocked.Increment(ref exits);
 
@@ -194,7 +194,7 @@ public class SharedHostTests
     {
         await using var service = new FakeService { AnswerPings = false, Serve = FakeHost.Silent };
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, service: service);
         int exits = 0;
         client.HostExited += (_, _) => Interlocked.Increment(ref exits);
 
@@ -212,7 +212,7 @@ public class SharedHostTests
     public async Task TheServiceLastJoined_RunsOnForTheApp_TillItStops()
     {
         await using var service = new FakeService();
-        await using var client = new AiHostClient(new FakeHost(), Fast, service: service);
+        await using var client = new AiHostClient(MachineSystem.Instance, new FakeHost(), Fast, service: service);
         client.RetireWhenIdle(TimeSpan.FromMilliseconds(100), holding: () => false);
         await Describe(client);
 

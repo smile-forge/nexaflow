@@ -8,8 +8,10 @@ using Nexaflow.Features.Audio.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Sound;
 using Nexaflow.Localization;
 using Nexaflow.Localization.Formatting;
+using Nexaflow.Media.Audio;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 
 namespace Nexaflow.Features.Audio.ViewModels;
@@ -53,10 +55,17 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     private bool _backgrounded;
     private IDisposable? _mediatedHandle;
 
+    private readonly ISoundDevices _speakers;
+    private readonly SoundFiles _songs;
+
+    /// <param name="speakers">The speakers the track is played to.</param>
+    /// <param name="songs">How a track's file is opened as sound, for playing, its waveform and the clip a model listens to.</param>
     public AudioViewModel(IReadOnlyList<string> paths, int startIndex, IShellServices shell, IVirtualFileSystem vfs,
-                          AudioConfig config, bool autoPlay = false)
+                          AudioConfig config, ISoundDevices speakers, SoundFiles songs, bool autoPlay = false)
     {
         _shell = shell;
+        _speakers = speakers;
+        _songs = songs;
         _config = config;
         _vfs = vfs;
         _files = new TrackFiles(vfs);
@@ -415,7 +424,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
     private async Task LoadWaveformAsync(string path, int token)
     {
-        var peaks = await Task.Run(() => WaveformAnalyzer.Analyze(path, WaveformBuckets));
+        var peaks = await Task.Run(() => WaveformAnalyzer.Analyze(_songs, path, WaveformBuckets));
         if (token == _loadToken && !_disposed) WaveformPeaks = peaks;
     }
 
@@ -539,7 +548,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
     private AudioPlaybackEngine CreateEngine()
     {
-        var engine = new AudioPlaybackEngine { Volume = (float)Volume };
+        var engine = new AudioPlaybackEngine(_speakers, _songs) { Volume = (float)Volume };
         engine.PlaybackEnded += OnEnginePlaybackEnded;
         engine.PlaybackFailed += OnEnginePlaybackFailed;
         return engine;

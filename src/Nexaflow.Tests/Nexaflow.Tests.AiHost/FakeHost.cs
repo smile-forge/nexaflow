@@ -56,7 +56,7 @@ internal sealed class FakeHost : IAiHostLauncher
 
     public FakeProcess? Last { get; private set; }
 
-    public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment)
+    public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment, IAiHostSystem system)
     {
         Interlocked.Increment(ref _starts);
         Environments.Enqueue(environment);

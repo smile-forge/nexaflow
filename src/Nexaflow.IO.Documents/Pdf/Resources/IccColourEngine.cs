@@ -2,15 +2,17 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Colour;
 using UglyToad.PdfPig.Graphics.Colors.Icc;
 
 namespace Nexaflow.IO.Documents.Pdf.Resources;
 
 /// <summary>
-/// Windows' colour engine as the PDF reader's, PdfPig's ICC profile service: colours an ICC profile describes — an ICCBased colour
-/// space, a JPEG 2000 image's own profile, the press profile device CMYK means (<see cref="PdfPressCmyk"/>) — converted to sRGB
-/// through the profile with Image Color Management, under the rendering intent the page asks for. One engine serves every
-/// document, so a profile many documents embed is read once, however many carry it.
+/// The system's colour engine (<see cref="NativeBinding.ColourEngine"/>) as the PDF reader's, PdfPig's ICC profile service: colours an
+/// ICC profile describes — an ICCBased colour space, a JPEG 2000 image's own profile, the press profile device CMYK means
+/// (<see cref="PdfPressCmyk"/>) — converted to sRGB through the profile under the rendering intent the page asks for. Where the system
+/// has no sRGB profile to convert to, no profile is read, and a colour space falls back to its alternate, as the PDF specification
+/// directs. One engine serves every document, so a profile many documents embed is read once, however many carry it.
 /// <para>
 /// A document's output intent is not drawn through: it says what the document was made for, and 14.11.5 leaves a reader free
 /// to disregard it, as readers showing a page on a screen do.
@@ -24,7 +26,7 @@ internal sealed class IccColourEngine : IIccProfileService
     public static IccColourEngine Shared { get; } = new();
 
     private readonly Lazy<IccTargets?> _targets = new(static () =>
-        InstalledBytes("sRGB Color Space Profile.icm") is { } srgb ? new IccTargets(srgb, IccLabIdentity.Bytes) : null);
+        NativeBinding.ColourEngine.Installed(SystemProfile.Srgb) is { } srgb ? new IccTargets(srgb, IccLabIdentity.Bytes) : null);
     private readonly ConcurrentDictionary<string, Lazy<IccProfileRead?>> _profiles = new();
 
     private IccColourEngine()
@@ -42,8 +44,8 @@ internal sealed class IccColourEngine : IIccProfileService
     }
 
     /// <summary>
-    /// The profile <paramref name="bytes"/> hold, or <see langword="null"/> where they hold none Windows can convert through, or
-    /// Windows has no sRGB profile to convert to.
+    /// The profile <paramref name="bytes"/> hold, or <see langword="null"/> where they hold none the engine can convert through, or
+    /// the system has no sRGB profile to convert to.
     /// </summary>
     public IccProfileRead? Profile(ReadOnlyMemory<byte> bytes)
     {
@@ -61,20 +63,6 @@ internal sealed class IccColourEngine : IIccProfileService
         return read.Value;
     }
 
-    /// <summary>A profile Windows installs in its colour directory, or <see langword="null"/> where it cannot be read.</summary>
-    public IccProfileRead? Installed(string name) => InstalledBytes(name) is { } bytes ? Profile(bytes) : null;
-
-    [LocalDiskOnly("colour profiles installed with Windows")]
-    private static byte[]? InstalledBytes(string name)
-    {
-        try
-        {
-            var path = Path.Combine(Environment.SystemDirectory, "spool", "drivers", "color", name);
-            return File.Exists(path) ? File.ReadAllBytes(path) : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+    /// <summary>A profile the system installs with itself, or <see langword="null"/> where it has none, or it cannot be read.</summary>
+    public IccProfileRead? Installed(SystemProfile profile) => NativeBinding.ColourEngine.Installed(profile) is { } bytes ? Profile(bytes) : null;
 }

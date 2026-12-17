@@ -7,7 +7,7 @@ using Nexaflow.Media.Png;
 using Nexaflow.Providers.Common;
 using Nexaflow.Providers.Local;
 using Nexaflow.AiHost.Catalog;
-using Nexaflow.IO.Native.Windows;
+
 
 namespace Nexaflow.Providers.AiHost;
 
@@ -24,9 +24,13 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
     private readonly OwnedModelRuntime _runtime;
     private readonly HostedModel?       _model;
 
+    private readonly IPictureDecoder _pictures;
+
+    /// <param name="pictures">The OS's codecs a picture to work from, and a mask, are decoded by.</param>
     public OwnedImageGenerationProvider(IBackgroundActivityManager activities, IModelAssetStore assets, IAiHost host, HostHolds holds,
-                                        MachineCards hardware, ProviderModel model)
+                                        MachineCards hardware, IPictureDecoder pictures, ProviderModel model)
     {
+    _pictures = pictures;
         _runtime = new OwnedModelRuntime(activities, assets, host, holds, hardware);
         _model   = OwnedModels.OfKind(ModelKind.ImageGeneration).FirstOrDefault(m => m.Id == model.Model);
         assets.Changed += OnAssetChanged;
@@ -189,13 +193,13 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
 
     /// <summary>Each picture to work from as its pixels, at the size it is: the host reads each at the size its model reads it at.</summary>
     /// <exception cref="ArgumentException">A picture cannot be read.</exception>
-    private static List<RgbPicture> Readable(IReadOnlyList<MediaBytes> pictures)
+    private List<RgbPicture> Readable(IReadOnlyList<MediaBytes> pictures)
     {
         var sources = new List<RgbPicture>(pictures.Count);
         foreach (var picture in pictures)
         {
             RgbPicture rgb;
-            try { rgb = new PictureDecoder().DecodeRgb(picture.Bytes); }
+            try { rgb = _pictures.DecodeRgb(picture.Bytes); }
             catch (InvalidDataException ex) { throw new ArgumentException($"A picture to work from cannot be read: {ex.Message}", nameof(pictures), ex); }
             sources.Add(rgb);
         }
@@ -207,10 +211,10 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
     /// — 255 where it is drawn again and 0 where the source is kept.
     /// </summary>
     /// <exception cref="ArgumentException">The mask cannot be read, or is not the first source's size.</exception>
-    private static byte[] Redrawn(MediaBytes stencil, RgbPicture first)
+    private byte[] Redrawn(MediaBytes stencil, RgbPicture first)
     {
         AlphaPicture alpha;
-        try { alpha = new PictureDecoder().DecodeAlpha(stencil.Bytes); }
+        try { alpha = _pictures.DecodeAlpha(stencil.Bytes); }
         catch (InvalidDataException ex) { throw new ArgumentException($"The mask cannot be read: {ex.Message}", nameof(stencil), ex); }
         if ((alpha.Width, alpha.Height) != (first.Width, first.Height))
             throw new ArgumentException($"The mask is {alpha.Width}x{alpha.Height}, not the {first.Width}x{first.Height} of the picture it lies over.", nameof(stencil));

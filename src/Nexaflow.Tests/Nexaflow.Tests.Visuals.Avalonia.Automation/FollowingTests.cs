@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Avalonia.Automation;
+using Nexaflow.Visuals.Avalonia.Automation.Windows;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Automation;
 

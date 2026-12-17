@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Nexaflow.Fonts;
 using Nexaflow.Markdown.Layout.Maths;
 
 namespace Nexaflow.Markdown.Layout.Docx;

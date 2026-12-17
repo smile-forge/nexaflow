@@ -13,6 +13,9 @@ public static class IconFonts
     /// <summary>The file the Fluent face ships as, among the app's faces (<see cref="AvaloniaFonts"/>).</summary>
     private const string FluentFile = "FluentSystemIcons-Resizable.ttf";
 
+    /// <summary>The file the monochrome emoji face ships as, among the app's faces.</summary>
+    private const string MonochromeEmojiFile = "NotoEmoji.ttf";
+
     /// <summary>
     /// The faces a character is looked for in after the surrounding text's, by its block: the map of WPF's composite font (its
     /// <c>GlobalUserInterface.CompositeFont</c>, as current Windows has it), so an icon is the same design in both shells — the
@@ -44,6 +47,12 @@ public static class IconFonts
     /// <summary>The bundled Fluent font, opened where every face the app ships is. Both faces share it; regular and filled are
     /// separate glyphs within it.</summary>
     public static FontFamily FluentFont => AvaloniaFonts.Instance.Family(FluentFile);
+
+    /// <summary>
+    /// The bundled monochrome emoji face (Noto Emoji): what a tinted emoji is drawn from where the face it is set in holds no outline
+    /// for it — a colour face drawn from bitmaps, as Android's and Apple's are.
+    /// </summary>
+    public static FontFamily MonochromeEmoji => AvaloniaFonts.Instance.Family(MonochromeEmojiFile);
 
     /// <summary>
     /// The family <paramref name="icon"/> is drawn in where the text around it is in <paramref name="surrounding"/>: the bundled face for

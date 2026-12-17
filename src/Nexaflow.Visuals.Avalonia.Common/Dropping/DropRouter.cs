@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Nexaflow.Interaction;
 using HeldKeys = Avalonia.Input.KeyModifiers;
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
+using Nexaflow.Visuals.Avalonia.Common.Input;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Dropping;
 
@@ -80,7 +81,7 @@ public sealed class DropRouter
     /// <param name="failed">Told what a target threw; nothing may escape into the platform's callback.</param>
     /// <param name="targetOf">A target an element stands for without being one — the shell's pages name their view-models so.</param>
     public static DropRouter Attach(Control root, Action<Exception> failed, Func<StyledElement, IDropTarget?>? targetOf = null)
-        => new(root, failed, targetOf, HeldButtons.Right);
+        => new(root, failed, targetOf, () => SystemInput.Current.IsRightButtonHeld);
 
     /// <summary>As <see cref="Attach(Control, Action{Exception}, Func{StyledElement, IDropTarget?}?)"/>, asking <paramref name="rightButtonHeld"/> which button drags.</summary>
     internal static DropRouter Attach(Control root, Action<Exception> failed, Func<StyledElement, IDropTarget?>? targetOf, Func<bool> rightButtonHeld)

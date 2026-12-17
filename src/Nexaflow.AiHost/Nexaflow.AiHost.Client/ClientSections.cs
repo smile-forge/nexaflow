@@ -1,6 +1,5 @@
+using System.Buffers;
 using System.Collections.Concurrent;
-using System.ComponentModel;
-using System.Runtime.Versioning;
 using Nexaflow.AiHost.Contracts;
 
 namespace Nexaflow.AiHost.Client;
@@ -12,9 +11,9 @@ namespace Nexaflow.AiHost.Client;
 /// page fault for every page. A block the app is given — a reply's, or one it asked for to write a request into — is the host's again
 /// when the app disposes it, or once the request it was sent in ends.
 /// </summary>
+/// <param name="system">Where the host's sections are opened.</param>
 /// <param name="send">Sends a message on the connection the sections belong to.</param>
-[SupportedOSPlatform("windows")]
-internal sealed class ClientSections(Func<HostMessage, Task> send) : ISectionHolder
+internal sealed class ClientSections(IAiHostSystem system, Func<HostMessage, Task> send) : ISectionHolder
 {
     private readonly ConcurrentDictionary<long, TaskCompletionSource<HostMessage>> _asked = new();
     private readonly Lock _gate = new();
@@ -22,9 +21,9 @@ internal sealed class ClientSections(Func<HostMessage, Task> send) : ISectionHol
     private long _nextTicket;
 
     /// <summary>The app's view of one section, and how many of its blocks are out.</summary>
-    private sealed class View(SharedSection mapping)
+    private sealed class View(MemoryManager<byte> mapping)
     {
-        public SharedSection Mapping => mapping;
+        public MemoryManager<byte> Mapping => mapping;
 
         public int Users { get; set; }
 
@@ -85,9 +84,9 @@ internal sealed class ClientSections(Func<HostMessage, Task> send) : ISectionHol
         {
             if (!_views.TryGetValue(id, out view!))
             {
-                SharedSection mapping;
-                try { mapping = SharedSection.Open(name, capacity); }
-                catch (Win32Exception ex) { throw new InvalidDataException($"The AI host's shared section {name} could not be opened: {ex.Message}", ex); }
+                MemoryManager<byte> mapping;
+                try { mapping = system.OpenSection(name, capacity); }
+                catch (IOException ex) { throw new InvalidDataException($"The AI host's shared section {name} could not be opened: {ex.Message}", ex); }
                 _views[id] = view = new View(mapping);
             }
             else if (view.Closing || view.Mapping.Memory.Length != capacity)

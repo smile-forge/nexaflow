@@ -98,7 +98,7 @@ public class SharedBytesTests
         joined.AppSections.Closed(closed.Id);
 
         Assert.AreEqual(id, closed.Id);
-        Assert.ThrowsExactly<System.ComponentModel.Win32Exception>(() => SharedSection.Open(name, HostSections.Capacity(3 << 20)), "closed at both ends, the section is gone");
+        Assert.ThrowsExactly<IOException>(() => MachineSystem.Instance.OpenSection(name, HostSections.Capacity(3 << 20)), "closed at both ends, the section is gone");
     }
 
     [TestMethod]
@@ -118,7 +118,7 @@ public class SharedBytesTests
         Assert.AreEqual(9, drawn.Rgb.Span[100], "what the app holds stays readable while it holds it");
         string name = drawn.Rgb.SectionName!;
         drawn.Rgb.Dispose();
-        Assert.ThrowsExactly<System.ComponentModel.Win32Exception>(() => SharedSection.Open(name, 3 << 20), "its last block disposed, the view goes too");
+        Assert.ThrowsExactly<IOException>(() => MachineSystem.Instance.OpenSection(name, 3 << 20), "its last block disposed, the view goes too");
     }
 
     [TestMethod]
@@ -149,7 +149,7 @@ public class SharedBytesTests
     [TestMethod]
     public void ARequestsSections_GoBackWhenItEnds_ThoseItMadeButNeverSentToo_ThoseItSentAreTheApps()
     {
-        using var sections = new HostSections(WindowsIdentity.GetCurrent().User!, TimeProvider.System, _ => Task.CompletedTask);
+        using var sections = new HostSections(MachineSystem.Instance, WindowsIdentity.GetCurrent().User!, TimeProvider.System, _ => Task.CompletedTask);
         var lent = sections.Allocate(SharedBytes.InlineLimit + 1)!;
         var named = sections.Read(lent.SectionId!.Value, lent.SectionName!, lent.Length, lent.Capacity);
         var request = new RequestSections(sections);
@@ -174,7 +174,7 @@ public class SharedBytesTests
     public void ASection_IsOpenToTheHostsAccountAndTheAppsAlone()
     {
         var app = new SecurityIdentifier(WellKnownSidType.LocalServiceSid, null);
-        using var sections = new HostSections(app, TimeProvider.System, _ => Task.CompletedTask);
+        using var sections = new HostSections(MachineSystem.Instance, app, TimeProvider.System, _ => Task.CompletedTask);
         using var made = sections.Create(SharedBytes.InlineLimit + 1);
 
         var descriptor = DescriptorOf(made.SectionName!);
@@ -363,10 +363,10 @@ public class SharedBytesTests
             var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync());
             HostChannel? app = null;
-            var appSections = new ClientSections(message => app!.SendAsync(message));
+            var appSections = new ClientSections(MachineSystem.Instance, message => app!.SendAsync(message));
             app = new HostChannel(server, appSections);
             HostChannel? host = null;
-            var hostSections = new HostSections(WindowsIdentity.GetCurrent().User!, clock ?? TimeProvider.System, message => host!.SendAsync(message));
+            var hostSections = new HostSections(MachineSystem.Instance, WindowsIdentity.GetCurrent().User!, clock ?? TimeProvider.System, message => host!.SendAsync(message));
             host = new HostChannel(client, hostSections);
             return new Joined { App = app, Host = host, HostSections = hostSections, AppSections = appSections };
         }

@@ -17,12 +17,30 @@ namespace Nexaflow.Visuals.Avalonia.Common.Controls;
 /// on every monitor, so what the user points at cannot move under them and the colour returned is exactly the
 /// pixel they chose — whatever each monitor's scale. A loupe follows the cursor with the magnified pixels and the
 /// hex under it. Click to take it; Esc or a right-click cancels (null).
+/// <para>
+/// The screen is reached through the system's <see cref="IScreenSampling"/>, installed by the app as it starts. Where it has
+/// none, <see cref="IsAvailable"/> is false and the colour picker offers no eyedropper.
+/// </para>
 /// </summary>
 public static class ScreenEyedropper
 {
+    private static IScreenSampling? _sampling;
+
+    /// <summary>Whether this system lets the screen be sampled.</summary>
+    public static bool IsAvailable => _sampling is not null;
+
+    /// <summary>Installs the system's means of sampling the screen, before the first picker is shown.</summary>
+    public static void Use(IScreenSampling sampling)
+    {
+        ArgumentNullException.ThrowIfNull(sampling);
+        _sampling = sampling;
+    }
+
     public static Task<Color?> PickAsync()
     {
-        var shot    = DesktopShot.Capture();
+        var sampling = _sampling
+            ?? throw new InvalidOperationException("This system has no means of sampling the screen, so no picker offers an eyedropper.");
+        var shot    = new DesktopShot(sampling.Photograph());
         var result  = new TaskCompletionSource<Color?>();
         var windows = new List<Window>();
 
@@ -32,8 +50,8 @@ public static class ScreenEyedropper
             foreach (var w in windows) w.Close();
         }
 
-        foreach (var monitor in Native.MonitorBounds())
-            windows.Add(new EyedropperWindow(shot, monitor, Finish));
+        foreach (var monitor in sampling.Monitors())
+            windows.Add(new EyedropperWindow(sampling, shot, monitor, Finish));
 
         foreach (var w in windows) w.Show();
         windows.FirstOrDefault()?.Activate();
@@ -46,18 +64,18 @@ public static class ScreenEyedropper
         private readonly byte[] _pixels;
         private readonly int _stride;
 
-        private DesktopShot(byte[] pixels, PixelSize size, int left, int top)
+        public DesktopShot(ScreenPicture picture)
         {
-            _pixels = pixels;
-            _stride = size.Width * 4;
-            Size    = size;
-            Left    = left;
-            Top     = top;
+            _pixels = picture.Bgra;
+            Size    = picture.Size;
+            _stride = Size.Width * 4;
+            Left    = picture.Origin.X;
+            Top     = picture.Origin.Y;
 
-            Image = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+            Image = new WriteableBitmap(Size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
             using var frame = Image.Lock();
-            for (var row = 0; row < size.Height; row++)
-                Marshal.Copy(pixels, row * _stride, frame.Address + row * frame.RowBytes, _stride);
+            for (var row = 0; row < Size.Height; row++)
+                Marshal.Copy(_pixels, row * _stride, frame.Address + row * frame.RowBytes, _stride);
         }
 
         public WriteableBitmap Image { get; }
@@ -72,35 +90,6 @@ public static class ScreenEyedropper
             var i = y * _stride + x * 4;
             return Color.FromRgb(_pixels[i + 2], _pixels[i + 1], _pixels[i]);
         }
-
-        public static DesktopShot Capture()
-        {
-            var (left, top, width, height) = Native.VirtualScreen();
-            var screenDc = Native.GetDC(IntPtr.Zero);
-            var memDc    = Native.CreateCompatibleDC(screenDc);
-
-            // A top-down 32-bit section: BitBlt writes the desktop straight into memory this process can read.
-            var header = new Native.BITMAPINFOHEADER
-            {
-                biSize = Marshal.SizeOf<Native.BITMAPINFOHEADER>(), biWidth = width, biHeight = -height, biPlanes = 1, biBitCount = 32,
-            };
-            var section = Native.CreateDIBSection(screenDc, ref header, 0, out var bits, IntPtr.Zero, 0);
-            var old     = Native.SelectObject(memDc, section);
-            try
-            {
-                Native.BitBlt(memDc, 0, 0, width, height, screenDc, left, top, Native.SRCCOPY | Native.CAPTUREBLT);
-                var pixels = new byte[width * 4 * height];
-                Marshal.Copy(bits, pixels, 0, pixels.Length);
-                return new DesktopShot(pixels, new PixelSize(width, height), left, top);
-            }
-            finally
-            {
-                Native.SelectObject(memDc, old);
-                Native.DeleteObject(section);
-                Native.DeleteDC(memDc);
-                Native.ReleaseDC(IntPtr.Zero, screenDc);
-            }
-        }
     }
 
     /// <summary>One monitor's share of the frozen desktop, with the loupe.</summary>
@@ -109,6 +98,7 @@ public static class ScreenEyedropper
         private const int LoupePixels = 11;
         private const double LoupeSize = 110;
 
+        private readonly IScreenSampling _sampling;
         private readonly DesktopShot _shot;
         private readonly Action<Color?> _finish;
         private readonly Border _loupe;
@@ -117,10 +107,11 @@ public static class ScreenEyedropper
         private readonly TextBlock _loupeHex;
         private readonly Canvas _canvas;
 
-        public EyedropperWindow(DesktopShot shot, PixelRect monitor, Action<Color?> finish)
+        public EyedropperWindow(IScreenSampling sampling, DesktopShot shot, PixelRect monitor, Action<Color?> finish)
         {
-            _shot   = shot;
-            _finish = finish;
+            _sampling = sampling;
+            _shot     = shot;
+            _finish   = finish;
 
             WindowDecorations     = WindowDecorations.None;
             CanResize             = false;
@@ -172,7 +163,7 @@ public static class ScreenEyedropper
 
             // Over the monitor to the pixel, whatever its scale: the size a window asks for in DIPs would be the monitor's only at
             // the scale it opened on.
-            Opened          += (_, _) => { if (TryGetPlatformHandle()?.Handle is { } hwnd) Native.PlaceOver(hwnd, monitor); };
+            Opened          += (_, _) => _sampling.PlaceOver(this, monitor);
             PointerMoved    += (_, e) => Track(e.GetPosition(_canvas));
             PointerReleased += (_, e) => _finish(e.InitialPressMouseButton == MouseButton.Left ? Sample() : null);
             KeyDown         += (_, e) => { if (e.Key == Key.Escape) _finish(null); };
@@ -181,13 +172,13 @@ public static class ScreenEyedropper
 
         private Color? Sample()
         {
-            var p = Native.CursorPosition();
+            var p = _sampling.Pointer();
             return _shot.At(p.X, p.Y);
         }
 
         private void Track(Point inWindow)
         {
-            var p = Native.CursorPosition();
+            var p = _sampling.Pointer();
             var half = LoupePixels / 2;
             var x = Math.Clamp(p.X - _shot.Left - half, 0, _shot.Size.Width  - LoupePixels);
             var y = Math.Clamp(p.Y - _shot.Top  - half, 0, _shot.Size.Height - LoupePixels);
@@ -209,90 +200,5 @@ public static class ScreenEyedropper
             Canvas.SetLeft(_loupe, left);
             Canvas.SetTop(_loupe, top);
         }
-    }
-
-    private static class Native
-    {
-        public const int SRCCOPY = 0x00CC0020;
-        public const int CAPTUREBLT = 0x40000000;
-        private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
-        private const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
-        private static readonly IntPtr HWND_TOPMOST = new(-1);
-
-        public static (int Left, int Top, int Width, int Height) VirtualScreen()
-            => (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
-                GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
-
-        public static List<PixelRect> MonitorBounds()
-        {
-            var list = new List<PixelRect>();
-            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr monitor, IntPtr _, ref RECT _, IntPtr _) =>
-            {
-                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-                if (GetMonitorInfo(monitor, ref info))
-                {
-                    var r = info.rcMonitor;
-                    list.Add(new PixelRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top));
-                }
-                return true;
-            }, IntPtr.Zero);
-            return list;
-        }
-
-        public static void PlaceOver(IntPtr hwnd, PixelRect bounds)
-            => SetWindowPos(hwnd, HWND_TOPMOST, bounds.X, bounds.Y, bounds.Width, bounds.Height, SWP_SHOWWINDOW | SWP_NOACTIVATE);
-
-        public static POINT CursorPosition()
-        {
-            GetCursorPos(out var p);
-            return p;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        public struct POINT { public int X, Y; }
-
-        [StructLayout(LayoutKind.Sequential)]
-        public struct RECT { public int Left, Top, Right, Bottom; }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct MONITORINFO
-        {
-            public int cbSize;
-            public RECT rcMonitor;
-            public RECT rcWork;
-            public uint dwFlags;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        public struct BITMAPINFOHEADER
-        {
-            public int biSize;
-            public int biWidth;
-            public int biHeight;
-            public short biPlanes;
-            public short biBitCount;
-            public int biCompression;
-            public int biSizeImage;
-            public int biXPelsPerMeter;
-            public int biYPelsPerMeter;
-            public int biClrUsed;
-            public int biClrImportant;
-        }
-
-        private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr dc, ref RECT rect, IntPtr data);
-
-        [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
-        [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorEnumProc callback, IntPtr data);
-        [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
-        [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
-        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
-        [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hwnd);
-        [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
-        [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);
-        [DllImport("gdi32.dll")] public static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER header, uint usage, out IntPtr bits, IntPtr section, uint offset);
-        [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
-        [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
-        [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr dc);
-        [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr dest, int x, int y, int cx, int cy, IntPtr src, int sx, int sy, int rop);
     }
 }

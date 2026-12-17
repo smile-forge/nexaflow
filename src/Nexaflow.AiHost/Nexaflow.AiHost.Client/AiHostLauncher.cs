@@ -7,7 +7,8 @@ namespace Nexaflow.AiHost.Client;
 /// <summary>Starts a host that will connect to <c>pipeName</c> and prove itself with <c>token</c>.</summary>
 public interface IAiHostLauncher
 {
-    IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment);
+    /// <param name="system">What the host is started on: the system that ties it to this app's life.</param>
+    IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment, IAiHostSystem system);
 
     /// <summary>The share of this machine's memory the models on a host it starts may hold, as that host finds it.</summary>
     HostMemory Memory { get; }
@@ -42,7 +43,7 @@ public sealed class ProcessAiHostLauncher(string hostPath, string? store = null,
                                           int memoryShare = AiHostProtocol.DefaultMemoryShare, Func<string?>? logDirectory = null,
                                           bool downloads = true) : IAiHostLauncher
 {
-    public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment)
+    public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment, IAiHostSystem system)
     {
         if (!File.Exists(hostPath))
             throw new AiHostException(AiHostFailure.Unavailable, $"The AI host is not installed ({hostPath}).");
@@ -80,7 +81,7 @@ public sealed class ProcessAiHostLauncher(string hostPath, string? store = null,
 
         var process = Process.Start(info)
             ?? throw new AiHostException(AiHostFailure.Unavailable, "The AI host could not be started.");
-        HostProcessJob.Assign(process.Handle);
+        system.EndWithThisProcess(process);
         process.StandardInput.WriteLine(token);
         process.StandardInput.Close();
         return new HostProcess(process, logs);

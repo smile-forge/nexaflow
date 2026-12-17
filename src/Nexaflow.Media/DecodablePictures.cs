@@ -1,8 +1,8 @@
 namespace Nexaflow.Media;
 
 /// <summary>
-/// The picture files Windows' imaging decodes, by extension: what a feature offers to open, or accepts dropped, as a
-/// picture.
+/// The picture files Nexaflow reads on every system, by extension — by Media's own decoders, or Skia's, which the app carries: what a
+/// feature offers to open, or accepts dropped, as a picture.
 /// </summary>
 public static class DecodablePictures
 {

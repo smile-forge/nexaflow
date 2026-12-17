@@ -30,6 +30,8 @@
     <ProjectReference Include="..\Nexaflow.Markdown\Nexaflow.Markdown.csproj" />
     <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+    <!-- Where a face's tables say its lines and rules go (Nexaflow.Fonts), read from the bytes its Skia face hands over (SkiaFace). -->
+    <ProjectReference Include="..\Nexaflow.Fonts\Nexaflow.Fonts.csproj" />
     <!-- The text pattern a screen reader walks a document by, which Avalonia has none of: the surface's peer gives it through the bridge's
          contract, and a window the bridge is installed on reads it. -->
     <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Automation\Nexaflow.Visuals.Avalonia.Automation.csproj" />

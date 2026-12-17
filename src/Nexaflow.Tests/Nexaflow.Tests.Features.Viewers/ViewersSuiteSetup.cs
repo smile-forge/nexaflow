@@ -1,6 +1,8 @@
 using Nexaflow.IO.Native;
 using Nexaflow.IO.Common;
 using Nexaflow.Features.Compressed.Handlers;
+using Nexaflow.Media.Audio;
+using Nexaflow.Features.Images.Services;
 
 namespace Nexaflow.Tests.Features;
 
@@ -11,10 +13,20 @@ namespace Nexaflow.Tests.Features;
 [TestClass]
 public static class ViewersSuiteSetup
 {
+    /// <summary>What this OS answers, made once as the app makes it: its speakers, codecs and encoders for the players under test.</summary>
+    public static NativeSystem Native { get; private set; } = null!;
+
+    /// <summary>Sound files opened as the app opens them.</summary>
+    public static SoundFiles Songs => new(Native.SoundDecoder);
+
+    /// <summary>What a slideshow plays its music and makes its film through, as the Images feature is handed it.</summary>
+    public static SlideshowMedia Slideshow => new(Native.Sound, Songs, Native.Video);
+
     [AssemblyInitialize]
     public static void Init(TestContext _)
     {
-        NativeSystem.ForThisMachine().Bind();
+        Native = NativeSystem.ForThisMachine();
+        Native.Bind();
         Localization.EnglishStrings.Use();
         AvaloniaPlatform.Start();
 

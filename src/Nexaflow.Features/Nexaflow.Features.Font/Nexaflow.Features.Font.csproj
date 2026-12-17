@@ -32,6 +32,8 @@
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <!-- The VFS a font file is read through, on disk, in an archive or on a location. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- What a face's tables say: the table directory, names, character map and the metrics' fields (Nexaflow.Fonts). -->
+    <ProjectReference Include="..\..\Nexaflow.Fonts\Nexaflow.Fonts.csproj" />
     <!-- [ViewFor], {loc:Str} and the page search's chip. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>

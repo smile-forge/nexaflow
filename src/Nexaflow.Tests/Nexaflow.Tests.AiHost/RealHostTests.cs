@@ -31,8 +31,8 @@ public class RealHostTests
     {
         public IAiHostProcess? Process { get; private set; }
 
-        public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment)
-            => Process = inner.Start(pipeName, token, environment);
+        public IAiHostProcess Start(string pipeName, string token, AiHostEnvironment environment, IAiHostSystem system)
+            => Process = inner.Start(pipeName, token, environment, system);
 
         public HostMemory Memory => inner.Memory;
     }
@@ -40,7 +40,7 @@ public class RealHostTests
     [TestMethod]
     public async Task TheHostDescribesItsRuntime()
     {
-        await using var client = new AiHostClient(new ProcessAiHostLauncher(HostPath, _aiDir));
+        await using var client = new AiHostClient(MachineSystem.Instance, new ProcessAiHostLauncher(HostPath, _aiDir));
 
         HostDescription? description = null;
         await foreach (var reply in client.SendAsync(id => new DescribeHost(id), TimeSpan.FromSeconds(30)))
@@ -57,7 +57,7 @@ public class RealHostTests
     public async Task TheHostLogs_InTheFolderTheAppNames()
     {
         var logs = Path.Combine(_aiDir, "safety-logs");
-        await using (var client = new AiHostClient(new ProcessAiHostLauncher(HostPath, _aiDir, logDirectory: () => logs)))
+        await using (var client = new AiHostClient(MachineSystem.Instance, new ProcessAiHostLauncher(HostPath, _aiDir, logDirectory: () => logs)))
             await foreach (var _ in client.SendAsync(id => new DescribeHost(id), TimeSpan.FromSeconds(30))) { }
 
         var kept = Directory.EnumerateFiles(logs, "aihost-*.log").ToList();
@@ -70,7 +70,7 @@ public class RealHostTests
     public async Task TheHostExits_WhenTheAppLetsGo()
     {
         var launcher = new Recording(new ProcessAiHostLauncher(HostPath, _aiDir));
-        var client = new AiHostClient(launcher);
+        var client = new AiHostClient(MachineSystem.Instance, launcher);
         await foreach (var _ in client.SendAsync(id => new DescribeHost(id), TimeSpan.FromSeconds(30))) { }
         var exited = launcher.Process!.Exited;
 
@@ -82,7 +82,7 @@ public class RealHostTests
     [TestMethod]
     public async Task AnApp_LearnsWhatIsInTheHostsStore_AndIsRefusedWhatTheHostWillNotFetch()
     {
-        await using var client = new AiHostClient(new ProcessAiHostLauncher(HostPath, _aiDir, downloads: false));
+        await using var client = new AiHostClient(MachineSystem.Instance, new ProcessAiHostLauncher(HostPath, _aiDir, downloads: false));
         var store = new AiHostModelStore(client);
         await store.RefreshAsync();
         var named = HostCatalog.Models.SelectMany(m => m.Files).Where(f => f.Archive is null).MinBy(f => f.Size)!;
@@ -101,7 +101,7 @@ public class RealHostTests
     [TestMethod]
     public async Task AMissingHost_IsUnavailable()
     {
-        await using var client = new AiHostClient(new ProcessAiHostLauncher(Path.Combine(_aiDir, "absent.exe"), _aiDir));
+        await using var client = new AiHostClient(MachineSystem.Instance, new ProcessAiHostLauncher(Path.Combine(_aiDir, "absent.exe"), _aiDir));
 
         var ex = await Assert.ThrowsExactlyAsync<AiHostException>(async () =>
         {

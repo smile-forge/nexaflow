@@ -8,6 +8,8 @@ using Nexaflow.IO.Common;
 
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
+using Nexaflow.IO.Common.Sound;
+using Nexaflow.Media.Audio;
 
 namespace Nexaflow.Features.Audio;
 
@@ -24,11 +26,18 @@ public sealed class AudioTabRegistration : IPageRegistration
     private readonly AudioConfig _config;
     private readonly IVirtualFileSystem _vfs;
 
-    public AudioTabRegistration(IShellServices shell, AudioConfig config, IVirtualFileSystem vfs)
+    private readonly ISoundDevices _speakers;
+    private readonly SoundFiles _songs;
+
+    /// <param name="speakers">The OS's speakers a track is played to.</param>
+    /// <param name="decoder">The OS's decoders, for the tracks Nexaflow does not decode itself.</param>
+    public AudioTabRegistration(IShellServices shell, AudioConfig config, IVirtualFileSystem vfs, ISoundDevices speakers, ISoundDecoder decoder)
     {
         _shell = shell;
         _config = config;
         _vfs = vfs;
+        _speakers = speakers;
+        _songs = new SoundFiles(decoder);
     }
 
     public static string StaticPageKind => "Audio";
@@ -93,7 +102,7 @@ public sealed class AudioTabRegistration : IPageRegistration
 
         page.ViewModelFactory = () =>
         {
-            var vm = new AudioViewModel(paths, index, _shell, _vfs, _config, autoPlay) { Draft = draft };
+            var vm = new AudioViewModel(paths, index, _shell, _vfs, _config, _speakers, _songs, autoPlay) { Draft = draft };
             return vm;
         };
 

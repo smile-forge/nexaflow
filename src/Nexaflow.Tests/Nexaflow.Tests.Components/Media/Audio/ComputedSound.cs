@@ -1,4 +1,5 @@
 using Nexaflow.Media.Audio;
+using Nexaflow.IO.Common.Sound;
 
 namespace Nexaflow.Tests.Components.Media;
 

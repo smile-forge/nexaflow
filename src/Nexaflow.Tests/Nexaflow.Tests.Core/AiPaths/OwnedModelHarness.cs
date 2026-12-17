@@ -12,6 +12,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Providers.AiHost;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.AiHost.Windows;
 
 namespace Nexaflow.Tests.Core.AiPaths;
 
@@ -49,7 +50,7 @@ internal static class OwnedModelHarness
             // These tests check the app's own paths through the model, not the model: it takes the likeliest token each
             // time, so a run gives the same replies as the last, whatever its sampling would draw.
             Environment.SetEnvironmentVariable("NEXAFLOW_AI_GREEDY", "1");
-            _host = new AiHostClient(new ProcessAiHostLauncher(Path.Combine(AppContext.BaseDirectory, "AiHost", "Nexaflow.AiHost.exe"),
+            _host = new AiHostClient(new WindowsAiHostSystem(), new ProcessAiHostLauncher(Path.Combine(AppContext.BaseDirectory, "AiHost", "Nexaflow.AiHost.exe"),
                                                                store: root, downloads: false));
             var store = new AiHostModelStore(_host);
             await store.RefreshAsync();

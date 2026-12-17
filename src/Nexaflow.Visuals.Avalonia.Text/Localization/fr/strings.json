@@ -51,5 +51,6 @@
   "Text.Print.Reading": "Demande à l’imprimante sur quoi elle imprime…",
   "Text.Print.NoPaper": "Cette imprimante ne nomme aucun papier sur lequel elle imprime.",
   "Text.Print.Unreadable": "Impossible de demander à {0} comment elle imprime\u00A0: {1}",
-  "Text.Print.NoPrinter": "Aucune imprimante n’est installée."
+  "Text.Print.NoPrinter": "Aucune imprimante n’est installée.",
+  "Text.Print.NoSpooler": "Ce système n’offre à Nexaflow aucun moyen d’imprimer."
 }

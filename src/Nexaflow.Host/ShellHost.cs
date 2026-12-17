@@ -15,6 +15,8 @@ using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Features.Common.Help;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.IO.Native;
+using Nexaflow.AiHost.Contracts;
+using Nexaflow.AiHost.Windows;
 
 namespace Nexaflow.Host;
 
@@ -38,7 +40,7 @@ public sealed record ShellHostOptions(AppDataFolders Folders, string Version, bo
 /// <param name="FenceDrawn">Whether a fenced markdown block of an info string is drawn as something other than its text — a
 /// chart, a formula — by the toolkit's renderer: what a help page's searchable text leaves out.</param>
 /// <param name="Framing">Fits a picture to the frame a video model starts its clip from, with the toolkit's imaging.</param>
-/// <param name="Speech">Opens the microphone and speakers a spoken conversation is held through, the platform's devices.</param>
+
 /// <param name="Printing">Prints what a page offers to print, through the platform's print system.</param>
 /// <param name="Diagrams">Lays out and paints a Mermaid diagram away from every window, as the platform measures and paints text —
 /// what a figure read off a page and drawn again as a diagram is checked against.</param>
@@ -57,7 +59,6 @@ public sealed record ShellPlatform(
     System.Reflection.Assembly App,
     Func<string?, bool> FenceDrawn,
     IPictureFitting Framing,
-    ISpeechDevices Speech,
     IPrinting Printing,
     IDiagramPictures Diagrams,
     Action<ShellConfig> ApplyAppearance,
@@ -265,9 +266,9 @@ public sealed class ShellHost : IAsyncDisposable
         var pictureErasing   = new PictureErasing(new OwnedPictureErasing(Activities, assets, _aiHost, holds, hardware), assets, Activities);
         var sceneDepth       = new SceneDepthEstimation(new OwnedSceneDepth(Activities, assets, _aiHost, holds, hardware), assets, Activities);
         // Not a feature's tool: the check Enhanced AI Protection Mode holds every picture made to, which Core runs itself.
-        var pictureChecking  = new PictureChecking(new OwnedPictureChecking(Activities, assets, _aiHost, holds, hardware), assets, Activities);
+        var pictureChecking  = new PictureChecking(new OwnedPictureChecking(Activities, assets, _aiHost, holds, hardware, Native.Pictures), assets, Activities);
         Providers = new ProviderManager(Config, Activities, assets, _residency,
-            [_aiHost, holds, hardware,
+            [_aiHost, holds, hardware, Native.Pictures, Native.Video,
              new LocalModelDownloads(assets, Activities, UseLocalModel), _cudaPack, pictureTools, pictureSelection,
              pageReading, pictureErasing, sceneDepth, pictureChecking],
             logs.CreateLogger<ProviderManager>());
@@ -325,9 +326,13 @@ public sealed class ShellHost : IAsyncDisposable
         Features.ProvideTool<ISceneDepth>(sceneDepth);
         Features.ProvideTool(platform.Printing);
         Features.ProvideTool(platform.Diagrams);
-        // What the OS answers that a feature may ask for by its contract: the serial ports, and pictures decoded by the OS's codecs.
+        // What the OS answers that a feature may ask for by its contract: the serial ports, pictures and sound decoded by the OS's codecs,
+        // the speakers, and films encoded by the OS's encoders.
         Features.ProvideTool(Native.SerialPorts);
         Features.ProvideTool(Native.Pictures);
+        Features.ProvideTool(Native.Sound);
+        Features.ProvideTool(Native.SoundDecoder);
+        Features.ProvideTool(Native.Video);
 
         // UI-test automation (--uiTest) drives the app far faster than a human and would outrun the
         // post-paint background warm-up, racing features that haven't loaded yet. Force every feature
@@ -340,9 +345,9 @@ public sealed class ShellHost : IAsyncDisposable
             Config, Shell, Security, Providers, SavedWorkspaces, Features, Activities, Inbox.Post, VirtualFileSystem.Instance,
             LocationProviders, Discovered,
             new StoredCredentialSource(Native.Secrets), () => _firstDiscovery,
-            platform.Ui, Folders, new ElevatedBridgeLauncher(), platform.Clipboard, platform.Pickers, Native.DesktopWindows,
+            platform.Ui, Folders, OperatingSystem.IsWindows() ? new ElevatedBridgeLauncher() : null, platform.Clipboard, platform.Pickers, Native.DesktopWindows,
             Dependencies, Language, Views,
-            new WorkspaceAssistants(Features, Providers, Shell, Security, Language, platform.Framing, platform.Speech,
+            new WorkspaceAssistants(Features, Providers, Shell, Security, Language, platform.Framing, new SystemSpeechDevices(Native.Sound),
                                     Activities, Inbox.Post).Create,
             logs));
         // A workspace left stays dormant for as long as the person has said, then ends; a deleted one ends with its last window.
@@ -476,7 +481,9 @@ public sealed class ShellHost : IAsyncDisposable
         // A run on a store of its own, or under a UI test, keeps to a host of its own: the service's store is the machine's. A journey of
         // the service itself joins it as the app does.
         bool joins = testStore is null && !uiTest || Environment.GetEnvironmentVariable("NEXAFLOW_TEST_JOIN_SERVICE") == "1";
-        var host = new AiHostClient(launcher, app: "Nexaflow", service: joins ? AiHostService.Machine : null);
+        // What a host needs of the OS, where Nexaflow runs one: elsewhere the client is unreachable, and says why.
+        IAiHostSystem? system = OperatingSystem.IsWindows() ? new WindowsAiHostSystem() : null;
+        var host = new AiHostClient(system, launcher, app: "Nexaflow", service: joins && system is not null ? AiHostService.OnThisMachine(system) : null);
         // A host's end is recorded only while the user keeps logs; the request it took down fails on its own.
         host.HostExited += (_, e) => RecordAiHostEnded(log, e);
         return host;

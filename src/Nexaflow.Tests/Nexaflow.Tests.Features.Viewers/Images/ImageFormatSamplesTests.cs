@@ -2,7 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using Nexaflow.IO.Common.OpenRaster;
 using Nexaflow.Media.Photoshop;
-using Nexaflow.Media.Pictures;
+using Nexaflow.Media.Tiff;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.Images.Editing.Codecs;
 
@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.Features.Images;
 
 /// <summary>
 /// The corpus's picture formats beyond the album's are what they say they are: each one read whole by the reader the app reads it
-/// with — Windows' codecs for the icon and the TIFFs; Skia for the WebP; the app's own readers for Photoshop's two forms and OpenRaster.
+/// with — Skia for the icon and the WebP; the app's own readers for the TIFFs, Photoshop's two forms and OpenRaster.
 /// A file the sweep opens without the viewer crashing proves little if the viewer could not read it.
 /// </summary>
 [TestClass]
@@ -20,16 +20,22 @@ public class ImageFormatSamplesTests
 
     [TestMethod]
     [CoversNode("images")]
-    [DataRow("icon.ico", 48, 32)]
     [DataRow("gradient.tif", 48, 32)]
     [DataRow("gradient.tiff", 48, 32)]
-
-    public void APictureWindowsReads_DecodesToItsSize(string name, int width, int height)
+    public void ATiff_IsReadByTheAppsOwnDecoder_ToItsSize(string name, int width, int height)
     {
-        var picture = WindowsPictures.Pixels(File.ReadAllBytes(Sample(name)));
+        var picture = TiffDecoder.Decode(File.ReadAllBytes(Sample(name)));
 
-        Assert.IsNotNull(picture, $"{name} did not decode");
         Assert.AreEqual((width, height), (picture.Width, picture.Height), name);
+    }
+
+    [TestMethod]
+    [CoversNode("images")]
+    public void AnIcon_IsReadBySkia_ToItsSize()
+    {
+        using var picture = new SkiaImageDecoder().Decode(File.ReadAllBytes(Sample("icon.ico")), ImageContainer.Ico, maxLongEdge: null);
+
+        Assert.AreEqual((48, 32), (picture.StoredFullSize.Width, picture.StoredFullSize.Height));
     }
 
     /// <summary>WebP is read by Skia, which carries its own decoder, so it reads on a machine with no WebP codec installed — a server's.</summary>

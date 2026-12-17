@@ -1,3 +1,5 @@
+using Nexaflow.IO.Common.Sound;
+
 namespace Nexaflow.Media.Audio;
 
 /// <summary>
@@ -10,13 +12,13 @@ public interface ISpeechDevices
     (ISpeechCapture Capture, ISpeechPlayback Playback) Open();
 }
 
-/// <summary>Windows' devices, through WASAPI: the default speakers, and the communications microphone cancelling their echo.</summary>
-public sealed class WasapiSpeechDevices : ISpeechDevices
+/// <summary>The OS's own devices (<see cref="ISoundDevices"/>): the default speakers for a voice, and the communications microphone cancelling their echo.</summary>
+public sealed class SystemSpeechDevices(ISoundDevices devices) : ISpeechDevices
 {
     public (ISpeechCapture Capture, ISpeechPlayback Playback) Open()
     {
-        var playback = new SpeakerPlayback();
-        try { return (new CommunicationsCapture(playback.EndpointId), playback); }
+        var playback = new SpeakerPlayback(devices);
+        try { return (new CommunicationsCapture(devices, playback.EndpointId), playback); }
         catch
         {
             playback.Dispose();

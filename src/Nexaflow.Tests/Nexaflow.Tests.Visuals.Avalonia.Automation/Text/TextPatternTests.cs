@@ -4,8 +4,8 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Avalonia.Automation.Interop;
-using Nexaflow.Visuals.Avalonia.Automation.Nodes;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Interop;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Nodes;
 using Nexaflow.Visuals.Avalonia.Automation.Text;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Automation.Text;

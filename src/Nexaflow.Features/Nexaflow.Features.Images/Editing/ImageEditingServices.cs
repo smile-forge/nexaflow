@@ -52,11 +52,11 @@ public sealed class ImageEditingServices : IDisposable
 
         var skia = new SkiaImageDecoder();
         Markup      = new MarkupPainter();
-        Decoders    = new ImageDecoders([skia, new OpenRasterDecoder(skia), new PhotoshopDecoder(Markup), new WicImageDecoder()]);
+        Decoders    = new ImageDecoders([skia, new OpenRasterDecoder(skia), new PhotoshopDecoder(Markup), new TiffImageDecoder()]);
         // The pictures a Photoshop file's picture layers show are kept in the cache, where the layers read them.
         var photoshopSources = KeptFiles.CacheFolder("photoshop-sources");
         LayeredFormats = [new OpenRasterFormat(vfs), new PhotoshopFormat(vfs, large: false, photoshopSources), new PhotoshopFormat(vfs, large: true, photoshopSources)];
-        Encoders    = new ImageEncoders([new SkiaImageEncoder(Metadata), new TiffImageEncoder(), new WicImageEncoder()]);
+        Encoders    = new ImageEncoders([new SkiaImageEncoder(Metadata), new TiffImageEncoder(), new BmpAndGifImageEncoder()]);
         Adjustments = new AdjustmentFilter();
         Recipes     = recipes;
         Exporter    = new ImageExporter(this);

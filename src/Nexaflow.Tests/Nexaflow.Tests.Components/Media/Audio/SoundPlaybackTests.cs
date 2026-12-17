@@ -1,4 +1,5 @@
-using System.Runtime.InteropServices;
+
+using Nexaflow.IO.Common.Sound;
 using Nexaflow.Media.Audio;
 using Nexaflow.Tests.Fixtures;
 
@@ -102,8 +103,8 @@ public class SoundPlaybackTests
 
     private static SoundPlayback Open(ISoundSource sound, bool tapped = false)
     {
-        try { return new SoundPlayback(sound, tapped: tapped); }
-        catch (COMException ex)
+        try { return new SoundPlayback(SystemMedia.Sound, sound, tapped: tapped); }
+        catch (SoundDeviceException ex)
         {
             Assert.Inconclusive($"no speakers here: {ex.Message}");
             throw;

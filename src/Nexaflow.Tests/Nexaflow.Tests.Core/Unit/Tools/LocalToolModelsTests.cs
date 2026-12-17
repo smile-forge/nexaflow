@@ -88,7 +88,7 @@ public class LocalToolModelsTests
         var store = new ModelAssetStore(_root, [], downloadsAllowed: false);
         var host = Substitute.For<IAiHost>();
         var check = new PictureChecking(new OwnedPictureChecking(Substitute.For<IBackgroundActivityManager>(), store, host, new HostHolds(host),
-                                                                 MachineCards.None), store, null);
+                                                                 MachineCards.None, TestRuntimes.Native.Pictures), store, null);
 
         var ex = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
             ((Nexaflow.Session.Services.Tools.IPictureCheck)check).FitForGeneralAudienceAsync(new MediaBytes([1], "image/png"), CancellationToken.None));

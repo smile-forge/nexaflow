@@ -39,7 +39,8 @@
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <!-- The printer contract (IPrinting) and the laid-out sheet a picture is printed on. -->
     <ProjectReference Include="..\..\Nexaflow.Markdown\Nexaflow.Markdown.csproj" />
-    <!-- Windows' imaging for what Skia does not read or write — TIFF, 16-bit PNG, BMP and GIF (WindowsPictures, PngEncoder) — and
+    <!-- Media's own codecs for what Skia does not read or write — TIFF, 16-bit PNG, BMP and GIF (TiffDecoder, PngDecoder, PngEncoder,
+         BmpEncoder, GifEncoder) — and
          the Photoshop reader and writer. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <!-- [ViewFor], {loc:Str}, the pan/zoom surface the picture is shown and edited on, the colour picker, the range slider, the draft

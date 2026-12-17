@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Windows UI Automation for an Avalonia window, answered by Nexaflow rather than by Avalonia's own bridge. A window opts in
+    once (AutomationBridge.Install); from then its WM_GETOBJECT is ours, and UI Automation reads the window through Avalonia's
+    public automation peers: every property, pattern and event Avalonia's bridge gives a control, and the Text pattern that
+    bridge has no way to give — which a peer supplies through Nexaflow.Visuals.Avalonia.Automation's contract. Windows alone
+    ([assembly: SupportedOSPlatform]): the shell's Windows platform installs it, and elsewhere Avalonia's own bridge answers.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <!-- The providers are source-generated COM ([GeneratedComInterface] / [GeneratedComClass]), whose stubs, and the
+         SAFEARRAY and VARIANT marshalling beside them, are unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Source-generated marshalling only: a VARIANT (ComVariant) crosses into UIAutomationCore and through the providers as
+         the struct it is, which the runtime's own marshalling would refuse to pass. -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia.Automation" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The text pattern a peer supplies, which the providers answer UI Automation's Text pattern from. -->
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Automation\Nexaflow.Visuals.Avalonia.Automation.csproj" />
+  </ItemGroup>
+
+</Project>

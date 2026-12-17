@@ -160,6 +160,18 @@ public class ColorPickerTests
         Assert.IsFalse(Carrying(picker, "Picker_Eyedropper").IsVisible);
     });
 
+    /// <summary>A test host installs no means of sampling the screen, as a system without one has none: asked for or not, no eyedropper is offered.</summary>
+    [TestMethod]
+    public void WithNoScreenSampling_NoEyedropperIsOffered() => WithPicker((picker, window) =>
+    {
+        picker.AllowScreenSample = true;
+        Themed.Settle(window);
+
+        Assert.IsFalse(ScreenEyedropper.IsAvailable);
+        Assert.IsFalse(picker.ShowsScreenSample);
+        Assert.IsFalse(Carrying(picker, "Picker_Eyedropper").IsVisible);
+    });
+
     [TestMethod]
     public void EveryChange_IsAnnounced_WhoeverMadeIt() => WithPicker((picker, window) =>
     {

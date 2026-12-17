@@ -36,7 +36,7 @@ public sealed class ShellServices : IShellServices, IDisposable
     private readonly WorkspaceRuntime _workspace;
     /// <summary>The session's background tasks: what the runtime's pages set going, and the jobs they hand to the workspace.</summary>
     private readonly BackgroundActivityManager? _activity;
-    private readonly Elevation.ElevatedBridgeLauncher _elevation;
+    private readonly IElevatedRunner? _elevation;
 
     /// <summary>The thread the windows run on.</summary>
     private readonly IUiThread _ui;
@@ -104,7 +104,8 @@ public sealed class ShellServices : IShellServices, IDisposable
     /// call). The host stays non-elevated. Never throws for expected outcomes — see <see cref="ElevatedResult"/>.
     /// </summary>
     public Task<ElevatedResult> RunElevatedAsync(ElevatedRequest request, CancellationToken ct = default)
-        => _elevation.RunAsync(request, ct);
+        => _elevation?.RunAsync(request, ct)
+           ?? Task.FromResult(ElevatedResult.Fail(ElevatedErrorKind.Unavailable, Str.Get("Shell.Elevation.Unavailable")));
 
     public void QueueBackgroundTask(IBackgroundTask task, Action<bool>? onComplete = null,
                                     CancellationToken ct = default)

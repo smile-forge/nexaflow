@@ -4,6 +4,7 @@ using Avalonia.Threading;
 
 using Nexaflow.IO.Native;
 using Nexaflow.Localization;
+using Nexaflow.Media.Audio;
 using Nexaflow.Shell;
 using Nexaflow.Tests.Fixtures;
 
@@ -19,6 +20,12 @@ public static class HeadlessShell
 {
     private static HeadlessUnitTestSession? _session;
 
+    /// <summary>What this OS answers, made once as the app makes it: its speakers and codecs for the players under test.</summary>
+    public static NativeSystem Native { get; private set; } = null!;
+
+    /// <summary>Sound files opened as the app opens them.</summary>
+    public static SoundFiles Songs => new(Native.SoundDecoder);
+
     [AssemblyInitialize]
     public static void Start(TestContext context)
     {
@@ -26,7 +33,8 @@ public static class HeadlessShell
         Str.Source = new EnglishStrings(EnglishStringTable.Load());
 
         // What this OS answers, bound as the app binds it: a folder listed or an icon drawn reads it.
-        NativeSystem.ForThisMachine().Bind();
+        Native = NativeSystem.ForThisMachine();
+        Native.Bind();
 
         // One Avalonia for the assembly, as the app has one.
         _session = HeadlessUnitTestSession.StartNew(typeof(ShellTestApp), AvaloniaTestIsolationLevel.PerAssembly);

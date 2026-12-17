@@ -234,7 +234,7 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
         var host = new ShellHost(
             new ShellHostOptions(folders, App.Version, _resetRequested, _uiTest, _logging),
             new ShellPlatform(ui, _clipboard, new AvaloniaFilePickers(lifetime), _appearance, typeof(ViewForAttribute), typeof(App).Assembly,
-                              ContentLanguages.Draws, new AvaloniaPictureFitting(), new WasapiSpeechDevices(), new ForemostWindowPrinting(lifetime),
+                              ContentLanguages.Draws, new AvaloniaPictureFitting(), new ForemostWindowPrinting(lifetime),
                               new AvaloniaDiagramPictures(), _appearance.Apply,
                               (catalog, dependencies, showComponents, logging) => _pageViews = PageViews.FromCatalog(catalog, dependencies, showComponents, logging)),
             _updates);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Nexaflow.Localization;
+using Nexaflow.Fonts;
 
 namespace Nexaflow.Features.Font.Models;
 
@@ -22,90 +23,86 @@ public sealed class FontFace
     private const int RegularWeight = 400;
     private const int NormalWidth = 5;
 
-    private readonly byte[] _file;
-    private readonly uint _flavor;
-    private readonly IReadOnlyDictionary<uint, SfntTable> _tables;
+    private readonly SfntFace _face;
     private readonly Lazy<IReadOnlyList<int>> _codePoints;
     private readonly Lazy<byte[]> _sfnt;
 
-    internal FontFace(byte[] file, uint flavor, IReadOnlyDictionary<uint, SfntTable> tables, int indexInFile, bool inCollection, string? filePath)
+    internal FontFace(SfntFace face, string? filePath)
     {
-        _file = file;
-        _flavor = flavor;
-        _tables = tables;
-        IndexInFile = indexInFile;
-        IsInCollection = inCollection;
+        _face = face;
+        IndexInFile = face.Index;
+        IsInCollection = face.InCollection;
         FilePath = filePath;
 
-        var names = OpenTypeNames.Read(Table(SfntTags.Name));
-        FamilyName = names.Get(OpenTypeNames.Family) ?? names.Get(OpenTypeNames.TypographicFamily)
+        var names = FontNames.Read(Table(SfntTags.Name));
+        FamilyName = names.Get(FontNames.Family) ?? names.Get(FontNames.TypographicFamily)
                      ?? (filePath is null ? "Font" : Path.GetFileNameWithoutExtension(filePath));
-        TypographicFamilyName = names.Get(OpenTypeNames.TypographicFamily);
-        FaceName = names.Get(OpenTypeNames.WwsSubfamily) ?? names.Get(OpenTypeNames.TypographicSubfamily)
-                   ?? names.Get(OpenTypeNames.Subfamily) ?? Str.Get("Font.Detail.Regular");
-        FullName = names.Get(OpenTypeNames.FullName);
-        Copyright = names.Get(OpenTypeNames.Copyright);
-        Trademark = names.Get(OpenTypeNames.Trademark);
-        Manufacturer = names.Get(OpenTypeNames.Manufacturer);
-        Designer = names.Get(OpenTypeNames.Designer);
-        Description = names.Get(OpenTypeNames.Description);
-        VendorUrl = names.Get(OpenTypeNames.VendorUrl);
-        DesignerUrl = names.Get(OpenTypeNames.DesignerUrl);
-        License = names.Get(OpenTypeNames.License);
-        SampleText = names.Get(OpenTypeNames.SampleText);
+        TypographicFamilyName = names.Get(FontNames.TypographicFamily);
+        FaceName = names.Get(FontNames.WwsSubfamily) ?? names.Get(FontNames.TypographicSubfamily)
+                   ?? names.Get(FontNames.Subfamily) ?? Str.Get("Font.Detail.Regular");
+        FullName = names.Get(FontNames.FullName);
+        Copyright = names.Get(FontNames.Copyright);
+        Trademark = names.Get(FontNames.Trademark);
+        Manufacturer = names.Get(FontNames.Manufacturer);
+        Designer = names.Get(FontNames.Designer);
+        Description = names.Get(FontNames.Description);
+        VendorUrl = names.Get(FontNames.VendorUrl);
+        DesignerUrl = names.Get(FontNames.DesignerUrl);
+        License = names.Get(FontNames.License);
+        SampleText = names.Get(FontNames.SampleText);
 
         var head = Table(SfntTags.Head);
-        UnitsPerEm = head.Length >= 20 && SfntBytes.U16(head, 18) is > 0 and var em ? em : 1000;
-        int macStyle = head.Length >= 46 ? SfntBytes.U16(head, 44) : 0;
+        UnitsPerEm = HeadFields.HasUnitsPerEm(head) && HeadFields.UnitsPerEm(head) is > 0 and var em ? em : 1000;
+        int macStyle = HeadFields.HasMacStyle(head) ? HeadFields.MacStyle(head) : 0;
 
         var os2 = Table(SfntTags.Os2);
-        bool hasOs2 = os2.Length >= 78;
-        int fsSelection = hasOs2 ? SfntBytes.U16(os2, 62) : 0;
-        Weight = hasOs2 && SfntBytes.U16(os2, 4) is > 0 and <= 1000 and var weight ? weight : (macStyle & 1) != 0 ? 700 : RegularWeight;
-        WidthClass = hasOs2 && SfntBytes.U16(os2, 6) is >= 1 and <= 9 and var width ? width : NormalWidth;
-        Slant = (fsSelection & 0x200) != 0 ? FontSlant.Oblique
-              : (fsSelection & 0x1) != 0 || (macStyle & 0x2) != 0 ? FontSlant.Italic
+        bool hasOs2 = Os2Fields.HasWindowsMetrics(os2);
+        int fsSelection = hasOs2 ? Os2Fields.Selection(os2) : 0;
+        Weight = hasOs2 && Os2Fields.WeightClass(os2) is > 0 and <= 1000 and var weight ? weight : (macStyle & 1) != 0 ? 700 : RegularWeight;
+        WidthClass = hasOs2 && Os2Fields.WidthClass(os2) is >= 1 and <= 9 and var width ? width : NormalWidth;
+        Slant = (fsSelection & Os2Fields.Oblique) != 0 ? FontSlant.Oblique
+              : (fsSelection & Os2Fields.Italic) != 0 || (macStyle & 0x2) != 0 ? FontSlant.Italic
               : FontSlant.Upright;
-        EmbeddingFlags = hasOs2 ? SfntBytes.U16(os2, 8) : 0;
+        EmbeddingFlags = hasOs2 ? Os2Fields.EmbeddingFlags(os2) : 0;
 
         // The ascent and descent a renderer lays lines out by: the typographic pair where the font asks for it, Windows' pair
         // otherwise, and hhea's where there is no OS/2 table at all.
         var hhea = Table(SfntTags.Hhea);
         double ascent, descent;
-        if (hasOs2 && (fsSelection & 0x80) != 0) { ascent = SfntBytes.I16(os2, 68); descent = -SfntBytes.I16(os2, 70); }
-        else if (hasOs2) { ascent = SfntBytes.U16(os2, 74); descent = SfntBytes.U16(os2, 76); }
-        else if (hhea.Length >= 8) { ascent = SfntBytes.I16(hhea, 4); descent = -SfntBytes.I16(hhea, 6); }
+        if (hasOs2 && (fsSelection & Os2Fields.UseTypoMetrics) != 0) { ascent = Os2Fields.TypoAscender(os2); descent = -Os2Fields.TypoDescender(os2); }
+        else if (hasOs2) { ascent = Os2Fields.WinAscent(os2); descent = Os2Fields.WinDescent(os2); }
+        else if (HheaFields.HasAscentDescent(hhea)) { ascent = HheaFields.Ascender(hhea); descent = -HheaFields.Descender(hhea); }
         else { ascent = UnitsPerEm * 0.8; descent = UnitsPerEm * 0.2; }
         Baseline = ascent / UnitsPerEm;
         Height = (ascent + descent) / UnitsPerEm;
 
-        if (os2.Length >= 30)
+        if (Os2Fields.HasStrikeout(os2))
         {
-            StrikethroughThickness = SfntBytes.I16(os2, 26) / (double)UnitsPerEm;
-            StrikethroughPosition = SfntBytes.I16(os2, 28) / (double)UnitsPerEm;
+            StrikethroughThickness = Os2Fields.StrikeoutSize(os2) / (double)UnitsPerEm;
+            StrikethroughPosition = Os2Fields.StrikeoutPosition(os2) / (double)UnitsPerEm;
         }
-        if (os2.Length >= 90 && SfntBytes.U16(os2, 0) >= 2)
+        if (Os2Fields.HasHeights(os2))
         {
-            XHeight = SfntBytes.I16(os2, 86) / (double)UnitsPerEm;
-            CapHeight = SfntBytes.I16(os2, 88) / (double)UnitsPerEm;
+            XHeight = Os2Fields.XHeight(os2) / (double)UnitsPerEm;
+            CapHeight = Os2Fields.CapHeight(os2) / (double)UnitsPerEm;
         }
 
         var post = Table(SfntTags.Post);
-        if (post.Length >= 12)
+        if (PostFields.HasUnderline(post))
         {
-            UnderlinePosition = SfntBytes.I16(post, 8) / (double)UnitsPerEm;
-            UnderlineThickness = SfntBytes.I16(post, 10) / (double)UnitsPerEm;
+            UnderlinePosition = PostFields.UnderlinePosition(post) / (double)UnitsPerEm;
+            UnderlineThickness = PostFields.UnderlineThickness(post) / (double)UnitsPerEm;
         }
 
         var maxp = Table(SfntTags.Maxp);
-        GlyphCount = maxp.Length >= 6 ? SfntBytes.U16(maxp, 4) : 0;
+        GlyphCount = MaxpFields.HasGlyphCount(maxp) ? MaxpFields.GlyphCount(maxp) : 0;
 
-        IsCff = flavor == SfntTags.CffFlavor || tables.ContainsKey(SfntTags.Cff) || tables.ContainsKey(SfntTags.Cff2);
-        IsSymbol = CharacterMap.HasSymbolEncoding(Table(SfntTags.Cmap));
-        Version = names.Get(OpenTypeNames.Version)
-                  ?? (head.Length >= 8 ? (SfntBytes.I32(head, 4) / 65536.0).ToString("0.0##", CultureInfo.InvariantCulture) : null);
+        IsCff = face.Flavor == SfntTags.CffFlavor || face.Tables.ContainsKey(SfntTags.Cff) || face.Tables.ContainsKey(SfntTags.Cff2);
+        IsSymbol = CharacterMapTable.HasSymbolEncoding(Table(SfntTags.Cmap));
+        Version = names.Get(FontNames.Version)
+                  ?? (HeadFields.HasRevision(head) ? (HeadFields.Revision(head) / 65536.0).ToString("0.0##", CultureInfo.InvariantCulture) : null);
 
-        _codePoints = new(() => CharacterMap.CodePoints(Table(SfntTags.Cmap)), LazyThreadSafetyMode.ExecutionAndPublication);
+        _codePoints = new(() => CharacterMapTable.CodePoints(Table(SfntTags.Cmap)), LazyThreadSafetyMode.ExecutionAndPublication);
         _sfnt = new(BuildSfnt, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
@@ -187,19 +184,16 @@ public sealed class FontFace
     /// </summary>
     public byte[] ToSfnt() => _sfnt.Value;
 
-    internal ReadOnlySpan<byte> Table(uint tag) =>
-        _tables.TryGetValue(tag, out var table) ? _file.AsSpan(table.Offset, table.Length) : default;
+
+    internal ReadOnlySpan<byte> Table(uint tag) => _face.Table(tag);
 
     private byte[] BuildSfnt()
     {
-        if (!IsInCollection) return _file;
-        return SfntWriter.Build(_flavor, _tables.Values
-            .Select(t => new SfntWriter.Entry(t.Tag, t.Checksum, _file.AsMemory(t.Offset, t.Length)))
+        if (!IsInCollection) return _face.File;
+        return SfntWriter.Build(_face.Flavor, _face.Tables.Values
+            .Select(t => new SfntWriter.Entry(t.Tag, t.Checksum, _face.File.AsMemory(t.Offset, t.Length)))
             .ToList());
     }
 
     public override string ToString() => $"{FamilyName} {FaceName}";
 }
-
-/// <summary>Where one table of a face sits in the file that holds it.</summary>
-internal readonly record struct SfntTable(uint Tag, uint Checksum, int Offset, int Length);

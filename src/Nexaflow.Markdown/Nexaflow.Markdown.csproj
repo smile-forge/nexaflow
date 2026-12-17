@@ -33,6 +33,12 @@
     <ProjectReference Include="..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
   </ItemGroup>
 
+  <!-- What a maths face's own tables say - its MATH table, character map, advances and glyph boxes (Nexaflow.Fonts) - read from the
+       bytes the medium hands in (ILayoutFontTables). -->
+  <ItemGroup>
+  <ProjectReference Include="..\Nexaflow.Fonts\Nexaflow.Fonts.csproj" />
+  </ItemGroup>
+
   <!--
     The engine under Engine\ orchestrates what a surface shows and edits: it names its actions and ribbons in the user's
     language (Str), and colours and folds code from tree-sitter's reading of it (Syntax). Both are toolkit-free, so the

@@ -17,4 +17,6 @@ public enum ElevatedErrorKind
     OperationFailed,
     Cancelled,
     Unexpected,
+    /// <summary>This system offers no way to run anything as administrator (<see cref="IElevatedRunner"/>).</summary>
+    Unavailable,
 }

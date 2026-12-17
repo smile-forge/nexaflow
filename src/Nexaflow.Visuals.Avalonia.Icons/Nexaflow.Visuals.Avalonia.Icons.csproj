@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <!-- Skia directly where Avalonia keeps it sealed: a face as Skia holds it, and its tables' bytes (SkiaFace). -->
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,13 +29,22 @@
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <!-- Str: what a cloud status mark's tooltip says, in the user's language - words Nexaflow.Icons ships. -->
     <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
+    <!-- What a face's tables say - its tags, and a colour face's monochrome outline, read from its glyf or CFF table (FontProgramOutlines). -->
+    <ProjectReference Include="..\Nexaflow.Fonts\Nexaflow.Fonts.csproj" />
+
   </ItemGroup>
 
   <ItemGroup>
     <!-- Every face the app ships, as Avalonia assets under Fonts/ (AvaloniaFonts): updating one is swapping its file (and, for
-         Fluent, its name map in Nexaflow.Icons). Their licences travel with them (Fonts/LICENSES.md). -->
+         Fluent, its name map in Nexaflow.Icons). Their licences travel with them (Fonts/LICENSES.md, and each OFL or licence file
+         beside its face). -->
     <AvaloniaResource Include="Fonts\*.ttf;Fonts\*.otf" />
-    <None Update="Fonts\FluentSystemIcons-LICENSE;Fonts\Bravura-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fonts\FluentSystemIcons-LICENSE;Fonts\Bravura-OFL.txt;Fonts\NotoEmoji-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+  <!-- The glyph painter's outline sources, each tried in a face of the tests' own making. -->
+  <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia" />
   </ItemGroup>
 
 </Project>

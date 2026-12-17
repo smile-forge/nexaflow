@@ -1,0 +1,589 @@
+{
+  "branch": "claude/cross-platform-stage-3",
+  "nodes": {
+    "vtext-printing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Printing/Printing.cs",
+          "class": "IPrinting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Printing/Printing.cs",
+          "class": "IPrintable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Printing/AvaloniaPrinting.cs",
+          "class": "AvaloniaPrinting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Printing/XpsSheets.cs",
+          "class": "XpsSheets"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Printing/IPrintSpooler.cs",
+          "class": "IPrintSpooler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/Windows/Printing/WindowsPrintSpooler.cs",
+          "class": "WindowsPrintSpooler"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Printing/MarkdownPaperTests.cs",
+            "class": "MarkdownPaperTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Text/Printing/AvaloniaPrintingTests.cs",
+            "class": "AvaloniaPrintingTests"
+          }
+        ]
+      }
+    },
+    "images-encode": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Codecs/ImageEncoders.cs",
+          "class": "ImageEncoders"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Bmp/BmpEncoder.cs",
+          "class": "BmpEncoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Gif/GifEncoder.cs",
+          "class": "GifEncoder"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageExportTests.cs",
+            "class": "ImageExportTests",
+            "method": "ASixteenBitPicture_IsSavedAtSixteenBits"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Pictures/GifAndBmpEncoderTests.cs",
+            "class": "GifAndBmpEncoderTests"
+          }
+        ]
+      }
+    },
+    "images-decode": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Codecs/SkiaImageDecoder.cs",
+          "class": "SkiaImageDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Codecs/ImageContainer.cs",
+          "class": "ImageContainers",
+          "method": "DeclaredBitsPerChannel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Png/PngDecoder.cs",
+          "class": "PngDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Tiff/TiffDecoder.cs",
+          "class": "TiffDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Codecs/TiffImageDecoder.cs",
+          "class": "TiffImageDecoder"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageEditRenderTests.cs",
+            "class": "ImageEditRenderTests",
+            "method": "AJpegsExifOrientation_IsRead_AndStandsThePictureUpright"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageExportTests.cs",
+            "class": "ImageExportTests",
+            "method": "ASixteenBitPng_IsReadAtSixteenBits_AnEightBitOneAtEight"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Pictures/PngDecoderTests.cs",
+            "class": "PngDecoderTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Pictures/TiffDecoderTests.cs",
+            "class": "TiffDecoderTests"
+          }
+        ]
+      }
+    },
+    "pdf-page-insert-image": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PdfDocumentSession.cs",
+          "class": "PdfDocumentSession",
+          "method": "InsertImagesAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PdfHeldPictures.cs",
+          "class": "PdfHeldPictures",
+          "method": "Page"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pdf/Editing/PdfPageEdits.cs",
+          "class": "PdfPageEdits",
+          "method": "PicturesInserted"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pdf/Editing/PdfPictures.cs",
+          "class": "PdfPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Pdf/PdfHeldImages.cs",
+          "class": "PdfHeldImages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Pdf/PdfPictureTests.cs",
+          "class": "PdfPictureTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PictureFileReading.cs",
+          "class": "PictureFileReading"
+        }
+      ]
+    },
+    "media-sound-files": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundFiles.cs",
+          "class": "SoundFiles"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/MediaFoundationSoundDecoder.cs",
+          "class": "MediaFoundationSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/VorbisSound.cs",
+          "class": "VorbisSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/OpusSound.cs",
+          "class": "OpusSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Sound/ISoundDecoder.cs",
+          "class": "ISoundDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Sound/ISoundSource.cs",
+          "class": "ISoundSource"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/MediaFoundationSoundDecoder.cs",
+          "class": "MediaFoundationSoundDecoder"
+        }
+      ]
+    },
+    "media-sound-playback": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundPlayback.cs",
+          "class": "SoundPlayback"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundFeed.cs",
+          "class": "SoundFeed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundTap.cs",
+          "class": "SoundTap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Sound/ISoundDevices.cs",
+          "class": "ISoundDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/WasapiSoundDevices.cs",
+          "class": "WasapiSoundDevices"
+        }
+      ]
+    },
+    "voice-session": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/VoiceSession.cs",
+          "class": "VoiceSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/SpokenConversation.cs",
+          "class": "SpokenConversation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/PageVoiceAgent.cs",
+          "class": "PageVoiceAgent"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechDevices.cs",
+          "class": "ISpeechDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechDevices.cs",
+          "class": "SystemSpeechDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechAudio.cs",
+          "class": "SpeakerPlayback"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechAudio.cs",
+          "class": "CommunicationsCapture"
+        }
+      ]
+    },
+    "images-film": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureSlideshow.cs",
+          "class": "PictureSlideshow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "KenBurns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "SlideshowOrder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/SlideshowVideo.cs",
+          "class": "SlideshowVideo"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/ConvertedSound.cs",
+          "class": "ConvertedSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundPlayback.cs",
+          "class": "SoundPlayback"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Localization/en/help/Images.md",
+          "title_path": [
+            "Images",
+            "Films"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/SlideshowMedia.cs",
+          "class": "SlideshowMedia"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Video/Mp4Encoder.cs",
+          "class": "Mp4Encoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Video/IMp4Encoder.cs",
+          "class": "IMp4Encoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/MediaFoundationMp4Encoder.cs",
+          "class": "MediaFoundationMp4Encoder"
+        }
+      ]
+    },
+    "ai-host": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/Nexaflow.AiHost.Contracts.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Client/Nexaflow.AiHost.Client.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Nexaflow.AiHost.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Generation/CircleWatch.cs",
+          "class": "CircleWatch"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Llama/LlamaSampler.cs",
+          "class": "LlamaSampler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Generation/TokenRounds.cs",
+          "class": "TokenRounds"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Llama/LlamaScores.cs",
+          "class": "LlamaScores"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Providers/Nexaflow.Providers.Local/Nexaflow.Providers.Local.csproj"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/HostListener.cs",
+          "class": "HostListener"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/SessionOutbox.cs",
+          "class": "SessionOutbox"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/ClientIdentity.cs",
+          "class": "ClientIdentity"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/HostPolicy.cs",
+          "class": "HostPolicy"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Generation/ClientShares.cs",
+          "class": "ClientShares"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Client/AiHostService.cs",
+          "class": "AiHostService"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/IAiHostSystem.cs",
+          "class": "IAiHostSystem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Windows/WindowsAiHostSystem.cs",
+          "class": "WindowsAiHostSystem"
+        }
+      ]
+    },
+    "sysinfo-elevation": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServicesViewModel.cs",
+          "class": "ServicesViewModel",
+          "method": "ControlAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/EnvironmentVariablesViewModel.cs",
+          "class": "EnvironmentVariablesViewModel",
+          "method": "SetVariableAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Elevation/Nexaflow.Elevation.Contracts/IElevatedRunner.cs",
+          "class": "IElevatedRunner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/Elevation/ElevatedBridgeLauncher.cs",
+          "class": "ElevatedBridgeLauncher"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Elevation/ElevationContractsTests.cs",
+            "class": "ElevationContractsTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Elevation/ElevatedBridgeLauncherTests.cs",
+            "class": "ElevatedBridgeLauncherTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Elevation/SessionElevationTests.cs",
+            "class": "SessionElevationTests"
+          }
+        ]
+      }
+    },
+    "visuals-icons": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/FontProgramOutlines.cs",
+          "class": "FontProgramOutlines"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/IconGlyphPainter.cs",
+          "class": "IconGlyphPainter",
+          "method": "Monochrome"
+        }
+      ]
+    },
+    "content-text-automation": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurfaceAutomationPeer.cs",
+          "class": "NexaTextSurfaceAutomationPeer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurfaceAutomationPeer.cs",
+          "class": "SurfaceTextRange"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentTextUnits.cs",
+          "class": "ContentTextUnits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Automation.Windows/AutomationBridge.cs",
+          "class": "AutomationBridge"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/IAccessibilityBridge.cs",
+          "class": "IAccessibilityBridge"
+        }
+      ]
+    },
+    "fonts-library": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Sfnt/SfntFile.cs",
+          "class": "SfntFile"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Tables/CharacterMapTable.cs",
+          "class": "CharacterMapTable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Math/MathTable.cs",
+          "class": "MathTable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Outlines/TrueTypeGlyphs.cs",
+          "class": "TrueTypeGlyphs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Tables/FontNames.cs",
+          "class": "FontNames"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Outlines/FontOutlines.cs",
+          "class": "FontOutlines"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Outlines/Type2Charstrings.cs",
+          "class": "Type2Charstrings"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 17,
+  "touched_nodes": [
+    "ai-host",
+    "content-text-automation",
+    "fonts-library",
+    "images-decode",
+    "images-encode",
+    "images-film",
+    "media-sound-files",
+    "media-sound-playback",
+    "pdf-page-insert-image",
+    "sysinfo-elevation",
+    "visuals-icons",
+    "voice-session",
+    "vtext-printing"
+  ]
+}

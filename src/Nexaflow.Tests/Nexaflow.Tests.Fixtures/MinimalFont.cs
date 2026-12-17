@@ -12,7 +12,7 @@ namespace Nexaflow.Tests.Fixtures;
 ///
 /// The WOFF form zlib-compresses each table so it exercises the viewer's decode path end-to-end.
 /// </summary>
-internal static class MinimalFont
+public static class MinimalFont
 {
     public const string FamilyName = "Nexaflow Test";
 
@@ -23,6 +23,12 @@ internal static class MinimalFont
     private const int NumGlyphs = 1 + 26 + 26 + 10; // 63
 
     public static byte[] BuildTtf() => Assemble(BuildTables(), patchHeadAdjustment: true);
+
+    /// <summary>
+    /// The font holding <paramref name="held"/> too — a character past 'z' in the basic plane — as one more glyph with no outline, as a
+    /// colour face drawn from bitmaps holds its emoji.
+    /// </summary>
+    public static byte[] BuildTtfHolding(char held) => Assemble(BuildTables(held), patchHeadAdjustment: true);
 
     public static byte[] BuildWoff() => Woff(BuildTables());
 
@@ -53,20 +59,24 @@ internal static class MinimalFont
 
     private sealed record Table(string Tag, byte[] Data);
 
-    /// <summary>The ten tables in ascending-tag order (the order an sfnt directory requires).</summary>
-    private static List<Table> BuildTables() =>
+    /// <summary>The ten tables in ascending-tag order (the order an sfnt directory requires), holding <paramref name="held"/> too where given.</summary>
+    private static List<Table> BuildTables(char? held = null)
+    {
+    var glyphs = NumGlyphs + (held is null ? 0 : 1);
+    return
     [
-        new("OS/2", BuildOs2()),
-        new("cmap", BuildCmap()),
-        new("glyf", BuildGlyf()),
-        new("head", BuildHead()),
-        new("hhea", BuildHhea()),
-        new("hmtx", BuildHmtx()),
-        new("loca", BuildLoca()),
-        new("maxp", BuildMaxp()),
-        new("name", BuildName()),
-        new("post", BuildPost()),
+    new("OS/2", BuildOs2(held)),
+    new("cmap", BuildCmap(held)),
+    new("glyf", BuildGlyf()),
+    new("head", BuildHead()),
+    new("hhea", BuildHhea()),
+    new("hmtx", BuildHmtx(glyphs)),
+    new("loca", BuildLoca(glyphs)),
+    new("maxp", BuildMaxp(glyphs)),
+    new("name", BuildName()),
+    new("post", BuildPost()),
     ];
+    }
 
     // ── sfnt assembly ─────────────────────────────────────────────────────────
 
@@ -206,11 +216,11 @@ internal static class MinimalFont
         return w.ToArray();
     }
 
-    private static byte[] BuildMaxp()
+    private static byte[] BuildMaxp(int glyphs)
     {
         var w = new Be(32);
         w.U32(0x00010000);
-        w.U16(NumGlyphs);
+        w.U16(glyphs);
         w.U16(4);   // maxPoints
         w.U16(1);   // maxContours
         w.U16(0); w.U16(0); // maxComposite points/contours
@@ -220,7 +230,7 @@ internal static class MinimalFont
         return w.ToArray();
     }
 
-    private static byte[] BuildOs2()
+    private static byte[] BuildOs2(char? held)
     {
         var w = new Be(96);
         w.U16(4);           // version
@@ -237,7 +247,7 @@ internal static class MinimalFont
         w.Ascii("NEXA");    // achVendID
         w.U16(0x0040);      // fsSelection (REGULAR)
         w.U16(0x30);        // usFirstCharIndex ('0')
-        w.U16(0x7A);        // usLastCharIndex ('z')
+        w.U16(held ?? 0x7A);   // usLastCharIndex ('z', or the character held past it)
         w.I16(800); w.I16(-200); w.I16(0);   // sTypo ascender/descender/lineGap
         w.U16(800); w.U16(200);              // usWinAscent/Descent
         w.U32(1); w.U32(0);                  // ulCodePageRange1/2 (Latin1)
@@ -258,12 +268,12 @@ internal static class MinimalFont
         return w.ToArray();
     }
 
-    private static byte[] BuildLoca()
+    private static byte[] BuildLoca(int glyphs)
     {
-        // Short format: uint16 = offset / 2. All glyphs are GlyphBytes long.
-        var w = new Be((NumGlyphs + 1) * 2);
-        for (int i = 0; i <= NumGlyphs; i++) w.U16((i * GlyphBytes) / 2);
-        return w.ToArray();
+    // Short format: uint16 = offset / 2. The squares are GlyphBytes long; a glyph past them has no outline, so ends where it starts.
+    var w = new Be((glyphs + 1) * 2);
+    for (int i = 0; i <= glyphs; i++) w.U16((Math.Min(i, NumGlyphs) * GlyphBytes) / 2);
+    return w.ToArray();
     }
 
     private static byte[] BuildGlyf()
@@ -284,22 +294,32 @@ internal static class MinimalFont
         w.I16(0); w.I16(0); w.I16(700); w.I16(0);       // y deltas → 0,0,700,700
     }
 
-    private static byte[] BuildHmtx()
+    private static byte[] BuildHmtx(int glyphs)
     {
-        // numberOfHMetrics = 1: one longHorMetric, then leftSideBearing for the rest.
-        var w = new Be(4 + (NumGlyphs - 1) * 2);
-        w.U16(UnitsPerEm); w.I16(100);              // advanceWidth, lsb
-        for (int i = 1; i < NumGlyphs; i++) w.I16(100);
-        return w.ToArray();
+    // numberOfHMetrics = 1: one longHorMetric, then leftSideBearing for the rest.
+    var w = new Be(4 + (glyphs - 1) * 2);
+    w.U16(UnitsPerEm); w.I16(100);              // advanceWidth, lsb
+    for (int i = 1; i < glyphs; i++) w.I16(100);
+    return w.ToArray();
     }
 
-    private static byte[] BuildCmap()
+    private static byte[] BuildCmap(char? held)
     {
-        // Format 4, segments: 0-9, A-Z, a-z, then the mandatory 0xFFFF terminator.
-        ushort[] end   = [0x39, 0x5A, 0x7A, 0xFFFF];
-        ushort[] start = [0x30, 0x41, 0x61, 0xFFFF];
-        short[]  delta = [(short)(53 - 0x30), (short)(1 - 0x41), (short)(27 - 0x61), (short)1];
-        int segCount = end.Length;
+    // Format 4, segments: 0-9, A-Z, a-z, the character held past them (the glyph after the squares), then the mandatory 0xFFFF
+    // terminator.
+    List<ushort> end   = [0x39, 0x5A, 0x7A];
+    List<ushort> start = [0x30, 0x41, 0x61];
+    List<short>  delta = [(short)(53 - 0x30), (short)(1 - 0x41), (short)(27 - 0x61)];
+    if (held is { } character)
+    {
+    end.Add(character);
+    start.Add(character);
+    delta.Add((short)(NumGlyphs - character));
+    }
+    end.Add(0xFFFF);
+    start.Add(0xFFFF);
+    delta.Add(1);
+    int segCount = end.Count;
         int subLen = 16 + segCount * 8; // header(14) + reservedPad(2) + 4 arrays × segCount×2
 
         var w = new Be(12 + subLen);

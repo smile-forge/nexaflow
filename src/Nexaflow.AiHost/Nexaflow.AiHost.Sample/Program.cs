@@ -2,6 +2,7 @@ using Nexaflow.AiHost.Catalog;
 using Nexaflow.AiHost.Client;
 using Nexaflow.AiHost.Contracts;
 using Nexaflow.AiHost.Provisioning;
+using Nexaflow.AiHost.Windows;
 
 // An app that is not Nexaflow, running a language model of the AI host's catalog through the SDK alone. Where the machine's AI host
 // service is installed it joins it and nothing else — sharing its models and its store with Nexaflow and every other app on the
@@ -20,7 +21,8 @@ for (int i = 0; i + 1 < args.Length; i += 2) options[args[i]] = args[i + 1];
 string modelId = options.GetValueOrDefault("--model") ?? "gemma-4-e4b-it";
 string? hostPath = options.GetValueOrDefault("--host");
 string? ownStore = options.GetValueOrDefault("--store");
-IAiHostService? service = ownStore is null ? AiHostService.Machine : null;
+var system = new WindowsAiHostSystem();
+IAiHostService? service = ownStore is null ? AiHostService.OnThisMachine(system) : null;
 if ((hostPath is null && service?.IsInstalled() != true)
     || HostCatalog.Models.FirstOrDefault(m => m.Id == modelId && m.Kind == HostedKind.Language) is not { } entry)
 {
@@ -34,7 +36,7 @@ var machine = MachineCards.Probe();
 bool onGpu = CudaRuntimePack.Applies(machine) && entry.RunsOn(HostCatalog.Cuda);
 string runtime = onGpu ? HostCatalog.Cuda : HostCatalog.Cpu;
 
-await using var host = new AiHostClient(new ProcessAiHostLauncher(hostPath is null ? "" : Path.GetFullPath(hostPath), ownStore),
+await using var host = new AiHostClient(system, new ProcessAiHostLauncher(hostPath is null ? "" : Path.GetFullPath(hostPath), ownStore),
                                         app: "Nexaflow.AiHost.Sample", service: service);
 var store = new AiHostModelStore(host);
 await store.RefreshAsync();

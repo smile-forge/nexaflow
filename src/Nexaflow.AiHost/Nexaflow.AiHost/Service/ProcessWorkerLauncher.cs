@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
+using Nexaflow.AiHost.Contracts;
 
 
 namespace Nexaflow.AiHost.Service;
@@ -12,7 +13,7 @@ namespace Nexaflow.AiHost.Service;
 /// </summary>
 /// <param name="arguments">What the service was started with, passed on: where its policy file is, and its store.</param>
 [SupportedOSPlatform("windows")]
-internal sealed class ProcessWorkerLauncher(string hostPath, IReadOnlyList<string> arguments, HostLog log) : IWorkerLauncher
+internal sealed class ProcessWorkerLauncher(IAiHostSystem system, string hostPath, IReadOnlyList<string> arguments, HostLog log) : IWorkerLauncher
 {
     public IWorkerProcess Start()
     {
@@ -30,7 +31,7 @@ internal sealed class ProcessWorkerLauncher(string hostPath, IReadOnlyList<strin
         foreach (var argument in arguments) info.ArgumentList.Add(argument);
 
         var process = Process.Start(info) ?? throw new InvalidOperationException("The worker could not be started.");
-        HostProcessJob.Assign(process.Handle);
+        system.EndWithThisProcess(process);
         return new WorkerProcess(process, log);
     }
 

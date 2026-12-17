@@ -9,7 +9,8 @@ namespace Nexaflow.IO.Native.Windows;
 /// <summary>
 /// Reads a picture in any format Windows reads — PNG, JPEG, WebP, and whatever codecs are installed — through the
 /// Windows Imaging Component, as 8-bit RGB: for code that takes pictures but has no UI stack, such as an owned model's
-/// provider handing a clip's first frame to the AI host. Transparency is dropped, or read alone (<see cref="DecodeAlpha"/>);
+/// provider handing a clip's first frame to the AI host. Transparency is dropped, or read alone (<see cref="DecodeAlpha"/>),
+/// or kept with the colour as a drawing surface takes it (<see cref="DecodePremultipliedBgra"/>);
 /// the first frame of an animated or multi-page picture is the one read.
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -18,6 +19,7 @@ public sealed class PictureDecoder : IPictureDecoder
     private static readonly Guid FactoryClass = new("cacaf262-9370-4615-a13b-9f5539da4c0a");
     private static readonly Guid Rgb24 = new("6fddc324-4e03-4bfe-b185-3d77768dc90d");
     private static readonly Guid Rgba32 = new("f5c7ad2d-6a8d-43dd-a7a8-a29935261ae9");
+    private static readonly Guid PremultipliedBgra32 = new("6fddc324-4e03-4bfe-b185-3d77768dc910");
 
     private const int DecodeMetadataCacheOnDemand = 0;
     private const int DitherNone = 0;
@@ -39,6 +41,13 @@ public sealed class PictureDecoder : IPictureDecoder
         var alpha = new byte[width * height];
         for (int i = 0; i < alpha.Length; i++) alpha[i] = rgba[i * 4 + 3];
         return new AlphaPicture(width, height, alpha);
+    }
+
+    /// <exception cref="InvalidDataException">Windows reads no picture from <paramref name="encoded"/>.</exception>
+    public PremultipliedBgraPicture DecodePremultipliedBgra(byte[] encoded)
+    {
+        var (width, height, bgra) = Decode(encoded, PremultipliedBgra32, 4);
+        return new PremultipliedBgraPicture(width, height, bgra);
     }
 
     /// <summary>The first frame of <paramref name="encoded"/> converted to <paramref name="format"/>, row by row.</summary>

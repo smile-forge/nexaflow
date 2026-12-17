@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
@@ -39,6 +38,9 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     private readonly Func<ShotLooks> _looks;
     private readonly ImageEditingServices _editing;
     private readonly Func<string, ImageRecipe, MadeByTools> _kept;
+    /// <summary>What music is played and a film made through; none where the system offers no media stack, and then neither is offered.</summary>
+    private readonly SlideshowMedia? _media;
+
     private readonly IShellServices? _shell;
     private readonly CancellationToken _lifetime;
     private IUiTimer? _timer;
@@ -51,8 +53,10 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     /// <param name="show">Puts the viewer on the picture at an index of that set.</param>
     /// <param name="kept">What the picture tools made and kept for a photo's recipe, so a film shows its edits whole.</param>
     public PictureSlideshow(Func<IReadOnlyList<ImageThumbItem>> set, Action<int> show, ShotFactsCache facts, Func<ShotLooks> looks,
-                            ImageEditingServices editing, Func<string, ImageRecipe, MadeByTools> kept, IShellServices? shell, CancellationToken lifetime)
+                            ImageEditingServices editing, Func<string, ImageRecipe, MadeByTools> kept, SlideshowMedia? media, IShellServices? shell,
+                            CancellationToken lifetime)
     {
+    _media = media;
         _set = set;
         _show = show;
         _facts = facts;
@@ -99,8 +103,11 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
         else Stop();
     }
 
+    /// <summary>Whether the system plays music and makes films here.</summary>
+    private bool HasMediaStack() => _media is not null;
+
     /// <summary>A song chosen for the film; playing, it plays from now.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasMediaStack))]
     private async Task ChooseMusicAsync()
     {
         if (_shell is null || await _shell.PickOpenFileAsync(SongTypes, Music is null ? null : Path.GetDirectoryName(Music), reach: FileReach.ThisComputer) is not { } song) return;
@@ -120,7 +127,7 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     private async Task ExportAsync()
     {
         var set = _set();
-        if (_shell is not { } shell || set.Count == 0) return;
+        if (_shell is not { } shell || _media is not { } media || set.Count == 0) return;
         var folder = Path.GetDirectoryName(set[0].FilePath);
         var name = Str.Format("Images.Slideshow.FileFormat", Path.GetFileName(folder) is { Length: > 0 } f ? f : Str.Get("Images.Slideshow.Label"));
         if (await shell.PickSaveFileAsync(name, [".mp4"], folder) is not { } target) return;
@@ -144,7 +151,7 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
             {
                 // Written beside the target and made it only once whole: a film called off, or one that fails, leaves nothing behind.
                 await using var write = await _editing.FileSystem.BeginWriteAsync(target, WriteMode.Replace, ct: token);
-                await SlideshowVideo.WriteAsync(pictures, SlideshowFilm.FullHd, music, write.Content, progress, token);
+                await SlideshowVideo.WriteAsync(media, pictures, SlideshowFilm.FullHd, music, write.Content, progress, token);
                 await write.CommitAsync(token);
             }, token);
             shell.ShowNotification(Str.Format("Images.Slideshow.SavedFormat", Path.GetFileName(target)));
@@ -152,7 +159,7 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
         catch (OperationCanceledException)
         {
         }
-        catch (Exception failure) when (failure is COMException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             shell.ShowError(Str.Format("Images.Slideshow.FailedFormat", failure.Message));
         }
@@ -164,7 +171,7 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
         }
     }
 
-    private bool CanExport() => !IsExporting;
+    private bool CanExport() => _media is not null && !IsExporting;
 
     [RelayCommand]
     private void CancelExport() => _exporting?.Cancel();
@@ -222,16 +229,16 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     private void Play()
     {
         StopMusic();
-        if (Music is not { } song) return;
+        if (Music is not { } song || _media is not { } media) return;
         try
         {
-            var playing = new SoundPlayback(SoundFiles.Open(song), loop: true);
+            var playing = new SoundPlayback(media.Speakers, media.Songs.Open(song), loop: true);
             if (_shell is { } shell)
                 playing.Failed += _ => shell.RunOnUiAsync(() => shell.ShowError(Str.Format("Images.Slideshow.MusicFailedFormat", Path.GetFileName(song))));
             playing.Play();
             _playing = playing;
         }
-        catch (Exception failure) when (failure is COMException or IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             _shell?.ShowError(Str.Format("Images.Slideshow.MusicFailedFormat", Path.GetFileName(song)));
         }

@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The app's side of the AI host: starts Nexaflow.AiHost on demand, binds it to a kill-on-close job of its own, speaks the
+    The app's side of the AI host: starts Nexaflow.AiHost on demand, ties it to the app's life through what it is handed of the OS
+    (IAiHostSystem), speaks the
     contracts over a pipe only this user can open, and restarts it when it dies or stops answering. One per app;
     the client provider takes it by injection.
   -->
@@ -27,8 +28,7 @@
   <ItemGroup>
     <!-- The log file the host writes too: one source, compiled into each. -->
     <Compile Include="..\Shared\AiHostLogFile.cs" Link="AiHostLogFile.cs" />
-    <!-- The kill-on-close job the hosts it starts are bound to, as the service binds its worker. -->
-    <Compile Include="..\Shared\HostProcessJob.cs" Link="HostProcessJob.cs" />
+
   </ItemGroup>
 
   <ItemGroup>

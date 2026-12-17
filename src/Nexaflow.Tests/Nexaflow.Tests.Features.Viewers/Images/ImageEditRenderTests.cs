@@ -360,7 +360,7 @@ public class ImageEditRenderTests
 
     [TestMethod]
     [CoversNode("images-decode")]
-    public void ATiff_IsDecodedThroughWic()
+    public void ATiff_IsDecodedByTheAppsOwnDecoder()
     {
         using var bitmap = Quadrants(40, 20);
         using var picture = SKImage.FromBitmap(bitmap);

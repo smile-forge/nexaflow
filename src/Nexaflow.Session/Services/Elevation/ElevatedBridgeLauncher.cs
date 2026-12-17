@@ -9,16 +9,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Elevation.Contracts;
 using Nexaflow.Localization;
+using System.Runtime.Versioning;
 
 namespace Nexaflow.Session.Services.Elevation;
 
 /// <summary>
-/// Server side of the privilege bridge. For each request it opens a private message-mode named pipe,
+/// How Windows runs a request elevated: the server side of the privilege bridge. For each request it opens a private message-mode named pipe,
 /// launches the bridge exe elevated (UAC), authenticates the connection with a one-time token, exchanges
 /// the request/result, and tears the bridge down. The host stays non-elevated; only the short-lived
 /// bridge is ever elevated. Off-UI-thread safe — does not touch any window.
 /// </summary>
-public sealed class ElevatedBridgeLauncher
+[SupportedOSPlatform("windows")]
+public sealed class ElevatedBridgeLauncher : IElevatedRunner
 {
     private const int ErrorCancelled = 1223; // ERROR_CANCELLED — user declined the UAC prompt.
 

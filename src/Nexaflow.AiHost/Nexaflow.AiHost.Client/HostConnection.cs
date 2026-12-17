@@ -128,7 +128,7 @@ internal sealed class HostConnection : IAsyncDisposable
     /// <param name="app">The app's name for itself, which the host keeps its conversations apart by.</param>
     /// <param name="onEnded">Attached before anything can end the connection: a host that dies straight after the
     /// handshake must still be counted.</param>
-    public static async Task<HostConnection> StartAsync(IAiHostLauncher launcher, AiHostEnvironment environment, string app, AiHostTimings timings,
+    public static async Task<HostConnection> StartAsync(IAiHostSystem system, IAiHostLauncher launcher, AiHostEnvironment environment, string app, AiHostTimings timings,
                                                         TimeProvider time, EventHandler<AiHostExitedEventArgs> onEnded, CancellationToken ct)
     {
         string pipeName = "nexaflow-aihost-" + Guid.NewGuid().ToString("N");
@@ -139,7 +139,7 @@ internal sealed class HostConnection : IAsyncDisposable
         IAiHostProcess? process = null;
         try
         {
-            process = launcher.Start(pipeName, token, environment);
+            process = launcher.Start(pipeName, token, environment, system);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(AiHostProtocol.ConnectTimeout);
 
@@ -155,7 +155,7 @@ internal sealed class HostConnection : IAsyncDisposable
             await connected.ConfigureAwait(false);
 
             HostChannel? opened = null;
-            var sections = new ClientSections(message => opened!.SendAsync(message));
+            var sections = new ClientSections(system, message => opened!.SendAsync(message));
             var channel = opened = new HostChannel(pipe, sections);
             await channel.SendAsync(new Hello(token, AiHostProtocol.Version, app), timeout.Token).ConfigureAwait(false);
             switch (await channel.ReceiveAsync(timeout.Token).ConfigureAwait(false))
@@ -210,14 +210,13 @@ internal sealed class HostConnection : IAsyncDisposable
     /// <exception cref="AiHostException">The service is not running, does not answer, is not what answers, speaks another protocol, or
     /// turned this app away (<see cref="AiHostFailure.Unavailable"/>); or the connection closed or broke before the welcome — the worker
     /// it was handed to going — which a second join puts right (<see cref="AiHostFailure.Lost"/>).</exception>
-    public static async Task<HostConnection> JoinAsync(IAiHostService service, string app, AiHostTimings timings, TimeProvider time,
+    public static async Task<HostConnection> JoinAsync(IAiHostSystem system, IAiHostService service, string app, AiHostTimings timings, TimeProvider time,
                                                        EventHandler<AiHostExitedEventArgs> onEnded, CancellationToken ct)
     {
     if (service.RunningProcessId() is not { } processId) throw Unavailable(ServiceNotRunning);
         // The host reads which account this app runs as from the pipe itself: the app lets it identify that account, and no more. It asks
         // to read and write, and no more: the service's pipe grants a client nothing else.
-        var pipe = new NamedPipeClientStream(".", service.PipeName, PipeAccessRights.ReadWrite, PipeOptions.Asynchronous,
-                                             TokenImpersonationLevel.Identification, HandleInheritability.None);
+        var pipe = system.ServicePipe(service.PipeName);
         HostChannel? channel = null;
         try
         {
@@ -229,12 +228,15 @@ internal sealed class HostConnection : IAsyncDisposable
                 throw Unavailable($"The AI host service is running but did not answer on its pipe within {JoinTimeout.TotalSeconds:0} s.");
             }
             timeout.CancelAfter(WelcomeTimeout);
-            if (AiHostService.ServerProcessIdOf(pipe) != processId)
+            int answering;
+            try { answering = system.ServerProcessIdOf(pipe); }
+            catch (IOException ex) { throw Unavailable($"The AI host service could not be joined: {ex.Message}"); }
+            if (answering != processId)
                 throw Unavailable("Something other than the AI host service answered on its pipe; nothing was said to it.");
 
             // The sections speak on the channel for as long as the connection lives; `channel` alone says whether this join still owns it.
             HostChannel? joined = null;
-            var sections = new ClientSections(message => joined!.SendAsync(message));
+            var sections = new ClientSections(system, message => joined!.SendAsync(message));
             channel = joined = new HostChannel(pipe, sections);
             await channel.SendAsync(new Hello(null, AiHostProtocol.Version, app), timeout.Token).ConfigureAwait(false);
             switch (await channel.ReceiveAsync(timeout.Token).ConfigureAwait(false))
@@ -260,8 +262,7 @@ internal sealed class HostConnection : IAsyncDisposable
         {
             throw Lost($"The connection to the AI host service broke before it welcomed this app: {ex.Message}");
         }
-        catch (Exception ex) when (ex is InvalidDataException or System.ComponentModel.Win32Exception
-                                      or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is InvalidDataException or OperationCanceledException && !ct.IsCancellationRequested)
         {
             throw Unavailable($"The AI host service could not be joined: {ex.Message}");
         }

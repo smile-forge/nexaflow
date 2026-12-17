@@ -29,13 +29,17 @@ internal sealed class PrintPanel : UserControl
     private readonly TextBlock _note;
 
     /// <summary>The printer chosen now, with its Print Ticket service open — let go of when another is chosen or the panel closes.</summary>
-    private PrinterTickets? _tickets;
+    private IPrinterTickets? _tickets;
+
+    /// <summary>Where a printer's papers and tickets are asked.</summary>
+    private readonly IPrintSpooler _spooler;
 
     /// <summary>Counts the printers asked about, so papers read for one chosen and left are not shown for the one chosen since.</summary>
     private int _asked;
 
-    private PrintPanel(IReadOnlyList<string> printers, bool? landscape)
+    private PrintPanel(IPrintSpooler spooler, IReadOnlyList<string> printers, bool? landscape)
     {
+    _spooler = spooler;
         _printer = new ComboBox { ItemsSource = printers, HorizontalAlignment = HorizontalAlignment.Stretch };
         _paper = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
         _portrait = new RadioButton { Content = Str.Get("Text.Print.Portrait"), GroupName = "Orientation", IsChecked = landscape != true };
@@ -94,11 +98,11 @@ internal sealed class PrintPanel : UserControl
     /// Asks, over <paramref name="window"/>, how <paramref name="title"/> is to be printed on <paramref name="printers"/>, turned as
     /// <paramref name="landscape"/> says where it says — and answers the choice, or null where the reader put the print away.
     /// </summary>
-    public static async Task<PrintChoice?> AskAsync(TopLevel window, string title, IReadOnlyList<string> printers, bool? landscape, CancellationToken ct)
+    public static async Task<PrintChoice?> AskAsync(TopLevel window, IPrintSpooler spooler, string title, IReadOnlyList<string> printers, bool? landscape, CancellationToken ct)
     {
         if (OverlayLayer.GetOverlayLayer(window) is not { } overlay) throw new InvalidOperationException("the window has no overlay to ask on");
 
-        var panel = new PrintPanel(printers, landscape);
+        var panel = new PrintPanel(spooler, printers, landscape);
         var card = new ModalCard
         {
             Header = string.IsNullOrWhiteSpace(title) ? Str.Get("Text.Print.Title") : Str.Format("Text.Print.TitleOf", title),
@@ -143,7 +147,7 @@ internal sealed class PrintPanel : UserControl
         {
             var (tickets, papers) = await Task.Run(() =>
             {
-                var opened = PrinterTickets.Open(printer);
+                var opened = _spooler.Open(printer);
                 return (opened, opened.Papers());
             });
 

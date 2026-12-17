@@ -1,5 +1,5 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
+using Nexaflow.IO.Common.Sound;
 
 namespace Nexaflow.Media.Audio;
 
@@ -125,18 +125,6 @@ internal sealed class SoundFeed : IDisposable
         Volatile.Write(ref _taken, mark.Start);
         Signal();
         return true;
-    }
-
-    /// <summary>Takes up to <paramref name="frames"/> frames into unmanaged memory — a device's buffer; how many it took.</summary>
-    public int Take(IntPtr into, int frames)
-    {
-        frames = Math.Min(frames, Available);
-        int start = (int)(_taken & _mask);
-        int first = Math.Min(frames, _capacity - start);
-        Marshal.Copy(_ring, start * Channels, into, first * Channels);
-        if (frames > first) Marshal.Copy(_ring, 0, into + first * Channels * sizeof(float), (frames - first) * Channels);
-        Advance(frames);
-        return frames;
     }
 
     /// <summary>Takes up to as many frames as <paramref name="into"/> holds; how many it took.</summary>

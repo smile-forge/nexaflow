@@ -78,7 +78,7 @@ public class ServiceSupervisorTests
     private static async Task<string> DescribeAsync(string pipeName)
     {
         var host = new FakeHost();
-        await using var client = new AiHostClient(host, Fast, app: "Test", service: new ServiceInThisProcess(pipeName));
+        await using var client = new AiHostClient(MachineSystem.Instance, host, Fast, app: "Test", service: new ServiceInThisProcess(pipeName));
         var replies = new List<HostReply>();
         await foreach (var reply in client.SendAsync(id => new DescribeHost(id), Generous)) replies.Add(reply);
         Assert.AreEqual(0, host.Starts, "the service served it: the app started no host of its own");

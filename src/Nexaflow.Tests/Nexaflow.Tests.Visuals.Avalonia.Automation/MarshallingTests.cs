@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Avalonia.Automation.Marshalling;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Marshalling;
 using Nexaflow.Visuals.Avalonia.Automation.Text;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Automation;

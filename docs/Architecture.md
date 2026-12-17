@@ -65,8 +65,9 @@ and `Nexaflow.Tests.Providers/ArchitectureRulesTests` — a violation is a red b
   not `Features.Common`; `Elevation.Contracts` is the fifth shared leaf (referenced by `Features.Common`
   for the `IShellServices.RunElevatedAsync` signature). `Nexaflow.Media` holds media codecs Nexaflow carries as its
   own memory-safe source rather than wraps as native libraries, each in a folder with its licence, and the one path
-  sound and video take through Windows' own media stack: every song the app plays, measures or writes into a film is
-  opened by `SoundFiles` and played by `SoundPlayback`.
+  sound and video take: every song the app plays, measures or writes into a film is opened by `SoundFiles` and played
+  by `SoundPlayback`, over the OS's speakers, decoders and encoders handed in through IO.Common (`ISoundDevices`,
+  `ISoundDecoder`, `IMp4Encoder` — Windows' in `IO.Native/Windows`).
 
 ---
 
@@ -838,9 +839,10 @@ Nexaflow's host process runs **non-elevated** (`asInvoker`) — always. When a f
 action (kill a protected process, write HKLM, control a service, set a machine-scope environment
 variable), it calls **`IShellServices.RunElevatedAsync(ElevatedRequest)`**:
 
-1. `Services/Elevation/ElevatedBridgeLauncher.cs` (Session) opens a private message-mode named pipe and
-   launches `PrivilegeBridge.exe` **elevated** — one UAC prompt — authenticating the connection with a
-   one-time token.
+1. The session's `IElevatedRunner` (`Elevation.Contracts`) — on Windows `Services/Elevation/ElevatedBridgeLauncher.cs`
+   (Session), which `ShellHost` hands in there alone — opens a private message-mode named pipe and launches
+   `PrivilegeBridge.exe` **elevated** — one UAC prompt — authenticating the connection with a one-time token. A
+   session with no runner answers `ElevatedErrorKind.Unavailable` and runs nothing.
 2. The request DTO ships over the pipe (never on the command line); the bridge dispatches to the
    matching `IElevatedOperation` (`Nexaflow.PrivilegeBridge/Operations/` — Registry, Service, Process,
    Env), replies with an `ElevatedResult`, and the bridge process exits. A declined UAC prompt surfaces
@@ -1052,7 +1054,8 @@ dialog: its view-model hands an `IPrintable` to the `IPrinting` it was given, an
 - **`IPrinting`** — the platform's printer, supplied by the UI app in `ShellPlatform.Printing` and given to features as an
   app-wide tool. The app's is `ForemostWindowPrinting` over `AvaloniaPrinting`: the print panel, then `XpsSheets`, which
   paints each sheet with `AvaloniaPainter`, the painter the screen uses, into an XPS document written straight into the
-  Windows spooler.
+  system's spooler — an `IPrintSpooler` from the app's platform services (`WindowsPrintSpooler`: the Print Ticket service and the
+  XPS Print API), and where the system has none a print says so.
 
 A new kind of page that prints writes an `IPrintable` and takes `IPrinting` in its registration; a new UI toolkit writes an
 `IPrinting` and nothing else changes.

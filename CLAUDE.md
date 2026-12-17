@@ -73,6 +73,7 @@ src/
       …Compressed.{Modern,SecureZip,SharpCompress}/   codec backends — reference IO.Common ONLY
   Nexaflow.Interaction/               toolkit-free input vocabulary: KeyModifiers, drag payloads, IDropTarget + IPasteTarget, the async clipboard — the window's DropRouter and ClipboardRouter do the rest; and the toolkit-free view-model helpers (collections, undo history, the shell's questions)
   Nexaflow.Localization/              toolkit-free words in the user's language: Str, and the size / duration / time formatters
+  Nexaflow.Fonts/                     toolkit- and OS-free: what a font's own tables say, read from their bytes — the sfnt container, names, character map, metrics' fields, MATH, and a glyph's outline from glyf or CFF; Skia or a file hands the bytes in
   Nexaflow.Visuals.Avalonia.Common/   shared Avalonia controls, behaviours, converters, theming — only what needs Avalonia; toolkit-free code goes in Interaction / IO.* / Media / Icons
   Nexaflow.Visuals.Avalonia.Icons/    the controls that draw icons, and every face the app ships (Fonts/)
   Nexaflow.Markdown/                  toolkit-free content pipeline: the syntax and layout trees, every language and builder, and the text engine (Engine/) that holds and decides everything a text surface shows and edits

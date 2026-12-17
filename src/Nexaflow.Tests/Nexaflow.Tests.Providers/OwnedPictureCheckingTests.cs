@@ -22,7 +22,7 @@ public class OwnedPictureCheckingTests
     private static MachineCards NoGpu() => new([], null);
 
     private static OwnedPictureChecking Checking(FakeModelStore store, FakeAiHost host, MachineCards? hardware = null)
-        => new(new FakeActivityManager(), store, host, new HostHolds(host), hardware ?? Nvidia());
+        => new(new FakeActivityManager(), store, host, new HostHolds(host), hardware ?? Nvidia(), MachineCodecs.Pictures);
 
     private static IReadOnlyList<ModelAsset> Files => Checking(new FakeModelStore(), new FakeAiHost()).Catalog!.Files;
 

@@ -198,7 +198,7 @@ public class RtfDrawingTests
     public void APictureWrittenIntoTheDocumentIsDrawn()
     {
         var png = Convert.ToHexString(Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
         var laid = Lay(@"{\rtf1 before {\pict\pngblip\picwgoal480\pichgoal480 " + png + @"} after\par}");
         var picture = laid.Root.SelfAndDescendants().Single(piece => piece.Kind == LayoutPieces.Picture);
 

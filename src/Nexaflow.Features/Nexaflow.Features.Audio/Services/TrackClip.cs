@@ -1,4 +1,5 @@
 using Nexaflow.Media.Audio;
+using Nexaflow.IO.Common.Sound;
 
 namespace Nexaflow.Features.Audio.Services;
 
@@ -12,9 +13,9 @@ internal static class TrackClip
 
     /// <summary>Up to <paramref name="length"/> of the track at <paramref name="path"/> from <paramref name="start"/>,
     /// as a 16-bit mono WAV, and how much it holds — less than asked near the end, nothing past it.</summary>
-    public static (byte[] Wav, TimeSpan Length) Read(string path, TimeSpan start, TimeSpan length)
+    public static (byte[] Wav, TimeSpan Length) Read(SoundFiles songs, string path, TimeSpan start, TimeSpan length)
     {
-        using ISoundSource sound = new ConvertedSound(SoundFiles.Open(path), WavAudio.SpeechRate, 1);
+        using ISoundSource sound = new ConvertedSound(songs.Open(path), WavAudio.SpeechRate, 1);
         var remaining = sound.Length - start;
         if (remaining <= TimeSpan.Zero) return (WavAudio.Write([], WavAudio.SpeechRate), TimeSpan.Zero);
         sound.Seek((long)(start.TotalSeconds * WavAudio.SpeechRate));

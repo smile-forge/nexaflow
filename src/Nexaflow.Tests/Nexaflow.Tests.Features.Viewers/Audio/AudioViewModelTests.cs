@@ -18,7 +18,7 @@ namespace Nexaflow.Tests.Features.Audio;
 public class AudioViewModelTests
 {
     private static AudioViewModel Make(params string[] paths)
-        => new(paths, 0, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new AudioConfig());
+        => new(paths, 0, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new AudioConfig(), ViewersSuiteSetup.Native.Sound, ViewersSuiteSetup.Songs);
 
     [TestMethod]
     [CoversNode("audio-playlist-toggle")]

@@ -1,3 +1,4 @@
+using Nexaflow.IO.Common.Colour;
 using Nexaflow.Markdown.Layout;
 using UglyToad.PdfPig.Graphics.Colors.Icc;
 using UglyToad.PdfPig.Graphics.Core;
@@ -6,15 +7,15 @@ namespace Nexaflow.IO.Documents.Pdf.Resources;
 
 /// <summary>
 /// Device CMYK as a screen shows it. Device CMYK names inks, not colours: what the inks look like depends on the press, and a
-/// document that says nothing more means the press most documents are made for. That press is Windows' own <c>RSWOP.icm</c> —
-/// US Web Coated (SWOP), the profile every Windows installation carries — and colours go through it with Windows' colour engine
-/// (<see cref="IccColourEngine"/>) under the page's rendering intent, so a CMYK page looks as it does in any colour-managed reader
+/// document that says nothing more means the press most documents are made for. That press is US Web Coated (SWOP), the profile
+/// the system installs for it (<see cref="SystemProfile.PressCmyk"/>; Windows' own <c>RSWOP.icm</c>), and colours go through it with
+/// the system's colour engine (<see cref="IccColourEngine"/>) under the page's rendering intent, so a CMYK page looks as it does in any colour-managed reader
 /// rather than the oversaturated <c>(1 - c)(1 - k)</c> arithmetic gives. Only where the profile cannot be found does that
 /// arithmetic stand in.
 /// </summary>
 internal static class PdfPressCmyk
 {
-    private static readonly Lazy<IccProfileRead?> Swop = new(static () => IccColourEngine.Shared.Installed("RSWOP.icm"));
+    private static readonly Lazy<IccProfileRead?> Swop = new(static () => IccColourEngine.Shared.Installed(SystemProfile.PressCmyk));
 
     /// <summary>One CMYK colour, each ink 0..1, as an opaque sRGB colour.</summary>
     public static LayoutColor Colour(double c, double m, double y, double k, RenderingIntent intent)

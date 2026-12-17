@@ -19,6 +19,10 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <!-- SkiaSharp: the PNG, GIF, BMP, icon and WebP files a page is made from, and a JPEG's pixels, read by the codecs the app carries
+         (PictureFileReading) — at the version the app ships (Directory.Build.props), so one native Skia ships. -->
+    <PackageReference Include="SkiaSharp" Version="$(SkiaSharpVersion)" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="$(SkiaSharpVersion)" Condition="'$(NexaflowOs)' == 'windows'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,8 +36,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- Which picture files this machine decodes (DecodablePictures), offered to insert as pages, and Windows' imaging reading them
-         (WindowsPictures) — what a picture made a page, or put in an image's place, is held as. -->
+    <!-- Which picture files are read (DecodablePictures), offered to insert as pages, and Media's own TIFF and JPEG readers reading them
+    (TiffDecoder, JpegDecoder, ExifOrientation) — what a picture made a page, or put in an image's place, is held as. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <!-- A PDF read as the text of the pdf language and written back from it, how a PDF is opened (the image filters PdfPig is
          handed, PdfFilterProvider), and what the pages' text is copied to the clipboard as (ContentClipboard). -->

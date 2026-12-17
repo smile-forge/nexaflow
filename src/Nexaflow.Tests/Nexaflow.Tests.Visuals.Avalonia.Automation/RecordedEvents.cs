@@ -1,6 +1,6 @@
-using Nexaflow.Visuals.Avalonia.Automation.Bridge;
-using Nexaflow.Visuals.Avalonia.Automation.Interop;
-using Nexaflow.Visuals.Avalonia.Automation.Nodes;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Bridge;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Interop;
+using Nexaflow.Visuals.Avalonia.Automation.Windows.Nodes;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Automation;
 

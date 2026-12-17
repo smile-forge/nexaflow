@@ -229,6 +229,9 @@
     <Project Path="src/Nexaflow.AiHost/Nexaflow.AiHost.Client/Nexaflow.AiHost.Client.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/Nexaflow.AiHost/Nexaflow.AiHost.Windows/Nexaflow.AiHost.Windows.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/Nexaflow.AiHost/Nexaflow.AiHost.Provisioning/Nexaflow.AiHost.Provisioning.csproj">
       <Platform Project="x64" />
     </Project>
@@ -480,7 +483,13 @@
   <Project Path="src/Nexaflow.Visuals.Avalonia.Common/Nexaflow.Visuals.Avalonia.Common.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.Fonts/Nexaflow.Fonts.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.Visuals.Avalonia.Automation/Nexaflow.Visuals.Avalonia.Automation.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="src/Nexaflow.Visuals.Avalonia.Automation.Windows/Nexaflow.Visuals.Avalonia.Automation.Windows.csproj">
     <Platform Project="x64" />
   </Project>
   <Project Path="src/Nexaflow.Visuals.Avalonia.Text/Nexaflow.Visuals.Avalonia.Text.csproj">
