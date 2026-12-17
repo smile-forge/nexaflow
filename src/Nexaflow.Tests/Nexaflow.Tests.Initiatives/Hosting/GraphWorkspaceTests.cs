@@ -207,18 +207,19 @@ public class GraphWorkspaceTests
     }
 
     /// <summary>
-    /// The main checkout's graph is also read on other trees' behalf, so a file it knows and this tree does not proves
-    /// nothing — it is left alone. A tree's own graph is the opposite: a file gone from the tree is gone from the graph.
+    /// A file taken away behind the graph's back — a pull, a merge, a checkout, a delete by hand — leaves the graph before
+    /// the next answer, the main checkout's as much as a worktree's: each tree has a graph of its own, so the tree lacking
+    /// the file is the whole answer. Neither a search nor the node finds it, and what is still there stays.
     /// </summary>
     [TestMethod]
-    public void AFileGone_IsLeftInASharedGraph_AndDroppedFromATreesOwn()
+    public void AFileGoneBehindTheGraphsBack_LeavesIt_InTheMainCheckoutAndInAWorktree()
     {
         Seed(3);
         File.Delete(Path.Combine(_root, "src", "File1.cs"));
 
-        var shared = Workspace().Read();
-        Assert.AreEqual(0, shared.CatchUp.Dropped.Count);
-        Assert.IsTrue(shared.Snapshot!.Graph.Nodes.Exists(n => n.Id == "code:src/File1.cs#T:File1"));
+        var main = Workspace().Read();
+        CollectionAssert.AreEqual(new[] { "src/File1.cs" }, main.CatchUp.Dropped.ToList());
+        AnswersOnlyForWhatIsThere(main.Snapshot!.Graph);
 
         var tree  = TestTemp.CreateSubdirectory("nexa-workspace-tree-").FullName;
         var store = new ProductStore(_root, "tree");
@@ -229,9 +230,16 @@ public class GraphWorkspaceTests
 
             var own = new GraphWorkspace(store, _root, tree).Read();
             CollectionAssert.AreEqual(new[] { "src/File1.cs" }, own.CatchUp.Dropped.ToList());
-            Assert.IsFalse(own.Snapshot!.Graph.Nodes.Exists(n => n.Id == "code:src/File1.cs#T:File1"));
+            AnswersOnlyForWhatIsThere(own.Snapshot!.Graph);
         }
         finally { try { Directory.Delete(tree, recursive: true); } catch { } }
+
+        static void AnswersOnlyForWhatIsThere(KnowledgeGraph graph)
+        {
+            Assert.AreEqual(0, GraphQuery.Find(graph, "File1", _ => null).Nodes.Count, "a search still names the deleted file");
+            Assert.IsNull(GraphQuery.Node(graph, "code:src/File1.cs#T:File1"), "the deleted file's type still answers");
+            Assert.IsNotNull(GraphQuery.Node(graph, "code:src/File2.cs#T:File2"), "a file still on disk left with it");
+        }
     }
 
     /// <summary>
