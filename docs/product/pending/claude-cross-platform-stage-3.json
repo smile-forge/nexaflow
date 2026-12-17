@@ -522,13 +522,43 @@
           "class": "IAccessibilityBridge"
         }
       ]
+    },
+    "fonts-library": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Sfnt/SfntFile.cs",
+          "class": "SfntFile"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Tables/CharacterMapTable.cs",
+          "class": "CharacterMapTable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Math/MathTable.cs",
+          "class": "MathTable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Tables/TrueTypeGlyphs.cs",
+          "class": "TrueTypeGlyphs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Tables/FontNames.cs",
+          "class": "FontNames"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 16,
+  "changed_sets": 17,
   "touched_nodes": [
     "ai-host",
     "content-text-automation",
+    "fonts-library",
     "images-decode",
     "images-encode",
     "images-film",

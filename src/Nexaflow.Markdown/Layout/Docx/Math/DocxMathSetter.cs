@@ -1,4 +1,5 @@
 using System.Text;
+using Nexaflow.Fonts;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Layout.Maths;

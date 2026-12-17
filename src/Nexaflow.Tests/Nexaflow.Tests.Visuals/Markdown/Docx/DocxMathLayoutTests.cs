@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Avalonia.Media;
+using Nexaflow.Fonts;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
 using Nexaflow.Markdown.Editing;

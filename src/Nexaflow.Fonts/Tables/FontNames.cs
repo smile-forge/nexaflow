@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Text;
 
-namespace Nexaflow.Features.Font.Models;
+namespace Nexaflow.Fonts;
 
 /// <summary>
 /// A face's <c>name</c> table: its family, face, copyright, licence and the rest, each possibly in several languages. A name is
 /// read in the user's language where the font carries it, then in US English, then in whatever it has.
 /// </summary>
-internal sealed class OpenTypeNames
+public sealed class FontNames
 {
     public const int Copyright = 0;
     public const int Family = 1;
@@ -33,11 +33,11 @@ internal sealed class OpenTypeNames
 
     private readonly Dictionary<int, List<Record>> _byId;
 
-    private OpenTypeNames(Dictionary<int, List<Record>> byId) => _byId = byId;
+    private FontNames(Dictionary<int, List<Record>> byId) => _byId = byId;
 
     private readonly record struct Record(int Platform, int Language, string Text);
 
-    public static OpenTypeNames Read(ReadOnlySpan<byte> table)
+    public static FontNames Read(ReadOnlySpan<byte> table)
     {
         var byId = new Dictionary<int, List<Record>>();
         if (table.Length < 6) return new(byId);

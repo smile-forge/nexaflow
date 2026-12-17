@@ -1,14 +1,115 @@
-namespace Nexaflow.Features.Font.Models;
+namespace Nexaflow.Fonts;
 
 /// <summary>
-/// A face's <c>cmap</c>: which characters it draws. Of the subtables a font carries, the widest Unicode one is read — full
-/// Unicode (format 12/13) before the Basic Multilingual Plane (format 4), then the small formats — and a symbol font's own
-/// encoding when it has nothing else.
+/// A face's <c>cmap</c>: which characters it draws, and with which glyph. Listing every character reads the widest subtable — full
+/// Unicode (format 12/13) before the Basic Multilingual Plane (format 4), then the small formats, and a symbol font's own encoding when
+/// it has nothing else. Finding one character's glyph reads the face's Unicode subtable: the full repertoire's (format 12) first, else
+/// the basic plane's (format 4).
 /// </summary>
-internal static class CharacterMap
+public sealed class CharacterMapTable
 {
     /// <summary>The most characters a map is read for — every Unicode scalar value, so a broken range cannot run away.</summary>
     private const int MaxCodePoint = 0x10FFFF;
+
+    private readonly ReadOnlyMemory<byte> _cmap;
+    private readonly int _at;
+    private readonly int _format;
+
+    private CharacterMapTable(ReadOnlyMemory<byte> cmap, int at, int format) => (_cmap, _at, _format) = (cmap, at, format);
+
+    /// <summary>The map <paramref name="cmap"/> holds, its Unicode subtable found; one that maps nothing where it has none.</summary>
+    public static CharacterMapTable Read(ReadOnlyMemory<byte> cmap)
+    {
+        var span = cmap.Span;
+        var tables = SfntBytes.U16OrZero(span, 2);
+        (int At, int Format) best = (0, 0);
+        var rank = 0;
+
+        for (var index = 0; index < tables; index++)
+        {
+            var record = 4 + (8 * index);
+            var platform = SfntBytes.U16OrZero(span, record);
+            var encoding = SfntBytes.U16OrZero(span, record + 2);
+            var at = (int)Math.Min(SfntBytes.U32OrZero(span, record + 4), int.MaxValue);
+            if (at <= 0 || at + 4 > span.Length) continue;
+
+            var format = SfntBytes.U16OrZero(span, at);
+            var unicode = platform == 0 || (platform == 3 && encoding is 1 or 10);
+            if (!unicode) continue;
+
+            var ranked = format switch
+            {
+                12 => 2,
+                4 => 1,
+                _ => 0,
+            };
+
+            if (ranked > rank)
+            {
+                rank = ranked;
+                best = (at, format);
+            }
+        }
+
+        return new CharacterMapTable(cmap, best.At, best.Format);
+    }
+
+    /// <summary>The glyph <paramref name="codepoint"/> is drawn with — nought where the face has none.</summary>
+    public ushort Glyph(int codepoint)
+    {
+        var cmap = _cmap.Span;
+        var at = _at;
+        if (at <= 0) return 0;
+
+        if (_format == 12)
+        {
+            var groups = (int)Math.Min(SfntBytes.U32OrZero(cmap, at + 12), int.MaxValue);
+            var (low, high) = (0, groups - 1);
+            while (low <= high)
+            {
+                var middle = (low + high) >>> 1;
+                var group = at + 16 + (12 * middle);
+                var start = SfntBytes.U32OrZero(cmap, group);
+                var end = SfntBytes.U32OrZero(cmap, group + 4);
+                if (codepoint < start) high = middle - 1;
+                else if (codepoint > end) low = middle + 1;
+                else return (ushort)(SfntBytes.U32OrZero(cmap, group + 8) + (uint)(codepoint - start));
+            }
+
+            return 0;
+        }
+
+        if (_format != 4 || codepoint > 0xFFFF) return 0;
+
+        var segmentsTwice = SfntBytes.U16OrZero(cmap, at + 6);
+        var segments = segmentsTwice / 2;
+        var ends = at + 14;
+        var starts = ends + segmentsTwice + 2;
+        var deltas = starts + segmentsTwice;
+        var ranges = deltas + segmentsTwice;
+
+        var (first, last) = (0, segments - 1);
+        while (first <= last)
+        {
+            var middle = (first + last) >>> 1;
+            var end = SfntBytes.U16OrZero(cmap, ends + (2 * middle));
+            var start = SfntBytes.U16OrZero(cmap, starts + (2 * middle));
+            if (codepoint > end) first = middle + 1;
+            else if (codepoint < start) last = middle - 1;
+            else
+            {
+                var delta = SfntBytes.U16OrZero(cmap, deltas + (2 * middle));
+                var rangeAt = ranges + (2 * middle);
+                var range = SfntBytes.U16OrZero(cmap, rangeAt);
+                if (range == 0) return (ushort)((codepoint + delta) & 0xFFFF);
+
+                var glyph = SfntBytes.U16OrZero(cmap, rangeAt + range + (2 * (codepoint - start)));
+                return glyph == 0 ? (ushort)0 : (ushort)((glyph + delta) & 0xFFFF);
+            }
+        }
+
+        return 0;
+    }
 
     /// <summary>True when the face carries a Windows symbol subtable (platform 3, encoding 0).</summary>
     public static bool HasSymbolEncoding(ReadOnlySpan<byte> cmap)

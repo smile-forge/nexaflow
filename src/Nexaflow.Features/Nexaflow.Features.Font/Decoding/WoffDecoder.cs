@@ -1,8 +1,9 @@
 using System;
-using System.Buffers.Binary;
+
 using System.IO;
 using System.IO.Compression;
 using Nexaflow.Features.Font.Models;
+using Nexaflow.Fonts;
 
 namespace Nexaflow.Features.Font.Decoding;
 
@@ -85,6 +86,6 @@ public sealed class WoffDecoder : IFontFormatDecoder
         }
     }
 
-    private static uint ReadU32(byte[] b, int o) => BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(o, 4));
-    private static ushort ReadU16(byte[] b, int o) => BinaryPrimitives.ReadUInt16BigEndian(b.AsSpan(o, 2));
+    private static uint ReadU32(byte[] b, int o) => SfntBytes.U32(b, o);
+    private static int ReadU16(byte[] b, int o) => SfntBytes.U16(b, o);
 }

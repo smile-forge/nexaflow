@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What a font's own tables say, read from their bytes: the sfnt container and its collections, the names, the character map,
+    the fields of head, hhea, OS/2, post, maxp and hmtx, the MATH table, and a glyph's outline from glyf or CFF. Toolkit- and
+    OS-free, and depending on nothing: whoever holds a face - Skia in the visuals, a file in the Font feature - hands its bytes in.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+</Project>
