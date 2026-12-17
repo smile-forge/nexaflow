@@ -243,7 +243,9 @@ flowchart LR
 
 ### One host process on one stack
 
-Local models run in `Nexaflow.AiHost`, a helper executable beside the app, as `Nexaflow.PrivilegeBridge` is. The app's
+Local models run in `Nexaflow.AiHost`, a helper executable installed once for the machine (`aihostSetup`, in
+`Program Files\Smile-forge\AiHost`, found there by every app — `IAiHostSystem.InstalledHostExecutable`), or beside a
+development build of the app, as `Nexaflow.PrivilegeBridge` is (`AiHostInstall`). The app's
 `AiHostClient` starts it on the first request for a model, under a pipe name and a token only it knows, and ties it to the
 app through what the app hands the SDK of the OS (`IAiHostSystem` — on Windows `WindowsAiHostSystem` in
 `Nexaflow.AiHost.Windows`, a kill-on-close job object, `HostProcessJob`) so it dies with the app; a client handed none is
@@ -340,8 +342,10 @@ starts a host of its own, which keeps the store as fully as the service does —
 service serves every client as it was set up, whatever environment the app would start its own host with. A Nexaflow run on a
 model store of its own, or under a UI test, never joins it.
 
-**The service.** Installed from an MSI of its own (`aihostSetup`; the bundle's `InstallAiHost` checkbox, ticked where the
-machine has NVIDIA's driver), the host runs as `SmileForgeAiHost` under a virtual account of its own,
+**The service.** Registered by an MSI of its own (`aihostServiceSetup`; the bundle's `InstallAiHost` checkbox, ticked where
+the machine has NVIDIA's driver) over the host the machine already has — the registration alone, on a copy of the host's
+launcher named for the service (`SmileForgeAiHost.exe`), since Windows Installer registers a service only on a file its own
+package installs — the host runs as `SmileForgeAiHost` under a virtual account of its own,
 `NT SERVICE\SmileForgeAiHost`, started with the machine whoever is signed in (`HostWindowsService`). The service's process
 is a thin supervisor (`WorkerSupervisor`). It opens the pipe — any signed-in account may connect to read and write, none
 may open an instance of its own to answer on, and nothing across the network may connect (`ServicePipes`) — takes each
@@ -1333,9 +1337,11 @@ they are.
 caches every payload a second time under Package Cache, the standard bootstrapper cannot probe a GPU, and models are a
 per-machine choice users change later. The installer carries the host alone.
 
-- **The host** ships in the base install, in `AiHost\` beside the app: ONNX Runtime and llama.cpp, CPU only, started only when a workspace uses a model Nexaflow runs.
+- **The host** ships in the base install, once for the machine: its own MSI, `aihostSetup`, which the bundle always
+  installs, puts it in `Program Files\Smile-forge\AiHost` — ONNX Runtime and llama.cpp, CPU only, started only when a
+  workspace uses a model Nexaflow runs. Nexaflow's own MSI carries no copy: the app starts the machine's.
 - **The host as the machine's service** is the bundle's option (`InstallAiHost`, beside `InstallTools`): its own MSI,
-  `aihostSetup`, installs the same host into `Program Files\Smile-forge\AiHost` and as the `SmileForgeAiHost` service.
+  `aihostServiceSetup`, registers that same host as the `SmileForgeAiHost` service, and nothing more.
   It starts ticked where NVIDIA's CUDA library (`nvcuda.dll`) is in System32 — the machines whose models are worth one
   owner for the GPU — and keeps what an earlier install chose: unticked over an install that has the service, the bundle
   removes it.

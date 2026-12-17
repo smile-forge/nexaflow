@@ -237,9 +237,12 @@
 
     <MakeDir Directories="$(IntermediateOutputPath)" />
 
-    <!-- Collect all files from the app's output, excluding debug symbols -->
+    <!--
+      Collect all files from the app's output, but its debug symbols and the AI host: the publish carries AiHost\ as a development
+      build does, and an installed Nexaflow starts the host the machine has instead (aihostSetup, which the bundle always installs).
+    -->
     <ItemGroup>
-      <_AppFile Include="$(_AppOutDir)**\*" Exclude="$(_AppOutDir)**\*.pdb" />
+      <_AppFile Include="$(_AppOutDir)**\*" Exclude="$(_AppOutDir)**\*.pdb;$(_AppOutDir)AiHost\**" />
     </ItemGroup>
 
     <!--

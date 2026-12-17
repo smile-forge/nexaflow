@@ -6,8 +6,8 @@ namespace Nexaflow.AiHost.Contracts;
 
 /// <summary>
 /// What the AI host and the apps that use it need of the operating system beyond .NET: the shared sections large blocks of bytes
-/// cross in (<see cref="SharedBytes"/>), the tie that ends a started host with the process that started it, and the machine's AI host
-/// service — whether it is there, the process it runs in, its pipe, and who answers on that pipe. Windows' is
+/// cross in (<see cref="SharedBytes"/>), the tie that ends a started host with the process that started it, and the machine's AI host —
+/// where it is installed, and as its service whether it is there, the process it runs in, its pipe, and who answers on that pipe. Windows' is
 /// <c>Nexaflow.AiHost.Windows</c>; an app on a system with none has no AI host, and says so.
 /// </summary>
 public interface IAiHostSystem
@@ -41,4 +41,8 @@ public interface IAiHostSystem
     /// <summary>The process that opened the pipe <paramref name="pipe"/> is connected to.</summary>
     /// <exception cref="IOException">The system could not say.</exception>
     int ServerProcessIdOf(NamedPipeClientStream pipe);
+
+    /// <summary>The executable of the AI host this machine has installed for every app to start — the one its service runs, where it
+    /// has one — or null where none is installed.</summary>
+    string? InstalledHostExecutable();
 }

@@ -12,6 +12,10 @@
     <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes" MigrateFeatures="no"
                   DowngradeErrorMessage="!(loc.DowngradeError)" />
 
+    <!-- Cabinets named for this package: the bundle carries them in one container beside the AI host's, where two packages'
+         cab1.cab would be one name for two files. -->
+    <MediaTemplate CabinetTemplate="app{0}.cab" />
+
     <!-- Show the app icon in Add/Remove Programs -->
     <Icon Id="NexaflowIcon" SourceFile="..\src\Nexaflow.Shell\Appicon.ico" />
     <Property Id="ARPPRODUCTICON" Value="NexaflowIcon" />

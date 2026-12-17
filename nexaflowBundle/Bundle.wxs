@@ -121,7 +121,7 @@
         Value="1" />
 
     <!--
-      The choice of the AI host service (aihostSetup): the checkbox under InstallExplorerMenu, deciding whether the AiHostService
+      The choice of the AI host service (aihostServiceSetup): the checkbox under InstallExplorerMenu, deciding whether the AiHostService
       package below is installed - and, unticked over an install that has it, removed. Overridable like InstallTools:
       nexaflowBundle.exe /quiet InstallAiHost=1
 
@@ -244,10 +244,17 @@
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
       </MsiPackage>
 
-      <!-- The AI host as the machine's service, where the Install page's checkbox asks for it. Nexaflow's own MSI keeps the host
-           it starts for itself, for when no service runs. -->
-      <MsiPackage Id="AiHostService"
+      <!-- The AI host, once for the machine, which every app that runs models through it starts from there (aihostSetup). Always
+           installed: Nexaflow's own MSI carries no copy. -->
+      <MsiPackage Id="AiHost"
                   SourceFile="$(var.aihostSetup.TargetPath)"
+                  Visible="no"
+                  Vital="yes" />
+
+      <!-- The same host as the machine's service, where the Install page's checkbox asks for it: the registration alone
+           (aihostServiceSetup), after the host it registers. -->
+      <MsiPackage Id="AiHostService"
+                  SourceFile="$(var.aihostServiceSetup.TargetPath)"
                   Visible="no"
                   Vital="yes"
                   InstallCondition="InstallAiHost = 1" />

@@ -1,0 +1,37 @@
+<Project>
+  <!--
+    The AI host's build, for the two MSIs that install it: aihostSetup, the host itself, and aihostServiceSetup, its registration as
+    the machine's service, which installs the host's launcher once more under the service's name. Restored and built from these
+    targets, never through a ProjectReference, for the reasons nexaflowSetup.wixproj gives: Configuration and Platform passed down,
+    references built, and the solution's map and the IDE's flags taken away. BuildHostPayload leaves the build's folder in
+    _HostOutDir and its executable in _HostExe, and hands that to the sources as HostExe.
+  -->
+  <PropertyGroup>
+    <_PayloadBuildProperties>Configuration=$(Configuration);Platform=$(Platform);BuildProjectReferences=true</_PayloadBuildProperties>
+    <_PayloadContextProperties>CurrentSolutionConfigurationContents;BuildingSolutionFile;BuildingInsideVisualStudio;SolutionDir;SolutionExt;SolutionFileName;SolutionName;SolutionPath</_PayloadContextProperties>
+    <_HostCsproj>$(MSBuildThisFileDirectory)..\src\Nexaflow.AiHost\Nexaflow.AiHost\Nexaflow.AiHost.csproj</_HostCsproj>
+  </PropertyGroup>
+
+  <Target Name="RestoreHostPayload">
+    <MSBuild Projects="$(_HostCsproj)" Targets="Restore"
+             Properties="$(_PayloadBuildProperties);MSBuildRestoreSessionId=$([System.Guid]::NewGuid());MSBuildIsRestoring=true"
+             RemoveProperties="$(_PayloadContextProperties)" />
+  </Target>
+
+  <Target Name="BuildHostPayload" DependsOnTargets="RestoreHostPayload" BeforeTargets="CoreCompile">
+    <MSBuild Projects="$(_HostCsproj)" Targets="Build" Properties="$(_PayloadBuildProperties)" RemoveProperties="$(_PayloadContextProperties)">
+      <Output TaskParameter="TargetOutputs" ItemName="_HostRef" />
+    </MSBuild>
+
+    <PropertyGroup>
+      <_HostProjDir>$([System.IO.Path]::GetDirectoryName('$(_HostCsproj)'))</_HostProjDir>
+      <_HostTargetPath>@(_HostRef)</_HostTargetPath>
+      <_HostOutDir>$([System.IO.Path]::GetDirectoryName($([System.IO.Path]::Combine('$(_HostProjDir)', '$(_HostTargetPath)'))))\</_HostOutDir>
+      <_HostExe>$(_HostOutDir)Nexaflow.AiHost.exe</_HostExe>
+      <DefineConstants>$(DefineConstants);HostExe=$(_HostExe)</DefineConstants>
+    </PropertyGroup>
+
+    <Error Condition="'$(_HostTargetPath)' == '' or !Exists('$(_HostExe)')"
+           Text="Could not resolve the AI host's build output: its build returned '$(_HostTargetPath)', and $(_HostExe) does not exist." />
+  </Target>
+</Project>

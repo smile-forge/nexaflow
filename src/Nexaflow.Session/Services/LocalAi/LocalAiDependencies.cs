@@ -54,7 +54,7 @@ internal sealed class CudaRuntimePackDependency(AiHostReading host) : IExternalD
 }
 
 /// <summary>The process every model Nexaflow runs itself is loaded in, installed with the app.</summary>
-internal sealed class AiHostDependency : IExternalDependency
+internal sealed class AiHostDependency(AiHostReading host) : IExternalDependency
 {
     public string Id          => "nexaflow-ai-host";
     public string DisplayName => Str.Get("Shell.Components.AiHost.Name");
@@ -64,5 +64,5 @@ internal sealed class AiHostDependency : IExternalDependency
     /// <summary>No link: it ships with the app, so the fix is to repair the installation.</summary>
     public string? InstallUrl => null;
 
-    public ExternalDependencyStatus Probe() => LocalAiRequirements.Host(AiHostInstall.ExecutablePath);
+    public ExternalDependencyStatus Probe() => LocalAiRequirements.Host(host.Executable);
 }

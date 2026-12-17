@@ -33,6 +33,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Left as IL: GenericTensor, AngouriMath's tensor library, is generic over every number type, and precompiled it is 900 MB
+         of native code for a library no window opens with — 0.1 MB as IL, compiled as a calculation first needs it. -->
+    <PublishReadyToRunExclude Include="GenericTensor.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />

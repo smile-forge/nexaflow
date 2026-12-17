@@ -1,0 +1,13 @@
+<!--
+This file contains the declaration of all the localizable strings.
+-->
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-US">
+
+  <String Id="DowngradeError" Value="A newer version of [ProductName] is already installed." />
+
+  <String Id="ProductName" Value="Smile-forge AI host service" />
+  <String Id="ServiceDisplayName" Value="Smile-forge AI host" />
+  <String Id="ServiceDescription" Value="Runs the AI models that Nexaflow and other apps on this machine share: one owner for the GPU, the models and the model store." />
+  <String Id="HostMissing" Value="The Smile-forge AI host is not installed. This package runs it as the machine's service, so install the host first." />
+
+</WixLocalization>

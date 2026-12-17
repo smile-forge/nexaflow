@@ -1065,8 +1065,9 @@ A new kind of page that prints writes an `IPrintable` and takes `IPrinting` in i
 ## Installer
 
 The installer is its own solution, `NexaflowSetup.slnx`: `nexaflowSetup` builds the MSI that carries the app and fails
-on a broken product tree (`ValidateSnaplinks`), `aihostSetup` the MSI that installs the AI host as the machine's service
-(installed by the bundle where its Install page's `InstallAiHost` asks — [local-ai.md](local-ai.md)), and
+on a broken product tree (`ValidateSnaplinks`), `aihostSetup` the MSI that installs the AI host once for the machine
+(always installed by the bundle), `aihostServiceSetup` the one that registers it as the machine's service (where the
+Install page's `InstallAiHost` asks — [local-ai.md](local-ai.md)), and
 `nexaflowBundle` the WiX Burn bundle released as the setup exe.
 The app in the MSI is the shell: `Nexaflow.Shell`, published as `Nexaflow.exe` precompiled (ReadyToRun) into a
 staging folder with the features it references, its helpers and the language packs, and harvested from there.

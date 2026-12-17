@@ -241,7 +241,8 @@ public class LocalAiRequirementsTests
             CollectionAssert.Contains(discovered.ToList(), type, $"{type.Name} must be found where About looks");
 
         // Built as the session builds them, with its reading of the AI host — here a session that runs none — and this machine's adapters.
-        var reports = ExternalDependencyRegistry.BuildReports(Declarations, [new AiHostReading(holds: null), TestRuntimes.Native.ComputeHardware]);
+        var reading = new AiHostReading(holds: null, executable: AiHostInstall.ExecutablePath(system: null));
+        var reports = ExternalDependencyRegistry.BuildReports(Declarations, [reading, TestRuntimes.Native.ComputeHardware]);
         Assert.AreEqual(Declarations.Length, reports.Count, "each requirement is a row of its own");
         foreach (var report in reports)
         {
@@ -252,8 +253,9 @@ public class LocalAiRequirementsTests
         }
 
         // Without the host none of the models runs; without the GPU path they run on the CPU.
-        Assert.AreEqual(ExternalDependencyKind.Required, reports.Single(r => r.Id == new AiHostDependency().Id).Kind);
-        Assert.IsTrue(reports.Where(r => r.Id != new AiHostDependency().Id).All(r => r.Kind == ExternalDependencyKind.Optional));
+        string hostRow = new AiHostDependency(reading).Id;
+        Assert.AreEqual(ExternalDependencyKind.Required, reports.Single(r => r.Id == hostRow).Kind);
+        Assert.IsTrue(reports.Where(r => r.Id != hostRow).All(r => r.Kind == ExternalDependencyKind.Optional));
     }
 
     [TestMethod]

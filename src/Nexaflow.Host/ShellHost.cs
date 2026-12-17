@@ -243,7 +243,11 @@ public sealed class ShellHost : IAsyncDisposable
         // Models on this machine are downloaded once each, app-wide, whichever workspace asks.
         // Which models are loaded ahead, and what they may hold, is this machine's to weigh: what it runs, what was used on it this week.
         var preloadConfig = (ModelPreloadConfig)Config.Register(new ModelPreloadConfig(), new ModelPreloadConfig().ConfigName);
-        _aiHost = StartAiHost(preloadConfig.MemoryForModelsPercent, options.UiTest, options.Logging.Session, _log);
+        // What a host needs of the OS, where Nexaflow runs one: elsewhere the client is unreachable, and says why.
+        IAiHostSystem? aiHostSystem = OperatingSystem.IsWindows() ? new WindowsAiHostSystem() : null;
+        // The host this session starts: its own development copy, else the one the machine installed. About's row looks for the same one.
+        string aiHostExecutable = AiHostInstall.ExecutablePath(aiHostSystem);
+        _aiHost = StartAiHost(aiHostSystem, aiHostExecutable, preloadConfig.MemoryForModelsPercent, options.UiTest, options.Logging.Session, _log);
         // Joined to the machine's AI host service, the share of memory its models may hold is the service's, and Settings shows it so.
         Config.AddRulings(new AiHostSettingRulings(() => _aiHost.ServiceMemory));
         // The model store is the AI host's: it alone reads and fetches the files, and the app sees the store as the host describes it,
@@ -276,7 +280,7 @@ public sealed class ShellHost : IAsyncDisposable
 
         // The components the features declare, and what Nexaflow's own models need, judged from the host's own reading of its
         // runtime. A page that could not be made names those missing, and offers the About page that lists them all.
-        Dependencies = new ExternalDependencyRegistry(platform.Ui, Catalog, [new AiHostReading(holds), Native.ComputeHardware]);
+        Dependencies = new ExternalDependencyRegistry(platform.Ui, Catalog, [new AiHostReading(holds, aiHostExecutable), Native.ComputeHardware]);
         Views = platform.Views(Catalog, Dependencies, ShowComponents, options.Logging);
 
         // Load each workspace's AI config (stored per-workspace on disk) to discover which provider
@@ -469,10 +473,10 @@ public sealed class ShellHost : IAsyncDisposable
     /// a test's. A UI test's host downloads nothing. The host keeps its log beside <paramref name="sessionLog"/>'s while that is on, and
     /// one that ends without being asked to is put on record in <paramref name="log"/>.
     /// </summary>
-    private static AiHostClient StartAiHost(int memoryShare, bool uiTest, SessionLogProvider sessionLog, ILogger log)
+    private static AiHostClient StartAiHost(IAiHostSystem? system, string executable, int memoryShare, bool uiTest, SessionLogProvider sessionLog, ILogger log)
     {
         string? testStore = LocalAiFolder.Configured();
-        var launcher = new ProcessAiHostLauncher(AiHostInstall.ExecutablePath,
+        var launcher = new ProcessAiHostLauncher(executable,
                                                  store: testStore,
                                                  adoptFrom: testStore is null ? [LocalAiFolder.Root()] : [],
                                                  memoryShare: memoryShare,
@@ -481,8 +485,6 @@ public sealed class ShellHost : IAsyncDisposable
         // A run on a store of its own, or under a UI test, keeps to a host of its own: the service's store is the machine's. A journey of
         // the service itself joins it as the app does.
         bool joins = testStore is null && !uiTest || Environment.GetEnvironmentVariable("NEXAFLOW_TEST_JOIN_SERVICE") == "1";
-        // What a host needs of the OS, where Nexaflow runs one: elsewhere the client is unreachable, and says why.
-        IAiHostSystem? system = OperatingSystem.IsWindows() ? new WindowsAiHostSystem() : null;
         var host = new AiHostClient(system, launcher, app: "Nexaflow", service: joins && system is not null ? AiHostService.OnThisMachine(system) : null);
         // A host's end is recorded only while the user keeps logs; the request it took down fails on its own.
         host.HostExited += (_, e) => RecordAiHostEnded(log, e);

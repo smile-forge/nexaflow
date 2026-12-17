@@ -25,7 +25,7 @@ namespace Nexaflow.Tests.Features.UI;
 /// store holds, fetching nothing.
 /// <para>
 /// It installs a Windows service, so it runs only in Windows Sandbox (<c>Nexaflow.Tests.Sandbox</c>); build the solution and
-/// <c>aihostSetup</c> first. <c>NEXAFLOW_TEST_STORE</c> names the test model store, holding Gemma 4 26B A4B and the CUDA pack, copied
+/// <c>aihostServiceSetup</c> first, which builds <c>aihostSetup</c>, the host it registers, too. <c>NEXAFLOW_TEST_STORE</c> names the test model store, holding Gemma 4 26B A4B and the CUDA pack, copied
 /// into the sandbox user's earlier model folder for the installer to move in; without it the journey is inconclusive. What each tool
 /// it runs said is written to <c>TestResults\aihost-service\</c>.
 /// </para>
@@ -49,7 +49,8 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
 
     private static readonly SecurityIdentifier Users = new(WellKnownSidType.BuiltinUsersSid, null);
 
-    private string _msi = "";
+    private string _hostMsi = "";
+    private string _serviceMsi = "";
     private string _logs = "";
     private string _earlier = "";
     private bool _storeHadModel;
@@ -93,8 +94,10 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
         OwnedModelFolder.RequireModel(store, Model, StoreVariable);
         OwnedModelFolder.RequireModel(store, Painter, StoreVariable);
         OwnedModelFolder.RequirePictureCheck(store, StoreVariable);
-        _msi = Path.Combine(TestSampleData.RepoRoot, "aihostSetup", "bin", "x64", Configuration, "en-US", "aihostSetup.msi");
-        if (!File.Exists(_msi)) Assert.Inconclusive($"{_msi} is not built: dotnet build aihostSetup/aihostSetup.wixproj -c {Configuration} -p:Platform=x64");
+        _hostMsi = Path.Combine(TestSampleData.RepoRoot, "aihostSetup", "bin", "x64", Configuration, "en-US", "aihostSetup.msi");
+        _serviceMsi = Path.Combine(TestSampleData.RepoRoot, "aihostServiceSetup", "bin", "x64", Configuration, "en-US", "aihostServiceSetup.msi");
+        foreach (string msi in new[] { _hostMsi, _serviceMsi })
+            if (!File.Exists(msi)) Assert.Inconclusive($"{msi} is not built: dotnet build aihostServiceSetup/aihostServiceSetup.wixproj -c {Configuration} -p:Platform=x64");
         if (!File.Exists(Sample) || !File.Exists(BuiltHost)) Assert.Inconclusive("The SDK's sample and the host are not built: build the solution.");
         _logs = Path.Combine(TestSampleData.RepoRoot, "TestResults", "aihost-service", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
         Directory.CreateDirectory(_logs);
@@ -110,7 +113,8 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
                 Copy(file, Path.Combine(_earlier, Path.GetRelativePath(store, file)));
 
         _storeHadModel = File.Exists(Path.Combine(Store, OwnedModelFolder.FilesOf(Model)[0]));
-        Assert.AreEqual(0, Run("msiexec", ["/i", _msi, "/qn", "/l*v", Path.Combine(_logs, "install.log")]).Exit, "the service's MSI installed");
+        Assert.AreEqual(0, Run("msiexec", ["/i", _hostMsi, "/qn", "/l*v", Path.Combine(_logs, "install-host.log")]).Exit, "the host's MSI installed");
+        Assert.AreEqual(0, Run("msiexec", ["/i", _serviceMsi, "/qn", "/l*v", Path.Combine(_logs, "install.log")]).Exit, "the service's MSI installed");
         Assert.IsTrue(Until(() => Run("sc", ["query", Service]).Output.Contains("RUNNING"), TimeSpan.FromMinutes(2)), "the service runs once installed");
 
         // What the service costs the machine with no app using it — Nexaflow is started after this: its supervisor alone, no worker
@@ -160,7 +164,8 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
     [TestCleanup]
     public void Uninstall()
     {
-        if (_msi.Length > 0 && File.Exists(_msi) && Run("sc", ["query", Service]).Exit == 0) Run("msiexec", ["/x", _msi, "/qn"]);
+        if (_serviceMsi.Length > 0 && File.Exists(_serviceMsi) && Run("sc", ["query", Service]).Exit == 0) Run("msiexec", ["/x", _serviceMsi, "/qn"]);
+        if (_hostMsi.Length > 0 && File.Exists(_hostMsi)) Run("msiexec", ["/x", _hostMsi, "/qn"]);
     }
 
     [TestMethod]
@@ -240,7 +245,7 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
         Check("and the service answers again", () => Answered(Affordable(300)));
 
         // Uninstalled: the store is every user's again, and an app's own host runs what it holds.
-        Check("the service uninstalls", () => Run("msiexec", ["/x", _msi, "/qn", "/l*v", Path.Combine(_logs, "uninstall.log")]).Exit == 0);
+        Check("the service uninstalls", () => Run("msiexec", ["/x", _serviceMsi, "/qn", "/l*v", Path.Combine(_logs, "uninstall.log")]).Exit == 0);
         Check("and is gone", () => Run("sc", ["query", Service]).Exit != 0);
         Check("every user has full control of the store again", () => (UsersRights() & FileSystemRights.FullControl) == FileSystemRights.FullControl);
         Check("an app's own host runs the model the store holds, fetching nothing", () =>

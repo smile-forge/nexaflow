@@ -37,8 +37,11 @@ internal sealed record HostRuntimeAnswer(HostRuntimeReading? Reading, string Why
 /// need (<c>LocalAiDependencies.cs</c>), through the components registry that builds them.
 /// </summary>
 /// <param name="holds">The AI host the models are held in; null where the session runs none, when every row says so.</param>
-internal sealed class AiHostReading(HostHolds? holds)
+internal sealed class AiHostReading(HostHolds? holds, string executable)
 {
+    /// <summary>The host's executable, as this session starts it: the one About's row for the host looks for.</summary>
+    public string Executable => executable;
+
     /// <summary>How long one answer serves: the rows of one look at the page, not a later one.</summary>
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(2);
 

@@ -1,72 +1,38 @@
 <Project Sdk="WixToolset.Sdk/7.0.0">
   <!--
-    The AI host as the machine's service, in an MSI of its own: Nexaflow.AiHost and its runtime into
-    Program Files\Smile-forge\AiHost, installed as the SmileForgeAiHost service (Package.wxs). The Nexaflow bundle offers it as
-    an option (InstallAiHost); Nexaflow's own MSI keeps the host it starts for itself when no service runs.
+    The AI host, once for the machine: Nexaflow.AiHost and its runtime into Program Files\Smile-forge\AiHost (Package.wxs), where
+    every app that runs models through it finds it. The Nexaflow bundle always installs it, and Nexaflow's own MSI carries no copy;
+    whether the machine also runs it as its service is aihostServiceSetup's, the bundle's option (InstallAiHost).
   -->
   <PropertyGroup>
     <AcceptEula>wix7</AcceptEula>
     <!-- ICE61 is the expected, benign companion of MajorUpgrade/@AllowSameVersionUpgrades. -->
     <SuppressIces>ICE61</SuppressIces>
-    <!-- The payload is built by BuildHostPayload below, which Visual Studio's fast up-to-date check cannot see. -->
+    <!-- The payload is built by HostPayload.targets, which Visual Studio's fast up-to-date check cannot see. -->
     <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
-    <!-- Released with Nexaflow, so versioned as it is: an upgrade of the bundle upgrades the service too. -->
+    <!-- Released with Nexaflow, so versioned as it is: an upgrade of the bundle upgrades the host too. -->
     <_AppCsprojText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\src\Nexaflow.Shell\Nexaflow.Shell.csproj'))</_AppCsprojText>
     <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_AppCsprojText), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
     <DefineConstants>AppVersion=$(NexaflowVersion)</DefineConstants>
   </PropertyGroup>
 
-  <!--
-    The payload is restored and built from this project's targets, never through a ProjectReference, for the reasons
-    nexaflowSetup.wixproj gives: Configuration and Platform passed down, references built, and the solution's map and the
-    IDE's flags taken away.
-  -->
-  <PropertyGroup>
-    <_PayloadBuildProperties>Configuration=$(Configuration);Platform=$(Platform);BuildProjectReferences=true</_PayloadBuildProperties>
-    <_PayloadContextProperties>CurrentSolutionConfigurationContents;BuildingSolutionFile;BuildingInsideVisualStudio;SolutionDir;SolutionExt;SolutionFileName;SolutionName;SolutionPath</_PayloadContextProperties>
-    <_HostCsproj>$(MSBuildThisFileDirectory)..\src\Nexaflow.AiHost\Nexaflow.AiHost\Nexaflow.AiHost.csproj</_HostCsproj>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <!-- Pinned to the WixToolset.Sdk version above, as nexaflowSetup's are. -->
-    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.0" />
-  </ItemGroup>
-
-  <Target Name="RestoreHostPayload">
-    <MSBuild Projects="$(_HostCsproj)" Targets="Restore"
-             Properties="$(_PayloadBuildProperties);MSBuildRestoreSessionId=$([System.Guid]::NewGuid());MSBuildIsRestoring=true"
-             RemoveProperties="$(_PayloadContextProperties)" />
-  </Target>
-
-  <Target Name="BuildHostPayload" DependsOnTargets="RestoreHostPayload">
-    <MSBuild Projects="$(_HostCsproj)" Targets="Build" Properties="$(_PayloadBuildProperties)" RemoveProperties="$(_PayloadContextProperties)">
-      <Output TaskParameter="TargetOutputs" ItemName="_HostRef" />
-    </MSBuild>
-  </Target>
+  <Import Project="HostPayload.targets" />
 
   <!--
     HostComponents.wxs, generated from every file of the host's build output but the executable, which Package.wxs installs
-    itself, in the component that installs the service.
+    itself, beside the value that tells apps where the host is.
   -->
   <Target Name="HarvestHostOutput" DependsOnTargets="BuildHostPayload" BeforeTargets="CoreCompile">
     <PropertyGroup>
-      <_HostProjDir>$([System.IO.Path]::GetDirectoryName('$(_HostCsproj)'))</_HostProjDir>
-      <_HostTargetPath>@(_HostRef)</_HostTargetPath>
-      <_HostOutDir>$([System.IO.Path]::GetDirectoryName($([System.IO.Path]::Combine('$(_HostProjDir)', '$(_HostTargetPath)'))))\</_HostOutDir>
-      <_HostExe>$(_HostOutDir)Nexaflow.AiHost.exe</_HostExe>
       <_HarvestWxs>$(IntermediateOutputPath)HostComponents.wxs</_HarvestWxs>
-      <DefineConstants>$(DefineConstants);HostExe=$(_HostExe)</DefineConstants>
     </PropertyGroup>
-
-    <Error Condition="'$(_HostTargetPath)' == '' or !Exists('$(_HostExe)')"
-           Text="Could not resolve the AI host's build output: its build returned '$(_HostTargetPath)', and $(_HostExe) does not exist." />
 
     <ItemGroup>
       <_HostFile Include="$(_HostOutDir)**\*" Exclude="$(_HostOutDir)**\*.pdb;$(_HostExe)" />
       <_HostRuntime Include="@(_HostFile)" Condition="'%(Filename)%(Extension)' == 'llama.dll' or '%(Filename)%(Extension)' == 'onnxruntime.dll'" />
     </ItemGroup>
 
-    <!-- The runtimes the host loads: without them the service starts and fails every request. -->
+    <!-- The runtimes the host loads: without them it starts and fails every request. -->
     <Error Condition="'@(_HostRuntime->Count())' &lt; '2'"
            Text="The AI host's payload is incomplete: llama.dll and onnxruntime.dll must both be in $(_HostOutDir); found: @(_HostRuntime->'%(Filename)', ', '). Rebuild Nexaflow.AiHost, then this installer." />
 

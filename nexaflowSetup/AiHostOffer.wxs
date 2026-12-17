@@ -1,6 +1,6 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <!--
-    AiHostOffered says this Nexaflow's bundle offers the AI host service (aihostSetup), whether or not it was taken: with the
+    AiHostOffered says this Nexaflow's bundle offers the AI host service (aihostServiceSetup), whether or not it was taken: with the
     service's own Service value, it is what lets the bundle tell an install where the service was turned down from one that
     never offered it (InstallAiHost in Bundle.wxs).
   -->

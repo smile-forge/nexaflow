@@ -18,6 +18,7 @@ using NSubstitute;
 using Nexaflow.Shell.Platform;
 using Nexaflow.IO.Native;
 using Nexaflow.IO.Common.Shell;
+using Nexaflow.AiHost.Client;
 
 namespace Nexaflow.Tests.Runtimes;
 
@@ -104,7 +105,7 @@ internal static class TestRuntimes
     {
         var ui        = UiTurns.Ui;
         var locations = new LocationProviderRegistry();
-        var dependencies = new ExternalDependencyRegistry(ui, Features.Catalog, [new AiHostReading(holds: null), Native.ComputeHardware]);
+        var dependencies = new ExternalDependencyRegistry(ui, Features.Catalog, [new AiHostReading(holds: null, executable: AiHostInstall.ExecutablePath(system: null)), Native.ComputeHardware]);
         var shell     = new ShellConfig();
         var security  = new SecurityConfig();
         var language  = new LanguageManager(Path.Combine(AppContext.BaseDirectory, "Languages"), AssemblyLanguagePack.Load, LoggerFor<LanguageManager>());

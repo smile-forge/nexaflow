@@ -18,4 +18,7 @@
   <Project Path="aihostSetup/aihostSetup.wixproj" Type="b7dd6f7e-def8-4e67-b5b7-07ef123db6f0" Id="70d0791e-da9c-4e7a-b0cf-70863f9f168a">
     <Platform Project="x64" />
   </Project>
+  <Project Path="aihostServiceSetup/aihostServiceSetup.wixproj" Type="b7dd6f7e-def8-4e67-b5b7-07ef123db6f0" Id="ee58a19d-0a61-4dcb-894d-649790f5deb4">
+    <Platform Project="x64" />
+  </Project>
 </Solution>

@@ -1,0 +1,27 @@
+<Project Sdk="WixToolset.Sdk/7.0.0">
+  <!--
+    The AI host as the machine's service: the registration alone (Package.wxs). The host itself is aihostSetup's, installed once
+    in Program Files\Smile-forge\AiHost; this package names its executable, built by aihostSetup's HostPayload.targets. The
+    Nexaflow bundle installs it after aihostSetup where its Install page's InstallAiHost asks.
+  -->
+  <PropertyGroup>
+    <AcceptEula>wix7</AcceptEula>
+    <!-- ICE61 is the expected, benign companion of MajorUpgrade/@AllowSameVersionUpgrades. -->
+    <SuppressIces>ICE61</SuppressIces>
+    <!-- The host is built by HostPayload.targets, which Visual Studio's fast up-to-date check cannot see. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+    <!-- Released with Nexaflow, so versioned as it is: an upgrade of the bundle upgrades the service too. -->
+    <_AppCsprojText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\src\Nexaflow.Shell\Nexaflow.Shell.csproj'))</_AppCsprojText>
+    <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_AppCsprojText), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
+    <DefineConstants>AppVersion=$(NexaflowVersion)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Pinned to the WixToolset.Sdk version above, as nexaflowSetup's are. -->
+    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.0" />
+    <!-- Built after the host's own package, so a solution build restores and builds the host once, there, before this names it. -->
+    <ProjectReference Include="..\aihostSetup\aihostSetup.wixproj" />
+  </ItemGroup>
+
+  <Import Project="..\aihostSetup\HostPayload.targets" />
+</Project>

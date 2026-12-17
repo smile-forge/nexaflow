@@ -16,5 +16,6 @@
     <PackageReference Include="WixToolset.Util.wixext" Version="*" />
     <ProjectReference Include="..\nexaflowSetup\nexaflowSetup.wixproj" />
     <ProjectReference Include="..\aihostSetup\aihostSetup.wixproj" />
+    <ProjectReference Include="..\aihostServiceSetup\aihostServiceSetup.wixproj" />
   </ItemGroup>
 </Project>
