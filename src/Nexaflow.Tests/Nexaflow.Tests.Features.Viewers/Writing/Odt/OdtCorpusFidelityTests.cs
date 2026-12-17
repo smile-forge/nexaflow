@@ -567,34 +567,4 @@ public class OdtCorpusFidelityTests
     private static string Clean(string text) => text.Replace(',', ';').Replace('\n', ' ').Replace('\r', ' ');
 
     // ── A package's pictures ────────────────────────────────────────────────
-
-    /// <summary>The pictures a package holds, by the path inside it a document names each by.</summary>
-    private sealed class PackagePictures : IContentPictures
-    {
-        private readonly Dictionary<string, byte[]> _parts;
-
-        private PackagePictures(Dictionary<string, byte[]> parts) => _parts = parts;
-
-        public event EventHandler? Arrived { add { } remove { } }
-
-        public static PackagePictures Of(byte[] package)
-        {
-            using var zip = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read);
-            var parts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-
-            foreach (var entry in zip.Entries)
-            {
-                if (entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || entry.FullName.EndsWith('/') || entry.Length > 64L << 20) continue;
-
-                using var read = entry.Open();
-                using var bytes = new MemoryStream();
-                read.CopyTo(bytes);
-                parts[entry.FullName] = bytes.ToArray();
-            }
-
-            return new PackagePictures(parts);
-        }
-
-        public byte[]? Named(string named) => _parts.GetValueOrDefault(named.StartsWith("./", StringComparison.Ordinal) ? named[2..] : named);
-    }
 }
