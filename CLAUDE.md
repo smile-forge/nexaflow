@@ -3,7 +3,17 @@
 Nexaflow is a shell replacement for Windows — file explorer, terminal, editors, viewers, project management and
 an AI assistant in one tabbed window. `.NET 10 / Avalonia / MVVM Community Toolkit`; solution `Nexaflow.slnx`, pinned x64.
 
-This file is what every turn needs. Depth lives in the docs below — open one when the work enters its territory.
+This file is what every turn needs. Depth lives in the docs below — open one when the work enters its territory,
+not speculatively.
+
+## Operating principles
+
+- **Deliver the requested outcome with the smallest sufficient investigation.** Do not map the repository, enumerate
+  alternatives, or read neighbouring systems without a concrete reason.
+- **Do not guess tool syntax.** `nfi` alone lists its verbs, `nfi graph help` the graph ones. One usage error is a
+  signal to read the help, not to try another guess; syntax already confirmed in the session is reused.
+- **Finish decisively.** Once the change works, its impact is understood and its checks pass, report what changed and
+  what was verified — no speculative refactors, unrelated suites or hunting for hypothetical risks.
 
 | When the work involves… | Read |
 |---|---|
@@ -13,7 +23,6 @@ This file is what every turn needs. Depth lives in the docs below — open one w
 | a new feature or page kind | the `add-feature` skill · [docs/features.md](docs/features.md) |
 | colours, styles, themes | [docs/theming.md](docs/theming.md) |
 | anything under `external/` — **read first** | [docs/externals.md](docs/externals.md) |
-
 | strings, help pages, language packs | [docs/localization.md](docs/localization.md) |
 | a Mermaid diagram — adding one on the shared layout tree, or anything under `Markdown/Mermaid` | [docs/mermaid-diagrams.md](docs/mermaid-diagrams.md) · the `mermaid-diagram` skill |
 | an AI tool — a network run for a person or an assistant, not a provider: the picture tools, and adding one | [docs/ai-tools.md](docs/ai-tools.md) |
@@ -154,7 +163,9 @@ repository ("does anything still call X"), and then print `files` or `count`. Fa
 files and its scope, or their sweeps slow each other down.
 
 The graph keeps up with your tree on its own — changed files are folded in before a query answers, and silence means
-current. Each worktree has its own graph. Node ids: `product:<slug>` · `code:<relpath>#<astpath>` ·
+current. The exception is a file deleted outside `graph edit` — by a pull, a merge, a checkout or by hand: its nodes
+keep answering until `nfi graph --no-incremental` rescans the tree, so run that after pulling or merging, and whenever
+an answer names a file that is not there. Each worktree has its own graph. Node ids: `product:<slug>` · `code:<relpath>#<astpath>` ·
 `file:<relpath>` · `external:<name>`.
 
 ### Change — `graph edit`
@@ -231,7 +242,8 @@ overload's position, so an edit that adds or removes an overload says so — lat
 
 `test <id>` builds and runs the tests that use the node, the tests of what uses it (three steps out, by the
 compiler's binding) and the tests declaring `[CoversNode]` of its feature — every suite in one build, on the same pool.
-`--list` shows the choice and why without building; `test --failed` reruns exactly what failed. UI journey suites are
+`--list` shows the choice and why without building — use it when the selection's scope matters; `test --failed`
+reruns exactly what failed. UI journey suites are
 named with their filter, never run for you — run them in Windows Sandbox with `Nexaflow.Tests.Sandbox`, which can also
 screenshot and drive the app there
 ([testing.md](docs/testing.md#running-journeys-in-windows-sandbox)).
@@ -241,25 +253,40 @@ screenshot and drive the app there
 Every step is a round trip that costs about 5 s before any output, whatever the tool does, so a job's time is set by
 how many steps it takes far more than by how fast nfi is. Fewer, larger steps — never fewer checks.
 
-- **Read in batches.** Every question a step needs goes in one `ask` (several quoted arguments, or `--stdin`); a file
-  you will come back to is read whole, once, with `graph cat --all`. Independent calls go out together in one
-  message. A hook (`.claude/hooks/require-nfi-reads.ps1`) refuses `Get-Content`, `Select-String`, `cat`, `grep`,
+- **Start from the task, not a survey.** Translate the request into the outcome or invariant that must change, find
+  the owning node with its immediate contracts, callers and established pattern, and widen only when the evidence
+  points past them.
+- **Read in batches, and only what decides.** Every question a step needs goes in one `ask` (several quoted
+  arguments, or `--stdin`); independent calls go out together in one message. Read a type's `members` before any
+  body, then only the blocks the change needs (`graph code <id>`): a whole file is rarely worth its tokens, and
+  re-reading one by habit never is — come back to it through its handle. A hook (`.claude/hooks/require-nfi-reads.ps1`) refuses `Get-Content`, `Select-String`, `cat`, `grep`,
   `rg`, `sed`, `git grep` and the Read, Grep and Glob tools on a checkout's files; build output and other ignored
   files, the submodules and anything outside the checkout pass, as does a filter fed by a pipe.
+- **Do not repeat discovery.** Keep the node ids, paths, syntax and conclusions already established; re-query only
+  when the code changed, the earlier answer was incomplete, or a new question needs it.
 - **An answer is read whole.** A long answer prints what the command concluded — a build's verdict and first errors,
   an edit's `compile:` and `impact:` — and folds its detail into a line naming its handle; `nfi more <n>` reads the
   rest. So nfi's output is never piped through `Select-Object`, `Select-String`, `head` or `grep`: what a filter cuts
   is what the next call asks for again. An answer too noisy to read whole is an nfi defect — fix its output.
 - **One script per change.** A change across several files is one `graph edit script`, not an edit per file; a
-  mechanical change across many files is generated into a script, not typed out file by file.
+  mechanical change across many files is generated into a script, not typed out file by file. Read what it prints —
+  `compile:` and `impact:` above all.
 - **The edit's check is the build.** An edit's `compile:` lines are the build's answer for C#. `nfi build` is for
   what the check cannot see — XAML markup, project files, assemblies added or files moved between them — once per
-  stage, not after every edit.
-- **Test while working.** `nfi test <id>` for what a change touched; whole suites once per stage, in the
-  background, while the next step goes on.
+  stage, not after every edit, on the narrowest affected project; the solution only when the change crosses it.
+- **Test while working.** `nfi test <id>` for what a change touched — it chooses the suites, so its selection is
+  never rebuilt by hand or swapped for raw `dotnet test`; whole suites once per stage, in the background, while the
+  next step goes on.
+- **A failing test is evidence, not an obstacle.** Work out whether the implementation, the expectation, the fixture
+  or the environment is wrong. Never change an assertion just to go green, and never loosen an architecture test to
+  fit a change — they exist to refuse the locally convenient.
+- **Tests cover contracts and behaviour, not volume** — [testing.md](docs/testing.md)'s journeys, leaf units, pure
+  seams, and `shouldnt` notes where a behaviour truly cannot be tested. No duplicated coverage, no asserting
+  incidental detail, and no meaningful coverage skipped because the suite is large.
 - **Plan from the reading, not before it.** Before presenting a plan, read the docs for its territory and the goals
   the user has stated for the area (features loading when used, say), and name each assumption about scope or
-  structure in the plan. A design question goes to the user before the plan, not back as a rejection.
+  structure in the plan. A design question goes to the user before the plan, not back as a rejection. A local,
+  well-understood fix needs no plan at all.
 
 ## Hard Rules
 
@@ -267,19 +294,20 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
 
 - **Discovery goes through `nfi` — never Grep/Glob/Read first.** "Where / what is X, who calls it, what owns it" and
   "which code looks like Y" are both `ask`; reading is `graph code` / `graph cat`, never hand-sliced line ranges.
-  Chain a question into one `ask` rather than instalments. Sub-agents follow the same rule: point them at the exe,
-  or spawn `nexaflow-explorer`.
+  Chain a question into one `ask` rather than instalments. Sub-agents follow the same rule, reading included: point
+  them at the exe or spawn `nexaflow-explorer`, hand each its files and its scope, and tell it to read `members` and
+  the blocks it needs — never whole files to get its bearings.
 - **Every change to a repository file goes through `nfi graph edit`** — never Edit/Write, `sed -i`, a heredoc or a
   redirect. Source, tests, docs, project files, this file. Only scratch files outside the repo are written otherwise.
 - **A change is not complete until you've asked who depends on it**: read the edit's `impact:` / `compile:` lines,
-  then `nfi test <id>`. A package bump: `graph node external:<Name>` names every consuming project — a package two areas use
-  is named by a grep of the feature you're in only once.
+  then `nfi test <id>`. For a package bump, `graph node external:<Name>` names every consuming project.
 - **After touching `Nexaflow.Shell`, `.Session`, `.Assistant` or `.Host`, run their unit tests before committing**
   (`Tests.Core`, `--filter "FullyQualifiedName~Unit"` — [testing.md](docs/testing.md#fast-inner-loop)).
 - **Update the product tree as you build, not after merge** — concerns, snaplinks, descriptions. Snaplink edits on a
   branch land in `docs/product/pending/<branch>.json`; **commit it with the change**.
   [product-graph.md](docs/product-graph.md#snaplinks)
-- **deisgn for performance and long term maintenance** - shortcuts and hacks are not appreciated, clean extensible design is.
+- **Design for performance and long-term maintenance.** Clean, extensible designs over shortcuts and hacks — and no
+  more complex than the requirement demands.
 
 **Architecture** — the reference and dispatcher rules are enforced by `ArchitectureRulesTests` (in
 `Tests.Features.Architecture` and `Tests.Providers`); `FeatureTouchPointTests` names any missed add-a-feature step.
@@ -313,7 +341,8 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
 - `Nexaflow.Visuals.*` renders: it never references `Nexaflow.IO.*` or a feature. What it needs read is a contract its
   engine defines (`IContentPictures` in `Nexaflow.Markdown`), filled by the feature through IO
   (`AssemblyBoundaryRatchetTests`, a ratchet over `rendering-reaching-io.txt` that can only shrink).
-- NEVER substitute a simpler, "equivalent", or partial approach. If the specified design seems hard, wrong, or blocked, STOP and tell me why. Do not work around it.
+- NEVER substitute a simpler, "equivalent", or partial approach — not silently, and not with a note saying you did.
+  If the specified design seems hard, wrong, or blocked, STOP and tell me why, with the evidence. Do not work around it.
 - No placeholder implementations, stubs, TODO shortcuts, or hardcoded special cases unless I explicitly ask for them.
 - Extensibility and performance are requirements. A version that "works" but can't be extended as designed is a failure, not a partial success.
 
@@ -362,4 +391,6 @@ to write: [Architecture.md → Ownership & Lifetime](docs/Architecture.md#owners
 
 - Direct, short questions;
 - One concrete recommendation over a list of options.
-- Feature-branch work goes in a worktree and merges via PR - group commits into a single PR when working on the same area.
+- Feature-branch work goes in a worktree, made before the first edit and branched off `origin/main` (local `main` is
+  often behind), and merges via PR — group commits into a single PR when working on the same area. A branch I name,
+  `main` included, beats this.
