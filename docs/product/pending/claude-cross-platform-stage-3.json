@@ -542,13 +542,23 @@
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Fonts/Tables/TrueTypeGlyphs.cs",
+          "doc": "src/Nexaflow.Fonts/Outlines/TrueTypeGlyphs.cs",
           "class": "TrueTypeGlyphs"
         },
         {
           "type": "code",
           "doc": "src/Nexaflow.Fonts/Tables/FontNames.cs",
           "class": "FontNames"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Outlines/FontOutlines.cs",
+          "class": "FontOutlines"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Fonts/Outlines/Type2Charstrings.cs",
+          "class": "Type2Charstrings"
         }
       ]
     }

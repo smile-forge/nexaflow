@@ -29,10 +29,9 @@
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <!-- Str: what a cloud status mark's tooltip says, in the user's language - words Nexaflow.Icons ships. -->
     <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
-    <!-- What a face's tables say - its tags, and what a glyph's outline is (Nexaflow.Fonts). -->
+    <!-- What a face's tables say - its tags, and a colour face's monochrome outline, read from its glyf or CFF table (FontProgramOutlines). -->
     <ProjectReference Include="..\Nexaflow.Fonts\Nexaflow.Fonts.csproj" />
-    <!-- A colour face's monochrome outlines, read from its own glyf or CFF table by PdfPig's parsers (FontProgramOutlines). -->
-    <ProjectReference Include="..\..\external\PdfPig\src\UglyToad.PdfPig.Fonts\UglyToad.PdfPig.Fonts.csproj" />
+
   </ItemGroup>
 
   <ItemGroup>
