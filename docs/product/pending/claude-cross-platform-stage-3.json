@@ -491,6 +491,12 @@
           "type": "code",
           "doc": "src/Nexaflow.Visuals.Avalonia.Icons/FontProgramOutlines.cs",
           "class": "FontProgramOutlines"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/IconGlyphPainter.cs",
+          "class": "IconGlyphPainter",
+          "method": "Monochrome"
         }
       ]
     },

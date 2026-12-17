@@ -73,6 +73,7 @@ licence shown; the full texts are in each project's repository. "via" names the 
 |-----------|---------|
 | [Bravura](https://github.com/steinbergmedia/bravura) — music notation font | OFL-1.1 |
 | [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) — ribbon, picker and diagram icons | MIT |
+| [Noto Emoji](https://github.com/googlefonts/noto-emoji) — the monochrome emoji a tinted emoji is drawn from where the system's emoji face has no outline for it | OFL-1.1 |
 | [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) — file and folder icons diagrams draw, as [Iconify](https://github.com/iconify/icon-sets) packs them (`Nexaflow.Icons/Packs`) | MIT |
 | The Computer Modern and AMS faces LaTeX is set in — each with its licence in `Nexaflow.Visuals.Icons/Fonts/LICENSES.md` | OFL-1.1 and others |
 | [XAML-Math](https://github.com/ForNeVeR/xaml-math)'s TeX box model and metrics, modified (`Nexaflow.Markdown/Typesetting`, and its fonts in `Nexaflow.Visuals.Icons/Fonts`) | MIT |
