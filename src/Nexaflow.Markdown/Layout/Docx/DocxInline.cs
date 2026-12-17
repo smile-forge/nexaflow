@@ -184,6 +184,7 @@ internal static class DocxInlines
                 "br" => new DocxBreakInline(child, look, element.Attribute(DocxSpaces.W, "type") ?? "textWrapping"),
                 "cr" => new DocxBreakInline(child, look, "textWrapping"),
                 "noBreakHyphen" => Whole(child, look, "\u2011"),
+                "softHyphen" => Whole(child, look, "\u00AD"),
                 "sym" => Symbol(child, element, look),
                 "ruby" => Ruby(child, look, context),
                 _ => context.Objects.Inline(child, element, look, context.Part),

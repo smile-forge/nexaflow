@@ -41,6 +41,12 @@ public sealed class AvaloniaText : IShapedText
     private readonly IReadOnlyList<(int Start, int Length, AvaloniaFace Face)> _faces;
     private readonly CultureInfo _culture;
 
+    /// <summary>Room added after each letter (<see cref="ILayoutMedium.Shape"/>).</summary>
+    private readonly double _letterSpacing;
+
+    /// <summary>The font features it is shaped with, as Avalonia is told them — null for the font's own.</summary>
+    private readonly FontFeatureCollection? _features;
+
     private double _room = double.PositiveInfinity;
     private LayoutAlign _align = LayoutAlign.Left;
     private Laying? _set;
@@ -49,8 +55,11 @@ public sealed class AvaloniaText : IShapedText
 
     /// <param name="faces">Stretches set in a face of their own, from where each starts and for how many characters.</param>
     public AvaloniaText(string text, AvaloniaFace face, double size, IBrush ink, TextLines lines, IBrush? dots,
-                        IReadOnlyList<(int Start, int Length, AvaloniaFace Face)>? faces, CultureInfo culture)
+                        IReadOnlyList<(int Start, int Length, AvaloniaFace Face)>? faces, CultureInfo culture, double letterSpacing = 0,
+                        LayoutFontFeatures features = LayoutFontFeatures.FontsOwn)
     {
+        _letterSpacing = letterSpacing;
+        _features = AvaloniaLine.Features(features);
         Text = text;
         _face = face;
         _size = size;
@@ -321,8 +330,8 @@ public sealed class AvaloniaText : IShapedText
         var source = new RunSource(Text, stretches);
         var bounded = double.IsFinite(room);
         var width = bounded ? room : double.PositiveInfinity;
-        var paragraph = new LineSetting(setting, Alignment(align), bounded ? TextWrapping.Wrap : TextWrapping.NoWrap);
-        var unbroken = new LineSetting(setting, Alignment(align), TextWrapping.NoWrap);
+        var paragraph = new LineSetting(setting, Alignment(align), bounded ? TextWrapping.Wrap : TextWrapping.NoWrap, _letterSpacing);
+        var unbroken = new LineSetting(setting, Alignment(align), TextWrapping.NoWrap, _letterSpacing);
 
         TextLineBreak? previous = null;
 
@@ -494,7 +503,7 @@ public sealed class AvaloniaText : IShapedText
     }
 
     private TextRunProperties Setting(AvaloniaFace face) =>
-        new GenericTextRunProperties(face.Typeface, _size, null, _ink, null, BaselineAlignment.Baseline, _culture, null);
+        new GenericTextRunProperties(face.Typeface, _size, null, _ink, null, BaselineAlignment.Baseline, _culture, _features);
 
     /// <summary>
     /// How far above and below its baseline a line holding <paramref name="from"/> to <paramref name="to"/> reaches, as WPF stands it: the

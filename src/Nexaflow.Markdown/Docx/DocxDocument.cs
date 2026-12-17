@@ -113,6 +113,21 @@ internal sealed record DocxSettings
     /// <summary>Which version of Word the document asks to be laid out as.</summary>
     public int CompatibilityMode { get; init; } = 15;
 
+    /// <summary>Whether Word hyphenates words where a line ends inside them (<c>w:autoHyphenation</c>).</summary>
+    public bool AutoHyphenation { get; init; }
+
+    /// <summary>How much room a line may leave empty at its end before the word after it is hyphenated, in points (<c>w:hyphenationZone</c>).</summary>
+    public double HyphenationZone { get; init; } = 18;
+
+    /// <summary>How many lines in a row may end in a hyphen — none fewer than any (<c>w:consecutiveHyphenLimit</c>).</summary>
+    public int ConsecutiveHyphenLimit { get; init; }
+
+    /// <summary>Whether a word written all in capitals is left whole (<c>w:doNotHyphenateCaps</c>).</summary>
+    public bool DoNotHyphenateCaps { get; init; }
+
+    /// <summary>The language the document is written in where a run names none (<c>w:themeFontLang</c>).</summary>
+    public string? ThemeLanguage { get; init; }
+
     /// <summary>The scheme's colour each of WordprocessingML's names stands for, where the document maps them other than the usual way.</summary>
     public IReadOnlyDictionary<string, string> ColorMapping { get; init; } = new Dictionary<string, string>();
 
@@ -133,6 +148,11 @@ internal sealed record DocxSettings
                 case "gutterAtTop": read = read with { GutterAtTop = DocxValues.Switch(setting) == true }; break;
                 case "displayBackgroundShape": read = read with { DisplayBackground = DocxValues.Switch(setting) == true }; break;
                 case "trackRevisions": read = read with { TrackRevisions = DocxValues.Switch(setting) == true }; break;
+                case "autoHyphenation": read = read with { AutoHyphenation = DocxValues.Switch(setting) == true }; break;
+                case "hyphenationZone": read = read with { HyphenationZone = DocxValues.Twips(DocxValues.Val(setting)) is >= 0 and var zone ? zone : read.HyphenationZone }; break;
+                case "consecutiveHyphenLimit": read = read with { ConsecutiveHyphenLimit = Math.Max(0, DocxValues.Integer(DocxValues.Val(setting)) ?? 0) }; break;
+                case "doNotHyphenateCaps": read = read with { DoNotHyphenateCaps = DocxValues.Switch(setting) == true }; break;
+                case "themeFontLang": read = read with { ThemeLanguage = DocxValues.Val(setting) }; break;
 
                 case "footnotePr":
                     read = read with

@@ -102,7 +102,7 @@ internal sealed record DocxParagraphLook
         Justification = Justification ?? under.Justification,
         TextAlignment = TextAlignment ?? under.TextAlignment,
         OutlineLevel = OutlineLevel ?? under.OutlineLevel,
-        Frame = Frame ?? under.Frame,
+        Frame = Frame?.Over(under.Frame) ?? under.Frame,
     };
 
     /// <summary>How much further in the first line starts than the rest: negative where it hangs.</summary>
@@ -252,18 +252,38 @@ internal sealed record DocxTabStop(double At, string Kind, string Leader)
     }
 }
 
-/// <summary>A frame a paragraph is set in (<c>w:framePr</c>): its size and where it stands, apart from the text round it.</summary>
-internal sealed record DocxFrame(double? Width, double? Height, string HeightRule, double? X, double? Y, string? XAlign, string? YAlign,
-                                 string HorizontalAnchor, string VerticalAnchor, string Wrap, double HorizontalSpace, double VerticalSpace,
-                                 int DropLines, string? DropCap)
+/// <summary>
+/// A paragraph's frame (<c>w:framePr</c>, 17.3.1.11) as written — each setting null where it says nothing of it, so a paragraph's own frame is laid over
+/// its style's setting by setting (<see cref="Over"/>), as Word reads them — and what it comes to where nothing says otherwise.
+/// </summary>
+internal sealed record DocxFrame(double? Width, double? Height, string? HeightRule, double? X, double? Y, string? XAlign, string? YAlign,
+                                 string? HorizontalAnchor, string? VerticalAnchor, string? Wrap, double? HorizontalSpace, double? VerticalSpace,
+                                 int? DropLines, string? DropCap)
 {
+    /// <summary>How its height is taken: <c>auto</c> unless it says <c>exact</c> or <c>atLeast</c>.</summary>
+    public string SizedAs => this.HeightRule ?? "auto";
+
+    /// <summary>What it stands against across the page — the column (<c>text</c>) where it names nothing, as Word places it.</summary>
+    public string AcrossFrom => this.HorizontalAnchor ?? "text";
+
+    /// <summary>What it stands against down the page — where the text has come to (<c>text</c>) where it names nothing, as Word places it.</summary>
+    public string DownFrom => this.VerticalAnchor ?? "text";
+
+    /// <summary>How the text round it goes: beside it (<c>around</c>) unless it says otherwise.</summary>
+    public string TextRound => this.Wrap ?? "around";
+
     public static DocxFrame Of(DocxElement frame) => new(
-        DocxValues.Twips(frame.Attribute(DocxSpaces.W, "w")), DocxValues.Twips(frame.Attribute(DocxSpaces.W, "h")),
-        frame.Attribute(DocxSpaces.W, "hRule") ?? "auto",
+        DocxValues.Twips(frame.Attribute(DocxSpaces.W, "w")), DocxValues.Twips(frame.Attribute(DocxSpaces.W, "h")), frame.Attribute(DocxSpaces.W, "hRule"),
         DocxValues.Twips(frame.Attribute(DocxSpaces.W, "x")), DocxValues.Twips(frame.Attribute(DocxSpaces.W, "y")),
         frame.Attribute(DocxSpaces.W, "xAlign"), frame.Attribute(DocxSpaces.W, "yAlign"),
-        frame.Attribute(DocxSpaces.W, "hAnchor") ?? "page", frame.Attribute(DocxSpaces.W, "vAnchor") ?? "page",
-        frame.Attribute(DocxSpaces.W, "wrap") ?? "around",
-        DocxValues.Twips(frame.Attribute(DocxSpaces.W, "hSpace")) ?? 0, DocxValues.Twips(frame.Attribute(DocxSpaces.W, "vSpace")) ?? 0,
-        DocxValues.Integer(frame.Attribute(DocxSpaces.W, "lines")) ?? 0, frame.Attribute(DocxSpaces.W, "dropCap"));
+        frame.Attribute(DocxSpaces.W, "hAnchor"), frame.Attribute(DocxSpaces.W, "vAnchor"), frame.Attribute(DocxSpaces.W, "wrap"),
+        DocxValues.Twips(frame.Attribute(DocxSpaces.W, "hSpace")), DocxValues.Twips(frame.Attribute(DocxSpaces.W, "vSpace")),
+        DocxValues.Integer(frame.Attribute(DocxSpaces.W, "lines")), frame.Attribute(DocxSpaces.W, "dropCap"));
+
+    /// <summary>This frame laid over <paramref name="under"/>, its style's: each setting this one says, the rest as <paramref name="under"/> says them.</summary>
+    public DocxFrame Over(DocxFrame? under) => under is null ? this : new(
+        this.Width ?? under.Width, this.Height ?? under.Height, this.HeightRule ?? under.HeightRule, this.X ?? under.X, this.Y ?? under.Y,
+        this.XAlign ?? under.XAlign, this.YAlign ?? under.YAlign, this.HorizontalAnchor ?? under.HorizontalAnchor,
+        this.VerticalAnchor ?? under.VerticalAnchor, this.Wrap ?? under.Wrap, this.HorizontalSpace ?? under.HorizontalSpace,
+        this.VerticalSpace ?? under.VerticalSpace, this.DropLines ?? under.DropLines, this.DropCap ?? under.DropCap);
 }

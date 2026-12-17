@@ -10,7 +10,8 @@ namespace Nexaflow.Tests.Features.Writing.Docx;
 
 /// <summary>
 /// Every Word document of a corpus read, laid into its pages as the Writing page lays it, and its first page held against the same page as Word
-/// drew it (<see cref="CorpusFidelity"/>): a document unpacked as the Writing page unpacks it, its pictures read from where it was unpacked.
+/// drew it (<see cref="CorpusFidelity"/>): a document unpacked as the Writing page unpacks it, its pictures read from its package — all at hand, as
+/// the page has them once they have arrived (<see cref="PackagePictures"/>).
 /// <para>
 /// Opt-in, local and long: <c>NEXAFLOW_DOCX_CORPUS</c> names the corpus — <c>documents\docx\</c> beside Word's renders in
 /// <c>renders\word\docx\</c>. <c>NEXAFLOW_DOCX_CORPUS_ONLY</c> names the documents to take, by id, comma-separated;
@@ -53,7 +54,7 @@ public class DocxCorpusFidelityTests
     {
         var opened = DocxPackage.UnpackAsync(VirtualFileSystem.Instance, file, folder).GetAwaiter().GetResult();
         var text = opened.Document.ToString();
-        return new CorpusReading(text, new DocumentPictures(VirtualFileSystem.Instance, opened.Folder), () =>
+        return new CorpusReading(text, PackagePictures.Of(File.ReadAllBytes(file)), () =>
         {
             try
             {

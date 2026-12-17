@@ -16,14 +16,19 @@ lays it out, and you can write in it there. A document or template carrying macr
   other fields Word fills in, and its line numbers.
 - Paragraphs and their styles — alignment, indents, spacing, tab stops, borders and shading — and the fonts, sizes, colours,
   highlighting and effects of the words in them.
+- Words hyphenated at a line's end where the document asks Word to, by the rules of their language, and at any optional hyphen
+  written in them.
 - Right-to-left writing — Hebrew, Arabic and the like — read from the right, with numbers and left-to-right words among it in
   their own order; a right-to-left paragraph or table is set from its right edge.
 - Readings written over East Asian words (ruby), set across the words they read.
 - Lists, numbered and bulleted, as the document numbers them.
-- Tables, including cells merged across or down, tables inside cells, and their borders and shading.
+- Tables, including cells merged across or down, tables inside cells, and their borders and shading; a table floating among
+  the text stands where the document places it, the text going round it, and runs on onto the next page where it reaches
+  past its page's foot. A picture laid out in a table's cell is placed against the cell.
 - Footnotes and endnotes.
 - Pictures — PNG, JPEG, GIF, bitmaps and Windows metafiles — placed on their line or floating where the document puts them,
   with the text kept off them as it says.
+- Paragraphs set in a frame, standing where the frame places them with the text going round them, and drop capitals.
 - Shapes, text boxes and WordArt, whichever way the document was written: in a Word of today or in an older one.
 - Charts, drawn from the numbers they hold.
 - SmartArt diagrams, laid out from what they say.
@@ -31,7 +36,7 @@ lays it out, and you can write in it there. A document or template carrying macr
 - Tracked changes, marked as Word marks them.
 
 ## What isn't shown yet
-- A paragraph set in a frame is shown where it stands in the text, not where the frame places it.
+
 - A shape or line sized as a share of the page — a horizontal rule across the text, say — is not drawn at that size.
 - A picture kept only as EMF+ draws nothing; one Word also keeps as an ordinary metafile is shown.
 - Text brought in whole from another file (an HTML or RTF chunk) is not shown.

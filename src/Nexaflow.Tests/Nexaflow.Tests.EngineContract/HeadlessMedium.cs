@@ -24,13 +24,14 @@ internal sealed class HeadlessMedium : ILayoutMedium
     public LayoutFace Face(string family, int weight = 400, bool italic = false) => new Faced(family, weight, italic);
 
     public IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
-                             IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null)
+                             IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0,
+                             LayoutFontFeatures features = LayoutFontFeatures.FontsOwn)
     {
         Shaped.Add(text);
-        return new SetText(text, size);
+        return new SetText(text, size, letterSpacing);
     }
 
-    public TextMeasure Measuring(LayoutFace face, double size) => new Measure(size);
+    public TextMeasure Measuring(LayoutFace face, double size, LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) => new Measure(size);
 
     public ShapedLine Line(string line, LayoutFace face, double size) => new SetLine(line, size);
 
@@ -170,13 +171,16 @@ internal sealed class HeadlessMedium : ILayoutMedium
         public override void Dispose() { }
     }
 
-    private sealed class SetText(string text, double size) : IShapedText
+    private sealed class SetText(string text, double size, double letterSpacing = 0) : IShapedText
     {
         private double _room = double.PositiveInfinity;
 
+        /// <summary>How far each letter reaches, the room after it taken in.</summary>
+        private double Step => (size * Advance) + letterSpacing;
+
         public string Text => text;
-        public double Width => text.TrimEnd(' ').Length * size * Advance;
-        public double WidthWithSpace => text.Length * size * Advance;
+        public double Width => text.TrimEnd(' ').Length * Step;
+        public double WidthWithSpace => text.Length * Step;
         public double Height => size * LineHeight;
         public double Baseline => size;
         public double Extent => Height;
@@ -192,7 +196,7 @@ internal sealed class HeadlessMedium : ILayoutMedium
         }
 
         public LayoutRect Covers(LayoutPoint at, int from, int count) =>
-            new(at.X + (from * size * Advance), at.Y, Math.Max(0, count) * size * Advance, Height);
+            new(at.X + (from * Step), at.Y, Math.Max(0, count) * Step, Height);
     }
 
     private sealed class SetGlyphs(LayoutRect covers) : IShapedGlyphs

@@ -43,6 +43,9 @@ internal sealed record DocxTableLook
     /// <summary>Where a table floating among the text round it stands.</summary>
     public DocxTablePlacing? Placing { get; init; }
 
+    /// <summary>Whether, floating, it may stand over another table floating on its page (<c>w:tblOverlap</c>) — false where it is moved down past it.</summary>
+    public bool? MayOverlap { get; init; }
+
     public DocxTableLook Over(DocxTableLook? under) => under is null ? this : new()
     {
         Style = Style ?? under.Style,
@@ -61,6 +64,7 @@ internal sealed record DocxTableLook
         RowBand = RowBand ?? under.RowBand,
         ColumnBand = ColumnBand ?? under.ColumnBand,
         Placing = Placing ?? under.Placing,
+        MayOverlap = MayOverlap ?? under.MayOverlap,
     };
 
     public static DocxTableLook? Of(DocxElement? properties)
@@ -93,6 +97,7 @@ internal sealed record DocxTableLook
                 "tblStyleRowBandSize" => look with { RowBand = DocxValues.Integer(DocxValues.Val(property)) },
                 "tblStyleColBandSize" => look with { ColumnBand = DocxValues.Integer(DocxValues.Val(property)) },
                 "tblpPr" => look with { Placing = DocxTablePlacing.Of(property) },
+                "tblOverlap" => look with { MayOverlap = DocxValues.Val(property) != "never" },
                 _ => look,
             };
         }

@@ -187,6 +187,10 @@ internal static class DocxDrawn
                     pieces.Add(new DocxPiece(DocxPieceKind.Mark, child.Start, child.End, child, "\u2011", run, paragraph));
                     break;
 
+                case "softHyphen" when run is not null:
+                    pieces.Add(new DocxPiece(DocxPieceKind.Mark, child.Start, child.End, child, "\u00AD", run, paragraph));
+                    break;
+
                 case "drawing" or "pict" or "object" or "sym" or "footnoteReference" or "endnoteReference" or "commentReference" or "ptab":
                     pieces.Add(new DocxPiece(DocxPieceKind.Object, child.Start, child.End, child, string.Empty, run, paragraph));
                     break;

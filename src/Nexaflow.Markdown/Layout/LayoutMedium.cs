@@ -34,14 +34,20 @@ public interface ILayoutMedium
     /// Stretches set in a face of their own, from where each starts and for how many characters — a chord's flat at a lighter
     /// weight than its letter — so the run is still one run, shaped and kerned as a whole.
     /// </param>
+    /// <param name="letterSpacing">
+    /// Room added after each letter, at the layout's density — a run spaced out, or drawn closer where it is less than nought — still shaped
+    /// and kerned as a whole, every letter's box and the run's width taking it in.
+    /// </param>
+    /// <param name="features">Which of the font's own features its letters are shaped with.</param>
     IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
-                      IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null);
+                      IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0,
+                      LayoutFontFeatures features = LayoutFontFeatures.FontsOwn);
 
     /// <summary>
     /// What measures words set in <paramref name="face"/> at <paramref name="size"/> without setting a run of them — found once
-    /// for a paragraph, not once a word, and remembering what it measured.
+    /// for a paragraph, not once a word, and remembering what it measured — shaped with <paramref name="features"/> of the font's own.
     /// </summary>
-    TextMeasure Measuring(LayoutFace face, double size);
+    TextMeasure Measuring(LayoutFace face, double size, LayoutFontFeatures features = LayoutFontFeatures.FontsOwn);
 
     /// <summary>
     /// One line of characters set unbroken, to read where each of its letters stands — set once, every letter read off it,
@@ -281,6 +287,37 @@ public enum TextLines
 
     /// <summary>A rule of dots under the words: what says a word stands for more than itself.</summary>
     Dotted = 4,
+}
+
+/// <summary>
+/// Which of a font's own features a run's letters are shaped with. <see cref="FontsOwn"/> is what a font turns on of itself; a writer that
+/// shapes otherwise — Word, which kerns and joins letters only where a run says to — names just the ones it wants.
+/// </summary>
+[Flags]
+public enum LayoutFontFeatures
+{
+    None = 0,
+
+    /// <summary>Pairs of letters set closer or further apart, as the font's kerning says (<c>kern</c>).</summary>
+    Kerning = 1,
+
+    /// <summary>Letters joined into one wherever the font joins them (<c>liga</c>).</summary>
+    StandardLigatures = 2,
+
+    /// <summary>Letters joined where those around them say (<c>clig</c>).</summary>
+    ContextualLigatures = 4,
+
+    /// <summary>Joins a font keeps for display, drawn only when asked for (<c>dlig</c>).</summary>
+    DiscretionalLigatures = 8,
+
+    /// <summary>Joins of an older hand (<c>hlig</c>).</summary>
+    HistoricalLigatures = 16,
+
+    /// <summary>A letter's form chosen by the letters beside it (<c>calt</c>).</summary>
+    ContextualAlternates = 32,
+
+    /// <summary>What a font shapes with unless told otherwise.</summary>
+    FontsOwn = Kerning | StandardLigatures | ContextualLigatures | ContextualAlternates,
 }
 
 /// <summary>How wide words come out in one face at one size — measured, not set.</summary>

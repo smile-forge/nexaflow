@@ -1,5 +1,7 @@
+using System.Text;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Docx;
+using Nexaflow.Markdown.Hyphenation;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
@@ -30,52 +32,158 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         public double X;
         public bool Label;
         public BidiKind Kind = BidiKind.Neutral;
+
+        /// <summary>How wide the hyphen drawn after it is, where a line ends inside a word after it — nought where none is.</summary>
+        public double Hyphen;
+
+        /// <summary>Which of the paragraph's pieces it is — the same for the rest of a word cut where its line was full.</summary>
+        public int Origin;
     }
 
-    /// <summary>The lines <paramref name="items"/> come to in a paragraph set as <paramref name="node"/> says, in <paramref name="width"/> device-independent pixels.</summary>
-    public List<DocxLine> Set(ContentPart paragraph, DocxParagraph node, IReadOnlyList<DocxInline> items, double width, uint? behind)
+    /// <summary>
+    /// The lines <paramref name="items"/> come to in a paragraph set as <paramref name="node"/> says, in <paramref name="width"/> device-independent
+    /// pixels — from <paramref name="resume"/>, where a line set before was left off, as lines after the paragraph's first. Where <paramref name="room"/>
+    /// says what stands beside the paragraph keeps text off, each line is set in the room it leaves the line, as Word sets text round something
+    /// floating: in each stretch left either side of it, in turn, a line with no stretch wide enough for its next word moved down to where the room
+    /// changes. A line found taller than the room was asked for is set again in the room a line that tall has.
+    /// </summary>
+    public List<DocxLine> Set(ContentPart paragraph, DocxParagraph node, IReadOnlyList<DocxInline> items, double width, uint? behind,
+                              IDocxLineRoom? room = null, DocxResume resume = default)
     {
         var look = node.Look;
-        var start = DocxUnits.Dip(look.Start ?? 0);
-        var end = width - DocxUnits.Dip(look.End ?? 0);
-        var firstLine = DocxUnits.Dip(look.FirstLineIndent);
-
-        var atoms = Atoms(items, behind);
         var lines = new List<DocxLine>();
-        var line = new List<Atom>();
-        var x = start + firstLine;
-        var first = true;
-        string? breaks = null;
-
-        void Finish(bool last)
+        var setting = new LineSetting
         {
-            lines.Add(Laid(paragraph, node, line, first ? start + firstLine : start, end, width, last, breaks, behind));
-            line = [];
-            first = false;
-            breaks = null;
-            x = start;
+            Paragraph = paragraph, Node = node, Width = width, Behind = behind, Room = room, Atoms = this.Resumed(Atoms(items, behind), resume),
+            Start = DocxUnits.Dip(look.Start ?? 0), End = width - DocxUnits.Dip(look.End ?? 0), FirstLine = DocxUnits.Dip(look.FirstLineIndent),
+            RightToLeft = look.RightToLeft == true, First = resume == default,
+            Hyphenates = types.Facts.Settings.AutoHyphenation && look.SuppressAutoHyphens != true, Hyphens = resume.Hyphens,
+        };
+
+        var guess = room is null ? 0 : this.MarkHeight(node, behind);
+        var top = 0.0;
+        var at = 0;
+        while (at < setting.Atoms.Count || lines.Count == 0)
+        {
+            var (line, next) = this.Row(setting, at, top, guess);
+
+            // A line taller than the room was asked for is set again in the room a line as tall has, once, where that room is otherwise.
+            if (room is not null && line.Height - setting.Gap > guess + 0.5 && this.Otherwise(setting, top, line.Height - setting.Gap))
+                (line, next) = this.Row(setting, at, top, line.Height - setting.Gap);
+
+            lines.Add(line);
+            setting.Hyphens = setting.Hyphenated ? setting.Hyphens + 1 : 0;
+            guess = line.Height - setting.Gap;
+            top += line.Height;
+            setting.First = false;
+            at = next;
         }
 
-        for (var at = 0; at < atoms.Count; at++)
+        return lines;
+    }
+
+    /// <summary>What setting one paragraph's lines works from, and the line being set.</summary>
+    private sealed class LineSetting
+    {
+        public required ContentPart Paragraph;
+        public required DocxParagraph Node;
+        public required double Width;
+        public required uint? Behind;
+        public required IDocxLineRoom? Room;
+        public required List<Atom> Atoms;
+        public required double Start;
+        public required double End;
+        public required double FirstLine;
+        public required bool RightToLeft;
+        public required bool First;
+
+        /// <summary>The line's stretches of room, from the paragraph's start side, and where among the line's atoms each stretch's own start.</summary>
+        public readonly List<(double Start, double End)> Rooms = [];
+        public readonly List<int> Opens = [];
+
+        /// <summary>How far the line was moved down past what left it no room, and where down the paragraph its room next changes.</summary>
+        public double Gap;
+        public double Below;
+
+        /// <summary>The room a band of the page leaves, from the paragraph's left, as the room asked says it.</summary>
+        public readonly List<(double Start, double End)> Free = [];
+
+        /// <summary>
+        /// Whether its words are hyphenated where its patterns say, as the document asks and the paragraph lets it; how many lines in a row before
+        /// the line being set ended in a hyphen; and whether that line does.
+        /// </summary>
+        public required bool Hyphenates;
+        public int Hyphens;
+        public bool Hyphenated;
+    }
+
+    /// <summary>
+    /// One line of <paramref name="setting"/>'s paragraph from atom <paramref name="at"/>, <paramref name="top"/> down it — and <paramref name="gap"/>
+    /// further, moved down past what left it no room — taken as <paramref name="height"/> tall to find its room, and the atom the next line starts at.
+    /// </summary>
+    private (DocxLine Line, int Next) Row(LineSetting setting, int at, double top, double height, double gap = 0)
+    {
+        var atoms = setting.Atoms;
+        var line = new List<Atom>();
+        var rowStart = at;
+        setting.Gap = gap;
+        setting.Hyphenated = false;
+        while (!this.Roomed(setting, top + setting.Gap, height, setting.Rooms)) setting.Gap = setting.Below - top;
+
+        setting.Opens.Clear();
+        setting.Opens.Add(0);
+        var spot = 0;
+        var x = setting.Rooms[0].Start;
+        string? breaks = null;
+        var resume = setting.First || at >= atoms.Count ? default : new DocxResume(atoms[at].Origin, atoms[at].From, setting.Hyphens);
+
+        DocxLine Laid(bool last) => this.Laid(setting, line, last, breaks, resume);
+
+        // Words go on in the line's next stretch of room, where it has one.
+        bool NextRoom()
+        {
+            if (spot + 1 >= setting.Rooms.Count) return false;
+
+            spot++;
+            setting.Opens.Add(line.Count);
+            x = setting.Rooms[spot].Start;
+            return true;
+        }
+
+        bool HoldsWords(int from)
+        {
+            for (var each = from; each < line.Count; each++)
+                if (!line[each].Space && line[each].Break is null) return true;
+
+            return false;
+        }
+
+        for (; at < atoms.Count; at++)
         {
             var atom = atoms[at];
+            var end = setting.Rooms[spot].End;
 
             if (atom.Break is { } kind)
             {
                 atom.X = x;
                 line.Add(atom);
                 if (kind is "page" or "column") breaks = kind;
-                Finish(last: false);
-                continue;
+                return (Laid(last: false), at + 1);
             }
 
             if (atom.IsTab)
             {
-                var stop = Stop(look, x, start, firstLine, atom.Label || line.All(placed => placed.Label));
-                if (stop.At > end + 0.5 && line.Count > 0 && stop.Kind is "left" or "start")
+                // A tab reaching past its stretch of room goes on in the line's next stretch, to the first stop there; with none left, on the next line.
+                var stop = Stop(setting.Node.Look, x, setting.Start, setting.FirstLine, atom.Label || line.All(placed => placed.Label));
+                if (stop.At > end + 0.5 && stop.Kind is "left" or "start")
                 {
-                    Finish(last: false);
-                    stop = Stop(look, x, start, firstLine, false);
+                    if (NextRoom())
+                    {
+                        at--;
+                        continue;
+                    }
+
+                    if (line.Count > 0) return (Laid(last: false), at);
                 }
 
                 atom.X = x;
@@ -86,25 +194,65 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 continue;
             }
 
-            // A word that does not fit goes to the next line — or, alone on one and wider than it, is cut where the line is full.
-            if (x + atom.Width > end + 0.01 && line.Any(placed => !placed.Space && placed.Break is null))
+            if (x + atom.Width > end + 0.01)
             {
-                var trailing = line.Count > 0 && !line[^1].BreaksAfter;
-                if (!trailing)
+                // A word that does not fit in the line's last stretch of room is hyphenated where it may be, as far along as fits with its hyphen.
+                if (spot + 1 >= setting.Rooms.Count && atom is { Item: DocxWordsInline, Space: false } && this.Hyphenating(setting, line, atoms, at, x, end) is { } after)
+                    return (Laid(last: false), after);
+                // A word that does not fit goes on in the line's next stretch of room, or on the next line — with what it is glued to, from the
+                // stretch's last chance to break; glued to all the line holds, it is cut where the line is full.
+                var opens = setting.Opens[spot];
+                var glued = line.Count > opens && !line[^1].BreaksAfter;
+                if (glued && HoldsWords(opens))
                 {
-                    Finish(last: false);
-                    at--;
-                    continue;
-                }
-            }
+                    var chance = line.FindLastIndex(line.Count - 1, line.Count - opens, placed => placed.BreaksAfter);
+                    var from = chance >= opens ? chance + 1 : opens;
+                    var kept = line.Take(from).Any(placed => !placed.Space && placed.Break is null);
+                    if (from > 0 && (kept || spot + 1 < setting.Rooms.Count))
+                    {
+                        var carried = atoms.IndexOf(line[from], rowStart);
+                        line.RemoveRange(from, line.Count - from);
+                        if (NextRoom())
+                        {
+                            at = carried - 1;
+                            continue;
+                        }
 
-            if (x + atom.Width > end + 0.01 && atom.Item is DocxWordsInline && atom.To - atom.From > 1)
-            {
-                var fits = Fitting(atom, end - x);
-                if (fits > atom.From && fits < atom.To)
+                        return (Laid(last: false), carried);
+                    }
+                }
+                if (!glued || !HoldsWords(setting.Opens[spot]))
                 {
-                    var rest = Split(atom, fits);
-                    atoms.Insert(at + 1, rest);
+                    if (NextRoom())
+                    {
+                        at--;
+                        continue;
+                    }
+
+                    if (HoldsWords(0)) return (Laid(last: false), at);
+
+                    // Alone on a line something floating narrows, it moves the line down past it; alone on a line nothing narrows, it is cut below.
+                    if (!double.IsPositiveInfinity(setting.Below)) return this.Row(setting, rowStart, top, height, setting.Below - top);
+                }
+
+                // A word wider than its line is cut where the line is full: before this run of it, where none of the run fits beside what the line
+                // holds, and otherwise after the last of its letters that fits — at least one, on a line of its own.
+                if (atom.Item is DocxWordsInline)
+                {
+                    var fits = Fitting(atom, end - x);
+                    if (fits == atom.From && HoldsWords(setting.Opens[spot]))
+                    {
+                        if (NextRoom())
+                        {
+                            at--;
+                            continue;
+                        }
+
+                        return (Laid(last: false), at);
+                    }
+
+                    fits = Math.Max(fits, atom.From + 1);
+                    if (fits < atom.To) atoms.Insert(at + 1, Split(atom, fits));
                 }
             }
 
@@ -113,8 +261,179 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             x += atom.Advance;
         }
 
-        if (line.Count > 0 || lines.Count == 0) Finish(last: true);
-        return lines;
+        return (Laid(last: true), at);
+    }
+
+    /// <summary>
+    /// Where the word that does not fit at <paramref name="at"/> breaks with a hyphen, as Word breaks it: at a soft hyphen written in it, or — where the
+    /// document hyphenates and the paragraph lets it — where its language's patterns may break it, so long as leaving it whole would leave more than
+    /// the hyphenation zone empty at the line's end. Not on a line one too many in a row ending in a hyphen. The furthest place that fits with its
+    /// hyphen ends the line, which is cut there; what is returned is where the next line starts — null where the word does not break here.
+    /// </summary>
+    private int? Hyphenating(LineSetting setting, List<Atom> line, List<Atom> atoms, int at, double x, double end)
+    {
+        var settings = types.Facts.Settings;
+        if (settings.ConsecutiveHyphenLimit > 0 && setting.Hyphens >= settings.ConsecutiveHyphenLimit) return null;
+
+        // The word: what the line holds of it since its last chance to break, the piece that does not fit, and what is glued on after that.
+        var opens = setting.Opens[^1];
+        var begins = line.Count;
+        while (begins > opens && line[begins - 1] is { Item: DocxWordsInline, BreaksAfter: false, Space: false }) begins--;
+        var ends = at;
+        while (ends + 1 < atoms.Count && !atoms[ends].BreaksAfter && atoms[ends + 1] is { Item: DocxWordsInline, Space: false }) ends++;
+
+        var parts = new List<Atom>(line.Count - begins + ends - at + 1);
+        parts.AddRange(line.GetRange(begins, line.Count - begins));
+        parts.AddRange(atoms.GetRange(at, ends - at + 1));
+
+        var written = new StringBuilder();
+        var starts = new int[parts.Count];
+        for (var each = 0; each < parts.Count; each++)
+        {
+            starts[each] = written.Length;
+            written.Append(((DocxWordsInline)parts[each].Item).Text, parts[each].From, parts[each].To - parts[each].From);
+        }
+
+        var word = written.ToString();
+
+        // A soft hyphen written in the word is where it breaks, and nowhere else.
+        var places = new List<int>();
+        for (var letter = 1; letter < word.Length; letter++)
+            if (word[letter - 1] == '\u00AD') places.Add(letter);
+
+        if (places.Count == 0)
+        {
+            if (!setting.Hyphenates) return null;
+
+            var kept = begins > opens ? line[begins - 1] : null;
+            var empty = end - (kept is null ? setting.Rooms[^1].Start : kept.X + kept.Width);
+            if (empty < DocxUnits.Dip(settings.HyphenationZone)) return null;
+
+            var first = 0;
+            while (first < word.Length && !char.IsLetter(word[first])) first++;
+            var last = word.Length;
+            while (last > first && !char.IsLetter(word[last - 1])) last--;
+            if (last - first < 2) return null;
+
+            var letters = word.AsSpan(first, last - first);
+            if (settings.DoNotHyphenateCaps && AllCapitals(letters)) return null;
+
+            var speaking = parts[Array.FindLastIndex(starts, start => start <= first)].Type.Look.Language ?? settings.ThemeLanguage;
+            if (speaking is null) return null;
+
+            var dash = speaking.IndexOf('-');
+            if (Hyphenator.For(dash < 0 ? speaking : speaking[..dash], dash < 0 ? null : speaking[(dash + 1)..]) is not { } hyphenator) return null;
+            foreach (var place in hyphenator.Points(letters)) places.Add(first + place);
+        }
+
+        // The furthest place that fits with its hyphen: in what the line holds of the word, or in the piece that does not fit — any further
+        // along would need that piece whole.
+        var placed = line.Count - begins;
+        for (var choice = places.Count - 1; choice >= 0; choice--)
+        {
+            var place = places[choice];
+            var part = Array.FindLastIndex(starts, start => start < place);
+            if (part > placed) continue;
+
+            var piece = parts[part];
+            var cut = piece.From + (place - starts[part]);
+            var left = part < placed ? piece.X : x;
+            var head = cut == piece.To ? piece.Width : Measured(new Atom { Item = piece.Item, Type = piece.Type, From = piece.From, To = cut }).Width;
+            var hyphen = Medium.Measuring(piece.Type.Face, piece.Type.Size, piece.Type.Features).Of("-").Width;
+            if (left + head + hyphen > end + 0.01) continue;
+
+            var index = part < placed ? atoms.LastIndexOf(piece, at) : at;
+            if (part < placed) line.RemoveRange(begins + part + 1, line.Count - begins - part - 1);
+            else
+            {
+                piece.X = x;
+                line.Add(piece);
+            }
+
+            if (cut < piece.To) atoms.Insert(index + 1, Split(piece, cut));
+            piece.Hyphen = hyphen;
+            setting.Hyphenated = true;
+            return index + 1;
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether <paramref name="letters"/> are written all in capitals: none of them small.</summary>
+    private static bool AllCapitals(ReadOnlySpan<char> letters)
+    {
+        foreach (var letter in letters)
+            if (char.IsLower(letter)) return false;
+
+        return true;
+    }
+
+    /// <summary>
+    /// The stretches of room a line <paramref name="top"/> down the paragraph and <paramref name="height"/> tall is set in, onto <paramref name="into"/>,
+    /// from the paragraph's start side, each within the paragraph's indents — the first from where the first line starts, unless something floating
+    /// pushes it further in — and where down the paragraph that room next changes (<see cref="LineSetting.Below"/>). False where it leaves none wide
+    /// enough to set words in, so the line moves down.
+    /// </summary>
+    private bool Roomed(LineSetting setting, double top, double height, List<(double Start, double End)> into)
+    {
+        into.Clear();
+        var opening = setting.First ? setting.Start + setting.FirstLine : setting.Start;
+        if (setting.Room is not { } room)
+        {
+            setting.Below = double.PositiveInfinity;
+            into.Add((opening, setting.End));
+            return true;
+        }
+
+        setting.Below = room.Free(top, height, setting.Width, setting.Free);
+        foreach (var (left, right) in setting.Free) into.Add(setting.RightToLeft ? (setting.Width - right, setting.Width - left) : (left, right));
+        into.Sort(static (one, other) => one.Start.CompareTo(other.Start));
+
+        var kept = 0;
+        for (var at = 0; at < into.Count; at++)
+        {
+            var (start, end) = (Math.Max(into[at].Start, setting.Start), Math.Min(into[at].End, setting.End));
+            if (kept == 0) start = into[at].Start <= setting.Start ? opening : Math.Max(into[at].Start, opening);
+            if (end - start < DocxWrapping.Narrowest) continue;
+
+            into[kept++] = (start, end);
+        }
+
+        into.RemoveRange(kept, into.Count - kept);
+        if (into.Count > 0) return true;
+
+        // Nothing keeps it off, the indents alone narrowing it: set within them however narrow.
+        if (!double.IsPositiveInfinity(setting.Below)) return false;
+
+        into.Add((opening, setting.End));
+        return true;
+    }
+
+    /// <summary>Whether a line <paramref name="height"/> tall, standing where the line just set stands, has other room than it was set in.</summary>
+    private bool Otherwise(LineSetting setting, double top, double height)
+    {
+        var below = setting.Below;
+        var taller = new List<(double Start, double End)>();
+        var found = this.Roomed(setting, top + setting.Gap, height, taller);
+        setting.Below = below;
+        return !found || !taller.SequenceEqual(setting.Rooms);
+    }
+
+    /// <summary>How tall a line holding only the paragraph's mark is — what a line is taken as tall as to find its room, before its words say.</summary>
+    private double MarkHeight(DocxParagraph node, uint? behind)
+    {
+        var (above, below) = this.Metrics(types.Type(node.Mark, DocxScript.Ascii, behind));
+        return Spaced(node.Look, above + below, above, above + below).Height;
+    }
+
+    /// <summary><paramref name="atoms"/> from where <paramref name="resume"/> says a line starts: the rest of a word cut there, and everything after it.</summary>
+    private List<Atom> Resumed(List<Atom> atoms, DocxResume resume)
+    {
+        if (resume == default) return atoms;
+
+        var at = Math.Min(resume.Atom, atoms.Count);
+        if (at < atoms.Count && atoms[at].Item is DocxWordsInline && resume.From > atoms[at].From && resume.From < atoms[at].To) atoms[at] = Split(atoms[at], resume.From);
+        return atoms.GetRange(at, atoms.Count - at);
     }
 
     /// <summary>
@@ -176,6 +495,16 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             }
         }
 
+        // A word written as two runs, or in two scripts, is still one word: a line breaks inside it only where its letters would let it.
+        for (var at = 0; at + 1 < atoms.Count; at++)
+            if (atoms[at] is { Item: DocxWordsInline before } ending && atoms[at + 1] is { Item: DocxWordsInline after } starting
+                && ending.To > ending.From && starting.To > starting.From
+                && !char.IsWhiteSpace(before.Text[ending.To - 1]) && !char.IsWhiteSpace(after.Text[starting.From]))
+                ending.BreaksAfter = Breaking(before.Text, ending.To, ending.From)
+                                     || DocxTypesetting.ScriptOf(before.Text[ending.To - 1], before.Look.Fonts?.Hint) == DocxScript.EastAsia
+                                     || DocxTypesetting.ScriptOf(after.Text[starting.From], after.Look.Fonts?.Hint) == DocxScript.EastAsia;
+
+        for (var at = 0; at < atoms.Count; at++) atoms[at].Origin = at;
         return atoms;
     }
 
@@ -223,7 +552,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         // Punctuation and spaces written in a right-to-left run read with it.
         var kind = BidiReordering.Of(atom.Text);
         atom.Kind = kind is BidiKind.Neutral && words.Look.RightToLeft == true ? BidiKind.RightToLeft : kind;
-        var (width, advance) = Medium.Measuring(atom.Type.Face, atom.Type.Size).Of(atom.Text);
+        var (width, advance) = Medium.Measuring(atom.Type.Face, atom.Type.Size, atom.Type.Features).Of(atom.Text);
 
         var spacing = DocxUnits.Dip(atom.Type.Look.Spacing ?? 0) * atom.Text.Length;
         var stretch = atom.Type.Look.Stretch ?? 1;
@@ -246,7 +575,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     private int Fitting(Atom atom, double room)
     {
         var words = (DocxWordsInline)atom.Item;
-        var measure = Medium.Measuring(atom.Type.Face, atom.Type.Size);
+        var measure = Medium.Measuring(atom.Type.Face, atom.Type.Size, atom.Type.Features);
         var fits = atom.From;
         for (var at = atom.From + 1; at <= atom.To; at++)
         {
@@ -254,13 +583,14 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             fits = at;
         }
 
-        return Math.Max(fits, atom.From + 1);
+        return fits;
     }
 
     private Atom Split(Atom atom, int at)
     {
-        var rest = new Atom { Item = atom.Item, Type = atom.Type, From = at, To = atom.To };
+        var rest = new Atom { Item = atom.Item, Type = atom.Type, From = at, To = atom.To, Origin = atom.Origin, BreaksAfter = atom.BreaksAfter };
         atom.To = at;
+        atom.BreaksAfter = true;
         Measured(atom);
         return Measured(rest);
     }
@@ -268,7 +598,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     private void Label(DocxLabelInline label, uint? behind, List<Atom> atoms)
     {
         var type = types.Type(label.Look, DocxScript.Ascii, behind);
-        var (width, advance) = Medium.Measuring(type.Face, type.Size).Of(label.Label.Text);
+        var (width, advance) = Medium.Measuring(type.Face, type.Size, type.Features).Of(label.Label.Text);
         atoms.Add(new Atom
         {
             Item = label, Type = type, Text = label.Label.Text, Width = width, Advance = advance, Label = true, BreaksAfter = false,
@@ -311,7 +641,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             if (each.Text.Length == 0) continue;
 
             var type = types.Type(each.Look, DocxTypesetting.ScriptOf(each.Text[0], each.Look.Fonts?.Hint), behind);
-            var glyphs = Medium.Shape(Drawn(each.Text, type), type.Face, type.Size, type.Ink);
+            var glyphs = Medium.Shape(Drawn(each.Text, type), type.Face, type.Size, type.Ink, features: type.Features);
             set.Add((each, type, glyphs));
             width += glyphs.WidthWithSpace;
         }
@@ -352,8 +682,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
     // ── Laying a line ───────────────────────────────────────────────────────
 
-    private DocxLine Laid(ContentPart paragraph, DocxParagraph node, List<Atom> atoms, double lineStart, double end, double width, bool last, string? breaks, uint? behind)
+    private DocxLine Laid(LineSetting setting, List<Atom> atoms, bool last, string? breaks, DocxResume resume)
     {
+        var (paragraph, node, width, behind) = (setting.Paragraph, setting.Node, setting.Width, setting.Behind);
         var look = node.Look;
 
         // What stands against a right, centre or decimal tab is set against it once the line holds it all.
@@ -397,20 +728,32 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var natural = ascent + descent;
         var (height, baseline) = Spaced(look, natural, ascent, Math.Min(text, natural));
 
-        // Alignment: the room left on the line, shared out as the paragraph says.
-        var used = drawn.Count == 0 ? lineStart : TrimmedEnd(drawn);
-        var room = Math.Max(0, end - used);
-        // A line holding only something that stands on its line as it says itself — a display formula — is set as it says.
-        var justification = drawn is [{ Item: DocxObjectInline { Justification: { } own } }] ? own : look.Justification ?? "left";
-        var shift = justification switch
-        {
-            "center" => room / 2,
-            "right" or "end" => room,
-            _ => 0,
-        };
+        // A line moved down past what left it no room stands that much lower in a line that much taller.
+        height += setting.Gap;
+        baseline += setting.Gap;
 
-        var widen = justification is "both" or "distribute" && (!last || justification == "distribute") && breaks is null ? room : 0;
-        Justified(drawn, widen, shift);
+        // Alignment: in each stretch of room the line has, the room left shared out as the paragraph says — every stretch but the line's last full.
+        // A line holding only something that stands on its line as it says itself — a display formula — is set as it says.
+    var justification = drawn is [{ Item: DocxObjectInline { Justification: { } own } }] ? own : look.Justification ?? "left";
+        var reach = drawn.Count == 0 ? setting.Rooms[0].Start : TrimmedEnd(drawn);
+        var shifts = new double[setting.Opens.Count];
+        for (var spot = 0; spot < setting.Opens.Count; spot++)
+        {
+            var upTo = spot + 1 < setting.Opens.Count ? setting.Opens[spot + 1] : atoms.Count;
+            var inRoom = atoms.GetRange(setting.Opens[spot], upTo - setting.Opens[spot]).Where(atom => atom.Break is null).ToList();
+            var (start, end) = setting.Rooms[spot];
+            var room = Math.Max(0, end - (inRoom.Count == 0 ? start : TrimmedEnd(inRoom)));
+            shifts[spot] = justification switch
+            {
+                "center" => room / 2,
+                "right" or "end" => room,
+                _ => 0,
+            };
+
+            var ends = spot == setting.Opens.Count - 1;
+            var widen = justification is "both" or "distribute" && (!ends || ((!last || justification == "distribute") && breaks is null)) ? room : 0;
+            Justified(inRoom, widen, shifts[spot]);
+        }
 
         // Laid out as written from the paragraph's start; now set in the order the line is read, from its right in a right-to-left paragraph.
         var rightToLeft = look.RightToLeft == true;
@@ -428,23 +771,33 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         foreach (var segment in Segments(drawn))
             Segment(build, segment, baseline, behind);
 
-        // A break draws nothing, and is somewhere to stand either side of.
+        // The hyphen a line breaking a word ends with, after its letters — drawn, not written: nothing in the document stands for it.
+        if (drawn.Find(atom => atom.Hyphen > 0) is { } broken)
+        {
+            var hyphen = Medium.Shape("-", broken.Type.Face, broken.Type.Size, broken.Type.Ink, features: broken.Type.Features);
+            var left = broken.Kind == BidiKind.RightToLeft ? broken.X - broken.Hyphen : broken.X + broken.Width;
+            build.Open(DocxPieceKinds.Words, at: new LayoutPoint(left, baseline - hyphen.Baseline - broken.Type.Lift), stops: LayoutStops.None);
+            build.Draw(new TextMark(hyphen, default, broken.Type.Ink));
+            build.Close();
+        }
+
+        // A break draws nothing, and is somewhere to stand either side of; it ends the line, in its last stretch of room.
         foreach (var atom in atoms)
         {
             if (atom.Break is null || atom.Item.Part is null) continue;
 
-            build.Open(DocxPieceKinds.Break, atom.Item.Part, new LayoutPoint(Standing(atom.X + shift), 0), LayoutStops.Both);
+            build.Open(DocxPieceKinds.Break, atom.Item.Part, new LayoutPoint(Standing(atom.X + shifts[^1]), 0), LayoutStops.Both);
             build.Covers(new LayoutRect(0, 0, 0.5, height));
             build.Close();
         }
 
         // A line holding nothing is still somewhere to stand: at the paragraph's end, where its words would be written.
-        if (atoms.Count == 0) Empty(build, paragraph, node, Standing(lineStart + shift), height, behind);
+        if (atoms.Count == 0) Empty(build, paragraph, node, Standing(setting.Rooms[0].Start + shifts[0]), height, behind);
 
-        build.Covers(new LayoutRect(0, 0, Math.Max(end, 1), height));
+        build.Covers(new LayoutRect(0, 0, Math.Max(setting.End, 1), height));
         build.Close();
 
-        return new DocxLine(build.Seal(), height, baseline, breaks);
+        return new DocxLine(build.Seal(), height, baseline, breaks, resume, reach);
     }
 
     /// <summary>The ascent and descent of <paramref name="type"/>'s face at its size, read off one space set in it.</summary>
@@ -461,7 +814,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
     /// <summary>
     /// How tall a line of <paramref name="natural"/> height comes to by the paragraph's line spacing, and where its baseline stands. Spaced as a
     /// multiple, the line gains that multiple of its <paramref name="text"/>'s height, less the text's own — a picture on the line is as tall as
-    /// it is, as Word sets it, and only the words' line is spaced.
+    /// it is, as Word sets it, and only the words' line is spaced — all of it below the words, which stand where a line singly spaced would put them.
     /// </summary>
     private static (double Height, double Baseline) Spaced(DocxParagraphLook look, double natural, double ascent, double text)
     {
@@ -477,8 +830,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 return (least, ascent + (least - natural));
 
             default:
-                var multiple = natural + (text * (Math.Max(line, 0.06) - 1));
-                return (multiple, ascent + Math.Max(0, (multiple - natural) * 0.8));
+                return (natural + (text * (Math.Max(line, 0.06) - 1)), ascent);
         }
     }
 
@@ -487,7 +839,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var last = drawn[^1];
         if (last.Space || last.IsTab) return last.X + (last.IsTab ? last.Advance : 0);
 
-        return last.X + last.Width;
+        return last.X + last.Width + last.Hyphen;
     }
 
     /// <summary>Spreads <paramref name="widen"/> over the line's spaces, and moves every atom by <paramref name="shift"/>.</summary>
@@ -742,12 +1094,23 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var type = atoms[0].Type;
         var text = Drawn(words.Text.AsSpan(from, to - from), type);
 
-        var glyphs = Medium.Shape(text, type.Face, type.Size, type.Ink);
+        // Its letters drawn as wide as the run's scale says (w:w), the room after each as its spacing says (w:spacing) — that room drawn through the
+        // scale too, so it is shaped as much narrower as the scale widens it.
+        var scale = type.Look.Stretch ?? 1;
+        var glyphs = Medium.Shape(text, type.Face, type.Size, type.Ink, letterSpacing: DocxUnits.Dip(type.Look.Spacing ?? 0) / scale, features: type.Features);
         var at = new LayoutPoint(atoms[0].X, baseline - glyphs.Baseline - type.Lift);
 
         var letters = new LayoutLetters(words.From[from..to], words.To[from..to]);
 
-        build.Open(DocxPieceKinds.Words, words.Part, at, LayoutStops.Both);
+        if (Math.Abs(scale - 1) < 0.001) build.Open(DocxPieceKinds.Words, words.Part, at, LayoutStops.Both);
+        else
+        {
+            var scaled = new LayoutPaint([Medium.Turn(LayoutMatrix.Scaling(scale, 1))]);
+            var reach = LayoutRect.Transform(new LayoutRect(0, 0, glyphs.WidthWithSpace, glyphs.Height), scaled.Turn![0].Matrix);
+            build.Open(DocxPieceKinds.Words, words.Part, at, LayoutStops.Both, gathers: false, paints: scaled);
+            build.Covers(reach);
+            build.Occupies(Medium.Rectangle(reach));
+        }
         if (type.Wash is { } wash) build.Draw(new WashMark(new LayoutRect(0, 0, glyphs.WidthWithSpace, glyphs.Height), types.Ink(wash)));
 
         build.Draw(new TextMark(glyphs, default, type.Ink));
@@ -766,7 +1129,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 
     private void Label(LayoutBuilder build, Atom atom, double baseline)
     {
-        var glyphs = Medium.Shape(atom.Text.Length == 0 ? " " : atom.Text, atom.Type.Face, atom.Type.Size, atom.Type.Ink);
+        var glyphs = Medium.Shape(atom.Text.Length == 0 ? " " : atom.Text, atom.Type.Face, atom.Type.Size, atom.Type.Ink, features: atom.Type.Features);
         var label = ((DocxLabelInline)atom.Item).Label;
 
         // A label stands against where the item's first line starts as its level justifies it.
