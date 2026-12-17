@@ -434,12 +434,289 @@
     },
     "theme-datepicker": {
       "links": []
+    },
+    "chat-interface": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml",
+          "ast": "N:AiBarGrid"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/ViewModels/NexaWindowViewModel.cs",
+          "class": "NexaWindowViewModel",
+          "method": "SendAiMessage"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/Architecture.md",
+          "title_path": [
+            "Nexaflow Architecture",
+            "Core Flows",
+            "AI input bar"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Requests/AssistantRequests.cs",
+          "class": "AssistantRequests"
+        }
+      ]
+    },
+    "chrome-aibar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml",
+          "class": "MainWindow",
+          "ast": "N:AiBarGrid"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
+          "class": "NexaWindow",
+          "method": "WireAiBar"
+        }
+      ]
+    },
+    "windowsapps-list": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView",
+          "ast": "N:AppList"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "Populate"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Services/InstalledAppsService.cs",
+          "class": "InstalledAppsService",
+          "method": "LoadAsync"
+        }
+      ]
+    },
+    "windowsapps-columns": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView",
+          "ast": "N:AppList"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/InstalledAppItem.cs",
+          "class": "InstalledAppItem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Models/InstalledAppText.cs",
+          "class": "InstalledAppText"
+        }
+      ]
+    },
+    "windowsapps-rowactions": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView",
+          "ast": "A:WindowsApps_RowMenu"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml.cs",
+          "class": "WindowsAppsView",
+          "method": "OnRowMenuClick"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml.cs",
+          "class": "WindowsAppsView",
+          "method": "OnListContextRequested"
+        }
+      ]
+    },
+    "opt-editor-textbox": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Session/ConfigRequirements.cs",
+          "class": "ConfigRequirements",
+          "method": "Coerce"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/OptionsPanel.axaml",
+          "class": "OptionsPanel",
+          "ast": "K:PropertyRow"
+        }
+      ]
+    },
+    "opt-editor-toggle": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/OptionsPanel.axaml",
+          "class": "OptionsPanel",
+          "ast": "K:PropertyRow"
+        }
+      ]
+    },
+    "video-transport": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml",
+          "ast": "T:VideoTransportBar"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+          "class": "VideoJourneyTests",
+          "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
+          "class": "VideoViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml.cs",
+          "class": "VideoTransportBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/VideoViewTests.cs",
+          "class": "VideoViewTests",
+          "method": "ThePage_CarriesTheIdsItsJourneyNames"
+        }
+      ]
+    },
+    "chrome-titlebar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
+          "class": "NexaWindow",
+          "method": "OnMaximizeRestoreClick"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml",
+          "class": "MainWindow"
+        }
+      ]
+    },
+    "code-editor-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml",
+          "class": "CodeView"
+        }
+      ]
+    },
+    "code-statusbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml",
+          "class": "CodeView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.cs",
+          "class": "CodeViewModel",
+          "method": "RecomputeLineEndingLabel"
+        }
+      ]
+    },
+    "images-mode-selector": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "OnViewModeChanged"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.axaml",
+          "class": "ImageView"
+        }
+      ]
+    },
+    "windowsapps-loading-status": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "IsContextReady"
+        }
+      ]
+    },
+    "windowsapps-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 16,
+  "changed_sets": 30,
   "touched_nodes": [
+    "chat-interface",
+    "chrome-aibar",
+    "chrome-titlebar",
+    "code-editor-toolbar",
+    "code-statusbar",
     "icons-shell-icons",
+    "images-mode-selector",
     "io-locations-connections",
     "io-locations-wpd",
     "iocommon-directory-listing",
@@ -448,10 +725,18 @@
     "md-code-highlighting",
     "media-sound",
     "model3d-ai-preview",
+    "opt-editor-textbox",
+    "opt-editor-toggle",
     "owned-video",
     "theme-combobox",
     "theme-datepicker",
+    "video-transport",
     "web-viewer-ai-preview",
+    "windowsapps-columns",
+    "windowsapps-list",
+    "windowsapps-loading-status",
+    "windowsapps-rowactions",
+    "windowsapps-toolbar",
     "winfs-cloud-status",
     "winfs-column-sort",
     "winfs-folder-watch"
