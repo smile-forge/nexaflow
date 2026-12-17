@@ -3,16 +3,17 @@
 ## Table of Contents
 
 1. [Solution Layout](#solution-layout)
-2. [Ownership & Lifetime](#ownership--lifetime)
-3. [Module Responsibilities](#module-responsibilities)
-4. [Key Data Models](#key-data-models)
-5. [Extensibility Points](#extensibility-points)
-6. [Elevation / Privilege Bridge](#elevation--privilege-bridge)
-7. [Core Flows](#core-flows)
-8. [Large-file reading](#large-file-reading)
-9. [Printing](#printing)
-10. [Installer](#installer)
-11. [Architectural Findings](#architectural-findings)
+2. [Operating systems](#operating-systems)
+3. [Ownership & Lifetime](#ownership--lifetime)
+4. [Module Responsibilities](#module-responsibilities)
+5. [Key Data Models](#key-data-models)
+6. [Extensibility Points](#extensibility-points)
+7. [Elevation / Privilege Bridge](#elevation--privilege-bridge)
+8. [Core Flows](#core-flows)
+9. [Large-file reading](#large-file-reading)
+10. [Printing](#printing)
+11. [Installer](#installer)
+12. [Architectural Findings](#architectural-findings)
 
 ---
 
@@ -55,9 +56,10 @@ and `Nexaflow.Tests.Providers/ArchitectureRulesTests` — a violation is a red b
 - Providers depend on `Providers.Common` only — never on the app, never on each other. A provider whose models run on this
   machine also references `Providers.Local` and the AI host SDK; `Providers.Common` holds nothing of local models, so a
   cloud provider — and a cloud-only user — carries none of it (`ArchitectureRulesTests`).
-- `Nexaflow.Shell` depends on all features and providers (so they ship) but never instantiates feature
-  view/view-model types — all tab/viewlet creation goes through `FeatureManager`, all provider
-  instances through `ProviderManager`'s pool. Features talk back only via `IShellServices`.
+- `Nexaflow.Shell` references no feature, provider or location backend: they ship beside it from its plugin list
+  (`Nexaflow.Plugins.Deploy.targets`, [Operating systems](#operating-systems)), so no one of them pins the app to its OS.
+  It never instantiates feature view/view-model types — all tab/viewlet creation goes through `FeatureManager`, all
+  provider instances through `ProviderManager`'s pool. Features talk back only via `IShellServices`.
 - The session (`Nexaflow.Session`), the assistant (`Nexaflow.Assistant`) and the composition root (`Nexaflow.Host`) name no
   UI toolkit, and reach none through anything they reference; the assistant references the session, the host both, and the
   session neither (`SessionAssemblyRulesTests`).
@@ -68,6 +70,62 @@ and `Nexaflow.Tests.Providers/ArchitectureRulesTests` — a violation is a red b
   sound and video take: every song the app plays, measures or writes into a film is opened by `SoundFiles` and played
   by `SoundPlayback`, over the OS's speakers, decoders and encoders handed in through IO.Common (`ISoundDevices`,
   `ISoundDecoder`, `IMp4Encoder` — Windows' in `IO.Native/Windows`).
+
+---
+
+## Operating systems
+
+Nexaflow is one app for every operating system. `Nexaflow.Shell` and every project beneath it that is not one system's own
+target plain `net10.0`; what differs between systems sits behind a seam, answered by an implementation for each. Windows is
+the system those implementations exist for; another is the same projects, with its own implementation behind each seam.
+
+**One app, built for a runtime.** `Directory.Build.props` names the runtime the app is built for, `NexaflowRuntime` — the
+building machine's (`win-x64`, `linux-x64`, `osx-x64`), or another named with `-p:NexaflowRuntime=<rid>` — and its operating
+system, `NexaflowOs`. The app references no feature, provider or location backend. They are listed in
+`src/Nexaflow.Shell/Nexaflow.Plugins.Deploy.targets` (`ShippedPlugin`, with `Os="windows"` on one built for Windows alone),
+each built for the app's runtime, and what each publishes is merged beside the exe. An entry for another system than the
+app's is not built; an entry whose `Os` disagrees with its project's own declaration fails the build, as does one needing a
+newer package than the app ships. At run time the catalogs pass over an assembly declaring another system without loading it
+([features.md](features.md#which-os-a-feature-is-for)). The helper exes — the PrivilegeBridge and the AI host — ship from
+`src/Nexaflow.Host/Nexaflow.Host.Deploy.targets`, for Windows alone.
+
+**Where a call to the OS goes.**
+
+| What the OS answers | Interface | Implementation | Made by |
+|---|---|---|---|
+| What .NET does not: a folder's rows with their cloud state, the shell's type names, icons and sync statuses, a folder's change notices, secrets, known folders, the desktop's windows, starting at sign-in, the GPUs, the OS's picture codecs, the serial ports, sound devices, sound decoding and the MP4 encoder | in `Nexaflow.IO.Common`, gathered in `NativeSystem` | `Nexaflow.IO.Native/<OS>/` | `NativeSystem.ForThisMachine()`, in `ShellHost` |
+| What Avalonia does not: monitors, the power source, clipboard changes, the jump list, the foreground, a window's placement and cloaking, idle time, font smoothing, the wheel's lines, motion and held buttons (`ISystemInput`), screen sampling, printers, the pictures only the OS reads, screen readers | where its consumer lives — the Shell's `Platform/`, `Visuals.Avalonia.Common`, `Visuals.Avalonia.Text` — gathered in `PlatformServices` | `Nexaflow.Shell/Platform/<OS>/`; screen readers through Nexaflow's own UI Automation bridge, `Nexaflow.Visuals.Avalonia.Automation.Windows` | `PlatformServices.ForThisMachine()`, in the app's lifetime |
+| Running an action elevated | `IElevatedRunner` (`Elevation.Contracts`) | `ElevatedBridgeLauncher`, over the PrivilegeBridge | `ShellHost`, on Windows; elsewhere there is none, and a feature asking is told elevation is unavailable |
+| The AI host's service, shared sections and process lifetime | `IAiHostSystem` (`AiHost.Contracts`) | `Nexaflow.AiHost.Windows` | the composition root, and the host exe |
+
+The text and terminal surfaces answer screen readers through the portable text-pattern contract in
+`Nexaflow.Visuals.Avalonia.Automation`; only the bridge that hands it to UI Automation is Windows'. A project that exists for
+one system — the registry, a USB device, the Windows file system — may reference `Nexaflow.IO.Native` and call that system
+directly; it is named in `NativeCallsRatchetTests.OneOsProjects`.
+
+**What keeps it so.**
+
+- A production project targets `net10.0` unless it is listed in
+  `src/Nexaflow.Tests/Nexaflow.Tests.Features.Architecture/Architecture/windows-targets.txt` (`WindowsTargetRatchetTests`),
+  which holds two kinds: Windows' own, whose substance is Windows', and those awaiting their port, whose work is not
+  Windows' but whose Windows calls are still their own. The list only shrinks: a project leaves it when its calls sit
+  behind a seam.
+- CA1416 is an error everywhere (`Directory.Build.props`): a call to an API only some systems have, outside code marked as
+  running on them alone, fails the build.
+- A native import outside `Nexaflow.IO.Native`, the Shell's `Platform/` and a one-system project is a ratchet that only
+  shrinks (`NativeCallsRatchetTests`, over `native-calls-elsewhere.txt`).
+
+**What another system needs.** Off Windows the app stops as it starts: `NativeSystem.ForThisMachine()` and
+`PlatformServices.ForThisMachine()` throw `PlatformNotSupportedException`, naming the folder that system needs. Bringing one
+up is:
+
+- a folder beside `Windows/` in `Nexaflow.IO.Native` and in the Shell's `Platform/`, implementing every part of
+  `NativeSystem` and of `PlatformServices` — a part that may be null is null where the system offers none — and a branch in
+  each `ForThisMachine`;
+- its native libraries: the tree-sitter grammars compile with MSVC alone (`Nexaflow.Syntax.csproj`), and llama.cpp, libVLC
+  and WebView2 come as their Windows packages, so only a Windows build ships working natives — and CI builds and tests on
+  Windows alone;
+- the projects awaiting their port, each leaving `windows-targets.txt` as its calls move behind a seam.
 
 ---
 
