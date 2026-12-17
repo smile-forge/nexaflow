@@ -1,0 +1,744 @@
+{
+  "branch": "claude/fix-broken-snaplinks-89c3f3",
+  "nodes": {
+    "icons-shell-icons": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/FileIcon.cs",
+          "class": "FileIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellFileIcons.cs",
+          "class": "ShellFileIcons"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/SystemShellIconSource.cs",
+          "class": "SystemShellIconSource"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/ShellFileTypes.cs",
+          "class": "ShellFileTypes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellRequestQueue.cs",
+          "class": "ShellRequestQueue"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Icons/ShellIconPixels.cs",
+          "class": "ShellIconPixels"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/ShellIconBitmaps.cs",
+          "class": "ShellIconBitmaps"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellResourceIcons.cs",
+          "class": "ShellResourceIcons"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/ShellIconRequest.cs",
+          "class": "ShellIconRequest"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/ShellInterop.cs",
+          "class": "ShellInterop",
+          "method": "ResourceIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Icons/ShellIconRef.cs",
+          "class": "ShellIconRef"
+        }
+      ]
+    },
+    "io-locations-connections": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/WorkspaceConnections.cs",
+          "class": "WorkspaceConnections"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/CredentialManagerStore.cs",
+          "class": "CredentialManagerStore"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/StoredCredentialSource.cs",
+          "class": "StoredCredentialSource"
+        }
+      ]
+    },
+    "io-locations-wpd": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wpd/WpdLocationProvider.cs",
+          "class": "WpdLocationProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wpd/WpdSession.cs",
+          "class": "WpdSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wpd/WpdDevice.cs",
+          "class": "WpdDevice"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/PortableDevices.cs",
+          "class": "PortableDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/DeviceInterfaceWatch.cs",
+          "class": "DeviceInterfaceWatch"
+        }
+      ]
+    },
+    "iocommon-directory-listing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/DirectoryListing.cs",
+          "class": "DirectoryListing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/CloudPlaceholders.cs",
+          "class": "CloudPlaceholders"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/CloudProviderStatus.cs",
+          "class": "CloudProviderStatus"
+        }
+      ]
+    },
+    "iocommon-serial-ports": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/SerialPortCatalog.cs",
+          "class": "SerialPortCatalog"
+        }
+      ]
+    },
+    "ioterm-job": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Native/Windows/KillOnCloseJob.cs",
+          "class": "KillOnCloseJob"
+        }
+      ]
+    },
+    "owned-video": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Providers/Nexaflow.Providers.AiHost/OwnedVideoGenerationProvider.cs",
+          "class": "OwnedVideoGenerationProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/FilmHandler.cs",
+          "class": "FilmHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanFilming.cs",
+          "class": "WanFilming"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanSampler.cs",
+          "class": "WanSampler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanPromptEncoder.cs",
+          "class": "WanPromptEncoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanDenoiser.cs",
+          "class": "WanDenoiser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanDecoder.cs",
+          "class": "WanDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanFrameEncoder.cs",
+          "class": "WanFrameEncoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Sampling/FlowUniPc.cs",
+          "class": "FlowUniPc"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Video/Mp4Encoder.cs",
+          "class": "Mp4Encoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/PictureDecoder.cs",
+          "class": "PictureDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/VideoMessages.cs",
+          "class": "FilmingMethod"
+        },
+        {
+          "type": "markdown",
+          "doc": "tools/ai-models/wan2.2-ti2v-5b/README.md",
+          "title_path": [
+            "Wan2.2-TI2V-5B and FastWan2.2-TI2V-5B for ONNX Runtime"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Providers/Nexaflow.Providers.AiHost/Nexaflow.Providers.AiHost.csproj"
+        }
+      ]
+    },
+    "media-sound": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Sound/ISoundSource.cs",
+          "class": "ISoundSource"
+        }
+      ]
+    },
+    "model3d-ai-preview": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/Model3DViewModel.cs",
+          "class": "Model3DViewModel",
+          "method": "CreateContextPreview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/Model3DViewModel.cs",
+          "class": "Model3DViewModel",
+          "method": "TakeSnapshotAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/Views/Model3DContextPreview.axaml",
+          "class": "Model3DContextPreview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Previews/PageSnapshot.cs",
+          "class": "PageSnapshot"
+        }
+      ]
+    },
+    "web-viewer-ai-preview": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "CreateContextPreview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "TakeSnapshotAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/WebContextPreview.axaml",
+          "class": "WebContextPreview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Previews/PageSnapshot.cs",
+          "class": "PageSnapshot"
+        }
+      ]
+    },
+    "md-code-highlighting": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Code/CodeSpans.cs",
+          "class": "CodeSpans"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Code/CodeGrammars.cs",
+          "class": "CodeGrammars"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Code/CodeKinds.cs",
+          "class": "CodeKinds"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Languages/Languages.cs",
+          "class": "Shipped"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Code/CodeParser.cs",
+          "class": "CodeParser",
+          "method": "Line"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Code/CodeParser.cs",
+          "class": "CodeParser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/MarkdownBuilder.cs",
+          "class": "MarkdownBuilder",
+          "method": "Fenced"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Code/CodeSyntax.cs",
+          "class": "CodeSyntax"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Stages/CodeHighlights.cs",
+          "class": "CodeHighlights"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Slow.cs",
+          "class": "ContentEngine",
+          "method": "Later"
+        },
+        {
+          "type": "code",
+          "doc": "external/tree-sitter-dotnet-bindings/src/TextSource.cs",
+          "class": "TextSource"
+        }
+      ]
+    },
+    "winfs-folder-watch": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneListing.cs",
+          "class": "FilePaneListing",
+          "method": "OnFolderChanged"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/SettledFolderWatcher.cs",
+          "class": "SettledFolderWatcher"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/Services/FolderChange.cs",
+          "class": "FolderChange"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/ShellChangeNotices.cs",
+          "class": "ShellChangeNotices"
+        }
+      ]
+    },
+    "winfs-cloud-status": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "PlaceFieldColumns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/LocationEntry.cs",
+          "class": "LocationEntry",
+          "method": "CloudState"
+        },
+        {
+          "type": "node",
+          "target": "iocommon-directory-listing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Icons/CloudStatusIcon.cs",
+          "class": "CloudStatusIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Cloud/ShellCloudStatuses.cs",
+          "class": "ShellCloudStatuses"
+        }
+      ]
+    },
+    "winfs-column-sort": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.FilePane/FilePaneListing.cs",
+          "class": "FilePaneListing",
+          "method": "SortBy"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/Controls/SortHeader.cs",
+          "class": "SortHeader"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Converters/SortConverters.cs",
+          "class": "SortGlyphConverter"
+        }
+      ]
+    },
+    "theme-combobox": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Themes/ControlThemes.axaml",
+          "class": "{x:Type ComboBox}"
+        }
+      ]
+    },
+    "theme-datepicker": {
+      "links": []
+    },
+    "chat-interface": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml",
+          "ast": "N:AiBarGrid"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/ViewModels/NexaWindowViewModel.cs",
+          "class": "NexaWindowViewModel",
+          "method": "SendAiMessage"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/Architecture.md",
+          "title_path": [
+            "Nexaflow Architecture",
+            "Core Flows",
+            "AI input bar"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Requests/AssistantRequests.cs",
+          "class": "AssistantRequests"
+        }
+      ]
+    },
+    "chrome-aibar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml",
+          "class": "MainWindow",
+          "ast": "N:AiBarGrid"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
+          "class": "NexaWindow",
+          "method": "WireAiBar"
+        }
+      ]
+    },
+    "windowsapps-list": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView",
+          "ast": "N:AppList"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "Populate"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Services/InstalledAppsService.cs",
+          "class": "InstalledAppsService",
+          "method": "LoadAsync"
+        }
+      ]
+    },
+    "windowsapps-columns": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView",
+          "ast": "N:AppList"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/InstalledAppItem.cs",
+          "class": "InstalledAppItem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Models/InstalledAppText.cs",
+          "class": "InstalledAppText"
+        }
+      ]
+    },
+    "windowsapps-rowactions": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView",
+          "ast": "A:WindowsApps_RowMenu"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml.cs",
+          "class": "WindowsAppsView",
+          "method": "OnRowMenuClick"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml.cs",
+          "class": "WindowsAppsView",
+          "method": "OnListContextRequested"
+        }
+      ]
+    },
+    "opt-editor-textbox": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Session/ConfigRequirements.cs",
+          "class": "ConfigRequirements",
+          "method": "Coerce"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/OptionsPanel.axaml",
+          "class": "OptionsPanel",
+          "ast": "K:PropertyRow"
+        }
+      ]
+    },
+    "opt-editor-toggle": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/OptionsPanel.axaml",
+          "class": "OptionsPanel",
+          "ast": "K:PropertyRow"
+        }
+      ]
+    },
+    "video-transport": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml",
+          "ast": "T:VideoTransportBar"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Video/VideoJourneyTests.cs",
+          "class": "VideoJourneyTests",
+          "method": "A_clip_opens_loaded_its_stills_are_sampled_and_it_plays_to_its_end"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
+          "class": "VideoViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml.cs",
+          "class": "VideoTransportBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/VideoViewTests.cs",
+          "class": "VideoViewTests",
+          "method": "ThePage_CarriesTheIdsItsJourneyNames"
+        }
+      ]
+    },
+    "chrome-titlebar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
+          "class": "NexaWindow",
+          "method": "OnMaximizeRestoreClick"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml",
+          "class": "MainWindow"
+        }
+      ]
+    },
+    "code-editor-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml",
+          "class": "CodeView"
+        }
+      ]
+    },
+    "code-statusbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml",
+          "class": "CodeView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.cs",
+          "class": "CodeViewModel",
+          "method": "RecomputeLineEndingLabel"
+        }
+      ]
+    },
+    "images-mode-selector": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "OnViewModeChanged"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.axaml",
+          "class": "ImageView"
+        }
+      ]
+    },
+    "windowsapps-loading-status": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "IsContextReady"
+        }
+      ]
+    },
+    "windowsapps-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml",
+          "class": "WindowsAppsView"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 30,
+  "touched_nodes": [
+    "chat-interface",
+    "chrome-aibar",
+    "chrome-titlebar",
+    "code-editor-toolbar",
+    "code-statusbar",
+    "icons-shell-icons",
+    "images-mode-selector",
+    "io-locations-connections",
+    "io-locations-wpd",
+    "iocommon-directory-listing",
+    "iocommon-serial-ports",
+    "ioterm-job",
+    "md-code-highlighting",
+    "media-sound",
+    "model3d-ai-preview",
+    "opt-editor-textbox",
+    "opt-editor-toggle",
+    "owned-video",
+    "theme-combobox",
+    "theme-datepicker",
+    "video-transport",
+    "web-viewer-ai-preview",
+    "windowsapps-columns",
+    "windowsapps-list",
+    "windowsapps-loading-status",
+    "windowsapps-rowactions",
+    "windowsapps-toolbar",
+    "winfs-cloud-status",
+    "winfs-column-sort",
+    "winfs-folder-watch"
+  ]
+}
