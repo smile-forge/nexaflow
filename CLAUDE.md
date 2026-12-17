@@ -63,7 +63,7 @@ Two things follow from that, and both are already handled — do not re-solve th
 
 ```
 src/
-  Nexaflow.Shell/                     the app (Nexaflow.exe, what the installer ships): the shell over Host (NexaWindow, ribbon, panes, AI bar, Options, Configure, setup wizard, pickers), themes as theme variants, its own lifetime; what Avalonia cannot answer sits behind Platform/
+  Nexaflow.Shell/                     the app (Nexaflow.exe, what the installer ships), one for every OS: the shell over Host (NexaWindow, ribbon, panes, AI bar, Options, Configure, setup wizard, pickers), themes as theme variants, its own lifetime; what Avalonia cannot answer sits behind Platform/; the features, providers and location backends ship beside it from Nexaflow.Plugins.Deploy.targets, never referenced
   Nexaflow.Session/                   toolkit-free shell session: workspaces + runtimes and which each window shows, config, FeatureManager, providers pool, first-run setup and settings edits, ribbons, inbox, logs, help
   Nexaflow.Assistant/                 toolkit-free assistant: each runtime's AIService, agent loop, tools, the AI bar's requests, spoken conversations — uses Session, which never references it
   Nexaflow.Host/                      toolkit-free composition root (ShellHost): wires Session + Assistant; the app fills its ShellPlatform
@@ -78,17 +78,18 @@ src/
   Nexaflow.Visuals.Avalonia.Icons/    the controls that draw icons, and every face the app ships (Fonts/)
   Nexaflow.Markdown/                  toolkit-free content pipeline: the syntax and layout trees, every language and builder, and the text engine (Engine/) that holds and decides everything a text surface shows and edits
   Nexaflow.Visuals.Avalonia.Text/     the text surface over that engine — NexaTextSurface paints and maps input; never hand-roll a text control
+  Nexaflow.Visuals.Avalonia.Automation/ the text-pattern contract the text and terminal surfaces answer screen readers through; .Automation.Windows beside it is the UI Automation bridge the Shell's Platform/ installs
   Nexaflow.Terminal/                  the terminal engine, toolkit- and IO-free: the VT screen, its colours, and the display a terminal surface draws
   Nexaflow.Visuals.Avalonia.Terminal/ the Avalonia terminal surface (NexaTerminalSurface) over that display, handing what is typed to the page
   Nexaflow.IO.Common/                 toolkit-free, OS-free IO leaves: encoding, glob, hashing, codec/archive contracts, VFS, file watching, the caches of the shell's file types, icons and cloud statuses — and the interfaces for what only the OS answers
   Nexaflow.IO.Native/                 what this OS answers that .NET does not: IO.Common's OS interfaces implemented, a folder per OS (Windows/), made once as NativeSystem
   Nexaflow.IO.Terminal/               PTY host, shells, a shell's life as a TerminalSession, and the console's toolkit-free logic
-  Nexaflow.Media/                     toolkit-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and Windows' own sound and video stack — Audio (WASAPI speech; any sound file decoded, converted and played, Ogg Vorbis and Opus by NVorbis and Concentus), Video (MP4 written)
+  Nexaflow.Media/                     toolkit-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and the one path sound and video take — Audio (speech; any sound file decoded, converted and played, Ogg Vorbis and Opus by NVorbis and Concentus), Video (MP4 written) — over the OS's devices, decoders and encoders, handed in through IO.Common (Windows' in IO.Native)
   Nexaflow.Syntax/                    tree-sitter engine + StructuralEdit; grammars built from submodules (externals.md)
   Nexaflow.Services.Initiatives/      toolkit-free product tree + graph backend — never references a UI toolkit, the app or Features
   Nexaflow.Services.Initiatives.Cli/  nfi
   Nexaflow.Elevation/                 Elevation.Contracts (DTOs) + PrivilegeBridge (the elevated exe)
-  Nexaflow.AiHost/                    the AI host: Contracts (pipe protocol) + Client (the app's side) + Catalog (the models it runs, and the planner that places them) + Provisioning (model files and their store) + the host exe — models Nexaflow runs itself
+  Nexaflow.AiHost/                    the AI host: Contracts (pipe protocol, and IAiHostSystem — what the host needs of the OS) + Client (the app's side) + Catalog (the models it runs, and the planner that places them) + Provisioning (model files and their store) + Windows (IAiHostSystem on Windows) + the host exe — models Nexaflow runs itself
   Nexaflow.Languages/                 one resource-only pack per language
   Nexaflow.Providers/                 Providers.Common + OpenAICompatible (the chat-completions wire format) + Providers.Local (what a local provider offers) + one project per backend (Claude, Gemini, OpenAI, xAI, Ollama, Aria; AiHost — "Nexaflow")
   Nexaflow.Tests/                     one suite per subject — docs/testing.md
