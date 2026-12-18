@@ -32,11 +32,12 @@ internal sealed class HiDreamDrawing(ModelRegistry models, GpuScheduler gpu) : I
 
     public bool Masks => true;
 
-    public async Task<SharedBytes> DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, ModelRegistry.Room room, CancellationToken ct)
+    public async Task DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, Func<long, SharedBytes, Task> drawn, ModelRegistry.Room room, CancellationToken ct)
     {
         var lane  = gpu.Open(request.Priority);
         int rows = request.Height / HiDreamSampler.Patch, cols = request.Width / HiDreamSampler.Patch;
         int own = rows * cols * HiDreamSampler.TokenWidth;
+        var seeds = DrawingBatch.Seeds(request);
 
         var references = References(request);
         var pictures = new List<HiDreamPictureTokens>(references.Count);
@@ -59,11 +60,8 @@ internal sealed class HiDreamDrawing(ModelRegistry models, GpuScheduler gpu) : I
         var positions = references.Count == 0
             ? HiDreamSampler.ImagePositions(rows, cols)
             : HiDreamSampler.ImagePositions(rows, cols, [.. references.Select(r => (r.Height / HiDreamSampler.Patch, r.Width / HiDreamSampler.Patch))]);
-        var sampler = FlowUniPc.ShiftedTwice(model.Steps, model.Shift);
-        var noise   = HiDreamSampler.Noise(request.Seed, rows * cols);
-        var sample  = noise.ToArray();
 
-        // The denoiser's input after the picture drawn: each picture worked from, clean, the same at every step.
+        // The denoiser's input after the picture drawn: each picture worked from, clean, the same at every step and for every picture.
         float[]? input = null;
         if (references.Count > 0)
         {
@@ -79,36 +77,44 @@ internal sealed class HiDreamDrawing(ModelRegistry models, GpuScheduler gpu) : I
         var mask = request.Mask is { } covered ? HiDreamSampler.PixelMask(covered.Span, request.Width, request.Height) : null;
         var kept = mask is null ? null : HiDreamSampler.TokensOf(request.Sources[0].Rgb.Span, request.Width, request.Height);
 
+        // It draws in pixels, so nothing is decoded after it: its denoiser is held for the whole batch, and the prompt read once.
         int? device = model.Parts[DrawingParts.Denoiser].Device;
         using var denoiserLease = await models.AcquireAsync(model.Parts[DrawingParts.Denoiser], resident: false, stage, ct, room);
         var denoiser = denoiserLease.As<HiDreamDenoiser>();
         var prompt = denoiser.Read(request.Prompt, pictures);
         var empty  = denoiser.Read(" ", pictures);
-        await stepped(0, model.Steps);
-        for (int step = 0; step < model.Steps; step++)
+        await stepped(0, model.Steps * seeds.Count);
+        for (int pass = 0; pass < seeds.Count; pass++)
         {
-            int timestep = sampler.Timesteps[step];
-            float t      = HiDreamSampler.TimestepInput(timestep);
-            bool last    = step == model.Steps - 1;
-            if (input is not null) sample.CopyTo(input, 0);
-            var tokens = input ?? sample;
-            float[] withPrompt, withoutPrompt;
-            using (await lane.NextAsync(device, ct))
+            var passStepped = DrawingBatch.Pass(stepped, pass, seeds.Count);
+            var sampler = FlowUniPc.ShiftedTwice(model.Steps, model.Shift);
+            var noise   = HiDreamSampler.Noise(seeds[pass], rows * cols);
+            var sample  = noise.ToArray();
+            for (int step = 0; step < model.Steps; step++)
             {
-                ct.ThrowIfCancellationRequested();
-                withPrompt = denoiser.Predict(prompt, tokens, positions, t, lastStep: false);
+                int timestep = sampler.Timesteps[step];
+                float t      = HiDreamSampler.TimestepInput(timestep);
+                bool last    = step == model.Steps - 1;
+                if (input is not null) sample.CopyTo(input, 0);
+                var tokens = input ?? sample;
+                float[] withPrompt, withoutPrompt;
+                using (await lane.NextAsync(device, ct))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    withPrompt = denoiser.Predict(prompt, tokens, positions, t, lastStep: false);
+                }
+                using (await lane.NextAsync(device, ct))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    withoutPrompt = denoiser.Predict(empty, tokens, positions, t, lastStep: last);
+                }
+                sample = sampler.Step(HiDreamSampler.Guided(withPrompt.AsSpan(0, own), withoutPrompt.AsSpan(0, own), sample, timestep, model.Guidance), sample);
+                if (mask is not null && kept is not null)
+                    FlowInpainting.Keep(sample, last ? kept : FlowInpainting.Noised(kept, noise, sampler.Sigmas[step + 1]), mask, 1);
+                await passStepped(step + 1, model.Steps);
             }
-            using (await lane.NextAsync(device, ct))
-            {
-                ct.ThrowIfCancellationRequested();
-                withoutPrompt = denoiser.Predict(empty, tokens, positions, t, lastStep: last);
-            }
-            sample = sampler.Step(HiDreamSampler.Guided(withPrompt.AsSpan(0, own), withoutPrompt.AsSpan(0, own), sample, timestep, model.Guidance), sample);
-            if (mask is not null && kept is not null)
-                FlowInpainting.Keep(sample, last ? kept : FlowInpainting.Noised(kept, noise, sampler.Sigmas[step + 1]), mask, 1);
-            await stepped(step + 1, model.Steps);
+            await drawn(seeds[pass], HiDreamSampler.Rgb(sample, rows, cols));
         }
-        return HiDreamSampler.Rgb(sample, rows, cols);
     }
 
     /// <summary>

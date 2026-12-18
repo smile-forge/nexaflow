@@ -89,6 +89,13 @@ public sealed record Draw(long RequestId, string Model, string Prompt, int Width
 
     /// <summary>How closely it follows the prompt, within its model's range; null for the model's own.</summary>
     public float? Guidance { get; init; }
+
+    /// <summary>How many pictures are drawn, from seeds <see cref="Seed"/>, <see cref="Seed"/>+1, …: each is its own
+    /// <see cref="Drawn"/>, sent as soon as it is decoded. At most <see cref="MaxCount"/>.</summary>
+    public int Count { get; init; } = 1;
+
+    /// <summary>The most pictures one drawing makes.</summary>
+    public const int MaxCount = 4;
 }
 
 /// <summary>A picture to work from: interleaved 8-bit RGB, row by row.</summary>
@@ -104,4 +111,8 @@ public sealed record DrawingLora(string Id, float Strength);
 
 /// <summary>The picture, <paramref name="Width"/> × <paramref name="Height"/>, interleaved 8-bit RGB row by row: encoding it is
 /// whoever keeps it's.</summary>
-public sealed record Drawn(long RequestId, int Width, int Height, SharedBytes Rgb) : HostReply(RequestId);
+public sealed record Drawn(long RequestId, int Width, int Height, SharedBytes Rgb) : HostReply(RequestId)
+{
+    /// <summary>The seed this picture was drawn from: one of a drawing's seeds, in order.</summary>
+    public long Seed { get; init; }
+}

@@ -95,6 +95,9 @@ public sealed record ImageSettings(IReadOnlyList<MediaAspect> Aspects)
     /// <summary>Whether a seed it is given draws the same picture again from the same prompt.</summary>
     public bool Seeds { get; init; }
 
+    /// <summary>How many pictures one request can draw — variations of one prompt, each from its own seed; 1 for one at a time.</summary>
+    public int MaxPictures { get; init; } = 1;
+
     /// <summary>Whether it is told what to keep out of the picture.</summary>
     public bool NegativePrompts { get; init; }
 

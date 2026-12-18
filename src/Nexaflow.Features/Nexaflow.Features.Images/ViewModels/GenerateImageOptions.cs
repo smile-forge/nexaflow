@@ -137,7 +137,7 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
     internal void Remember()
     {
         if (_config is null || _offeredModel.Length == 0) return;
-        _config.RememberedPictures[_offeredModel] = new RememberedPicture
+        _config.GenImage.Models[_offeredModel] = new RememberedPicture
         {
             Aspect       = Aspect?.Value,
             Resolution   = Resolution?.Value,
@@ -147,7 +147,7 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
             Steps        = Sampling.StepsChosen,
             Guidance     = Sampling.GuidanceChosen,
         };
-        _config.LastPictureQuality = Quality?.Value;
+        _config.GenImage.Quality = Quality?.Value;
         _shell?.SaveFeatureConfig(_config);
     }
 
@@ -217,7 +217,7 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
         IsReady   = _making is not null;
         IsWaiting = !IsReady && Waiting(_ai).Any();
 
-        var kept = Quality?.Value ?? _config?.LastPictureQuality;
+        var kept = Quality?.Value ?? _config?.GenImage.Quality;
         Qualities.Clear();
         if (_making is { Standard: not null, HighQuality: not null })
         {
@@ -236,7 +236,7 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
         var choices = _making is null ? null : HighQuality || _making.Standard is null ? _making.HighQuality : _making.Standard;
         var model   = choices?.Model ?? string.Empty;
         RememberedPicture? kept = null;
-        if (model != _offeredModel && model.Length > 0) _config?.RememberedPictures.TryGetValue(model, out kept);
+        if (model != _offeredModel && model.Length > 0) _config?.GenImage.Models.TryGetValue(model, out kept);
         _offeredModel = model;
 
         Aspect = GenerationChoices.Refill(Aspects, choices?.Aspects.Select(a => new GenerationChoice(AspectLabel(a), a)), Remembered(kept, kept?.Aspect, Aspect));

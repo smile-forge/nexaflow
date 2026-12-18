@@ -26,12 +26,8 @@ public sealed class ImagesConfig : IFeatureConfig
     /// </summary>
     public List<string> RecentCanvases { get; set; } = [];
 
-    /// <summary>What Gen Image was last set up with for each model, by the model's name — never the prompt or the seed — so it
-    /// opens as it was left. Not an Options setting: written as pictures are asked for.</summary>
-    public Dictionary<string, RememberedPicture> RememberedPictures { get; set; } = [];
-
-    /// <summary>The quality Gen Image last drew at — "standard" or "high" — where the workspace offers both.</summary>
-    public string? LastPictureQuality { get; set; }
+    /// <summary>What Gen Image was last set up with, so it opens as it was left. Not an Options setting: written as pictures are asked for.</summary>
+    public GenImageMemory GenImage { get; set; } = new();
 
     /// <summary>The Artist panels' groups folded away — Light, Brush, Refine — by name, so every Artist tab opens its panels as
     /// they were left (<c>PanelFolds</c>). Not an Options setting: written as groups are folded and opened. To begin with, the
@@ -70,7 +66,17 @@ public sealed class ImagesConfig : IFeatureConfig
     public long HistoryBudget => Math.Max(64, HistoryMegabytes) * 1024L * 1024L;
 }
 
-/// <summary>A model's settings as Gen Image was last set up with them (<see cref="ImagesConfig.RememberedPictures"/>): each the
+/// <summary>What Gen Image was last set up with (<see cref="ImagesConfig.GenImage"/>) — never the prompt or the seed.</summary>
+public sealed class GenImageMemory
+{
+    /// <summary>Each model's settings as they were last chosen, by the model's name.</summary>
+    public Dictionary<string, RememberedPicture> Models { get; set; } = [];
+
+    /// <summary>The quality it last drew at — "standard" or "high" — where the workspace offers both.</summary>
+    public string? Quality { get; set; }
+}
+
+/// <summary>A model's settings as Gen Image was last set up with them (<see cref="GenImageMemory.Models"/>): each the
 /// value chosen, null for the model's own.</summary>
 public sealed class RememberedPicture
 {

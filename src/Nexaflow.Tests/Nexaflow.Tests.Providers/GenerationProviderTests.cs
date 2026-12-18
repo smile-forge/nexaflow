@@ -242,6 +242,52 @@ public class GenerationProviderTests
     }
 
     [TestMethod]
+    public async Task EachModel_DrawsAsManyPicturesInARequestAsItsApiTakes_AndRefusesMore_BeforeAskingAnything()
+    {
+        Assert.AreEqual(OpenAIImageGenerationProvider.GptImagePictures, OpenAIImageGenerationProvider.SettingsOf("gpt-image-1").MaxPictures);
+        Assert.AreEqual(1, OpenAIImageGenerationProvider.SettingsOf("dall-e-3").MaxPictures, "dall-e-3 draws one at a time");
+        Assert.AreEqual(GeminiImageGenerationProvider.ImagenPictures, GeminiImageGenerationProvider.SettingsOf("imagen-4.0-generate-001").MaxPictures);
+        Assert.AreEqual(1, GeminiImageGenerationProvider.SettingsOf("gemini-2.5-flash-image").MaxPictures, "Gemini's own image models answer with one");
+
+        var activities = new FakeActivityManager();
+        var dall   = new OpenAIImageGenerationProvider(activities, new OpenAIConfig { ApiKey = "unused" }, new ProviderModel("dall-e-3"));
+        var imagen = new GeminiImageGenerationProvider(activities, new GeminiConfig { ApiKey = "unused" }, new ProviderModel("imagen-4.0-generate-001"));
+        var fox    = new ImageGenerationRequest("a fox", new(1, 1));
+        async Task DrawAll(IImageGenerationProvider model, int count)
+        {
+            await foreach (var _ in model.GenerateImagesAsync(fox, count)) { }
+        }
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => DrawAll(dall, 2));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => DrawAll(imagen, GeminiImageGenerationProvider.ImagenPictures + 1));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => DrawAll(imagen, 0));
+    }
+
+    [TestMethod]
+    public void Imagen_IsAskedForEveryPictureInOneRequest_AndGivesBackEachItDrew_OrWhyItWithheldThemAll()
+    {
+        var config = GeminiImageGenerationProvider.DrawConfig(new ImageGenerationRequest("a fox", new(16, 9)), 4);
+        Assert.AreEqual(4, config.NumberOfImages);
+        Assert.AreEqual("16:9", config.AspectRatio);
+
+        var drawn = GeminiImageGenerationProvider.ReadDrawn(new GenerateImagesResponse
+        {
+            GeneratedImages =
+            [
+                new GeneratedImage { Image = new Image { ImageBytes = [1, 2], MimeType = "image/png" } },
+                new GeneratedImage { RaiFilteredReason = "unsafe" },
+                new GeneratedImage { Image = new Image { ImageBytes = [3, 4], MimeType = "image/jpeg" } },
+            ],
+        });
+        CollectionAssert.AreEqual(new[] { "image/png", "image/jpeg" }, drawn.Select(d => d.Media.MimeType).ToList(), "the one it withheld is left out");
+
+        var none = Assert.ThrowsExactly<LlmProviderException>(() => GeminiImageGenerationProvider.ReadDrawn(new GenerateImagesResponse
+        {
+            GeneratedImages = [new GeneratedImage { RaiFilteredReason = "unsafe" }],
+        }));
+        StringAssert.Contains(none.Message, "unsafe");
+    }
+
+    [TestMethod]
     public void AnAspect_KeepsTheTermsItIsNamedIn_EqualsTheSameProportions_AndIsReadOnlyFromTwoPositiveNumbers()
     {
         Assert.AreEqual(new MediaAspect(7, 4), new MediaAspect(1344, 768), "equal proportions, whatever their terms");

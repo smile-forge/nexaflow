@@ -27,7 +27,7 @@
             <StackPanel IsVisible="{Binding OffersSteps}">
                 <TextBlock Text="{loc:Str Images.Generate.Steps}" Classes="optionLabel"/>
                 <NumericUpDown Value="{Binding Steps}" Minimum="{Binding StepsMin}" Maximum="{Binding StepsMax}" Increment="1" FormatString="0"
-                               Watermark="{Binding StepsHint}" HorizontalAlignment="Stretch"
+                               PlaceholderText="{Binding StepsHint}" HorizontalAlignment="Stretch"
                                ToolTip.Tip="{loc:Str Images.Generate.StepsTip}"
                                AutomationProperties.AutomationId="Images_SamplerSteps"
                                AutomationProperties.Name="{loc:Str Images.Generate.Steps}"/>
@@ -37,7 +37,7 @@
             <StackPanel IsVisible="{Binding OffersGuidance}">
                 <TextBlock Text="{loc:Str Images.Generate.Guidance}" Classes="optionLabel"/>
                 <NumericUpDown Value="{Binding Guidance}" Minimum="{Binding GuidanceMin}" Maximum="{Binding GuidanceMax}" Increment="0.5" FormatString="0.0#"
-                               Watermark="{Binding GuidanceHint}" HorizontalAlignment="Stretch"
+                               PlaceholderText="{Binding GuidanceHint}" HorizontalAlignment="Stretch"
                                ToolTip.Tip="{loc:Str Images.Generate.GuidanceTip}"
                                AutomationProperties.AutomationId="Images_SamplerGuidance"
                                AutomationProperties.Name="{loc:Str Images.Generate.Guidance}"/>

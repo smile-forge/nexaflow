@@ -148,6 +148,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
             Sources                = model.MaxSources,
             Masks                  = model.Masks,
             KeepsSourceProportions = settings.KeepsSourceProportions,
+            MaxPictures            = settings.MaxPictures,
         };
     }
 
@@ -158,12 +159,13 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         if (ImageGenerator is null && HighQualityImageGenerator is null)
             throw new InvalidOperationException("This workspace has no model that draws pictures.");
         var (shell, jobs, target) = UsersJob(picture.Path);
+        var landed = Landings(picture.Count);
 
         // The call generate_image would be given, run as the assistant's slow calls run — but the user's, so nothing is asked.
         // It saves only where the user named, and opens the picture once it is there unless whoever asked takes it in.
         var tool = new Generation.GenerateImageTool(ImageGenerator, HighQualityImageGenerator,
                                                     Generation.GeneratedFiles.For(shell, new PathScope([], [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), picture.OpensWhenMade),
-                                                    AllowsAdultContent, PictureCheck, picture.MadeAs);
+                                                    AllowsAdultContent, PictureCheck, picture.MadeAs, Landed(landed));
         var arguments = new JsonObject
         {
             ["prompt"]  = picture.Prompt,
@@ -180,19 +182,21 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         if (picture.Steps is { } steps)                      arguments["steps"]                  = steps;
         if (picture.Guidance is { } guidance)                arguments["guidance"]               = guidance;
         if (picture.LoraStrength is { } strength)            arguments["lora_strength"]          = strength;
+        if (picture.Count > 1)                               arguments["count"]                  = picture.Count;
         var (_, job, ended) = jobs.Start(tool, arguments, origin: null);
-        return PictureJobOf(job, ended);
+        return PictureJobOf(job, ended, landed);
     }
 
     public PictureJob EditPicture(PictureEditAsked edit)
     {
         if (ImageEditor is not { } editor) throw new InvalidOperationException("This workspace has no model that works from pictures.");
         var (shell, jobs, target) = UsersJob(edit.Path);
+        var landed = Landings(edit.Count);
 
         // The call edit_image would be given, the user's: it reads only the pictures the user gave it and saves only where they named.
         string[] given = [.. edit.Sources, .. edit.Mask is { } stencil ? [stencil] : Array.Empty<string>()];
         var tool = new Generation.EditImageTool(editor, Generation.GeneratedFiles.For(shell, new PathScope(given, [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), edit.OpensWhenMade),
-                                                PictureCheck, edit.MadeAs, edit.Area);
+                                                PictureCheck, edit.MadeAs, edit.Area, Landed(landed));
         var arguments = new JsonObject
         {
             ["instruction"] = edit.Instruction,
@@ -203,27 +207,37 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         if (edit.Seed is { } seed) arguments["seed"] = seed;
         if (edit.Steps is { } steps) arguments["steps"] = steps;
         if (edit.Guidance is { } guidance) arguments["guidance"] = guidance;
+        if (edit.Count > 1) arguments["count"] = edit.Count;
         var (_, job, ended) = jobs.Start(tool, arguments, origin: null);
-        return PictureJobOf(job, ended);
+        return PictureJobOf(job, ended, landed);
     }
 
-    /// <summary>The job a picture is drawn as, for whoever asked: its task's step as its progress, its Stop, and the file the
-    /// drawing saved — null where it was stopped, withheld or failed.</summary>
-    private static PictureJob PictureJobOf(BackgroundJobs.Job job, Task ended)
+    /// <summary>
+    /// A user's picture job: one task for each picture asked for, each completed by the tool as its picture lands, and every one
+    /// still waiting completed with nothing once the job ends — stopped, failed or refused.
+    /// </summary>
+    private static PictureJob PictureJobOf(BackgroundJobs.Job job, Task ended, TaskCompletionSource<string?>[] landed)
     {
-        var made = ended.ContinueWith(_ => job.Result is { IsError: false, Attachments: [var saved, ..] } ? saved : null, TaskScheduler.Default);
-        var picture = new PictureJob(made, () => { if (job.Task.StopCommand.CanExecute(null)) job.Task.StopCommand.Execute(null); })
+        _ = ended.ContinueWith(_ => { foreach (var picture in landed) picture.TrySetResult(null); }, TaskScheduler.Default);
+        var made = new PictureJob([.. landed.Select(l => l.Task)], () => { if (job.Task.StopCommand.CanExecute(null)) job.Task.StopCommand.Execute(null); })
         {
             Progress = job.Task.Detail,
         };
         void Follow(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(BackgroundTask.Detail)) picture.Progress = job.Task.Detail;
+            if (e.PropertyName == nameof(BackgroundTask.Detail)) made.Progress = job.Task.Detail;
         }
         job.Task.PropertyChanged += Follow;
-        _ = made.ContinueWith(_ => job.Task.PropertyChanged -= Follow, TaskScheduler.Default);
-        return picture;
+        _ = made.Made.ContinueWith(_ => job.Task.PropertyChanged -= Follow, TaskScheduler.Default);
+        return made;
     }
+
+    /// <summary>A task for each of <paramref name="count"/> pictures, completed as each lands.</summary>
+    private static TaskCompletionSource<string?>[] Landings(int count) =>
+        [.. Enumerable.Range(0, Math.Max(1, count)).Select(_ => new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously))];
+
+    private static Action<int, string?> Landed(TaskCompletionSource<string?>[] landed) =>
+        (index, path) => { if (index < landed.Length) landed[index].TrySetResult(path); };
 
     public ClipChoices? MakesClips => Generation.GenerateVideoTool.FromDescriptionOf(VideoGenerator, HighQualityVideoGenerator) is not { } model
         ? null

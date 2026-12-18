@@ -31,6 +31,8 @@ internal sealed class DrawHandler(ModelRegistry models, RequestModels requests, 
             throw new HostRequestException(HostErrorKind.Invalid, $"A model that draws the {sampler.Method} way works from at most {method.MaxSources} picture(s).");
         if (request.Mask is not null && !method.Masks)
             throw new HostRequestException(HostErrorKind.Invalid, $"A model that draws the {sampler.Method} way takes no mask.");
+        if (request.Count is < 1 or > Draw.MaxCount)
+            throw new HostRequestException(HostErrorKind.Invalid, $"A drawing makes 1 to {Draw.MaxCount} pictures, not {request.Count}.");
 
         if (request.Sources.Count > 0)
         {
@@ -51,8 +53,7 @@ internal sealed class DrawHandler(ModelRegistry models, RequestModels requests, 
         var model = await requests.DrawingAsync(entry, request.Lora, request.Steps, request.Guidance, Stage, ct);
 
         using var room = models.BorrowRoom();
-        var rgb = await method.DrawAsync(request, model, Stage,
-                                         (done, total) => reply(new Progress(request.RequestId, Drawing, done, total)), room, ct);
-        await reply(new Drawn(request.RequestId, request.Width, request.Height, rgb));
+        await method.DrawAsync(request, model, Stage, (done, total) => reply(new Progress(request.RequestId, Drawing, done, total)),
+                               (seed, rgb) => reply(new Drawn(request.RequestId, request.Width, request.Height, rgb) { Seed = seed }), room, ct);
     }
 }

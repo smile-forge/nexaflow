@@ -49,6 +49,9 @@ public sealed record PictureChoices(IReadOnlyList<string> Aspects)
 
     /// <summary>How closely it may be asked to follow the prompt; null where it follows it as it was made to.</summary>
     public PictureRange? Guidance { get; init; }
+
+    /// <summary>How many pictures it draws at once, as variations of one; 1 where it draws one at a time.</summary>
+    public int MaxPictures { get; init; } = 1;
 }
 
 /// <summary>A LoRA a model draws with when asked — a style, or a faster way of drawing — as it is offered.</summary>
@@ -110,6 +113,9 @@ public sealed record PictureAsked(string Prompt, string Path, bool HighQuality)
 
     /// <summary>How the picture is recorded as made: <see cref="MakingKind.Drawn"/>, or <see cref="MakingKind.Layer"/> for a canvas's new layer.</summary>
     public MakingKind MadeAs { get; init; } = MakingKind.Drawn;
+
+    /// <summary>How many to draw, as variations from seeds one after another, up to the model's <see cref="PictureChoices.MaxPictures"/>.</summary>
+    public int Count { get; init; } = 1;
 }
 
 /// <summary>A picture the user asks to have changed by the workspace's Image Editing model, as they set it up.</summary>
@@ -141,6 +147,9 @@ public sealed record PictureEditAsked(string Instruction, IReadOnlyList<string> 
 
     /// <summary>For a canvas's edit, the part of the canvas it is drawn into; null for a whole picture.</summary>
     public MadeArea? Area { get; init; }
+
+    /// <summary>How many to draw, as variations from seeds one after another, up to the model's <see cref="PictureChoices.MaxPictures"/>.</summary>
+    public int Count { get; init; } = 1;
 }
 
 /// <summary>
@@ -151,17 +160,35 @@ public sealed partial class PictureJob : ObservableObject
 {
     private readonly Action _stop;
 
-    /// <param name="made">Completes with the file the picture was saved as; with null where it was stopped, withheld by the
-    /// picture check, or could not be drawn.</param>
+    /// <param name="pictures">One for each picture asked for, in order: each completes with the file it was saved as as soon as it
+    /// is, or with null where it was stopped, withheld by the picture check, or could not be drawn.</param>
     /// <param name="stop">Stops the drawing; nothing it was making is kept.</param>
-    public PictureJob(Task<string?> made, Action stop)
+    public PictureJob(IReadOnlyList<Task<string?>> pictures, Action stop)
     {
-        Made  = made;
-        _stop = stop;
-        _ = made.ContinueWith(_ => OnPropertyChanged(nameof(IsRunning)), TaskScheduler.Default);
+        Pictures = pictures;
+        Made     = FirstMadeAsync(pictures);
+        _stop    = stop;
+        _ = Made.ContinueWith(_ => OnPropertyChanged(nameof(IsRunning)), TaskScheduler.Default);
     }
 
-    /// <summary>The file the picture was saved as, once it is; null where it was stopped, withheld or could not be drawn.</summary>
+    /// <summary>A job drawing one picture.</summary>
+    public PictureJob(Task<string?> made, Action stop) : this([made], stop)
+    {
+    }
+
+    /// <summary>Each picture asked for, in order, completing as it lands.</summary>
+    public IReadOnlyList<Task<string?>> Pictures { get; }
+
+    /// <summary>How many pictures it draws.</summary>
+    public int Count => Pictures.Count;
+
+    private static async Task<string?> FirstMadeAsync(IReadOnlyList<Task<string?>> pictures)
+    {
+        var made = await Task.WhenAll(pictures).ConfigureAwait(false);
+        return made.FirstOrDefault(path => path is not null);
+    }
+
+    /// <summary>Completes once the last picture has landed, with the file the first one made was saved as; null where none was.</summary>
     public Task<string?> Made { get; }
 
     /// <summary>What the drawing is doing now, as its model says — the step it has reached — set by whoever draws it; null

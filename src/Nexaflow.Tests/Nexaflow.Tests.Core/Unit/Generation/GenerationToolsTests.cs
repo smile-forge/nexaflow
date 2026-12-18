@@ -192,6 +192,36 @@ public class GenerationToolsTests
     }
 
     [TestMethod]
+    [CoversNode("images-variations")]
+    public async Task ABatch_IsDrawnFromSeedsOneAfterAnother_EachPictureKeptAndToldToTheModel_OneBatchInEveryRecord()
+    {
+        var painter = new Painter
+        {
+            Picture  = Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[2 * 2 * 3], 2, 2),
+            Settings = new([new(1, 1)]) { Seeds = true, MaxPictures = 3 },
+        };
+        var tool = new GenerateImageTool(painter, null, Files);
+        Assert.IsTrue(tool.Parameters.Any(p => p.Name == "count"), "a model that draws several at once is offered a count");
+
+        var made = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["seed"] = 50, ["count"] = 3 }, default);
+
+        Assert.IsTrue(made.Success, made.ModelText);
+        CollectionAssert.AreEqual(new int?[] { 50, 51, 52 }, painter.Asked.Select(a => a.Seed).ToList());
+        foreach (var seed in new[] { "seed 50", "seed 51", "seed 52" }) StringAssert.Contains(made.ModelText, seed);
+        var records = _opened.Cast<DraftFile>()
+                             .Select(d => MadeWith.FromProperties(Nexaflow.Media.Pictures.Metadata.PictureXmp.Properties(File.ReadAllBytes(d.Path), MadeWith.Namespace))!)
+                             .ToList();
+        Assert.AreEqual(3, records.Count, "every picture is kept");
+        Assert.AreEqual(1, records.Select(r => r.Batch).Distinct().Count(), "one batch");
+        Assert.IsNotNull(records[0].Batch);
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, records.Select(r => r.Index).ToList());
+        Assert.IsTrue(records.All(r => r.Count == 3));
+
+        var tooMany = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["count"] = 4 }, default);
+        Assert.IsFalse(tooMany.Success, "more than the model draws at once is refused");
+    }
+
+    [TestMethod]
     public void ASettingNoModelOffers_IsNotOffered_AndOneOnlyHighQualityOffers_SaysSo()
     {
         var standard = new Painter();

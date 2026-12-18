@@ -33,6 +33,24 @@ public interface IImageGenerationProvider : IAiProvider
     string ModelId { get; }
 
     Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// <paramref name="count"/> pictures of one request — at most <see cref="ImageSettings.MaxPictures"/> — each yielded as soon as it
+    /// is drawn. A model that <see cref="ImageSettings.Seeds"/> draws them from seeds s, s+1, … where s is the request's seed or
+    /// one of its choosing, so each can be drawn again alone. This draws them one request at a time; a provider that can draw
+    /// several in one call does so.
+    /// </summary>
+    async IAsyncEnumerable<GeneratedMedia> GenerateImagesAsync(ImageGenerationRequest request, int count,
+                                                               [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        int? first = Settings.Seeds ? request.Seed ?? ImageSeeds.First(count) : null;
+        for (int index = 0; index < Math.Max(1, count); index++)
+        {
+                var made = await GenerateImageAsync(first is { } seed ? request with { Seed = seed + index } : request, ct);
+                // Each picture's own seed is reported, where the model said nothing of what it drew with.
+                yield return made.Used is null && first is { } drawnFrom ? made with { Used = new ImageUsed(drawnFrom + index, null, null, null, null, null) } : made;
+            }
+    }
 }
 
 /// <param name="Prompt">What to draw, or what to change in the sources.</param>
@@ -101,3 +119,17 @@ public sealed record GeneratedMedia(MediaBytes Media, string? Note = null)
 /// <param name="Width">Its width in pixels.</param>
 /// <param name="Height">Its height in pixels.</param>
 public sealed record ImageUsed(int? Seed, int? Steps, double? Guidance, double? LoraStrength, int? Width, int? Height);
+
+/// <summary>The seeds a batch of pictures is drawn from: s, s+1, … each a whole number a person can type back in.</summary>
+public static class ImageSeeds
+{
+    /// <summary>A first seed chosen for <paramref name="count"/> pictures, so the last of them is still a whole number of 0 or more.</summary>
+    public static int First(int count) => Random.Shared.Next(int.MaxValue - Math.Max(0, count - 1));
+
+    /// <summary>Why <paramref name="seed"/> cannot begin <paramref name="count"/> pictures — the last would be past the largest seed;
+    /// null where it can.</summary>
+    public static string? Refusal(int? seed, int count) =>
+        seed is { } first && (long)first + count - 1 > int.MaxValue
+            ? $"'seed' {first} leaves no room for {count} pictures: give one of at most {int.MaxValue - count + 1}."
+            : null;
+}

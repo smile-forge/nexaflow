@@ -25,10 +25,13 @@ internal sealed class GenerateImageTool : IClientTool
 
     private readonly MakingKind _making;
 
+    private readonly Action<int, string?>? _landed;
+
     /// <summary>Either model may be missing, not both; with both, a <c>quality</c> argument chooses between them.</summary>
     /// <param name="making">How what it draws is recorded as made — a picture, or a canvas's new layer.</param>
+    /// <param name="landed">Told of each picture as it lands, by its place in the batch: the file it was saved as, or null where it was withheld.</param>
     public GenerateImageTool(IImageGenerationProvider? standard, IImageGenerationProvider? highQuality, GeneratedFiles files, bool allowsAdultContent = false,
-                             IPictureCheck? check = null, MakingKind making = MakingKind.Drawn)
+                             IPictureCheck? check = null, MakingKind making = MakingKind.Drawn, Action<int, string?>? landed = null)
     {
         if (standard is null && highQuality is null) throw new ArgumentException("An image tool needs a model to draw with.");
         _standard           = standard;
@@ -37,6 +40,7 @@ internal sealed class GenerateImageTool : IClientTool
         _allowsAdultContent = allowsAdultContent;
         _check              = check;
         _making             = making;
+        _landed             = landed;
     }
 
     /// <summary>A model's settings as they are offered: a LoRA meant for adults only left out unless the app allows adult
@@ -98,6 +102,10 @@ internal sealed class GenerateImageTool : IClientTool
             : Array.Empty<ClientToolParameter>(),
         .. Offered.Any(s => s.Loras.Any(l => l.Strength is not null))
             ? [new ClientToolParameter("lora_strength", $"How strongly the LoRA is drawn with — {StrengthList}. The LoRA's own when not given.", Required: false, Type: "number")]
+            : Array.Empty<ClientToolParameter>(),
+        .. Offered.Any(s => s.MaxPictures > 1)
+            ? [new ClientToolParameter("count", $"How many pictures to draw, as variations from seeds one after another — up to {Offered.Max(s => s.MaxPictures)}.{Only(s => s.MaxPictures > 1)} "
+                                                + "Each is saved, numbered, and its seed given. One when not given.", Required: false, Type: "integer")]
             : Array.Empty<ClientToolParameter>(),
         new("path", GenerationTools.SavedWhere, Required: false),
     ];
@@ -173,20 +181,21 @@ internal sealed class GenerateImageTool : IClientTool
         if (_files.Refusal(ToolArgs.Str(arguments, "path")) is { } refused) return ToolResult.Error("not saved there", refused);
 
         var model = Model(arguments);
-        if (Request(Offering(model), prompt, arguments, out var problem) is not { } asked) return ToolResult.Error("not offered", problem!);
+        var offering = Offering(model);
+        if (Request(offering, prompt, arguments, out var problem) is not { } asked) return ToolResult.Error("not offered", problem!);
+        int count = ToolArgs.IntOrNull(arguments, "count") ?? 1;
+        if (PictureKeeping.CountRefusal(count, offering.MaxPictures, asked.Seed) is { } many) return ToolResult.Error("not offered", many);
 
-        GeneratedMedia made;
+        bool highQuality = _standard is not null && ReferenceEquals(model, _highQuality);
         try
         {
-            made = await model.GenerateImageAsync(asked, ct);
+            return await PictureKeeping.DrawAsync(model, asked, count, made => PictureRecords.Of(_making, asked, model, highQuality, made, [], area: null),
+                                                  _check, _files, ToolArgs.Str(arguments, "path"), prompt, _landed, ct);
         }
         catch (LlmProviderException ex)
         {
             return ToolResult.Error("could not draw it", ex.Message);
         }
-
-        var record = PictureRecords.Of(_making, asked, model, highQuality: _standard is not null && ReferenceEquals(model, _highQuality), made, [], area: null);
-        return await PictureKeeping.KeptAsync(made, record, _check, _files, ToolArgs.Str(arguments, "path"), prompt, ct);
     }
 
     /// <summary>
