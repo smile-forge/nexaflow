@@ -122,7 +122,9 @@ overrides almost nothing.
 A page's tools also reach files the user has not opened, from a folder open in a tab: the assistant makes the page a file opens
 in without a tab and uses its tools there, so a viewer's action names that page (`IFileAction.ViewerPageFor`). A page that
 changes its file and holds the changes until saved implements `IEditedPage`, so edits the assistant leaves on such a page are
-saved, shown or discarded rather than lost unseen
+saved, shown or discarded rather than lost unseen. A page that reads its file only once it is used implements
+`ILoadsWhenUsed`, so the assistant can start it with no view to show it; a tool that means what is on screen — shown,
+scrolled to, picked or played — says so with `IClientTool.OnScreenOnly`, and is not offered where no view draws the page
 ([Architecture.md → What a tool may reach on disk](Architecture.md#what-a-tool-may-reach-on-disk)).
 
 A view-model holds what its view needs. A page that is more than that — the file browser's listing, navigation and
@@ -496,6 +498,7 @@ doc-comment is the authoritative, fuller description. Most are discovered by ref
 | `IPageViewModel` | What a page is, on its view-model: context string, client tools, typed context, security scope, `Reinitialize`. |
 | `IFilePageSource` | A page whose files the assistant works on through their own pages: which page shows a file, within its grant. |
 | `IEditedPage` | A page that holds changes to its file until saved: whether it does, and saving them. |
+| `ILoadsWhenUsed` | A page that reads what it shows only once used: the read its view, or the assistant, starts. |
 | `PlaceholderViewModel` | A page that only says why it is empty. |
 | `IContext` (+ `FileSystemContext`) | Marker for a strongly-typed context object a page offers to query handlers. |
 | `IContextItemReceiver` | A page VM that can receive another open page as a live context item (the conversation page). |

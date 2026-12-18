@@ -20,7 +20,7 @@ public static class PinnedToolUnion
         {
             if (page.ViewModel is not IPageViewModel vm) continue;
             var security = vm.GetSecurityContext();
-            foreach (var tool in vm.GetClientTools())
+            foreach (var tool in vm.GetClientTools().Where(tool => page.IsDrawn || !tool.OnScreenOnly))   // a page nothing draws has no screen to mean
                 entries.Add((security, tool));
         }
 

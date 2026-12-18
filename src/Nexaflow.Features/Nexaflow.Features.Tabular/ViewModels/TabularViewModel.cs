@@ -314,7 +314,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             {
                 await _shell.RunOnUiAsync(() => { if (Columns.Count > 0) Columns[0].IsSelected = true; });
                 return ToolResult.Ok("opened filter", "Opened the filter side panel.");
-            }),
+                }) { OnScreenOnly = true },
         new DelegateClientTool(
             "scroll_to_top",
             "Scroll to the first row",
@@ -324,7 +324,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             {
                 await _shell.RunOnUiAsync(() => ScrollToPlace(0));
                 return ToolResult.Ok("scrolled to top", "Scrolled to the first row.");
-            }),
+                }) { OnScreenOnly = true },
         new DelegateClientTool(
             "scroll_to_end",
             "Scroll to the last row",
@@ -334,7 +334,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             {
                 await _shell.RunOnUiAsync(() => ScrollToPlace(_shown.Count - 1));
                 return ToolResult.Ok("scrolled to end", "Scrolled to the last row.");
-            }),
+                }) { OnScreenOnly = true },
     ];
 
     // ── Loading + shape detection ─────────────────────────────────────────

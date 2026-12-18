@@ -196,4 +196,19 @@ public class ChatAgentTests
             page.Press("AiChat_AnalysisOpenConversation");
         },
         saved => new JsonObject { ["conversationId"] = saved.Bread.Id });
+
+    [TestMethod]
+    [CoversNode("win-file-system-ai-act-file-pages")]
+    public void APagePinnedToAConversation_ReadsItsFileWithNoViewToShowIt_AndOffersNoToolThatMeansTheScreen() => OnConversation(async page =>
+    {
+        var conversation = (Nexaflow.Features.AIChat.ViewModels.ConversationViewModel)page.ViewModel;
+        var pinned       = conversation.ContextItems.Single().Page;
+
+        await page.SettleUntilAsync(() => pinned.ViewModel?.IsContextReady == true, "the text page pinned to the conversation reads its file");
+
+        Assert.IsFalse(pinned.IsDrawn, "nothing draws a page pinned only to a conversation");
+        var tools = conversation.GetClientTools().Select(t => t.Name).ToList();
+        CollectionAssert.Contains(tools, "read_lines");
+        CollectionAssert.DoesNotContain(tools, "copy_visible_text", "nothing is on screen to copy");
+    }, new ContextRef { PageKind = "Text", PageParams = new() { ["path"] = TestSampleData.Path("text", "long_lf.txt") } });
 }

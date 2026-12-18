@@ -46,7 +46,9 @@ public class FilePagesAgentTests
     [TestMethod]
     [AgentCovers("tool:files/file_tools")]
     [AgentCovers("ai:win-file-system-ai-act-file-tools")]
+    [AgentCovers("ai:win-file-system-ai-act-screen-tools")]
     [CoversNode("win-file-system-ai-act-file-tools")]
+    [CoversNode("win-file-system-ai-act-screen-tools")]
     public void TheToolsOfAFilesOwnPage_AreListed_WithoutATabOpened() => OnFolder(async (page, window, _) =>
     {
         var answer = await page.AnsweredAsync("file_tools", new JsonObject { ["file"] = "a.md" });
@@ -55,6 +57,7 @@ public class FilePagesAgentTests
         StringAssert.Contains(answer, "- replace_all (asks the user first)");
         StringAssert.Contains(answer, "- save_file");
         StringAssert.Contains(answer, "find (string, required)");
+        Assert.IsFalse(answer.Contains("copy_visible_text"), "nothing draws the page, so there is nothing on screen to copy");
         Assert.AreEqual(1, window.Tabs.Count, "the file's page is made without a tab");
     });
 

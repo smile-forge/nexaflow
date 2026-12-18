@@ -25,6 +25,8 @@ public sealed class DelegateClientTool(
 
     public IReadOnlyList<AiAbility> Needs { get; init; } = [];
 
+    public bool OnScreenOnly { get; init; }
+
     public Task<ToolResult> InvokeAsync(JsonObject arguments, CancellationToken ct) =>
         invoke(arguments, ct);
 }

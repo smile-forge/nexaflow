@@ -877,7 +877,11 @@ they made themselves. `ResolveInFolder` is the stricter test for a new file — 
   `Nexaflow.Assistant/FilePages`): before the model finishes it is told once of edits a page it made holds unsaved
   (`IEditedPage`), which `save_edits` writes and `show_edits` hands to the window as tabs of their own
   (`ShellServices.AdoptTab`); still unsaved when it finishes, they are discarded with the run's pages and the answer names the
-  files. A tab's own page is never closed or discarded by a run.
+  files. A tab's own page is never closed or discarded by a run. A page that reads its file only once it is used
+    (`ILoadsWhenUsed`) is started by whatever uses it — its view when it is shown, the assistant for a page it holds without one,
+    a conversation's pinned pages among them — and a tool that means what is on screen (`IClientTool.OnScreenOnly`: what is
+    shown, scrolled to, picked or played) is not offered on a page no view draws (`Page.IsDrawn`, which the shell's `PageViews`
+    keeps), while a tool that renders the page's content for the model is.
 - **Something made with nowhere to go** — a generation tool asked to save nowhere, the assistant's `cut_out`, a video
   frame cut out — is kept under `DraftLocation` and handed to `IShellServices.HandleObject` as a `DraftFile`. The
   viewer for its kind claims it and opens it as a draft tab: `DraftBanner` over the page, its `DraftSaving` keeping the

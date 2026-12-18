@@ -65,8 +65,8 @@ internal sealed class RunPages
         => _asked.TryGetValue(file, out var page) ? page
          : _held.FirstOrDefault(p => string.Equals(p.Path, file, _names(p.Path)));
 
-    /// <summary>The tools <paramref name="page"/> offers, as a tab of it would.</summary>
-    public IReadOnlyList<IClientTool> ToolsOf(FilePage page) => _toolsOf(page.ViewModel);
+    /// <summary>The tools of a file's page, as a tab of it would offer them — less those that mean what is on screen while nothing draws it.</summary>
+    public IReadOnlyList<IClientTool> ToolsOf(FilePage page) => [.. _toolsOf(page.ViewModel).Where(tool => page.Page.IsDrawn || !tool.OnScreenOnly)];
 
     /// <summary>The tool of <paramref name="page"/> named <paramref name="name"/>, or null.</summary>
     public IClientTool? ToolOf(FilePage page, string name)
@@ -102,6 +102,7 @@ internal sealed class RunPages
         var filePage = new FilePage(path, System.IO.Path.GetFileName(path), page, viewModel, Made: open is null);
         _held.Add(filePage);
         _asked[file] = filePage;
+        if (viewModel is ILoadsWhenUsed used) await used.EnsureLoadedAsync().WaitAsync(ct);
         await ReadyAsync(viewModel, ct);
         return (filePage, null);
     }

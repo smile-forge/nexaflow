@@ -49,7 +49,7 @@ namespace Nexaflow.Features.Pdf.ViewModels;
 /// The document is a <see cref="PdfDocumentSession"/>: the file read as that text, which every page edit edits and a save writes.
 /// </para>
 /// </summary>
-public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDisposable
+public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDisposable, ILoadsWhenUsed, IEditedPage
 {
     /// <summary>Characters of page text a single read returns unless the caller asks for fewer.</summary>
     private const int DefaultReadChars = 40_000;
@@ -340,6 +340,11 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>The document's own metadata once read — what <see cref="GetContext"/> describes, independent of the translated property rows.</summary>
     private PdfDocumentInfo? _info;
+
+    private Task? _firstRead;
+
+    /// <inheritdoc/>
+    public Task EnsureLoadedAsync() => _firstRead ??= LoadAsync();
 
     /// <summary>
     /// Reads the document as its text, for the pages to be shown, and everything cheap about it for the panel. Runs off the UI
@@ -1236,7 +1241,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             [new ClientToolParameter("page", "Page to show, 1-based.", Type: "number")],
             ToolSafety.SafeOperation,
             ViewPageToolAsync,
-            parallelizable: false),
+            parallelizable: false) { OnScreenOnly = true },
     ];
 
     // ── Tools ─────────────────────────────────────────────────────────────
@@ -1920,5 +1925,15 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
         var outcome = await _printing.PrintAsync(printable(), _cts.Token);
         if (outcome is { End: PrintEnd.Failed, Why: { } why }) ShowPrintFailure(why);
+    }
+
+    /// <inheritdoc/>
+    public bool HoldsUnsavedEdits => IsDirty;
+
+    /// <inheritdoc/>
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        if (IsDirty) await _shell.RunOnUiAsync(async () => { await SaveCommand.ExecuteAsync(null); return true; });
+        return !IsDirty;
     }
 }

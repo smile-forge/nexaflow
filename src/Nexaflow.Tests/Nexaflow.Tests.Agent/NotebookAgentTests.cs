@@ -50,7 +50,7 @@ public class NotebookAgentTests
             (_, e) => saidReady |= e.PropertyName == nameof(IPageViewModel.IsContextReady);
 
         Assert.IsFalse(((IPageViewModel)model).IsContextReady, "nothing is read yet");
-        await model.LoadAsync();
+        await model.EnsureLoadedAsync();
 
         Assert.IsTrue(((IPageViewModel)model).IsContextReady);
         Assert.IsTrue(saidReady, "whatever waits on the page hears that it is ready");

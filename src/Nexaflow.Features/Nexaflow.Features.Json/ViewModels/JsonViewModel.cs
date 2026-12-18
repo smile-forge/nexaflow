@@ -26,7 +26,7 @@ namespace Nexaflow.Features.Json.ViewModels;
 /// furthest from the view are let go once the window holds <see cref="MaxWindowSize"/>.
 /// </para>
 /// </summary>
-internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable, ILoadsWhenUsed, IEditedPage
 {
     private readonly JsonFileModel   _document;
     private readonly IShellServices _shellServices;
@@ -226,6 +226,11 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     }
 
     // ── Load ─────────────────────────────────────────────────────────────────
+
+    private Task? _firstRead;
+
+    /// <inheritdoc/>
+    public Task EnsureLoadedAsync() => _firstRead ??= LoadAsync(CancellationToken.None);
 
     public async Task LoadAsync(CancellationToken ct)
     {
@@ -1326,5 +1331,15 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         _loadCts?.Cancel();
         LeaveRootTable();
         _document.PropertyChanged -= OnDocumentChanged;
+    }
+
+    /// <inheritdoc/>
+    public bool HoldsUnsavedEdits => IsModified;
+
+    /// <inheritdoc/>
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        if (SaveCommand.CanExecute(null)) await _shellServices.RunOnUiAsync(async () => { await SaveCommand.ExecuteAsync(null); return true; });
+        return !IsModified;
     }
 }

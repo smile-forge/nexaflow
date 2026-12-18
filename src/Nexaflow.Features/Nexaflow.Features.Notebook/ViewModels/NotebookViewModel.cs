@@ -19,7 +19,7 @@ namespace Nexaflow.Features.Notebook.ViewModels;
 /// code declares beside them, the zoom its text is drawn at, and the assistant's reads of it. A notebook is a structured cell document, not a
 /// flat source file — it gets its own feature rather than riding the code editor.
 /// </summary>
-public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
+public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel, ILoadsWhenUsed
 {
     private readonly IShellServices _shell;
 
@@ -66,7 +66,7 @@ public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
     /// Reads and parses the notebook away from the page's thread, then shows its cells and outline. Asked as often as the page likes — the
     /// file is read once.
     /// </summary>
-    public Task LoadAsync() => _loading ??= ReadAsync();
+    public Task EnsureLoadedAsync() => _loading ??= ReadAsync();
 
     private async Task ReadAsync()
     {

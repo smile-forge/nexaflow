@@ -280,7 +280,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
             // IAIService rebuilds the page definitions; we realize them and own their lifetime.
             foreach (var page in _aiService.RestoreContextPages(rec))
             {
-                page.GetOrCreateViewModel();   // realize the VM so GetContext/tools resolve
+                if (page.GetOrCreateViewModel() is ILoadsWhenUsed used) _ = used.EnsureLoadedAsync();   // realized and read, as a page added is
                 _ownedContextPages.Add(page);
                 AddContextItem(page);
             }
@@ -990,7 +990,8 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
             return;
         }
 
-        page.GetOrCreateViewModel();   // realize VM so GetContext/GetClientTools resolve
+        // Realized so GetContext/GetClientTools resolve, and read: with no view to show it, nothing else starts a page that reads when used.
+        if (page.GetOrCreateViewModel() is ILoadsWhenUsed used) _ = used.EnsureLoadedAsync();
         _ownedContextPages.Add(page);
         AddContextItem(page);
     }

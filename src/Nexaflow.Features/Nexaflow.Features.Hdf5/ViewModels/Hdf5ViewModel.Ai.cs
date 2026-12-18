@@ -97,7 +97,7 @@ public sealed partial class Hdf5ViewModel
                 new ClientToolParameter("row", "0-based row to scroll the table to", Required: false, Type: "number"),
                 new ClientToolParameter("indices", "an index per dimension, comma-separated", Required: false),
             ],
-            ToolSafety.SafeOperation, SelectToolAsync),
+            ToolSafety.SafeOperation, SelectToolAsync) { OnScreenOnly = true },
     ];
 
     // ── Tools ─────────────────────────────────────────────────────────────

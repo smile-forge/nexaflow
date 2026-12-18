@@ -1,5 +1,6 @@
 using Nexaflow.Assistant.FilePages;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 
@@ -20,6 +21,12 @@ public sealed class RunPagesTests
     {
         public bool HoldsUnsavedEdits { get; set; }
         public string GetContext() => "a note";
+        public IReadOnlyList<IClientTool> GetClientTools() =>
+        [
+            new DelegateClientTool("read_note", "Reads the note.", [], ToolSafety.SafeOperation, (_, _) => Task.FromResult(ToolResult.Ok("read"))),
+            new DelegateClientTool("copy_shown", "Copies what is on screen.", [], ToolSafety.SafeOperation, (_, _) => Task.FromResult(ToolResult.Ok("copied")))
+                { OnScreenOnly = true },
+        ];
         public Task<bool> SaveEditsAsync(CancellationToken ct)
         {
             HoldsUnsavedEdits = false;
@@ -42,7 +49,7 @@ public sealed class RunPagesTests
                 "below/b.md"     => FilePageAnswer.Found(NotesB, Opening(NotesB)),
                 _                => FilePageAnswer.Refused("That path is outside this tab's folder."),
             });
-            Pages = new RunPages(Source, opening => Tabs.GetValueOrDefault(opening.Parameters["path"]), _ => Page(Made), Shown.Add, _ => [],
+            Pages = new RunPages(Source, opening => Tabs.GetValueOrDefault(opening.Parameters["path"]), _ => Page(Made), Shown.Add, model => model.GetClientTools(),
                                  _ => StringComparison.OrdinalIgnoreCase);
         }
 
@@ -143,5 +150,19 @@ public sealed class RunPagesTests
         Assert.AreSame(first, again);
         Assert.AreSame(first, byPath);
         Assert.AreEqual(1, run.Made.Count);
+    }
+
+    [TestMethod]
+    [CoversNode("win-file-system-ai-act-file-tools")]
+    public async Task APageNothingDraws_OffersNoToolThatMeansTheScreen_ADrawnOneDoes()
+    {
+        var run = new Run();
+        var (made, _) = await run.Pages.PageOfAsync("a.md", CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { "read_note" }, run.Pages.ToolsOf(made!).Select(t => t.Name).ToList());
+        Assert.IsNull(run.Pages.ToolOf(made!, "copy_shown"), "nor is it reached by its name");
+
+        made!.Page.IsDrawn = true;
+        CollectionAssert.AreEqual(new[] { "read_note", "copy_shown" }, run.Pages.ToolsOf(made).Select(t => t.Name).ToList());
     }
 }
