@@ -17,8 +17,9 @@ namespace Nexaflow.Features.WindowsFileSystem.Model;
 /// </list>
 /// A row's time is when it was touched: the latest of its change, its arrival here (a download keeps its old Modified) and the
 /// reader's last opening of it or going into it (<see cref="BrowsingHistory"/>). Litter — Thumbs.db, desktop.ini, ~$ lock files,
-/// .tmp — is put away under Less likely to matter, shut, everywhere; so, in the reader's own places, are files older than a month
-/// that nothing here opens and whose type the reader never has.
+/// .tmp — is put away under Other files, shut, everywhere, as is what each kind of place expects the reader to want least: in
+/// their own places, files older than a month that nothing here opens and whose type they never have; in the system's, files
+/// nothing here opens.
 /// </summary>
 /// <param name="holdsRepository">Whether a folder holds a repository (a .git) — asked without waiting on it, since a share or a
 /// distro may be slow to say; a place is arranged again when one is found.</param>
@@ -86,17 +87,17 @@ public sealed class SmartArrangement(BrowsingHistory history, PlaceRoots roots, 
     {
         public IEnumerable<FilePaneArrangedGroup> AsPersonal()
         {
-            List<FilePaneItem> todays = [], yesterdays = [], lastWeeks = [], lastMonths = [], older = [], unlikely = [];
+            List<FilePaneItem> todays = [], yesterdays = [], lastWeeks = [], lastMonths = [], older = [], others = [];
             foreach (var row in rows)
             {
-                if (IsLitter(row)) { unlikely.Add(row); continue; }
+                if (IsLitter(row)) { others.Add(row); continue; }
                 var (list, recent) = DaysAgo(row) switch
                 {
                     <= 0  => (todays, true),
                     1     => (yesterdays, true),
                     <= 7  => (lastWeeks, true),
                     <= 31 => (lastMonths, true),
-                    _     => (row.IsFolder || IsLikely(row) ? older : unlikely, false),
+                    _     => (row.IsFolder || IsLikely(row) ? older : others, false),
                 };
                 list.Add(row);
             }
@@ -105,37 +106,38 @@ public sealed class SmartArrangement(BrowsingHistory history, PlaceRoots roots, 
             yield return Group("lastweek", "WindowsFileSystem.Smart.LastWeek", Newest(lastWeeks));
             yield return Group("lastmonth", "WindowsFileSystem.Smart.LastMonth", Newest(lastMonths));
             yield return Group("older", "WindowsFileSystem.Smart.Older", FoldersFirst(older));
-            yield return Group("unlikely", "WindowsFileSystem.Smart.LessLikely", FoldersFirst(unlikely), shut: true);
+            yield return Group("others", "WindowsFileSystem.Smart.OtherFiles", FoldersFirst(others), shut: true);
         }
 
         public IEnumerable<FilePaneArrangedGroup> AsProject()
         {
-            List<FilePaneItem> thisWeeks = [], rest = [], built = [];
+            List<FilePaneItem> thisWeeks = [], rest = [], built = [], others = [];
             foreach (var row in rows)
             {
-                if (IsLitter(row) || row.IsFolder && BuildOutputs.Contains(row.Name)) built.Add(row);
+                if (IsLitter(row)) others.Add(row);
+                else if (row.IsFolder && BuildOutputs.Contains(row.Name)) built.Add(row);
                 else if (DaysAgo(row) <= 7) thisWeeks.Add(row);
                 else rest.Add(row);
             }
             yield return Group("thisweek", "WindowsFileSystem.Smart.ChangedThisWeek", Newest(thisWeeks));
             yield return Group("rest", "WindowsFileSystem.Smart.FoldersAndFiles", FoldersFirst(rest));
             yield return Group("built", "WindowsFileSystem.Smart.MadeByBuilds", FoldersFirst(built), shut: true);
+            yield return Group("others", "WindowsFileSystem.Smart.OtherFiles", FoldersFirst(others), shut: true);
         }
 
         public IEnumerable<FilePaneArrangedGroup> AsSystem()
         {
-            List<FilePaneItem> todays = [], rest = [], others = [], unlikely = [];
+            List<FilePaneItem> todays = [], rest = [], others = [];
             foreach (var row in rows)
             {
-                if (IsLitter(row)) unlikely.Add(row);
+                if (IsLitter(row)) others.Add(row);
                 else if (DaysAgo(row) <= 0) todays.Add(row);
                 else if (row.IsFolder || IsLikely(row)) rest.Add(row);
                 else others.Add(row);
             }
             yield return Group("today", "WindowsFileSystem.Smart.ChangedToday", Newest(todays));
             yield return Group("rest", "WindowsFileSystem.Smart.FoldersAndFiles", FoldersFirst(rest));
-            yield return Group("others", "WindowsFileSystem.Smart.OtherSystemFiles", FoldersFirst(others), shut: true);
-            yield return Group("unlikely", "WindowsFileSystem.Smart.LessLikely", FoldersFirst(unlikely), shut: true);
+            yield return Group("others", "WindowsFileSystem.Smart.OtherFiles", FoldersFirst(others), shut: true);
         }
 
         /// <summary>When the row was last touched: changed, arrived here, or opened or gone into by the reader.</summary>

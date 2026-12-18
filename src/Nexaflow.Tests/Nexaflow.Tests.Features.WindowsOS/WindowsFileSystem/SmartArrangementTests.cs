@@ -84,7 +84,7 @@ public class SmartArrangementTests
             Row(here, "photos", 400, isFolder: true), Row(here, "report.pdf", 0), Row(here, "notes.txt", 1), Row(here, "plan.txt", 5),
             Row(here, "summary.pdf", 20), Row(here, "old.iso", 400), Row(here, "Thumbs.db", 0), Row(here, "setup.zip", 400, arrivedDaysAgo: 0), seen);
 
-        CollectionAssert.AreEqual(new[] { "today", "yesterday", "lastweek", "lastmonth", "older", "unlikely" }, groups.Select(g => g.Key).ToArray());
+        CollectionAssert.AreEqual(new[] { "today", "yesterday", "lastweek", "lastmonth", "older", "others" }, groups.Select(g => g.Key).ToArray());
         Assert.AreEqual(Str.Get("WindowsFileSystem.Smart.Today"), groups[0].Heading);
         var named = Named(groups);
         CollectionAssert.AreEquivalent(new[] { "report.pdf", "setup.zip", "seen.xyz" }, named["today"],
@@ -93,9 +93,9 @@ public class SmartArrangementTests
         CollectionAssert.AreEqual(new[] { "plan.txt" }, named["lastweek"]);
         CollectionAssert.AreEqual(new[] { "summary.pdf" }, named["lastmonth"]);
         CollectionAssert.AreEqual(new[] { "photos" }, named["older"]);
-        CollectionAssert.AreEquivalent(new[] { "old.iso", "Thumbs.db" }, named["unlikely"],
+        CollectionAssert.AreEquivalent(new[] { "old.iso", "Thumbs.db" }, named["others"],
                                        "litter, and an old file nothing opens and whose kind the reader never has");
-        Assert.IsTrue(groups.Single(g => g.Key == "unlikely").StartsShut);
+        Assert.IsTrue(groups.Single(g => g.Key == "others").StartsShut);
         Assert.IsFalse(groups.Single(g => g.Key == "today").StartsShut);
     }
 
@@ -109,11 +109,11 @@ public class SmartArrangementTests
             Row(here, "kernel.dll", 100), Row(here, "setup.log", 0), Row(here, "config.txt", 100), Row(here, "drivers", 100, isFolder: true),
             Row(here, "desktop.ini", 100)));
 
-        CollectionAssert.AreEqual(new[] { "today", "rest", "others", "unlikely" }, named.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { "today", "rest", "others" }, named.Keys.ToArray());
         CollectionAssert.AreEqual(new[] { "setup.log" }, named["today"]);
         CollectionAssert.AreEqual(new[] { "drivers", "config.txt" }, named["rest"], "folders first, by name");
-        CollectionAssert.AreEqual(new[] { "kernel.dll" }, named["others"]);
-        CollectionAssert.AreEqual(new[] { "desktop.ini" }, named["unlikely"]);
+        CollectionAssert.AreEqual(new[] { "desktop.ini", "kernel.dll" }, named["others"], "what nothing opens and the litter, together");
+        Assert.AreEqual(Str.Get("WindowsFileSystem.Smart.OtherFiles"), Arrange(smart, here, Row(here, "kernel.dll", 100)).Single().Heading);
     }
 
     [TestMethod]
@@ -124,7 +124,8 @@ public class SmartArrangementTests
         var (smart, _) = Smart((folder, _) => folder == @"D:\code\app" ? new ValueTask<bool>(found.Task) : ValueTask.FromResult(false));
         var changed = 0;
         smart.Changed += () => changed++;
-        FilePaneItem[] rows = [Row(here, "Program.cs", 0), Row(here, "bin", 0, isFolder: true), Row(here, "util", 100, isFolder: true), Row(here, "Old.cs", 100)];
+        FilePaneItem[] rows = [Row(here, "Program.cs", 0), Row(here, "bin", 0, isFolder: true), Row(here, "util", 100, isFolder: true), Row(here, "Old.cs", 100),
+                               Row(here, "Thumbs.db", 0)];
 
         Assert.IsTrue(Named(Arrange(smart, here, rows)).ContainsKey("today"), "not known for a project yet, it is arranged as the reader's own");
 
@@ -134,11 +135,12 @@ public class SmartArrangementTests
 
         var groups = Arrange(smart, here, rows);
         var named  = Named(groups);
-        CollectionAssert.AreEqual(new[] { "thisweek", "rest", "built" }, named.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { "thisweek", "rest", "built", "others" }, named.Keys.ToArray());
         CollectionAssert.AreEqual(new[] { "Program.cs" }, named["thisweek"]);
         CollectionAssert.AreEqual(new[] { "util", "Old.cs" }, named["rest"]);
         CollectionAssert.AreEqual(new[] { "bin" }, named["built"], "a build's folder sinks however lately it changed");
         Assert.IsTrue(groups.Single(g => g.Key == "built").StartsShut);
+        CollectionAssert.AreEqual(new[] { "Thumbs.db" }, named["others"], "litter is not something a build made");
     }
 
     [TestMethod]

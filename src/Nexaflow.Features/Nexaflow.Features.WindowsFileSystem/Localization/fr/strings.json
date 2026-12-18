@@ -197,12 +197,12 @@
   "WindowsFileSystem.Smart.LastWeek": "La semaine dernière",
   "WindowsFileSystem.Smart.LastMonth": "Le mois dernier",
   "WindowsFileSystem.Smart.Older": "Plus ancien",
-  "WindowsFileSystem.Smart.LessLikely": "Moins susceptible de compter",
+  "WindowsFileSystem.Smart.OtherFiles": "Autres fichiers",
   "WindowsFileSystem.Smart.ChangedToday": "Modifié aujourd'hui",
   "WindowsFileSystem.Smart.ChangedThisWeek": "Modifié cette semaine",
   "WindowsFileSystem.Smart.FoldersAndFiles": "Dossiers et fichiers",
   "WindowsFileSystem.Smart.MadeByBuilds": "Produit par les compilations",
-  "WindowsFileSystem.Smart.OtherSystemFiles": "Autres fichiers système",
+
 
   "WindowsFileSystem.ExternalApps.UseRegistry": "Afficher les gestionnaires inscrits dans Windows (Ouvrir avec et menu Nouveau)",
   "WindowsFileSystem.ExternalApps.UseRegistry.Tooltip": "Lorsque cette option est activée, les fichiers affichent leurs applications « Ouvrir avec » de Windows et le menu Nouveau liste les types de fichiers Windows. La désactiver peut importer ces applications dans votre liste d'applications externes.",
