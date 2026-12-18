@@ -5,19 +5,22 @@ licence shown; the full texts are in each project's repository. "via" names the 
 
 | Library | Licence |
 |---------|---------|
+| [ANGLE](https://chromium.googlesource.com/angle/angle) (native, as av_libglesv2, via Avalonia.Angle.Windows.Natives) | BSD-3-Clause |
 | [AngouriMath](https://github.com/asc-community/AngouriMath) (built from source) | MIT |
 | [Anthropic C# SDK](https://github.com/anthropics/anthropic-sdk-csharp) | MIT |
 | [ANTLR 4 runtime](https://github.com/antlr/antlr4) (via AngouriMath) | BSD-3-Clause |
+| [Avalonia](https://github.com/AvaloniaUI/Avalonia) (+ Avalonia.Skia, .Win32, .Desktop, .Themes.Fluent, .HarfBuzz, .Controls.WebView and the platform backends it ships) | MIT |
 | [BouncyCastle](https://github.com/bcgit/bc-csharp) (via MimeKit) | MIT |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) (+ Common, Diagnostics, HighPerformance) | MIT |
-| [Concentus](https://github.com/lostromb/concentus) (+ Oggfile) | MIT |
+| [Concentus](https://github.com/lostromb/concentus) | MIT |
 | [DiscUtils](https://github.com/LTRData/DiscUtils) (built from source) | MIT |
+| [ExCSS](https://github.com/TylerBrinks/ExCSS) (via Svg.Custom) | MIT |
 | [fo-dicom](https://github.com/fo-dicom/fo-dicom) (+ fo-dicom.Codecs, bundled native codecs) | MS-PL |
 | [GenericTensor](https://github.com/WhiteBlackGoose/GenericTensor) (via AngouriMath) | MIT |
 | [Google.GenAI](https://github.com/googleapis/dotnet-genai) | Apache-2.0 |
 | [Google APIs Client Library](https://github.com/googleapis/google-api-dotnet-client) (Google.Apis, .Auth, .Core — via Google.GenAI) | Apache-2.0 |
 | [Google.Protobuf](https://github.com/protocolbuffers/protobuf) (via Microsoft.ML.Tokenizers) | BSD-3-Clause |
-| [HarfBuzzSharp](https://github.com/mono/SkiaSharp), with native [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (via SkiaSharp.HarfBuzz and Svg.Skia) | MIT |
+| [HarfBuzzSharp](https://github.com/mono/SkiaSharp), with native [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (via Avalonia, SkiaSharp.HarfBuzz and Svg.Skia) | MIT |
 | [HonkSharp](https://github.com/WhiteBlackGoose/HonkSharp) (via AngouriMath) | MIT |
 | [HtmlAgilityPack](https://github.com/zzzprojects/html-agility-pack) | MIT |
 | [JsonPath.Net](https://github.com/json-everything/json-everything) (+ Json.More.Net) | MIT |
@@ -25,20 +28,20 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [libgit2](https://github.com/libgit2/libgit2) (native, unmodified and dynamically linked, via LibGit2Sharp.NativeBinaries) | GPL-2.0 with linking exception |
 | [LibGit2Sharp](https://github.com/libgit2/libgit2sharp) | MIT |
 | [libVLC](https://www.videolan.org/vlc/libvlc.html) (native, via VideoLAN.LibVLC.Windows) | LGPL-2.1-or-later |
-| [LibVLCSharp](https://github.com/videolan/libvlcsharp) (+ LibVLCSharp.WPF) | LGPL-2.1-or-later |
+| [LibVLCSharp](https://github.com/videolan/libvlcsharp) | LGPL-2.1-or-later |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) (native CPU build) | MIT |
 | [LLVM OpenMP runtime](https://github.com/llvm/llvm-project/tree/main/openmp) (libomp, via llama.cpp) | Apache-2.0 with LLVM exception |
 | [LTRData.Extensions](https://github.com/LTRData/Library) (via DiscUtils) | MIT |
 | [LzfseSharp](https://github.com/Erik-White/LzfseSharp) (via DiscUtils) | BSD-3-Clause |
 | [lzo.net](https://github.com/zivillian/lzo.net) (via DiscUtils) | MIT |
-| [Microsoft.CodeAnalysis.CSharp](https://github.com/dotnet/roslyn) (optional `nfi` command-line tool) | MIT |
+| [MicroCom.Runtime](https://www.nuget.org/packages/MicroCom.Runtime) (via Avalonia) | MIT |
+| [Microsoft.CodeAnalysis.CSharp](https://github.com/dotnet/roslyn) and [Microsoft.Build.Locator](https://github.com/microsoft/MSBuildLocator) (optional `nfi` command-line tool) | MIT |
 | [Microsoft.Extensions.Logging](https://github.com/dotnet/runtime) (+ .Abstractions, and the Microsoft.Extensions.DependencyInjection, .Options and .Primitives it builds on) | MIT |
 | [Microsoft.ML.Tokenizers](https://github.com/dotnet/machinelearning) | MIT |
 | [Microsoft.Web.WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Microsoft Software License |
 | [MimeKit](https://github.com/jstedfast/MimeKit) | MIT |
 | [MimeTypes](https://github.com/khellang/MimeTypes) (via Google.GenAI) | Apache-2.0 |
 | [MisakiSharp](https://www.nuget.org/packages/MisakiSharp), a C# port of [misaki](https://github.com/hexgrad/misaki) | Apache-2.0 |
-| [NAudio](https://github.com/naudio/NAudio) | MIT |
 | [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) (via Google APIs) | MIT |
 | [NVorbis](https://github.com/NVorbis/NVorbis) | MIT |
 | [Octokit](https://github.com/octokit/octokit.net) (via StageKit.Updatum) | MIT |
@@ -57,8 +60,9 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [SVG.NET](https://github.com/svg-net/SVG) (as Svg.Custom, via Svg.Skia) | MS-PL |
 | [Svg.Skia](https://github.com/wieslawsoltes/Svg.Skia) (+ Svg.Model, Svg.SceneGraph, Svg.Animation, ShimSkiaSharp) | MIT |
 | [TagLibSharp](https://github.com/mono/taglib-sharp) | LGPL-2.1 |
+| [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) (via Avalonia) | MIT |
 | [tree-sitter](https://github.com/tree-sitter/tree-sitter) | MIT |
-| [TreeSitter.DotNet](https://github.com/mariusgreuel/tree-sitter-dotnet-bindings) (+ bundled grammars) | MIT |
+| [TreeSitter.DotNet](https://github.com/mariusgreuel/tree-sitter-dotnet-bindings) (built from source, + bundled grammars) | MIT |
 | [tree-sitter-xml](https://github.com/tree-sitter-grammars/tree-sitter-xml) (built from source) | MIT |
 | [tree-sitter-powershell](https://github.com/airbus-cert/tree-sitter-powershell) (built from source) | MIT |
 | [tree-sitter-sql](https://github.com/DerekStride/tree-sitter-sql) (built from source) | MIT |
@@ -75,8 +79,8 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) — ribbon, picker and diagram icons | MIT |
 | [Noto Emoji](https://github.com/googlefonts/noto-emoji) — the monochrome emoji a tinted emoji is drawn from where the system's emoji face has no outline for it | OFL-1.1 |
 | [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) — file and folder icons diagrams draw, as [Iconify](https://github.com/iconify/icon-sets) packs them (`Nexaflow.Icons/Packs`) | MIT |
-| The Computer Modern and AMS faces LaTeX is set in — each with its licence in `Nexaflow.Visuals.Icons/Fonts/LICENSES.md` | OFL-1.1 and others |
-| [XAML-Math](https://github.com/ForNeVeR/xaml-math)'s TeX box model and metrics, modified (`Nexaflow.Markdown/Typesetting`, and its fonts in `Nexaflow.Visuals.Icons/Fonts`) | MIT |
+| The Computer Modern and AMS faces LaTeX is set in — each with its licence in `Nexaflow.Visuals.Avalonia.Icons/Fonts/LICENSES.md` | OFL-1.1 and others |
+| [XAML-Math](https://github.com/ForNeVeR/xaml-math)'s TeX box model and metrics, modified (`Nexaflow.Markdown/Typesetting`, and its fonts in `Nexaflow.Visuals.Avalonia.Icons/Fonts`) | MIT |
 | [OpenJPEG.net](https://github.com/notBald/OpenJPEG.net), a C# port of [OpenJPEG](https://github.com/uclouvain/openjpeg) (`Nexaflow.Media/Jpeg2000`) | BSD-2-Clause |
 | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo)'s decoder, ported to C# (`Nexaflow.Media/Jpeg`). This software is based in part on the work of the Independent JPEG Group. | IJG, BSD-3-Clause |
 | [Apache PDFBox](https://pdfbox.apache.org/)'s JBIG2 decoder, by way of [PdfPig.Filters.Jbig2.PdfboxJbig2](https://github.com/BobLd/UglyToad.PdfPig.Filters.Jbig2.PdfboxJbig2), ported to C# (`Nexaflow.Media/Jbig2`, with its `NOTICE`). Based on source code originally developed in the JBig2 project, copyright levigo holding GmbH. | Apache-2.0 |
@@ -100,7 +104,7 @@ under the original's licence.
 | NVIDIA CUDA runtime and cuBLAS | NVIDIA CUDA Toolkit EULA |
 | NVIDIA cuDNN | NVIDIA cuDNN Software License Agreement |
 | [Gemma 4](https://ai.google.dev/gemma) (Google) | Apache-2.0 |
-| [Qwen3.5, Qwen3.6 and Qwen3.8](https://huggingface.co/Qwen) (Alibaba) | Apache-2.0 |
+| [Qwen3.5, Qwen3.6, Qwen3.8 and Qwen4](https://huggingface.co/Qwen) (Alibaba) | Apache-2.0 |
 | [MiMo-V2.6-Distill-Qwen-9B](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B) (Xiaomi) | MIT |
 | [Phi-4](https://huggingface.co/microsoft/phi-4) (Microsoft) | MIT |
 | [Whisper](https://github.com/openai/whisper) (OpenAI) | MIT |
