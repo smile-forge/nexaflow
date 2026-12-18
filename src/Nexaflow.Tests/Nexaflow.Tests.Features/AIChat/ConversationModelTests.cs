@@ -171,4 +171,18 @@ public class ConversationModelTests
         CollectionAssert.AreEqual(new[] { ContentChangeKind.Loaded, ContentChangeKind.Grown, ContentChangeKind.Loaded }, kinds);
         Assert.AreEqual("Actually, it passed.", draft.Document.ToString());
     }
+
+    [TestMethod]
+    [CoversNode("aichat-tool-union")]
+    public void APinnedPageNothingDraws_OffersNoToolThatMeansTheScreen_ADrawnOneDoes()
+    {
+        var copy = Tool("copy_shown");
+        copy.OnScreenOnly.Returns(true);
+        var pinned = Pinned(@"C:\work", Tool("read_file"), copy);
+
+        CollectionAssert.AreEqual(new[] { "read_file" }, PinnedToolUnion.Of([pinned], new SecurityContextNames()).Select(t => t.Name).ToArray());
+
+        pinned.IsDrawn = true;
+        CollectionAssert.AreEquivalent(new[] { "read_file", "copy_shown" }, PinnedToolUnion.Of([pinned], new SecurityContextNames()).Select(t => t.Name).ToArray());
+    }
 }

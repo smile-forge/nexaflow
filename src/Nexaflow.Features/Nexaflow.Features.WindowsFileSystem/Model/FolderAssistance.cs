@@ -3,6 +3,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.ClientTools;
+using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
@@ -55,6 +56,7 @@ public sealed class FolderAssistance
         var sb = new StringBuilder($"File browser at '{Location.CurrentPath}'");
         if (_model.Listing.IsLoadingEntries) sb.Append(" (still listing)");
         sb.Append('\n').Append(Listed("Folders", folders)).Append('\n').Append(Listed("Files", files));
+        sb.Append('\n').Append(Shown());
 
         var selection = _model.Selection;
         if (selection.Count > 0)
@@ -86,6 +88,18 @@ public sealed class FolderAssistance
         return names.Count > ListedNames ? text + $" and {names.Count - ListedNames} more — find_files_by_name finds any of them" : text;
     }
 
+    /// <summary>How the user's list is shown — what the view tools change — and the stacks Smart has made, by their files.</summary>
+    private string Shown()
+    {
+        var shown = new StringBuilder("The user's list: Smart ").Append(_model.UsesSmart ? "on" : "off")
+            .Append(", hidden files ").Append(_model.Pane.ShowsHidden ? "shown" : "left out").Append('.');
+        var stacks = ViewTools.StacksOf(_model.Listing);
+        if (stacks.Count > 0)
+            shown.Append(" Stacks: ").Append(string.Join("; ", stacks.Select(stack =>
+                $"{stack.Members[0].Name} to {stack.Members[^1].Name} ({stack.Members.Count}, {(stack.IsExpanded ? "open" : "shut")})")));
+        return shown.ToString();
+    }
+
     /// <summary>The tools that read and change what this tab shows, and those of its active viewlets.</summary>
     public IReadOnlyList<IClientTool> GetClientTools()
     {
@@ -102,6 +116,9 @@ public sealed class FolderAssistance
             new MoveTool(_model),
             new RenameTool(_model),
             new DeleteTool(_model),
+            new SetSmartArrangementTool(_model),
+            new SetHiddenFilesTool(_model),
+            new SetStackOpenTool(_model),
         };
 
         // Tools contributed by the active viewlets (dotnet build/test, git status/diff…).
@@ -124,6 +141,34 @@ public sealed class FolderAssistance
         => Location.IsHome ? ContextGrant.OfFolders(DriveInfo.GetDrives().Select(d => d.RootDirectory.FullName))
          : string.IsNullOrEmpty(Location.CurrentPath) ? ContextGrant.None
          : ContextGrant.OfFolder(_model.Vfs.TryResolveReal(Location.CurrentPath));
+
+    /// <summary>A folder is open: This PC shows every drive rather than one, and an empty tab shows nothing.</summary>
+    public bool OffersFilePages => !Location.IsHome && !string.IsNullOrEmpty(Location.CurrentPath);
+
+    /// <summary>
+    /// The page a file this tab shows opens in, for the assistant to use that page's own tools on it: the viewer a double-click
+    /// shows it in (<see cref="DefaultFileOpener.ViewerPageForAsync"/>). Only a file inside the folder this tab shows, or under
+    /// it, as <see cref="FsTool.TryResolve"/> holds every path the tab's tools take; never on This PC, which shows every drive
+    /// rather than a folder the user has opened.
+    /// </summary>
+    public async Task<FilePageAnswer> PageForFileAsync(string file, CancellationToken ct)
+    {
+        if (Location.IsHome)
+            return FilePageAnswer.Refused("This PC shows every drive rather than a folder: files are worked on only inside a folder " +
+                                          "open in a tab. Ask the user to open the folder the file is in.");
+        if (!FsTool.TryResolve(_model, file, out var full, out var error))
+            return FilePageAnswer.Refused(error);
+        if (!await _model.Vfs.ExistsAsync(full, ct) || await _model.Vfs.IsDirectoryAsync(full, ct))
+            return FilePageAnswer.Refused($"'{full}' is not a file in this folder: get_file_list names the files it holds.");
+
+        var page = await _model.Shell.RunOnUiAsync(() => Opener.ViewerPageForAsync(full));
+        return page is null
+            ? FilePageAnswer.Refused($"No viewer in Nexaflow shows '{Path.GetFileName(full)}', so it has no page whose tools could be used.")
+            : FilePageAnswer.Found(full, page);
+    }
+
+    /// <summary>What a double-click in this tab would open a file in.</summary>
+    private DefaultFileOpener Opener => field ??= new DefaultFileOpener(_model.Registry);
 
     /// <summary>
     /// Risk of letting the AI act here: High when unconfined or system-critical (This PC, the system

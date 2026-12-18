@@ -136,7 +136,7 @@ public class NotebookSurfaceTests
         {
             File.WriteAllBytes(Path.Combine(dir, "chart.png"), [1, 2, 3]);
             var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
-            await vm.LoadAsync();
+            await vm.EnsureLoadedAsync();
 
             var pictures = ((MarkdownCellViewModel)vm.Cells.Single()).Pictures;
 
@@ -157,12 +157,12 @@ public class NotebookSurfaceTests
         {
             var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
 
-            var first = vm.LoadAsync();
-            Assert.AreSame(first, vm.LoadAsync(), "a view shown again, or in another pane, asks again — and is handed the one read");
+            var first = vm.EnsureLoadedAsync();
+            Assert.AreSame(first, vm.EnsureLoadedAsync(), "a view shown again, or in another pane, asks again — and is handed the one read");
             await first;
             var cells = vm.Cells;
 
-            await vm.LoadAsync();
+            await vm.EnsureLoadedAsync();
             Assert.AreSame(cells, vm.Cells, "and the cells it made are kept, with whatever a search marked on them");
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -181,7 +181,7 @@ public class NotebookSurfaceTests
         try
         {
             var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
-            await vm.LoadAsync();
+            await vm.EnsureLoadedAsync();
 
             Assert.IsFalse(vm.HasOutline, "an empty column is worse than no column");
             Assert.AreEqual(0, vm.Outline.Count);
@@ -198,7 +198,7 @@ public class NotebookSurfaceTests
         try
         {
             var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
-            await vm.LoadAsync();
+            await vm.EnsureLoadedAsync();
 
             Assert.IsTrue(vm.HasOutline);
             CollectionAssert.AreEqual(new[] { NotebookOutlineLevel.Cell, NotebookOutlineLevel.Declaration },
@@ -217,7 +217,7 @@ public class NotebookSurfaceTests
         try
         {
             var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
-            await vm.LoadAsync();
+            await vm.EnsureLoadedAsync();
             var shown = new List<int>();
             vm.CellShowRequested += shown.Add;
 
@@ -241,7 +241,7 @@ public class NotebookSurfaceTests
             Assert.IsFalse(vm.IsContextReady,
                            "pinned this early it would report the empty python/0/0 stub as if it were the file");
 
-            await vm.LoadAsync();
+            await vm.EnsureLoadedAsync();
 
             Assert.IsTrue(vm.IsContextReady);
             StringAssert.Contains(vm.GetContext(), "1 code cell(s), 1 markdown cell(s)");

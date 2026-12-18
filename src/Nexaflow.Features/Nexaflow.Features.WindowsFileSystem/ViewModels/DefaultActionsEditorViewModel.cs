@@ -68,6 +68,14 @@ public sealed partial class DefaultActionsEditorViewModel : ObservableObject
         SelectedCandidate = Candidates.FirstOrDefault(c => c.Kind is null);   // a typed extension starts at Automatic
     }
 
+    /// <summary>The experiences a built-in viewer opens, read once the add / edit panel first asks — finding the file actions
+    /// loads the features that hold them. None until <see cref="FindViewersWith"/> says where to find them.</summary>
+    private Lazy<IReadOnlyCollection<string>> _viewers = new(() => Array.Empty<string>());
+
+    /// <summary>Finds the viewers among the file actions <paramref name="fileActionTypes"/> discovers, when the panel first asks.</summary>
+    public void FindViewersWith(Func<IEnumerable<Type>> fileActionTypes)
+        => _viewers = new(() => DefaultActionResolver.ViewerExperienceIds(fileActionTypes()));
+
     private void RebuildCandidates()
     {
         CurrentExtension = Bare(ExtensionText);
@@ -75,7 +83,7 @@ public sealed partial class DefaultActionsEditorViewModel : ObservableObject
         Candidates.Clear();
         Candidates.Add(new DefaultActionCandidate(null, string.Empty, Str.Get("WindowsFileSystem.DefaultActions.Automatic"), string.Empty));
         if (CurrentExtension.Length > 0)
-            foreach (var c in DefaultActionResolver.CandidatesFor(CurrentExtension))
+            foreach (var c in DefaultActionResolver.CandidatesFor(CurrentExtension, _viewers.Value))
                 Candidates.Add(new DefaultActionCandidate(c.Kind, c.TargetId, c.Label, c.Group));
     }
 

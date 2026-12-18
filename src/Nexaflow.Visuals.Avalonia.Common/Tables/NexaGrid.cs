@@ -14,6 +14,7 @@ using Avalonia.Metadata;
 using Nexaflow.Interaction.Grid;
 using Nexaflow.Visuals.Avalonia.Common.Tables.Automation;
 using Nexaflow.Visuals.Avalonia.Common.Theming;
+using Avalonia.Controls.Templates;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 
@@ -73,6 +74,10 @@ public partial class NexaGrid : TemplatedControl
 
     public static readonly StyledProperty<ICommand?> RowActivatedCommandProperty =
         AvaloniaProperty.Register<NexaGrid, ICommand?>(nameof(RowActivatedCommand));
+
+    /// <summary>Draws a row whose item is an <see cref="IGridSection"/>: a heading across the grid, over the rows it gathers.</summary>
+    public static readonly StyledProperty<IDataTemplate?> SectionTemplateProperty =
+        AvaloniaProperty.Register<NexaGrid, IDataTemplate?>(nameof(SectionTemplate));
 
     public static readonly RoutedEvent<NexaGridSortEventArgs> SortRequestedEvent =
         RoutedEvent.Register<NexaGrid, NexaGridSortEventArgs>(nameof(SortRequested), RoutingStrategies.Bubble);
@@ -158,6 +163,22 @@ public partial class NexaGrid : TemplatedControl
     }
 
     /// <summary>
+    /// How far below the grid's top edge its column headers end, the rule beneath them included: where its rows begin. What stands
+    /// beside the grid rules itself off level with it; NaN until the grid is first laid out.
+    /// </summary>
+    public static readonly DirectProperty<NexaGrid, double> HeaderBandHeightProperty =
+        AvaloniaProperty.RegisterDirect<NexaGrid, double>(nameof(HeaderBandHeight), grid => grid.HeaderBandHeight);
+
+    private double _headerBandHeight = double.NaN;
+
+    /// <inheritdoc cref="HeaderBandHeightProperty"/>
+    public double HeaderBandHeight
+    {
+        get => _headerBandHeight;
+        private set => SetAndRaise(HeaderBandHeightProperty, ref _headerBandHeight, value);
+    }
+
+    /// <summary>
     /// Whether a header clicked a third time puts the rows back in the list's own order: up, down, then as the list has them —
     /// a table whose order means something, as a spreadsheet's does. Off, the default, a header turns the rows only up and down.
     /// </summary>
@@ -200,6 +221,13 @@ public partial class NexaGrid : TemplatedControl
     {
         get => GetValue(RowActivatedCommandProperty);
         set => SetValue(RowActivatedCommandProperty, value);
+    }
+
+    /// <summary>How a heading row (an <see cref="IGridSection"/> item) is drawn, across every column.</summary>
+    public IDataTemplate? SectionTemplate
+    {
+        get => GetValue(SectionTemplateProperty);
+        set => SetValue(SectionTemplateProperty, value);
     }
 
     /// <summary>What is selected and where the keyboard is, by index.</summary>
@@ -334,6 +362,18 @@ public partial class NexaGrid : TemplatedControl
     private void OnScrollerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == ScrollViewer.OffsetProperty || e.Property == ScrollViewer.ViewportProperty) _rowsPresenter?.InvalidateMeasure();
+
+    }
+
+    /// <summary>
+    /// Lays the grid out, then reads where its rows begin: only once the whole template is arranged does the rows' place
+    /// include the padding and border around them, which a reading while it is still being arranged would miss.
+    /// </summary>
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var arranged = base.ArrangeOverride(finalSize);
+        if (_scroller?.TranslatePoint(default, this) is { } rowsTop) HeaderBandHeight = rowsTop.Y;
+        return arranged;
     }
 
     /// <summary>The part of the rows in view, read from the scroll viewer itself; null before it has been laid out.</summary>
@@ -365,6 +405,8 @@ public partial class NexaGrid : TemplatedControl
         else if (change.Property == SelectionModeProperty) _selection.Mode = SelectionMode;
         else if (change.Property == ShowsRowLinesProperty)
             foreach (var row in RealizedRows) row.SetLined(ShowsRowLines);
+        else if (change.Property == SectionTemplateProperty)
+            foreach (var row in RealizedRows) row.RefreshSection();
     }
 
     // ── The rows ───────────────────────────────────────────────────────────

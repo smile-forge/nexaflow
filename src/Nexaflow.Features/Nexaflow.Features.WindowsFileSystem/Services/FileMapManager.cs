@@ -24,6 +24,9 @@ public sealed class FileMapManager
 
     public static FileMapManager Instance { get; } = new();
 
+    /// <summary>The experience every file matches: the commands that apply to any file (copy, rename, zip, properties), never a way to open one.</summary>
+    public const string EveryFileExperience = "/";
+
     /// <summary>Why the file map's own persistence may use the disk directly: it is this machine's config, never a file
     /// a person opened.</summary>
     private const string OwnStore = "the file map's mappings, manifest and index under the app's config folder";

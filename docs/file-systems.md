@@ -19,7 +19,9 @@ from it are there — is its provider's; what a page *does* with what it lists i
 
 `FilePaneModel` is toolkit-free: where it stands (`Location`, `Navigation` — back, forward, up, the crumbs), what it lists
 (`Listing` — layouts Details, List and Outline; sorting with folders first, files first or as listed; the outline's levels
-opened, shut and revealed), and what narrows it (`RowFilter`, `Narrowing`, folders or files only, `ShowFoundAsync` for a
+opened, shut and revealed; and an arrangement the page hands it, `IFilePaneArrangement`, whose headings and stacks are
+shown in `Shown` over the place's own `Entries` until the reader chooses a column),
+and what narrows it (`RowFilter`, `Narrowing`, folders or files only, `ShowFoundAsync` for a
 search's hits). `FilePaneView` draws it — the list, the tree, the breadcrumb, the columns a place adds — and every pane in
 the app is that view.
 

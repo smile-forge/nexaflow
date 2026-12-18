@@ -38,6 +38,7 @@ internal sealed class FileBrowserRuntime
         Companions = new FileCompanions(shell);
         Operations = new FileOperationQueue(shell, vfs, Companions);
         Registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, Operations, Companions);
+        History    = new BrowsingHistory(shell, configs);
         ThisPc     = new ThisPcFileSystemProvider(shell, vfs, Registry);
         Disks      = new WindowsFileSystemProvider(shell, vfs, Registry, Companions);
         FileSystems = new RuntimeFileSystems(() => [ThisPc, Disks], new ShellFilePaneHost(shell), new VfsPlaces(vfs, shell));
@@ -54,6 +55,9 @@ internal sealed class FileBrowserRuntime
 
     public FileSystemFeatureRegistry Registry { get; }
 
+    /// <summary>What the runtime's tabs remember of the reader's browsing.</summary>
+    public BrowsingHistory History { get; }
+
     /// <summary>This PC, as the browser publishes it.</summary>
     public ThisPcFileSystemProvider ThisPc { get; }
 
@@ -65,12 +69,12 @@ internal sealed class FileBrowserRuntime
 
     /// <summary>A browser tab opened on <paramref name="folder"/>.</summary>
     public FileSystemViewModel Browse(string folder)
-        => new(folder, _shell, _ai, _configs, _vfs, Registry, Operations, Companions);
+        => new(folder, _shell, _ai, _configs, _vfs, Registry, Operations, Companions, History);
 
     /// <summary>A browser tab opened on This PC.</summary>
     public FileSystemViewModel ThisPcTab()
-        => FileSystemViewModel.CreateThisPc(_shell, _ai, _configs, _vfs, Registry, Operations, Companions);
+        => FileSystemViewModel.CreateThisPc(_shell, _ai, _configs, _vfs, Registry, Operations, Companions, History);
 
     /// <summary>A tab's model on this runtime, with no view-model over it and nowhere opened yet.</summary>
-    public FileSystemModel OpenModel() => new(_shell, _configs, _vfs, Registry, Operations, Companions);
+    public FileSystemModel OpenModel() => new(_shell, _configs, _vfs, Registry, Operations, Companions, History);
 }

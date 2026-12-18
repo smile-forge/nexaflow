@@ -23,7 +23,7 @@ internal static class TextEditorTools
             ToolSafety.SafeOperation,
             async (_, _) => await vm.CopyVisibleTextAsync()
                 ? ToolResult.Ok("copied", "Copied the visible text to the clipboard.")
-                : ToolResult.Error("clipboard busy", "Another application held the clipboard open, so nothing was copied.")),
+                : ToolResult.Error("clipboard busy", "Another application held the clipboard open, so nothing was copied.")) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "read_lines",

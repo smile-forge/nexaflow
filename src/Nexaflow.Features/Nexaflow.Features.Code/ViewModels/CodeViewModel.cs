@@ -25,7 +25,7 @@ namespace Nexaflow.Features.Code.ViewModels;
 /// (<c>.Tools.cs</c>) and the shell's <c>?</c> search (<c>.Search.cs</c>). A file past the editable ceiling is shown read-only over its blocks
 /// on disk, never read whole.
 /// </summary>
-public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable, ILoadsWhenUsed, IEditedPage
 {
     /// <summary>How long the banner saying the file was read again stays up.</summary>
     private static readonly TimeSpan BannerShown = TimeSpan.FromSeconds(3);
@@ -380,5 +380,15 @@ public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IC
         _find.Dispose();
         _watch?.Dispose();
         _code.Dispose();
+    }
+
+    /// <inheritdoc/>
+    public bool HoldsUnsavedEdits => IsDirty;
+
+    /// <inheritdoc/>
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        if (SaveCommand.CanExecute(null)) await _shell.RunOnUiAsync(async () => { await SaveCommand.ExecuteAsync(null); return true; });
+        return !IsDirty;
     }
 }

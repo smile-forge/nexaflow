@@ -151,6 +151,7 @@ public sealed class NexaGridRowAutomationPeer(NexaGridRow owner) : ControlAutoma
     protected override string? GetNameCore()
     {
         if (AutomationProperties.GetName(Owner) is { Length: > 0 } set) return set;
+        if (Owner.Item is IGridSection section) return section.Heading;
         return Grid.NamingColumn is { } naming && Owner.CellFor(naming) is { } cell ? cell.Words : null;
     }
 

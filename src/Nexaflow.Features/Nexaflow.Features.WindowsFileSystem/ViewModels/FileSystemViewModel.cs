@@ -31,7 +31,7 @@ namespace Nexaflow.Features.WindowsFileSystem.ViewModels;
 /// the assistant is given is the model's. It is the pane's <see cref="IFilePaneCommands"/>: what a right-click, a drag or a rename
 /// in the pane means here.
 /// </summary>
-public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISearchable, IPasteTarget, ISelectionProvider, IFilePaneCommands
+public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISearchable, IFilePageSource, IPasteTarget, ISelectionProvider, IFilePaneCommands
 {
     /// <summary>The tab, named in no UI toolkit.</summary>
     public FileSystemModel Model { get; }
@@ -43,27 +43,29 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     /// <summary>Opens a specific directory as the starting point.</summary>
     public FileSystemViewModel(string targetDirectory, IShellServices shell, IAIService ai,
                                IReadOnlyDictionary<Type, IFeatureConfig> configs, IVirtualFileSystem vfs,
-                               FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions)
-        : this(shell, configs, vfs, registry, operations, companions)
+                               FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions,
+                               BrowsingHistory history)
+        : this(shell, configs, vfs, registry, operations, companions, history)
         => _ = Model.Navigation.StartAt(targetDirectory);
 
     /// <summary>Opens "This PC" showing all connected drives.</summary>
     public static FileSystemViewModel CreateThisPc(IShellServices shell, IAIService ai,
                                                    IReadOnlyDictionary<Type, IFeatureConfig> configs, IVirtualFileSystem vfs,
                                                    FileSystemFeatureRegistry registry, FileOperationQueue operations,
-                                                   FileCompanions companions)
+                                                   FileCompanions companions, BrowsingHistory history)
     {
         using var _t = Timing.Measure("ThisPC.CreateThisPc (total, UI thread)");
-        var vm = new FileSystemViewModel(shell, configs, vfs, registry, operations, companions);
+        var vm = new FileSystemViewModel(shell, configs, vfs, registry, operations, companions, history);
         _ = vm.Model.Navigation.StartAtHome();
         return vm;
     }
 
     private FileSystemViewModel(IShellServices shell, IReadOnlyDictionary<Type, IFeatureConfig> configs, IVirtualFileSystem vfs,
-                                FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions)
+                                FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions,
+                                BrowsingHistory history)
     {
         _shell = shell;
-        Model  = new FileSystemModel(shell, configs, vfs, registry, operations, companions);
+        Model  = new FileSystemModel(shell, configs, vfs, registry, operations, companions, history);
         Model.Pane.Commands = this;
         // The action strip answers a selection at once, and a run of changes once it settles.
         _selectionSettle = shell.CreateUiDelay(TimeSpan.FromMilliseconds(150), OnSelectionSettled);
@@ -73,6 +75,11 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
         Model.Location.PropertyChanged += OnLocationChanged;
         Model.Pane.PropertyChanged     += OnPaneChanged;
+        Model.ShowingChanged           += () =>
+        {
+            OnPropertyChanged(nameof(IsSmart));
+            OnPropertyChanged(nameof(ShowsHiddenFiles));
+        };
         Model.Creation.PropertyChanged += OnCreationChanged;
         Model.Listing.FolderBusyCleared += OnFolderBusyCleared;
         // Arriving somewhere clears the pane's selection — which, already empty, says nothing — and what the place itself offers
@@ -152,6 +159,31 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
     /// <summary>The folder's viewlets, above the list or in its place.</summary>
     public FolderViewletsViewModel Viewlets { get; }
+
+    /// <summary>Whether hidden and system files are listed, in the list and the tree — remembered for every browser tab. Left out,
+    /// they are counted under the list.</summary>
+    public bool ShowsHiddenFiles
+    {
+        get => Model.Pane.ShowsHidden;
+        set => Model.UseHiddenFiles(value);
+    }
+
+    /// <summary>
+    /// Whether the list is arranged by Smart — what the reader is likely to want first, under headings that suit the place, files
+    /// named alike stacked — from the toggle above the actions; remembered for every tab.
+    /// </summary>
+    public bool IsSmart
+    {
+        get => Model.UsesSmart;
+        set => Model.UseSmart(value);
+    }
+
+    /// <summary>An action that opens what it is given — a viewer, not a command every file has — counts as the reader opening it.</summary>
+    private void OnActionPerformed(IFileAction action, IReadOnlyList<string> paths)
+    {
+        if (action.ExperienceId == FileMapManager.EveryFileExperience) return;
+        foreach (var path in paths) Model.History.Opened(path);
+    }
 
     /// <summary>Surfaces a file-operation error (e.g. a failed drag-drop move) as a toast.</summary>
     internal void ReportError(string message) => Model.ReportError(message);
@@ -380,6 +412,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     private FileActionViewModel BuildActionVm(IFileAction action, IReadOnlyList<string> paths)
     {
         var vm = new FileActionViewModel(action);
+        vm.Performed += OnActionPerformed;
         vm.ShiftHeld = ShiftHeld;
         vm.UpdatePaths(paths);
         vm.ActionExecuted += Refresh;
@@ -407,6 +440,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         foreach (var action in Model.Actions.ForMenu(entries))
         {
             var vm = new FileActionViewModel(action);
+            vm.Performed += OnActionPerformed;
             vm.ShiftHeld = ShiftHeld;
             vm.UpdatePaths(paths);
             vm.ActionExecuted += Refresh;
@@ -548,8 +582,12 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
     bool IFilePaneCommands.Rename(FilePaneItem item, string name) => RenameInPlace(item, name);
 
-    /// <summary>A row opens as its place opens such things — the pane's own way.</summary>
-    bool IFilePaneCommands.Open(FilePaneItem item) => false;
+    /// <summary>The pane opens the row itself; a file opened is remembered as opened, for Smart.</summary>
+    bool IFilePaneCommands.Open(FilePaneItem item)
+    {
+        if (!item.IsFolder && item.Place is null) Model.History.Opened(item.Path);
+        return false;
+    }
 
     // ── Ribbon pinning ────────────────────────────────────────────────────────
 
@@ -717,6 +755,10 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     public IReadOnlyList<IClientTool> GetClientTools() => Model.Assistance.GetClientTools();
     public string? GetSecurityContext() => Model.Assistance.GetSecurityContext();
     public ContextGrant GetContextGrant() => Model.Assistance.GetContextGrant();
+
+    public Task<FilePageAnswer> PageForFileAsync(string file, CancellationToken ct) => Model.Assistance.PageForFileAsync(file, ct);
+
+    public bool OffersFilePages => Model.Assistance.OffersFilePages;
     public ContextSecurityRisk GetContextSecurityRisk() => Model.Assistance.GetContextSecurityRisk();
     public IContext? GetContextObject() => Model.Assistance.GetContextObject();
 

@@ -80,7 +80,7 @@ public class NotebookSearchableTests : SearchableContentConformanceTests
     private async Task<NotebookViewModel> BuildAsync()
     {
         var vm = new NotebookViewModel(_path, RunningShell(), VirtualFileSystem.Instance);
-        await vm.LoadAsync();
+        await vm.EnsureLoadedAsync();
         return vm;
     }
 

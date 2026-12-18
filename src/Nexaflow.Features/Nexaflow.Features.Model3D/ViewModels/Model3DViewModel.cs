@@ -24,7 +24,7 @@ namespace Nexaflow.Features.Model3D.ViewModels;
 /// assistant's camera tools all move the same one. Only the picture of the stage needs the GPU, so the view lends
 /// <see cref="CaptureViewportPngAsync"/>.
 /// </summary>
-public sealed partial class Model3DViewModel : ObservableObject, IPageViewModel, IContextPreview
+public sealed partial class Model3DViewModel : ObservableObject, IPageViewModel, IContextPreview, ILoadsWhenUsed
 {
     public Model3DViewModel(string filePath, IVirtualFileSystem vfs, ModelLoaderRegistry registry, TimeProvider? clock = null)
     {
@@ -85,6 +85,11 @@ public sealed partial class Model3DViewModel : ObservableObject, IPageViewModel,
 
     /// <summary>Draws the stage as it stands into a PNG; null when there is no stage to draw. The view lends it once its stage exists.</summary>
     public Func<CancellationToken, Task<byte[]?>>? CaptureViewportPngAsync { get; set; }
+
+    private Task? _firstRead;
+
+    /// <inheritdoc/>
+    public Task EnsureLoadedAsync() => _firstRead ??= LoadAsync();
 
     /// <summary>Reads the file (once, however often asked) and publishes what it came to. Its continuation runs on the caller's thread.</summary>
     public async Task LoadAsync()

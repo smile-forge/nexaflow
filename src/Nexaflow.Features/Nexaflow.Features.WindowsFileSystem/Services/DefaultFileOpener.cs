@@ -74,7 +74,10 @@ public sealed class DefaultFileOpener
 
         var (internalActions, shellOpenVerb) = await Task.Run(() =>
         {
-            var actions  = _actions.FilterActions([entry], canPerform.File);
+            // What every file takes — copy, zip, properties — is a command on the file, never a way to open it.
+            var actions  = _actions.FilterActions([entry], canPerform.File)
+                .Where(action => action.ExperienceId != FileMapManager.EveryFileExperience)
+                .ToList();
             var typeInfo = ShellTypeResolver.Resolve(ext);
             var openVerb = typeInfo?.Verbs.FirstOrDefault(v =>
                 string.Equals(v.Verb, "open", System.StringComparison.OrdinalIgnoreCase));
@@ -115,8 +118,14 @@ public sealed class DefaultFileOpener
                 });
             }
             catch { }
+            return false;
         }
-        return false;
+
+        // A type nothing claims and Windows cannot open is looked at, as text or as bytes by what it holds.
+        var contentViewer = await ViewerForContentAsync(filePath);
+        if (contentViewer is null) return false;
+        await contentViewer.PerformActionAsync(filePath);
+        return contentViewer.RequiresRefresh;
     }
 
     /// <summary>
@@ -128,6 +137,22 @@ public sealed class DefaultFileOpener
     /// </summary>
     public async Task<bool> OpenInViewerAsync(string filePath)
     {
+        if (await ViewerForAsync(filePath) is not { } chosen) return false;
+
+        await chosen.PerformActionAsync(filePath);
+        return true;
+    }
+
+    /// <summary>
+    /// The page <paramref name="filePath"/> is shown in: the one <see cref="OpenInViewerAsync"/> opens a tab with, for the
+    /// assistant to make without a tab. Null where no viewer takes it. Called on the UI thread, as that is.
+    /// </summary>
+    public async Task<PageOpening?> ViewerPageForAsync(string filePath)
+        => (await ViewerForAsync(filePath))?.ViewerPageFor(filePath);
+
+    /// <summary>The viewer <see cref="OpenInViewerAsync"/> shows <paramref name="filePath"/> in, or null where none takes it.</summary>
+    private async Task<IFileAction?> ViewerForAsync(string filePath)
+    {
         var entry      = new FilePaneItem { Name = Path.GetFileName(filePath), Path = filePath, IsFolder = false };
         var file       = FileSubject.Of(_actions.Vfs, filePath);
         var canPerform = _actions.SnapshotCanPerform();
@@ -138,15 +163,11 @@ public sealed class DefaultFileOpener
         var chosen = DefaultActionRegistry.Instance.Resolve(filePath) is { Kind: DefaultActionKind.InternalViewer } preferred
             ? viewers.FirstOrDefault(v => string.Equals(v.ExperienceId, preferred.TargetId, System.StringComparison.OrdinalIgnoreCase))
             : null;
-        chosen ??= MostSpecific(file, viewers).Action ?? await ViewerForContentAsync(filePath);
-        if (chosen is null) return false;
-
-        await chosen.PerformActionAsync(filePath);
-        return true;
+        return chosen ?? MostSpecific(file, viewers).Action ?? await ViewerForContentAsync(filePath);
     }
 
     /// <summary>The file map's two roots every file is one of, for a file whose type is mapped to nothing.</summary>
-    private const string TextExperience = "/text", BytesExperience = "/binary";
+    internal const string TextExperience = "/text", BytesExperience = "/binary";
 
     /// <summary>The viewer of text or of bytes, by what the file's start holds.</summary>
     private async Task<IFileAction?> ViewerForContentAsync(string filePath)

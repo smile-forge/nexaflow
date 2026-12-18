@@ -119,6 +119,14 @@ to it ([Architecture.md → What a tool may reach on disk](Architecture.md#what-
 `AiSurfaceRulesTests` names a scoped page that does not. Both interfaces have sensible defaults, so a context-only page
 overrides almost nothing.
 
+A page's tools also reach files the user has not opened, from a folder open in a tab: the assistant makes the page a file opens
+in without a tab and uses its tools there, so a viewer's action names that page (`IFileAction.ViewerPageFor`). A page that
+changes its file and holds the changes until saved implements `IEditedPage`, so edits the assistant leaves on such a page are
+saved, shown or discarded rather than lost unseen. A page that reads its file only once it is used implements
+`ILoadsWhenUsed`, so the assistant can start it with no view to show it; a tool that means what is on screen — shown,
+scrolled to, picked or played — says so with `IClientTool.OnScreenOnly`, and is not offered where no view draws the page
+([Architecture.md → What a tool may reach on disk](Architecture.md#what-a-tool-may-reach-on-disk)).
+
 A view-model holds what its view needs. A page that is more than that — the file browser's listing, navigation and
 actions — keeps the rest in the feature's `Model/` folder, named in no UI toolkit and in no view-model
 (`FeatureModelRulesTests`); the view-model wraps it, and the client tools take the model rather than the view-model
@@ -385,7 +393,7 @@ reflect the tab's current state (set it after in-tab navigation so `FindTab` and
 | Solver | *(none)* — the page is a fresh surface every time, which is why pinning the tab does not pin the definition or the results |
 | ProjectDetail | `folder` |
 | VirtualDisk | `path` (a disk image — vhd/vhdx/vdi/vmdk/dmg/img/iso — opened via "As Disk") |
-| Executable | `path` (a Portable Executable — exe/dll/sys — opened via "Inspect") |
+| Executable | `path` (a Portable Executable — exe/dll/sys — opened via "As Executable") |
 | Hex | `path`, `offset` (optional, decimal or `0x` hex), `length` (optional — bytes to select) |
 | Pdf | `path`, `page` (optional, 1-based — opens at, or jumps to, that page) |
 | WslShell | `path` (required — a folder of a WSL distro as the file system names it, `::wsl-<distro>\…`; the distro's own shell starts there) |
@@ -488,6 +496,9 @@ doc-comment is the authoritative, fuller description. Most are discovered by ref
 |---|---|
 | `IPageRegistration` | Advertises one page kind; the cheap `CreatePageDefinition` factory the shell discovers by reflection. |
 | `IPageViewModel` | What a page is, on its view-model: context string, client tools, typed context, security scope, `Reinitialize`. |
+| `IFilePageSource` | A page whose files the assistant works on through their own pages: which page shows a file, within its grant. |
+| `IEditedPage` | A page that holds changes to its file until saved: whether it does, and saving them. |
+| `ILoadsWhenUsed` | A page that reads what it shows only once used: the read its view, or the assistant, starts. |
 | `PlaceholderViewModel` | A page that only says why it is empty. |
 | `IContext` (+ `FileSystemContext`) | Marker for a strongly-typed context object a page offers to query handlers. |
 | `IContextItemReceiver` | A page VM that can receive another open page as a live context item (the conversation page). |
@@ -527,7 +538,7 @@ doc-comment is the authoritative, fuller description. Most are discovered by ref
 ### File & folder actions (`FileActions/`) — discovered by `FileSystemFeatureRegistry`
 | Interface | What it's for |
 |---|---|
-| `IFileAction` | Context action on file(s); matched by hierarchical `ExperienceId` via `FileMapManager`. |
+| `IFileAction` | Context action on file(s); matched by hierarchical `ExperienceId` via `FileMapManager`. A viewer's names the page it opens (`ViewerPageFor`). |
 | `IFolderAction` | Context action on folder(s); matched **structurally** (name / contents globs), not by experience id. |
 | `IFileCreateAction` | A "new file/folder of type X" action for the current folder, made from its name alone. |
 | `IFileCreateWithOptions` | A kind of new item that asks for more than a name first — Gen Image, Gen Video. Offered while `IsOffered`; chosen, `OpenOptions` gives the `IFileCreateOptions` the picker shows beneath the kinds, and Create waits on their `CanCreate` and makes the item through them. Both share `IFileCreateEntry`, what the picker shows. |

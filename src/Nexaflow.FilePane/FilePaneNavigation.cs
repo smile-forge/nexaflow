@@ -274,14 +274,14 @@ public sealed class FilePaneNavigation : INotifyPropertyChanged
     {
         TreeRoots.Clear();
         var label = _source.CrumbsOf(rootPath) is { Count: > 0 } trail ? trail[^1].Label : rootPath;
-        TreeRoots.Add(new FilePaneTreeNode(label, rootPath, _source) { IsExpanded = true });
+        TreeRoots.Add(new FilePaneTreeNode(label, rootPath, _source, _listing.Showing) { IsExpanded = true });
     }
 
     private void BuildHomeTree(FilePaneFolder home)
     {
         TreeRoots.Clear();
         var label = _source.Home?.Label ?? home.Path;
-        var node  = FilePaneTreeNode.ForHome(new FilePaneHome(label, home.Path), _source);
+        var node  = FilePaneTreeNode.ForHome(new FilePaneHome(label, home.Path), _source, _listing.Showing);
         node.IsExpanded = true;
         TreeRoots.Add(node);
     }
@@ -304,7 +304,7 @@ public sealed class FilePaneNavigation : INotifyPropertyChanged
         {
             if (place.Place is null) continue;
             if (kept.TryGetValue(place.Path, out var node)) node.Rebind(place);
-            else node = FilePaneTreeNode.ForPlace(place, _source);
+            else node = FilePaneTreeNode.ForPlace(place, _source, _listing.Showing);
             nodes.Add(node);
         }
 
@@ -387,7 +387,7 @@ public sealed class FilePaneNavigation : INotifyPropertyChanged
         if (node.Kind == FilePaneNodeKind.Home || !node.ChildrenLoaded) return;
 
         var names    = StringComparer.FromComparison(NameComparison);
-        var folders  = await node.Source.ChildFoldersAsync(node.Path, CancellationToken.None);
+        var folders  = (await node.Source.ChildFoldersAsync(node.Path, CancellationToken.None)).Where(node.Showing.Shows).ToList();
         var current  = new HashSet<string>(folders.Select(f => f.Path), names);
 
         for (var i = node.Children.Count - 1; i >= 0; i--)
@@ -398,7 +398,7 @@ public sealed class FilePaneNavigation : INotifyPropertyChanged
         foreach (var folder in folders)
         {
             if (existing.Contains(folder.Path)) continue;
-            var made = new FilePaneTreeNode(folder.ShownName, folder.Path, node.Source);
+            var made = new FilePaneTreeNode(folder.ShownName, folder.Path, node.Source, node.Showing);
             InsertSorted(node.Children, made, names);
             inserted.Add(made);
         }

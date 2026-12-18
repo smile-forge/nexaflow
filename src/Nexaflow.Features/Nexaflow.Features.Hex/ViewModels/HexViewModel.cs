@@ -20,7 +20,7 @@ namespace Nexaflow.Features.Hex.ViewModels;
 /// pane reads with, undo, save and copy, and the assistant's tools over the same state. What bytes and offsets <em>mean</em> — an offset
 /// typed or linked, a search pattern, a dump, a decoding — is the model's (<see cref="Models"/>); how they are drawn is the view's.
 /// </summary>
-public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDisposable
+public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDisposable, IEditedPage
 {
     /// <summary>The most bytes one copy places on the clipboard — four MiB, twelve as hex text. A selection past it says so rather than
     /// filling the clipboard with what no program pasted into would want.</summary>
@@ -742,7 +742,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
                 }
                 else sb.Append(" No selection.");
                 return Task.FromResult(ToolResult.Ok("reported cursor/selection", sb.ToString()));
-            }),
+                }) { OnScreenOnly = true },
 
         // ── Navigate (auto-run — moves the cursor/selection, nothing committed) ──
         new DelegateClientTool(
@@ -759,7 +759,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
                 offset = Math.Clamp(offset, 0, vlen - 1);
                 await _shell.RunOnUiAsync(() => { SetCursor(offset); ScrollToRow(offset / 16); });
                 return ToolResult.Ok($"cursor at 0x{offset:X}", $"Moved the cursor to 0x{offset:X} ({offset:N0}).");
-            }),
+            }) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "select_range",
@@ -781,7 +781,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
                 return ToolResult.Ok(
                     $"selected {SelectionLength:N0} byte(s) at 0x{SelectionStart:X}",
                     $"Selected 0x{SelectionStart:X}-0x{SelectionStart + SelectionLength - 1:X} ({SelectionLength:N0} bytes).");
-            }),
+                    }) { OnScreenOnly = true },
 
         // ── Change display setting (auto-run — reversible, not committed) ──
         new DelegateClientTool(
@@ -866,4 +866,14 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     /// <summary>This tab's zoom over the shell's text size. Both panes take it, so the hex grid and the
     /// decoded text stay row-aligned.</summary>
     public TextZoom Zoom { get; } = new();
+
+    /// <inheritdoc/>
+    public bool HoldsUnsavedEdits => IsModified;
+
+    /// <inheritdoc/>
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        if (SaveCommand.CanExecute(null)) await _shell.RunOnUiAsync(async () => { await SaveCommand.ExecuteAsync(null); return true; });
+        return !IsModified;
+    }
 }

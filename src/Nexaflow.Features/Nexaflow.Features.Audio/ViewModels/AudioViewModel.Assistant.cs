@@ -68,7 +68,7 @@ public sealed partial class AudioViewModel
             "Start, pause, toggle or stop playback of the current track.",
             [new ClientToolParameter("action", "One of: play, pause, toggle, stop.")],
             ToolSafety.SafeOperation,
-            (args, _) => ControlPlaybackAsync(ToolArgs.Str(args, "action"))),
+            (args, _) => ControlPlaybackAsync(ToolArgs.Str(args, "action"))) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "seek",

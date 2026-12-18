@@ -149,7 +149,7 @@ public partial class PdfView : UserControl
         if (_loaded || Model is not { } model) return;
         _loaded = true;
 
-        await model.LoadAsync();
+        await model.EnsureLoadedAsync();
         Pages.Focus();
     }
 

@@ -4,6 +4,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Assistant.FilePages;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -18,6 +19,7 @@ namespace Nexaflow.Tests.Agent;
 /// <item><c>tool:viewlet:&lt;Type&gt;/&lt;tool&gt;</c> — for every tool a shown viewlet adds to the file pane.</item>
 /// <item><c>tool:standing/&lt;tool&gt;</c> — for every tool the features offer on every page.</item>
 /// <item><c>tool:shell/&lt;tool&gt;</c> — for every tool the workspace offers on every page: the shell's, what it can make, what it can work through.</item>
+/// <item><c>tool:files/&lt;tool&gt;</c> — for every tool a run is given on a page whose files it works on through their own pages (<see cref="RunPages"/>).</item>
 /// <item><c>action:&lt;Owner&gt;/&lt;AutomationId&gt;</c> — for every id the views declare (<see cref="AutomationIdInventory"/>), the owner the feature or library
 /// whose view declares it: what a user can reach, which is the actions among them.</item>
 /// </list>
@@ -70,6 +72,8 @@ internal static class AgentCoverageKeys
             foreach (var tool in source.Tools) Offered("tool:standing/" + tool.Name, source);
         foreach (var tool in OfferedOnEveryPage())
             Offered("tool:shell/" + tool.Name, tool);
+        foreach (var tool in new RunPages(Substitute.For<IFilePageSource>(), _ => null, _ => null, _ => { }, _ => [], _ => StringComparison.Ordinal).Tools)
+            Offered("tool:files/" + tool.Name, tool);
         return new AgentToolInventory(keys, assemblies);
     }
 

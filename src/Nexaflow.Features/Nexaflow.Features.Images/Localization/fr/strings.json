@@ -239,7 +239,7 @@
   "Images.Generate.Download": "Télécharger le modèle",
   "Images.Toolbar.EditTip": "Modifier cette image (E)",
 
-  "Images.Action.Edit": "Modifier",
+  "Images.Action.AsImageEditor": "En tant qu'éditeur d'images",
   "Images.Action.EditTip": "Modifier dans l'éditeur d'images",
   "Images.Action.EditDescription": "Éditeur d'images",
   "Images.Action.RevertEdits": "Annuler les modifications",

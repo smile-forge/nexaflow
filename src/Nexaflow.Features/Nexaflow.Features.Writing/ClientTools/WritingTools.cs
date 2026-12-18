@@ -144,7 +144,7 @@ internal static class WritingTools
         ToolSafety.SafeOperation,
         async (_, _) => await vm.CopyShownAsync()
             ? ToolResult.Ok("copied", "Copied the words on screen to the clipboard.")
-            : ToolResult.Error("clipboard busy", "Another application held the clipboard open, so nothing was copied."));
+            : ToolResult.Error("clipboard busy", "Another application held the clipboard open, so nothing was copied.")) { OnScreenOnly = true };
 
     // ── Writing (approval-gated) ────────────────────────────────────────────
 

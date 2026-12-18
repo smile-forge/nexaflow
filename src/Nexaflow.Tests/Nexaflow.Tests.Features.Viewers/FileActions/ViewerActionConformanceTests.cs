@@ -137,18 +137,6 @@ public class ShowLogActionConformance : ViewerActionConformanceTests
 }
 
 [TestClass]
-[CoversNode("markdown-open-action")]
-public class ShowMarkdownActionConformance : ViewerActionConformanceTests
-{
-    protected override IFileAction CreateAction(IShellServices shell) =>
-        new Nexaflow.Features.Writing.Markdown.FileActions.ShowMarkdownAction(shell);
-    protected override string ExpectedPageKind => Nexaflow.Features.Writing.WritingTabRegistration.StaticPageKind;
-    protected override string AcceptableFile   => @"C:\notes\readme.md";
-
-
-}
-
-[TestClass]
 [CoversNode("writing-as-writing")]
 public class AsWritingActionConformance : ViewerActionConformanceTests
 {

@@ -60,8 +60,10 @@ public sealed class VfsPlaces(IVirtualFileSystem vfs, IShellServices shell) : IF
             ShownName   = vfs.IsOnLocation(path) ? vfs.GetDisplayName(path) : listed.Name,
             Path        = path,
             IsFolder    = isFolder,
+            IsHidden    = listed.IsHidden || listed.IsSystem,
             Size        = isFolder ? 0 : listed.Size,
             Modified    = listed.Modified,
+            Created     = listed.Created,
             InContainer = inArchive,
             TypeName    = NativeBinding.FileTypes.NameFor(listed.IsDirectory ? string.Empty : Path.GetExtension(listed.Name), listed.IsDirectory),
             PosixMode   = listed.Mode,
@@ -91,6 +93,7 @@ public sealed class VfsPlaces(IVirtualFileSystem vfs, IShellServices shell) : IF
                         ShownName = vfs.IsOnLocation(child) ? vfs.GetDisplayName(child) : entry.Name,
                         Path      = child,
                         IsFolder  = true,
+                        IsHidden  = entry.IsHidden || entry.IsSystem,
                     });
                 }
             }

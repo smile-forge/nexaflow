@@ -60,7 +60,7 @@ public partial class Model3DView : UserControl, IKeyboardHandler, IDisposable
     {
         if (page.IsLoaded) return;
         page.CategoricalPalette = SwatchPalette();
-        await page.LoadAsync();
+        await page.EnsureLoadedAsync();
         await page.TakeSnapshotAsync(CancellationToken.None);
     }
 

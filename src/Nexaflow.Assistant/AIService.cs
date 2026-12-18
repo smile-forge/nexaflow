@@ -1102,6 +1102,10 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         // What the user is looking at as they asked, read on the caller's thread before anything is awaited.
         var (context, pageTools, scope) = GatherContext(page, includeContext);
 
+        // A folder open in a tab gives the files in it, each through its own page, as a tab of it would: the pages are this run's.
+        var filePages = FilePagesFor(page, includeContext);
+        if (filePages is not null) pageTools.AddRange(filePages.Tools);
+
         ModelRoute? route;
         try { route = await RouteAsync(AiAbility.GeneralIntelligence, input, options.History, ct); }
         catch (OperationCanceledException) { return null; }
@@ -1119,7 +1123,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
             StepsEnded run;
             try
             {
-                run = await RunStepsAsync(route.Model, page, context, includeContext, pageTools, input, null, approval, options,
+                run = await RunStepsAsync(route.Model, page, context, includeContext, pageTools, filePages, input, null, approval, options,
                                           Delegates(route.Reader, approval, scope), ran, ct);
             }
             catch (LlmProviderException failed) when (route.HandOverTo is not null)
@@ -1133,25 +1137,51 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
             {
                 approval.ReportProgress(Str.Format("Shell.AiResponse.HandingOverFormat", larger.Name));
                 var taken = new List<LlmMessage>();
-                run = await RunStepsAsync(larger, page, context, includeContext, pageTools, input, HandOver(stuck.Why), approval,
+                run = await RunStepsAsync(larger, page, context, includeContext, pageTools, filePages, input, HandOver(stuck.Why), approval,
                                           options with { History = [.. options.History, .. ran] }, Delegates(route.Model, approval, scope), taken, ct);
                 ran.AddRange(taken.Skip(1));   // the first is the hand-over, said to the model and not by the user
             }
 
             if (run.Stuck is { } unfinished)
             {
-                ran.Add(new(LlmRole.Assistant, unfinished.Message));
-                approval.ShowFinal(unfinished.Message);
-                return AiResponse.AsMessage(unfinished.Message, run.Artifacts);
+                // Stopped before it finished: edits it left unsaved go with its pages, and the answer says so.
+                var message = filePages?.Close() is { Count: > 0 } discarded
+                    ? unfinished.Message + "\n\n" + FilePages.RunPages.DiscardedNote(discarded)
+                    : unfinished.Message;
+                ran.Add(new(LlmRole.Assistant, message));
+                approval.ShowFinal(message);
+                return AiResponse.AsMessage(message, run.Artifacts);
             }
             return run.Response;
         }
-        finally { options.Ran?.Invoke(ran); }
+        finally
+            {
+                options.Ran?.Invoke(ran);
+
+                // The run's pages close with it. One stopped by the user, or refused, has no answer to say so in: the user is told.
+                if (filePages?.Close() is { Count: > 0 } lost)
+                    _workspace.ShellServices?.ShowNotification(FilePages.RunPages.DiscardedNote(lost));
+            }
 
         static string HandOver(string why) =>
             $"A smaller model began the request above, and what it did and what came of it are above too. It stopped because {why}. " +
             "Take the request over from where it stands: what it did has been done.";
     }
+
+    /// <summary>
+    /// The pages a run works on files through, for a page whose files can be worked on so (a folder tab, a conversation with one
+    /// pinned); null for any other. Each file's page is the tab already showing it, or one made without a tab as a conversation's
+    /// context pages are, and offers its tools as it does in a tab.
+    /// </summary>
+    private FilePages.RunPages? FilePagesFor(IPageViewModel? page, bool includeContext)
+        => includeContext && page is IFilePageSource { OffersFilePages: true } source && _workspace.ShellServices is { } shell
+            ? new FilePages.RunPages(source,
+                                     opening => shell.FindTab(opening.PageKind, opening.Parameters),
+                                     opening => _features.CreateTab(opening.PageKind, _workspace, opening.Parameters),
+                                     shell.AdoptTab,
+    viewModel => [.. PageToolsOf(viewModel).Select(Offered).OfType<IClientTool>()],
+                                     _workspace.Vfs.GetNameComparison)
+            : null;
 
     /// <summary>The models a run on a larger model may hand work to: the machine's own, to read for it.</summary>
     private IReadOnlyList<IClientTool> Delegates(ILlmProvider? reader, IAIResponseHandler approval, PathScope scope)
@@ -1186,8 +1216,8 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// </summary>
     private async Task<StepsEnded> RunStepsAsync(
         ILlmProvider provider, IPageViewModel? page, string context, bool includeContext, List<IClientTool> pageTools,
-        string input, string? handOver, IAIResponseHandler approval, AgentRunOptions options, IReadOnlyList<IClientTool> delegates,
-        List<LlmMessage> added, CancellationToken ct)
+        FilePages.RunPages? filePages, string input, string? handOver, IAIResponseHandler approval, AgentRunOptions options,
+        IReadOnlyList<IClientTool> delegates, List<LlmMessage> added, CancellationToken ct)
     {
         var ranker = ToolChooser.Picks(pageTools.Count) ? GetProvider(AiAbility.Disambiguation) : null;
         var artifacts = new List<string>();   // files the tools read/created, for conversation context
@@ -1305,6 +1335,22 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
                     {
                         approval.EndReplyDraft(keep: false);
                         return new(null, artifacts, Unanswered(taken.Ended?.Reason));
+                    }
+
+                    // Edits the run made through a file's page and left unsaved: the model is told once, before it finishes, to
+                    // save them or show them to the user. Still unsaved when it finishes again, they are discarded, and the
+                    // answer says so.
+                    if (filePages?.Unsaved is { Count: > 0 } unsaved)
+                    {
+                        if (!filePages.ToldOfUnsaved)
+                        {
+                            filePages.ToldOfUnsaved = true;
+                            KeepNarration(approval, turn);
+                            messages.Add(protocol.Said(taken));
+                            messages.Add(new(LlmRole.User, FilePages.RunPages.UnsavedNotice(unsaved)));
+                            continue;
+                        }
+                        final += "\n\n" + FilePages.RunPages.DiscardedNote(filePages.Close());
                     }
                     messages.Add(new(LlmRole.Assistant, final));
                     approval.ShowFinal(final);

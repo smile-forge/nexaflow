@@ -71,6 +71,7 @@
   "Shell.Documents.Announce.SummarizingFirst": "Summarising it first, in the background. The answer comes when it's ready.",
   "Shell.Documents.SummaryNameFormat": "{0} (summary)",
   "Shell.Documents.TranslationNameFormat": "{0} ({1})",
+  "Shell.FilePages.DiscardedFormat": "Edits to {0} were not saved, so they were discarded.",
   "Shell.Documents.Announce.Summarize": "summarise",
   "Shell.Documents.Announce.Translate": "translate",
   "Shell.Documents.Announce.IntoFormat": "{0} into {1}",

@@ -22,7 +22,7 @@ namespace Nexaflow.Features.Logs.ViewModels;
 /// The file is read the first time the page is shown, and watched while it is on screen: a change while it is away waits until it is back.
 /// </para>
 /// </summary>
-public sealed partial class LogViewModel : ObservableObject, IDisposable, IPageViewModel, IContextPreview
+public sealed partial class LogViewModel : ObservableObject, IDisposable, IPageViewModel, IContextPreview, ILoadsWhenUsed
 {
     /// <summary>How much of a long log's end is read before it is shown, the rest read in behind.</summary>
     private const int TailBytes = 4 * 1024 * 1024;

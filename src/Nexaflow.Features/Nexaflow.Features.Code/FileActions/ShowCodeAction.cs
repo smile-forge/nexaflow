@@ -29,11 +29,10 @@ public sealed class ShowCodeAction : IFileAction, ICacheable
     public bool   CanPerformAction       => true;
     public bool   OpensViewer            => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        _shellServices.OpenTab("Code", new Dictionary<string, string> { ["path"] = filePath });
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(_shellServices, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new("Code", new() { ["path"] = filePath });
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
     {

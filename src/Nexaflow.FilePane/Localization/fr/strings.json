@@ -21,6 +21,11 @@
   "FilePane.Footer.FolderCountMany": "{0} dossiers",
   "FilePane.Footer.FileCountOne": "{0} fichier",
   "FilePane.Footer.FileCountMany": "{0} fichiers",
+  "FilePane.Footer.HiddenFormat": "{0} ({1} masqué(s))",
+  "FilePane.Stack.Name": "{0} – {1}",
+  "FilePane.Stack.Type": "Pile de {0} · {1}",
+  "FilePane.Stack.Count": "×{0}",
+  "FilePane.Stack.Tip": "{0} fichiers, modifiés du {1} au {2}",
   "FilePane.Footer.SelectedFormat": "{0} sélectionné(s)  ·  ",
   "FilePane.Footer.FoldersOnly.Tooltip": "Afficher uniquement les dossiers",
   "FilePane.Footer.FilesOnly.Tooltip": "Afficher uniquement les fichiers"

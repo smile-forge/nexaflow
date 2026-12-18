@@ -18,7 +18,7 @@ public sealed class ShowHdf5Action(IShellServices shell) : IFileAction, ICacheab
     public string ExperienceId => "/hdf5";
     public string ExperienceDescription => Str.Get("Hdf5.Action.OpenDescription");
 
-    public string DisplayName => Str.Get("Hdf5.Action.Open");
+    public string DisplayName => Str.Get("Hdf5.Action.AsHdf5");
     public IconRef Icon       => IconRef.Emoji("🗃");
     public string? Tooltip    => Str.Get("Hdf5.Action.OpenTooltip");
 
@@ -31,12 +31,10 @@ public sealed class ShowHdf5Action(IShellServices shell) : IFileAction, ICacheab
     /// <summary>The viewer reads through the VFS, so a file inside an archive opens too.</summary>
     public bool RequiresFullyBackedPath => false;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        if (!Hdf5Location.HasHdf5Extension(filePath)) return Task.FromResult(false);
-        shell.OpenTab(Hdf5TabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = filePath });
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(shell, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => Hdf5Location.HasHdf5Extension(filePath) ? new PageOpening(Hdf5TabRegistration.StaticPageKind, new() { ["path"] = filePath }) : null;
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
     {

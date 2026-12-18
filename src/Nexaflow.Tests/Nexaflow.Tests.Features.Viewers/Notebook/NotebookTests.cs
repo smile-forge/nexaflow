@@ -73,7 +73,7 @@ public class NotebookTests
         var path = Path.Combine(TestSampleData.Path("notebook"), "notebook.ipynb");
         var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
 
-        await vm.LoadAsync();
+        await vm.EnsureLoadedAsync();
 
         Assert.IsTrue(vm.IsLoaded);
         Assert.IsTrue(vm.Cells.Any(c => c.IsMarkdown), "has a markdown cell");

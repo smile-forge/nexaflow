@@ -39,6 +39,14 @@ public interface IClientTool
     bool ExemptFromRepeatGuard => false;
 
     /// <summary>
+    /// True for a tool that means the page as the user has it in front of them: what is on screen, where it is scrolled, what they
+    /// have picked in it, what it plays to them. A page nothing draws — one an assistant run works on without a tab, one pinned only
+    /// to a conversation — has none of that, so such a tool is not offered on it. A tool that renders the page's content for the
+    /// model to look at is not one of these: it means the content, wherever the page is. Default: false.
+    /// </summary>
+    bool OnScreenOnly => false;
+
+    /// <summary>
     /// The abilities the tool needs a model for: one any of whose abilities has no model to serve it is not offered. One waiting
     /// on a download is offered, and its first use offers the download. A tool whose result is a picture needs
     /// <see cref="AiAbility.ImageRecognition"/>, which a General Intelligence model that sees pictures itself meets too; one whose
