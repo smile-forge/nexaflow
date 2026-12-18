@@ -1,0 +1,120 @@
+{
+  "branch": "claude/this-pc-device-issues-8e316b",
+  "nodes": {
+    "io-locations-pool": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/LocationSessionPool.cs",
+          "class": "LocationSessionPool"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/RuntimeLocations.cs",
+          "class": "RuntimeLocations"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/LocationCondition.cs",
+          "class": "LocationCondition"
+        }
+      ]
+    },
+    "io-locations-contract": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/ILocationProvider.cs",
+          "class": "ILocationProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/ILocationSession.cs",
+          "class": "ILocationSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/ConnectionProfile.cs",
+          "class": "ConnectionProfile"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Terminal/ITerminalTransport.cs",
+          "class": "ITerminalTransport"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Locations/ILocationActivity.cs",
+          "class": "ILocationActivity"
+        }
+      ]
+    },
+    "io-locations-wsl": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslLocationProvider.cs",
+          "class": "WslLocationProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslSession.cs",
+          "class": "WslSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslHelperLink.cs",
+          "class": "WslHelperLink"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslHelperDeployment.cs",
+          "class": "WslHelperDeployment"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslShell.cs",
+          "class": "WslShell"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslRegistry.cs",
+          "class": "WslRegistry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslTerminal.cs",
+          "class": "WslTerminal"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslShellEnvironment.cs",
+          "class": "WslShellEnvironment"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslShell.cs",
+          "class": "WslShell",
+          "method": "RunProgramAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.WslHelper/Programs/ProgramRequests.cs",
+          "class": "ProgramRequests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wsl/WslRunningDistros.cs",
+          "class": "WslRunningDistros"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 3,
+  "touched_nodes": [
+    "io-locations-contract",
+    "io-locations-pool",
+    "io-locations-wsl"
+  ]
+}

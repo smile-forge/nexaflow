@@ -50,4 +50,11 @@ public interface IThisPcItemProvider
     /// sync client appeared. Consumers re-query. May fire on any thread; the file browser marshals.
     /// </summary>
     event Action? Changed;
+
+    /// <summary>
+    /// Raised with a row's id when what <see cref="GetDetailAsync"/> would say of it may have changed while the rows have not — a distro
+    /// started, a connect to it failed. Consumers probe that row again. May fire on any thread. Most rows' detail changes only with
+    /// their set, so by default it never fires.
+    /// </summary>
+    event Action<string>? DetailChanged { add { } remove { } }
 }

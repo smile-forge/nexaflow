@@ -70,6 +70,7 @@ public sealed class LocationSessionPool : IAsyncDisposable
                 {
                     NativeRoots = entry.NativeRoots,
                     NativePaths = entry.NativeRoots.Count > 0 ? provider as ILocationNativePaths : null,
+                    Condition   = entry,
                 });
             }
         }
@@ -139,7 +140,7 @@ public sealed class LocationSet
 /// it from closing while idle.
 /// </summary>
 internal sealed class PooledConnection(ConnectionProfile connection, ILocationProvider provider, ICredentialSource credentials,
-                                       TimeSpan idleTime, TimeProvider time) : ILocationSessionSource
+                                       TimeSpan idleTime, TimeProvider time) : ILocationSessionSource, ILocationConditionSource
 {
     private readonly Lock _gate = new();
     private Task<PooledLocationSession>? _connecting;
@@ -147,6 +148,9 @@ internal sealed class PooledConnection(ConnectionProfile connection, ILocationPr
     private ITimer? _idle;
     private int _inUse;
     private bool _closed;
+
+    /// <summary>Why the last connect failed, until one succeeds.</summary>
+    private string? _failure;
 
     /// <summary>How many sets hold this entry. Guarded by the pool's lock.</summary>
     public int Holders;
@@ -168,26 +172,38 @@ internal sealed class PooledConnection(ConnectionProfile connection, ILocationPr
         return await connecting.WaitAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Connects once for every caller waiting; one caller giving up does not stop the others' connect.</summary>
+    /// <summary>Connects once for every caller waiting; one caller giving up does not stop the others' connect. A failure is kept as the
+    /// connection's condition until a connect succeeds.</summary>
     private async Task<PooledLocationSession> ConnectAsync()
     {
         ILocationSession inner;
         try { inner = await provider.ConnectAsync(connection, credentials, CancellationToken.None).ConfigureAwait(false); }
-        catch
+        catch (Exception failure)
         {
-            lock (_gate) _connecting = null;
+            lock (_gate)
+            {
+                _connecting = null;
+                _failure    = failure.Message;
+            }
+            ConditionChanged?.Invoke();
             throw;
         }
 
+        PooledLocationSession? session = null;
         lock (_gate)
         {
             _connecting = null;
             if (!_closed)
             {
-                _session = new PooledLocationSession(inner, this);
+                _failure = null;
+                _session = session = new PooledLocationSession(inner, this);
                 Restart();
-                return _session;
             }
+        }
+        if (session is not null)
+        {
+            ConditionChanged?.Invoke();
+            return session;
         }
         await inner.DisposeAsync().ConfigureAwait(false);
         throw Gone();
@@ -212,7 +228,7 @@ internal sealed class PooledConnection(ConnectionProfile connection, ILocationPr
         }
     }
 
-    /// <summary>The session's link dropped: let it go, so the next use connects afresh.</summary>
+    /// <summary>The session's link dropped: let it go, so the next use connects afresh — the location may have stopped.</summary>
     public void Lost(PooledLocationSession session)
     {
         lock (_gate)
@@ -221,6 +237,7 @@ internal sealed class PooledConnection(ConnectionProfile connection, ILocationPr
             _session = null;
         }
         _ = session.RetireAsync();
+        ConditionChanged?.Invoke();
     }
 
     /// <summary>Starts the idle time over, unless something is using the session. Under the lock.</summary>
@@ -241,7 +258,28 @@ internal sealed class PooledConnection(ConnectionProfile connection, ILocationPr
             _session = null;
         }
         _ = session.RetireAsync();
+        ConditionChanged?.Invoke();
     }
+
+    /// <summary>Failed while the last connect's failure stands; running while a session is live, without asking; otherwise as the
+    /// backend says, if it can (<see cref="ILocationActivity"/>), and ready when it cannot.</summary>
+    public async ValueTask<LocationCondition> GetConditionAsync(CancellationToken ct)
+    {
+        string? failure;
+        bool live;
+        lock (_gate)
+        {
+            failure = _failure;
+            live    = _session is not null;
+        }
+        if (failure is not null) return new(LocationReadiness.Failed, failure);
+        if (live || provider is not ILocationActivity activity) return LocationCondition.Ready;
+        return await activity.IsRunningAsync(connection, ct).ConfigureAwait(false) is false
+            ? new LocationCondition(LocationReadiness.Stopped)
+            : LocationCondition.Ready;
+    }
+
+    public event Action? ConditionChanged;
 
     public async Task CloseAsync()
     {

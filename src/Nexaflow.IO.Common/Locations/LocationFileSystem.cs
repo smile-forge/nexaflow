@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -26,6 +27,9 @@ public sealed partial class LocationFileSystem : IVirtualFileSystem, ILocationPu
     private LocationMount[] _locations = [];
     private IReadOnlyList<UnreachableLocation> _unreachable = [];
 
+    /// <summary>The handler each mount's condition is followed by, so a mount let go stops being followed.</summary>
+    private readonly ConcurrentDictionary<LocationMount, Action> _following = new();
+
     public LocationFileSystem(IVirtualFileSystem shared) => _shared = shared;
 
     // ── Locations ───────────────────────────────────────────────────────────
@@ -48,6 +52,27 @@ public sealed partial class LocationFileSystem : IVirtualFileSystem, ILocationPu
         remove => LocationsChanged -= value;
     }
 
+    /// <summary>What a mounted location is doing now, as its pooled connection keeps track; ready when nothing does.</summary>
+    public ValueTask<LocationCondition> ConditionAsync(string id, CancellationToken ct)
+        => Volatile.Read(ref _locations).FirstOrDefault(l => IdEquals(l.Id, id))?.Condition is { } condition
+            ? condition.GetConditionAsync(ct)
+            : new(LocationCondition.Ready);
+
+    public event Action<string>? ConditionChanged;
+
+    /// <summary>Says a mount's condition changes as this file system's, with its id.</summary>
+    private void Follow(LocationMount location)
+    {
+        if (location.Condition is not { } condition) return;
+        Action told = () => ConditionChanged?.Invoke(location.Id);
+        if (_following.TryAdd(location, told)) condition.ConditionChanged += told;
+    }
+
+    private void Unfollow(LocationMount location)
+    {
+        if (location.Condition is { } condition && _following.TryRemove(location, out var told)) condition.ConditionChanged -= told;
+    }
+
     /// <summary>Sets the connections the runtime could not mount, with why, for <see cref="Unreachable"/>.</summary>
     public void ReportUnreachable(IReadOnlyList<UnreachableLocation> unreachable)
     {
@@ -66,26 +91,31 @@ public sealed partial class LocationFileSystem : IVirtualFileSystem, ILocationPu
         if (_shared.Mounts.Any(m => IdEquals(m.Id, location.Id)))
             throw new ArgumentException($"Location id '{location.Id}' already names a mount.", nameof(location));
 
+        LocationMount[] current;
         while (true)
         {
-            var current = Volatile.Read(ref _locations);
+            current = Volatile.Read(ref _locations);
             if (current.Contains(location)) return;
             var next = current.Where(l => !IdEquals(l.Id, location.Id)).Append(location).ToArray();
             if (ReferenceEquals(Interlocked.CompareExchange(ref _locations, next, current), current)) break;
         }
+        foreach (var replaced in current.Where(l => IdEquals(l.Id, location.Id))) Unfollow(replaced);
+        Follow(location);
         LocationsChanged?.Invoke();
     }
 
     /// <summary>Stops routing <c>::{id}</c>, if it was. The session itself belongs to its source.</summary>
     public void UnregisterLocation(string id)
     {
+        LocationMount[] current;
         while (true)
         {
-            var current = Volatile.Read(ref _locations);
+            current = Volatile.Read(ref _locations);
             if (!current.Any(l => IdEquals(l.Id, id))) return;
             var next = current.Where(l => !IdEquals(l.Id, id)).ToArray();
             if (ReferenceEquals(Interlocked.CompareExchange(ref _locations, next, current), current)) break;
         }
+        foreach (var gone in current.Where(l => IdEquals(l.Id, id))) Unfollow(gone);
         LocationsChanged?.Invoke();
     }
 
@@ -110,6 +140,7 @@ public sealed partial class LocationFileSystem : IVirtualFileSystem, ILocationPu
             var next = current.Append(location).ToArray();
             if (ReferenceEquals(Interlocked.CompareExchange(ref _locations, next, current), current)) break;
         }
+        Follow(location);
         LocationsChanged?.Invoke();
         return new Publication(this, location);
     }
@@ -124,6 +155,7 @@ public sealed partial class LocationFileSystem : IVirtualFileSystem, ILocationPu
             var next = current.Where(l => !l.Equals(location)).ToArray();
             if (ReferenceEquals(Interlocked.CompareExchange(ref _locations, next, current), current)) break;
         }
+        Unfollow(location);
         LocationsChanged?.Invoke();
     }
 

@@ -19,6 +19,7 @@
   "Wsl.Open.NothingOpensFormat": "Rien dans l'application n'ouvre {0}.",
   "Wsl.Rename.CannotNameFormat": "« {0} » ne peut pas être un nom dans un dossier Linux.",
   "Wsl.ThisPc.TypeLabel": "Linux (WSL)",
+  "Wsl.ThisPc.Stopped": "Arrêtée — l'ouvrir la démarre",
 
   "Wsl.Copy.IntoFormat": "Copie de {0} vers {1}",
   "Wsl.Copy.ItemsFormat": "{0} éléments",

@@ -72,7 +72,11 @@ internal sealed class ProvidedRootFixture : IDisposable
 
     public void Dispose()
     {
-        lock (Registered) Registered.Remove(MountId);
+        lock (Registered)
+        {
+            Registered.Remove(MountId);
+            FakeCloudProvider.Stopped.Remove(MountId);
+        }
         try { VirtualFileSystem.Instance.UnregisterMount(MountId); } catch { }
         try { Directory.Delete(RealRoot, recursive: true); } catch { }
     }
@@ -86,6 +90,20 @@ internal sealed class ProvidedRootFixture : IDisposable
         public event Action? Changed;
 
         public void Raise() => Changed?.Invoke();
+
+        /// <summary>The fixtures whose place says it is there but not running; guarded by <see cref="Registered"/>.</summary>
+        public static readonly HashSet<string> Stopped = [];
+
+        private static event Action<string>? DetailChangedEverywhere;
+
+        /// <summary>Tells every This PC watching that <paramref name="id"/>'s detail changed.</summary>
+        public static void RaiseDetail(string id) => DetailChangedEverywhere?.Invoke(id);
+
+        public event Action<string>? DetailChanged
+        {
+            add => DetailChangedEverywhere += value;
+            remove => DetailChangedEverywhere -= value;
+        }
 
         public IReadOnlyList<ThisPcItem> GetItems()
         {
@@ -102,7 +120,17 @@ internal sealed class ProvidedRootFixture : IDisposable
 
         public async Task<ThisPcItemDetail> GetDetailAsync(ThisPcItem item, CancellationToken ct = default)
             => await VirtualFileSystem.Instance.IsDirectoryAsync(item.TargetPath, ct)
-                ? new ThisPcItemDetail { Available = true, HasChildren = await VirtualFileSystem.Instance.HasChildFoldersAsync(item.TargetPath, ct) }
+                ? new ThisPcItemDetail
+                {
+                    Available   = true,
+                    HasChildren = await VirtualFileSystem.Instance.HasChildFoldersAsync(item.TargetPath, ct),
+                    Stopped     = IsStopped(item.Id),
+                }
                 : new ThisPcItemDetail { Available = false };
+
+        private static bool IsStopped(string id)
+        {
+            lock (Registered) return Stopped.Contains(id);
+        }
     }
 }

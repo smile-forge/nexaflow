@@ -64,6 +64,13 @@ public sealed class WslBackendTests
     }
 
     [TestMethod]
+    public void TheRunningDistros_AreTheNamesWslListed_OneALine()
+    {
+        CollectionAssert.AreEqual(new[] { "Ubuntu", "docker-desktop" }, WslRunningDistros.Parse("Ubuntu\r\ndocker-desktop\r\n\r\n").ToArray());
+        Assert.AreEqual(0, WslRunningDistros.Parse("").Count, "none running: --quiet prints nothing");
+    }
+
+    [TestMethod]
     public void ADistroIsAConnectionNamedForIt_ReachableAtItsShare()
     {
         var connection = WslLocationProvider.ConnectionFor(new WslDistro("Ubuntu-24.04", 2, true));

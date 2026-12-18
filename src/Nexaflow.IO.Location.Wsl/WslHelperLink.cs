@@ -26,6 +26,13 @@ internal sealed class WslHelperLink : IAsyncDisposable
     private int _lastId;
     private int _gone;
 
+    /// <summary>How many of the helper's first lines on stderr are kept to say why it stopped, and how long they are waited for.</summary>
+    private const int SaidLines = 3;
+    private static readonly TimeSpan SaidWait = TimeSpan.FromSeconds(1);
+
+    /// <summary>The helper's first lines on stderr — a loader's "Error loading shared library …" when it could not start at all.</summary>
+    private readonly ConcurrentQueue<string> _said = new();
+
     public WslHelperLink(string distro, Process process)
     {
         _distro     = distro;
@@ -34,7 +41,9 @@ internal sealed class WslHelperLink : IAsyncDisposable
         _fromHelper = process.StandardOutput.BaseStream;
         process.ErrorDataReceived += (_, e) =>
         {
-            if (!string.IsNullOrEmpty(e.Data)) Trace.TraceWarning($"WSL helper in {distro}: {e.Data}");
+            if (string.IsNullOrEmpty(e.Data)) return;
+            if (_said.Count < SaidLines) _said.Enqueue(e.Data);
+            Trace.TraceWarning($"WSL helper in {distro}: {e.Data}");
         };
         process.BeginErrorReadLine();
         _reading = Task.Run(ReadAsync);
@@ -219,6 +228,14 @@ internal sealed class WslHelperLink : IAsyncDisposable
         {
             why = broken;
         }
+
+        // A helper that could not start says why on stderr, which may still be on its way once stdout has closed.
+        if (!_closing.IsCancellationRequested)
+        {
+            using var patience = new CancellationTokenSource(SaidWait);
+            try { await _process.WaitForExitAsync(patience.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+        }
         End(why);
     }
 
@@ -230,7 +247,8 @@ internal sealed class WslHelperLink : IAsyncDisposable
     }
 
     private LocationException Disconnected(string path, Exception? why = null)
-        => new(LocationError.Disconnected, path, $"The WSL helper in '{_distro}' stopped.", why);
+        => new(LocationError.Disconnected, path,
+               _said.IsEmpty ? $"The WSL helper in '{_distro}' stopped." : $"The WSL helper in '{_distro}' stopped: {string.Join(" ", _said)}", why);
 
     /// <summary>The <see cref="LocationException"/> a <see cref="WslReply.Failed"/> frame stands for; a failure with no
     /// common meaning is a plain <see cref="IOException"/>.</summary>

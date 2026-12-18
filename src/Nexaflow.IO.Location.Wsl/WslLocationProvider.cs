@@ -8,7 +8,7 @@ namespace Nexaflow.IO.Location.Wsl;
 /// host is this PC, so nothing read there leaves it, and its files are reachable as Windows paths, which a reader that
 /// needs one is handed with no copy.
 /// </summary>
-public sealed class WslLocationProvider : ILocationProvider, ILocationDiscovery, ILocationNativePaths
+public sealed class WslLocationProvider : ILocationProvider, ILocationDiscovery, ILocationNativePaths, ILocationActivity
 {
     /// <summary>The kind a distro's connection has, and the scheme of its display form: <c>wsl://Ubuntu/home</c>.</summary>
     public const string WslKind = "wsl";
@@ -31,6 +31,12 @@ public sealed class WslLocationProvider : ILocationProvider, ILocationDiscovery,
 
     public ValueTask<IReadOnlyList<ConnectionProfile>> DiscoverAsync(CancellationToken ct)
         => new(Task.Run<IReadOnlyList<ConnectionProfile>>(() => [.. WslRegistry.Read().Select(ConnectionFor)], ct));
+
+    /// <summary>Whether WSL is running the distro now, as it lists its running distros — which starts none; null when it cannot say.</summary>
+    public async ValueTask<bool?> IsRunningAsync(ConnectionProfile connection, CancellationToken ct)
+        => await WslRunningDistros.ListAsync(ct).ConfigureAwait(false) is { } running
+            ? running.Contains(connection.Host, StringComparer.OrdinalIgnoreCase)
+            : null;
 
     /// <summary>Raised when a distro is installed, removed or made the default. The registry is watched from the first
     /// subscriber on.</summary>

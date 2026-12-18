@@ -92,4 +92,11 @@ public sealed record ThisPcItemDetail
 
     /// <summary>A truer icon kind now that the device has answered — a solid-state volume — or null to keep the row's.</summary>
     public ThisPcItemIcon? Icon { get; init; }
+
+    /// <summary>The place is there but not running — a distro WSL has not started; opening it starts it. Only with
+    /// <see cref="Available"/>.</summary>
+    public bool Stopped { get; init; }
+
+    /// <summary>What the row's hover says — why it cannot be reached, or that opening it starts it — or null for nothing to say.</summary>
+    public string? Note { get; init; }
 }
