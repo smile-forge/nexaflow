@@ -38,4 +38,7 @@ public sealed class OpenAsEmailAction(IShellServices shell) : IFileAction, ICach
             new Dictionary<string, string> { ["path"] = first });
         return Task.FromResult(true);
     }
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => EmailFileTypes.IsEmail(filePath) ? new PageOpening(EmailTabRegistration.StaticPageKind, new() { ["path"] = filePath }) : null;
 }

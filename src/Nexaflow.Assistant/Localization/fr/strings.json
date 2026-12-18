@@ -68,6 +68,7 @@
   "Shell.Documents.Announce.SummarizingFirst": "Je le résume d'abord, en arrière-plan. La réponse viendra quand elle sera prête.",
   "Shell.Documents.SummaryNameFormat": "{0} (résumé)",
   "Shell.Documents.TranslationNameFormat": "{0} ({1})",
+  "Shell.FilePages.DiscardedFormat": "Les modifications de {0} n'ont pas été enregistrées : elles ont été abandonnées.",
   "Shell.Documents.Announce.Summarize": "résumer",
   "Shell.Documents.Announce.Translate": "traduire",
   "Shell.Documents.Announce.IntoFormat": "{0} en {1}",

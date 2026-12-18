@@ -30,7 +30,7 @@ namespace Nexaflow.Features.Writing.ViewModels;
 /// session's (<see cref="WritingSession"/>), and what the footer says is the format's (<see cref="IWritingTally"/>); what is here is what the
 /// page shows and what its buttons do.
 /// </summary>
-public sealed partial class WritingViewModel : ObservableObject, IPageViewModel, IContextPreview
+public sealed partial class WritingViewModel : ObservableObject, IPageViewModel, IContextPreview, IEditedPage
 {
     // ── File state ────────────────────────────────────────────────────────
 
@@ -650,6 +650,16 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
             if (SaveCommand.CanExecute(null)) await SaveCommand.ExecuteAsync(null);
             return true;
         });
+    }
+
+    /// <summary>The document holds edits not yet written to its file.</summary>
+    public bool HoldsUnsavedEdits => IsDirty;
+
+    /// <summary>Writes the document's edits to its file, as its save does: true when nothing is left unsaved.</summary>
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        if (IsDirty) await SaveFromToolAsync();
+        return !IsDirty;
     }
 
     /// <summary>

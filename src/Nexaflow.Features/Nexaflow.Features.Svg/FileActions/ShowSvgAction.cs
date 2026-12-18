@@ -26,11 +26,10 @@ public sealed class ShowSvgAction(IShellServices shell) : IFileAction, ICacheabl
     public bool CanPerformAction => true;
     public bool OpensViewer => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        shell.OpenTab(SvgTabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = filePath });
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(shell, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new(SvgTabRegistration.StaticPageKind, new() { ["path"] = filePath });
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
     {

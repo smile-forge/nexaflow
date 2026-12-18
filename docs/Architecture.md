@@ -662,6 +662,7 @@ Key `IFileAction` members:
 | `SupportsMultipleFiles` | Whether the action can receive a collection |
 | `CanPerformAction` | Computed gate (e.g. checks selection state) |
 | `PerformActionAsync(string)` / `PerformActionAsync(IEnumerable<string>)` | Execute the action, answering whether it did something now — the strip's success tick. Awaitable, because on a location a rename or a delete knows how it went only after a round trip; an action that only opens a tab answers at once |
+| `ViewerPageFor(string)` | For an action that `OpensViewer`: the page (`PageOpening` — kind and parameters) it opens a tab with on a file, null for one it does not show. The assistant makes that page without a tab to use the viewer's tools on a file in a folder open in a tab |
 
 `IFileCreateAction.CreateItemAsync` answers the path of the item it made, which the browser selects.
 
@@ -866,6 +867,17 @@ they made themselves. `ResolveInFolder` is the stricter test for a new file — 
   generation tools read pictures only from it and save only into a folder in it; `ask_local_model` reads only files in
   it; `open_page` refuses a parameter the page does not declare and holds each declared `PageParameter.OnDisk` value to
   it (a web address is no place on disk).
+- **A file's own page**, for a folder open in a tab (`IFilePageSource`, the folder tab, and a conversation with one pinned): a run
+  works on a file in the folder, or under it, through the page a double-click opens it in, so the model has the tools a tab of
+  it would give. The folder answers which page (`PageForFileAsync`), holding the file to its grant by `FsTool.TryResolve` and
+  never answering on This PC; the viewer is the one `DefaultFileOpener` picks, and its action names the page it opens a tab with
+  (`IFileAction.ViewerPageFor`, which `ViewerActionConformanceTests` holds to that tab). The run uses the tab already showing the
+  file, or makes the page without a tab as a conversation's context pages are, and offers its tools through `file_tools` and
+  `use_file_tool`, each call with the page tool's own safety and announcement. The pages are the run's (`RunPages`, in
+  `Nexaflow.Assistant/FilePages`): before the model finishes it is told once of edits a page it made holds unsaved
+  (`IEditedPage`), which `save_edits` writes and `show_edits` hands to the window as tabs of their own
+  (`ShellServices.AdoptTab`); still unsaved when it finishes, they are discarded with the run's pages and the answer names the
+  files. A tab's own page is never closed or discarded by a run.
 - **Something made with nowhere to go** — a generation tool asked to save nowhere, the assistant's `cut_out`, a video
   frame cut out — is kept under `DraftLocation` and handed to `IShellServices.HandleObject` as a `DraftFile`. The
   viewer for its kind claims it and opens it as a draft tab: `DraftBanner` over the page, its `DraftSaving` keeping the

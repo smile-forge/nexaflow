@@ -31,7 +31,7 @@ namespace Nexaflow.Features.WindowsFileSystem.ViewModels;
 /// the assistant is given is the model's. It is the pane's <see cref="IFilePaneCommands"/>: what a right-click, a drag or a rename
 /// in the pane means here.
 /// </summary>
-public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISearchable, IPasteTarget, ISelectionProvider, IFilePaneCommands
+public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISearchable, IFilePageSource, IPasteTarget, ISelectionProvider, IFilePaneCommands
 {
     /// <summary>The tab, named in no UI toolkit.</summary>
     public FileSystemModel Model { get; }
@@ -717,6 +717,10 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     public IReadOnlyList<IClientTool> GetClientTools() => Model.Assistance.GetClientTools();
     public string? GetSecurityContext() => Model.Assistance.GetSecurityContext();
     public ContextGrant GetContextGrant() => Model.Assistance.GetContextGrant();
+
+    public Task<FilePageAnswer> PageForFileAsync(string file, CancellationToken ct) => Model.Assistance.PageForFileAsync(file, ct);
+
+    public bool OffersFilePages => Model.Assistance.OffersFilePages;
     public ContextSecurityRisk GetContextSecurityRisk() => Model.Assistance.GetContextSecurityRisk();
     public IContext? GetContextObject() => Model.Assistance.GetContextObject();
 

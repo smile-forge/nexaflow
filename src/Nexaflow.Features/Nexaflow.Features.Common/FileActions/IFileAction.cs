@@ -76,6 +76,14 @@ namespace Nexaflow.Features.Common
         bool OpensViewer => false;
 
         /// <summary>
+        /// The page this action shows <paramref name="filePath"/> in, the one its tab is opened with, for an action that
+        /// <see cref="OpensViewer"/>; null for any other action, and for a file this one does not show. The assistant makes this
+        /// page without a tab to use the viewer's own tools on a file in a folder the user has open, so it is the page a tab
+        /// would show. Defaults to null.
+        /// </summary>
+        PageOpening? ViewerPageFor(string filePath) => null;
+
+        /// <summary>
         /// Whether the action strip shows its success-tick flash after this action runs. Defaults
         /// to <c>true</c>. Chooser/gateway actions whose completion can't be detected reliably set
         /// this <c>false</c> — e.g. the "Open With" dialog, which doesn't report cancellation

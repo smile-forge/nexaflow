@@ -105,13 +105,14 @@ public abstract class ViewerActionConformanceTests : FileActionConformanceTests
                                   Arg.Any<Page?>(), Arg.Any<bool>()))
              .Do(ci =>
              {
-                 var p = ci.ArgAt<Dictionary<string, string>?>(1) ?? [];
-                 tabs.Add(new Opened(ci.ArgAt<string>(0),
-                                     string.Join(", ", p.Select(kv => $"{Normalise(kv.Key)}={kv.Value}")
-                                                        .OrderBy(s => s))));
+                 tabs.Add(OpenedAs(ci.ArgAt<string>(0), ci.ArgAt<Dictionary<string, string>?>(1)));
              });
         return (CreateAction(shell), tabs);
     }
+
+    /// <summary>A page opened with <paramref name="parameters"/>, rendered as a recorded tab is.</summary>
+    private static Opened OpenedAs(string pageKind, Dictionary<string, string>? parameters) =>
+        new(pageKind, string.Join(", ", (parameters ?? []).Select(kv => $"{Normalise(kv.Key)}={kv.Value}").OrderBy(s => s)));
 
     /// <summary>
     /// Folds the singular and plural spellings of the path parameter together. A tab that accepts both
@@ -186,6 +187,30 @@ public abstract class ViewerActionConformanceTests : FileActionConformanceTests
             $"'{single.DisplayName}' opened different tabs for {path} than for a one-item selection of it:\n"
             + $"  one file : {string.Join(" | ", singleTabs)}\n"
             + $"  selection: {string.Join(" | ", multiTabs)}");
+    }
+
+    /// <summary>
+    /// The page a viewer names for a file (<see cref="IFileAction.ViewerPageFor"/>) is the tab it opens on it: the assistant makes
+    /// that page without a tab to use the viewer's tools on the file, so it must be the page a tab would show. A file the viewer does
+    /// not open it names no page for.
+    /// </summary>
+    [TestMethod]
+    public Task ThePageItNamesForAFile_IsTheTabItOpens() => AssertPageIsTheTab(AcceptableFile);
+
+    [TestMethod]
+    public Task ThePageItNamesForAFileItDoesNotHandle_IsTheTabItOpens() => AssertPageIsTheTab(FileThisActionDoesNotHandle);
+
+    private async Task AssertPageIsTheTab(string path)
+    {
+        var (action, tabs) = Arrange();
+        var page = action.ViewerPageFor(path);
+        await action.PerformActionAsync(path);
+
+        if (tabs.Count == 0)
+            Assert.IsNull(page, $"'{action.DisplayName}' opens no tab on {path}, so it names no page");
+        else
+            Assert.AreEqual(tabs.Single(), page is null ? null : OpenedAs(page.PageKind, page.Parameters),
+                $"'{action.DisplayName}' names a page for {path} other than the tab it opens");
     }
 
     [TestMethod]

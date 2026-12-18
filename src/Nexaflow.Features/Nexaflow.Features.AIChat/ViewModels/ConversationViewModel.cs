@@ -20,7 +20,7 @@ namespace Nexaflow.Features.AIChat.ViewModels;
 /// messages (<see cref="ConversationMemory"/>), the pinned pages' tools (<see cref="PinnedToolUnion"/>) and the analysis kept for it
 /// (<see cref="ConversationAnalysisStore"/>).
 /// </summary>
-public partial class ConversationViewModel : ObservableObject, IPageViewModel, IAIResponseHandler, IContextItemReceiver
+public partial class ConversationViewModel : ObservableObject, IPageViewModel, IAIResponseHandler, IContextItemReceiver, IFilePageSource
 {
     private readonly IAIService    _aiService;
     private readonly IShellServices _shell;
@@ -1097,4 +1097,24 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
             if (c.Page.ViewModel is IPageViewModel vm) grant = grant.With(vm.GetContextGrant());
         return grant;
     }
+
+    /// <summary>Files are worked on through their pages where a page pinned here offers it: a folder.</summary>
+    public bool OffersFilePages => FilePageSources.Any();
+
+    /// <summary>The page a file opens in, answered by the first pinned page that shows it; else why none does.</summary>
+    public async Task<FilePageAnswer> PageForFileAsync(string file, CancellationToken ct)
+    {
+        FilePageAnswer? refused = null;
+        foreach (var source in FilePageSources.ToList())
+        {
+            var answer = await source.PageForFileAsync(file, ct);
+            if (answer.Page is not null) return answer;
+            refused ??= answer;
+        }
+        return refused ?? FilePageAnswer.Refused("No folder is pinned to this conversation: files are worked on only inside a folder pinned to it.");
+    }
+
+    /// <summary>The pinned pages whose files can be worked on through their pages.</summary>
+    private IEnumerable<IFilePageSource> FilePageSources
+        => ContextItems.Select(c => c.Page.ViewModel).OfType<IFilePageSource>().Where(s => s.OffersFilePages);
 }

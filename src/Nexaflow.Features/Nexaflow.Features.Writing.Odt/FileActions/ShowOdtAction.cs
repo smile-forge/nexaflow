@@ -26,11 +26,10 @@ public sealed class ShowOdtAction(IShellServices shell) : IFileAction, ICacheabl
     /// <summary>Opens an internal viewer tab, so the "Define New" wizard lists it as a viewer target.</summary>
     public bool OpensViewer => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        shell.OpenTab("Writing", Opening(filePath));
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(shell, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new("Writing", Opening(filePath));
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default) =>
         filePaths.FirstOrDefault() is { } path ? PerformActionAsync(path, ct) : Task.FromResult(false);

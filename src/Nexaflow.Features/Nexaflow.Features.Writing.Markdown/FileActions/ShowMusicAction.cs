@@ -39,11 +39,10 @@ public class ShowMusicAction : IFileAction, ICacheable
     public bool   CanPerformAction       => true;
     public bool   OpensViewer            => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        _shellServices.OpenTab("Writing", ShowMarkdownAction.Opening(filePath));
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(_shellServices, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new("Writing", ShowMarkdownAction.Opening(filePath));
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
     {
