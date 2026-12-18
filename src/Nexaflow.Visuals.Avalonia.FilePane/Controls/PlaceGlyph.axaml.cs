@@ -7,7 +7,8 @@ namespace Nexaflow.Visuals.Avalonia.FilePane.Controls;
 /// <summary>
 /// Draws a place home lists by its <see cref="Kind"/> and <see cref="Status"/>, which it states as pseudo-classes
 /// (<c>:disk</c> with <c>:hdd</c>/<c>:ssd</c>/<c>:network</c>/<c>:optical</c>, <c>:removable</c>, <c>:cloud</c>, <c>:linux</c>,
-/// <c>:phone</c>, <c>:folder</c>; <c>:loading</c>, <c>:unavailable</c>) for its styles to show the right silhouette and tint.
+/// <c>:phone</c>, <c>:folder</c>; <c>:loading</c>, <c>:unavailable</c>, <c>:stopped</c>) for its styles to show the right silhouette
+/// and tint.
 /// </summary>
 public partial class PlaceGlyph : UserControl
 {
@@ -75,5 +76,6 @@ public partial class PlaceGlyph : UserControl
         PseudoClasses.Set(":folder", kind == PlaceIcon.Folder);
         PseudoClasses.Set(":loading", Status == PlaceStatus.Reading);
         PseudoClasses.Set(":unavailable", Status == PlaceStatus.Unavailable);
+        PseudoClasses.Set(":stopped", Status == PlaceStatus.Stopped);
     }
 }

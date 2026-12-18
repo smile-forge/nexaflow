@@ -3,8 +3,9 @@ using System.Runtime.CompilerServices;
 
 namespace Nexaflow.FilePane;
 
-/// <summary>Whether a place home lists has answered: listed at once as reading, then ready or not there.</summary>
-public enum PlaceStatus { Reading, Ready, Unavailable }
+/// <summary>Whether a place home lists has answered: listed at once as reading, then ready, stopped — there, but not running until it is
+/// opened, which starts it — or not there.</summary>
+public enum PlaceStatus { Reading, Ready, Unavailable, Stopped }
 
 /// <summary>The picture a place home lists is drawn with.</summary>
 public enum PlaceIcon { Disk, SolidState, Network, Removable, Optical, Cloud, Linux, Phone, Folder }
@@ -23,7 +24,12 @@ public sealed class PlaceFacts : INotifyPropertyChanged
     private string _kindLabel = string.Empty;
     private bool _hasChildren;
 
+    private string? _note;
+
     public PlaceStatus Status { get => _status; set => Set(ref _status, value); }
+
+    /// <summary>It can be gone into: ready, or stopped — which going into starts.</summary>
+    public bool CanGoInto => _status is PlaceStatus.Ready or PlaceStatus.Stopped;
 
     public PlaceIcon Icon { get => _icon; set => Set(ref _icon, value); }
 
@@ -42,6 +48,9 @@ public sealed class PlaceFacts : INotifyPropertyChanged
     /// <summary>It holds folders: its node in the tree gets an expander once it is ready.</summary>
     public bool HasChildren { get => _hasChildren; set => Set(ref _hasChildren, value); }
 
+    /// <summary>What hovering it says — why it cannot be reached, or that opening it starts it — or null for nothing.</summary>
+    public string? Note { get => _note; set => Set(ref _note, value); }
+
     /// <summary>Takes on a newer reading of the same place.</summary>
     public void TakeOn(PlaceFacts fresh)
     {
@@ -52,6 +61,7 @@ public sealed class PlaceFacts : INotifyPropertyChanged
         FileSystem  = fresh._fileSystem;
         KindLabel   = fresh._kindLabel;
         HasChildren = fresh._hasChildren;
+        Note        = fresh._note;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -23,6 +23,15 @@ public class WpdLocationTests
     }
 
     [TestMethod]
+    public void AVolumesPortableDeviceView_IsNotAPortableDevice()
+    {
+        Assert.IsTrue(PortableDevices.IsVolumeView(
+            @"SWD\WPDBUSENUM\_??_USBSTOR#DISK&VEN_GENERIC&PROD_FLASH_DISK&REV_8.07#802E34F5&0#{53F56307-B6BF-11D0-94F2-00A0C91EFB8B}"));
+        Assert.IsFalse(PortableDevices.IsVolumeView(@"USB\VID_04E8&PID_6860&MS_COMP_MTP&SAMSUNG_Android\8&130557e0&2&0000"));
+        Assert.IsFalse(PortableDevices.IsVolumeView(null));
+    }
+
+    [TestMethod]
     public async Task APluggedInPhone_IsFound_AndListsWhatItShares()
     {
         var provider = new WpdLocationProvider();

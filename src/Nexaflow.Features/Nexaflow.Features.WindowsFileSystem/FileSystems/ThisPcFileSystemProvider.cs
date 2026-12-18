@@ -27,6 +27,10 @@ public sealed class ThisPcFileSystemProvider(IShellServices shell, IVirtualFileS
     /// <summary>The places in This PC's order, as last listed.</summary>
     private IReadOnlyList<FilePaneItem> _listed = [];
 
+    /// <summary>The rows whose contributor said their detail changed, to be probed again at the next listing — by the contributor's id,
+    /// since the registry hands out a fresh contributor each time it is asked; touched only on the shell's thread.</summary>
+    private readonly HashSet<(string ProviderId, string Id)> _restless = [];
+
     public string Id => "this-pc";
 
     /// <summary>Above every place it lists: home is the one path nothing else owns.</summary>
@@ -88,14 +92,16 @@ public sealed class ThisPcFileSystemProvider(IShellServices shell, IVirtualFileS
                 known.Row.Place.Icon       = IconOf(row.Item.Icon);
             }
 
-            // A place the reader came to, or asked to read again, is asked again; one that only changed keeps what it said.
-            var probe = !known.Settled || read != FilePaneRead.Changed;
+            // A place the reader came to, or asked to read again, is asked again, as is one its contributor said has changed; one that only
+            // changed with the rest keeps what it said.
+            var probe = !known.Settled || read != FilePaneRead.Changed || _restless.Contains((row.Provider.ProviderId, row.Item.Id));
             if (probe) known.Row.Place!.Status = PlaceStatus.Reading;
             _places[path] = (known.Row, Settled: known.Settled && !probe);
             listed.Add(known.Row);
             if (probe) _ = SettleAsync(row, known.Row);
         }
 
+        _restless.Clear();
         foreach (var gone in _places.Keys.Where(path => !seen.Contains(path)).ToList()) _places.Remove(gone);
         Timing.Note("ThisPC.rows", listed.Count.ToString());
         return _listed = listed;
@@ -117,7 +123,8 @@ public sealed class ThisPcFileSystemProvider(IShellServices shell, IVirtualFileS
         if (detail.FileSystem is { } fileSystem) facts.FileSystem = fileSystem;
         if (detail.Icon is { } icon) facts.Icon = IconOf(icon);
         facts.HasChildren = detail.Available && detail.HasChildren;
-        facts.Status      = detail.Available ? PlaceStatus.Ready : PlaceStatus.Unavailable;
+        facts.Status      = !detail.Available ? PlaceStatus.Unavailable : detail.Stopped ? PlaceStatus.Stopped : PlaceStatus.Ready;
+        facts.Note        = detail.Note;
 
         if (_places.TryGetValue(place.Path, out var known) && ReferenceEquals(known.Row, place))
             _places[place.Path] = (place, Settled: true);
@@ -152,17 +159,25 @@ public sealed class ThisPcFileSystemProvider(IShellServices shell, IVirtualFileS
     public bool IsWithin(string path, string folder) => path.Length == 0 && folder.Length == 0;
 
     /// <summary>This PC changes when a contributor says so — a drive plugged in, a sync folder added in Options — or the runtime's
-    /// mounts do; the contributors may say so from any thread.</summary>
+    /// mounts do; and a row is probed again when its contributor says its detail changed — a distro started. The contributors may say so
+    /// from any thread.</summary>
     public IDisposable? Watch(FilePaneFolder folder, Action<FilePaneChange> changed)
     {
         void Changed() => _ = shell.RunOnUiAsync(() => changed(FilePaneChange.All));
 
         var contributors = registry.ThisPcItemProviders;
+        var details = contributors.Select(contributor => (Contributor: contributor, Told: (Action<string>)(id => _ = shell.RunOnUiAsync(() =>
+        {
+            _restless.Add((contributor.ProviderId, id));
+            changed(FilePaneChange.All);
+        })))).ToList();
         foreach (var contributor in contributors) contributor.Changed += Changed;
+        foreach (var (contributor, told) in details) contributor.DetailChanged += told;
         vfs.MountsChanged += Changed;
         return new Unwatch(() =>
         {
             foreach (var contributor in contributors) contributor.Changed -= Changed;
+            foreach (var (contributor, told) in details) contributor.DetailChanged -= told;
             vfs.MountsChanged -= Changed;
         });
     }

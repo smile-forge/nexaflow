@@ -126,7 +126,8 @@
                                     <ContentControl Content="{Binding Place}">
                                         <ContentControl.ContentTemplate>
                                             <DataTemplate x:DataType="fp:PlaceFacts">
-                                                <controls:PlaceGlyph Kind="{Binding Icon}" Status="{Binding Status}" Width="18" Height="18" GlyphSize="12" DotSize="6"/>
+                                                <controls:PlaceGlyph Kind="{Binding Icon}" Status="{Binding Status}" Width="18" Height="18" GlyphSize="12" DotSize="6"
+                                                                     ToolTip.Tip="{Binding Note}"/>
                                             </DataTemplate>
                                         </ContentControl.ContentTemplate>
                                     </ContentControl>
@@ -174,7 +175,8 @@
                     <DataTemplate x:DataType="fp:FilePaneItem">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
                             <controls:PlaceGlyph Kind="{Binding Place.Icon, FallbackValue={x:Static fp:PlaceIcon.Disk}}"
-                                                 Status="{Binding Place.Status, FallbackValue={x:Static fp:PlaceStatus.Ready}}" Margin="0,0,6,0"/>
+                                                 Status="{Binding Place.Status, FallbackValue={x:Static fp:PlaceStatus.Ready}}" Margin="0,0,6,0"
+                                                                      ToolTip.Tip="{Binding Place.Note, FallbackValue={x:Null}}"/>
                             <TextBlock Text="{Binding ShownName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource TextBrush}"/>
                         </StackPanel>

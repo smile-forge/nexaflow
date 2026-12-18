@@ -158,6 +158,66 @@ public sealed class LocationSessionPoolTests
     }
 
     [TestMethod]
+    public async Task AFailedConnect_IsTheLocationsCondition_UntilOneSucceeds_AndTheRuntimeSaysOfWhich()
+    {
+        var registry = new LocationProviderRegistry();
+        registry.Register(new MemoryLocationProvider());
+        await using var pool = new LocationSessionPool(registry, new StoredCredentials(null), Idle, _clock);
+        var mount = pool.Acquire([new ConnectionProfile("memory-later", "memory", "Later", "pool-later")]).Mounts.Single();
+        var files = new LocationFileSystem(VirtualFileSystem.Instance);
+        files.RegisterLocation(mount);
+        ILocationDirectory directory = files;
+        var told = new List<string>();
+        directory.ConditionChanged += told.Add;
+
+        Assert.AreEqual(LocationCondition.Ready, await directory.ConditionAsync("memory-later", default), "nothing has failed yet");
+        await Assert.ThrowsExactlyAsync<LocationException>(async () => await mount.Sessions.GetSessionAsync(default));
+        var failed = await directory.ConditionAsync("memory-later", default);
+        Assert.AreEqual(LocationReadiness.Failed, failed.Readiness);
+        StringAssert.Contains(failed.Reason!, "pool-later", "the backend's own words say why");
+
+        MemoryLocationHost.Publish(new MemoryLocationHost("pool-later", TimeSpan.Zero));
+        try
+        {
+            await mount.Sessions.GetSessionAsync(default);
+            Assert.AreEqual(LocationCondition.Ready, await directory.ConditionAsync("memory-later", default), "a connect that succeeds clears the failure");
+            CollectionAssert.AreEqual(new[] { "memory-later", "memory-later" }, told, "the failed connect and the one that succeeded are each said, of that location");
+        }
+        finally
+        {
+            MemoryLocationHost.Withdraw("pool-later");
+            files.UnregisterLocation("memory-later");
+        }
+    }
+
+    [TestMethod]
+    public async Task ALocationItsBackendSaysIsNotRunning_IsStopped_UntilASessionToItIsLive()
+    {
+        var registry = new LocationProviderRegistry();
+        registry.Register(new SaysWhetherRunning(new MemoryLocationProvider(_host)));
+        await using var pool = new LocationSessionPool(registry, new StoredCredentials(null), Idle, _clock);
+        var set   = pool.Acquire([Nas()]);
+        var mount = set.Mounts.Single();
+
+        Assert.AreEqual(LocationReadiness.Stopped, (await mount.Condition!.GetConditionAsync(default)).Readiness);
+        await SessionOf(set);
+        Assert.AreEqual(LocationCondition.Ready, await mount.Condition.GetConditionAsync(default), "a live session is a running location, without asking");
+    }
+
+    /// <summary>A backend whose locations run apart from Nexaflow, saying none is running.</summary>
+    private sealed class SaysWhetherRunning(ILocationProvider inner) : ILocationProvider, ILocationActivity
+    {
+        public string Kind => inner.Kind;
+
+        public LocationCapabilities Capabilities => inner.Capabilities;
+
+        public ValueTask<ILocationSession> ConnectAsync(ConnectionProfile profile, ICredentialSource credentials, CancellationToken ct)
+            => inner.ConnectAsync(profile, credentials, ct);
+
+        public ValueTask<bool?> IsRunningAsync(ConnectionProfile connection, CancellationToken ct) => new(false);
+    }
+
+    [TestMethod]
     public async Task DisposingThePoolClosesEverySession()
     {
         var set = _pool.Acquire([Nas()]);

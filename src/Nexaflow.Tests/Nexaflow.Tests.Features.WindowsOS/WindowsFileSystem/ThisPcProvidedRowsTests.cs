@@ -93,6 +93,24 @@ public class ThisPcProvidedRowsTests
     }
 
     [TestMethod]
+    public async Task ARowWhoseDetailChanged_IsProbedAgain_AndAStoppedPlaceStillOpens()
+    {
+        using var fx = new ProvidedRootFixture();
+        var vm = await fx.ThisPcAsync();
+        // This PC on screen: the view attaches the tab and shows the pane, which watches what it lists.
+        vm.AttachToShell();
+        vm.Model.Pane.Attach();
+        await WaitForAsync(() => Row(fx, vm).Place!.Status == PlaceStatus.Ready, "the place settles ready first");
+
+        lock (ProvidedRootFixture.Registered) ProvidedRootFixture.FakeCloudProvider.Stopped.Add(fx.MountId);
+        ProvidedRootFixture.FakeCloudProvider.RaiseDetail(fx.MountId);
+
+        await WaitForAsync(() => Row(fx, vm).Place!.Status == PlaceStatus.Stopped,
+                           "a row its contributor says has changed is probed again, though the rows themselves did not change");
+        Assert.IsTrue(Row(fx, vm).Place!.HasChildren, "a stopped place still opens: opening it starts it");
+    }
+
+    [TestMethod]
     public async Task AProvidedRowShowsNoSizeBecauseWeDoNotWalkTheTreeToInventOne()
     {
         using var fx = new ProvidedRootFixture();

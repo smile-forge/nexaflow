@@ -134,7 +134,7 @@ public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
         set
         {
             if (_isExpanded == value) return;
-            if (Item?.Place is { Status: not PlaceStatus.Ready }) return;
+            if (Item?.Place is { CanGoInto: false }) return;
             _isExpanded = value;
             OnPropertyChanged();
             if (value) _ = LoadChildrenAsync();
@@ -177,7 +177,7 @@ public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
     /// something that is not there.</summary>
     private void OfferExpander(PlaceFacts facts)
     {
-        if (facts.Status == PlaceStatus.Ready && facts.HasChildren && Children.Count == 0 && !ChildrenLoaded)
+        if (facts.CanGoInto && facts.HasChildren && Children.Count == 0 && !ChildrenLoaded)
             Children.Add(Dummy);
     }
 

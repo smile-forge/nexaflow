@@ -148,6 +148,20 @@ public class FilePaneTreeNodeTests
         Assert.AreEqual(1, node.Children.Count, "ready and holding folders, it can be opened");
     }
 
+    [TestMethod]
+    public void AStoppedPlace_OffersItsExpander_AndOpens_SinceOpeningItStartsIt()
+    {
+        var node  = Place("Ubuntu", "::wsl-ubuntu");
+        var facts = node.Item!.Place!;
+
+        facts.HasChildren = true;
+        facts.Status      = PlaceStatus.Stopped;
+        Assert.AreEqual(1, node.Children.Count, "a distro WSL has not started can still be opened");
+
+        node.IsExpanded = true;
+        Assert.IsTrue(node.IsExpanded);
+    }
+
     // ── PropertyChanged ───────────────────────────────────────────────────────
 
     [TestMethod]

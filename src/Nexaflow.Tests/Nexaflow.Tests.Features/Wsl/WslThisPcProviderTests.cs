@@ -13,13 +13,26 @@ public sealed class WslThisPcProviderTests
 {
     private sealed class Locations : ILocationDirectory
     {
+        private readonly Dictionary<string, LocationCondition> _conditions = [];
+
         public IReadOnlyList<MountedLocation> Mounted { get; set; } = [];
 
         public IReadOnlyList<UnreachableLocation> Unreachable { get; set; } = [];
 
         public event Action? Changed;
 
+        public event Action<string>? ConditionChanged;
+
         public void Change() => Changed?.Invoke();
+
+        public ValueTask<LocationCondition> ConditionAsync(string id, CancellationToken ct)
+            => new(_conditions.GetValueOrDefault(id, LocationCondition.Ready));
+
+        public void Condition(string id, LocationCondition condition)
+        {
+            _conditions[id] = condition;
+            ConditionChanged?.Invoke(id);
+        }
     }
 
     private static MountedLocation Distro(string name)
@@ -57,5 +70,30 @@ public sealed class WslThisPcProviderTests
 
         Assert.IsTrue(told);
         CollectionAssert.AreEqual(new[] { "Debian", "Alpine" }, provider.GetItems().Select(r => r.Label).ToArray(), "the default distro first");
+    }
+
+    [TestMethod]
+    public async Task ADistroWslIsNotRunning_IsStoppedButOpens_AndOneNexaflowCouldNotReach_IsOutOfReachSayingWhy()
+    {
+        var directory = new Locations { Mounted = [Distro("Ubuntu"), Distro("docker-desktop"), Nas] };
+        var provider  = new WslThisPcProvider(directory);
+        var told      = new List<string>();
+        provider.DetailChanged += told.Add;
+
+        directory.Condition("wsl-ubuntu", new LocationCondition(LocationReadiness.Stopped));
+        directory.Condition("wsl-docker-desktop", new LocationCondition(LocationReadiness.Failed,
+            "The WSL helper in 'docker-desktop' stopped: Error loading shared library libstdc++.so.6"));
+        directory.Condition("sftp-nas", new LocationCondition(LocationReadiness.Failed, "no route"));
+        var rows = provider.GetItems();
+
+        var stopped = await provider.GetDetailAsync(rows[0]);
+        Assert.IsTrue(stopped is { Available: true, Stopped: true, HasChildren: true }, "a stopped distro is there, and opening it starts it");
+        Assert.IsNotNull(stopped.Note, "its hover says opening it starts it");
+
+        var failed = await provider.GetDetailAsync(rows[1]);
+        Assert.IsFalse(failed.Available);
+        StringAssert.Contains(failed.Note!, "libstdc++", "its hover says why Nexaflow could not reach it");
+
+        CollectionAssert.AreEqual(new[] { "wsl-ubuntu", "wsl-docker-desktop" }, told, "each distro whose condition changed is probed again, and no other location");
     }
 }

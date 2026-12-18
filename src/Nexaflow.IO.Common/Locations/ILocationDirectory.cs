@@ -15,6 +15,14 @@ public interface ILocationDirectory
 
     /// <summary>Raised when either list has changed. May fire on any thread.</summary>
     event Action? Changed;
+
+    /// <summary>What a mounted location is doing now — whether it is running, or why connecting to it failed — asked off the UI thread,
+    /// and never starting it. A location nothing says otherwise of is ready.</summary>
+    ValueTask<LocationCondition> ConditionAsync(string id, CancellationToken ct) => new(LocationCondition.Ready);
+
+    /// <summary>Raised with a location's id when its condition may have changed — a connect to it succeeded, failed or dropped. May
+    /// fire on any thread.</summary>
+    event Action<string>? ConditionChanged { add { } remove { } }
 }
 
 /// <summary>A mounted location as a page shows it.</summary>

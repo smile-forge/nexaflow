@@ -4,7 +4,8 @@ using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Wsl;
 
-/// <summary>Every WSL distro the runtime has mounted, in This PC: a Linux beside Windows, each row opening the distro at its root.</summary>
+/// <summary>Every WSL distro the runtime has mounted, in This PC: a Linux beside Windows, each row opening the distro at its root, and
+/// saying whether WSL is running it or why Nexaflow could not reach it.</summary>
 public sealed class WslThisPcProvider : IThisPcItemProvider
 {
     private readonly ILocationDirectory _locations;
@@ -13,6 +14,11 @@ public sealed class WslThisPcProvider : IThisPcItemProvider
     {
         _locations = locations;
         _locations.Changed += () => Changed?.Invoke();
+        _locations.ConditionChanged += id =>
+        {
+            if (_locations.Mounted.Any(m => m.Kind == DistroPlaces.Kind && string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)))
+                DetailChanged?.Invoke(id);
+        };
     }
 
     public string ProviderId => "wsl-distros";
@@ -21,6 +27,9 @@ public sealed class WslThisPcProvider : IThisPcItemProvider
     public int SortOrder => 35;
 
     public event Action? Changed;
+
+    /// <summary>A distro started, stopped or failed to connect: its row is probed again.</summary>
+    public event Action<string>? DetailChanged;
 
     /// <summary>In the order the runtime mounted them — the default distro first.</summary>
     public IReadOnlyList<ThisPcItem> GetItems()
@@ -35,11 +44,22 @@ public sealed class WslThisPcProvider : IThisPcItemProvider
             SortOrder  = order,
         })];
 
-    /// <summary>A mounted distro is there and opens as a folder, without the distro being asked.</summary>
-    public Task<ThisPcItemDetail> GetDetailAsync(ThisPcItem item, CancellationToken ct = default)
-        => Task.FromResult(new ThisPcItemDetail
+    /// <summary>A mounted distro is there and opens as a folder — stopped when WSL is not running it, which opening it starts, and
+    /// out of reach, saying why, when Nexaflow's last connect to it failed. Nothing here starts it.</summary>
+    public async Task<ThisPcItemDetail> GetDetailAsync(ThisPcItem item, CancellationToken ct = default)
+    {
+        if (!_locations.Mounted.Any(m => string.Equals(m.Id, item.Id, StringComparison.OrdinalIgnoreCase)))
+            return new ThisPcItemDetail { Available = false };
+
+        var condition = await _locations.ConditionAsync(item.Id, ct).ConfigureAwait(false);
+        return condition.Readiness switch
         {
-            Available   = _locations.Mounted.Any(m => string.Equals(m.Id, item.Id, StringComparison.OrdinalIgnoreCase)),
-            HasChildren = true,
-        });
+            LocationReadiness.Failed  => new ThisPcItemDetail { Available = false, Note = condition.Reason },
+            LocationReadiness.Stopped => new ThisPcItemDetail
+            {
+                Available = true, HasChildren = true, Stopped = true, Note = Str.Get("Wsl.ThisPc.Stopped"),
+            },
+            _ => new ThisPcItemDetail { Available = true, HasChildren = true },
+        };
+    }
 }

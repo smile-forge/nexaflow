@@ -19,8 +19,18 @@ public static class PortableDevices
     /// <summary>GUID_DEVINTERFACE_WPD: the interface class every portable device's interface is of.</summary>
     private static readonly Guid InterfaceClass = new("6AC27878-A6FA-4155-BA85-F98F491D4F33");
 
-    /// <summary>Every portable device's interface path: phones and cameras over USB, and the views Windows makes of other things.</summary>
-    public static IReadOnlyList<string> Interfaces() => DeviceInterfaces.Of(InterfaceClass);
+    /// <summary>Every portable device's interface path: the phones and cameras — not the views Windows makes of a mass-storage volume
+    /// (<see cref="IsVolumeView"/>), which it already mounts as a drive.</summary>
+    public static IReadOnlyList<string> Interfaces()
+        => [.. DeviceInterfaces.Of(InterfaceClass).Where(path => !IsVolumeView(DeviceInterfaces.InstanceIdOf(path)))];
+
+    /// <summary>
+    /// Whether a devnode is a portable device Windows made of a volume — a USB stick, a reader in its storage mode — rather than a phone or
+    /// a camera: the WPD bus enumerator names it by the volume's device path (<c>SWD\WPDBUSENUM\_??_USBSTOR#…</c>), and the WPD file-system
+    /// driver serves it from the very volume the drive letter opens, so as a portable device it is only that drive again.
+    /// </summary>
+    public static bool IsVolumeView(string? instanceId)
+        => instanceId?.StartsWith(@"SWD\WPDBUSENUM\_??_", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>The interface paths a devnode owns — an MTP function's, usually one; none for a devnode Windows made no portable
     /// device of.</summary>

@@ -1,7 +1,8 @@
 <!--
     A place home lists, drawn by its kind: a disk's 🖴 with a dot in the kind's colour (disk, solid state, network, optical), a USB
     stick, a cloud, a penguin, a phone or a folder in theirs, and a corner badge while the place is still being read or cannot be
-    reached. The same in the places list and the folder tree; the kind and the state arrive as pseudo-classes.
+    reached; a place there but not running - a distro WSL has not started - is drawn faded, paused. The same in the places list and
+    the folder tree; the kind and the state arrive as pseudo-classes.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -54,6 +55,14 @@
             <Setter Property="Text" Value="✖"/>
             <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
         </Style>
+        <Style Selector="local|PlaceGlyph:stopped Panel#Disk, local|PlaceGlyph:stopped Viewbox#Usb, local|PlaceGlyph:stopped Viewbox#Cloud, local|PlaceGlyph:stopped Viewbox#Linux, local|PlaceGlyph:stopped Viewbox#Phone, local|PlaceGlyph:stopped TextBlock#Folder">
+            <Setter Property="Opacity" Value="0.45"/>
+        </Style>
+        <Style Selector="local|PlaceGlyph:stopped TextBlock#Badge">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Text" Value="⏸"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
     </UserControl.Styles>
 
     <Panel>
@@ -101,7 +110,7 @@
         <TextBlock Name="Folder" Text="&#x1F4C1;" FontSize="{Binding $parent[local:PlaceGlyph].GlyphSize}"
                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
-        <!-- Still being read, or out of reach. -->
+        <!-- Still being read, out of reach, or not running. -->
         <TextBlock Name="Badge" FontSize="8" HorizontalAlignment="Right" VerticalAlignment="Top"/>
     </Panel>
 </UserControl>

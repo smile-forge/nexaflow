@@ -22,4 +22,7 @@ public sealed record LocationMount(ConnectionProfile Connection, LocationCapabil
 
     /// <summary>How names map under <see cref="NativeRoots"/>; null when there are none.</summary>
     public ILocationNativePaths? NativePaths { get; init; }
+
+    /// <summary>What the location is doing now — running, stopped, failing to connect — or null where nothing keeps track.</summary>
+    public ILocationConditionSource? Condition { get; init; }
 }
