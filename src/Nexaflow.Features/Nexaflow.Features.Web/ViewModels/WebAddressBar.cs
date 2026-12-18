@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Nexaflow.Features.Web.Model;
+using Nexaflow.Interaction;
 
 namespace Nexaflow.Features.Web.ViewModels;
 
@@ -54,8 +55,9 @@ public partial class WebAddressBar : ObservableObject
         };
     }
 
-    /// <summary>What is offered under the bar, in order.</summary>
-    public ObservableCollection<WebSuggestion> Suggestions { get; } = [];
+    /// <summary>What is offered under the bar, in order — replaced whole as the text changes, so the list never stands empty between
+    /// one keystroke's offer and the next, which would close the popup under the bar and open it again.</summary>
+    public RangeObservableCollection<WebSuggestion> Suggestions { get; } = [];
 
     /// <summary>Whether the suggestions are shown: while typing, with anything to offer.</summary>
     public bool IsOffering => IsEditing && Suggestions.Count > 0;
@@ -152,8 +154,7 @@ public partial class WebAddressBar : ObservableObject
 
     private void Offer(IReadOnlyList<WebSuggestion> suggestions)
     {
-        Suggestions.Clear();
-        foreach (var suggestion in suggestions) Suggestions.Add(suggestion);
+        Suggestions.ReplaceAll(suggestions);
         Selected = Suggestions.FirstOrDefault();
     }
 

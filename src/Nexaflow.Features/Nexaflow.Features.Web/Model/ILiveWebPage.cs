@@ -22,4 +22,26 @@ public interface ILiveWebPage
 
     /// <summary>Scrolls by <paramref name="fraction"/> of the viewport's height — up when negative — and lets the page settle.</summary>
     Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct);
+
+    /// <summary>Finds <paramref name="term"/> in the page, highlighting every match and choosing the first.</summary>
+    Task FindAsync(string term, bool matchCase);
+
+    /// <summary>Chooses the next match, round to the first after the last.</summary>
+    void FindNext();
+
+    /// <summary>Chooses the match before, round to the last before the first.</summary>
+    void FindPrevious();
+
+    /// <summary>Ends finding: the highlights go.</summary>
+    void StopFinding();
+
+    /// <summary>Draws the page at <paramref name="factor"/> of its size.</summary>
+    void SetZoom(double factor);
+
+    /// <summary>Opens the browser's print preview, which prints or saves the page as a PDF.</summary>
+    void Print();
+
+    /// <summary>Goes to <paramref name="address"/> although its site's certificate failed (<see cref="CertificateProblem"/>): the
+    /// browser lets that site past for as long as it runs.</summary>
+    void ProceedPast(Uri address);
 }

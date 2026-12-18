@@ -39,7 +39,8 @@ public class WebWindowTests
         var local = Substitute.For<IWorkspaceLocalData>();
         local.FolderFor(Arg.Any<string>()).Returns(TestTemp.Root);
         _registration = new HtmlTabRegistration(_shell, VirtualFileSystem.Instance, new WebConfig(),
-                                                new WebHistory(local, new WebConfig { RecordHistory = false }));
+                                                new WebHistory(local, new WebConfig { RecordHistory = false }),
+                                                new WebZoomLevels(local), new WebDownloads(new WebConfig(), _shell));
     }
 
     private (Page Page, HtmlViewModel Model) Open(Dictionary<string, string> pageParams)

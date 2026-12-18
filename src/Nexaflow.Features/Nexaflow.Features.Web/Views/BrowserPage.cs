@@ -2,12 +2,15 @@ using System.Runtime.InteropServices;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+
 
 using Microsoft.Web.WebView2.Core;
 
 using Nexaflow.Features.Web.Model;
+using Nexaflow.Visuals.Avalonia.Common.Input;
 
 namespace Nexaflow.Features.Web.Views;
 
@@ -15,21 +18,26 @@ namespace Nexaflow.Features.Web.Views;
 /// The browser in a Web tab, as the tab drives it: the platform's own engine (<see cref="NativeWebView"/>), told to be Edge
 /// WebView2 and where to keep the user's cookies and sign-ins, and read through WebView2's own interface for what NativeWebView
 /// does not report — the document's title as it changes, the history changing, a picture of the page, a window a page asks for, a
-/// window closed by its page, and the keys a browser keeps for its address bar. It is the tab's <see cref="ILiveWebPage"/>.
+/// window closed by its page, finding in the page, its zoom, printing, how safely the page came and a certificate the browser would
+/// not trust, the browser failing, a download a page begins, and the keys pressed in the page, offered to the tab before the page.
+/// It is the tab's <see cref="ILiveWebPage"/>.
 /// </summary>
 internal sealed class BrowserPage : ILiveWebPage, IDisposable
 {
     /// <summary>How long a scroll is given to settle — and lazy content to arrive — before the page is pictured again.</summary>
     private static readonly TimeSpan ScrollSettle = TimeSpan.FromMilliseconds(250);
 
-    private const uint VkD  = 0x44;
-    private const uint VkL  = 0x4C;
-    private const uint VkF6 = 0x75;
+    /// <summary>The DevTools event that says how safely the page shown came.</summary>
+    private const string SecurityStateEvent = "Security.visibleSecurityStateChanged";
 
     private readonly NativeWebView _view;
     private CoreWebView2? _core;
-    private ControllerKeys? _keys;
+    private BrowserController? _controller;
+    private CoreWebView2DevToolsProtocolEventReceiver? _security;
     private NewWebWindow? _adopting;
+    private Uri? _navigatingTo;
+    private string? _proceedingTo;
+    private bool _browserGone;
     private bool _unavailable;
 
     public BrowserPage(NativeWebView view)
@@ -78,8 +86,40 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
     /// <summary>A page that a script opened has closed its window.</summary>
     public event Action? WindowClosing;
 
-    /// <summary>A key a browser keeps for its address bar was pressed in the page: Ctrl+L, Alt+D or F6.</summary>
-    public event Action? AddressRequested;
+    /// <summary>The page's zoom has changed — from inside the page, with Ctrl+wheel or Ctrl+plus, as from the tab.</summary>
+    public event Action<double>? ZoomChanged;
+
+    /// <summary>What finding in the page has found: how many matches, and which is chosen, counted from 1.</summary>
+    public event Action<int, int>? FindChanged;
+
+    /// <summary>The browser says how safely the page shown came.</summary>
+    public event Action<WebConnection>? ConnectionChanged;
+
+    /// <summary>A page was stopped before it showed: its site's certificate failed.</summary>
+    public event Action<CertificateProblem>? CertificateRejected;
+
+    /// <summary>The page stopped working: its process ended or hung, or the whole browser did.</summary>
+    public event Action? Crashed;
+
+    /// <summary>The browser has ended, and must be made again for <see cref="Reload"/> to show anything.</summary>
+    public event Action? RestartNeeded;
+
+    /// <summary>The whole browser ended: its window can no longer be sized or shown, and is to be taken out of the tab until it is
+    /// started again (<see cref="RestartNeeded"/>).</summary>
+    public event Action? BrowserEnded;
+
+    /// <summary>The page's address changed: a new page's, a redirect landing, or a site moving within one page (history.pushState, a
+    /// #fragment), which starts no navigation.</summary>
+    public event Action<string>? AddressChanged;
+
+    /// <summary>A page has begun a download. Left to the browser's own window when nothing takes it.</summary>
+    public event Action<IWebDownloadRequest>? DownloadRequested;
+
+    /// <summary>
+    /// A key pressed in the page, as Avalonia names it and with the modifiers held, offered to the tab before the page: true takes it
+    /// from the page.
+    /// </summary>
+    public Func<Key, KeyModifiers, bool>? OfferKey { get; set; }
 
     /// <summary>The document's title, or empty before one is known.</summary>
     public string DocumentTitle => _core?.DocumentTitle ?? string.Empty;
@@ -97,10 +137,26 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
         else _adopting = window;
     }
 
-    public void Navigate(Uri address) => _view.Navigate(address);
+    /// <summary>Goes to <paramref name="address"/> — or, with the browser ended, makes it where the browser starts again.</summary>
+    public void Navigate(Uri address)
+    {
+        if (_browserGone) _view.Source = address;
+        else _view.Navigate(address);
+    }
     public void GoBack()    => _view.GoBack();
     public void GoForward() => _view.GoForward();
-    public void Reload()    => _view.Refresh();
+
+    /// <summary>Fetches the page again — or, where the whole browser has ended, asks for it to be made again on the page.</summary>
+    public void Reload()
+    {
+        if (!_browserGone)
+        {
+            _view.Refresh();
+            return;
+        }
+        _browserGone = false;
+        RestartNeeded?.Invoke();
+    }
 
     public async Task<byte[]?> CapturePngAsync(double maxEdge, CancellationToken ct)
     {
@@ -141,6 +197,53 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
         await Task.Delay(ScrollSettle, ct);
     }
 
+    public async Task FindAsync(string term, bool matchCase)
+    {
+        if (_core is not { } core) return;
+        try
+        {
+            var options = core.Environment.CreateFindOptions();
+            options.FindTerm                  = term;
+            options.IsCaseSensitive           = matchCase;
+            options.ShouldHighlightAllMatches = true;
+            options.SuppressDefaultFindDialog = true;
+            await core.Find.StartAsync(options);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException)
+        {
+            // The page went, or would not be searched: nothing is found.
+            FindChanged?.Invoke(0, 0);
+        }
+    }
+
+    public void FindNext()     => WithFind(find => find.FindNext());
+    public void FindPrevious() => WithFind(find => find.FindPrevious());
+    public void StopFinding()  => WithFind(find => find.Stop());
+
+    public void SetZoom(double factor)
+    {
+        if (_controller is { } controller && Math.Abs(controller.Zoom - factor) > 0.001) controller.Zoom = factor;
+    }
+
+    public void Print()
+    {
+        try { _core?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser); }
+        catch (COMException) { /* the browser went first */ }
+    }
+
+    public void ProceedPast(Uri address)
+    {
+        _proceedingTo = address.Host;
+        _view.Navigate(address);
+    }
+
+    private void WithFind(Action<CoreWebView2Find> act)
+    {
+        if (_core is not { } core) return;
+        try { act(core.Find); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { /* the page went first */ }
+    }
+
     private void OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
     {
         if (e is WindowsWebView2EnvironmentRequestedEventArgs webView2) webView2.UserDataFolder = UserDataFolder;
@@ -153,24 +256,48 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
         Unhook();
         if (e.TryGetPlatformHandle() is not IWindowsWebView2PlatformHandle handle) return;
 
-        _core = CoreWebView2.CreateFromComICoreWebView2(handle.CoreWebView2);
-        _core.DocumentTitleChanged += OnDocumentTitleChanged;
-        _core.HistoryChanged       += OnHistoryChanged;
-        _core.NewWindowRequested   += OnCoreNewWindowRequested;
-        _core.WindowCloseRequested += OnWindowCloseRequested;
-        _keys = ControllerKeys.Hear(handle.CoreWebView2Controller, OnBrowserKey);
+        var core = _core = CoreWebView2.CreateFromComICoreWebView2(handle.CoreWebView2);
+        core.DocumentTitleChanged           += OnDocumentTitleChanged;
+        core.HistoryChanged                 += OnHistoryChanged;
+        core.SourceChanged                  += OnSourceChanged;
+        core.NewWindowRequested             += OnCoreNewWindowRequested;
+        core.WindowCloseRequested           += OnWindowCloseRequested;
+        core.ServerCertificateErrorDetected += OnCertificateError;
+        core.ProcessFailed                  += OnProcessFailed;
+        core.DownloadStarting               += OnDownloadStarting;
+        core.Find.MatchCountChanged         += OnFindChanged;
+        core.Find.ActiveMatchIndexChanged   += OnFindChanged;
+
+        _security = core.GetDevToolsProtocolEventReceiver(SecurityStateEvent);
+        _security.DevToolsProtocolEventReceived += OnSecurityState;
+        _ = HearSecurityAsync(core);
+
+        _controller = BrowserController.Take(handle.CoreWebView2Controller, OnBrowserKey, factor => ZoomChanged?.Invoke(factor));
 
         if (_adopting is { } window)
         {
             _adopting = null;
-            window.AdoptInto(_core);
+            window.AdoptInto(core);
+        }
+    }
+
+    /// <summary>Asks the browser to say how safely each page comes — DevTools' Security domain, which raises <see cref="SecurityStateEvent"/>.</summary>
+    private static async Task HearSecurityAsync(CoreWebView2 core)
+    {
+        try { await core.CallDevToolsProtocolMethodAsync("Security.enable", "{}"); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException)
+        {
+            // The padlock says what the address alone says.
         }
     }
 
     private void OnAdapterDestroyed(object? sender, WebViewAdapterEventArgs e) => Unhook();
 
     private void OnNavigationStarted(object? sender, WebViewNavigationStartingEventArgs e)
-        => NavigationStarting?.Invoke(e.Request?.ToString() ?? string.Empty);
+    {
+        _navigatingTo = e.Request;
+        NavigationStarting?.Invoke(e.Request?.ToString() ?? string.Empty);
+    }
 
     /// <summary>Where the browser now is: the address it settled on — after any redirect — rather than the one it was asked for.</summary>
     private void OnNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
@@ -189,19 +316,104 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
 
     private void OnWindowCloseRequested(object? sender, object e) => WindowClosing?.Invoke();
 
-    /// <summary>Takes Ctrl+L, Alt+D and F6 from the page for the address bar, as a browser does. WebView2 offers a letter only with Ctrl
-    /// or Alt held, so one offered without Alt was pressed with Ctrl.</summary>
+    /// <summary>
+    /// A certificate the browser does not trust. The site the person chose to go on to anyway is let past; a page being gone to is
+    /// stopped and its problem told; anything else the page loads from such a site — an image, a frame — is simply not loaded.
+    /// </summary>
+    private void OnCertificateError(object? sender, CoreWebView2ServerCertificateErrorDetectedEventArgs e)
+    {
+        if (!Uri.TryCreate(e.RequestUri, UriKind.Absolute, out var address))
+        {
+            e.Action = CoreWebView2ServerCertificateErrorAction.Cancel;
+            return;
+        }
+        if (string.Equals(address.Host, _proceedingTo, StringComparison.OrdinalIgnoreCase))
+        {
+            e.Action = CoreWebView2ServerCertificateErrorAction.AlwaysAllow;
+            return;
+        }
+
+        e.Action = CoreWebView2ServerCertificateErrorAction.Cancel;
+        if (_navigatingTo is { } going && Uri.Compare(going, address, UriComponents.HttpRequestUrl, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0)
+            CertificateRejected?.Invoke(new CertificateProblem(address, ErrorOf(e.ErrorStatus), CertificateOf(e.ServerCertificate)));
+    }
+
+    private static WebCertificateError ErrorOf(CoreWebView2WebErrorStatus status) => status switch
+    {
+        CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect => WebCertificateError.NameMismatch,
+        CoreWebView2WebErrorStatus.CertificateExpired               => WebCertificateError.Expired,
+        CoreWebView2WebErrorStatus.CertificateRevoked               => WebCertificateError.Revoked,
+        _                                                           => WebCertificateError.Invalid,
+    };
+
+    private static WebCertificate? CertificateOf(CoreWebView2Certificate? certificate)
+    {
+        if (certificate is null) return null;
+        try
+        {
+            return new WebCertificate(certificate.Subject, certificate.Issuer, At(certificate.ValidFrom), At(certificate.ValidTo));
+        }
+        catch (COMException)
+        {
+            return null;
+        }
+
+        static DateTimeOffset At(DateTime when)
+            => new(when.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(when, DateTimeKind.Utc) : when);
+    }
+
+    private void OnSecurityState(object? sender, CoreWebView2DevToolsProtocolEventReceivedEventArgs e)
+    {
+        var shown = Uri.TryCreate(_core?.Source, UriKind.Absolute, out var source) ? source : null;
+        if (WebConnection.FromSecurityState(e.ParameterObjectAsJson, shown) is { } connection) ConnectionChanged?.Invoke(connection);
+    }
+
+    /// <summary>
+    /// The page's process ended or hung, or the whole browser did: the page has stopped working. A frame's, a helper's or the GPU's
+    /// process the browser makes again by itself.
+    /// </summary>
+    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        switch (e.ProcessFailedKind)
+        {
+            case CoreWebView2ProcessFailedKind.BrowserProcessExited:
+                _browserGone = true;
+                BrowserEnded?.Invoke();
+                Crashed?.Invoke();
+                break;
+            case CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive:
+                Crashed?.Invoke();
+                break;
+        }
+    }
+
+    private void OnSourceChanged(object? sender, CoreWebView2SourceChangedEventArgs e)
+    {
+        if (_core is not { } core) return;
+        try { AddressChanged?.Invoke(core.Source); }
+        catch (COMException) { /* the page went first */ }
+    }
+
+    private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
+    {
+        if (DownloadRequested is { } requested) requested(new NewWebDownload(e));
+    }
+
+    private void OnFindChanged(object? sender, object e)
+    {
+        if (_core is not { } core) return;
+        try { FindChanged?.Invoke(core.Find.MatchCount, core.Find.ActiveMatchIndex); }
+        catch (COMException) { /* the page went first */ }
+    }
+
+    /// <summary>A key the browser hands over, in Windows' own code with no modifiers of its own: named, and the modifiers held with it
+    /// read, by the system's answer (<see cref="SystemInput"/>), then offered to the tab.</summary>
     private bool OnBrowserKey(BrowserKeyPress press)
     {
-        var address = press switch
-        {
-            { VirtualKey: VkL, AltHeld: false } => true,
-            { VirtualKey: VkD, AltHeld: true }  => true,
-            { VirtualKey: VkF6, AltHeld: false } => true,
-            _ => false,
-        };
-        if (address) AddressRequested?.Invoke();
-        return address;
+        if (OfferKey is not { } offer) return false;
+        var system = SystemInput.Current;
+        var key = system.KeyFromNativeCode((int)press.VirtualKey, press.KeyData);
+        return key != Key.None && offer(key, system.HeldModifiers);
     }
 
     private void OnDocumentTitleChanged(object? sender, object e) => TitleChanged?.Invoke(DocumentTitle);
@@ -220,19 +432,30 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
 
     private void Unhook()
     {
-        _keys?.Dispose();
-        _keys = null;
+        _controller?.Dispose();
+        _controller = null;
 
         if (_core is not { } core) return;
         _core = null;
         try
         {
-            core.DocumentTitleChanged -= OnDocumentTitleChanged;
-            core.HistoryChanged       -= OnHistoryChanged;
-            core.NewWindowRequested   -= OnCoreNewWindowRequested;
-            core.WindowCloseRequested -= OnWindowCloseRequested;
+            core.DocumentTitleChanged           -= OnDocumentTitleChanged;
+            core.HistoryChanged                 -= OnHistoryChanged;
+            core.SourceChanged                  -= OnSourceChanged;
+            core.NewWindowRequested             -= OnCoreNewWindowRequested;
+            core.WindowCloseRequested           -= OnWindowCloseRequested;
+            core.ServerCertificateErrorDetected -= OnCertificateError;
+            core.ProcessFailed                  -= OnProcessFailed;
+            core.DownloadStarting               -= OnDownloadStarting;
+            core.Find.MatchCountChanged         -= OnFindChanged;
+            core.Find.ActiveMatchIndexChanged   -= OnFindChanged;
+            if (_security is { } security) security.DevToolsProtocolEventReceived -= OnSecurityState;
         }
-        catch (COMException) { /* the browser went first */ }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            // The browser went first: its interface answers in a COM error, or the SDK's own refusal once it is disposed.
+        }
+        _security = null;
     }
 
     public void Dispose()

@@ -927,6 +927,22 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
         if (ActiveTab is { } tab) CloseTab(tab);
     }
 
+    /// <summary>Ctrl+T: a new tab, on the web page a new tab opens on.</summary>
+    [RelayCommand]
+    private void OpenNewTab()
+    {
+        if (AnyOverlayCoversPage) return;
+        _shellServices.OpenNewTab();
+    }
+
+    /// <summary>Ctrl+Shift+T: the tab closed last, open again.</summary>
+    [RelayCommand]
+    private void ReopenClosedTab()
+    {
+        if (AnyOverlayCoversPage) return;
+        _shellServices.ReopenClosedTab(ActiveTab);
+    }
+
     /// <summary>Ctrl+PageDown: the focused pane's next tab comes forward, round from the last to the first.</summary>
     [RelayCommand]
     private void ShowNextTab() => ShowTabAlong(+1);

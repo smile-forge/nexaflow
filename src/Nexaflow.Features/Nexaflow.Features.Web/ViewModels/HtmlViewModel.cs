@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 
@@ -10,9 +11,11 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Web.Dependencies;
 using Nexaflow.Features.Web.Model;
+using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Avalonia.Common.Previews;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Web.ViewModels;
 
@@ -28,6 +31,9 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
 
     private readonly IShellServices _shell;
     private readonly WebHistory? _history;
+    private readonly WebZoomLevels? _zoomLevels;
+    private readonly WebConfig _config;
+    private bool _zoomFromBrowser;
     private bool _resolved;
 
     /// <summary>The address the browser goes to first — <c>about:blank</c> until <see cref="Loaded"/> has worked it out.</summary>
@@ -67,8 +73,30 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     [NotifyPropertyChangedFor(nameof(WebViewVisible))]
     private bool _isCovered;
 
-    /// <summary>The browser is shown only when it's available AND not hidden behind a shell overlay.</summary>
-    public bool WebViewVisible => WebViewAvailable && !IsCovered;
+    /// <summary>The browser is shown when it's available, not hidden behind a shell overlay, and no panel stands in for the page — a
+    /// certificate that failed, or the page having stopped working.</summary>
+    public bool WebViewVisible => WebViewAvailable && !IsCovered && CertificateProblem is null && !IsCrashed;
+
+    /// <summary>How safely the page showing came: what the padlock in the address bar says.</summary>
+    [ObservableProperty] private WebConnection _connection = WebConnection.Local;
+
+    /// <summary>A page stopped because its site's certificate failed: the panel saying so stands in for the page until it is left.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WebViewVisible), nameof(HasCertificateProblem), nameof(CertificateHeading), nameof(CertificateReason))]
+    private CertificateProblem? _certificateProblem;
+
+    public bool HasCertificateProblem => CertificateProblem is not null;
+
+    /// <summary>The certificate panel's heading; empty with no problem to show.</summary>
+    public string CertificateHeading => CertificateProblem?.Heading ?? string.Empty;
+
+    /// <summary>Why the certificate failed; empty with no problem to show.</summary>
+    public string CertificateReason => CertificateProblem?.Reason ?? string.Empty;
+
+    /// <summary>The page stopped working: the panel saying so stands in for it until it is reloaded.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WebViewVisible))]
+    private bool _isCrashed;
 
     /// <summary>Whether there is a page to go back to; Back is greyed out until there is.</summary>
     [ObservableProperty]
@@ -98,16 +126,34 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     /// <param name="config">The workspace's Web settings — where the address bar searches; the defaults when none.</param>
     /// <param name="opener">The window a page asked for that this tab is to be: its browser takes the request over rather than starting
     /// on an address.</param>
+    /// <param name="zoomLevels">The zoom each site is read at in the workspace: a site's is put back as it is gone to, and kept as it
+    /// is changed. None, and every page starts at 100%.</param>
+    /// <param name="downloads">The workspace's downloads, which a download begun here joins. None, and the browser handles it.</param>
     public HtmlViewModel(string filePath, IVirtualFileSystem files, IShellServices shell, WebHistory? history = null,
-                         WebConfig? config = null, IWebWindowRequest? opener = null)
+                         WebConfig? config = null, IWebWindowRequest? opener = null, WebZoomLevels? zoomLevels = null,
+                         WebDownloads? downloads = null)
     {
-        FileName   = files.GetDisplayName(filePath);
-        _shell     = shell;
-        _history   = history;
-        Opener     = opener;
-        AddressBar = new WebAddressBar(config ?? new WebConfig(), history, address => Live?.Navigate(address));
-        Loaded     = ResolveAsync(filePath, files);
+        FileName    = files.GetDisplayName(filePath);
+        _shell      = shell;
+        _history    = history;
+        _zoomLevels = zoomLevels;
+        _config     = config ?? new WebConfig();
+        Opener      = opener;
+        Downloads   = downloads;
+        AddressBar  = new WebAddressBar(_config, history, address => Live?.Navigate(address));
+        FindBar     = new WebFindBar(() => Live);
+        Zoom.PropertyChanged += OnZoomChanged;
+        Loaded      = ResolveAsync(filePath, files);
     }
+
+    /// <summary>Find on page: Ctrl+F's bar.</summary>
+    public WebFindBar FindBar { get; }
+
+    /// <summary>How large the page is drawn: the zoom chip's, the browser's own Ctrl+wheel and Ctrl+plus, and the site's as last set.</summary>
+    public TextZoom Zoom { get; } = new();
+
+    /// <summary>The workspace's downloads; null where this tab keeps none.</summary>
+    public WebDownloads? Downloads { get; }
 
     /// <summary>The address bar: the page's address, and what is typed over it.</summary>
     public WebAddressBar AddressBar { get; }
@@ -132,7 +178,100 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     /// <summary>The page has closed its window (<see cref="CloseRequested"/>).</summary>
     public void ReportWindowClosing() => CloseRequested?.Invoke();
 
-    partial void OnCurrentUrlChanged(string value) => AddressBar.Show(value);
+    partial void OnCurrentUrlChanged(string value)
+    {
+        AddressBar.Show(value);
+        PinToRibbonCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The page showing, as an address; null before there is one.</summary>
+    private Uri? ShownAddress => Uri.TryCreate(CurrentUrl, UriKind.Absolute, out var address) ? address : null;
+
+    /// <summary>Pins the page showing to the ribbon, as dragging its link there does: a button that opens it in a Web tab.</summary>
+    [RelayCommand(CanExecute = nameof(CanPin))]
+    private void PinToRibbon()
+    {
+        if (ShownAddress is not { } address || !CanPin()) return;
+        _shell.PinToRibbon(DragKinds.Link, address.AbsoluteUri);
+        _shell.ShowNotification(Str.Format("Web.Pin.Pinned", address.Host));
+    }
+
+    /// <summary>A web page can be pinned; a file or the browser's blank page cannot.</summary>
+    private bool CanPin() => ShownAddress is { Scheme: "http" or "https" };
+
+    /// <summary>Opens the browser's print preview — printing, or saving the page as a PDF.</summary>
+    [RelayCommand]
+    private void Print() => Live?.Print();
+
+    /// <summary>Leaves a page whose certificate failed: the panel goes, and the browser goes back to the page it came from.</summary>
+    [RelayCommand]
+    private void LeaveSite()
+    {
+        if (CertificateProblem is not { } problem) return;
+        CertificateProblem = null;
+        if (!string.Equals(ShownAddress?.Host, problem.Address.Host, StringComparison.OrdinalIgnoreCase)) return;
+
+        if (CanGoBack) Live?.GoBack();
+        else Live?.Navigate(_config.HomePageAddress());
+    }
+
+    /// <summary>Goes on to a site whose certificate failed: the browser lets it past for as long as it runs, and the padlock says so.</summary>
+    [RelayCommand]
+    private void ContinueToSite()
+    {
+        if (CertificateProblem is not { } problem) return;
+        CertificateProblem = null;
+        Live?.ProceedPast(problem.Address);
+    }
+
+    /// <summary>Loads again a page that stopped working.</summary>
+    [RelayCommand]
+    private void ReloadCrashed()
+    {
+        IsCrashed = false;
+        Live?.Reload();
+    }
+
+    /// <summary>The browser has zoomed the page — from inside it, with Ctrl+wheel or Ctrl+plus — to <paramref name="factor"/>.</summary>
+    public void ReportZoom(double factor)
+    {
+        _zoomFromBrowser = true;
+        try { Zoom.Percent = Math.Clamp((int)Math.Round(factor * 100), TextZoom.MinPercent, TextZoom.MaxPercent); }
+        finally { _zoomFromBrowser = false; }
+        _zoomLevels?.Remember(ShownAddress, Zoom.Percent);
+    }
+
+    /// <summary>The zoom was set here — the zoom chip, or a site's put back: the browser is told, and the site's zoom kept.</summary>
+    private void OnZoomChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(TextZoom.Percent) || _zoomFromBrowser) return;
+        Live?.SetZoom(Zoom.Percent / 100.0);
+        _zoomLevels?.Remember(ShownAddress, Zoom.Percent);
+    }
+
+    /// <summary>The browser says how safely the page showing came.</summary>
+    public void ReportConnection(WebConnection connection) => Connection = connection;
+
+    /// <summary>A page was stopped before it showed: its site's certificate failed.</summary>
+    public void ReportCertificateProblem(CertificateProblem problem)
+    {
+        IsLoading          = false;
+        CertificateProblem = problem;
+    }
+
+    /// <summary>The page stopped working.</summary>
+    public void ReportCrash()
+    {
+        IsLoading = false;
+        IsCrashed = true;
+    }
+
+    /// <summary>A page here has begun a download: it joins the workspace's, or is dropped where this tab keeps none.</summary>
+    public void StartDownload(IWebDownloadRequest request)
+    {
+        if (Downloads is { } downloads) _ = downloads.StartAsync(request);
+        else request.Decline();
+    }
 
     private async Task ResolveAsync(string filePath, IVirtualFileSystem files)
     {
@@ -165,13 +304,31 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     [RelayCommand]
     private void Reload() => Live?.Reload();
 
-    /// <summary>The browser has set off for <paramref name="url"/>. The old title no longer applies; the URL form shows until
-    /// the new title arrives.</summary>
+    /// <summary>The browser has set off for <paramref name="url"/>. The old title, what was found and any panel standing in for the
+    /// page no longer apply; the URL form shows until the new title arrives, and the padlock says what the address alone says.</summary>
     public void ReportNavigationStarting(string url)
     {
-        IsLoading  = true;
+        IsLoading          = true;
+        CurrentUrl         = url;
+        PageTitle          = string.Empty;
+        CertificateProblem = null;
+        IsCrashed          = false;
+        Connection         = WebConnection.ForAddress(ShownAddress);
+        FindBar.PageChanged();
+        PageChanged?.Invoke();
+
+        // The site's zoom, as it was last set: a browser reads a site at one size on every page of it.
+        if (_zoomLevels is { } levels) Zoom.Percent = Math.Clamp(levels.For(ShownAddress), TextZoom.MinPercent, TextZoom.MaxPercent);
+    }
+
+    /// <summary>
+    /// The page's address is now <paramref name="url"/> without a new page starting — a site moving within one page, or a redirect
+    /// landing: the address bar, the tab's title and its breadcrumb follow it. The same address again changes nothing.
+    /// </summary>
+    public void ReportAddress(string url)
+    {
+        if (string.IsNullOrEmpty(url) || url == CurrentUrl) return;
         CurrentUrl = url;
-        PageTitle  = string.Empty;
         PageChanged?.Invoke();
     }
 

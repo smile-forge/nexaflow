@@ -41,6 +41,7 @@ public class WebJourneyTests : UiJourneyTestBase
     private const string SecondPage = "second.html";
     private const string HomePage = "home.html";
     private const string PopupPage = "popup.html";
+    private const string ToolsPage = "tools.html";
 
     // Distinctive words so UIA lookups can't collide with app chrome.
     private const string FirstHeading = "Zeroth Kestrel";
@@ -51,6 +52,13 @@ public class WebJourneyTests : UiJourneyTestBase
     private const string PopupButton = "Open the pop-up by script";
     private const string CloseButton = "Shut this window";
     private const string OpenerHeld = "Opener held";
+    private const string ToolsHeading = "Painted Tapir";
+    private const string FoundWord = "Ocelot";
+    private const string DownloadLink = "Save the notes";
+    private const string DownloadName = "notes.txt";
+
+    /// <summary>A site whose certificate has expired, kept up for testing browsers.</summary>
+    private const string ExpiredSite = "https://expired.badssl.com/";
 
     /// <summary>An address that is never fetched: the tab it opens shows it whether or not it loads.</summary>
     private const string TypedAddress = "https://example.invalid/journey";
@@ -80,8 +88,17 @@ public class WebJourneyTests : UiJourneyTestBase
         File.WriteAllText(Path.Combine(_folder, HomePage),
             $"<html><head><title>Home</title></head><body><h1>{HomeHeading}</h1></body></html>");
 
+        // A word three times over in three cases, for find; and a link that downloads a file rather than going to it.
+        File.WriteAllText(Path.Combine(_folder, ToolsPage),
+            $"<html><head><title>Tools</title></head><body><h1>{ToolsHeading}</h1>" +
+            $"<p>{FoundWord}, {FoundWord.ToLowerInvariant()}, {FoundWord.ToUpperInvariant()}.</p>" +
+            $"<p><a download=\"{DownloadName}\" href=\"data:text/plain,Hello\">{DownloadLink}</a></p></body></html>");
+
         return _folder;
     }
+
+    /// <summary>Where the workspace's downloads go in the journey: a folder of its own, so what lands there is the journey's.</summary>
+    private string DownloadFolder() => Path.Combine(PageFolder(), "downloads");
 
     /// <summary>The journey starts in a Web tab on the first page.</summary>
     protected override string? LaunchTabKind => "Html";
@@ -100,7 +117,8 @@ public class WebJourneyTests : UiJourneyTestBase
             {
               "ConfigName": "web",
               "FriendlyName": "Web",
-              "HomePage": "{{home}}"
+              "HomePage": "{{home}}",
+              "DownloadFolder": {{System.Text.Json.JsonSerializer.Serialize(DownloadFolder())}}
             }
             """);
     }
@@ -124,7 +142,8 @@ public class WebJourneyTests : UiJourneyTestBase
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.Type(text);
         Wait.UntilInputIsProcessed();
-        return box.AsTextBox().Text == text;
+        // The app takes the keys as they come; the box reads the whole text once it has caught up.
+        return WaitForFs(() => box.AsTextBox().Text == text, 5);
     }
 
     /// <summary>A control in the list under the address bar, which is a window of its own.</summary>
@@ -143,6 +162,12 @@ public class WebJourneyTests : UiJourneyTestBase
     [CoversNode("web-address-bar")]
     [CoversNode("web-history")]
     [CoversNode("web-new-windows")]
+    [CoversNode("web-page-tools")]
+    [CoversNode("web-keys")]
+    [CoversNode("web-security")]
+    [CoversNode("web-downloads")]
+    [CoversNode("web-url-pin")]
+    [CoversNode("win-cux-reopen-tab")]
     public void Web_UserNavigatesForwardAndBack_ThroughRealHistory()
     {
         var view = WaitForId("Web_View", 15);
@@ -168,6 +193,10 @@ public class WebJourneyTests : UiJourneyTestBase
 
         Check("Following the link rendered the second page", () => DocumentShows(SecondHeading));
         Check("Following the link updated the address bar", () => Address().Contains(SecondPage, StringComparison.OrdinalIgnoreCase));
+        Check("The breadcrumb shows the page's folder, then its name", () => WaitForFs(() =>
+            MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Chrome_BreadcrumbBar")) is { } bar
+            && bar.FindFirstDescendant(cf => cf.ByName(SecondPage)) is not null
+            && bar.FindAllDescendants().Any(crumb => crumb.Name?.EndsWith(Path.GetFileName(PageFolder()), StringComparison.Ordinal) == true), 5));
         Check("Back became available once there was history", () => WaitForId("Web_Back", 8)?.IsEnabled == true);
 
         // ── Back: must actually return to the first page.
@@ -212,7 +241,7 @@ public class WebJourneyTests : UiJourneyTestBase
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_L);
         Keyboard.Type("second");
         Wait.UntilInputIsProcessed();
-        Check("Ctrl+L in the page put the caret in the address bar", () => Address() == "second");
+        Check("Ctrl+L in the page put the caret in the address bar", () => WaitForFs(() => Address() == "second", 5));
         Check("The page offered is taken out of the history by its button", () =>
         {
             var remove = WaitFor(() => FindInAppWindows("Web_SuggestionRemove"), 5);
@@ -258,6 +287,91 @@ public class WebJourneyTests : UiJourneyTestBase
         Check("The address is taken by the AI bar", () => AskTheAiBar(TypedAddress));
         Check("It opened in a Web tab of its own", () => CountOf("TabItem_Html") == 3);
         Check("Which shows the address typed", () => Address().Contains("example.invalid", StringComparison.OrdinalIgnoreCase));
+
+        // ── The tools page, in that tab: a word to find, a link that downloads.
+        Check("The tools page is typed in", () => TypeInAddressBar(Path.Combine(PageFolder(), ToolsPage)));
+        PressKey(VirtualKeyShort.RETURN);
+        Check("The tools page rendered", () => DocumentShows(ToolsHeading));
+
+        // ── The padlock: a page on this PC says nothing crossed a network; and it is no link to pin.
+        CheckInvoke("The padlock says how the page came", "Web_Security");
+        Check("What it says is shown", () => WaitFor(() => FindInAppWindows("Web_SecurityDetails"), 5) is not null);
+        PressKey(VirtualKeyShort.ESCAPE);
+        Check("A file on this PC is not pinned as a link", () => WaitForId("Web_Pin", 5)?.IsEnabled == false);
+        Check("Print is offered", () => CheckPresent("Print", "Web_Print")?.IsEnabled == true);
+
+        // ── Find, from inside the page: Ctrl+F there opens the bar with the caret in it.
+        WaitForName(ToolsHeading, 5)?.Click();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_F);
+        Wait.UntilInputIsProcessed();
+        Check("Ctrl+F in the page opened the find bar", () => WaitForId("Web_FindText", 5) is not null);
+        Keyboard.Type(FoundWord);
+        Wait.UntilInputIsProcessed();
+        Check("What is typed is found, every case of it", () => WaitForFs(() => WaitForId("Web_FindCount", 2)?.Name == "1 of 3", 8));
+        CheckDoes("Next steps on", "Web_FindNext", () => WaitForFs(() => WaitForId("Web_FindCount", 2)?.Name == "2 of 3", 5));
+        CheckDoes("Previous steps back", "Web_FindPrevious", () => WaitForFs(() => WaitForId("Web_FindCount", 2)?.Name == "1 of 3", 5));
+        CheckDoes("Match case narrows it", "Web_FindMatchCase", () => WaitForFs(() => WaitForId("Web_FindCount", 2)?.Name == "1 of 1", 5));
+        CheckDoes("Close takes the bar away", "Web_FindClose", () => WaitForId("Web_FindText", 2) is null);
+
+        // ── Zoom: a preset picked from the chip has to land, then the default is put back.
+        CheckInvoke("Zoom label (opens the preset popup)", "Web_ZoomLabel");
+        Check("Zoom popup opens", () => WaitForId("Web_Zoom100", 3) is not null);
+        CheckDoes("Zoom 120% applies", "Web_Zoom120", () => ZoomLabelReads("Web", "120%"));
+        CheckInvoke("Zoom label (reopen)", "Web_ZoomLabel");
+        CheckDoes("Zoom 100% restores the default", "Web_Zoom100", () => ZoomLabelReads("Web", "100%"));
+
+        // ── A download goes straight to the workspace's download folder, and is listed.
+        Check("The download link is followed", () =>
+        {
+            var save = WaitForName(DownloadLink, 10);
+            save?.Click();
+            return save is not null;
+        });
+        Check("The file came to the download folder", () => WaitForFs(() => File.Exists(Path.Combine(DownloadFolder(), DownloadName)), 15));
+        Check("The toolbar offers the downloads", () => WaitForId("Web_Downloads", 5) is not null);
+        CheckInvoke("Downloads", "Web_Downloads");
+        Check("The download is listed, to open or show in its folder", () =>
+            WaitFor(() => FindInAppWindows("Web_DownloadList"), 5) is not null && Offered("Web_DownloadOpen") && Offered("Web_DownloadFolder"));
+        Check("One that has come offers no cancel", () => !Offered("Web_DownloadCancel"));
+        Check("Clearing the finished empties the list, and the file stays", () =>
+        {
+            var clear = FindInAppWindows("Web_DownloadsClear");
+            if (clear is null) return false;
+            clear.Click();
+            return WaitForFs(() => !Offered("Web_DownloadOpen"), 5) && File.Exists(Path.Combine(DownloadFolder(), DownloadName));
+        });
+        PressKey(VirtualKeyShort.ESCAPE);
+
+        // ── The browser ending: the page says so, and Reload brings it back.
+        foreach (var browser in System.Diagnostics.Process.GetProcessesByName("msedgewebview2"))
+        {
+            try { browser.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        }
+        Check("The page that stopped is replaced by the panel saying so", () => WaitForId("Web_CrashedHeading", 15) is not null);
+        CheckDoes("Reload brings the page back", "Web_CrashedReload", () => DocumentShows(ToolsHeading, 20));
+
+        // ── The window's keys, pressed in the page: a new tab, closed, and reopened.
+        var tabs = CountOf("TabItem_Html");
+        WaitForName(ToolsHeading, 5)?.Click();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        Check("Ctrl+T in the page opened a new Web tab", () => WaitForFs(() => CountOf("TabItem_Html") == tabs + 1, 10));
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Check("Ctrl+W closed it", () => WaitForFs(() => CountOf("TabItem_Html") == tabs, 10));
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_T);
+        Check("Ctrl+Shift+T reopened it", () => WaitForFs(() => CountOf("TabItem_Html") == tabs + 1, 10));
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        Check("And it closes again", () => WaitForFs(() => CountOf("TabItem_Html") == tabs, 10));
+
+        // ── A site whose certificate failed: the panel stands in for it; back, or on to it anyway.
+        Check("A site with an expired certificate is typed in", () => TypeInAddressBar(ExpiredSite));
+        PressKey(VirtualKeyShort.RETURN);
+        Check("The certificate panel stands in for the page", () => WaitForId("Web_CertificateHeading", 20) is not null);
+        CheckDoes("Go back leaves the site", "Web_CertificateBack", () => WaitForFs(() => WaitForId("Web_CertificateHeading", 1) is null, 10));
+        Check("The site is typed in again", () => TypeInAddressBar(ExpiredSite));
+        PressKey(VirtualKeyShort.RETURN);
+        Check("The panel is back", () => WaitForId("Web_CertificateHeading", 20) is not null);
+        CheckDoes("Continue anyway goes on to the site", "Web_CertificateContinue",
+                  () => WaitForFs(() => WaitForId("Web_CertificateHeading", 1) is null && Address().Contains("expired.badssl.com"), 20));
 
         AssertJourney();
     }

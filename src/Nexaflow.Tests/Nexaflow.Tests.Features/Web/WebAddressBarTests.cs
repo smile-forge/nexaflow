@@ -135,6 +135,22 @@ public class WebAddressBarTests
     }
 
     [TestMethod]
+    public async Task TypingOn_KeepsTheListOpen_RatherThanClosingAndOpeningItAtEachKey()
+    {
+        var bar = Bar();
+        bar.BeginEditing();
+        await Typed(bar, "news", offered: 3);
+        var offering = new List<bool>();
+        bar.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(WebAddressBar.IsOffering)) offering.Add(bar.IsOffering); };
+
+        bar.Text = "news.";
+        bar.Text = "news.e";
+
+        Assert.IsTrue(offering.Count > 0, "the list follows the text");
+        Assert.IsTrue(offering.All(open => open), "never said to be closed between keystrokes, so its popup is not built again for each");
+    }
+
+    [TestMethod]
     public async Task APageOffered_CanBeTakenOutOfTheHistory_AndTheWholeHistoryCleared()
     {
         var bar = Bar();

@@ -56,6 +56,8 @@ config:TabularTemplatesConfig.Templates
 config:TemplatedCreateConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly
 config:VideoConfig.EnableHardwareDecoding
+config:WebConfig.AskWhereToSave
+config:WebConfig.DownloadFolder
 config:WebConfig.HomePage
 config:WebConfig.RecordHistory
 config:WebConfig.SearchAddress
@@ -184,12 +186,14 @@ node:voice-input
 node:voice-session
 node:web-address-from-ai-bar
 node:web-browser-kept
+node:web-downloads
 node:web-history
 node:web-home-page
 node:web-new-windows
 node:win-cux-dpi-placement
 node:win-cux-file-picker
 node:win-cux-folder-picker
+node:win-cux-reopen-tab
 node:win-cux-tab-drag-transfer
 node:win-registry-search
 node:win-search-folder-scan

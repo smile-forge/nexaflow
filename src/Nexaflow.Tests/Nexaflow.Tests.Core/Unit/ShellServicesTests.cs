@@ -227,6 +227,66 @@ public class ShellServicesTests
     }
 
     [TestMethod]
+    [CoversNode("win-cux-reopen-tab")]
+    public void AClosedTab_IsReopenedOnWhatItShowed_LatestFirst_AndEachOnce()
+    {
+        UiTurns.Run(() =>
+        {
+            var svc  = CreateSvc();
+            var host = new FakeWindowHost();
+            svc.RegisterWindow(host);
+            foreach (var address in new[] { "https://first.example/", "https://second.example/" })
+            {
+                var tab = new Page { PageKind = "Html", PageParams = new() { { "path", address } } };
+                host.AddTab(tab);
+                SeedTab(svc, tab, host);
+                svc.CloseTab(tab);
+            }
+            Assert.AreEqual(0, host.Tabs.Count);
+
+            Assert.IsTrue(svc.ReopenClosedTab(beside: null));
+            Assert.AreEqual("https://second.example/", host.Tabs.Single().PageParams!["path"], "the last closed comes back first");
+
+            Assert.IsTrue(svc.ReopenClosedTab(beside: null));
+            Assert.AreEqual(2, host.Tabs.Count);
+            Assert.IsFalse(svc.ReopenClosedTab(beside: null), "each closed tab comes back once");
+        });
+    }
+
+    [TestMethod]
+    [CoversNode("win-cux-reopen-tab")]
+    public void ATabOfAKindNoFeatureOpens_IsNotOfferedBack()
+    {
+        var svc  = CreateSvc();
+        var host = new FakeWindowHost();
+        svc.RegisterWindow(host);
+        var tab = new Page { PageKind = "DoesNotExist" };
+        SeedTab(svc, tab, host);
+
+        svc.CloseTab(tab);
+
+        Assert.IsFalse(svc.ReopenClosedTab(beside: null));
+    }
+
+    [TestMethod]
+    [CoversNode("win-cux-reopen-tab")]
+    public void ANewTab_IsAWebPage_OpenedAsAWebAddressIsAnywhere()
+    {
+        UiTurns.Run(() =>
+        {
+            var svc  = CreateSvc();
+            var host = new FakeWindowHost();
+            svc.RegisterWindow(host);
+
+            Assert.IsTrue(svc.OpenNewTab());
+
+            var opened = host.Tabs.Single();
+            Assert.AreEqual("Html", opened.PageKind);
+            StringAssert.StartsWith(opened.PageParams!["path"], "https://");
+        });
+    }
+
+    [TestMethod]
     [CoversNode("win-cux-window-registry")]
     public void CloseWindowTabs_RaisesClosedForEachTab_AndClearsRegistry()
     {

@@ -14,7 +14,7 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <!-- The COM the source generator writes for the part of WebView2's controller declared in Views/ControllerKeys.cs. -->
+    <!-- The COM the source generator writes for the part of WebView2's controller declared in Views/BrowserController.cs. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

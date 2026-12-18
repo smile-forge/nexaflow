@@ -10,9 +10,12 @@ namespace Nexaflow.Features.Web;
 /// The Web page: a web address or an HTML file, from its "path" parameter, or the workspace's home page without one. It is in
 /// the page catalog as "Web" on that home page, which is what "/web" in the AI bar and a Web button on the ribbon open. The tab's
 /// title and breadcrumb follow the page as it moves (<see cref="WebPageChrome"/>). The pages its tabs go to are kept in the workspace's
-/// <see cref="WebHistory"/>, and a window a page asks for opens as a Web tab beside it (<see cref="WebWindowRequests"/>).
+/// <see cref="WebHistory"/>, each site's zoom in its <see cref="WebZoomLevels"/>, what they download in its <see cref="WebDownloads"/>,
+/// and a window a page asks for opens as a Web tab beside it (<see cref="WebWindowRequests"/>). A web page's tab names the page it
+/// shows in its parameters, so a tab reopened — after it was closed, or when the workspace opens again — comes back on that page.
 /// </summary>
-public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem files, WebConfig config, WebHistory history) : IPageRegistration
+public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem files, WebConfig config, WebHistory history,
+                                        WebZoomLevels zoomLevels, WebDownloads downloads) : IPageRegistration
 {
     private readonly WebWindowRequests _windows = new();
 
@@ -37,17 +40,16 @@ public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem
             Icon  = "🌐",
             Title = WebPageChrome.Title(url, null),
         };
-        // Initial crumbs are static (nothing navigated yet); they're rebuilt with live navigation once the
+        // Initial crumbs go nowhere (nothing navigated yet); they're rebuilt with live navigation once the
         // first navigation fires.
-        foreach (var crumb in WebPageChrome.Crumbs(url, _ => { }))
-            page.Breadcrumbs.Add(crumb);
+        WebPageChrome.ShowCrumbs(page, url, _ => { });
 
         // A window request the tab closes before taking over is declined, so the page that asked is not left waiting.
         if (opener is not null) page.Closed += (_, _) => opener.Decline();
 
         page.ViewModelFactory = () =>
         {
-            var vm = new HtmlViewModel(url, files, shell, history, config, opener);
+            var vm = new HtmlViewModel(url, files, shell, history, config, opener, zoomLevels, downloads);
             vm.PageChanged     += () => UpdateChrome(page, vm);
             vm.WindowRequested += request => OpenWindow(request, page);
             vm.CloseRequested  += () => shell.CloseTab(page);
@@ -83,7 +85,8 @@ public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem
         return [page];
     }
 
-    /// <summary>Refreshes the tab title and breadcrumb from the page's current URL + page title.</summary>
+    /// <summary>Refreshes the tab title and breadcrumb from the page's current URL + page title, and — on a web page — its parameters, so
+    /// the tab reopens where it is rather than where it began.</summary>
     private static void UpdateChrome(Page page, HtmlViewModel vm)
     {
         var url = vm.CurrentUrl;
@@ -91,8 +94,9 @@ public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem
 
         page.Title = WebPageChrome.Title(url, vm.PageTitle);
 
-        page.Breadcrumbs.Clear();
-        foreach (var crumb in WebPageChrome.Crumbs(url, vm.NavigateTo))
-            page.Breadcrumbs.Add(crumb);
+        WebPageChrome.ShowCrumbs(page, url, vm.NavigateTo);
+
+        if (Uri.TryCreate(url, UriKind.Absolute, out var shown) && (shown.Scheme == Uri.UriSchemeHttp || shown.Scheme == Uri.UriSchemeHttps))
+            page.PageParams = new Dictionary<string, string> { ["path"] = shown.AbsoluteUri };
     }
 }

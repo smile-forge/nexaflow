@@ -30,6 +30,18 @@ public sealed class WebConfig : IFeatureConfig
     [ConfigDisplayName("Web.Config.Web.RecordHistory")]
     public bool RecordHistory { get; set; } = true;
 
+    /// <summary>Where downloads go: a folder on this PC; empty, or not a full path, for Windows' Downloads.</summary>
+    [ConfigDisplayName("Web.Config.Web.DownloadFolder")]
+    public string DownloadFolder { get; set; } = string.Empty;
+
+    /// <summary>Whether each download asks where to save it, rather than going straight to <see cref="DownloadFolder"/>.</summary>
+    [ConfigDisplayName("Web.Config.Web.AskWhereToSave")]
+    public bool AskWhereToSave { get; set; }
+
+    /// <summary>The folder downloads go to: the one set, when it is a full path, and otherwise <paramref name="downloads"/> — Windows' own.</summary>
+    public string DownloadFolderPath(Func<string> downloads)
+        => DownloadFolder.Trim() is { Length: > 0 } set && Path.IsPathFullyQualified(set) ? set : downloads();
+
     /// <summary>
     /// The home page as an address the browser can go to: the one set, when it is a web or file address, and otherwise
     /// <see cref="DefaultHomePage"/> — a mistyped setting opens Google rather than nothing.

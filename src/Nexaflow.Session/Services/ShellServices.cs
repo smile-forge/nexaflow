@@ -573,7 +573,22 @@ public sealed class ShellServices : IShellServices, IDisposable
         return a.Select(Key).OrderBy(s => s).SequenceEqual(b.Select(Key).OrderBy(s => s));
     }
 
+    /// <summary>
+    /// Closes <paramref name="tab"/> as a person or a page closes one: it can be opened again (<see cref="ReopenClosedTab"/>).
+    /// </summary>
     public void CloseTab(Page tab)
+    {
+        if (!_tabToWindow.ContainsKey(tab)) return;
+        if (tab.PageKind is { } kind && _features.IsRegistered(kind))
+        {
+            _closedTabs.Add((kind, tab.PageParams is { } pageParams ? new Dictionary<string, string>(pageParams) : null));
+            if (_closedTabs.Count > MostReopenable) _closedTabs.RemoveAt(0);
+        }
+        RemoveTab(tab);
+    }
+
+    /// <summary>Takes <paramref name="tab"/> out of its window and ends it — as the workspace does, which leaves nothing to reopen.</summary>
+    private void RemoveTab(Page tab)
     {
         if (!_tabToWindow.TryGetValue(tab, out var host)) return;
         tab.RaiseClosed();
@@ -581,6 +596,39 @@ public sealed class ShellServices : IShellServices, IDisposable
         host.RemoveTab(tab);
         DisposePage(tab);
     }
+
+    /// <summary>How many closed tabs are kept to reopen, the oldest let go first.</summary>
+    private const int MostReopenable = 25;
+
+    /// <summary>The tabs closed by a person or a page, the last closed last: its page kind and what it was showing.</summary>
+    private readonly List<(string PageKind, Dictionary<string, string>? PageParams)> _closedTabs = [];
+
+    /// <summary>
+    /// Opens again the tab closed last, beside <paramref name="beside"/> — Ctrl+Shift+T, as in a browser — showing what it showed when it
+    /// closed. False when no closed tab is left.
+    /// </summary>
+    public bool ReopenClosedTab(Page? beside)
+    {
+        while (_closedTabs.Count > 0)
+        {
+            var (kind, pageParams) = _closedTabs[^1];
+            _closedTabs.RemoveAt(_closedTabs.Count - 1);
+            if (!_features.IsRegistered(kind)) continue;
+
+            OpenTab(kind, pageParams, beside);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Opens a new tab on <see cref="NewTabAddress"/> — Ctrl+T, as in a browser — handed to whatever opens a web address
+    /// (<see cref="HandleObject"/>), as the scratchpad hands its links. False where nothing opens one.
+    /// </summary>
+    public bool OpenNewTab() => HandleObject(NewTabAddress);
+
+    /// <summary>The web page a new tab opens on.</summary>
+    private const string NewTabAddress = "https://www.google.com/";
 
     /// <summary>Closes each tab of <paramref name="pageKinds"/> and opens it again, fresh, in the window it was in: how a change to
     /// the settings its page is built from reaches a page already open.</summary>
@@ -590,7 +638,7 @@ public sealed class ShellServices : IShellServices, IDisposable
             foreach (var tab in window.Tabs.Where(tab => pageKinds.Contains(tab.PageKind ?? "")).ToList())
             {
                 var (pageKind, pageParams) = (tab.PageKind!, tab.PageParams);
-                CloseTab(tab);
+                RemoveTab(tab);
                 AddFreshTab(window, pageKind, pageParams);
             }
     }
@@ -605,7 +653,7 @@ public sealed class ShellServices : IShellServices, IDisposable
     internal void CloseAllTabs()
     {
         foreach (var tab in _tabToWindow.Keys.ToList())
-            CloseTab(tab);
+            RemoveTab(tab);
     }
 
     /// <summary>

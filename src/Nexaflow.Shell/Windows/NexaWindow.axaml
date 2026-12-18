@@ -24,6 +24,8 @@
     <Window.KeyBindings>
 
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseActiveTabCommand}"/>
+        <KeyBinding Gesture="Ctrl+T" Command="{Binding OpenNewTabCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+T" Command="{Binding ReopenClosedTabCommand}"/>
         <KeyBinding Gesture="F1" Command="{Binding ToggleHelpCommand}"/>
     </Window.KeyBindings>
 

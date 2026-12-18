@@ -47,6 +47,14 @@ public class HtmlAgentTests
         public void GoBack() { }
         public void GoForward() { }
         public void Reload() { }
+
+        public Task FindAsync(string term, bool matchCase) => Task.CompletedTask;
+        public void FindNext() { }
+        public void FindPrevious() { }
+        public void StopFinding() { }
+        public void SetZoom(double factor) { }
+        public void Print() { }
+        public void ProceedPast(Uri address) { }
     }
 
     private static IReadOnlyList<byte[]> PicturesShown(PageAgentRun run)

@@ -176,9 +176,12 @@ public class WebHistoryTests
         Assert.AreEqual(0, (await history.SuggestAsync("broken", 8)).Count, "a page that never loaded is not history");
     }
 
+    /// <summary>Waits up to ten seconds for <paramref name="condition"/>: a tab records its pages in the background, and suites run side by
+    /// side.</summary>
     private static async Task Until(Func<Task<bool>> condition)
     {
-        for (var tries = 0; tries < 200; tries++)
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline)
         {
             if (await condition()) return;
             await Task.Delay(10);

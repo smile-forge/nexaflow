@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Nexaflow.Features.Common;
 using Nexaflow.Features.Web;
 using Nexaflow.Tests.Fixtures;
 using System.Linq;
@@ -73,10 +74,16 @@ public class WebPageChromeTests
     [TestMethod]
     [CoversNode("web-breadcrumbs")]
     [TestCategory("Unit")]
-    public void Crumbs_LocalFile_SingleFileNameCrumb()
+    public void ALocalFile_ShowsItsFolder_ThenItsName_AndAWebPageAfterIt_ItsHostAndPath()
     {
-        var crumbs = WebPageChrome.Crumbs(@"C:\docs\page.html", _ => { });
-        Assert.AreEqual(1, crumbs.Count);
-        Assert.AreEqual("page.html", crumbs[0].Label);
+        var page = new Page();
+
+        WebPageChrome.ShowCrumbs(page, new Uri(@"C:\docs\page.html").AbsoluteUri, _ => { });
+        CollectionAssert.AreEqual(new[] { @"C:\docs", "page.html" }, page.Breadcrumbs.Select(c => c.Label).ToArray());
+        Assert.AreEqual(FileBreadcrumbs.FileSystemPageKind, page.Breadcrumbs[0].TargetPageKind, "the folder opens in a file tab");
+
+        WebPageChrome.ShowCrumbs(page, Deep, _ => { });
+        CollectionAssert.AreEqual(new[] { "www.example.com", "somedir", "anotherdir", "source.py" },
+                                  page.Breadcrumbs.Select(c => c.Label).ToArray(), "the crumbs are replaced, not added to");
     }
 }
