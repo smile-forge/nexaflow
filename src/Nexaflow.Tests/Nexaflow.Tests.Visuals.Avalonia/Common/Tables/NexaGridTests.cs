@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -33,6 +34,14 @@ public class NexaGridTests
         var made = h.Rows.Length;
         Assert.IsTrue(made is > 5 and < 40, $"a 300-pixel view of 20-pixel rows makes about that many rows, not {made}");
         Assert.AreEqual(10_000 * 20, h.Grid.RowsPresenter!.Bounds.Height, 0.5, "but claims the whole list's height, so it scrolls it all");
+    });
+
+    [TestMethod]
+    public void TheHeaderBand_SaysWhereTheRowsBegin_SoWhatStandsBesideCanRuleItselfOffLevel() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        var headers = h.Grid.HeadersPresenter!;
+        var ruleBottom = headers.TranslatePoint(new Point(0, headers.Bounds.Height), h.Grid)!.Value.Y + 1;
+        Assert.AreEqual(ruleBottom, h.Grid.HeaderBandHeight, 0.5, "the headers' foot, the rule beneath them included");
     });
 
     [TestMethod]
@@ -332,6 +341,46 @@ public class NexaGridTests
         h.Press(Key.PageUp);
         Assert.IsTrue(h.Selected.Single() < 999 - 5, "a page up moves by what the view holds");
     });
+
+    /// <summary>A heading row of a grid, for the grid to draw across and never choose.</summary>
+    private sealed class GridHeading(string words) : IGridSection
+    {
+        public string Heading { get; } = words;
+    }
+
+    [TestMethod]
+    public void AHeading_IsDrawnAcross_NeverChosen_PassedByTheKeyboard_AndActivatedByAPress()
+    {
+        var today = new GridHeading("Today");
+        var older = new GridHeading("Older");
+        var rows  = new ObservableCollection<object> { today, new GridItem("a", 1), new GridItem("b", 2), older, new GridItem("c", 3) };
+        NexaGridHarness.Run(rows, h =>
+        {
+            object? activated = null;
+            h.Grid.RowActivated += (_, e) => activated = e.Item;
+
+            Assert.IsTrue(h.Row(0).Classes.Contains(":section"), "a heading's row is drawn as one");
+            Assert.IsTrue(h.Row(0).GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Today"), "by the grid's heading template");
+
+            h.Click(h.Row(0));
+            Assert.AreSame(today, activated, "a press on a heading activates it, for its owner to fold");
+            Assert.AreEqual(0, h.Selected.Length, "and chooses nothing");
+
+            h.Click(h.Row(2));
+            h.Press(Key.Down);
+            CollectionAssert.AreEqual(new[] { 4 }, h.Selected, "the keyboard steps over the heading in its way");
+            h.Press(Key.Up);
+            CollectionAssert.AreEqual(new[] { 2 }, h.Selected);
+            h.Press(Key.Home);
+            CollectionAssert.AreEqual(new[] { 1 }, h.Selected, "the first row is the first that is not a heading");
+
+            h.Click(h.Row(4), RawInputModifiers.Shift);
+            CollectionAssert.AreEqual(new[] { 1, 2, 4 }, h.Selected, "a run across a heading takes the rows, not the heading");
+            h.Grid.SelectAll();
+            Assert.AreEqual(3, h.Grid.SelectedItems.Count, "nor does a sweep of them all");
+            Assert.IsFalse(h.Grid.SelectedItems.OfType<GridHeading>().Any());
+        }, grid => grid.SectionTemplate = new FuncDataTemplate<GridHeading>((heading, _) => new TextBlock { Text = heading.Heading }));
+    }
 
     [TestMethod]
     public void TheKeyboardsRow_HasTheFocus_SoAReaderHearsIt() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>

@@ -130,7 +130,8 @@ public partial class NexaGrid
         for (var step = 0; step < count; step++)
         {
             var index = (int)((from + (long)step) % count);
-            if (naming.TextOf(rows[index]) is { } name && name.StartsWith(sought, StringComparison.CurrentCultureIgnoreCase)) return index;
+            if (rows[index] is not IGridSection && naming.TextOf(rows[index]) is { } name
+                && name.StartsWith(sought, StringComparison.CurrentCultureIgnoreCase)) return index;
             if (slice.Elapsed < WorkSlice) continue;
 
             await YieldToWindow();

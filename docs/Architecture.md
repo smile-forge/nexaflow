@@ -1073,8 +1073,8 @@ ShellServices:
 ```
 User selects file in file browser → clicks action button
   → FileActionViewModel awaits action.PerformActionAsync(path)
-  → e.g. ShowMarkdownAction.PerformActionAsync(path)
-      _shellServices.OpenTab("Writing", { "path": filePath, "format": "markdown" })
+  → e.g. AsWritingAction.PerformActionAsync(path)
+      shellServices.OpenTab("Writing", { "path": filePath })   — the page picks the format the extension names
   → ShellServices → WritingTabRegistration.CreatePageDefinition(params) → tab opens
 ```
 

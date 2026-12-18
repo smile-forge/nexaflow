@@ -135,11 +135,48 @@
           }
         ]
       }
+    },
+    "markdown-open-action": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/FileActions/AsWritingAction.cs",
+          "class": "AsWritingAction",
+          "method": "PerformActionAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/WritingTabRegistration.cs",
+          "class": "WritingTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/features.md",
+          "title_path": [
+            "Building a Feature",
+            "Tab parameters convention"
+          ]
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/FileActions/ViewerActionConformanceTests.cs",
+            "class": "AsWritingActionConformance"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 13,
+  "changed_sets": 15,
   "touched_nodes": [
+    "markdown-open-action",
     "win-file-system-ai-act-file-pages",
     "win-file-system-ai-act-file-tools",
     "win-file-system-ai-act-save-edits",

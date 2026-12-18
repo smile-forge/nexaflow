@@ -39,6 +39,23 @@ public class DefaultActionResolverTests
     }
 
     [TestMethod]
+    public void TheViewers_AreTheDiscoveredActionsIds_NeverTheRootEveryFileTakes()
+    {
+        var ids = DefaultActionResolver.ViewerExperienceIds([typeof(FileProperties), typeof(Nexaflow.Features.Images.FileActions.EditImageAction)]);
+        CollectionAssert.AreEquivalent(new[] { "/image/edit" }, ids.ToArray());
+    }
+
+    [TestMethod]
+    public void AnExtensionNothingClaims_IsOfferedAsTextAndAsBytes()
+    {
+        var viewers   = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "/text", "/binary", "/test/foo" };
+        var internals = DefaultActionResolver.CandidatesFor(".nothingclaims", viewers)
+                                             .Where(c => c.Kind == DefaultActionKind.InternalViewer)
+                                             .Select(c => c.TargetId).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "/text", "/binary" }, internals);
+    }
+
+    [TestMethod]
     public void IncludesInternalViewer_WhenExperienceBackedByAction()
     {
         var viewers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "/test/foo" };

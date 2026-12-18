@@ -26,7 +26,7 @@ namespace Nexaflow.Features.Web.FileActions
         public bool   IsDestructive          => false;
         public bool   SupportsMultipleFiles  => false;
         public IconRef Icon                  => IconRef.Emoji("🌐");
-        public string DisplayName            => Str.Get("Web.Action.Browse");
+        public string DisplayName            => Str.Get("Web.Action.AsWebPage");
         public static string? StaticExperienceId => "/text/html";
         public string ExperienceId           => "/text/html";
         public string ExperienceDescription  => Str.Get("Web.Action.BrowseDescription");

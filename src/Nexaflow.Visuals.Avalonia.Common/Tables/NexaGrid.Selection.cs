@@ -111,12 +111,30 @@ public partial class NexaGrid
 
     private void OnSelectionChanged(object? sender, GridSelectionChangedEventArgs e)
     {
+        if (e.Selection && LetGoOfSections()) return;   // the selection says itself again, without them
         RefreshSelectionVisuals();
         if (!e.Selection) return;
 
         Publish();
         RaiseSelectionChanged();
         _peer?.OnSelectionChanged();
+    }
+
+    /// <summary>
+    /// Takes out of the selection any heading a gesture swept in — a Shift+click across a group, Select all — since a heading is
+    /// never chosen; true when there was one. A list holding only a window of its rows has none to sweep in.
+    /// </summary>
+    private bool LetGoOfSections()
+    {
+        if (_selection.Unit != GridSelectionUnit.Row || _source is IWindowedRows) return false;
+        List<int>? headings = null;
+        foreach (var index in _selection.Rows.Indexes())
+            if (ItemAt(index) is IGridSection) (headings ??= []).Add(index);
+        if (headings is null) return false;
+
+        using (_selection.Defer())
+            foreach (var index in headings) _selection.RemoveRow(index);
+        return true;
     }
 
     /// <summary>Says what is selected through <see cref="SelectedItem"/> and <see cref="SelectedIndex"/>.</summary>

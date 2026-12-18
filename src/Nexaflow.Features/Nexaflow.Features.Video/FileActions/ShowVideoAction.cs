@@ -21,7 +21,7 @@ public sealed class ShowVideoAction : IFileAction, ICacheable
     public bool   IsDestructive         => false;
     public bool   SupportsMultipleFiles => false;
     public IconRef Icon                 => IconRef.Emoji("🎬");
-    public string DisplayName           => Str.Get("Video.Action.Play");
+    public string DisplayName           => Str.Get("Video.Action.AsVideo");
     public static string? StaticExperienceId => "/video";
     public string ExperienceId          => "/video";
     public string ExperienceDescription => Str.Get("Video.Action.ExperienceDescription");

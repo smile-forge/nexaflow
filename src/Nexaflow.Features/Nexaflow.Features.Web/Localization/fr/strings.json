@@ -1,5 +1,5 @@
 {
-  "Web.Action.Browse": "Naviguer",
+  "Web.Action.AsWebPage": "En tant que page web",
   "Web.Action.BrowseDescription": "Ouvrir un onglet de navigateur pour afficher du contenu HTML",
 
   "Web.Page.Title": "Web",

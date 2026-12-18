@@ -22,7 +22,7 @@ public sealed class EditImageAction : IFileAction, ICacheable
     public bool   IsDestructive          => false;
     public bool   SupportsMultipleFiles  => true;
     public IconRef Icon                  => IconRef.Emoji("✎");
-    public string DisplayName            => Str.Get("Images.Action.Edit");
+    public string DisplayName            => Str.Get("Images.Action.AsImageEditor");
     public string? Tooltip               => Str.Get("Images.Action.EditTip");
     public static string? StaticExperienceId => "/image/edit";
     public string ExperienceId           => "/image/edit";

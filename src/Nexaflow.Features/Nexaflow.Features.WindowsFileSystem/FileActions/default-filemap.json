@@ -63,24 +63,12 @@
     "ExperienceId": "/text/writing",
     "Source": "User",
     "Criteria": [
-      { "Type": "OptionalExtension", "Value": "*.txt" }
-    ]
-  },
-  {
-    "ExperienceId": "/text/markdown",
-    "Source": "User",
-    "Criteria": [
       { "Type": "Extension", "Value": "*.md" },
       { "Type": "Extension", "Value": "*.markdown" },
-      { "Type": "Extension", "Value": "*.mdz" }
-    ]
-  },
-  {
-    "ExperienceId": "/text/music",
-    "Source": "User",
-    "Criteria": [
+      { "Type": "Extension", "Value": "*.mdz" },
       { "Type": "Extension", "Value": "*.abc" },
-      { "Type": "Extension", "Value": "*.ly" }
+      { "Type": "Extension", "Value": "*.ly" },
+      { "Type": "OptionalExtension", "Value": "*.txt" }
     ]
   },
   {

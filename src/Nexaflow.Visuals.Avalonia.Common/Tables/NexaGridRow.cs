@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Nexaflow.Interaction.Grid;
 using Nexaflow.Visuals.Avalonia.Common.Tables.Automation;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
@@ -13,10 +15,12 @@ namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 /// place on screen, not an item: everything it shows follows its data context.
 /// </summary>
 [TemplatePart("PART_Cells", typeof(NexaGridCellsPresenter))]
-[PseudoClasses(":selected", ":current", ":editing", ":lined", ":dragging", ":pending", ":motion")]
+[TemplatePart("PART_Section", typeof(ContentPresenter))]
+[PseudoClasses(":selected", ":current", ":editing", ":lined", ":dragging", ":pending", ":motion", ":section")]
 public class NexaGridRow : TemplatedControl
 {
     private NexaGridCellsPresenter? _cells;
+    private ContentPresenter? _section;
 
     internal NexaGridRow(NexaGrid grid) => Grid = grid;
 
@@ -57,10 +61,33 @@ public class NexaGridRow : TemplatedControl
     {
         base.OnDataContextChanged(e);
         RefreshPending();
+        RefreshSection();
     }
 
     /// <summary>Says whether the row is waiting on its item — also where it was handed none, which changes no data context.</summary>
     internal void RefreshPending() => PseudoClasses.Set(":pending", Index >= 0 && DataContext is null);
+
+    /// <summary>
+    /// Says whether the row is a heading (an <see cref="IGridSection"/> item): drawn by the grid's
+    /// <see cref="NexaGrid.SectionTemplate"/> across the row, its cells put away.
+    /// </summary>
+    internal void RefreshSection()
+    {
+        var heading = DataContext is IGridSection;
+        PseudoClasses.Set(":section", heading);
+        if (_section is null) return;
+        // The heading arrives before its template and leaves after it, so the template is only ever handed a heading.
+        if (heading)
+        {
+            _section.Content         = DataContext;
+            _section.ContentTemplate = Grid.SectionTemplate;
+        }
+        else
+        {
+            _section.ContentTemplate = null;
+            _section.Content         = null;
+        }
+    }
 
     /// <summary>The columns changed: cells of columns that went are let go, and the rest laid out again.</summary>
     internal void OnColumnsChanged() => _cells?.OnColumnsChanged();
@@ -73,6 +100,8 @@ public class NexaGridRow : TemplatedControl
         base.OnApplyTemplate(e);
         _cells = e.NameScope.Find<NexaGridCellsPresenter>("PART_Cells");
         _cells?.Attach(this);
+        _section = e.NameScope.Find<ContentPresenter>("PART_Section");
+        RefreshSection();
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new NexaGridRowAutomationPeer(this);

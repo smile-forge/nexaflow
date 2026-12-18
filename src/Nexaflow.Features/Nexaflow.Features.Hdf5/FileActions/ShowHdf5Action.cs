@@ -18,7 +18,7 @@ public sealed class ShowHdf5Action(IShellServices shell) : IFileAction, ICacheab
     public string ExperienceId => "/hdf5";
     public string ExperienceDescription => Str.Get("Hdf5.Action.OpenDescription");
 
-    public string DisplayName => Str.Get("Hdf5.Action.Open");
+    public string DisplayName => Str.Get("Hdf5.Action.AsHdf5");
     public IconRef Icon       => IconRef.Emoji("🗃");
     public string? Tooltip    => Str.Get("Hdf5.Action.OpenTooltip");
 

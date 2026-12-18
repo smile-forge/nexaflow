@@ -19,46 +19,30 @@ public sealed record DefaultActionCandidate(
 /// <summary>
 /// Builds the list of actions currently registered for an extension — built-in viewers, user external
 /// apps, and Windows shell verbs — for the Default Actions tab. Read-only; uses process singletons, so it
-/// needs no shell except the set of viewer experience-ids (which the caller discovers via
-/// <c>IShellServices.DiscoverImplementations</c>).
+/// needs no shell except the set of viewer experience-ids, read from the file actions the caller discovers via
+/// <c>IShellServices.DiscoverImplementations</c>, which loads each feature as it is asked.
 /// </summary>
 internal static class DefaultActionResolver
 {
-    private static IReadOnlyCollection<string>? _viewerIds;
+    
 
     /// <summary>
-    /// Experience-ids backed by a real built-in <see cref="IFileAction"/> — the set a candidate viewer
-    /// must be in. Discovered by reflecting the loaded <c>Nexaflow.*</c> assemblies (all feature DLLs are
-    /// loaded by the time Options opens) and reading each action's static <c>StaticExperienceId</c>,
-    /// excluding the universal "/" (Open-With) and the dynamic actions whose id is null. Cached.
+    /// Experience-ids backed by a built-in <see cref="IFileAction"/> among <paramref name="actionTypes"/> — the set a candidate
+    /// viewer must be in — each read from the action's static <c>StaticExperienceId</c>; never the root every file takes (the
+    /// commands on any file) nor a dynamic action whose id is null.
     /// </summary>
-    public static IReadOnlyCollection<string> ViewerExperienceIds()
+    public static IReadOnlyCollection<string> ViewerExperienceIds(IEnumerable<Type> actionTypes)
     {
-        if (_viewerIds is not null) return _viewerIds;
-
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        foreach (var t in actionTypes)
         {
-            if (asm.GetName().Name is not { } n || !n.StartsWith("Nexaflow", StringComparison.Ordinal)) continue;
-
-            Type[] types;
-            try { types = asm.GetTypes(); }
-            catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t is not null).ToArray()!; }
-            catch { continue; }
-
-            foreach (var t in types)
-            {
-                if (t is null || t.IsAbstract || t.IsInterface || !typeof(IFileAction).IsAssignableFrom(t)) continue;
-                var id = t.GetProperty("StaticExperienceId",
-                    BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)?.GetValue(null) as string;
-                if (!string.IsNullOrEmpty(id) && id != "/") set.Add(id);
-            }
+            if (t.IsAbstract || t.IsInterface || !typeof(IFileAction).IsAssignableFrom(t)) continue;
+            var id = t.GetProperty("StaticExperienceId",
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)?.GetValue(null) as string;
+            if (!string.IsNullOrEmpty(id) && id != FileMapManager.EveryFileExperience) set.Add(id);
         }
-        return _viewerIds = set;
+        return set;
     }
-
-    public static IReadOnlyList<DefaultActionCandidate> CandidatesFor(string extension)
-        => CandidatesFor(extension, ViewerExperienceIds());
 
     public static IReadOnlyList<DefaultActionCandidate> CandidatesFor(
         string extension, IReadOnlyCollection<string> viewerExperienceIds)
@@ -67,9 +51,12 @@ internal static class DefaultActionResolver
         var list = new List<DefaultActionCandidate>();
         if (string.IsNullOrEmpty(ext)) return list;
 
-        // ── Internal viewers: experiences that apply to the extension and are backed by a real viewer.
-        var applicable = FileMapManager.Instance.GetExperiencesForFile(FileSubject.ByName("dummy" + ext));
-        foreach (var expId in applicable.Where(id => id != "/" && viewerExperienceIds.Contains(id))
+        // ── Internal viewers: experiences that apply to the extension and are backed by a real viewer — and, for any
+        // extension, text and bytes, which a type nothing claims opens as.
+        var applicable = FileMapManager.Instance.GetExperiencesForFile(FileSubject.ByName("dummy" + ext))
+            .Concat([DefaultFileOpener.TextExperience, DefaultFileOpener.BytesExperience]);
+        foreach (var expId in applicable.Where(id => id != FileMapManager.EveryFileExperience && viewerExperienceIds.Contains(id))
+                                        .Distinct(StringComparer.OrdinalIgnoreCase)
                                         .OrderBy(id => id, StringComparer.OrdinalIgnoreCase))
             list.Add(new DefaultActionCandidate(DefaultActionKind.InternalViewer, expId, Pretty(expId),
                                                 Str.Get("WindowsFileSystem.DefaultActions.GroupInternal")));

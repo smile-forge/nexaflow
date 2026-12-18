@@ -20,6 +20,10 @@ public sealed record LocationEntry(string Name, bool IsDirectory, long Size, Sys
 {
     public bool IsHidden { get; init; }
 
+    /// <summary>Windows' system flag: a file the OS keeps for itself (<c>desktop.ini</c>, the paging file), which a place hides
+    /// as it hides a hidden one.</summary>
+    public bool IsSystem { get; init; }
+
     public bool IsReadOnly { get; init; }
 
     /// <summary>When the file was created, where the location keeps it; null where it does not, as most servers do not.</summary>
@@ -56,6 +60,7 @@ public sealed record LocationEntry(string Name, bool IsDirectory, long Size, Sys
         return new LocationEntry(info.Name, isDirectory, isDirectory ? 0 : ((System.IO.FileInfo)info).Length, info.LastWriteTime)
         {
             IsHidden      = (attributes & System.IO.FileAttributes.Hidden) != 0,
+            IsSystem      = (attributes & System.IO.FileAttributes.System) != 0,
             IsReadOnly    = (attributes & System.IO.FileAttributes.ReadOnly) != 0,
             Created       = info.CreationTime,
             SymlinkTarget = (attributes & System.IO.FileAttributes.ReparsePoint) != 0 ? LinkTargetOf(info) : null,
@@ -73,6 +78,7 @@ public sealed record LocationEntry(string Name, bool IsDirectory, long Size, Sys
         return new LocationEntry(listed.Name, isDirectory, isDirectory ? 0 : listed.Size, listed.LastWriteTime)
         {
             IsHidden      = (attributes & System.IO.FileAttributes.Hidden) != 0,
+            IsSystem      = (attributes & System.IO.FileAttributes.System) != 0,
             IsReadOnly    = (attributes & System.IO.FileAttributes.ReadOnly) != 0,
             CloudState    = listed.CloudState,
             SymlinkTarget = link

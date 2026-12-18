@@ -665,6 +665,7 @@ action:WindowsFileSystem/FileOps_StopPaused  unreviewed
 action:WindowsFileSystem/FileOps_Toggle  unreviewed
 action:WindowsFileSystem/FileSystem_CreateCancel  unreviewed
 action:WindowsFileSystem/FileSystem_CreateConfirm  unreviewed
+
 action:WindowsFileSystem/TemplatedCreate_Add  unreviewed
 action:WindowsFileSystem/TemplatedCreate_BrowseSource  unreviewed
 action:WindowsFileSystem/TemplatedCreate_Remove  unreviewed
@@ -1226,6 +1227,7 @@ action:Shell/RibbonEditor_UsedColour  unreviewed
 action:Shell/RibbonEditor_Weights  unreviewed
 action:Shell/ShellAiProtectionToggle  unreviewed
 action:Shell/ShellBatteryAnimationsToggle  unreviewed
+action:Shell/ShellCompactViewToggle  no-tool: an Options setting, how tightly the reader's own lists and trees are drawn
 action:Shell/ShellDormantWorkspaceCombo  unreviewed
 action:Shell/ShellKeepWindowReadyToggle  unreviewed
 action:Shell/ShellLanguageCombo  unreviewed
@@ -1389,6 +1391,7 @@ action:Visuals.Avalonia.FilePane/FileList_Column_Name  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_Column_Size  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_Column_Type  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_OutlineToggle  unreviewed
+
 action:Visuals.Avalonia.FilePane/FileListRetryButton  unreviewed
 action:Visuals.Avalonia.FilePane/FileListView  unreviewed
 action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed
