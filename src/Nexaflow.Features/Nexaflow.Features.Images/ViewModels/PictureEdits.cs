@@ -218,7 +218,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         int margin = Math.Max(ContextMargin, Math.Max(bounds.Width, bounds.Height) / 2);
         var area = SKRectI.Intersect(SKRectI.Inflate(bounds, margin, margin), new SKRectI(0, 0, picture.Width, picture.Height));
         if (await ShownAsync(document, picture, area) is not { } png) return Str.Get("Images.Layers.WaitForTools");
-        return Send(document, png, area, prompt.Trim(), picture.Selection, maskSent: true);
+        return Send(document, png, area, prompt.Trim(), picture.Selection, maskSent: true, MakingKind.Filled);
     }
 
     /// <summary>
@@ -274,7 +274,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
 
         if (await ShownAsync(document, picture, area) is not { } png) return Str.Get("Images.Layers.WaitForTools");
         var asked = string.IsNullOrWhiteSpace(prompt) ? ContinuePrompt : prompt.Trim();
-        return Send(document, png, area, asked, border, maskSent: true);
+        return Send(document, png, area, asked, border, maskSent: true, MakingKind.Expanded);
     }
 
     /// <summary>
@@ -292,7 +292,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         {
             var whole = new SKRectI(0, 0, picture.Width, picture.Height);
             if (await ShownAsync(document, picture, whole) is not { } png) return Str.Get("Images.Layers.WaitForTools");
-            return Send(document, png, whole, instruction.Trim(), null, maskSent: false);
+            return Send(document, png, whole, instruction.Trim(), null, maskSent: false, MakingKind.Changed);
         }
 
         if (picture.Active is not { } layer) return Str.Get("Images.Edits.NoLayer");
@@ -309,7 +309,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
             using var image = SKImage.FromBitmap(bitmap);
             return OpaquePng(image, new SKRectI(0, 0, area.Width, area.Height));
         });
-        return Send(document, drawn, area, instruction.Trim(), shape, maskSent: false);
+        return Send(document, drawn, area, instruction.Trim(), shape, maskSent: false, MakingKind.Changed);
     }
 
     /// <summary><paramref name="picture"/> over <paramref name="area"/> as it is shown, its background beneath, as the model
@@ -332,7 +332,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// <paramref name="shown"/> covers, above the active layer. Returns why it was not begun; null once it is.
     /// </summary>
     [LocalDiskOnly("what an edit sends the model, written beside the picture it makes in a draft folder of the temp folder, which picture making reads from this disk")]
-    private string? Send(LayeredSession document, byte[] png, SKRectI area, string prompt, TiledCoverage? shown, bool maskSent)
+    private string? Send(LayeredSession document, byte[] png, SKRectI area, string prompt, TiledCoverage? shown, bool maskSent, MakingKind kind)
     {
         if (_ai is null) return Str.Get("Images.Edits.NoChange");
         var made   = DraftLocation.NewFile(Str.Get("Images.Canvas.GeneratedName") + ".png");
@@ -352,6 +352,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
             job = _ai.EditPicture(new PictureEditAsked(prompt, [source], made)
             {
                 Mask = mask, OpensWhenMade = false, Steps = Sampling.StepsChosen, Guidance = Sampling.GuidanceChosen,
+                Seed = TakeRecalledSeed(kind), MadeAs = kind, Area = new MadeArea(area.Left, area.Top, area.Width, area.Height),
             });
         }
         catch (InvalidOperationException ex)
@@ -389,5 +390,55 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         using var image = SKImage.FromBitmap(bitmap);
         using var png = image.Encode(SKEncodedImageFormat.Png, 100);
         return png.ToArray();
+    }
+
+    /// <summary>What Recall could not set up as the edit was made, or what it still needs; empty when there is nothing to say.</summary>
+    [ObservableProperty] private string _recallNote = string.Empty;
+
+    /// <summary>The seed Recall set up, for the next edit of its kind.</summary>
+    private (MakingKind Kind, int Seed)? _recalledSeed;
+
+    /// <summary>
+    /// The AI edit <paramref name="made"/> was — Fill, Expand or Change — opened with its prompt, seed and settings, over what is
+    /// selected now; <see cref="RecallNote"/> says what could not be set up.
+    /// </summary>
+    internal void Recall(MadeWith made)
+    {
+        var kind = made.Kind is MakingKind.Filled or MakingKind.Expanded ? made.Kind : MakingKind.Changed;
+        var notes = new List<string>();
+        if (Editing?.Model is { Length: > 0 } model && !string.Equals(model, made.Model.Name, StringComparison.Ordinal))
+            notes.Add(Str.Format("Images.Made.OtherModelFormat", made.Model.Name, model));
+        _recalledSeed = made.Seed is { } seed && Editing?.Seeds == true ? (kind, seed) : null;
+        if (_recalledSeed is { } recalled) notes.Add(Str.Format("Images.Made.SeedNoteFormat", recalled.Seed));
+        Sampling.Choose(made.StepsOwn ? null : made.Steps, made.GuidanceOwn ? null : made.Guidance, null);
+
+        switch (kind)
+        {
+            case MakingKind.Filled:
+                _viewer.Editor.Tool = EditTool.Select;
+                if (CanAskFill()) IsAskingFill = true;
+                else notes.Add(Str.Get("Images.Made.SelectToFill"));
+                FillPrompt = made.Prompt;
+                break;
+            case MakingKind.Expanded:
+                ExpandPrompt = made.Prompt == ContinuePrompt ? string.Empty : made.Prompt;
+                if (_viewer.IsLayered) _viewer.ShowsLayersPanel = true;
+                else _viewer.Editor.Tool = EditTool.Crop;
+                break;
+            default:
+                _viewer.Editor.Tool = EditTool.Adjust;
+                ChangePrompt = made.Prompt;
+                break;
+        }
+        RecallNote = string.Join(" ", notes);
+    }
+
+    /// <summary>The seed Recall set up for an edit of <paramref name="kind"/>, taken: the edit after it draws from a new one.</summary>
+    private int? TakeRecalledSeed(MakingKind kind)
+    {
+        var seed = _recalledSeed is { } recalled && recalled.Kind == kind ? recalled.Seed : (int?)null;
+        _recalledSeed = null;
+        RecallNote = string.Empty;
+        return seed;
     }
 }

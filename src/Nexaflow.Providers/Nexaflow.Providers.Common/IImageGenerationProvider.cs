@@ -29,6 +29,9 @@ public interface IImageGenerationProvider : IAiProvider
     /// <summary>The model it draws with, as a person knows it — "Z-Image Turbo", "gpt-image-1".</summary>
     string ModelName { get; }
 
+    /// <summary>The model's id with its provider — what a picture's record names it by.</summary>
+    string ModelId { get; }
+
     Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default);
 }
 
@@ -84,4 +87,17 @@ public sealed record MediaBytes(byte[] Bytes, string MimeType);
 
 /// <param name="Media">What was made.</param>
 /// <param name="Note">What the model said about it, where it says anything — the prompt it actually drew from, say.</param>
-public sealed record GeneratedMedia(MediaBytes Media, string? Note = null);
+public sealed record GeneratedMedia(MediaBytes Media, string? Note = null)
+{
+    /// <summary>What a picture was drawn with, as the model reports it; null where it reports nothing.</summary>
+    public ImageUsed? Used { get; init; }
+}
+
+/// <summary>What a picture was drawn with, as its model reports it: each null where the model does not say.</summary>
+/// <param name="Seed">The seed it was drawn from, 0 or more — the one asked for, or the one the model chose.</param>
+/// <param name="Steps">The steps it was drawn in.</param>
+/// <param name="Guidance">How closely it followed the prompt.</param>
+/// <param name="LoraStrength">How strongly its LoRA was drawn with.</param>
+/// <param name="Width">Its width in pixels.</param>
+/// <param name="Height">Its height in pixels.</param>
+public sealed record ImageUsed(int? Seed, int? Steps, double? Guidance, double? LoraStrength, int? Width, int? Height);

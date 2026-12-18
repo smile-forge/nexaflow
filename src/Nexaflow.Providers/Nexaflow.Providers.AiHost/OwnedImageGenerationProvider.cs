@@ -80,6 +80,8 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
 
     public string ModelName => _model?.Catalog.DisplayName ?? "";
 
+    public string ModelId => _model?.Id ?? "";
+
     internal static ImageSettings SettingsOf(HostedModel model)
     {
         var sampler = model.Sampler!;
@@ -127,7 +129,8 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
             : sampler.Sizes.Values.First(size => new MediaAspect(size.Width, size.Height) == request.Aspect);
         byte[]? mask = request.Mask is { } stencil ? Redrawn(stencil, sources[0]) : null;
         var model = _runtime.Ready(_model);
-        long seed = request.Seed ?? Random.Shared.NextInt64();
+        // A seed it chooses is one a person can type back in: a whole number of 0 or more, as the record reports it.
+        int seed = request.Seed ?? Random.Shared.Next();
 
         // A LoRA's files come the first time a picture asks for it; its trigger leads the prompt it is drawn with.
         var lora = _model.Loras.FirstOrDefault(l => l.Offer.Id == request.Lora);
@@ -157,6 +160,7 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
             SharedBytes? covered = null;
             if (mask is not null) shared.Add(covered = await host.ShareAsync(mask, ct));
             byte[]? png = null;
+            int drawnWidth = 0, drawnHeight = 0;
             await foreach (var reply in host.SendAsync(id => new Draw(id, model, prompt, width, height, seed, RequestPriority.Job, negative, drawingLora)
                                                              { Sources = drawingSources, Mask = covered, Steps = request.Steps, Guidance = request.Guidance is { } guided ? (float)guided : null },
                                                        OwnedModelRuntime.StallLimit, ct))
@@ -168,13 +172,23 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
                         break;
                     case Drawn drawn:
                         using (drawn.Rgb) png = PngEncoder.EncodeRgb(drawn.Rgb.Span, drawn.Width, drawn.Height);
+                        (drawnWidth, drawnHeight) = (drawn.Width, drawn.Height);
                         break;
 
                 }
             }
             if (png is null) throw new LlmProviderException("The AI host finished without a picture.");
             activity.Complete();
-            return new GeneratedMedia(new MediaBytes(png, "image/png"));
+            // A LoRA that draws in its own steps is guided as it was made to be, in the host: neither is the sampler's to report.
+            bool ownSampler = lora?.Offer.OwnSampler == true;
+            return new GeneratedMedia(new MediaBytes(png, "image/png"))
+            {
+                Used = new ImageUsed(seed,
+                                     ownSampler ? null : request.Steps ?? sampler.Steps,
+                                     ownSampler ? null : request.Guidance ?? OwnedModels.Rounded(sampler.Guidance),
+                                     drawingLora is null ? null : OwnedModels.Rounded(drawingLora.Strength),
+                                     drawnWidth, drawnHeight),
+            };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

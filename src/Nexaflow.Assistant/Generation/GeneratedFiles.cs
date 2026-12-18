@@ -204,7 +204,7 @@ internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKi
     /// <summary>What a tool says once a file is made: where it went to the model and the file to the conversation — or, for
     /// a draft, only that it is open for the user — and the picture itself where there is one, for the model to see what it
     /// made.</summary>
-    internal static ToolResult Made(MadeFile file, string? note, ContextImage? picture)
+    internal static ToolResult Made(MadeFile file, string? note, ContextImage? picture, int? seed = null)
     {
         var said = (file.Draft, file.Opened) switch
         {
@@ -213,6 +213,7 @@ internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKi
             (false, true)  => $"Saved to {file.Path} and opened it.",
             (false, false) => $"Saved to {file.Path}.",
         };
+        if (seed is { } drawnFrom) said += $"\nDrawn from seed {drawnFrom}: give it again to draw the same picture.";
         if (!string.IsNullOrWhiteSpace(note)) said += $"\nThe model said: {note}";
         return ToolResult.Ok($"made {Path.GetFileName(file.Path)}", said) with
         {

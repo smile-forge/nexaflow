@@ -13,6 +13,7 @@ using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
 using Nexaflow.Features.Images.Editing.Codecs;
 using Nexaflow.Features.Images.Editing.Metadata;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Tests.Features.Images;
 

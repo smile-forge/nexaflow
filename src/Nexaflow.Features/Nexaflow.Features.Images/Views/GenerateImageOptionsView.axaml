@@ -90,6 +90,8 @@
             </StackPanel>
 
             <views:SamplerSettingsView DataContext="{Binding Sampling}"/>
+            <TextBlock Text="{Binding RecallNote}" IsVisible="{Binding RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
 
             <CheckBox Content="{loc:Str Images.Generate.Transparent}" IsChecked="{Binding TransparentBackground, Mode=TwoWay}"
                       Margin="0,10,0,0"

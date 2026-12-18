@@ -1,0 +1,46 @@
+<!-- Made with: how the picture, or the active layer, was made, with Recall and Copy prompt. DataContext: PictureMadeWith. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.PictureMadeWithView"
+             x:DataType="vm:PictureMadeWith">
+
+    <Panel>
+        <!-- Not hit while it is open: a press there closes it as a press anywhere else does, rather than reopening it. -->
+        <ToggleButton Name="Toggle" Classes="tool" IsChecked="{Binding IsOpen, Mode=TwoWay}" IsEnabled="{Binding HasRecord}"
+                      IsHitTestVisible="{Binding !IsOpen}"
+                      ToolTip.Tip="{loc:Str Images.Made.ButtonTip}"
+                      AutomationProperties.AutomationId="Image_MadeWith" AutomationProperties.Name="{loc:Str Images.Made.Button}">
+            <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Made.Button}"/>
+        </ToggleButton>
+        <Popup IsOpen="{Binding IsOpen, Mode=TwoWay}" PlacementTarget="{Binding #Toggle}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                    Padding="12" Width="340">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.AutomationId="Image_MadeWithRows">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:MadeWithRow">
+                                <Grid ColumnDefinitions="96,*" Margin="0,0,0,4">
+                                    <TextBlock Classes="caption" Text="{Binding Label}" TextWrapping="Wrap"/>
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Command="{Binding RecallCommand}" Classes="tool primary" Padding="12,4" Margin="0,0,6,0"
+                                ToolTip.Tip="{loc:Str Images.Made.RecallTip}" AutomationProperties.AutomationId="Image_MadeWithRecall">
+                            <TextBlock Text="{loc:Str Images.Made.Recall}"/>
+                        </Button>
+                        <Button Command="{Binding CopyPromptCommand}" Classes="tool" Padding="12,4"
+                                AutomationProperties.AutomationId="Image_MadeWithCopyPrompt">
+                            <TextBlock Text="{loc:Str Images.Made.CopyPrompt}"/>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Panel>
+</UserControl>

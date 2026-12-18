@@ -194,4 +194,29 @@ public class GenerateImageOptionsTests
             Str.Format("Images.Generate.AspectFormat", Str.Get("Images.Generate.Shape.Portrait"), "9:16"),
         }, options.Aspects.Select(a => a.Label).ToArray());
     }
+
+    [TestMethod]
+    [CoversNode("images-made-with")]
+    public void Recall_SetsUpWhatTheModelOffers_AsThePictureWasMade_AndNamesWhatItCouldNot()
+    {
+        var standard = Standard with { Model = "Z-Image Turbo", Steps = new PictureRange(4, 16, 8) };
+        var options = new GenerateImageOptions(Ai(new(standard, High with { Model = "HiDream" })), Folder);
+        var made = new MadeWith
+        {
+            Kind = MakingKind.Drawn, Prompt = "a heron at dawn", NegativePrompt = "fog",
+            Model = new MadeModel("Nexaflow", "z-image-turbo", "Z-Image Turbo", HighQuality: false),
+            Aspect = "16:9", Resolution = "2K", Seed = 42, Steps = 12, Lora = "ink",
+        };
+
+        options.Recall(made);
+
+        Assert.AreEqual(("standard", "a heron at dawn", "16:9", "2K", "42", (int?)12),
+                        (options.Quality?.Value, options.Prompt, options.Aspect?.Value, options.Resolution?.Value, options.Seed, options.Sampling.StepsChosen));
+        Assert.AreEqual(Str.Format("Images.Made.DroppedFormat", Str.Format("Images.Made.Dropped.LoraFormat", "ink") + ", " + Str.Get("Images.Made.Dropped.KeptOut")),
+                        options.RecallNote, "the same model, but no LoRA here and nothing kept out: each named");
+
+        options.Recall(made with { Model = new MadeModel("Nexaflow", "flux", "FLUX.2 Klein", HighQuality: false), Lora = null, NegativePrompt = null });
+        Assert.AreEqual(Str.Format("Images.Made.OtherModelFormat", "FLUX.2 Klein", "Z-Image Turbo"), options.RecallNote,
+                        "another model: the same seed draws a different picture, and the note says so");
+    }
 }

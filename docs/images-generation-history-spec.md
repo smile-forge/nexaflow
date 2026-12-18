@@ -48,8 +48,9 @@ It does four things:
 
 ## 4. The record: `MadeWith`
 
-`MadeWith` is a toolkit-free record in `Nexaflow.Media` (`Pictures/Made/`), so the Assistant, the Images feature and
-the providers' tests share it. It holds:
+`MadeWith` is a contract record in `Features.Common`, beside `PictureAsked`, so the Assistant, the Images feature and the
+history's contract (§7.1) share it. It maps itself to and from plain XMP properties; the bytes of the packet are
+`Nexaflow.Media`'s (§4.2). It holds:
 
 | Field | Meaning |
 |---|---|
@@ -70,15 +71,17 @@ an older app.
 
 ### 4.1 Reported back from the provider
 
-`GeneratedMedia` gains `Used`, of type `ImageUsed(int? Seed, int? Steps, float? Guidance, float? LoraStrength, int
-Width, int Height)`, set by the provider:
+`GeneratedMedia` gains `Used`, of type `ImageUsed(int? Seed, int? Steps, double? Guidance, double? LoraStrength, int?
+Width, int? Height)`, set by the provider:
 
 - `OwnedImageGenerationProvider` chooses an empty seed as `Random.Shared.Next()`, a non-negative `int`, so every seed
   it reports can be typed back into the form. It reports the steps and guidance it sent, or the catalog's.
-- Cloud providers report the size, and the seed where their API echoes one back.
+- Cloud providers report nothing of their own. Wherever a provider gives no size, the record's is read from the picture's
+  header (`PictureMeasure`).
 
 `GenerateImageTool` and `EditImageTool` build the `MadeWith` from the request and `Used`. Every picture passes through
-those two tools, whether a person, the Artist or the assistant asked for it, so one place records them all.
+those two tools, whether a person, the Artist or the assistant asked for it, so one place records them all. A canvas
+says which kind of making it was through `PictureAsked.MadeAs`, and `PictureEditAsked.MadeAs` and `Area`.
 
 ### 4.2 In the file: XMP
 
@@ -87,9 +90,9 @@ properties, with one property per field and `nfm:Sources` as a sequence. A packe
 not replaced.
 
 The container writers move out of the Images feature into `Nexaflow.Media/Pictures/Metadata` (`PngMetadata`,
-`JpegMetadata`, `WebpMetadata`, `XmpLocator`, `MetadataBlocks`), because they are byte-level and toolkit-free. The
-Images feature keeps using them from there. `GeneratedFiles.KeepAsync` writes the packet into PNG, JPEG and WebP
-before the file is saved. A format with no XMP writer is saved as it is, and its record lives in the history alone.
+`JpegMetadata`, `WebpMetadata`, `MetadataBlocks`), with `PictureDataHash`, which hashes an edit's sources, because they
+are byte-level and toolkit-free. The Images feature keeps using them from there. `PictureKeeping` writes the packet
+into PNG, JPEG and WebP before `GeneratedFiles.KeepAsync` saves the file. A format with no XMP writer is saved as it is, and its record lives in the history alone.
 
 `PictureDataHash` hashes image data only, so the packet doesn't change a picture's identity for its `.nfedit` sidecar.
 Saving an edit keeps the packet, because `MetadataBlocks.ForSavedPicture` already carries XMP through saves.
@@ -100,7 +103,7 @@ Saving an edit keeps the packet, because `MetadataBlocks.ForSavedPicture` alread
 layer of a file opened from a picture with a packet gets it too. It travels with the layer through copies,
 duplicates and undo, because the layer is an immutable record.
 
-OpenRaster writes it as a `data/made-<layer-id>.xmp` entry, named by `nexaflow:made` on the layer, the same way
+OpenRaster writes it as a `data/nexaflow/made-<layer-id>.xmp` entry, named by `nexaflow:made` on the layer, the same way
 `nexaflow:recipe` and `nexaflow:markup` point at their entries. Other readers ignore it. PSD doesn't carry it (§13).
 
 ### 4.4 In the history
@@ -111,7 +114,7 @@ See §7.
 
 **Recall** puts a record's settings back into the form that makes that kind of picture:
 
-- A `Drawn` record goes to Gen Image.
+- A `Drawn` record goes to Gen Image: the Images start screen's, in a new Images tab while a picture is open.
 - A `Layer` record goes to the canvas's Generate layer panel.
 - A `Filled`, `Expanded` or `Changed` record goes to that AI edit's panel on the open canvas, with the same prompt,
   seed and settings. The selection is the person's current one.

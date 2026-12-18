@@ -1,16 +1,14 @@
-using Nexaflow.Features.Images.Editing.Codecs;
 using System.Buffers.Binary;
-using System.IO;
 using System.IO.Compression;
 using System.Text;
 
-namespace Nexaflow.Features.Images.Editing.Metadata;
+namespace Nexaflow.Media.Pictures.Metadata;
 
 /// <summary>
 /// PNG metadata lives in ancillary chunks: EXIF in <c>eXIf</c>, XMP in an <c>iTXt</c> keyed <c>XML:com.adobe.xmp</c>,
 /// the colour profile in <c>iCCP</c>, and free text in <c>tEXt</c>, <c>zTXt</c> and <c>iTXt</c>.
 /// </summary>
-public sealed class PngMetadata : IMetadataReader, IMetadataWriter
+public sealed class PngMetadata : IPictureMetadata
 {
     private const string XmpKeyword = "XML:com.adobe.xmp";
 
@@ -18,10 +16,7 @@ public sealed class PngMetadata : IMetadataReader, IMetadataWriter
     /// <c>eXIf</c> carries the real thing, so they are not kept.</summary>
     private const string RawProfilePrefix = "Raw profile type";
 
-    private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-
-    public bool Reads(ImageContainer container) => container == ImageContainer.Png;
-    public bool Writes(ImageContainer container) => container == ImageContainer.Png;
+    internal static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     public MetadataBlocks Read(byte[] file)
     {
@@ -107,14 +102,15 @@ public sealed class PngMetadata : IMetadataReader, IMetadataWriter
         output.Write(word);
     }
 
-    internal static string Keyword(ReadOnlySpan<byte> data)
+    /// <summary>The keyword a text chunk's data opens with.</summary>
+    public static string Keyword(ReadOnlySpan<byte> data)
     {
         int end = data.IndexOf((byte)0);
         return end < 0 ? string.Empty : Encoding.Latin1.GetString(data[..end]);
     }
 
     /// <summary>The text of an iTXt chunk: keyword, compression flag and method, language, translated keyword, text.</summary>
-    internal static byte[]? ReadInternationalText(ReadOnlySpan<byte> data)
+    public static byte[]? ReadInternationalText(ReadOnlySpan<byte> data)
     {
         int at = data.IndexOf((byte)0);
         if (at < 0 || at + 3 > data.Length) return null;
@@ -153,30 +149,30 @@ public sealed class PngMetadata : IMetadataReader, IMetadataWriter
         zlib.CopyTo(output);
         return output.ToArray();
     }
-}
 
-/// <summary>The CRC-32 PNG checks its chunks with (IEEE 802.3, reflected).</summary>
-internal static class Crc32
-{
-    public const uint Seed = 0xFFFFFFFF;
-
-    private static readonly uint[] Table = Build();
-
-    public static uint Append(uint crc, ReadOnlySpan<byte> data)
+    /// <summary>The CRC-32 PNG checks its chunks with (IEEE 802.3, reflected).</summary>
+    private static class Crc32
     {
-        foreach (byte b in data) crc = Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
-        return crc;
-    }
+        public const uint Seed = 0xFFFFFFFF;
 
-    private static uint[] Build()
-    {
-        var table = new uint[256];
-        for (uint n = 0; n < 256; n++)
+        private static readonly uint[] Table = Build();
+
+        public static uint Append(uint crc, ReadOnlySpan<byte> data)
         {
-            uint c = n;
-            for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
-            table[n] = c;
+            foreach (byte b in data) crc = Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
+            return crc;
         }
-        return table;
+
+        private static uint[] Build()
+        {
+            var table = new uint[256];
+            for (uint n = 0; n < 256; n++)
+            {
+                uint c = n;
+                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+                table[n] = c;
+            }
+            return table;
+        }
     }
 }

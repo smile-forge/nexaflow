@@ -21,14 +21,20 @@ internal sealed class EditImageTool : IClientTool
     private readonly GeneratedFiles _files;
     private readonly IPictureCheck? _check;
 
-    /// <param name="model">The Image Editing model: one that works from pictures.</param>
-    /// <param name="check">The check every picture passes while Enhanced AI Protection Mode is on; null while it is off.</param>
-    public EditImageTool(IImageGenerationProvider model, GeneratedFiles files, IPictureCheck? check = null)
+    private readonly MakingKind _making;
+    private readonly MadeArea? _area;
+
+    /// <param name="making">How what it makes is recorded as made — an edit, or the canvas edit it is.</param>
+    /// <param name="area">For a canvas's edit, the part of the canvas it is drawn into.</param>
+    public EditImageTool(IImageGenerationProvider model, GeneratedFiles files, IPictureCheck? check = null, MakingKind making = MakingKind.Edited,
+                         MadeArea? area = null)
     {
         if (model.MaxSources < 1) throw new ArgumentException("An editing model works from pictures.", nameof(model));
-        _model = model;
-        _files = files;
-        _check = check;
+        _model  = model;
+        _files  = files;
+        _check  = check;
+        _making = making;
+        _area   = area;
     }
 
     public string Name => "edit_image";
@@ -141,6 +147,7 @@ internal sealed class EditImageTool : IClientTool
         {
             return ToolResult.Error("could not edit it", ex.Message);
         }
-        return await PictureKeeping.KeptAsync(made, _check, _files, ToolArgs.Str(arguments, "path"), instruction, ct);
+        var record = PictureRecords.Of(_making, request, _model, highQuality: false, made, PictureRecords.SourcesOf(sources), _area);
+        return await PictureKeeping.KeptAsync(made, record, _check, _files, ToolArgs.Str(arguments, "path"), instruction, ct);
     }
 }

@@ -201,5 +201,7 @@ public class AiAbilityGridViewModelTests
         public Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 
         public string ModelName => "Studio";
+
+        public string ModelId => "studio";
     }
 }

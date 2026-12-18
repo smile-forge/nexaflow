@@ -22,7 +22,11 @@
                 IsVisible="{Binding IsEditing}">
             <Grid Margin="12,0">
                 <!-- Print (Ctrl+P): the picture as edited, or the canvas -->
-                <views:PicturePrintView DataContext="{Binding Printing}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <views:PicturePrintView DataContext="{Binding Printing}"/>
+                    <!-- Made with: how the picture, or the active layer, was made, and Recall -->
+                    <views:PictureMadeWithView DataContext="{Binding Made}" IsVisible="{Binding HasRecord}"/>
+                </StackPanel>
 
                 <!-- The picture's history, layers made from it, and saving it -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

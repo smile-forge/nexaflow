@@ -1,6 +1,7 @@
 using Nexaflow.Features.Images.Editing.Metadata;
 using Nexaflow.Media.Bmp;
 using Nexaflow.Media.Gif;
+using Nexaflow.Media.Pictures.Metadata;
 using SkiaSharp;
 using System.IO;
 

@@ -167,6 +167,31 @@ public class GenerationToolsTests
     }
 
     [TestMethod]
+    [CoversNode("images-made-with")]
+    public async Task APicture_CarriesHowItWasMade_InItsFile_AndTheSeedItWasDrawnFrom_IsToldToTheModel()
+    {
+        var picture = Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[2 * 2 * 3], 2, 2);
+        var painter = new Painter
+        {
+            Picture  = picture,
+            Used     = new ImageUsed(1234, 28, 3.5, null, null, null),
+            Settings = new([new(1, 1)]) { Seeds = true, NegativePrompts = true },
+        };
+        var made = await new GenerateImageTool(painter, null, Files).InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["negative_prompt"] = "fog" }, default);
+
+        Assert.IsTrue(made.Success, made.ModelText);
+        StringAssert.Contains(made.ModelText, "seed 1234", "the model can give it again without seeing the picture");
+        var saved = File.ReadAllBytes(((DraftFile)_opened.Single()).Path);
+        var record = MadeWith.FromProperties(Nexaflow.Media.Pictures.Metadata.PictureXmp.Properties(saved, MadeWith.Namespace));
+        Assert.IsNotNull(record, "the picture says how it was made");
+        Assert.AreEqual((MakingKind.Drawn, "a heron", "fog", (int?)1234, (int?)28, true, (double?)3.5, true),
+                        (record.Kind, record.Prompt, record.NegativePrompt, record.Seed, record.Steps, record.StepsOwn, record.Guidance, record.GuidanceOwn),
+                        "what was asked, and what the model reports it drew with");
+        Assert.AreEqual((new MadeModel("painter", "painter", "Painter", false), 2, 2), (record.Model, record.Width, record.Height),
+                        "the model as it was, and the size read from the picture where the model gives none");
+    }
+
+    [TestMethod]
     public void ASettingNoModelOffers_IsNotOffered_AndOneOnlyHighQualityOffers_SaysSo()
     {
         var standard = new Painter();
@@ -616,6 +641,8 @@ public class GenerationToolsTests
         public bool Masking { get; init; }
         public string? Refusal { get; init; }
         public readonly List<ImageGenerationRequest> Asked = [];
+        public byte[] Picture { get; init; } = Drawn;
+        public ImageUsed? Used { get; init; }
 
         public string Name => "painter";
         public DataResidency Residency => DataResidency.LeavesMachine;
@@ -631,10 +658,12 @@ public class GenerationToolsTests
             Asked.Add(request);
             return Refusal is { } refusal
                 ? Task.FromException<GeneratedMedia>(new LlmProviderException(refusal))
-                : Task.FromResult(new GeneratedMedia(new MediaBytes(Drawn, "image/png"), "a fox, curled up"));
+                : Task.FromResult(new GeneratedMedia(new MediaBytes(Picture, "image/png"), "a fox, curled up") { Used = Used });
         }
 
         public string ModelName => "Painter";
+
+        public string ModelId => "painter";
     }
 
     private sealed class Filmer : IVideoGenerationProvider

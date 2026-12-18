@@ -10,6 +10,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Interaction;
 using Nexaflow.Localization;
 using SkiaSharp;
+using Nexaflow.Features.Images.Editing.Made;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -123,9 +124,11 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
                 continue;
             }
             var picture = document.Picture;
-            layers.Add(place is { } at && (at.CanvasWidth, at.CanvasHeight) == (picture.Width, picture.Height)
+            var laid = place is { } at && (at.CanvasWidth, at.CanvasHeight) == (picture.Width, picture.Height)
                 ? Laid(new PictureSource(path, null), size, at, name)
-                : LayerEdits.Fitted(new PictureSource(path, null), size, picture.Width, picture.Height, name));
+                : LayerEdits.Fitted(new PictureSource(path, null), size, picture.Width, picture.Height, name);
+            // A picture an image model made carries how it was made, and its layer keeps it.
+            layers.Add(laid with { Made = await PictureMadeRecord.ReadAsync(_editing.FileSystem, path) });
         }
         if (layers.Count == 0) return;
         document.Commit(p =>
@@ -195,6 +198,13 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
 
     private bool CanGenerateLayer() => IsAsking && Options?.CanCreate == true;
 
+    /// <summary>Generate layer opened set up as <paramref name="made"/> says; its options name what this workspace's model could not take.</summary>
+    internal void Recall(MadeWith made)
+    {
+        AskForLayer();
+        if (IsAsking) Options?.Recall(made);
+    }
+
     /// <summary>
     /// The picture <paramref name="options"/> set up drawn as one of the workspace's jobs into a draft, not opened — for whoever
     /// asked to take in — with the name it is to be known by; null where it could not be begun, the user told why.
@@ -204,7 +214,7 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
         if (_ai is null || options.Asked(DraftLocation.NewFile(Str.Get("Images.Canvas.GeneratedName") + ".png")) is not { } asked) return null;
         try
         {
-            var job = _ai.MakePicture(asked with { OpensWhenMade = false });
+            var job = _ai.MakePicture(asked with { OpensWhenMade = false, MadeAs = MakingKind.Layer });
             options.Remember();
             return (job, NameOf(asked.Prompt));
         }

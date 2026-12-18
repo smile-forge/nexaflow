@@ -29,6 +29,7 @@ using Nexaflow.Markdown.Layout.Printing;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Nexaflow.Features.Images.Editing.Screen;
+using Nexaflow.Features.Images.Editing.Made;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -104,6 +105,8 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         Start = new ImageStartViewModel(this, shell, ai, editing, _config);
         Pictures = new CanvasPictures(this, shell, ai, editing, _config);
         Edits    = new PictureEdits(this, shell, ai);
+        Made     = new PictureMadeWith(shell, Recall);
+        Layers.RecordAsked += OnLayerRecordAsked;
         Editor.HeldSelectionChanged += Edits.Refresh;
         Layers.ResizeCanvasCommand.CanExecuteChanged += (_, _) => Edits.GenerateCanvasCommand.NotifyCanExecuteChanged();
         Painting = new LayerPainting(this, Editor, _config);
@@ -325,6 +328,9 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         _session = new ImageEditSession(path, _editing);
         _kindReadOf = null;
         CurrentPath = path;
+        _pictureRecord = null;
+        FollowRecord();
+        _ = ReadRecordAsync(path);
         Stage.Show(_session);
         previous?.Dispose();
         if (starting) Editor.OnEditModeChanged(true);
@@ -356,6 +362,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         Edits.Refresh();
         Editor.OnRecipeChanged();
         Depth.OnRecipeChanged();
+        FollowRecord();
     }
 
     /// <summary>A picture shown has pixels — its first decode, a sharper one, or what a tool made: the editor catches up.</summary>
@@ -421,6 +428,8 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         var size = CropGeometry.OutputSize(session.Recipe, proxy.SourceSize);
         var name = Path.GetFileNameWithoutExtension(session.Path);
         var picture = LayeredPicture.OfPhoto(new PictureSource(session.Path, session.Recipe.Source), session.Recipe, size.Width, size.Height, name);
+        // A picture an image model made becomes a layer that still says how it was made.
+        if (_pictureRecord is { } made && !picture.Layers.IsEmpty) picture = picture with { Layers = picture.Layers.SetItem(0, picture.Layers[0] with { Made = made }) };
         var document = new LayeredSession(DraftLocation.NewFile(name + OpenRasterPackage.Extension), picture, _editing, _config.HistoryBudget);
         document.KeptAsDraft(session.IsFileBacked ? Path.GetDirectoryName(session.Path) : null);
         ShowDocument(document);
@@ -798,5 +807,56 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         Start.Dispose();
         Pictures.Dispose();
         _cts.Dispose();
+    }
+
+    // ── How it was made ──────────────────────────────────────────────────────
+
+    /// <summary>How the picture shown was made, as its file says; null where it says nothing, or while it is read.</summary>
+    private MadeWith? _pictureRecord;
+
+    /// <summary>Made with: how the picture shown — a canvas's active layer — was made.</summary>
+    public PictureMadeWith Made { get; }
+
+    /// <summary>Reads how the picture at <paramref name="path"/> was made, for Made with and the layer it becomes.</summary>
+    private async Task ReadRecordAsync(string path)
+    {
+        var made = await PictureMadeRecord.ReadAsync(_editing.FileSystem, path);
+        if (!string.Equals(CurrentPath, path, StringComparison.OrdinalIgnoreCase)) return;
+        _pictureRecord = made;
+        FollowRecord();
+    }
+
+    /// <summary>Made with follows a canvas's active layer, or the picture shown.</summary>
+    private void FollowRecord() => Made.Record = CurrentDocument is { } document ? document.Picture.Active?.Made : _pictureRecord;
+
+    /// <summary>
+    /// The form that makes a picture of <paramref name="made"/>'s kind, set up as it says: Gen Image for a drawn picture — here on
+    /// the start screen, else in a new tab's — Generate layer for a canvas's layer, the AI edit it was for an edit.
+    /// </summary>
+    internal void Recall(MadeWith made)
+    {
+        switch (made.Kind)
+        {
+            case MakingKind.Layer when CurrentDocument is not null:
+                Pictures.Recall(made);
+                break;
+            case MakingKind.Drawn or MakingKind.Layer when IsStarting:
+                Start.Recall(made);
+                break;
+            case MakingKind.Drawn or MakingKind.Layer:
+                _shell?.OpenTab(ArtistTabRegistration.StaticPageKind, new Dictionary<string, string> { ["recall"] = PictureMadeRecord.Encode(made) });
+                break;
+            default:
+                Edits.Recall(made);
+                break;
+        }
+    }
+
+    /// <summary>Made with, or Recall, asked from the layers' menu for the active layer.</summary>
+    private void OnLayerRecordAsked(bool recall)
+    {
+        if (CurrentDocument?.Picture.Active?.Made is not { } made) return;
+        if (recall) Recall(made);
+        else Made.IsOpen = true;
     }
 }

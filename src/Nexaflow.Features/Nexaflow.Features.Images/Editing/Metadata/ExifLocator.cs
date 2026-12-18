@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using Nexaflow.Features.Images.Editing.Codecs;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Features.Images.Editing.Metadata;
 

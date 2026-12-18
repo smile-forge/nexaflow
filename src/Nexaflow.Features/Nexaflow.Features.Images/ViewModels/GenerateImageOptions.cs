@@ -304,4 +304,45 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
     private void OnModelsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Refresh();
 
     public void Dispose() => Unfollow();
+
+    /// <summary>What Recall could not set up as the picture was made — another model, a choice this one does not offer; empty when it could.</summary>
+    [ObservableProperty] private string _recallNote = string.Empty;
+
+    /// <summary>
+    /// The form set up as <paramref name="made"/> says — the quality it was made at, its prompt, seed and settings — wherever this
+    /// workspace's model offers each, and <see cref="RecallNote"/> naming what it does not.
+    /// </summary>
+    internal void Recall(MadeWith made)
+    {
+        var quality = made.Model.HighQuality ? HighQualityValue : "standard";
+        if (Qualities.FirstOrDefault(q => q.Value == quality) is { } row) Quality = row;
+
+        var dropped = new List<string>();
+        GenerationChoice? Chosen(IEnumerable<GenerationChoice> offered, string? value, string what)
+        {
+            if (value is null) return null;
+            var found = offered.FirstOrDefault(c => c.Value == value);
+            if (found is null) dropped.Add(Str.Format(what, value));
+            return found;
+        }
+
+        Prompt = made.Prompt;
+        if (Chosen(Aspects, made.Aspect, "Images.Made.Dropped.AspectFormat") is { } aspect) Aspect = aspect;
+        if (Chosen(Resolutions, made.Resolution, "Images.Made.Dropped.ResolutionFormat") is { } resolution) Resolution = resolution;
+        if (Chosen(Details, made.Detail, "Images.Made.Dropped.DetailFormat") is { } detail) Detail = detail;
+        Lora = Chosen(Loras, made.Lora, "Images.Made.Dropped.LoraFormat") ?? Loras.FirstOrDefault(l => l.Value is null) ?? Lora;
+        NegativePrompt = made.NegativePrompt ?? string.Empty;
+        if (made.NegativePrompt is { Length: > 0 } && !NegativePrompts) dropped.Add(Str.Get("Images.Made.Dropped.KeptOut"));
+        Seed = Seeds && made.Seed is { } seed ? seed.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        if (made.Seed is not null && !Seeds) dropped.Add(Str.Get("Images.Made.Dropped.Seed"));
+        TransparentBackground = made.TransparentBackground && TransparentBackgrounds;
+        if (made.TransparentBackground && !TransparentBackgrounds) dropped.Add(Str.Get("Images.Made.Dropped.Transparent"));
+        Sampling.Choose(made.StepsOwn ? null : made.Steps, made.GuidanceOwn ? null : made.Guidance, made.LoraStrength);
+
+        var notes = new List<string>();
+        if (_offeredModel.Length > 0 && !string.Equals(_offeredModel, made.Model.Name, StringComparison.Ordinal))
+            notes.Add(Str.Format("Images.Made.OtherModelFormat", made.Model.Name, _offeredModel));
+        if (dropped.Count > 0) notes.Add(Str.Format("Images.Made.DroppedFormat", string.Join(", ", dropped)));
+        RecallNote = string.Join(" ", notes);
+    }
 }

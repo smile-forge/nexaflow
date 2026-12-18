@@ -82,6 +82,15 @@
                 <ListBox Name="LayerList" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0" MinHeight="72" MaxHeight="280"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" DragDrop.AllowDrop="True"
                          AutomationProperties.AutomationId="Image_LayersList" AutomationProperties.Name="{loc:Str Images.Layers.Title}">
+                    <!-- A right-click makes the layer under it the active one, which the menu acts on. -->
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="{loc:Str Images.Made.LayerMadeWith}" Command="{Binding ShowRecordCommand}"
+                                      AutomationProperties.AutomationId="Image_LayersMadeWith"/>
+                            <MenuItem Header="{loc:Str Images.Made.Recall}" Command="{Binding RecallRecordCommand}"
+                                      AutomationProperties.AutomationId="Image_LayersRecall"/>
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="vm:LayerItem">
                             <Border Classes="layerRow" Classes.active="{Binding IsActive}">

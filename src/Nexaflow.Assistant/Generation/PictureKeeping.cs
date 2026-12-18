@@ -14,7 +14,7 @@ internal static class PictureKeeping
     /// <param name="check">The check while Enhanced AI Protection Mode is on; null while it is off.</param>
     /// <param name="path">Where it was asked to be saved; null to open it as a draft.</param>
     /// <param name="about">What was asked for, which names the file.</param>
-    public static async Task<ToolResult> KeptAsync(GeneratedMedia made, IPictureCheck? check, GeneratedFiles files, string? path, string about, CancellationToken ct)
+    public static async Task<ToolResult> KeptAsync(GeneratedMedia made, MadeWith record, IPictureCheck? check, GeneratedFiles files, string? path, string about, CancellationToken ct)
     {
         if (check is not null)
         {
@@ -29,7 +29,8 @@ internal static class PictureKeeping
                                                     + "Say so briefly and calmly, and offer to draw a version that keeps to a general audience.");
         }
 
-        var saved = await files.KeepAsync(made.Media, MadeKind.Picture, path, about, ct);
-        return GeneratedFiles.Made(saved, made.Note, new ContextImage(made.Media.Bytes, made.Media.MimeType, System.IO.Path.GetFileName(saved.Path)));
+        var media = PictureRecords.Carrying(made.Media, record);
+        var saved = await files.KeepAsync(media, MadeKind.Picture, path, about, ct);
+        return GeneratedFiles.Made(saved, made.Note, new ContextImage(media.Bytes, media.MimeType, System.IO.Path.GetFileName(saved.Path)), record.Seed);
     }
 }

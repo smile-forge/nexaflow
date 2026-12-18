@@ -11,6 +11,7 @@ using Nexaflow.Tests.Fixtures;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
 using System.IO;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Tests.Features.Images;
 

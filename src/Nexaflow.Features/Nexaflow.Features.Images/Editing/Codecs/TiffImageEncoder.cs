@@ -3,6 +3,7 @@ using SkiaSharp;
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Features.Images.Editing.Codecs;
 

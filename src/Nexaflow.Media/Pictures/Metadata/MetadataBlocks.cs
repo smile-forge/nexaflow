@@ -1,4 +1,4 @@
-namespace Nexaflow.Features.Images.Editing.Metadata;
+namespace Nexaflow.Media.Pictures.Metadata;
 
 /// <summary>
 /// A picture's metadata as container-neutral blocks, so it can move from one format to another: EXIF as its TIFF
@@ -25,13 +25,6 @@ public sealed record MetadataBlocks
     public IReadOnlyList<byte[]> PngText { get; init; } = [];
 
     public bool IsEmpty => Exif is null && Xmp is null && Icc is null && PhotoshopResources is null && PngText.Count == 0;
-
-    /// <summary>
-    /// The blocks as they should describe the saved picture: EXIF says it is upright and
-    /// <paramref name="width"/>×<paramref name="height"/>, and drops its thumbnail of the old pixels.
-    /// </summary>
-    public MetadataBlocks ForSavedPicture(int width, int height) =>
-        Exif is null ? this : this with { Exif = ExifBlock.Upright(Exif, width, height) };
 
     /// <summary>Only what is needed to show the picture right: the colour profile.</summary>
     public MetadataBlocks Stripped() => new() { Icc = Icc };

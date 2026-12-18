@@ -1,20 +1,15 @@
-using Nexaflow.Features.Images.Editing.Codecs;
 using System.Buffers.Binary;
-using System.IO;
 using System.Text;
 
-namespace Nexaflow.Features.Images.Editing.Metadata;
+namespace Nexaflow.Media.Pictures.Metadata;
 
 /// <summary>
 /// WebP metadata lives in RIFF chunks — <c>EXIF</c>, <c>XMP </c> and <c>ICCP</c> — which only the extended format
 /// allows, announced by flags in a leading <c>VP8X</c> chunk.
 /// </summary>
-public sealed class WebpMetadata : IMetadataReader, IMetadataWriter
+public sealed class WebpMetadata : IPictureMetadata
 {
     private const byte IccFlag = 0x20, AlphaFlag = 0x10, ExifFlag = 0x08, XmpFlag = 0x04;
-
-    public bool Reads(ImageContainer container) => container == ImageContainer.Webp;
-    public bool Writes(ImageContainer container) => container == ImageContainer.Webp;
 
     public MetadataBlocks Read(byte[] file)
     {

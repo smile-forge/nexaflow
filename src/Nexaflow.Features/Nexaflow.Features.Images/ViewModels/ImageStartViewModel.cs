@@ -69,6 +69,9 @@ public sealed partial class ImageStartViewModel : ObservableObject, IDisposable
     /// start screen says why, and offers the workspace's AI settings.</summary>
     public bool OffersGeneration => _ai is not null && GenerateImageOptions.Offered(_ai);
 
+    /// <summary>Gen Image set up as <paramref name="made"/> says, for a picture like it.</summary>
+    internal void Recall(MadeWith made) => Generation?.Recall(made);
+
     /// <summary>The canvases opened here lately that are still there, newest first.</summary>
     public ObservableCollection<RecentCanvas> Recent { get; } = [];
 

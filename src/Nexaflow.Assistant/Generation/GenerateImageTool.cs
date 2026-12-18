@@ -23,11 +23,12 @@ internal sealed class GenerateImageTool : IClientTool
     private readonly bool _allowsAdultContent;
     private readonly IPictureCheck? _check;
 
+    private readonly MakingKind _making;
+
     /// <summary>Either model may be missing, not both; with both, a <c>quality</c> argument chooses between them.</summary>
-    /// <param name="allowsAdultContent">Enhanced AI Protection Mode is off: a LoRA meant for adults only is offered.</param>
-    /// <param name="check">The check every picture passes while Enhanced AI Protection Mode is on; null while it is off.</param>
+    /// <param name="making">How what it draws is recorded as made — a picture, or a canvas's new layer.</param>
     public GenerateImageTool(IImageGenerationProvider? standard, IImageGenerationProvider? highQuality, GeneratedFiles files, bool allowsAdultContent = false,
-                             IPictureCheck? check = null)
+                             IPictureCheck? check = null, MakingKind making = MakingKind.Drawn)
     {
         if (standard is null && highQuality is null) throw new ArgumentException("An image tool needs a model to draw with.");
         _standard           = standard;
@@ -35,6 +36,7 @@ internal sealed class GenerateImageTool : IClientTool
         _files              = files;
         _allowsAdultContent = allowsAdultContent;
         _check              = check;
+        _making             = making;
     }
 
     /// <summary>A model's settings as they are offered: a LoRA meant for adults only left out unless the app allows adult
@@ -183,7 +185,8 @@ internal sealed class GenerateImageTool : IClientTool
             return ToolResult.Error("could not draw it", ex.Message);
         }
 
-        return await PictureKeeping.KeptAsync(made, _check, _files, ToolArgs.Str(arguments, "path"), prompt, ct);
+        var record = PictureRecords.Of(_making, asked, model, highQuality: _standard is not null && ReferenceEquals(model, _highQuality), made, [], area: null);
+        return await PictureKeeping.KeptAsync(made, record, _check, _files, ToolArgs.Str(arguments, "path"), prompt, ct);
     }
 
     /// <summary>

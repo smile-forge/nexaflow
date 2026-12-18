@@ -251,6 +251,8 @@ public class BackgroundJobsTests
         }
 
         public string ModelName => "Painting";
+
+        public string ModelId => "painting";
     }
 
     [TestMethod]

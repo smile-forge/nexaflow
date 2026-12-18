@@ -125,6 +125,9 @@ public sealed partial class LayersViewModel : ObservableObject
         while (Items.Count > rows.Count) Items.RemoveAt(Items.Count - 1);
         if (MaskAlone is { } alone && picture.Find(alone)?.Mask is null) MaskAlone = null;
         if (stale.Count > 0) DrawThumbnails(stale);
+        OnPropertyChanged(nameof(ActiveHasRecord));
+        ShowRecordCommand.NotifyCanExecuteChanged();
+        RecallRecordCommand.NotifyCanExecuteChanged();
         Refresh();
     }
 
@@ -829,4 +832,16 @@ public sealed partial class LayersViewModel : ObservableObject
                  })
             command.NotifyCanExecuteChanged();
     }
+
+    /// <summary>Made with (false) or Recall (true) asked from the layers' menu, for the active layer.</summary>
+    internal event Action<bool>? RecordAsked;
+
+    /// <summary>The active layer was made by an image model, and says how.</summary>
+    public bool ActiveHasRecord => Picture?.Active?.Made is not null;
+
+    [RelayCommand(CanExecute = nameof(ActiveHasRecord))]
+    private void ShowRecord() => RecordAsked?.Invoke(false);
+
+    [RelayCommand(CanExecute = nameof(ActiveHasRecord))]
+    private void RecallRecord() => RecordAsked?.Invoke(true);
 }

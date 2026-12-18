@@ -107,6 +107,9 @@ public sealed record PictureAsked(string Prompt, string Path, bool HighQuality)
     /// <summary>Opened in the workspace's viewers once it is made, as a picture asked for in the file view is; false for one
     /// whoever asked for it takes in themselves — a canvas, adding it as a layer.</summary>
     public bool OpensWhenMade { get; init; } = true;
+
+    /// <summary>How the picture is recorded as made: <see cref="MakingKind.Drawn"/>, or <see cref="MakingKind.Layer"/> for a canvas's new layer.</summary>
+    public MakingKind MadeAs { get; init; } = MakingKind.Drawn;
 }
 
 /// <summary>A picture the user asks to have changed by the workspace's Image Editing model, as they set it up.</summary>
@@ -132,6 +135,12 @@ public sealed record PictureEditAsked(string Instruction, IReadOnlyList<string> 
     /// <summary>Opened in the workspace's viewers once it is made; false for one whoever asked for it takes in themselves — a
     /// canvas, adding it as a layer.</summary>
     public bool OpensWhenMade { get; init; } = true;
+
+    /// <summary>How the picture is recorded as made: <see cref="MakingKind.Edited"/>, or the canvas edit it was — Fill, Expand or Change.</summary>
+    public MakingKind MadeAs { get; init; } = MakingKind.Edited;
+
+    /// <summary>For a canvas's edit, the part of the canvas it is drawn into; null for a whole picture.</summary>
+    public MadeArea? Area { get; init; }
 }
 
 /// <summary>

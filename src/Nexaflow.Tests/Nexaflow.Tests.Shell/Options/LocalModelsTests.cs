@@ -105,6 +105,8 @@ public class LocalModelsTests
         public Task<IReadOnlyList<string>> GetAvailableModelsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(["z"]);
 
         public string ModelName => "Pictures";
+
+        public string ModelId => "pictures";
     }
 
     private sealed class Clips : IVideoGenerationProvider, ILocalModelCatalog

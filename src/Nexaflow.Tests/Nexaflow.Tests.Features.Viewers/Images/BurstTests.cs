@@ -7,6 +7,7 @@ using Nexaflow.Features.Images.Editing.Metadata;
 using Nexaflow.Features.Images.Model;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
+using Nexaflow.Media.Pictures.Metadata;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using SkiaSharp;

@@ -163,7 +163,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         // It saves only where the user named, and opens the picture once it is there unless whoever asked takes it in.
         var tool = new Generation.GenerateImageTool(ImageGenerator, HighQualityImageGenerator,
                                                     Generation.GeneratedFiles.For(shell, new PathScope([], [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), picture.OpensWhenMade),
-                                                    AllowsAdultContent, PictureCheck);
+                                                    AllowsAdultContent, PictureCheck, picture.MadeAs);
         var arguments = new JsonObject
         {
             ["prompt"]  = picture.Prompt,
@@ -192,7 +192,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         // The call edit_image would be given, the user's: it reads only the pictures the user gave it and saves only where they named.
         string[] given = [.. edit.Sources, .. edit.Mask is { } stencil ? [stencil] : Array.Empty<string>()];
         var tool = new Generation.EditImageTool(editor, Generation.GeneratedFiles.For(shell, new PathScope(given, [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), edit.OpensWhenMade),
-                                                PictureCheck);
+                                                PictureCheck, edit.MadeAs, edit.Area);
         var arguments = new JsonObject
         {
             ["instruction"] = edit.Instruction,

@@ -7,6 +7,7 @@ using Nexaflow.Localization;
 using System.Collections.Generic;
 using System.IO;
 using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Features.Images.Editing.Made;
 
 namespace Nexaflow.Features.Images;
 
@@ -84,6 +85,7 @@ public sealed class ArtistTabRegistration : IPageRegistration
             if (draft is var (draftPath, draftFolder)) artist.Draft = Drafted(page, artist, draftPath, draftFolder);
             if (ParseTool(pageParams?.GetValueOrDefault("tool")) is { } tool) artist.Editor.Tool = tool;
             artist.PictureReplaced += shown => Follow(page, shown);
+            if (PictureMadeRecord.Decode(pageParams?.GetValueOrDefault("recall")) is { } recalled) artist.Start.Recall(recalled);
             return artist;
         };
         return page;
