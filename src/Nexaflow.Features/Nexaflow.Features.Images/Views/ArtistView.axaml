@@ -26,6 +26,11 @@
                     <views:PicturePrintView DataContext="{Binding Printing}"/>
                     <!-- Made with: how the picture, or the active layer, was made, and Recall -->
                     <views:PictureMadeWithView DataContext="{Binding Made}" IsVisible="{Binding HasRecord}"/>
+                    <!-- Every picture this workspace has made, with how: the generation history -->
+                    <Button Classes="tool" Command="{Binding Pictures.OpenHistoryCommand}" IsVisible="{Binding Pictures.OffersHistory}"
+                            ToolTip.Tip="{loc:Str Images.History.OpenTip}" AutomationProperties.AutomationId="Image_EditHistory">
+                        <icons:IconLabel Icon="fluent:history" Text="{loc:Str Images.History.Open}"/>
+                    </Button>
                 </StackPanel>
 
                 <!-- The picture's history, layers made from it, and saving it -->

@@ -60,6 +60,9 @@ internal interface IVariationsHome
 
     /// <summary>A small picture of the file at <paramref name="path"/>, for the strip; null where it cannot be read.</summary>
     Task<Bitmap?> ThumbnailOfAsync(string path);
+
+    /// <summary>Opens the workspace's generation history, where every picture drawn stays, kept or not.</summary>
+    void OpenHistory();
 }
 
 /// <summary>
@@ -238,6 +241,10 @@ public sealed partial class VariationStrip : ObservableObject
     {
         if (_home.DrawAgain(this) is { } job) Follow(job);
     }
+
+    /// <summary>Opens the workspace's generation history, where every picture drawn stays, kept or not.</summary>
+    [RelayCommand]
+    private void OpenHistory() => _home.OpenHistory();
 
     private bool CanDrawMore() => !IsDone && IsBatch && !IsDrawing;
 

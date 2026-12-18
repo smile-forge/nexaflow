@@ -299,7 +299,10 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
         var layers = new List<PictureLayer>();
         foreach (var variation in kept)
             if (variation.Path is { } path && await LayerOfAsync(document, path, strip.Name, home.Place) is { } layer)
+            {
                 layers.Add(ReferenceEquals(variation, chosen) ? layer : layer with { Visible = false });
+                MarkKept(path);
+            }
         if (layers.Count == 0) return;
         var above = AboveIn(document, home.Above);
         Layer laid = layers.Count == 1 ? layers[0] : new GroupLayer { Name = strip.Name, Children = [.. layers] };
@@ -360,6 +363,8 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
         public void Discard(VariationStrip strip) => owner.DropStrip(strip);
         public PictureJob? DrawAgain(VariationStrip strip) => again?.Invoke();
         public Task<Avalonia.Media.Imaging.Bitmap?> ThumbnailOfAsync(string path) => owner.ThumbnailOfAsync(path);
+
+        public void OpenHistory() => owner.OpenHistory();
     }
 
     public void Dispose()
@@ -367,5 +372,24 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
         if (_options is null) return;
         _options.PropertyChanged -= OnOptionsChanged;
         _options.Dispose();
+    }
+
+    /// <summary>The workspace has a generation history to open from the canvas.</summary>
+    public bool OffersHistory => _ai is not null && _shell is not null;
+
+    /// <summary>Opens the workspace's generation history, as an Images page.</summary>
+    [RelayCommand]
+    internal void OpenHistory()
+    {
+        if (OffersHistory) GenerationHistoryBrowser.OpenPage(_shell!);
+    }
+
+    /// <summary>
+    /// The picture drawn at <paramref name="path"/> was kept — laid on the canvas, or chosen from its batch — and, where
+    /// <paramref name="savedAt"/> says, saved there: so the history says so. Written off the UI thread.
+    /// </summary>
+    internal void MarkKept(string path, string? savedAt = null)
+    {
+        if (_ai is { } ai) _ = Task.Run(() => ai.History.Kept(path, savedAt));
     }
 }

@@ -100,5 +100,14 @@ public sealed partial class PictureMadeWith : ObservableObject
         return rows;
     }
 
+    /// <summary>How a picture was made, in a sentence for the assistant: the kind, the model, the prompt cut short and the seed.</summary>
+    internal static string BriefOf(MadeWith made)
+    {
+        var prompt = made.Prompt.ReplaceLineEndings(" ");
+        if (prompt.Length > 120) prompt = prompt[..119] + "…";
+        var seed = made.Seed is { } given ? string.Create(CultureInfo.InvariantCulture, $", seed {given}") : string.Empty;
+        return $"{made.Kind.ToString().ToLowerInvariant()} by {made.Model.Name} from \"{prompt}\"{seed}";
+    }
+
     private static string Owned(string value, bool own) => own ? Str.Format("Images.Made.ModelsOwnFormat", value) : value;
 }

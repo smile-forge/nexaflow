@@ -30,7 +30,9 @@ internal readonly record struct MadeFile(string Path, bool Draft, bool Opened = 
 /// <param name="offered">Where a draft's Save as starts, for each kind.</param>
 /// <param name="show">Opens a saved file's path, or a <see cref="DraftFile"/>, as <see cref="IShellServices.HandleObject"/> does.</param>
 /// <param name="opens">Whether a made picture, recording or clip is opened once kept; false where whoever asked takes it in themselves.</param>
-internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKind, string> offered, Func<object, Task> show, bool opens = true)
+/// <param name="history">The workspace's generation history, which every picture kept is added to; null keeps none.</param>
+internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKind, string> offered, Func<object, Task> show, bool opens = true,
+                                     GenerationHistory? history = null)
 {
     /// <summary>How many words of a prompt name its file.</summary>
     private const int NameWords = 6;
@@ -39,8 +41,9 @@ internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKi
     private const int NameLength = 60;
 
     /// <summary>Into what <paramref name="scope"/> holds, else a draft whose Save as starts in the user's Pictures, Music or
-    /// Videos; opened in the workspace's own viewers unless <paramref name="opens"/> says otherwise.</summary>
-    public static GeneratedFiles For(IShellServices shell, PathScope scope, bool opens = true) => new(
+    /// Videos; opened in the workspace's own viewers unless <paramref name="opens"/> says otherwise, each picture added to
+    /// <paramref name="history"/> where one is given.</summary>
+    public static GeneratedFiles For(IShellServices shell, PathScope scope, bool opens = true, GenerationHistory? history = null) => new(
         scope,
         DraftLocation.Root,
         kind => kind switch
@@ -50,7 +53,11 @@ internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKi
             _                  => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Videos),
         },
         made => shell.RunOnUiAsync(() => shell.HandleObject(made)),
-        opens);
+        opens,
+        history);
+
+    /// <summary>The workspace's generation history, which a picture kept is added to; null where none is kept.</summary>
+    public GenerationHistory? History => history;
 
     /// <summary>
     /// Why a made thing cannot go where <paramref name="asked"/> says, or null where it can: nowhere asked, or a full path

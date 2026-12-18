@@ -201,15 +201,20 @@ same code.
 Every record is added to the workspace's history: `GenerationHistory`, owned by the runtime's `AIService` and kept
 under `Contexts\<name>\generations\`. That is the same scope as conversations: a workspace's history is its own.
 
-- **`index.jsonl`:** one line per picture, holding the `MadeWith` plus the path the picture was saved at (or `draft`)
-  and whether it was kept.
+- **`index.jsonl`:** one line per picture, holding the `MadeWith` (as the same properties its XMP carries) plus the
+  path the picture was saved at — a draft's path until it is kept somewhere else — whether it was kept, and whether it
+  is pinned. A variation laid on a canvas or saved from a batch is marked kept.
 - **`thumbs/<id>.webp`:** 256-pixel thumbnails, so an entry still shows after its file has moved or gone.
-- Entries are capped by an Images setting, *Pictures kept in history* (default 2,000). The oldest unpinned entries go
-  first, and pinned ones are never dropped.
+- Entries are capped by *Pictures kept in history* (default 2,000). The oldest unpinned entries go first, and pinned
+  ones are never dropped.
 - The contract is `IGenerationHistory` in `Features.Common`, reached through `IAIService.History`. It offers
   `Query(text, model, kind, since)`, `Pin`, `Forget`, `Clear` and `Changed`.
-- An Images setting, *Keep a history of what I make* (on by default), turns recording off. Turning it off doesn't
-  clear what is there.
+- *Keep a history of what I make* (on by default) turns recording off. Turning it off doesn't clear what is there.
+- Both settings are one global AI setting, `GenerationHistoryConfig` in Session, shown in Options as *Generation
+  history* beside the other AI settings and handed to each runtime's `AIService` as `SecurityConfig` is. The setting is
+  global; each workspace's history stays its own.
+- Every picture is recorded where it is kept (`PictureKeeping.KeepAsync`), through the `GeneratedFiles` the picture
+  tools already save with, so Gen Image, the canvas, and the assistant's tools all record the same way.
 
 ### 7.2 The History page
 
@@ -219,12 +224,13 @@ opened from:
 
 - a History button in Gen Image's options;
 - the variations strip;
-- the canvas's AI Edits toolbar group;
+- the canvas's toolbar, beside Made with;
 - the Images page's own toolbar, whenever the workspace has a history.
 
 Above the album sits a filter bar: text (searched over prompts), model, kind, and date range. Each entry offers
 Recall, More like this, Open, Show in folder, Pin and Forget. An entry whose file is gone shows its thumbnail, marked
-*not saved* or *moved or deleted*, and offers Recall and More like this only.
+*not saved* or *moved or deleted*, and offers Recall and More like this only — for an edit only while its picture is
+still there, since an edit is recalled onto the picture it made.
 
 ## 8. Generation settings
 

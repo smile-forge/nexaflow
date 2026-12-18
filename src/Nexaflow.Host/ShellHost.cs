@@ -135,6 +135,9 @@ public sealed class ShellHost : IAsyncDisposable
     /// <summary>The security settings: what the assistant may see of the desktop.</summary>
     public SecurityConfig Security { get; }
 
+    /// <summary>Whether each workspace keeps a history of the pictures its models make, and how much of it.</summary>
+    public GenerationHistoryConfig Generations { get; }
+
     /// <summary>The UI language: the installed packs, the active one, and the strings and help pages they hold.</summary>
     public LanguageManager Language { get; }
 
@@ -220,6 +223,8 @@ public sealed class ShellHost : IAsyncDisposable
 
         Security = new SecurityConfig();
         Config.Register(Security, Security.ConfigName);
+        Generations = new GenerationHistoryConfig();
+        Config.Register(Generations, Generations.ConfigName);
 
         // ── 2. Workspaces config — must come before providers so we know which provider assemblies each workspace needs ──
         var wcConfig = new WorkspacesConfig();
@@ -351,7 +356,7 @@ public sealed class ShellHost : IAsyncDisposable
             new StoredCredentialSource(Native.Secrets), () => _firstDiscovery,
             platform.Ui, Folders, OperatingSystem.IsWindows() ? new ElevatedBridgeLauncher() : null, platform.Clipboard, platform.Pickers, Native.DesktopWindows,
             Dependencies, Language, Views,
-            new WorkspaceAssistants(Features, Providers, Shell, Security, Language, platform.Framing, new SystemSpeechDevices(Native.Sound),
+            new WorkspaceAssistants(Features, Providers, Shell, Security, Generations, Language, platform.Framing, new SystemSpeechDevices(Native.Sound),
                                     Activities, Inbox.Post).Create,
             logs));
         // A workspace left stays dormant for as long as the person has said, then ends; a deleted one ends with its last window.

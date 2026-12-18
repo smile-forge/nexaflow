@@ -91,6 +91,9 @@
 
             <views:SamplerSettingsView DataContext="{Binding Sampling}"/>
             <views:PictureCountView DataContext="{Binding HowMany}"/>
+            <!-- Every picture this workspace has made, with how: the generation history -->
+            <Button Classes="tool" Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding OpenHistoryCommand}" IsVisible="{Binding OffersHistory}"
+                    Content="{loc:Str Images.History.Open}" ToolTip.Tip="{loc:Str Images.History.OpenTip}" AutomationProperties.AutomationId="Images_History"/>
             <TextBlock Text="{Binding RecallNote}" IsVisible="{Binding RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
 

@@ -364,4 +364,14 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
         if (dropped.Count > 0) notes.Add(Str.Format("Images.Made.DroppedFormat", string.Join(", ", dropped)));
         RecallNote = string.Join(" ", notes);
     }
+
+    /// <summary>The workspace's generation history can be opened from here.</summary>
+    public bool OffersHistory => _shell is not null;
+
+    /// <summary>Opens the workspace's generation history, as an Images page.</summary>
+    [RelayCommand]
+    private void OpenHistory()
+    {
+        if (_shell is not null) GenerationHistoryBrowser.OpenPage(_shell);
+    }
 }

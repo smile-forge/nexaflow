@@ -164,7 +164,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         // The call generate_image would be given, run as the assistant's slow calls run — but the user's, so nothing is asked.
         // It saves only where the user named, and opens the picture once it is there unless whoever asked takes it in.
         var tool = new Generation.GenerateImageTool(ImageGenerator, HighQualityImageGenerator,
-                                                    Generation.GeneratedFiles.For(shell, new PathScope([], [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), picture.OpensWhenMade),
+                                                    Generation.GeneratedFiles.For(shell, new PathScope([], [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), picture.OpensWhenMade, _history),
                                                     AllowsAdultContent, PictureCheck, picture.MadeAs, Landed(landed));
         var arguments = new JsonObject
         {
@@ -195,7 +195,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
 
         // The call edit_image would be given, the user's: it reads only the pictures the user gave it and saves only where they named.
         string[] given = [.. edit.Sources, .. edit.Mask is { } stencil ? [stencil] : Array.Empty<string>()];
-        var tool = new Generation.EditImageTool(editor, Generation.GeneratedFiles.For(shell, new PathScope(given, [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), edit.OpensWhenMade),
+        var tool = new Generation.EditImageTool(editor, Generation.GeneratedFiles.For(shell, new PathScope(given, [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), edit.OpensWhenMade, _history),
                                                 PictureCheck, edit.MadeAs, edit.Area, Landed(landed));
         var arguments = new JsonObject
         {
@@ -483,7 +483,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
 
         if (_workspace.ShellServices is { } shell)
         {
-            var made = Generation.GeneratedFiles.For(shell, scope);
+            var made = Generation.GeneratedFiles.For(shell, scope, history: _history);
             tools.AddRange(new Generation.GenerationTools(ImageGenerator, HighQualityImageGenerator, ImageEditor, TextToSpeech, VideoGenerator,
                                                           HighQualityVideoGenerator, made, _framing, AllowsAdultContent, PictureCheck).Tools);
             tools.AddRange(AwaitingMakingTools(made));
@@ -682,10 +682,16 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// <param name="language">The UI language, which a spoken conversation is held in.</param>
     /// <param name="conversationsDir">Full path to the directory where this workspace's conversations are stored.</param>
     
+    /// <summary>The workspace's generation history, which every picture its models make is added to.</summary>
+    private readonly Generation.GenerationHistory _history;
+
+    public IGenerationHistory History => _history;
+
     /// <param name="speech">The microphone and speakers a spoken conversation is held through, as the platform opens them.</param>
     /// <param name="jobs">Where slow tool calls run on in the background; without it, every call is waited for.</param>
     public AIService(WorkspaceRuntime workspace, FeatureManager features, ProviderManager pool, ShellConfig shell, SecurityConfig security,
-                     LanguageManager language, string conversationsDir, IPictureFitting framing, ISpeechDevices speech, BackgroundJobs? jobs = null)
+                     LanguageManager language, string conversationsDir, string generationsDir, GenerationHistoryConfig generations, IPictureFitting framing,
+                     ISpeechDevices speech, BackgroundJobs? jobs = null)
     {
         _workspace = workspace;
         _features  = features;
@@ -697,6 +703,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         
         _jobs      = jobs;
         _framing   = framing;
+        _history   = new Generation.GenerationHistory(generationsDir, generations, framing);
         SpeechDevices = speech;
         _readiness = new(() => _abilityConfig, id => _providers.GetValueOrDefault(id), () => workspace.Providers, pool, () => workspace.ShellServices);
     }

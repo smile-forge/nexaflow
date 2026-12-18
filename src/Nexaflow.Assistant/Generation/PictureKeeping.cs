@@ -1,6 +1,7 @@
 using System.IO;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.IO.Common;
 using Nexaflow.Providers.Common;
 
 namespace Nexaflow.Assistant.Generation;
@@ -102,6 +103,8 @@ internal static class PictureKeeping
 
         var media = PictureRecords.Carrying(made.Media, record);
         var saved = await files.KeepAsync(media, MadeKind.Picture, path, about, ct);
+        // A draft is kept once it is chosen, laid or saved; a picture saved where it was asked for already is.
+        files.History?.Record(record, saved.Path, kept: !saved.Draft && !DraftLocation.Holds(saved.Path), media);
         return (new KeptPicture(saved, new ContextImage(media.Bytes, media.MimeType, Path.GetFileName(saved.Path))), null);
     }
 }

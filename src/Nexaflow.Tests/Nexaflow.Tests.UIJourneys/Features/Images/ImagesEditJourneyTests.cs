@@ -49,6 +49,7 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
     [CoversNode("images-edit-histogram")]
     [CoversNode("images-edit-panels")]
     [CoversNode("images-made-with")]
+    [CoversNode("images-generation-history")]
     [CoversNode("images-start")]
     [CoversNode("made-file-drafts")]
     [CoversNode("images-layers-panel")]
@@ -65,6 +66,8 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         RunStep("the clipboard's picture, pasted as a canvas", () => { PutPictureOnTheClipboard(); OpenArtistStartScreen(); ClipboardPicturePasted(); });
         RunStep("pictures dropped anywhere on Artist become layers", () => { OpenArtistStartScreen(); PicturesDroppedOnArtist(); });
         RunStep("how a picture an image model drew was made is read out, from the picture and from its layer", () => { OpenArtistStartScreen(); HowAPictureWasMadeIsReadOut(); });
+        // On from the canvas the step before left open, whose toolbar opens the history.
+        RunStep("the workspace's generation history: browsed, narrowed, pinned and forgotten", GenerationHistoryBrowsed);
         AssertJourney();
     }
     /// <summary>A recipe (a quarter turn) made against some other file, so the photo reads as changed since.</summary>
@@ -77,7 +80,7 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         """{ "version": 3, "source": { "length": 1, "lastWriteUtc": "2000-01-01T00:00:00Z", "contentHash": "00" }, "geometry": { "quarterTurns": 1 }, "cutOut": { "phrase": "mug" }, "restore": { "scale": 1 } }""";
 
     /// <summary>A hundred controls, each one look and its effect: more than the usual budget.</summary>
-    protected override TimeSpan JourneyBudget => TimeSpan.FromSeconds(200);
+    protected override TimeSpan JourneyBudget => TimeSpan.FromSeconds(260);
 
     private void EditControls()
     {
@@ -279,7 +282,7 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
     protected override string? LaunchTabKind => "Artist";
 
     /// <summary>A canvas opened here before, remembered by the Images settings, a workspace that draws no pictures, and a
-    /// picture on the clipboard.</summary>
+    /// picture on the clipboard; and a generation history of three pictures, one of them gone.</summary>
     protected override void SeedConfig(string configDir)
     {
         _folder = Path.Combine(TestTemp.Root, "nexaflow-start-journey-" + Guid.NewGuid().ToString("N"));
@@ -310,6 +313,7 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
               "Assignments": {}
             }
             """);
+SeedHistory(configDir);
 
     }
 
@@ -629,6 +633,95 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         CheckDoes("Its Made with reads out how that one was made", "Image_LayersMadeWith", () => WaitForFs(() => Exists("Image_MadeWithRows"), 3));
         CheckDoes("and copies its own prompt", "Image_MadeWithCopyPrompt", () => WaitForFs(() => ClipboardText() == "Gulls in flight", 3));
     }
+
+    /// <summary>The workspace's history as the app keeps it: where it lives, for what the journey reads back.</summary>
+    private string _generations = "";
+
+    private const string Sunrise = "A sunrise over the harbour";
+    private const string Fox = "A fox in the snow";
+    private const string Boat = "A rowing boat at its mooring";
+
+    /// <summary>Three pictures made before: two still saved, by two models; one filled in and since gone, its thumbnail all that is left.</summary>
+    private void SeedHistory(string configDir)
+    {
+        _generations = Path.Combine(configDir, "Contexts", "Default", "generations");
+        var thumbs = Path.Combine(_generations, "thumbs");
+        Directory.CreateDirectory(thumbs);
+        var now = DateTimeOffset.Now;
+        string[] lines =
+        [
+            Entry("5a1e0000000000000000000000000001", Picture(_folder, "sunrise.png", 0x50), null, "Drawn", Sunrise, "z-image-turbo", "Z-Image Turbo", now.AddDays(-3)),
+            Entry("5a1e0000000000000000000000000002", Picture(_folder, "fox.png", 0x90), null, "Drawn", Fox, "hidream-o1", "HiDream O1", now.AddDays(-2)),
+            Entry("5a1e0000000000000000000000000003", Path.Combine(_folder, "boat.png"), Path.GetFileName(Picture(thumbs, "5a1e0000000000000000000000000003.png", 0x30)),
+                  "Filled", Boat, "z-image-turbo", "Z-Image Turbo", now.AddHours(-30)),
+        ];
+        File.WriteAllLines(Path.Combine(_generations, "index.jsonl"), lines);
+
+        static string Entry(string id, string path, string? thumbnail, string kind, string prompt, string modelId, string modelName, DateTimeOffset made)
+            => JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["id"] = id, ["path"] = path, ["kept"] = true, ["pinned"] = false, ["thumbnail"] = thumbnail,
+                ["made"] = new Dictionary<string, string[]>
+                {
+                    ["Kind"] = [kind], ["Prompt"] = [prompt], ["ModelProvider"] = ["Nexaflow"], ["ModelId"] = [modelId], ["ModelName"] = [modelName],
+                    ["Seed"] = ["7"], ["Made"] = [made.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture)],
+                },
+            });
+    }
+
+    private void GenerationHistoryBrowsed()
+    {
+        CheckDoes("History, on the canvas's toolbar, opens every picture the workspace made", "Image_EditHistory",
+                  () => WaitForFs(() => Exists("Image_HistorySearch"), 10));
+        Check("Each a card named by its prompt", () => WaitForFs(() => Card(Sunrise) is not null && Card(Fox) is not null && Card(Boat) is not null, 10));
+
+        Check("Words of a prompt narrow it", () => TypeInto("Image_HistorySearch", "fox") && WaitForFs(() => Card(Sunrise) is null && Card(Fox) is not null, 5));
+        Check("Cleared, every picture again", () =>
+        {
+            if (WaitForId("Image_HistorySearch", 3)?.AsTextBox() is not { } search) return false;
+            search.Text = string.Empty;
+            return WaitForFs(() => Card(Sunrise) is not null, 5);
+        });
+        Check("The model narrows it", () => Choose("Image_HistoryModel", "HiDream O1") && WaitForFs(() => Card(Sunrise) is null && Card(Fox) is not null, 5));
+        Check("Any model again", () => Choose("Image_HistoryModel", 0) && WaitForFs(() => Card(Sunrise) is not null, 5));
+        Check("The kind narrows it", () => Choose("Image_HistoryKind", "Filled") && WaitForFs(() => Card(Fox) is null && Card(Boat) is not null, 5));
+        Check("Any kind again", () => Choose("Image_HistoryKind", 0) && WaitForFs(() => Card(Fox) is not null, 5));
+        Check("The past day holds none of them", () => Choose("Image_HistoryPeriod", "Past day") && WaitForFs(() => Card(Boat) is null && Card(Fox) is null, 5));
+        Check("Any time again", () => Choose("Image_HistoryPeriod", 0) && WaitForFs(() => Card(Boat) is not null, 5));
+
+        Check("One gone, chosen, is shown from its thumbnail, and says why", () =>
+        {
+            Card(Boat)?.Click();
+            return WaitForFs(() => Exists("Image_HistoryNote") && !Enabled("Image_HistoryOpen") && !Enabled("Image_HistoryShowInFolder"), 5);
+        });
+        CheckDoes("Forget takes it out of the history", "Image_HistoryForget",
+                  () => WaitForFs(() => Card(Boat) is null && !History().Contains(Boat), 5));
+        Check("and its thumbnail with it", () => !File.Exists(Path.Combine(_generations, "thumbs", "5a1e0000000000000000000000000003.png")));
+
+        Check("One still saved, chosen", () =>
+        {
+            Card(Fox)?.Click();
+            return WaitForFs(() => Enabled("Image_HistoryOpen") && !Exists("Image_HistoryNote"), 5);
+        });
+        CheckPresent("It can be drawn again as it was made", "Image_HistoryRecall");
+        CheckPresent("or as a batch of variations", "Image_HistoryMore");
+        Check("and shown in its folder", () => Enabled("Image_HistoryShowInFolder"));
+        CheckDoes("Pin keeps it however many newer pictures are made", "Image_HistoryPin",
+                  () => WaitForFs(() => History().Split('\n').Any(line => line.Contains(Fox) && line.Contains("\"pinned\":true")), 5));
+        CheckDoes("Open shows it in an Images tab of its own, which offers the history too", "Image_HistoryOpen",
+                  () => WaitForFs(() => Exists("Image_History") && !Exists("Image_HistorySearch"), 10));
+        CheckDoes("From there History opens it again", "Image_History", () => WaitForFs(() => Exists("Image_HistorySearch"), 10));
+    }
+
+    /// <summary>The History page's card named <paramref name="prompt"/>; null where the page does not show it.</summary>
+    private AutomationElement? Card(string prompt) => WaitForId("Image_Album", 1)?.FindFirstDescendant(cf => cf.ByName(prompt));
+
+    /// <summary>The history's index as the app has written it.</summary>
+    private string History() => File.ReadAllText(Path.Combine(_generations, "index.jsonl"));
+
+    private bool Choose(string comboId, string label) => WaitForId(comboId, 3)?.AsComboBox() is { } combo && combo.Select(label) is not null;
+
+    private bool Choose(string comboId, int index) => WaitForId(comboId, 3)?.AsComboBox() is { } combo && combo.Select(index) is not null;
 
     private int Layers() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Image_LayersList"))
         ?.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem)).Length ?? 0;

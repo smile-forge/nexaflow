@@ -7,7 +7,8 @@ using Nexaflow.Providers.Common;
 
 namespace Nexaflow.Shell.Services;
 
-/// <summary><see cref="IPictureFitting"/> done with Avalonia's imaging: cut to the frame's shape about its centre, then scaled.</summary>
+/// <summary><see cref="IPictureFitting"/> done with Avalonia's imaging — cut to the frame's shape about its centre, then scaled —
+/// and a thumbnail with Skia's, beneath it, which writes WebP.</summary>
 internal sealed class AvaloniaPictureFitting : IPictureFitting
 {
     public MediaBytes FitToFrame(MediaBytes picture, int width, int height)
@@ -32,5 +33,17 @@ internal sealed class AvaloniaPictureFitting : IPictureFitting
         using var output = new MemoryStream();
         fitted.Save(output, PngBitmapEncoderOptions.Default);
         return new MediaBytes(output.ToArray(), "image/png");
+    }
+
+    public MediaBytes ShrunkToWebp(MediaBytes picture, int longEdge)
+    {
+        using var source = SkiaSharp.SKBitmap.Decode(picture.Bytes) ?? throw new InvalidDataException("The picture could not be read.");
+        double scale = Math.Min(1.0, (double)longEdge / Math.Max(source.Width, source.Height));
+        var size = new SkiaSharp.SKImageInfo(Math.Max(1, (int)Math.Round(source.Width * scale)), Math.Max(1, (int)Math.Round(source.Height * scale)));
+        using var shrunk = source.Resize(size, new SkiaSharp.SKSamplingOptions(SkiaSharp.SKCubicResampler.Mitchell))
+                           ?? throw new InvalidDataException("The picture could not be scaled.");
+        using var image = SkiaSharp.SKImage.FromBitmap(shrunk);
+        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Webp, 80);
+        return new MediaBytes(data.ToArray(), "image/webp");
     }
 }

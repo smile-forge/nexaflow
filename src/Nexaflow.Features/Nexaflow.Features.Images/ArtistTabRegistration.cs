@@ -96,7 +96,13 @@ public sealed class ArtistTabRegistration : IPageRegistration
             if (draft is var (draftPath, draftFolder)) artist.Draft = Drafted(page, artist, draftPath, draftFolder);
             if (ParseTool(pageParams?.GetValueOrDefault("tool")) is { } tool) artist.Editor.Tool = tool;
             artist.PictureReplaced += shown => Follow(page, shown);
-            if (PictureMadeRecord.Decode(pageParams?.GetValueOrDefault("recall")) is { } recalled) artist.Start.Recall(recalled, batch: pageParams!.ContainsKey(MoreParameter));
+            if (PictureMadeRecord.Decode(pageParams?.GetValueOrDefault("recall")) is { } recalled)
+            {
+                // A drawing is drawn again from nothing; an edit, on the picture the page opens.
+                bool more = pageParams!.ContainsKey(MoreParameter);
+                if (recalled.Kind is MakingKind.Drawn or MakingKind.Layer) artist.Start.Recall(recalled, more);
+                else artist.Edits.Recall(recalled, more);
+            }
             if (pageParams?.GetValueOrDefault(BatchParameter) is { Length: > 0 } batchId && _batches?.Take(batchId) is { } batch) artist.FollowBatch(batch);
             return artist;
         };

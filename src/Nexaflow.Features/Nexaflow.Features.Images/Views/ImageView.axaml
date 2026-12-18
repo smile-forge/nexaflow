@@ -117,6 +117,11 @@
             <Grid Margin="12,0" ColumnDefinitions="*,Auto" Container.Name="ImageToolbar" Container.Sizing="Width">
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True">
+                    <!-- Every picture this workspace has made, with how: the generation history -->
+                    <Button Classes="tool" Command="{Binding OpenHistoryCommand}" IsVisible="{Binding OffersHistory}" Margin="0,0,8,0"
+                            ToolTip.Tip="{loc:Str Images.History.OpenTip}" AutomationProperties.AutomationId="Image_History">
+                        <icons:IconLabel Icon="fluent:history" Text="{loc:Str Images.History.Open}"/>
+                    </Button>
                     <!-- Details: what the picture's file says about it, in a panel on the left (I) -->
                     <ToggleButton Classes="tool" IsChecked="{Binding Details.IsOpen, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Details.Tip}" Margin="0,0,8,0"
                                   IsVisible="{Binding !IsEmpty}"
@@ -340,6 +345,8 @@
 
         <!-- ══ Notices ══ -->
         <StackPanel Grid.Row="1">
+        <!-- ══ The generation history: what narrows it, and what can be done with the entry shown ══ -->
+        <views:GenerationHistoryView DataContext="{Binding Generations}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
         <!-- ══ Culling: which pictures show by their rating, the ones picked compared side by side, and the bursts ══ -->
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,5"
                 IsVisible="{Binding ShowsRatingFilter}">
@@ -627,7 +634,7 @@
         </Grid>
 
         <!-- ── Every picture deleted: the tab says so ── -->
-        <TextBlock Grid.Row="1" Grid.RowSpan="2" Text="{loc:Str Images.Empty}" Classes="muted"
+        <TextBlock Grid.Row="1" Grid.RowSpan="2" Text="{Binding EmptyNote}" Classes="muted"
                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}"/>
 
         <!-- ── The filter admits none of them: the note says so, and the filter is still there to change ── -->

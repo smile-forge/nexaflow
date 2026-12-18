@@ -84,6 +84,10 @@
                             AutomationProperties.AutomationId="Image_VariationsDiscard">
                         <icons:IconLabel Icon="fluent:dismiss" Text="{loc:Str Images.Variations.Discard}" FontSize="11"/>
                     </Button>
+                    <Button Classes="tool" Margin="0,0,4,4" Command="{Binding OpenHistoryCommand}" ToolTip.Tip="{loc:Str Images.History.OpenTip}"
+                            AutomationProperties.AutomationId="Image_VariationsHistory">
+                        <icons:IconLabel Icon="fluent:history" Text="{loc:Str Images.History.Open}" FontSize="11"/>
+                    </Button>
                 </WrapPanel>
             </StackPanel>
         </StackPanel>

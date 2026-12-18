@@ -765,6 +765,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
             var (stem, extension) = (Path.GetFileNameWithoutExtension(fileName), Path.GetExtension(fileName));
             for (int n = 2; await _editing.FileSystem.ExistsAsync(target); n++) target = Path.Combine(folder, $"{stem} ({n}){extension}");
             await _editing.FileSystem.WriteAllBytesAsync(target, await File.ReadAllBytesAsync(draft));
+            Pictures.MarkKept(draft, target);
             return target;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -839,6 +840,8 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the draft sweep lets it go in time */ }
             }
         }
+
+        public void OpenHistory() => owner.Pictures.OpenHistory();
     }
 
     /// <summary>
@@ -875,8 +878,9 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         if (CurrentDocument is null && CurrentSession?.Proxy is null && Stage.LoadFailed)
             return $"Artist: '{CurrentFileName}' could not be read as a picture, so there is nothing to edit.";
         var kind = CurrentDocument is { } document ? $"a layered picture of {document.Picture.All.Count()} layer(s)" : "a photo";
+        var made = Made.Record is { } record ? $" It was {PictureMadeWith.BriefOf(record)}; picture_history with its path gives the whole record." : string.Empty;
         return $"Artist, editing '{CurrentFileName}' — {kind}{(IsEdited ? ", with edits" : "")}, the {ArtistTools.ToolName(Editor.Tool)} tool out. "
-             + "Call describe_picture for its whole state, and capture_image to see it.";
+             + "Call describe_picture for its whole state, and capture_image to see it." + made;
     }
 
     public string? GetSecurityContext() => CurrentPath;

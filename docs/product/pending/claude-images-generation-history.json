@@ -238,13 +238,112 @@
           }
         ]
       }
+    },
+    "images-generation-history": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/IGenerationHistory.cs",
+          "class": "IGenerationHistory"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Generation/GenerationHistory.cs",
+          "class": "GenerationHistory"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/GenerationHistoryConfig.cs",
+          "class": "GenerationHistoryConfig"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Generation/PictureKeeping.cs",
+          "class": "PictureKeeping",
+          "method": "KeepAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/GenerationHistoryBrowser.cs",
+          "class": "GenerationHistoryBrowser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/GenerationHistoryView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "ShowSet"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/CanvasPictures.cs",
+          "class": "CanvasPictures",
+          "method": "MarkKept"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/GenerationHistoryView.axaml"
+          }
+        ],
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Generation/GenerationHistoryTests.cs",
+            "class": "GenerationHistoryTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesGenerateJourneyTests.cs",
+            "class": "ImagesGenerateJourneyTests",
+            "method": "ImagesGenerate_Journey"
+          }
+        ]
+      }
+    },
+    "agent-generation-picture-history": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Generation/PictureHistoryTool.cs",
+          "class": "PictureHistoryTool"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Generation/GenerationTools.cs",
+          "class": "GenerationTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Generation/GenerationHistoryTests.cs",
+            "class": "GenerationHistoryTests",
+            "method": "PictureHistory_ListsALineForEach_NewestFirst_NarrowedAsAsked_AndGivesOnesWholeRecordByItsPath"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 12,
+  "changed_sets": 17,
   "touched_nodes": [
+    "agent-generation-picture-history",
     "images-gen-count",
     "images-gen-settings",
+    "images-generation-history",
     "images-made-with",
     "images-variations"
   ]

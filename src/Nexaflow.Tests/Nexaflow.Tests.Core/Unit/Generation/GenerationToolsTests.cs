@@ -222,6 +222,31 @@ public class GenerationToolsTests
     }
 
     [TestMethod]
+    [CoversNode("images-generation-history")]
+    public async Task EveryPictureKept_IsAddedToTheWorkspacesHistory_ABatchsDraftsAsNotYetKept()
+    {
+        var painter = new Painter
+        {
+            Picture  = Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[2 * 2 * 3], 2, 2),
+            Settings = new([new(1, 1)]) { Seeds = true, MaxPictures = 2 },
+        };
+        var history = new GenerationHistory(Path.Combine(_home, "generations"), new GenerationHistoryConfig(), Framing);
+        var files = new GeneratedFiles(new PathScope([], [Context]), Drafts, kind => Path.Combine(_home, "offered", kind.ToString()),
+                                       made => { _opened.Add(made); return Task.CompletedTask; }, history: history);
+        var tool = new GenerateImageTool(painter, null, files);
+
+        var saved = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["seed"] = 50, ["path"] = Path.Combine(Context, "heron.png") }, default);
+        var batch = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a fox", ["seed"] = 60, ["count"] = 2 }, default);
+
+        Assert.IsTrue(saved.Success && batch.Success, saved.ModelText + batch.ModelText);
+        var entries = history.Query(new GenerationQuery());
+        CollectionAssert.AreEqual(new[] { ("a fox", (int?)61, false), ("a fox", (int?)60, false), ("a heron", (int?)50, true) },
+                                  entries.Select(e => (e.Made.Prompt, e.Made.Seed, e.Kept)).ToArray(),
+                                  "each picture as it was drawn; one saved where it was asked for is kept, a batch's drafts wait to be chosen");
+        Assert.AreEqual(Path.Combine(Context, "heron.png"), entries[2].Path);
+    }
+
+    [TestMethod]
     public void ASettingNoModelOffers_IsNotOffered_AndOneOnlyHighQualityOffers_SaysSo()
     {
         var standard = new Painter();

@@ -1,0 +1,58 @@
+<!-- The History page's bar, above the pictures: what narrows the history — words of the prompts, the model, the kind of making, how
+     long ago — and what can be done with the entry shown: Recall, More like this, Open, Show in folder, Pin and Forget, with why it
+     is shown from its thumbnail where it is. Bound to a GenerationHistoryBrowser. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.GenerationHistoryView"
+             x:DataType="vm:GenerationHistoryBrowser">
+    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,5">
+        <StackPanel Spacing="4">
+            <WrapPanel>
+                <TextBox Text="{Binding Text}" PlaceholderText="{loc:Str Images.History.Search}" Width="220" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
+                         AutomationProperties.AutomationId="Image_HistorySearch" AutomationProperties.Name="{loc:Str Images.History.Search}"/>
+                <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding Model, Mode=TwoWay}" MinWidth="140" Height="28" Margin="0,0,8,0"
+                          VerticalAlignment="Center" AutomationProperties.AutomationId="Image_HistoryModel"
+                          AutomationProperties.Name="{loc:Str Images.History.Model}"/>
+                <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind, Mode=TwoWay}" MinWidth="120" Height="28" Margin="0,0,8,0"
+                          VerticalAlignment="Center" AutomationProperties.AutomationId="Image_HistoryKind"
+                          AutomationProperties.Name="{loc:Str Images.History.Kind}"/>
+                <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding Period, Mode=TwoWay}" MinWidth="120" Height="28"
+                          VerticalAlignment="Center" AutomationProperties.AutomationId="Image_HistoryPeriod"
+                          AutomationProperties.Name="{loc:Str Images.History.Period}"/>
+            </WrapPanel>
+
+            <!-- The entry shown -->
+            <WrapPanel IsVisible="{Binding HasCurrent}">
+                <Button Classes="tool" Margin="0,0,4,0" Command="{Binding RecallCommand}" ToolTip.Tip="{loc:Str Images.History.RecallTip}"
+                        AutomationProperties.AutomationId="Image_HistoryRecall">
+                    <icons:IconLabel Icon="fluent:arrow_reply" Text="{loc:Str Images.History.Recall}"/>
+                </Button>
+                <Button Classes="tool" Margin="0,0,4,0" Command="{Binding MoreLikeThisCommand}" ToolTip.Tip="{loc:Str Images.History.MoreLikeThisTip}"
+                        AutomationProperties.AutomationId="Image_HistoryMore">
+                    <icons:IconLabel Icon="fluent:image_multiple" Text="{loc:Str Images.History.MoreLikeThis}"/>
+                </Button>
+                <Button Classes="tool" Margin="0,0,4,0" Command="{Binding OpenCommand}" ToolTip.Tip="{loc:Str Images.History.OpenPictureTip}"
+                        AutomationProperties.AutomationId="Image_HistoryOpen">
+                    <icons:IconLabel Icon="fluent:open" Text="{loc:Str Images.History.OpenPicture}"/>
+                </Button>
+                <Button Classes="tool" Margin="0,0,4,0" Command="{Binding ShowInFolderCommand}" ToolTip.Tip="{loc:Str Images.History.ShowInFolderTip}"
+                        AutomationProperties.AutomationId="Image_HistoryShowInFolder">
+                    <icons:IconLabel Icon="fluent:folder_open" Text="{loc:Str Images.History.ShowInFolder}"/>
+                </Button>
+                <ToggleButton Classes="tool" Margin="0,0,4,0" Command="{Binding PinCommand}" IsChecked="{Binding IsPinned, Mode=OneWay}"
+                              ToolTip.Tip="{loc:Str Images.History.PinTip}" AutomationProperties.AutomationId="Image_HistoryPin">
+                    <icons:IconLabel Icon="fluent:pin" Text="{loc:Str Images.History.Pin}"/>
+                </ToggleButton>
+                <Button Classes="tool" Margin="0,0,10,0" Command="{Binding ForgetCommand}" ToolTip.Tip="{loc:Str Images.History.ForgetTip}"
+                        AutomationProperties.AutomationId="Image_HistoryForget">
+                    <icons:IconLabel Icon="fluent:delete" Text="{loc:Str Images.History.Forget}"/>
+                </Button>
+                <TextBlock Text="{Binding CurrentNote}" IsVisible="{Binding ShowsNote}" Classes="muted" FontSize="11" VerticalAlignment="Center"
+                           AutomationProperties.AutomationId="Image_HistoryNote"/>
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>
