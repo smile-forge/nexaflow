@@ -59,6 +59,13 @@ If the page stops working, or the browser ends, [a panel](locate:Web_CrashedHead
 - [The zoom chip](locate:Web_ZoomLabel) sets how large the page is drawn. **Ctrl+plus**, **Ctrl+minus**, **Ctrl+0** and **Ctrl+mouse wheel** in the page do the same. A site keeps the zoom you last gave it, on every page of it and next time too.
 - [Print](locate:Web_Print), or **Ctrl+P**, opens the print preview, where you can also save the page as a PDF.
 
+## Sound and full screen
+
+- A page opens with its sound muted. [The speaker](locate:Web_Sound) lets it be heard, but only while its tab is the one in front: switch to another tab and it goes quiet, and it is heard again when you come back. Press the speaker again to mute the page.
+- A tab playing sound shows a speaker after its title, crossed out while the sound is muted.
+- While a page loads, its tab shows a turning arc in place of its icon; once loaded, a web site's tab shows the site's own icon.
+- A video's full-screen button fills the whole display with it. Press **Escape**, or the page's own button, to bring it back to its tab.
+
 ## Downloads
 
 - A file you download goes straight to your Downloads folder. If a file of that name is there already, the new one is numbered: `report (1).pdf`.

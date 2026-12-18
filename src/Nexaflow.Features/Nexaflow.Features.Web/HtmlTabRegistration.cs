@@ -51,6 +51,18 @@ public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem
         {
             var vm = new HtmlViewModel(url, files, shell, history, config, opener, zoomLevels, downloads);
             vm.PageChanged     += () => UpdateChrome(page, vm);
+            vm.IsInFront        = page.IsActive;
+            page.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Page.IsActive)) vm.IsInFront = page.IsActive;
+            };
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(HtmlViewModel.IsLoading) or nameof(HtmlViewModel.SiteIcon)
+                    or nameof(HtmlViewModel.IsPlayingSound) or nameof(HtmlViewModel.IsAudible))
+                    ShowActivity(page, vm);
+            };
+            ShowActivity(page, vm);
             vm.WindowRequested += request => OpenWindow(request, page);
             vm.CloseRequested  += () => shell.CloseTab(page);
             return vm;
@@ -98,5 +110,15 @@ public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem
 
         if (Uri.TryCreate(url, UriKind.Absolute, out var shown) && (shown.Scheme == Uri.UriSchemeHttp || shown.Scheme == Uri.UriSchemeHttps))
             page.PageParams = new Dictionary<string, string> { ["path"] = shown.AbsoluteUri };
+    }
+
+    /// <summary>What the tab shows of what the page is doing: turning while it loads, the site's own icon, and sound — heard, or held back.</summary>
+    internal static void ShowActivity(Page page, HtmlViewModel vm)
+    {
+        page.IsBusy      = vm.IsLoading;
+        page.IconPicture = vm.SiteIcon;
+        page.Badge       = !vm.IsPlayingSound ? null
+                         : vm.IsAudible       ? new PageBadge("fluent:speaker_2", Str.Get("Web.Sound.Playing"))
+                         :                      new PageBadge("fluent:speaker_mute", Str.Get("Web.Sound.Held"));
     }
 }

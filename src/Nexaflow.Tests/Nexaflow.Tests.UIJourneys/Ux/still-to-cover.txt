@@ -188,6 +188,7 @@ node:web-address-from-ai-bar
 node:web-browser-kept
 node:web-downloads
 node:web-history
+node:web-sound
 node:web-home-page
 node:web-new-windows
 node:win-cux-dpi-placement

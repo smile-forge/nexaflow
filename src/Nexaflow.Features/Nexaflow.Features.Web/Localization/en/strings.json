@@ -12,6 +12,10 @@
   "Web.Toolbar.Downloads": "Downloads (Ctrl+J)",
   "Web.Toolbar.Find": "Find on page (Ctrl+F)",
   "Web.Toolbar.Print": "Print (Ctrl+P)",
+  "Web.Sound.Unmute": "Unmute this page (heard while its tab is in front)",
+  "Web.Sound.Mute": "Mute this page",
+  "Web.Sound.Playing": "Playing sound",
+  "Web.Sound.Held": "Sound muted",
   "Web.Pin.Pinned": "Pinned {0} to the ribbon",
   "Web.Loading": "Loading…",
 

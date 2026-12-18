@@ -30,6 +30,11 @@ internal sealed class NotingBrowser : ILiveWebPage
     public void Print()        => Asked.Add("print");
     public void ProceedPast(Uri address) => Asked.Add("proceed " + address.Host);
 
+    /// <summary>The page's sound as it was set, heard or muted, kept apart from what was asked of the page.</summary>
+    public readonly List<string> Sound = [];
+
+    public void SetMuted(bool muted) => Sound.Add(muted ? "muted" : "heard");
+
     public Task<byte[]?> CapturePngAsync(double maxEdge, CancellationToken ct) => Task.FromResult<byte[]?>(null);
     public Task<WebScrollInfo?> ReadScrollAsync(CancellationToken ct) => Task.FromResult<WebScrollInfo?>(null);
     public Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct) => Task.CompletedTask;

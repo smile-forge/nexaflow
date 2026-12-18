@@ -11,6 +11,8 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -167,11 +169,53 @@ public partial class TabStrip : UserControl, IDropTarget
     /// <summary>A page's icon, kept as text, as the icon it names.</summary>
     private static readonly FuncValueConverter<string?, IconRef> IconOfText = new(IconRef.Parse);
 
+    private static readonly FuncValueConverter<PageBadge?, IconRef> IconOfBadge = new(badge => badge is null ? default : IconRef.Parse(badge.Icon));
+    private static readonly FuncValueConverter<PageBadge?, string?> WordsOfBadge = new(badge => badge?.Description);
+
+    /// <summary>A page's own picture, as the tab draws it; bytes that are no picture draw nothing.</summary>
+    private static readonly FuncValueConverter<byte[]?, Bitmap?> PictureOfBytes = new(bytes =>
+    {
+        if (bytes is not { Length: > 0 }) return null;
+        try { return new Bitmap(new MemoryStream(bytes)); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or NotSupportedException) { return null; }
+    });
+
     private TabStripItem BuildTab(Page tab)
     {
-        // Drawn in the tab's own colour, as the ribbon draws its icons, never in an emoji's colours.
-        var icon  = new IconGlyph { FontSize = 13, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
-                                    [!IconGlyph.IconProperty] = new Binding(nameof(Page.Icon)) { Converter = IconOfText } };
+        // Drawn in the tab's own colour, as the ribbon draws its icons, never in an emoji's colours — unless the page has a picture of
+        // its own, a web site's icon; while the page is at work, an arc turns in their place.
+        var glyph   = new IconGlyph { FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
+                                      [!IconGlyph.IconProperty] = new Binding(nameof(Page.Icon)) { Converter = IconOfText },
+                                      [!IsVisibleProperty]      = new Binding(nameof(Page.IconPicture)) { Converter = ObjectConverters.IsNull } };
+        var picture = new Image { Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center,
+                                  [!Image.SourceProperty] = new Binding(nameof(Page.IconPicture)) { Converter = PictureOfBytes },
+                                  [!IsVisibleProperty]    = new Binding(nameof(Page.IconPicture)) { Converter = ObjectConverters.IsNotNull } };
+        var busy    = new Avalonia.Controls.Shapes.Path
+        {
+            Classes         = { "tabBusy" },
+            Data            = Geometry.Parse("M 6 1 A 5 5 0 1 1 1 6"),
+            RenderTransform = new RotateTransform(),
+            [!IsVisibleProperty] = new Binding(nameof(Page.IsBusy)),
+        };
+        var icon    = new Panel
+        {
+            Margin   = new Thickness(0, 0, 6, 0),
+            MinWidth = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { new Panel { Children = { glyph, picture }, [!IsVisibleProperty] = new Binding(nameof(Page.IsBusy)) { Converter = BoolConverters.Not } }, busy },
+        };
+        // What the page is doing that the person should know of — sound playing, say — after the title, its words its tooltip.
+        var badge   = new IconGlyph
+        {
+            FontSize = 12, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            [!IconGlyph.IconProperty]              = new Binding(nameof(Page.Badge)) { Converter = IconOfBadge },
+            [!IsVisibleProperty]                   = new Binding(nameof(Page.Badge)) { Converter = ObjectConverters.IsNotNull },
+            [!ToolTip.TipProperty]                 = new Binding(nameof(Page.Badge)) { Converter = WordsOfBadge },
+            [!AutomationProperties.NameProperty]   = new Binding(nameof(Page.Badge)) { Converter = WordsOfBadge },
+        };
+        AutomationProperties.SetAutomationId(badge, $"TabBadge_{tab.PageKind}");
+        // An icon alone is no control to UI Automation, so a screen reader would pass over it: the badge is one, heard by its words.
+        AutomationProperties.SetIsControlElementOverride(badge, true);
         // Shortened for the strip; the whole title is the tab's tooltip when it was shortened. Both read the page's real title, so
         // nothing downstream (quick-open, pinning, the session, the AI's context) ever sees the shortened form.
         var label = new TextBlock { FontSize = 12, [!TextBlock.TextProperty] = new Binding(nameof(Page.Title)) { Converter = TabTitleConverter.Instance } };
@@ -188,7 +232,7 @@ public partial class TabStrip : UserControl, IDropTarget
         {
             Classes     = { "nexaTab" },
             DataContext = tab,
-            Content     = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { icon, label, close } },
+            Content     = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { icon, label, badge, close } },
             [!TabStripItem.IsSelectedProperty]      = new Binding(nameof(Page.IsActive)),
             [!ToolTip.TipProperty]                  = new Binding(nameof(Page.Title)) { Converter = TabTitleTooltipConverter.Instance },
         };

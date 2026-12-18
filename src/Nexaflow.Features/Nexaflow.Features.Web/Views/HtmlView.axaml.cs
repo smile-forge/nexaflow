@@ -36,6 +36,10 @@ public partial class HtmlView : UserControl, IAirspaceContent, IDisposable
     /// <summary>The window the view was last shown in: the keyboard is given back to it as the view leaves.</summary>
     private TopLevel? _window;
 
+    /// <summary>The page over the whole display, while it is; and where in the tab its browser goes back to.</summary>
+    private FullScreenWebWindow? _fullScreen;
+    private (Panel Panel, int Index, Thickness Margin)? _pageSlot;
+
     public HtmlView() => InitializeComponent();
 
     public HtmlView(HtmlViewModel model) : this()
@@ -66,6 +70,9 @@ public partial class HtmlView : UserControl, IAirspaceContent, IDisposable
         _browser.BrowserEnded        += TakeBrowserOut;
         _browser.RestartNeeded       += PutBrowserBack;
         _browser.AddressChanged      += model.ReportAddress;
+        _browser.SiteIconChanged     += model.ReportSiteIcon;
+        _browser.PlayingSoundChanged += model.ReportPlayingSound;
+        _browser.FullScreenChanged   += OnFullScreenChanged;
         _browser.DownloadRequested   += model.StartDownload;
         _browser.OfferKey             = OfferPageKey;
         model.Live = _browser;
@@ -132,6 +139,13 @@ public partial class HtmlView : UserControl, IAirspaceContent, IDisposable
         }
         base.OnDetachedFromVisualTree(e);
         if (!_disposed && _started && Model is { WebViewAvailable: true }) _held ??= Browser.BeginReparentingAsync();
+
+        // A page over the whole display whose tab goes leaves full screen, its browser held with the rest of the tab.
+        if (_fullScreen is not null)
+        {
+            _browser?.LeaveFullScreen();
+            PutPageBack(closeWindow: true);
+        }
     }
 
     /// <summary>The tab's own keys, wherever in the tab they are pressed — in the page too, which hands them here first.</summary>
@@ -298,6 +312,67 @@ public partial class HtmlView : UserControl, IAirspaceContent, IDisposable
         panel.Children.Insert(Math.Min(at, panel.Children.Count), Browser);
     }
 
+    /// <summary>The page went full screen — a video's button, say — or left it: its browser is carried to the whole display, or back.</summary>
+    private void OnFullScreenChanged(bool full)
+    {
+        if (full) EnterFullScreen();
+        else ReturnFromFullScreen();
+    }
+
+    /// <summary>
+    /// Carries the tab's browser into a window over the whole display, held as it moves so it keeps its page: the video plays on, as
+    /// it does where a browser fills the screen itself.
+    /// </summary>
+    private async void EnterFullScreen()
+    {
+        if (_fullScreen is not null || _window is not Window owner || Browser.Parent is not Panel panel) return;
+
+        var hold = Browser.BeginReparentingAsync();
+        _pageSlot = (panel, panel.Children.IndexOf(Browser), Browser.Margin);
+        panel.Children.Remove(Browser);
+        Browser.Margin = default;
+
+        var window = _fullScreen = new FullScreenWebWindow { DataContext = Model };
+        window.Stage.Children.Add(Browser);
+        window.LeaveRequested += () => _browser?.LeaveFullScreen();
+        window.Closing += (_, _) =>
+        {
+            // Closed another way — Alt+F4: the page is told it left full screen, and its browser comes back before the window goes.
+            if (!ReferenceEquals(_fullScreen, window)) return;
+            _browser?.LeaveFullScreen();
+            _ = ReturnHeldAsync(Browser.BeginReparentingAsync(), closeWindow: false);
+        };
+        window.Show(owner);
+        await hold.DisposeAsync();
+        Browser.Focus();
+    }
+
+    /// <summary>The page left full screen: its browser goes back into the tab, held as it moves.</summary>
+    private void ReturnFromFullScreen()
+    {
+        if (_fullScreen is null) return;
+        _ = ReturnHeldAsync(Browser.BeginReparentingAsync(), closeWindow: true);
+    }
+
+    private async Task ReturnHeldAsync(IAsyncDisposable hold, bool closeWindow)
+    {
+        PutPageBack(closeWindow);
+        await hold.DisposeAsync();
+    }
+
+    /// <summary>Puts the browser back where it was in the tab and lets the full-screen window go.</summary>
+    private void PutPageBack(bool closeWindow)
+    {
+        if (_fullScreen is not { } window || _pageSlot is not var (panel, at, margin)) return;
+        _fullScreen = null;
+        _pageSlot   = null;
+
+        window.Stage.Children.Remove(Browser);
+        Browser.Margin = margin;
+        panel.Children.Insert(Math.Min(at, panel.Children.Count), Browser);
+        if (closeWindow) window.Close();
+    }
+
     /// <summary>Typing begins. The whole address is chosen, so what is typed replaces it — after a click has put the caret where it
     /// landed, which it does once the focus has arrived.</summary>
     private void OnAddressGotFocus(object? sender, FocusChangedEventArgs e)
@@ -400,6 +475,7 @@ public partial class HtmlView : UserControl, IAirspaceContent, IDisposable
         _disposed = true;
 
         CancelSnapshot();
+        PutPageBack(closeWindow: true);
         if (Model is { } model)
         {
             model.FindBar.PropertyChanged -= OnFindBarChanged;

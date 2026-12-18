@@ -1,6 +1,6 @@
 <!--
     The Web tab: a toolbar with Back, Forward, the address bar — the padlock saying how safely the page came, and the star pinning it
-    to the ribbon — then the workspace's downloads, the page's zoom, Find, Print, Reload and the way out to the default browser, over
+    to the ribbon — then the workspace's downloads, the page's sound, its zoom, Find, Print, Reload and the way out to the default browser, over
     the page in the browser, with the find bar between them while it is open. Typed in, the address bar offers where Enter goes and
     the pages from the workspace's history the text matches. While the page loads a note says so; panels stand in for the page when
     the browser cannot run here, when a site's certificate failed, and when the page stopped working.
@@ -225,6 +225,17 @@
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>
+                    </Button>
+                    <!-- The page's sound: held back until let be, and then heard only while the tab is in front. -->
+                    <Button Classes="row" Command="{Binding ToggleSoundCommand}"
+                            ToolTip.Tip="{Binding SoundLabel}" AutomationProperties.Name="{Binding SoundLabel}"
+                            AutomationProperties.AutomationId="Web_Sound">
+                        <Panel>
+                            <Path Classes="glyph" IsVisible="{Binding !SoundAllowed}"
+                                  Data="M 1.5 5 L 4.5 5 L 7.5 2 L 7.5 12 L 4.5 9 L 1.5 9 Z M 9.5 5 L 12.5 9 M 12.5 5 L 9.5 9"/>
+                            <Path Classes="glyph" IsVisible="{Binding SoundAllowed}"
+                                  Data="M 1.5 5 L 4.5 5 L 7.5 2 L 7.5 12 L 4.5 9 L 1.5 9 Z M 9.5 5 A 2.5 2.5 0 0 1 9.5 9 M 11 3 A 5 5 0 0 1 11 11"/>
+                        </Panel>
                     </Button>
                     <controls:ZoomChip Zoom="{Binding Zoom}" PagePrefix="Web" VerticalAlignment="Center"/>
                     <Button Classes="row" Command="{Binding FindBar.OpenCommand}"

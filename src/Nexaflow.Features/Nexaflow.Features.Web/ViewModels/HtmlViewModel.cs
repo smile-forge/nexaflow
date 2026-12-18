@@ -48,7 +48,56 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     public string FileName { get; }
 
     /// <summary>The browser showing the page, once the view has one; null before then, and where the browser cannot run.</summary>
-    public ILiveWebPage? Live { get; set; }
+    public ILiveWebPage? Live
+    {
+        get => _live;
+        set
+        {
+            _live = value;
+            ApplySound();
+        }
+    }
+
+    private ILiveWebPage? _live;
+
+    /// <summary>The site's own icon, as PNG bytes, which the tab shows; null where it has none.</summary>
+    [ObservableProperty] private byte[]? _siteIcon;
+
+    /// <summary>The page is playing sound — heard, or held back.</summary>
+    [ObservableProperty] private bool _isPlayingSound;
+
+    /// <summary>The person let the page be heard. A page starts held back; let be, it is heard only while its tab is in front.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAudible), nameof(SoundLabel))]
+    private bool _soundAllowed;
+
+    /// <summary>The tab is the one in front in its pane.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAudible))]
+    private bool _isInFront;
+
+    /// <summary>Whether the page's sound is heard now: let be, and its tab in front.</summary>
+    public bool IsAudible => SoundAllowed && IsInFront;
+
+    /// <summary>What the sound button does, pressed: its tooltip and its name.</summary>
+    public string SoundLabel => Str.Get(SoundAllowed ? "Web.Sound.Mute" : "Web.Sound.Unmute");
+
+    partial void OnSoundAllowedChanged(bool value) => ApplySound();
+
+    partial void OnIsInFrontChanged(bool value) => ApplySound();
+
+    /// <summary>The browser holds the sound back unless the page is to be heard.</summary>
+    private void ApplySound() => Live?.SetMuted(!IsAudible);
+
+    /// <summary>Lets the page be heard — while its tab is in front — or holds it back again.</summary>
+    [RelayCommand]
+    private void ToggleSound() => SoundAllowed = !SoundAllowed;
+
+    /// <summary>The site shows a new icon.</summary>
+    public void ReportSiteIcon(byte[]? picture) => SiteIcon = picture;
+
+    /// <summary>The page began or stopped playing sound.</summary>
+    public void ReportPlayingSound(bool playing) => IsPlayingSound = playing;
 
     [ObservableProperty] private string _currentUrl = string.Empty;
     [ObservableProperty] private bool   _isLoading  = true;

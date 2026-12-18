@@ -329,19 +329,117 @@
           "method": "ReportAddress"
         }
       ]
+    },
+    "web-full-screen": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "EnterFullScreen"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "PutPageBack"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/FullScreenWebWindow.axaml.cs",
+          "class": "FullScreenWebWindow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "LeaveFullScreen"
+        }
+      ]
+    },
+    "web-tab-activity": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/HtmlTabRegistration.cs",
+          "class": "HtmlTabRegistration",
+          "method": "ShowActivity"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnSiteIconChanged"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Controls/TabStrip.axaml.cs",
+          "class": "TabStrip",
+          "method": "BuildTab"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/PageBadge.cs",
+          "class": "PageBadge"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebSoundTests.cs",
+            "class": "WebSoundTests",
+            "method": "TheTab_TurnsWhileThePageLoads_ShowsTheSitesIcon_AndSaysWhetherItsSoundIsHeard"
+          }
+        ]
+      }
+    },
+    "web-sound": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "ApplySound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "ToggleSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "SetMuted"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebSoundTests.cs",
+            "class": "WebSoundTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 19,
+  "changed_sets": 24,
   "touched_nodes": [
     "web-address-bar",
     "web-breadcrumbs",
     "web-downloads",
+    "web-full-screen",
     "web-history",
     "web-keys",
     "web-new-windows",
     "web-page-tools",
     "web-security",
+    "web-sound",
+    "web-tab-activity",
     "web-url-pin",
     "win-cux-reopen-tab"
   ]

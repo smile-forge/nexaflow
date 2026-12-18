@@ -56,6 +56,8 @@ public class WebJourneyTests : UiJourneyTestBase
     private const string FoundWord = "Ocelot";
     private const string DownloadLink = "Save the notes";
     private const string DownloadName = "notes.txt";
+    private const string SoundButton = "Make a sound";
+    private const string FullScreenButton = "Fill the screen";
 
     /// <summary>A site whose certificate has expired, kept up for testing browsers.</summary>
     private const string ExpiredSite = "https://expired.badssl.com/";
@@ -92,7 +94,11 @@ public class WebJourneyTests : UiJourneyTestBase
         File.WriteAllText(Path.Combine(_folder, ToolsPage),
             $"<html><head><title>Tools</title></head><body><h1>{ToolsHeading}</h1>" +
             $"<p>{FoundWord}, {FoundWord.ToLowerInvariant()}, {FoundWord.ToUpperInvariant()}.</p>" +
-            $"<p><a download=\"{DownloadName}\" href=\"data:text/plain,Hello\">{DownloadLink}</a></p></body></html>");
+            $"<p><a download=\"{DownloadName}\" href=\"data:text/plain,Hello\">{DownloadLink}</a></p>" +
+            // A quiet tone begun by a click, as a page's sound is; and the page asking for full screen, as a video's button does.
+            "<p><button onclick=\"const c=new AudioContext();const o=c.createOscillator();const g=c.createGain();g.gain.value=0.01;" +
+            $"o.connect(g);g.connect(c.destination);o.start();\">{SoundButton}</button></p>" +
+            $"<p><button onclick=\"document.documentElement.requestFullscreen()\">{FullScreenButton}</button></p></body></html>");
 
         return _folder;
     }
@@ -149,6 +155,11 @@ public class WebJourneyTests : UiJourneyTestBase
     /// <summary>A control in the list under the address bar, which is a window of its own.</summary>
     private bool Offered(string automationId) => FindInAppWindows(automationId) is not null;
 
+    /// <summary>Whether the page fills the display: the app's window over it all is up.</summary>
+    private bool FullScreenShown() =>
+        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Web_FullScreen")) is not null    // owned, it is listed under its owner
+        || Automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(App.ProcessId)).Any(window => window.AutomationId == "Web_FullScreen");
+
     /// <summary>Waits for the rendered document to show <paramref name="heading"/>. WebView2 exposes the
     /// live document to UIA, so this is the real "what is on screen right now" probe.</summary>
     private bool DocumentShows(string heading, int seconds = 15) => WaitForName(heading, seconds) is not null;
@@ -168,6 +179,9 @@ public class WebJourneyTests : UiJourneyTestBase
     [CoversNode("web-downloads")]
     [CoversNode("web-url-pin")]
     [CoversNode("win-cux-reopen-tab")]
+    [CoversNode("web-sound")]
+    [CoversNode("web-tab-activity")]
+    [CoversNode("web-full-screen")]
     public void Web_UserNavigatesForwardAndBack_ThroughRealHistory()
     {
         var view = WaitForId("Web_View", 15);
@@ -341,6 +355,29 @@ public class WebJourneyTests : UiJourneyTestBase
             return WaitForFs(() => !Offered("Web_DownloadOpen"), 5) && File.Exists(Path.Combine(DownloadFolder(), DownloadName));
         });
         PressKey(VirtualKeyShort.ESCAPE);
+
+        // ── Sound: a page is held back until let be, and its tab says which.
+        Check("A page starts with its sound held back", () => WaitForId("Web_Sound", 5)?.Name?.Contains("Unmute", StringComparison.OrdinalIgnoreCase) == true);
+        Check("Its sound begins", () =>
+        {
+            var play = WaitForName(SoundButton, 10);
+            play?.Click();
+            return play is not null;
+        });
+        Check("The tab says its sound is held back", () => WaitForFs(() => WaitForId("TabBadge_Html", 2)?.Name == "Sound muted", 10));
+        CheckDoes("Unmuting lets it be heard", "Web_Sound", () => WaitForFs(() => WaitForId("TabBadge_Html", 2)?.Name == "Playing sound", 5));
+        CheckDoes("Muting holds it back again", "Web_Sound", () => WaitForFs(() => WaitForId("TabBadge_Html", 2)?.Name == "Sound muted", 5));
+
+        // ── Full screen: the page's own request fills the display; Escape brings it back to its tab.
+        Check("The page asks for full screen", () =>
+        {
+            var fill = WaitForName(FullScreenButton, 10);
+            fill?.Click();
+            return fill is not null;
+        });
+        Check("It fills the display", () => WaitForFs(FullScreenShown, 8));
+        PressKey(VirtualKeyShort.ESCAPE);
+        Check("Escape brings it back to its tab", () => WaitForFs(() => !FullScreenShown(), 8) && DocumentShows(ToolsHeading));
 
         // ── The browser ending: the page says so, and Reload brings it back.
         foreach (var browser in System.Diagnostics.Process.GetProcessesByName("msedgewebview2"))

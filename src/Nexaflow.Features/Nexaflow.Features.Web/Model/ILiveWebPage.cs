@@ -44,4 +44,7 @@ public interface ILiveWebPage
     /// <summary>Goes to <paramref name="address"/> although its site's certificate failed (<see cref="CertificateProblem"/>): the
     /// browser lets that site past for as long as it runs.</summary>
     void ProceedPast(Uri address);
+
+    /// <summary>Holds the page's sound back, or lets it be heard.</summary>
+    void SetMuted(bool muted);
 }

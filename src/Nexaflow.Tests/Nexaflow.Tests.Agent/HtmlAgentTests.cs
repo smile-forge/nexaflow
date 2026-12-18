@@ -55,6 +55,8 @@ public class HtmlAgentTests
         public void SetZoom(double factor) { }
         public void Print() { }
         public void ProceedPast(Uri address) { }
+
+        public void SetMuted(bool muted) { }
     }
 
     private static IReadOnlyList<byte[]> PicturesShown(PageAgentRun run)

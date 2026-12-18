@@ -40,6 +40,9 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
     private bool _browserGone;
     private bool _unavailable;
 
+    /// <summary>Whether the page's sound is held back: from the start, so a page is never heard before it is let be.</summary>
+    private bool _muted = true;
+
     public BrowserPage(NativeWebView view)
     {
         _view = view;
@@ -111,6 +114,15 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
     /// <summary>The page's address changed: a new page's, a redirect landing, or a site moving within one page (history.pushState, a
     /// #fragment), which starts no navigation.</summary>
     public event Action<string>? AddressChanged;
+
+    /// <summary>The page went full screen — a video's button, say — or left it.</summary>
+    public event Action<bool>? FullScreenChanged;
+
+    /// <summary>The page began or stopped playing sound, heard or held back.</summary>
+    public event Action<bool>? PlayingSoundChanged;
+
+    /// <summary>The site's icon, as PNG bytes, as the page shows a new one; null where it has none.</summary>
+    public event Action<byte[]?>? SiteIconChanged;
 
     /// <summary>A page has begun a download. Left to the browser's own window when nothing takes it.</summary>
     public event Action<IWebDownloadRequest>? DownloadRequested;
@@ -237,6 +249,27 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
         _view.Navigate(address);
     }
 
+    /// <summary>Holds the page's sound back, or lets it be heard: kept, and given to each browser the view makes.</summary>
+    public void SetMuted(bool muted)
+    {
+        _muted = muted;
+        if (_core is not { } core) return;
+        try { core.IsMuted = muted; }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { /* the browser went first */ }
+    }
+
+    /// <summary>Asks the page to leave full screen — its window closed, or its tab left — as its own Escape would.</summary>
+    public void LeaveFullScreen()
+    {
+        if (_core is { } core) _ = LeaveFullScreenAsync(core);
+    }
+
+    private static async Task LeaveFullScreenAsync(CoreWebView2 core)
+    {
+        try { await core.ExecuteScriptAsync("document.fullscreenElement && document.exitFullscreen()"); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { /* the browser went first */ }
+    }
+
     private void WithFind(Action<CoreWebView2Find> act)
     {
         if (_core is not { } core) return;
@@ -260,6 +293,10 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
         core.DocumentTitleChanged           += OnDocumentTitleChanged;
         core.HistoryChanged                 += OnHistoryChanged;
         core.SourceChanged                  += OnSourceChanged;
+        core.ContainsFullScreenElementChanged += OnFullScreenChanged;
+        core.IsDocumentPlayingAudioChanged  += OnPlayingSoundChanged;
+        core.FaviconChanged                 += OnSiteIconChanged;
+        core.IsMuted                         = _muted;
         core.NewWindowRequested             += OnCoreNewWindowRequested;
         core.WindowCloseRequested           += OnWindowCloseRequested;
         core.ServerCertificateErrorDetected += OnCertificateError;
@@ -394,6 +431,42 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
         catch (COMException) { /* the page went first */ }
     }
 
+    private void OnFullScreenChanged(object? sender, object e)
+    {
+        if (_core is not { } core) return;
+        try { FullScreenChanged?.Invoke(core.ContainsFullScreenElement); }
+        catch (COMException) { /* the page went first */ }
+    }
+
+    private void OnPlayingSoundChanged(object? sender, object e)
+    {
+        if (_core is not { } core) return;
+        try { PlayingSoundChanged?.Invoke(core.IsDocumentPlayingAudio); }
+        catch (COMException) { /* the page went first */ }
+    }
+
+    /// <summary>The page shows a new site icon, read as PNG; none where the page names none.</summary>
+    private async void OnSiteIconChanged(object? sender, object e)
+    {
+        if (_core is not { } core) return;
+        try
+        {
+            if (string.IsNullOrEmpty(core.FaviconUri))
+            {
+                SiteIconChanged?.Invoke(null);
+                return;
+            }
+            using var picture = await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
+            using var bytes   = new MemoryStream();
+            await picture.CopyToAsync(bytes);
+            SiteIconChanged?.Invoke(bytes.Length > 0 ? bytes.ToArray() : null);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or IOException)
+        {
+            // The page went before its icon was read: the next one says again.
+        }
+    }
+
     private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
     {
         if (DownloadRequested is { } requested) requested(new NewWebDownload(e));
@@ -442,6 +515,9 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
             core.DocumentTitleChanged           -= OnDocumentTitleChanged;
             core.HistoryChanged                 -= OnHistoryChanged;
             core.SourceChanged                  -= OnSourceChanged;
+            core.ContainsFullScreenElementChanged -= OnFullScreenChanged;
+            core.IsDocumentPlayingAudioChanged  -= OnPlayingSoundChanged;
+            core.FaviconChanged                 -= OnSiteIconChanged;
             core.NewWindowRequested             -= OnCoreNewWindowRequested;
             core.WindowCloseRequested           -= OnWindowCloseRequested;
             core.ServerCertificateErrorDetected -= OnCertificateError;

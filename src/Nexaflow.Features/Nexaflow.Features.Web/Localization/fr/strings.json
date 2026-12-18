@@ -12,6 +12,10 @@
   "Web.Toolbar.Downloads": "Téléchargements (Ctrl+J)",
   "Web.Toolbar.Find": "Rechercher dans la page (Ctrl+F)",
   "Web.Toolbar.Print": "Imprimer (Ctrl+P)",
+  "Web.Sound.Unmute": "Réactiver le son de cette page (entendu tant que son onglet est au premier plan)",
+  "Web.Sound.Mute": "Couper le son de cette page",
+  "Web.Sound.Playing": "Son en cours",
+  "Web.Sound.Held": "Son coupé",
   "Web.Pin.Pinned": "{0} épinglé au ruban",
   "Web.Loading": "Chargement…",
 
