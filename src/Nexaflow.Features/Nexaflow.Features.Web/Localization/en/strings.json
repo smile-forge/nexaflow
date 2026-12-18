@@ -10,6 +10,13 @@
   "Web.Toolbar.OpenExternal": "Open in your default browser",
   "Web.Loading": "Loading…",
 
+  "Web.Address.Name": "Address and search bar",
+  "Web.Address.Watermark": "Search or type a web address",
+  "Web.Address.Go": "Go to this address",
+  "Web.Address.Search": "Search the web",
+  "Web.Address.Remove": "Remove from history",
+  "Web.Address.ClearHistory": "Clear browsing history",
+
   "Web.Fallback.Title": "Can't show the embedded browser",
   "Web.Fallback.OpenExternal": "Open in your default browser",
   "Web.Fallback.InstallRuntime": "Install the Microsoft Edge WebView2 runtime",
@@ -22,6 +29,8 @@
 
   "Web.Config.Web": "Web",
   "Web.Config.Web.HomePage": "Home page",
+  "Web.Config.Web.SearchAddress": "Search address (%s stands for what you type)",
+  "Web.Config.Web.RecordHistory": "Remember the pages you visit",
 
   "Web.Error.OpenDownloadPageFormat": "Couldn't open the download page: {0}",
   "Web.Error.OpenBrowserFormat": "Couldn't open your default browser: {0}"

@@ -20,6 +20,8 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
+using Avalonia.Headless;
+using Avalonia.Input;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -116,7 +118,7 @@ public class WebViewTests
             foreach (var id in new[] { "Web_Back", "Web_Forward", "Web_Reload", "Web_OpenExternal" })
                 Assert.IsTrue(Find<Button>(view, id).IsEffectivelyVisible, id);
 
-            Assert.AreEqual(vm.CurrentUrl, Find<TextBlock>(view, "Web_Address").Text, "the address shown is the page's");
+            Assert.AreEqual(vm.CurrentUrl, Find<TextBox>(view, "Web_Address").Text, "the address shown is the page's");
             Assert.IsFalse(Find<Button>(view, "Web_Back").IsEffectivelyEnabled, "nowhere to go back to yet");
             Assert.IsFalse(Find<Button>(view, "Web_Forward").IsEffectivelyEnabled);
 
@@ -124,6 +126,68 @@ public class WebViewTests
             Settle(window);
             Assert.IsTrue(Find<Button>(view, "Web_Back").IsEffectivelyEnabled, "history to go back through");
             Assert.IsFalse(Find<Button>(view, "Web_Forward").IsEffectivelyEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    /// <summary>A browser standing in for the real one, noting where it is sent.</summary>
+    private sealed class SteeredBrowser : ILiveWebPage
+    {
+        public readonly List<Uri> Went = [];
+
+        public void Navigate(Uri address) => Went.Add(address);
+        public void GoBack() { }
+        public void GoForward() { }
+        public void Reload() { }
+        public Task<byte[]?> CapturePngAsync(double maxEdge, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+        public Task<WebScrollInfo?> ReadScrollAsync(CancellationToken ct) => Task.FromResult<WebScrollInfo?>(null);
+        public Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    [TestMethod]
+    [CoversNode("web-address-bar")]
+    public void TheAddressBar_TypedIn_OffersWhereEnterGoes_EnterTakesTheBrowserThere_AndCtrlLComesBack() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        var browser = new SteeredBrowser();
+        vm.Live = browser;
+        var window = Show(view);
+        try
+        {
+            var box = Find<TextBox>(view, "Web_Address");
+            box.Focus();
+            Settle(window);
+            Assert.IsTrue(vm.AddressBar.IsEditing, "the caret in the bar begins typing");
+            Assert.AreEqual(box.Text, box.SelectedText, "with the address chosen, so what is typed replaces it");
+
+            window.KeyTextInput("bbc.co.uk");
+            Settle(window);
+            Assert.IsTrue(vm.AddressBar.IsOffering, "where Enter goes is offered under the bar");
+            var offered = Find<ListBox>(view, "Web_Suggestions");
+            Assert.IsTrue(offered.IsEffectivelyVisible);
+            Assert.AreEqual("https://bbc.co.uk/", ((WebSuggestion)offered.SelectedItem!).Address.AbsoluteUri);
+
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Settle(window);
+            Assert.AreEqual("https://bbc.co.uk/", browser.Went.Single().AbsoluteUri, "Enter took the browser there");
+            Assert.IsFalse(vm.AddressBar.IsEditing);
+            Assert.IsFalse(vm.AddressBar.IsOffering);
+
+            vm.ReportNavigationStarting("https://www.bbc.co.uk/");
+            Settle(window);
+            Assert.AreEqual("https://www.bbc.co.uk/", box.Text, "the bar follows the page once it is not typed in");
+
+            window.KeyPress(Key.L, RawInputModifiers.Control, PhysicalKey.L, "l");
+            Settle(window);
+            Assert.IsTrue(vm.AddressBar.IsEditing, "Ctrl+L puts the caret back in the bar");
+            Assert.AreEqual(box.Text, box.SelectedText, "with the whole address chosen");
+
+            window.KeyTextInput("half");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Settle(window);
+            Assert.AreEqual("https://www.bbc.co.uk/", box.Text, "Escape puts the page's address back");
+            Assert.AreEqual(1, browser.Went.Count, "and goes nowhere");
         }
         finally { window.Close(); }
     });

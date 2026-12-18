@@ -10,6 +10,13 @@
   "Web.Toolbar.OpenExternal": "Ouvrir dans votre navigateur par défaut",
   "Web.Loading": "Chargement…",
 
+  "Web.Address.Name": "Barre d'adresse et de recherche",
+  "Web.Address.Watermark": "Rechercher ou saisir une adresse web",
+  "Web.Address.Go": "Aller à cette adresse",
+  "Web.Address.Search": "Rechercher sur le web",
+  "Web.Address.Remove": "Supprimer de l'historique",
+  "Web.Address.ClearHistory": "Effacer l'historique de navigation",
+
   "Web.Fallback.Title": "Impossible d'afficher le navigateur intégré",
   "Web.Fallback.OpenExternal": "Ouvrir dans votre navigateur par défaut",
   "Web.Fallback.InstallRuntime": "Installer le runtime Microsoft Edge WebView2",
@@ -22,6 +29,8 @@
 
   "Web.Config.Web": "Web",
   "Web.Config.Web.HomePage": "Page d'accueil",
+  "Web.Config.Web.SearchAddress": "Adresse de recherche (%s remplace ce que vous tapez)",
+  "Web.Config.Web.RecordHistory": "Mémoriser les pages visitées",
 
   "Web.Error.OpenDownloadPageFormat": "Impossible d'ouvrir la page de téléchargement : {0}",
   "Web.Error.OpenBrowserFormat": "Impossible d'ouvrir votre navigateur par défaut : {0}"

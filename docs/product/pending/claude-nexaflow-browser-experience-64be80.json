@@ -1,0 +1,89 @@
+{
+  "branch": "claude/nexaflow-browser-experience-64be80",
+  "nodes": {
+    "web-address-bar": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/WebAddressBar.cs",
+          "class": "WebAddressBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebAddresses.cs",
+          "class": "WebAddresses",
+          "method": "FromAddressBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "OnAddressKeyDown"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebAddressBarTests.cs",
+            "class": "WebAddressBarTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/WebViewTests.cs",
+            "class": "WebViewTests",
+            "method": "TheAddressBar_TypedIn_OffersWhereEnterGoes_EnterTakesTheBrowserThere_AndCtrlLComesBack"
+          }
+        ]
+      }
+    },
+    "web-history": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebHistory.cs",
+          "class": "WebHistory"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebHistoryTests.cs",
+            "class": "WebHistoryTests"
+          }
+        ]
+      }
+    },
+    "web-new-windows": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebWindowRequests.cs",
+          "class": "WebWindowRequests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/NewWebWindow.cs",
+          "class": "NewWebWindow"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebWindowTests.cs",
+            "class": "WebWindowTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 6,
+  "touched_nodes": [
+    "web-address-bar",
+    "web-history",
+    "web-new-windows"
+  ]
+}

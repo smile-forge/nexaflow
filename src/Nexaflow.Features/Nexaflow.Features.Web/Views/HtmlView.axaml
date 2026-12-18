@@ -1,7 +1,8 @@
 <!--
-    The Web tab: a toolbar with Back, Forward, the address, Reload and the way out to the default browser, over the page in the
-    browser. While the page loads a note says so; when the browser cannot run here a fallback panel says why and offers the
-    default browser instead, with the runtime's install link when that is what is missing.
+    The Web tab: a toolbar with Back, Forward, the address bar, Reload and the way out to the default browser, over the page in the
+    browser. Typed in, the address bar offers where Enter goes and the pages from the workspace's history the text matches. While
+    the page loads a note says so; when the browser cannot run here a fallback panel says why and offers the default browser
+    instead, with the runtime's install link when that is what is missing.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -28,6 +29,21 @@
         <Style Selector="Button.row:pointerover Path.glyph">
             <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
         </Style>
+        <!-- What kind of place a suggestion goes to: an address, a search, a page from the history. -->
+        <Style Selector="Path.kind">
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.3"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Stretch" Value="None"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- The suggestions are chosen with the keys while the caret stays in the bar, so no row takes the focus. -->
+        <Style Selector="ListBox.suggestions ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="6,3"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="42,*">
@@ -51,13 +67,59 @@
                     </Button>
                 </StackPanel>
 
-                <!-- The address: a label, not a field — nothing is typed here. -->
-                <Border Grid.Column="1" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="4" Padding="8,0" Margin="0,6">
-                    <TextBlock Text="{Binding CurrentUrl}" AutomationProperties.AutomationId="Web_Address"
-                               Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"/>
-                </Border>
+                <!-- The address bar: the page's address until it is typed in. Typed in, Enter goes where the text reads — an
+                     address, or a search for it — and the pages from the workspace's history it matches are offered beneath. -->
+                <Panel Grid.Column="1" Margin="0,6">
+                    <TextBox x:Name="AddressBox" Text="{Binding AddressBar.Text}" FontSize="12" MinHeight="0" Padding="8,0"
+                             VerticalContentAlignment="Center" Background="{DynamicResource DeepBgBrush}"
+                             BorderBrush="{DynamicResource BorderBrush}" CornerRadius="4" AutomationProperties.Name="{loc:Str Web.Address.Name}"
+                             AutomationProperties.AutomationId="Web_Address"
+                             PlaceholderText="{loc:Str Web.Address.Watermark}"/>
+
+                    <Popup x:Name="SuggestionPopup" PlacementTarget="{Binding #AddressBox}" Placement="BottomEdgeAlignedLeft"
+                           IsOpen="{Binding AddressBar.IsOffering}" IsLightDismissEnabled="False"
+                           MinWidth="{Binding #AddressBox.Bounds.Width}">
+                        <Border x:Name="SuggestionPanel" DataContext="{Binding AddressBar}" Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="2">
+                            <StackPanel x:DataType="vm:WebAddressBar">
+                                <ListBox x:Name="SuggestionList" Classes="plain suggestions" ItemsSource="{Binding Suggestions}"
+                                         SelectedItem="{Binding Selected}" Focusable="False" MaxHeight="420"
+                                         AutomationProperties.AutomationId="Web_Suggestions">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:WebSuggestion">
+                                            <Grid ColumnDefinitions="22,*,Auto">
+                                                <Path Classes="kind" IsVisible="{Binding IsAddress}"
+                                                      Data="M 1.5 7 A 5.5 5.5 0 1 1 12.5 7 A 5.5 5.5 0 1 1 1.5 7 M 1.5 7 L 12.5 7 M 7 1.5 A 3 5.5 0 0 1 7 12.5 A 3 5.5 0 0 1 7 1.5"/>
+                                                <Path Classes="kind" IsVisible="{Binding IsSearch}"
+                                                      Data="M 2 6 A 4 4 0 1 1 10 6 A 4 4 0 1 1 2 6 M 9 9 L 12.5 12.5"/>
+                                                <Path Classes="kind" IsVisible="{Binding IsVisited}"
+                                                      Data="M 1.5 7 A 5.5 5.5 0 1 1 12.5 7 A 5.5 5.5 0 1 1 1.5 7 M 7 4 L 7 7 L 9.5 8.5"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Heading}" FontSize="12" Foreground="{DynamicResource TextBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <!-- A page from the history can be taken out of it, as Shift+Delete does to the one chosen. -->
+                                                <Button Grid.Column="2" Classes="row" Focusable="False" IsVisible="{Binding IsVisited}"
+                                                        Command="{Binding $parent[ListBox].((vm:WebAddressBar)DataContext).RemoveSuggestionCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip.Tip="{loc:Str Web.Address.Remove}" AutomationProperties.Name="{loc:Str Web.Address.Remove}"
+                                                        AutomationProperties.AutomationId="Web_SuggestionRemove">
+                                                    <Path Classes="glyph" Data="M 4 4 L 10 10 M 10 4 L 4 10"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button Classes="link" HorizontalAlignment="Right" Margin="0,2,6,2" Focusable="False"
+                                        IsVisible="{Binding OffersVisited}" Command="{Binding ClearHistoryCommand}"
+                                        Content="{loc:Str Web.Address.ClearHistory}"
+                                        AutomationProperties.AutomationId="Web_ClearHistory"/>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Panel>
 
                 <!-- Reload, and open in the default browser. -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="6,0,0,0">

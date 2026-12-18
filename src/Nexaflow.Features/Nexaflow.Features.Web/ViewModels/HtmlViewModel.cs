@@ -27,6 +27,7 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     private const double ToolCaptureEdge = 1200;
 
     private readonly IShellServices _shell;
+    private readonly WebHistory? _history;
     private bool _resolved;
 
     /// <summary>The address the browser goes to first — <c>about:blank</c> until <see cref="Loaded"/> has worked it out.</summary>
@@ -89,12 +90,49 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     /// <summary>Raised when the URL or page title changes, so the tab title + breadcrumb can refresh.</summary>
     public event Action? PageChanged;
 
-    public HtmlViewModel(string filePath, IVirtualFileSystem files, IShellServices shell)
+    /// <param name="filePath">What the tab was opened on: a web address, an HTML file or an Internet Shortcut.</param>
+    /// <param name="files">The runtime's file system, which reads it.</param>
+    /// <param name="shell">The runtime's shell.</param>
+    /// <param name="history">The workspace's history: the pages gone to here are recorded in it, and the address bar offers them back. None,
+    /// and nothing is recorded or offered.</param>
+    /// <param name="config">The workspace's Web settings — where the address bar searches; the defaults when none.</param>
+    /// <param name="opener">The window a page asked for that this tab is to be: its browser takes the request over rather than starting
+    /// on an address.</param>
+    public HtmlViewModel(string filePath, IVirtualFileSystem files, IShellServices shell, WebHistory? history = null,
+                         WebConfig? config = null, IWebWindowRequest? opener = null)
     {
-        FileName = files.GetDisplayName(filePath);
-        _shell   = shell;
-        Loaded   = ResolveAsync(filePath, files);
+        FileName   = files.GetDisplayName(filePath);
+        _shell     = shell;
+        _history   = history;
+        Opener     = opener;
+        AddressBar = new WebAddressBar(config ?? new WebConfig(), history, address => Live?.Navigate(address));
+        Loaded     = ResolveAsync(filePath, files);
     }
+
+    /// <summary>The address bar: the page's address, and what is typed over it.</summary>
+    public WebAddressBar AddressBar { get; }
+
+    /// <summary>The window a page asked for that this tab is to be; null for a tab opened on an address.</summary>
+    public IWebWindowRequest? Opener { get; }
+
+    /// <summary>A page here asks for a window of its own: a Web tab is to be opened to take <see cref="IWebWindowRequest"/> over. With
+    /// nothing listening the request is declined.</summary>
+    public event Action<IWebWindowRequest>? WindowRequested;
+
+    /// <summary>A page here that a script opened has closed its window: the tab is to close.</summary>
+    public event Action? CloseRequested;
+
+    /// <summary>A page here asks for a window of its own (<see cref="WindowRequested"/>).</summary>
+    public void OpenWindow(IWebWindowRequest request)
+    {
+        if (WindowRequested is { } open) open(request);
+        else request.Decline();
+    }
+
+    /// <summary>The page has closed its window (<see cref="CloseRequested"/>).</summary>
+    public void ReportWindowClosing() => CloseRequested?.Invoke();
+
+    partial void OnCurrentUrlChanged(string value) => AddressBar.Show(value);
 
     private async Task ResolveAsync(string filePath, IVirtualFileSystem files)
     {
@@ -137,13 +175,17 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
         PageChanged?.Invoke();
     }
 
-    /// <summary>The browser has arrived at <paramref name="url"/>, whose document is titled <paramref name="title"/>.</summary>
-    public void ReportNavigationCompleted(string url, string title)
+    /// <summary>The browser has arrived at <paramref name="url"/>, whose document is titled <paramref name="title"/> — and, when it
+    /// <paramref name="succeeded"/>, recorded in the workspace's history.</summary>
+    public void ReportNavigationCompleted(string url, string title, bool succeeded = true)
     {
         IsLoading  = false;
         CurrentUrl = url;
         PageTitle  = title;
         PageChanged?.Invoke();
+
+        if (succeeded && _history is { } history && Uri.TryCreate(url, UriKind.Absolute, out var address))
+            _ = history.RecordVisitAsync(address, title);
     }
 
     /// <summary>The document has retitled itself.</summary>
@@ -151,6 +193,9 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     {
         PageTitle = title;
         PageChanged?.Invoke();
+
+        if (_history is { } history && Uri.TryCreate(CurrentUrl, UriKind.Absolute, out var address))
+            _ = history.RetitleAsync(address, title);
     }
 
     /// <summary>The browser's history has changed: where it can now step to.</summary>
@@ -171,6 +216,9 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
         RuntimeMissing   = runtimeMissing;
         FailureMessage   = message;
         PageChanged?.Invoke();
+
+        // No browser to be the window a page asked for: the page that asked is told it has none.
+        Opener?.Decline();
 
         // Proactively offer to open it externally; the in-tab panel stays as a fallback if they decline.
         if (WebAddresses.CanHandOver(NavigationUri))

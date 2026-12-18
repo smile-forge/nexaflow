@@ -5,13 +5,17 @@ using System.IO;
 using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
 
 namespace Nexaflow.Tests.Features.Web.UI;
 
 /// <summary>
 /// The one UI journey for the Web tab, driven the way a user drives it: open a local page, <b>follow a link on it</b>, walk back
-/// and forward through the history that creates, then open the workspace's home page with <c>/web</c>, come back to the first
-/// tab and find it as it was left, and type an address into the AI bar to open it.
+/// and forward through the history that creates, go back to a page the address bar offers from the history, open a pop-up by
+/// script — which opens as a tab still reachable from its page, and closes its tab by closing itself — type an address, put the
+/// caret back with Ctrl+L from inside the page, take a page out of the history and clear it; then open the workspace's home page
+/// with <c>/web</c>, come back to the first tab and find it as it was left, and type an address into the AI bar to open it.
 /// <para>
 /// Every control is asserted by its <em>effect</em>, never by "it was clickable": following the link must change the rendered
 /// document and the address bar; Back must return the first page; Forward must return the second; Reload must leave the
@@ -36,12 +40,17 @@ public class WebJourneyTests : UiJourneyTestBase
     private const string FirstPage = "first.html";
     private const string SecondPage = "second.html";
     private const string HomePage = "home.html";
+    private const string PopupPage = "popup.html";
 
     // Distinctive words so UIA lookups can't collide with app chrome.
     private const string FirstHeading = "Zeroth Kestrel";
     private const string SecondHeading = "Marbled Quokka";
     private const string HomeHeading = "Speckled Axolotl";
     private const string LinkText = "Onward to page two";
+    private const string PopupHeading = "Banded Pangolin";
+    private const string PopupButton = "Open the pop-up by script";
+    private const string CloseButton = "Shut this window";
+    private const string OpenerHeld = "Opener held";
 
     /// <summary>An address that is never fetched: the tab it opens shows it whether or not it loads.</summary>
     private const string TypedAddress = "https://example.invalid/journey";
@@ -56,7 +65,14 @@ public class WebJourneyTests : UiJourneyTestBase
 
         File.WriteAllText(Path.Combine(_folder, FirstPage),
             $"<html><head><title>First</title></head><body><h1>{FirstHeading}</h1>" +
-            $"<p><a href=\"{SecondPage}\">{LinkText}</a></p></body></html>");
+            $"<p><a href=\"{SecondPage}\">{LinkText}</a></p>" +
+            $"<p><button onclick=\"window.open('{PopupPage}')\">{PopupButton}</button></p></body></html>");
+
+        // A window opened by script, as a sign-in pop-up is: it says whether it can reach the page that opened it, and closes itself.
+        File.WriteAllText(Path.Combine(_folder, PopupPage),
+            $"<html><head><title>Popup</title></head><body><h1>{PopupHeading}</h1><p id=\"opener\"></p>" +
+            $"<p><button onclick=\"window.close()\">{CloseButton}</button></p>" +
+            $"<script>document.getElementById('opener').textContent = window.opener ? '{OpenerHeld}' : 'No opener';</script></body></html>");
 
         File.WriteAllText(Path.Combine(_folder, SecondPage),
             $"<html><head><title>Second</title></head><body><h1>{SecondHeading}</h1></body></html>");
@@ -95,8 +111,24 @@ public class WebJourneyTests : UiJourneyTestBase
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true); } catch { }
     }
 
-    /// <summary>The address bar's current text (a TextBlock, so UIA exposes it as the element's Name).</summary>
-    private string Address() => WaitForId("Web_Address", 8)?.Name ?? string.Empty;
+    /// <summary>The address bar's current text.</summary>
+    private string Address() => WaitForId("Web_Address", 8)?.AsTextBox().Text ?? string.Empty;
+
+    /// <summary>Puts the caret in the address bar by clicking it, and types <paramref name="text"/> over what is there.</summary>
+    private bool TypeInAddressBar(string text)
+    {
+        var box = WaitForId("Web_Address", 8);
+        if (box is null) return false;
+        box.Click();
+        Wait.UntilInputIsProcessed();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(text);
+        Wait.UntilInputIsProcessed();
+        return box.AsTextBox().Text == text;
+    }
+
+    /// <summary>A control in the list under the address bar, which is a window of its own.</summary>
+    private bool Offered(string automationId) => FindInAppWindows(automationId) is not null;
 
     /// <summary>Waits for the rendered document to show <paramref name="heading"/>. WebView2 exposes the
     /// live document to UIA, so this is the real "what is on screen right now" probe.</summary>
@@ -108,6 +140,9 @@ public class WebJourneyTests : UiJourneyTestBase
     [CoversNode("web-home-page")]
     [CoversNode("web-browser-kept")]
     [CoversNode("web-address-from-ai-bar")]
+    [CoversNode("web-address-bar")]
+    [CoversNode("web-history")]
+    [CoversNode("web-new-windows")]
     public void Web_UserNavigatesForwardAndBack_ThroughRealHistory()
     {
         var view = WaitForId("Web_View", 15);
@@ -147,6 +182,55 @@ public class WebJourneyTests : UiJourneyTestBase
         // ── Reload: the same document must come back, and the toolbar must survive it.
         CheckDoes("Reload", "Web_Reload", () => DocumentShows(SecondHeading), seconds: 8);
         Check("View survived reload", () => WaitForId("Web_View", 8) is not null);
+
+        // ── The address bar offers the pages visited: Down chooses the first page, Enter goes back to it.
+        Check("Typing in the address bar offers the pages visited", () =>
+            TypeInAddressBar("first") && WaitFor(() => FindInAppWindows("Web_Suggestions"), 5) is not null && Offered("Web_SuggestionRemove"));
+        PressKey(VirtualKeyShort.DOWN);
+        PressKey(VirtualKeyShort.RETURN);
+        Check("Enter went to the page chosen", () => DocumentShows(FirstHeading) && Address().Contains(FirstPage, StringComparison.OrdinalIgnoreCase));
+
+        // ── A window opened by script opens as a Web tab, still reachable from the page that opened it, and closing itself closes the tab.
+        var opens = WaitForName(PopupButton, 10);
+        Assert.IsNotNull(opens, "The first page's pop-up button was not reachable in the document.");
+        opens!.Click();
+        Check("The pop-up opened in a Web tab of its own", () => DocumentShows(PopupHeading) && CountOf("TabItem_Html") == 2);
+        Check("The page that opened it still holds it", () => WaitForName(OpenerHeld, 10) is not null);
+        var shuts = WaitForName(CloseButton, 10);
+        Assert.IsNotNull(shuts, "The pop-up's close button was not reachable in the document.");
+        shuts!.Click();
+        Check("The pop-up closing its window closed its tab", () => WaitForFs(() => CountOf("TabItem_Html") == 1, 10));
+        Check("Leaving the page that opened it", () => DocumentShows(FirstHeading));
+
+        // ── An address typed — here a page's path on this PC — is gone to.
+        Check("An address typed in the address bar is gone to", () => TypeInAddressBar(Path.Combine(PageFolder(), SecondPage)));
+        PressKey(VirtualKeyShort.RETURN);
+        Check("Enter went to the address typed", () => DocumentShows(SecondHeading) && Address().Contains(SecondPage, StringComparison.OrdinalIgnoreCase));
+
+        // ── Ctrl+L in the page puts the caret in the address bar; a page offered can be taken out of the history, and the history cleared.
+        WaitForName(SecondHeading, 5)?.Click();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_L);
+        Keyboard.Type("second");
+        Wait.UntilInputIsProcessed();
+        Check("Ctrl+L in the page put the caret in the address bar", () => Address() == "second");
+        Check("The page offered is taken out of the history by its button", () =>
+        {
+            var remove = WaitFor(() => FindInAppWindows("Web_SuggestionRemove"), 5);
+            if (remove is null) return false;
+            remove.Click();
+            return WaitForFs(() => !Offered("Web_SuggestionRemove"), 5);
+        });
+        PressKey(VirtualKeyShort.ESCAPE);
+        Check("Escape put the page's address back", () => Address().Contains(SecondPage, StringComparison.OrdinalIgnoreCase));
+        Check("The whole history is cleared from the list", () =>
+        {
+            if (!TypeInAddressBar("first")) return false;
+            var clear = WaitFor(() => FindInAppWindows("Web_ClearHistory"), 5);
+            if (clear is null) return false;
+            clear.Click();
+            return WaitForFs(() => !Offered("Web_SuggestionRemove") && !Offered("Web_ClearHistory"), 5);
+        });
+        PressKey(VirtualKeyShort.ESCAPE);
 
         // ── Present and enabled only: invoking this launches the machine's real browser.
         var external = CheckPresent("Open in default browser", "Web_OpenExternal");

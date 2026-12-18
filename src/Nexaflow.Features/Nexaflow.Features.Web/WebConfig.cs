@@ -16,8 +16,19 @@ public sealed class WebConfig : IFeatureConfig
     public string ConfigName   => "web";
     public string FriendlyName => Str.Get("Web.Config.Web");
 
+    /// <summary>The search a workspace starts with: Google's, like its home page.</summary>
+    public const string DefaultSearchAddress = "https://www.google.com/search?q=%s";
+
     [ConfigDisplayName("Web.Config.Web.HomePage")]
     public string HomePage { get; set; } = DefaultHomePage;
+
+    /// <summary>Where words typed in a Web tab's address bar are searched for: a web address with <c>%s</c> where the words go.</summary>
+    [ConfigDisplayName("Web.Config.Web.SearchAddress")]
+    public string SearchAddress { get; set; } = DefaultSearchAddress;
+
+    /// <summary>Whether the pages this workspace's Web tabs go to are kept, for the address bar to offer back (<c>WebHistory</c>).</summary>
+    [ConfigDisplayName("Web.Config.Web.RecordHistory")]
+    public bool RecordHistory { get; set; } = true;
 
     /// <summary>
     /// The home page as an address the browser can go to: the one set, when it is a web or file address, and otherwise
@@ -28,4 +39,19 @@ public sealed class WebConfig : IFeatureConfig
            && (set.Scheme == Uri.UriSchemeHttp || set.Scheme == Uri.UriSchemeHttps || set.IsFile)
             ? set
             : new Uri(DefaultHomePage);
+
+    /// <summary>
+    /// The address that searches for <paramref name="terms"/>: the search address set, its <c>%s</c> replaced by the terms, when it is a
+    /// web address holding one; otherwise <see cref="DefaultSearchAddress"/>'s — a mistyped setting searches Google rather than nothing.
+    /// </summary>
+    public Uri SearchAddressFor(string terms)
+    {
+        var set      = SearchAddress.Trim();
+        var template = set.Contains("%s", StringComparison.Ordinal)
+                       && Uri.TryCreate(set.Replace("%s", "terms", StringComparison.Ordinal), UriKind.Absolute, out var probe)
+                       && (probe.Scheme == Uri.UriSchemeHttp || probe.Scheme == Uri.UriSchemeHttps)
+            ? set
+            : DefaultSearchAddress;
+        return new Uri(template.Replace("%s", Uri.EscapeDataString(terms), StringComparison.Ordinal));
+    }
 }

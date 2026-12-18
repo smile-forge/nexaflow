@@ -57,6 +57,8 @@ config:TemplatedCreateConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly
 config:VideoConfig.EnableHardwareDecoding
 config:WebConfig.HomePage
+config:WebConfig.RecordHistory
+config:WebConfig.SearchAddress
 config:WslConfig.NotifyAfterSeconds
 config:WslConfig.SuggestAsYouType
 config:WslConfig.SyncRules
@@ -182,7 +184,9 @@ node:voice-input
 node:voice-session
 node:web-address-from-ai-bar
 node:web-browser-kept
+node:web-history
 node:web-home-page
+node:web-new-windows
 node:win-cux-dpi-placement
 node:win-cux-file-picker
 node:win-cux-folder-picker
