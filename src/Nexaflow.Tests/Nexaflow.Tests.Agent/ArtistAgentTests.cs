@@ -39,8 +39,8 @@ public class ArtistAgentTests
         await body(page);
     });
 
-    /// <summary>A layered picture of one empty 64 × 48 layer, written to a folder of its own.</summary>
-    private static async Task<PageSample> LayeredAsync()
+    /// <summary>A layered picture of one empty 64 × 48 layer, as <paramref name="change"/> makes it, written to a folder of its own.</summary>
+    private static async Task<PageSample> LayeredAsync(Func<LayeredPicture, LayeredPicture>? change = null)
     {
         var folder = TestTemp.CreateSubdirectory("artist-layers-").FullName;
         var files = VirtualFileSystem.Instance;
@@ -49,7 +49,8 @@ public class ArtistAgentTests
                                                       new CutOutMasks(Path.Combine(folder, "cutouts"), CutOutMasks.DefaultBudget),
                                                       new ErasedPictures(Path.Combine(folder, "erased"), ErasedPictures.DefaultBudget));
         var path = Path.Combine(folder, "canvas.ora");
-        await services.WriteLayeredAsync(LayeredPicture.Blank(64, 48, LayerBackground.Transparent, "Layer 1"), path);
+        var picture = LayeredPicture.Blank(64, 48, LayerBackground.Transparent, "Layer 1");
+        await services.WriteLayeredAsync(change?.Invoke(picture) ?? picture, path);
         return Sample(path);
     }
 
@@ -99,6 +100,36 @@ public class ArtistAgentTests
         using var gone = await OpenedPage.OpenAsync(Sample(Path.Combine(folder, "gone.png")));
         StringAssert.Contains(gone.Context, "gone.png");
         StringAssert.Contains(gone.Context, "could not be read");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_MadeWith")]
+    [AgentCovers("action:Images/Image_MadeWithRows")]
+    [AgentCovers("action:Images/Image_LayersMadeWith")]
+    [CoversNode("images-made-with")]
+    public void HowAPictureWasMade_IsToldTheModel_AndHowEachLayerWas() => UiTurns.OnUi(async () =>
+    {
+        var heron = new MadeWith
+        {
+            Kind   = MakingKind.Drawn,
+            Prompt = "a heron at dawn",
+            Seed   = 42,
+            Model  = new MadeModel("Nexaflow", "z-image-turbo", "Z-Image Turbo", HighQuality: false),
+        };
+        var drawn = Path.Combine(TestTemp.CreateSubdirectory("artist-made-").FullName, "heron.png");
+        File.WriteAllBytes(drawn, Nexaflow.Media.Pictures.Metadata.PictureXmp.WithProperties(Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[8 * 8 * 3], 8, 8),
+                                                                                           MadeWith.Namespace, MadeWith.Prefix, heron.Properties(), MadeWith.Lists));
+        using (var picture = await OpenedPage.OpenAsync(Sample(drawn)))
+        {
+            await picture.SettleUntilAsync(() => picture.Context.Contains("It was drawn by"), "the picture's record is read");
+            StringAssert.Contains(picture.Context, "It was drawn by Z-Image Turbo from \"a heron at dawn\", seed 42");
+        }
+
+        using var layered = await OpenedPage.OpenAsync(await LayeredAsync(p => p.WithLayer(p.All.First().Id, layer => layer with { Made = heron })));
+        var described = await AnswerAsync(layered, "describe_picture");
+        StringAssert.Contains(described, "\"made\":");
+        StringAssert.Contains(described, "Z-Image Turbo");
+        StringAssert.Contains(described, "a heron at dawn");
     });
 
     // ── Reading the picture ───────────────────────────────────────────────────

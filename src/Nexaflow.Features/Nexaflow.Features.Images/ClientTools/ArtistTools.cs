@@ -349,6 +349,8 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 ["active"] = item.IsActive,
             };
             if (artist.Arranging.BoundsOf(layer) is { IsEmpty: false } bounds) entry["bounds"] = Box(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
+            // How an image model made it, where one did: what Made with reads out to the person.
+            if (layer.Made is { } made) entry["made"] = PictureMadeWith.BriefOf(made);
             list.Add(entry);
         }
         return list;

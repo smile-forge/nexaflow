@@ -850,16 +850,3 @@ public sealed partial class LayersViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(ActiveHasRecord))]
     private void MoreLikeRecord() => RecordAsked?.Invoke(MadeWithAsk.MoreLikeThis);
 }
-
-/// <summary>What the layers' menu asks of how the active layer was made.</summary>
-internal enum MadeWithAsk
-{
-    /// <summary>Made with: the record shown.</summary>
-    Show,
-
-    /// <summary>Recall: the form that made it set up as it was.</summary>
-    Recall,
-
-    /// <summary>More like this: the form set up as it was, for a batch of variations from new seeds.</summary>
-    MoreLikeThis,
-}

@@ -3,6 +3,7 @@
 
 config:FileBrowsingConfig.OpenedTypes  SmartArrangementTests.TheHistory_RemembersOpeningsAndVisits_TheNewestKept_AndReadsPathsAsWindowsDoes
 config:FileBrowsingConfig.Touched      SmartArrangementTests.TheHistory_RemembersOpeningsAndVisits_TheNewestKept_AndReadsPathsAsWindowsDoes
+config:ImagesConfig.GenImage           GenerateImageOptionsTests.WhatWasSetUpForAModel_IsRemembered_AndGenImageOpensWithIt_ButNotThePromptOrSeed
 node:agent-call-repair                 CallRepairTests.AFencedCallThatDidNotRead_IsWrittenAgainFromAnExample_AndTakesTheAttemptsPlace
 node:agent-native-tools                NativeToolLoopTests.ANativeModel_IsOfferedItsTools_AndHearsWhatCameOfEachCall_InItsOwnProtocol
 node:agent-reading-delegate            RequestRoutingTests.TheLargerModel_MayHandReadingToTheMachinesModel_AndOnlyWhenTheRowHasOne
