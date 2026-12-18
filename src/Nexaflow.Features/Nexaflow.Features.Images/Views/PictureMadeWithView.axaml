@@ -34,6 +34,10 @@
                                 ToolTip.Tip="{loc:Str Images.Made.RecallTip}" AutomationProperties.AutomationId="Image_MadeWithRecall">
                             <TextBlock Text="{loc:Str Images.Made.Recall}"/>
                         </Button>
+                        <Button Command="{Binding MoreLikeThisCommand}" Classes="tool" Padding="12,4" Margin="0,0,6,0"
+                                ToolTip.Tip="{loc:Str Images.Made.MoreLikeThisTip}" AutomationProperties.AutomationId="Image_MadeWithMore">
+                            <TextBlock Text="{loc:Str Images.Made.MoreLikeThis}"/>
+                        </Button>
                         <Button Command="{Binding CopyPromptCommand}" Classes="tool" Padding="12,4"
                                 AutomationProperties.AutomationId="Image_MadeWithCopyPrompt">
                             <TextBlock Text="{loc:Str Images.Made.CopyPrompt}"/>

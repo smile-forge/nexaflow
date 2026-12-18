@@ -89,6 +89,8 @@
                                       AutomationProperties.AutomationId="Image_LayersMadeWith"/>
                             <MenuItem Header="{loc:Str Images.Made.Recall}" Command="{Binding RecallRecordCommand}"
                                       AutomationProperties.AutomationId="Image_LayersRecall"/>
+                            <MenuItem Header="{loc:Str Images.Made.MoreLikeThis}" Command="{Binding MoreLikeRecordCommand}"
+                                      AutomationProperties.AutomationId="Image_LayersMoreLike"/>
                         </ContextMenu>
                     </ListBox.ContextMenu>
                     <ListBox.ItemTemplate>

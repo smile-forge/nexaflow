@@ -48,10 +48,14 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         // store, its host reached again — is offered then.
         if (_ai is not null) _ai.AbilitiesChanged += OnAbilitiesChanged;
         Sampling.Offer(Editing?.Steps, Editing?.Guidance);
+        HowMany.Offer(Editing?.MaxPictures ?? 1);
     }
 
     /// <summary>Steps and guidance for every edit, where the workspace's Image Editing model lets them be set.</summary>
     public SamplerSettings Sampling { get; } = new();
+
+    /// <summary>How many to draw, as variations to choose from, where the model edits more than one at once.</summary>
+    public PictureCount HowMany { get; } = new();
 
     /// <summary>The workspace's models changed, on whichever thread: what is offered is said again, on the UI's.</summary>
     private void OnAbilitiesChanged(object? sender, EventArgs e)
@@ -190,6 +194,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         OnPropertyChanged(nameof(OffersFill));
         OnPropertyChanged(nameof(OffersEditing));
         Sampling.Offer(Editing?.Steps, Editing?.Guidance);
+        HowMany.Offer(Editing?.MaxPictures ?? 1);
         GenerateChangeCommand.NotifyCanExecuteChanged();
         AskFillCommand.NotifyCanExecuteChanged();
         GenerateExpansionCommand.NotifyCanExecuteChanged();
@@ -346,14 +351,15 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
             File.WriteAllBytes(mask, MaskPng(shown.Read(area), area.Width, area.Height));
         }
 
+        var asked = new PictureEditAsked(prompt, [source], made)
+        {
+            Mask = mask, OpensWhenMade = false, Steps = Sampling.StepsChosen, Guidance = Sampling.GuidanceChosen,
+            Seed = TakeRecalledSeed(kind), MadeAs = kind, Area = new MadeArea(area.Left, area.Top, area.Width, area.Height), Count = HowMany.Chosen,
+        };
         PictureJob job;
         try
         {
-            job = _ai.EditPicture(new PictureEditAsked(prompt, [source], made)
-            {
-                Mask = mask, OpensWhenMade = false, Steps = Sampling.StepsChosen, Guidance = Sampling.GuidanceChosen,
-                Seed = TakeRecalledSeed(kind), MadeAs = kind, Area = new MadeArea(area.Left, area.Top, area.Width, area.Height),
-            });
+            job = _ai.EditPicture(asked);
         }
         catch (InvalidOperationException ex)
         {
@@ -361,8 +367,24 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         }
         var picture = document.Picture;
         _viewer.Pictures.Follow(job, CanvasPictures.NameOf(prompt), document.Path, picture.ActiveId,
-                                new EditedPlace(picture.Width, picture.Height, area, shown));
+                                new EditedPlace(picture.Width, picture.Height, area, shown), again: () => EditAgain(asked with { Seed = null }));
         return null;
+    }
+
+    /// <summary>An edit asked again, for More: another batch from the same picture, area and mask; null where it could not be begun,
+    /// the user told why.</summary>
+    private PictureJob? EditAgain(PictureEditAsked asked)
+    {
+        if (_ai is null) return null;
+        try
+        {
+            return _ai.EditPicture(asked);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _shell?.ShowError(ex.Message);
+            return null;
+        }
     }
 
     /// <summary>An area of a rendered picture as the model reads it: an opaque 8-bit sRGB PNG, its transparency laid on
@@ -402,8 +424,9 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// The AI edit <paramref name="made"/> was — Fill, Expand or Change — opened with its prompt, seed and settings, over what is
     /// selected now; <see cref="RecallNote"/> says what could not be set up.
     /// </summary>
-    internal void Recall(MadeWith made)
+    internal void Recall(MadeWith made, bool batch = false)
     {
+    if (batch) HowMany.ChooseMost();
         var kind = made.Kind is MakingKind.Filled or MakingKind.Expanded ? made.Kind : MakingKind.Changed;
         var notes = new List<string>();
         if (Editing?.Model is { Length: > 0 } model && !string.Equals(model, made.Model.Name, StringComparison.Ordinal))

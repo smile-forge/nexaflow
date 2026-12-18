@@ -735,6 +735,112 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         PictureReplaced?.Invoke(new ArtistPicture(path, Draft is not null, folder));
     }
 
+    // ── A batch Gen Image drew for a folder ─────────────────────────────
+
+    /// <summary>The pictures Gen Image drew for a folder, to choose from — the one selected shown, Keep saving it there; null for a
+    /// tab opened on one picture.</summary>
+    [ObservableProperty] private VariationStrip? _batch;
+
+    private BatchForFolder? _batchHome;
+
+    /// <summary>Closes the tab: what discarding the batch it was opened for does. Set by the page.</summary>
+    public Action? CloseTab { get; init; }
+
+    /// <summary>Follows <paramref name="batch"/>: each picture shown in the strip as it lands, the first shown on the page.</summary>
+    internal void FollowBatch(PictureBatch batch)
+    {
+        _batchHome = new BatchForFolder(this, batch);
+        Batch = new VariationStrip(_batchHome, Path.GetFileNameWithoutExtension(batch.FileName));
+        Batch.Follow(batch.Job);
+    }
+
+    /// <summary>The draft at <paramref name="draft"/> saved in <paramref name="folder"/> as <paramref name="fileName"/> — numbered where
+    /// that is taken; null where it could not be, the user told why.</summary>
+    [LocalDiskOnly("a batch's pictures are drawn as drafts into the app's draft folder on this disk")]
+    private async Task<string?> KeepInFolderAsync(string draft, string folder, string fileName)
+    {
+        try
+        {
+            var target = Path.Combine(folder, fileName);
+            var (stem, extension) = (Path.GetFileNameWithoutExtension(fileName), Path.GetExtension(fileName));
+            for (int n = 2; await _editing.FileSystem.ExistsAsync(target); n++) target = Path.Combine(folder, $"{stem} ({n}){extension}");
+            await _editing.FileSystem.WriteAllBytesAsync(target, await File.ReadAllBytesAsync(draft));
+            return target;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _shell.ShowError(Str.Format("Images.Variations.KeepFailedFormat", fileName, ex.Message));
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A batch's pictures, drawn as drafts for a folder: the one selected shown on the page; Keep saves it in the folder under the
+    /// name given, Keep all saves each numbered; the drafts go once kept, or with the page — how each was made stays in the history.
+    /// </summary>
+    private sealed class BatchForFolder(ArtistViewModel owner, PictureBatch batch) : IVariationsHome
+    {
+        public void Preview(VariationStrip strip, Variation? variation)
+        {
+            if (variation?.Path is { } path && !string.Equals(owner.CurrentPath, path, StringComparison.OrdinalIgnoreCase)) owner.ShowPath(path);
+        }
+
+        public async Task KeepAsync(VariationStrip strip, Variation chosen)
+        {
+            if (chosen.Path is not { } draft) return;
+            var kept = await owner.KeepInFolderAsync(draft, batch.Folder, batch.FileName);
+            Settled(strip, kept, allKept: kept is not null);
+        }
+
+        public async Task KeepAllAsync(VariationStrip strip, IReadOnlyList<Variation> arrived, Variation chosen)
+        {
+            var (stem, extension) = (Path.GetFileNameWithoutExtension(batch.FileName), Path.GetExtension(batch.FileName));
+            string? shown = null;
+            bool allKept = true;
+            for (int index = 0; index < arrived.Count; index++)
+            {
+                if (arrived[index].Path is not { } draft) continue;
+                var kept = await owner.KeepInFolderAsync(draft, batch.Folder, $"{stem} {index + 1}{extension}");
+                allKept &= kept is not null;
+                if (ReferenceEquals(arrived[index], chosen)) shown = kept;
+            }
+            Settled(strip, shown, allKept);
+        }
+
+        /// <summary>The batch is done with: the page shows what was kept, and the drafts go once every picture kept is saved.</summary>
+        private void Settled(VariationStrip strip, string? shown, bool allKept)
+        {
+            if (allKept) LetGoDrafts(strip);
+            if (owner._disposed) return;
+            owner.Batch = null;
+            if (shown is not null) owner.Open(shown);
+        }
+
+        public void Discard(VariationStrip strip)
+        {
+            LetGoDrafts(strip);
+            if (owner._disposed) return;
+            owner.Batch = null;
+            owner.CloseTab?.Invoke();
+        }
+
+        public PictureJob? DrawAgain(VariationStrip strip) => owner.Pictures.Ask(batch.Asked with { Seed = null });
+
+        public Task<Avalonia.Media.Imaging.Bitmap?> ThumbnailOfAsync(string path) => owner.Pictures.ThumbnailOfAsync(path);
+
+        /// <summary>The drafts the batch drew, deleted.</summary>
+        [LocalDiskOnly("a batch's pictures are drawn as drafts into the app's draft folder on this disk")]
+        internal static void LetGoDrafts(VariationStrip strip)
+        {
+            foreach (var variation in strip.Variations)
+            {
+                if (variation.Path is not { } draft || !DraftLocation.Holds(draft)) continue;
+                try { File.Delete(draft); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the draft sweep lets it go in time */ }
+            }
+        }
+    }
+
     /// <summary>
     /// Keeps the tab's draft at <paramref name="to"/>: a layered picture written there as it now stands, a picture copied with its
     /// edits. What the draft's Save as does.
@@ -793,8 +899,19 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
             Editor.Tool = tool;
     }
 
+    private bool _disposed;
+
     public void Dispose()
     {
+        _disposed = true;
+        // A batch whose choice waits keeps the one chosen, as saving does: the canvas's preview is laid now, a folder's picture written
+        // as it can be; a batch with nothing to choose yet goes, its drafts with it.
+        Pictures.KeepPreviewed();
+        if (Batch is { } batch)
+        {
+            if (batch.AwaitsChoice) _ = batch.KeepChosenAsync();
+            else batch.DiscardCommand.Execute(null);
+        }
         Cutter.Close();
         Edits.Dispose();
         CloseDocument();
@@ -831,52 +948,62 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
 
     /// <summary>
     /// The form that makes a picture of <paramref name="made"/>'s kind, set up as it says: Gen Image for a drawn picture — here on
-    /// the start screen, else in a new tab's — Generate layer for a canvas's layer, the AI edit it was for an edit.
+    /// the start screen, else in a new tab's — Generate layer for a canvas's layer, the AI edit it was for an edit. With
+    /// <paramref name="batch"/> — More like this — set up for as many variations as the model draws at once, from new seeds, and a
+    /// canvas's layers drawn at once.
     /// </summary>
-    internal void Recall(MadeWith made)
+    internal void Recall(MadeWith made, bool batch = false)
     {
+        if (batch) made = made with { Seed = null };
         switch (made.Kind)
         {
             case MakingKind.Layer when CurrentDocument is not null:
-                Pictures.Recall(made);
+                Pictures.Recall(made, batch);
                 break;
             case MakingKind.Drawn or MakingKind.Layer when IsStarting:
-                Start.Recall(made);
+                Start.Recall(made, batch);
                 break;
             case MakingKind.Drawn or MakingKind.Layer:
-                _shell?.OpenTab(ArtistTabRegistration.StaticPageKind, new Dictionary<string, string> { ["recall"] = PictureMadeRecord.Encode(made) });
+                var asked = new Dictionary<string, string> { ["recall"] = PictureMadeRecord.Encode(made) };
+                if (batch) asked[ArtistTabRegistration.MoreParameter] = "1";
+                _shell?.OpenTab(ArtistTabRegistration.StaticPageKind, asked);
                 break;
             default:
-                Edits.Recall(made);
+                Edits.Recall(made, batch);
                 break;
         }
     }
 
-    /// <summary>Made with, or Recall, asked from the layers' menu for the active layer.</summary>
-    private void OnLayerRecordAsked(bool recall)
+    /// <summary>Made with, Recall or More like this, asked from the layers' menu for the active layer.</summary>
+    private void OnLayerRecordAsked(MadeWithAsk ask)
     {
         if (CurrentDocument?.Picture.Active?.Made is not { } made) return;
-        if (recall) Recall(made);
-        else Made.IsOpen = true;
-        }
+        if (ask == MadeWithAsk.Show) Made.IsOpen = true;
+        else Recall(made, batch: ask == MadeWithAsk.MoreLikeThis);
+    }
 
     /// <summary>
-    /// A layered picture's change not yet written — it is written a moment after the last — or a photo's edits that last only as long
-    /// as the page (<see cref="PictureStage.SessionOnlyNotice"/>): a photo's other edits are kept beside it as they are made.
+    /// A layered picture's change not yet written — it is written a moment after the last — a batch of variations whose choice is not
+    /// made yet, or a photo's edits that last only as long as the page (<see cref="PictureStage.SessionOnlyNotice"/>): a photo's other
+    /// edits are kept beside it as they are made.
     /// </summary>
-    public bool HoldsUnsavedEdits => _documentSave.IsRunning || (CurrentDocument is null && Stage.IsEdited && Stage.HasSessionOnlyNotice);
+    public bool HoldsUnsavedEdits => _documentSave.IsRunning || Pictures.AwaitsChoice || Batch?.AwaitsChoice == true
+                                     || (CurrentDocument is null && Stage.IsEdited && Stage.HasSessionOnlyNotice);
 
     /// <summary>
-    /// Writes a layered picture's waiting change now. A photo's edits that last only as long as the page are not saved here: where
-    /// they cannot be kept beside it the photo is not this page's to replace, so they stay unsaved — the user saves a copy from the page.
+    /// Keeps the variation chosen in each batch that waits, and writes a layered picture's waiting change now. A photo's edits that last
+    /// only as long as the page are not saved here: where they cannot be kept beside it the photo is not this page's to replace, so
+    /// they stay unsaved — the user saves a copy from the page.
     /// </summary>
-    public Task<bool> SaveEditsAsync(CancellationToken ct)
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
     {
+        if (Batch is { AwaitsChoice: true } batch) await batch.KeepChosenAsync();
+        await Pictures.KeepChosenAsync();
         if (_documentSave.IsRunning)
         {
             _documentSave.Stop();
             SaveDocument();
         }
-        return Task.FromResult(!HoldsUnsavedEdits);
+        return !HoldsUnsavedEdits;
     }
 }

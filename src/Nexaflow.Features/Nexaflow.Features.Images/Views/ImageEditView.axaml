@@ -214,6 +214,7 @@
                                             </Button>
                                         </Grid>
                                         <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
+                                        <views:PictureCountView DataContext="{Binding Edits.HowMany}"/>
                                         <TextBlock Text="{Binding Edits.RecallNote}" IsVisible="{Binding Edits.RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
                                     </StackPanel>
@@ -322,6 +323,7 @@
                                         </Button>
                                     </Grid>
                                     <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
+                                    <views:PictureCountView DataContext="{Binding Edits.HowMany}"/>
                                     <TextBlock Text="{Binding Edits.RecallNote}" IsVisible="{Binding Edits.RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
                                 </StackPanel>
@@ -826,6 +828,7 @@
                                             </Button>
                                         </Grid>
                                         <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
+                                        <views:PictureCountView DataContext="{Binding Edits.HowMany}"/>
                                         <TextBlock Text="{Binding Edits.RecallNote}" IsVisible="{Binding Edits.RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
                                     </StackPanel>

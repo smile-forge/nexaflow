@@ -107,6 +107,10 @@
 
         <!-- ══ Notices ══ -->
         <StackPanel Grid.Row="1">
+            <!-- A batch Gen Image drew for a folder: the one selected is the picture shown; Keep saves it there. -->
+            <Panel Margin="8,6,8,0" IsVisible="{Binding Batch, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <views:VariationStripView DataContext="{Binding Batch}"/>
+            </Panel>
             <!-- A picture made for the user and not saved yet; Save asks where it goes, so the strip carries no Save as of its own. -->
             <Panel IsVisible="{Binding Draft, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <drafts:DraftBanner DataContext="{Binding Draft}" OffersSaveAs="False"/>

@@ -56,6 +56,31 @@ public sealed class LayeredSession : IPictureLayerImages, IDisposable
 
     public LayeredPicture Picture => History.Current;
 
+    /// <summary>A layer shown on the canvas but not part of the picture — a variation being chosen — and the layer it lies above,
+    /// beneath every layer where null; null while nothing is previewed.</summary>
+    public (PictureLayer Layer, Guid? Above)? Preview { get; private set; }
+
+    /// <summary>The picture as the canvas shows it: <see cref="Picture"/>, with <see cref="Preview"/> laid in where there is one —
+    /// drawn by the same compositor as a layer, but never saved, never in the history, and never the active layer.</summary>
+    public LayeredPicture Shown => Preview is { } shown ? WithPreview(Picture, shown.Layer, shown.Above) : Picture;
+
+    /// <summary>The preview changed: the canvas is drawn again, the picture itself unchanged.</summary>
+    public event Action? PreviewChanged;
+
+    /// <summary>Shows <paramref name="layer"/> on the canvas above <paramref name="above"/> — beneath every layer where null — without
+    /// adding it to the picture; null shows none.</summary>
+    public void ShowPreview(PictureLayer? layer, Guid? above)
+    {
+        if (layer is null && Preview is null) return;
+        Preview = layer is null ? null : (layer, above);
+        FollowLayers();
+        PreviewChanged?.Invoke();
+    }
+
+    private static LayeredPicture WithPreview(LayeredPicture picture, PictureLayer layer, Guid? above)
+        => (above is null ? picture with { Layers = picture.Layers.Insert(0, layer) } : picture.Inserted(layer, above))
+           with { ActiveId = picture.ActiveId, EditsMask = picture.EditsMask };
+
     /// <summary>Raised on the UI thread whenever the picture changes, by an edit, an undo or an amendment.</summary>
     public event Action? PictureChanged;
 
@@ -275,11 +300,11 @@ public sealed class LayeredSession : IPictureLayerImages, IDisposable
         PictureChanged?.Invoke();
     }
 
-    /// <summary>Each picture layer has its rendering, following its recipe; a layer gone lets its rendering go.</summary>
+    /// <summary>Each picture layer shown — the preview's too — has its rendering, following its recipe; a layer gone lets its rendering go.</summary>
     private void FollowLayers()
     {
         var seen = new HashSet<Guid>();
-        foreach (var layer in Picture.All.OfType<PictureLayer>())
+        foreach (var layer in Shown.All.OfType<PictureLayer>())
         {
             seen.Add(layer.Id);
             if (_renderings.TryGetValue(layer.Id, out var rendering) && !string.Equals(rendering.Path, layer.Source.Path, StringComparison.OrdinalIgnoreCase))

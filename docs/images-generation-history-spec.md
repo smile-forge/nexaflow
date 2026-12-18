@@ -145,7 +145,7 @@ Both are offered in three places:
 | `PictureChoices` | `MaxPictures`, carried from the settings. |
 | `PictureAsked`, `PictureEditAsked` | `Count` (default 1). |
 | `IImageGenerationProvider` | `GenerateImagesAsync(ImageGenerationRequest, int count, CancellationToken) : IAsyncEnumerable<GeneratedMedia>`. The default implementation calls `GenerateImageAsync` `count` times, with seeds `s, s+1, …` for a model that takes seeds. |
-| `PictureJob` | `Count`, plus `Arrived`: the paths made so far, each added as it lands. `Made` completes when the last one has arrived. A picture the picture check refuses is left out, with a note. |
+| `PictureJob` | `Count`, plus `Pictures`: one task per picture asked for, in order, each completing with the path it was saved as as soon as it is, or with null where it was stopped, refused by the picture check, or could not be drawn. `Made` completes when the last has landed, with the first path made. |
 
 Seeds go `s, s+1, … s+n−1`, where `s` is the seed given or a chosen one. Each picture's record holds its own seed, so
 each can be reproduced alone.
@@ -168,8 +168,8 @@ Gen Image gains a **How many** segmented choice (1–`MaxPictures`), shown only 
 - **One:** unchanged. The picture is drawn into the folder under its name and opened.
 - **More than one:** the pictures are drawn as drafts, and an Images page opens on the batch with the variations
   strip. **Keep** saves the chosen picture into the folder under the name given. **Keep all** saves them as
-  `name 1`, `name 2`, and so on. Drafts nobody kept are deleted when the page closes; their records stay in the
-  history, so any of them can be drawn again exactly.
+  `name 1`, `name 2`, and so on. **Discard** keeps none and closes the page. The drafts are deleted once the batch is
+  kept or discarded; their records stay in the history, so any of them can be drawn again exactly.
 
 ### 6.3 The variations strip (canvas)
 
@@ -182,13 +182,17 @@ Generate layer, Fill, Expand and Change each gain the same **How many** choice. 
 - ← and → move between variations. **Keep** (Enter) lays the chosen one as the layer, as one undo step. **Keep all**
   lays them all as a group, with only the chosen one visible. **Discard** (Esc) drops the batch. **More** draws
   another batch with the same settings and adds it to the strip.
-- A canvas closed with a batch still in the strip asks whether to keep the chosen one.
+- A batch waiting to be chosen from is an unsaved edit of its page (`IEditedPage.HoldsUnsavedEdits`). Saving the page
+  (`SaveEditsAsync`) keeps the chosen one, and so does closing it — on a canvas the one shown is laid at once, its
+  layer already read; a folder's batch page saves it there. A batch with nothing to choose yet is let go.
 
 With a count of one, nothing changes: the picture arrives straight onto the canvas.
 
-The strip is a view-model (`VariationStrip`) in the Images feature, owned by `CanvasPictures`. It replaces
-`PendingPicture`'s one-job, one-picture shape. The in-place preview goes through the compositor as a transient layer,
-so the preview and the kept layer are drawn by the same code.
+The strip is a view-model (`VariationStrip`) in the Images feature, the same for a canvas and for a folder's batch
+page: each is its home (`IVariationsHome`), which says where a picture is shown, kept or let go. One picture on its way
+is a strip of one, kept as soon as it lands. The in-place preview (`LayeredSession.ShowPreview`) goes through the
+compositor as a transient layer, never saved or put in the history, so the preview and the kept layer are drawn by the
+same code.
 
 ## 7. History
 

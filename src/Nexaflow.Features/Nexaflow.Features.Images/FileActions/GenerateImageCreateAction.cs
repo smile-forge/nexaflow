@@ -11,7 +11,9 @@ namespace Nexaflow.Features.Images.FileActions;
 /// once it is made. Offered while a model draws pictures, or one of Nexaflow's own waits on its download.
 /// </summary>
 /// <param name="config">Where Gen Image remembers what it was last set up with for each model.</param>
-public sealed class GenerateImageCreateAction(IAIService ai, IShellServices? shell = null, ImagesConfig? config = null) : IFileCreateWithOptions, ICacheable
+/// <param name="batches">Where a batch drawn for a folder is handed to the page it opens, to be chosen from.</param>
+public sealed class GenerateImageCreateAction(IAIService ai, IShellServices? shell = null, ImagesConfig? config = null, PictureBatches? batches = null)
+    : IFileCreateWithOptions, ICacheable
 {
     public IconRef Icon         => IconRef.Emoji("🎨");
     public string DisplayName   => Str.Get("Images.Create.GenImage");
@@ -19,5 +21,5 @@ public sealed class GenerateImageCreateAction(IAIService ai, IShellServices? she
 
     public bool IsOffered => GenerateImageOptions.Offered(ai);
 
-    public IFileCreateOptions OpenOptions(string folderPath) => new GenerateImageOptions(ai, folderPath, config, shell);
+    public IFileCreateOptions OpenOptions(string folderPath) => new GenerateImageOptions(ai, folderPath, config, shell, batches);
 }

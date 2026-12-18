@@ -48,6 +48,7 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
     [CoversNode("images-ui")]
     [CoversNode("images-edit-histogram")]
     [CoversNode("images-edit-panels")]
+    [CoversNode("images-made-with")]
     [CoversNode("images-start")]
     [CoversNode("made-file-drafts")]
     [CoversNode("images-layers-panel")]
@@ -63,6 +64,7 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         RunStep("a blank canvas, set up and created from the start screen", () => { OpenArtistStartScreen(); BlankCanvasFromTheStartScreen(); });
         RunStep("the clipboard's picture, pasted as a canvas", () => { PutPictureOnTheClipboard(); OpenArtistStartScreen(); ClipboardPicturePasted(); });
         RunStep("pictures dropped anywhere on Artist become layers", () => { OpenArtistStartScreen(); PicturesDroppedOnArtist(); });
+        RunStep("how a picture an image model drew was made is read out, from the picture and from its layer", () => { OpenArtistStartScreen(); HowAPictureWasMadeIsReadOut(); });
         AssertJourney();
     }
     /// <summary>A recipe (a quarter turn) made against some other file, so the photo reads as changed since.</summary>
@@ -596,6 +598,36 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         Check("The pictures stay where they were", () => File.Exists(first) && File.Exists(second) && File.Exists(third));
 
 
+    }
+
+    /// <summary>
+    /// A picture an image model drew, opened, reads out how it was made, and Copy prompt copies what it was asked for; another
+    /// dropped on it becomes a layer whose menu reads out its own. Nothing here draws: the records are the pictures' own.
+    /// </summary>
+    private void HowAPictureWasMadeIsReadOut()
+    {
+        var start = WaitForId("Images_Start", 15);
+        Assert.IsNotNull(start, "Artist's start screen did not open.");
+        var r = start.BoundingRectangle;
+        var from = new Point(r.Left + 70, r.Bottom - 50);
+        var middle = new Point(r.Left + r.Width * 2 / 5, r.Top + r.Height / 2);
+        var folder = TestTemp.CreateSubdirectory("artist-made-").FullName;
+        var lighthouse = Recorded(Picture(folder, "lighthouse.png", 0x60), "A lighthouse on a cliff at dusk");
+        var gulls = Recorded(Picture(folder, "gulls.png", 0xA0), "Gulls in flight");
+
+        OutsideDrag.Files(from, middle, lighthouse);
+        Check("A picture an image model drew opens", () => WaitForId("Image_EditCanvas", 10) is { IsOffscreen: false });
+        CheckPresent("Made with is offered for it", "Image_MadeWith", 10);
+        CheckDoes("Opened, it reads out how it was made", "Image_MadeWith", () => WaitForFs(() => Exists("Image_MadeWithRows"), 3));
+        CheckDoes("Copy prompt puts what it was asked for on the clipboard", "Image_MadeWithCopyPrompt",
+                  () => WaitForFs(() => ClipboardText() == "A lighthouse on a cliff at dusk", 3));
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+
+        OutsideDrag.Files(from, middle, gulls);
+        Check("Another dropped on it is a layer", () => WaitForFs(() => Layers() == 2, 10));
+        Check("Its menu opens", () => OpenLayerMenu("gulls"));
+        CheckDoes("Its Made with reads out how that one was made", "Image_LayersMadeWith", () => WaitForFs(() => Exists("Image_MadeWithRows"), 3));
+        CheckDoes("and copies its own prompt", "Image_MadeWithCopyPrompt", () => WaitForFs(() => ClipboardText() == "Gulls in flight", 3));
     }
 
     private int Layers() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Image_LayersList"))

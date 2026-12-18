@@ -1,0 +1,91 @@
+<!-- One ask's pictures as they arrive: a placeholder for each until it lands, the one selected shown where it would go — on the
+     canvas, or as the page's picture — with Keep (Enter), Keep all, More and Discard (Esc), ← and → to move between them. One
+     picture on its way shows its progress and Stop. Bound to a VariationStrip. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.VariationStripView"
+             x:DataType="vm:VariationStrip"
+             AutomationProperties.AutomationId="Image_Variations">
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Left" Command="{Binding PreviousCommand}"/>
+        <KeyBinding Gesture="Right" Command="{Binding NextCommand}"/>
+        <KeyBinding Gesture="Enter" Command="{Binding KeepCommand}"/>
+        <KeyBinding Gesture="Escape" Command="{Binding DiscardCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Border Padding="6" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+        <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding StopCommand}" VerticalAlignment="Center" IsVisible="{Binding IsDrawing}"
+                        ToolTip.Tip="{loc:Str Images.Layers.PendingStopTip}" AutomationProperties.AutomationId="Image_LayersPendingStop"
+                        AutomationProperties.Name="{loc:Str Images.Layers.PendingStopTip}">
+                    <icons:IconLabel Icon="fluent:stop"/>
+                </Button>
+                <StackPanel Margin="0,0,6,0">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Progress, TargetNullValue={loc:Str Images.Layers.Drawing}}" FontSize="11" Classes="muted"
+                               TextTrimming="CharacterEllipsis" IsVisible="{Binding IsDrawing}"/>
+                    <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Margin="0,4,0,0" IsVisible="{Binding IsDrawing}"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- A batch: each picture as it lands, the one selected framed; a placeholder while it is drawn, a closed eye where it was withheld. -->
+            <StackPanel IsVisible="{Binding IsBatch}" Margin="0,6,0,0">
+                <ItemsControl ItemsSource="{Binding Variations}" AutomationProperties.AutomationId="Image_VariationsList">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:Variation">
+                            <Button Classes="thumb" Margin="0,0,4,4" Width="52" Height="52" Padding="1" Background="{DynamicResource SwatchChecker}"
+                                    Command="{Binding $parent[UserControl].((vm:VariationStrip)DataContext).ChooseCommand}" CommandParameter="{Binding}"
+                                    ToolTip.Tip="{loc:Str Images.Variations.ChooseTip}" AutomationProperties.AutomationId="Image_VariationsChoose"
+                                    AutomationProperties.Name="{Binding Number, StringFormat={}{0}}">
+                                <Panel>
+                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
+                                    <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Margin="4" VerticalAlignment="Bottom" IsVisible="{Binding IsDrawing}"/>
+                                    <icons:IconLabel Icon="fluent:eye_off" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsWithheld}"
+                                                     ToolTip.Tip="{loc:Str Images.Variations.WithheldTip}"/>
+                                    <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" IsVisible="{Binding IsSelected}"/>
+                                </Panel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <WrapPanel>
+                    <Button Classes="tool" Margin="0,0,4,4" Command="{Binding PreviousCommand}" ToolTip.Tip="{loc:Str Images.Variations.PreviousTip}"
+                            AutomationProperties.AutomationId="Image_VariationsPrevious" AutomationProperties.Name="{loc:Str Images.Variations.PreviousTip}">
+                        <icons:IconLabel Icon="fluent:chevron_left" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,8,4" Command="{Binding NextCommand}" ToolTip.Tip="{loc:Str Images.Variations.NextTip}"
+                            AutomationProperties.AutomationId="Image_VariationsNext" AutomationProperties.Name="{loc:Str Images.Variations.NextTip}">
+                        <icons:IconLabel Icon="fluent:chevron_right" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool primary" Margin="0,0,4,4" Command="{Binding KeepCommand}" ToolTip.Tip="{loc:Str Images.Variations.KeepTip}"
+                            AutomationProperties.AutomationId="Image_VariationsKeep">
+                        <icons:IconLabel Icon="fluent:checkmark" Text="{loc:Str Images.Variations.Keep}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,4,4" Command="{Binding KeepAllCommand}" ToolTip.Tip="{loc:Str Images.Variations.KeepAllTip}"
+                            AutomationProperties.AutomationId="Image_VariationsKeepAll">
+                        <icons:IconLabel Icon="fluent:image_multiple" Text="{loc:Str Images.Variations.KeepAll}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,4,4" Command="{Binding MoreCommand}" ToolTip.Tip="{loc:Str Images.Variations.MoreTip}"
+                            AutomationProperties.AutomationId="Image_VariationsMore">
+                        <icons:IconLabel Icon="fluent:add" Text="{loc:Str Images.Variations.More}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,4,4" Command="{Binding DiscardCommand}" ToolTip.Tip="{loc:Str Images.Variations.DiscardTip}"
+                            AutomationProperties.AutomationId="Image_VariationsDiscard">
+                        <icons:IconLabel Icon="fluent:dismiss" Text="{loc:Str Images.Variations.Discard}" FontSize="11"/>
+                    </Button>
+                </WrapPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

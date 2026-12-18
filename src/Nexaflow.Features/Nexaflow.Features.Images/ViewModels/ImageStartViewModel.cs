@@ -69,8 +69,12 @@ public sealed partial class ImageStartViewModel : ObservableObject, IDisposable
     /// start screen says why, and offers the workspace's AI settings.</summary>
     public bool OffersGeneration => _ai is not null && GenerateImageOptions.Offered(_ai);
 
-    /// <summary>Gen Image set up as <paramref name="made"/> says, for a picture like it.</summary>
-    internal void Recall(MadeWith made) => Generation?.Recall(made);
+    /// <summary>Gen Image set up as <paramref name="made"/> says; for More like this (<paramref name="batch"/>), for as many variations as the model draws.</summary>
+    internal void Recall(MadeWith made, bool batch = false)
+    {
+        Generation?.Recall(made);
+        if (batch) Generation?.HowMany.ChooseMost();
+    }
 
     /// <summary>The canvases opened here lately that are still there, newest first.</summary>
     public ObservableCollection<RecentCanvas> Recent { get; } = [];
@@ -161,8 +165,8 @@ public sealed partial class ImageStartViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task Generate()
     {
-        if (Setup.Make(Str.Format("Images.Layers.PixelName", 1)) is not { } canvas || _viewer.Pictures.Draw(Generation!) is not var (job, name)) return;
-        if (await OpenAsync(canvas) is { } path) _viewer.Pictures.Follow(job, name, path, above: null);
+        if (Setup.Make(Str.Format("Images.Layers.PixelName", 1)) is not { } canvas || _viewer.Pictures.Draw(Generation!) is not var (job, name, asked)) return;
+        if (await OpenAsync(canvas) is { } path) _viewer.Pictures.Follow(job, name, path, above: null, again: () => _viewer.Pictures.Ask(asked with { Seed = null }));
         else job.Stop();
     }
 

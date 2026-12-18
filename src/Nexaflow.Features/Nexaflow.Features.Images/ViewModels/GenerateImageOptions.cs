@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 
+using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using Nexaflow.Media;
 
@@ -27,21 +28,27 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
     private readonly string _folder;
     private readonly ImagesConfig? _config;
     private readonly IShellServices? _shell;
+
+    private readonly PictureBatches? _batches;
     private IAiAbilityGate? _models;
     private PictureMaking? _making;
 
     /// <param name="config">Where what was last set up for each model is remembered; null to remember nothing.</param>
-    public GenerateImageOptions(IAIService ai, string folder, ImagesConfig? config = null, IShellServices? shell = null)
+    public GenerateImageOptions(IAIService ai, string folder, ImagesConfig? config = null, IShellServices? shell = null, PictureBatches? batches = null)
     {
         _ai     = ai;
         _folder = folder;
         _config = config;
         _shell  = shell;
+        _batches = batches;
         Follow();
     }
 
     /// <summary>Steps, guidance and the LoRA's strength, where the model at the quality chosen lets them be set.</summary>
     public SamplerSettings Sampling { get; } = new();
+
+    /// <summary>How many to draw, as variations to choose from, where the model draws more than one at once.</summary>
+    public PictureCount HowMany { get; } = new();
 
     /// <summary>Whether the New picker offers a picture: a model draws one now, or will once a model of Nexaflow's own downloads.</summary>
     internal static bool Offered(IAIService ai) => ai.MakesPictures is not null || Waiting(ai).Any();
@@ -128,6 +135,16 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
     {
         var path = Path.Combine(_folder, fileName);
         if (Asked(path) is not { } asked) return null;
+        if (asked.Count > 1 && _batches is not null && _shell is not null)
+        {
+            // A batch is drawn as drafts, chosen from on the page it opens, and kept in the folder under the name given.
+            asked = asked with { Path = DraftLocation.NewFolder() + Path.DirectorySeparatorChar, OpensWhenMade = false };
+            var job = _ai.MakePicture(asked);
+            Remember();
+            _shell.OpenTab(ArtistTabRegistration.StaticPageKind,
+                           new Dictionary<string, string> { [ArtistTabRegistration.BatchParameter] = _batches.Hand(new PictureBatch(job, asked, _folder, fileName)) });
+            return null;
+        }
         _ai.MakePicture(asked);
         Remember();
         return path;
@@ -168,6 +185,7 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
             Steps                 = Sampling.StepsChosen,
             Guidance              = Sampling.GuidanceChosen,
             LoraStrength          = Lora?.Value is null ? null : Sampling.StrengthChosen,
+            Count                 = HowMany.Chosen,
         };
     }
 
@@ -254,6 +272,7 @@ public sealed partial class GenerateImageOptions : ObservableObject, IFileCreate
         Lora = GenerationChoices.Refill(Loras, _offeredLoras.Select(l => new GenerationChoice(l.Name, l.Id)), Remembered(kept, kept?.Lora, Lora), Str.Get("Images.Generate.NoLora"));
         OfferLora();
         if (kept is not null) Sampling.Choose(kept.Steps, kept.Guidance, kept.LoraStrength);
+        HowMany.Offer(choices?.MaxPictures ?? 1);
         OnPropertyChanged(nameof(SeedIsValid));
         OnPropertyChanged(nameof(CanCreate));
     }

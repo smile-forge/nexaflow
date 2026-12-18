@@ -18,9 +18,11 @@ public sealed record MadeWithRow(string Label, string Value);
 public sealed partial class PictureMadeWith : ObservableObject
 {
     private readonly IShellServices? _shell;
-    private readonly Action<MadeWith> _recall;
+    private readonly Action<MadeWith, bool> _recall;
 
-    internal PictureMadeWith(IShellServices? shell, Action<MadeWith> recall)
+    /// <param name="recall">Sets up the form that makes the picture's kind as it was made — for a batch of variations from new seeds
+    /// where the second argument says so (More like this).</param>
+    internal PictureMadeWith(IShellServices? shell, Action<MadeWith, bool> recall)
     {
         _shell  = shell;
         _recall = recall;
@@ -29,7 +31,7 @@ public sealed partial class PictureMadeWith : ObservableObject
     /// <summary>The record shown; null where the picture or layer carries none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRecord))]
-    [NotifyCanExecuteChangedFor(nameof(RecallCommand), nameof(CopyPromptCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RecallCommand), nameof(MoreLikeThisCommand), nameof(CopyPromptCommand))]
     private MadeWith? _record;
 
     public bool HasRecord => Record is not null;
@@ -53,11 +55,17 @@ public sealed partial class PictureMadeWith : ObservableObject
 
     /// <summary>The form that makes this kind of picture, set up as the record says.</summary>
     [RelayCommand(CanExecute = nameof(HasRecord))]
-    private void Recall()
+    private void Recall() => Ask(batch: false);
+
+    /// <summary>More like this: the form set up as the record says, for as many variations as the model draws at once, from new seeds.</summary>
+    [RelayCommand(CanExecute = nameof(HasRecord))]
+    private void MoreLikeThis() => Ask(batch: true);
+
+    private void Ask(bool batch)
     {
         if (Record is not { } made) return;
         IsOpen = false;
-        _recall(made);
+        _recall(made, batch);
     }
 
     [RelayCommand(CanExecute = nameof(HasRecord))]

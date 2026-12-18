@@ -128,6 +128,7 @@ public sealed partial class LayersViewModel : ObservableObject
         OnPropertyChanged(nameof(ActiveHasRecord));
         ShowRecordCommand.NotifyCanExecuteChanged();
         RecallRecordCommand.NotifyCanExecuteChanged();
+        MoreLikeRecordCommand.NotifyCanExecuteChanged();
         Refresh();
     }
 
@@ -834,14 +835,31 @@ public sealed partial class LayersViewModel : ObservableObject
     }
 
     /// <summary>Made with (false) or Recall (true) asked from the layers' menu, for the active layer.</summary>
-    internal event Action<bool>? RecordAsked;
+    internal event Action<MadeWithAsk>? RecordAsked;
 
     /// <summary>The active layer was made by an image model, and says how.</summary>
     public bool ActiveHasRecord => Picture?.Active?.Made is not null;
 
     [RelayCommand(CanExecute = nameof(ActiveHasRecord))]
-    private void ShowRecord() => RecordAsked?.Invoke(false);
+    private void ShowRecord() => RecordAsked?.Invoke(MadeWithAsk.Show);
 
     [RelayCommand(CanExecute = nameof(ActiveHasRecord))]
-    private void RecallRecord() => RecordAsked?.Invoke(true);
+    private void RecallRecord() => RecordAsked?.Invoke(MadeWithAsk.Recall);
+
+    /// <summary>More like this, for the active layer: Generate layer set up as it was made, drawing variations from new seeds.</summary>
+    [RelayCommand(CanExecute = nameof(ActiveHasRecord))]
+    private void MoreLikeRecord() => RecordAsked?.Invoke(MadeWithAsk.MoreLikeThis);
+}
+
+/// <summary>What the layers' menu asks of how the active layer was made.</summary>
+internal enum MadeWithAsk
+{
+    /// <summary>Made with: the record shown.</summary>
+    Show,
+
+    /// <summary>Recall: the form that made it set up as it was.</summary>
+    Recall,
+
+    /// <summary>More like this: the form set up as it was, for a batch of variations from new seeds.</summary>
+    MoreLikeThis,
 }
