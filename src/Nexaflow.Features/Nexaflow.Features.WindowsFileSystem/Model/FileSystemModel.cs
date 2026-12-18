@@ -25,11 +25,32 @@ public sealed class FileSystemModel
     /// <summary>The Smart view of a place, the list's arrangement while <see cref="FileBrowsingConfig.Smart"/> is on.</summary>
     public SmartArrangement Smart { get; }
 
-    /// <summary>Turns the Smart view on or off for this tab, and remembers it for every tab.</summary>
+    /// <summary>Whether this tab's list is arranged by Smart.</summary>
+    public bool UsesSmart => Pane.Listing.Arrangement is not null;
+
+    /// <summary>
+    /// Raised when Smart or Hidden files is switched here — by its toggle or by the assistant — so the toggles show what is so.
+    /// </summary>
+    public event Action? ShowingChanged;
+
+    /// <summary>Arranges this tab's list by Smart, or lists it plainly; remembered for every tab.</summary>
     public void UseSmart(bool on)
     {
+        if (UsesSmart == on) return;
         Browsing.Smart           = on;
         Pane.Listing.Arrangement = on ? Smart : null;
+        Shell.SaveFeatureConfig(Browsing);
+        ShowingChanged?.Invoke();
+    }
+
+    /// <summary>Lists hidden and system files in this tab's list and tree, or leaves them out; remembered for every tab.</summary>
+    public void UseHiddenFiles(bool on)
+    {
+        if (Pane.ShowsHidden == on) return;
+        Pane.ShowsHidden         = on;
+        Browsing.ShowHiddenFiles = on;
+        Shell.SaveFeatureConfig(Browsing);
+        ShowingChanged?.Invoke();
     }
 
     /// <summary>Going into a folder touches it, for Smart to show it among what the reader had lately in the place above.</summary>

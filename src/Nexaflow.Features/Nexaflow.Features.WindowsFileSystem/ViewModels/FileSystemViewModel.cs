@@ -75,6 +75,11 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
         Model.Location.PropertyChanged += OnLocationChanged;
         Model.Pane.PropertyChanged     += OnPaneChanged;
+        Model.ShowingChanged           += () =>
+        {
+            OnPropertyChanged(nameof(IsSmart));
+            OnPropertyChanged(nameof(ShowsHiddenFiles));
+        };
         Model.Creation.PropertyChanged += OnCreationChanged;
         Model.Listing.FolderBusyCleared += OnFolderBusyCleared;
         // Arriving somewhere clears the pane's selection — which, already empty, says nothing — and what the place itself offers
@@ -160,14 +165,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     public bool ShowsHiddenFiles
     {
         get => Model.Pane.ShowsHidden;
-        set
-        {
-            if (Model.Pane.ShowsHidden == value) return;
-            Model.Pane.ShowsHidden         = value;
-            Model.Browsing.ShowHiddenFiles = value;
-            _shell.SaveFeatureConfig(Model.Browsing);
-            OnPropertyChanged();
-        }
+        set => Model.UseHiddenFiles(value);
     }
 
     /// <summary>
@@ -176,14 +174,8 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     /// </summary>
     public bool IsSmart
     {
-        get => Model.Browsing.Smart;
-        set
-        {
-            if (Model.Browsing.Smart == value) return;
-            Model.UseSmart(value);
-            _shell.SaveFeatureConfig(Model.Browsing);
-            OnPropertyChanged();
-        }
+        get => Model.UsesSmart;
+        set => Model.UseSmart(value);
     }
 
     /// <summary>An action that opens what it is given — a viewer, not a command every file has — counts as the reader opening it.</summary>

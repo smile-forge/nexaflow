@@ -210,14 +210,74 @@
           }
         ]
       }
+    },
+    "win-file-system-ai-act-set-smart": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/ClientTools/ViewTools.cs",
+          "class": "SetSmartArrangementTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "SetSmartArrangement_ArrangesTheUsersList_OrListsItPlainly_AndTheToggleFollows"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-set-hidden-files": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/ClientTools/ViewTools.cs",
+          "class": "SetHiddenFilesTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "SetHiddenFiles_ListsWhatTheFolderHides_OrLeavesItOut_AndTheToggleFollows"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-set-stack-open": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/ClientTools/ViewTools.cs",
+          "class": "SetStackOpenTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FileSystemAgentTests.cs",
+            "class": "FileSystemAgentTests",
+            "method": "SetStackOpen_OpensTheStackHoldingAFile_ThenShutsIt_AndNamesTheStacksWhenAskedForOneNotThere"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 12,
+  "changed_sets": 18,
   "touched_nodes": [
     "markdown-open-action",
     "nexa-grid-sections",
     "opt-shell-compact-view",
+    "win-file-system-ai-act-set-hidden-files",
+    "win-file-system-ai-act-set-smart",
+    "win-file-system-ai-act-set-stack-open",
     "winfs-hidden-files",
     "winfs-smart",
     "winfs-stacks"
