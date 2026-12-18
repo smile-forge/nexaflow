@@ -335,12 +335,43 @@
           }
         ]
       }
+    },
+    "images-foreign-recall": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Made/ForeignRecords.cs",
+          "class": "ForeignRecords"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Made/PictureMadeRecord.cs",
+          "class": "PictureMadeRecord",
+          "method": "Of"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Pictures/Metadata/PngMetadata.cs",
+          "class": "PngMetadata",
+          "method": "TextEntries"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ForeignRecordsTests.cs",
+            "class": "ForeignRecordsTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 17,
+  "changed_sets": 19,
   "touched_nodes": [
     "agent-generation-picture-history",
+    "images-foreign-recall",
     "images-gen-count",
     "images-gen-settings",
     "images-generation-history",

@@ -9,8 +9,9 @@ namespace Nexaflow.Features.Images.Editing.Made;
 /// <summary>A picture's <see cref="MadeWith"/>: read from the XMP its file carries, and passed whole to another page.</summary>
 internal static class PictureMadeRecord
 {
-    /// <summary>The record <paramref name="file"/> carries; null where it carries none.</summary>
-    public static MadeWith? Of(byte[] file) => MadeWith.FromProperties(PictureXmp.Properties(file, MadeWith.Namespace));
+    /// <summary>The record <paramref name="file"/> carries — its own, else one another app wrote (<see cref="ForeignRecords"/>); null
+    /// where it carries none.</summary>
+    public static MadeWith? Of(byte[] file) => MadeWith.FromProperties(PictureXmp.Properties(file, MadeWith.Namespace)) ?? ForeignRecords.Of(file);
 
     /// <summary>The record the picture at <paramref name="path"/> carries; null where it carries none or cannot be read.</summary>
     public static async Task<MadeWith?> ReadAsync(IVirtualFileSystem files, string path, CancellationToken ct = default)

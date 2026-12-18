@@ -46,6 +46,40 @@ public sealed class PngMetadata : IPictureMetadata
     }
 
     /// <summary>
+    /// The text a PNG carries besides its XMP and raw profiles — tEXt, zTXt and iTXt — each as its keyword and its text: where other
+    /// apps write how a picture was made. Nothing for a file that is not a PNG, and a chunk that cannot be read is passed over.
+    /// </summary>
+    public static IEnumerable<(string Keyword, string Text)> TextEntries(byte[] file)
+    {
+        foreach (var chunk in Chunks(file))
+            if (chunk.Type is "tEXt" or "zTXt" or "iTXt" && TextEntry(chunk.Type, file.AsSpan(chunk.DataStart, chunk.Length)) is { } entry)
+                yield return entry;
+    }
+
+    /// <summary>One text chunk's keyword and text: Latin-1 in tEXt and zTXt (zTXt's compressed), UTF-8 in iTXt.</summary>
+    private static (string Keyword, string Text)? TextEntry(string type, ReadOnlySpan<byte> data)
+    {
+        var keyword = Keyword(data);
+        if (keyword == XmpKeyword || keyword.StartsWith(RawProfilePrefix, StringComparison.Ordinal)) return null;
+        int at = data.IndexOf((byte)0);
+        if (at < 0) return null;
+        try
+        {
+            return type switch
+            {
+                "tEXt"                                            => (keyword, Encoding.Latin1.GetString(data[(at + 1)..])),
+                "zTXt" when at + 2 <= data.Length                 => (keyword, Encoding.Latin1.GetString(Inflate(data[(at + 2)..]))),
+                "iTXt" when ReadInternationalText(data) is { } text => (keyword, Encoding.UTF8.GetString(text)),
+                _                                                 => null,
+            };
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The encoded file with <c>eXIf</c>, the XMP <c>iTXt</c> and the text chunks placed before the image data, where
     /// every reader looks. The encoder's own <c>iCCP</c> is kept.
     /// </summary>
