@@ -30,6 +30,9 @@ public partial class FileActionViewModel : ObservableObject
     /// </summary>
     public event Action<string>? ActionFailed;
 
+    /// <summary>The action did what it was asked to, on these paths.</summary>
+    public event Action<IFileAction, IReadOnlyList<string>>? Performed;
+
     /// <summary>Raised immediately after the action executes — dims all other buttons.</summary>
     public event Action<FileActionViewModel>? FlashBegan;
 
@@ -97,6 +100,8 @@ public partial class FileActionViewModel : ObservableObject
             ActionFailed?.Invoke(ex.Message);
             return;
         }
+
+        if (ok) Performed?.Invoke(_action, _paths);
 
         // Only flash the success tick when the action actually did something now (deferred
         // actions that confirm first return false) and when the action opts into the tick

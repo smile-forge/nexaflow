@@ -27,7 +27,8 @@ public sealed class FileSystemPageRegistration(
     IVirtualFileSystem vfs,
     FileSystemFeatureRegistry registry,
     FileOperationQueue operations,
-    FileCompanions companions) : IPageRegistration
+    FileCompanions companions,
+    BrowsingHistory history) : IPageRegistration
 {
 #pragma warning restore CS9113
     public const string PageKind       = "FileSystem";
@@ -117,7 +118,7 @@ public sealed class FileSystemPageRegistration(
                 PageParams  = pageParams,
                 Breadcrumbs = { new BreadcrumbSegment { Label = label, Path = path, Content = new PlaceContent(path, PlaceNaming.OwnName) } }
             };
-            tab.ViewModelFactory = () => FollowNavigation(new FileSystemViewModel(path, shell, ai, configs, vfs, registry, operations, companions), tab);
+            tab.ViewModelFactory = () => FollowNavigation(new FileSystemViewModel(path, shell, ai, configs, vfs, registry, operations, companions, history), tab);
             return tab;
         }
         else
@@ -130,7 +131,7 @@ public sealed class FileSystemPageRegistration(
                 PageParams  = pageParams ?? new() { ["mode"] = "thispc" },
                 Breadcrumbs = { new BreadcrumbSegment { Label = Str.Get("WindowsFileSystem.ThisPc.Title") } }
             };
-            tab.ViewModelFactory = () => FollowNavigation(FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions), tab);
+            tab.ViewModelFactory = () => FollowNavigation(FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions, history), tab);
             return tab;
         }
     }

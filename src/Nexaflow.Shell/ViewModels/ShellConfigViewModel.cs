@@ -42,6 +42,7 @@ public sealed partial class ShellConfigViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChanges))] private ThemeChoice _selectedTheme;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChanges))] private LanguageInfo _selectedLanguage;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChanges))] private double _textFontSize;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChanges))] private bool _compactView;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChanges))] private bool _prestartAtLogin;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChanges))] private bool _keepWindowReady;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChanges))] private DormancyOption _selectedDormancy;
@@ -55,10 +56,10 @@ public sealed partial class ShellConfigViewModel : ObservableObject
 
     /// <summary>Every choice the page saves, as one value, so the page and its saved state compare whole.</summary>
     private readonly record struct Choices(
-        string Theme, string Language, double TextFontSize, bool PrestartAtLogin, bool KeepWindowReady, int DormantWorkspaceMinutes,
+        string Theme, string Language, double TextFontSize, bool CompactView, bool PrestartAtLogin, bool KeepWindowReady, int DormantWorkspaceMinutes,
         bool DisableAnimationsOnBattery, bool EnhancedAiProtection, bool SafetyLogging);
 
-    private Choices Current => new(SelectedTheme.Value, SelectedLanguage.Code, TextFontSize, PrestartAtLogin, KeepWindowReady,
+    private Choices Current => new(SelectedTheme.Value, SelectedLanguage.Code, TextFontSize, CompactView, PrestartAtLogin, KeepWindowReady,
                                    SelectedDormancy.Minutes, DisableAnimationsOnBattery, EnhancedAiProtection, SafetyLogging);
 
     // What the page last saved, or opened on — taken after the language and size were snapped onto offered values, since a config
@@ -97,6 +98,7 @@ public sealed partial class ShellConfigViewModel : ObservableObject
         // value a future build offered) would otherwise open blank and, once touched, silently become whichever size the user
         // happened to click past.
         _textFontSize               = NearestOfferedSize(cfg.TextFontSize);
+        _compactView                = cfg.CompactView;
         _prestartAtLogin            = cfg.PrestartAtLogin;
         _keepWindowReady            = cfg.KeepWindowReady;
         // Snapped onto an offered time, as the size is, so the picker shows a selection.
@@ -124,6 +126,7 @@ public sealed partial class ShellConfigViewModel : ObservableObject
         cfg.Theme                      = Theme;
         cfg.Language                   = Language;
         cfg.TextFontSize               = TextFontSize;
+        cfg.CompactView                = CompactView;
         cfg.PrestartAtLogin            = PrestartAtLogin;
         cfg.KeepWindowReady            = KeepWindowReady;
         cfg.DormantWorkspaceMinutes    = SelectedDormancy.Minutes;

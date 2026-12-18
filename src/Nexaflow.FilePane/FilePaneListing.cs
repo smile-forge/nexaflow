@@ -26,6 +26,11 @@ public sealed partial class FilePaneListing : ObservableObject
         _host     = host;
         _previousFolderTimeout = host.CreateDelay(PreviousFolderGrace, TakeDownPreviousFolder);
         _location.PropertyChanged += OnLocationChanged;
+        Entries.CollectionChanged += (_, _) =>
+        {
+            if (_arrangementHeld > 0) _arrangementOwed = true;
+            else Rearrange();
+        };
     }
 
     /// <summary>The rows the pane lists: the place's files and folders, or home's places.</summary>
@@ -40,13 +45,24 @@ public sealed partial class FilePaneListing : ObservableObject
     /// <summary>Files in <see cref="Entries"/>, kept as <see cref="FolderCount"/> is.</summary>
     public int FileCount { get; private set; }
 
+    /// <summary>Folders the place holds that are left out of <see cref="Entries"/> because it hides them (<see cref="Showing"/>).</summary>
+    public int HiddenFolderCount { get; private set; }
+
+    /// <summary>Files left out as <see cref="HiddenFolderCount"/>'s folders are.</summary>
+    public int HiddenFileCount { get; private set; }
+
+    /// <summary>Whether the rows a place hides are listed; read as each place is read.</summary>
+    public FilePaneShowing Showing { get; } = new();
+
     /// <summary>Raised when <see cref="FolderCount"/> and <see cref="FileCount"/> were set, on the pane's thread.</summary>
     public event Action? Counted;
 
-    private void SetCounts(int folders, int files)
+    private void SetCounts(int folders, int files, int hiddenFolders = 0, int hiddenFiles = 0)
     {
-        FolderCount = folders;
-        FileCount   = files;
+        FolderCount       = folders;
+        FileCount         = files;
+        HiddenFolderCount = hiddenFolders;
+        HiddenFileCount   = hiddenFiles;
         Counted?.Invoke();
     }
 
@@ -89,6 +105,13 @@ public sealed partial class FilePaneListing : ObservableObject
     /// being read is sorted once it is read through.</summary>
     public void SortBy(string column)
     {
+        // A column's order chosen is the reader's own for this place: an arrangement steps aside until they go somewhere else.
+        if (!_sortChosenHere)
+        {
+            _sortChosenHere = true;
+            Rearrange();
+        }
+
         if (SortColumn == column)
             SortAscending = !SortAscending;
         else
@@ -190,8 +213,11 @@ public sealed partial class FilePaneListing : ObservableObject
 
         // The rows move rather than being replaced, so a view keeps its selection and the place it is scrolled to; past the streaming
         // threshold moving every row costs more than drawing the list again, and it is replaced.
-        if (sorted.Count > StreamThreshold) Entries.ReplaceAll(sorted);
-        else Entries.MatchTo(sorted, row => (object)row, ReferenceEqualityComparer.Instance, (_, _) => true);
+        using (HoldArrangement())
+        {
+            if (sorted.Count > StreamThreshold) Entries.ReplaceAll(sorted);
+            else Entries.MatchTo(sorted, row => (object)row, ReferenceEqualityComparer.Instance, (_, _) => true);
+        }
     }
 
     // ── Reading the place ─────────────────────────────────────────────────────
@@ -264,7 +290,8 @@ public sealed partial class FilePaneListing : ObservableObject
     /// batch replaces whatever the list holds — the whole sorted set of a small place, or the first chunk of a streamed one;
     /// otherwise its items are appended after the chunks already shown. Either way the list hears of it as one Reset.</summary>
     /// <param name="Failure">Why the listing stopped before the place was read through, on the batch that ends it.</param>
-    private readonly record struct LoadBatch(IReadOnlyList<FilePaneItem> Items, bool Replace, int Folders, int Files, string? Failure = null);
+    private readonly record struct LoadBatch(IReadOnlyList<FilePaneItem> Items, bool Replace, int Folders, int Files, int HiddenFolders, int HiddenFiles,
+                                             string? Failure = null);
 
     /// <summary>
     /// Lists the place open, cancelling any listing already in flight. The reader (<see cref="ProduceEntriesAsync"/>) runs off
@@ -307,6 +334,7 @@ public sealed partial class FilePaneListing : ObservableObject
         {
             ListingFailure = null;
             _opened.Clear();
+            ForgetArrangement();
             // The rows shown stand, as the place left behind, until this place's first rows replace them; their grace is
             // counted from the first navigation away, so a run of quick ones does not keep them up. Only a folder's rows
             // stand: home's places are drawn by another list, which must not show a folder's rows, nor the folder's list them.
@@ -350,13 +378,16 @@ public sealed partial class FilePaneListing : ObservableObject
                 {
                     StopHoldingPreviousFolder();   // the first batch replaces the place left behind
                     _listsAFolder = !folder.IsHome;
-                    if (batch.Replace && inPlace)
-                        Entries.MatchTo(batch.Items, entry => entry.Path, names, (kept, fresh) => kept.TakeOn(fresh));
-                    else if (batch.Replace)
-                        Entries.ReplaceAll(batch.Items);
-                    else
-                        Entries.AddRange(batch.Items);
-                    SetCounts(batch.Folders, batch.Files);
+                    using (HoldArrangement())
+                    {
+                        if (batch.Replace && inPlace)
+                            Entries.MatchTo(batch.Items, entry => entry.Path, names, (kept, fresh) => kept.TakeOn(fresh));
+                        else if (batch.Replace)
+                            Entries.ReplaceAll(batch.Items);
+                        else
+                            Entries.AddRange(batch.Items);
+                    }
+                    SetCounts(batch.Folders, batch.Files, batch.HiddenFolders, batch.HiddenFiles);
                     ListingFailure = batch.Failure;
                 }
             }
@@ -413,12 +444,19 @@ public sealed partial class FilePaneListing : ObservableObject
             var buffer    = new List<FilePaneItem>(StreamThreshold + 1);
             bool streaming = false;
             string? failure = null;
-            int folders = 0, files = 0;
+            int folders = 0, files = 0, hiddenFolders = 0, hiddenFiles = 0;
+            var showing = Showing.ShowsHidden;
 
             try
             {
                 await foreach (var item in _source.ListAsync(folder, read, ct))
                 {
+                    // What the place hides is counted, not listed, unless the pane is asked to show it.
+                    if (item.IsHidden && !showing)
+                    {
+                        if (item.IsFolder) hiddenFolders++; else hiddenFiles++;
+                        continue;
+                    }
                     if (item.IsFolder) folders++; else files++;
                     buffer.Add(item);
 
@@ -428,14 +466,14 @@ public sealed partial class FilePaneListing : ObservableObject
                         {
                             // The first page goes over at once, so the list shows rows while the rest is read.
                             streaming = true;
-                            await writer.WriteAsync(new(buffer, Replace: true, folders, files), ct);
+                            await writer.WriteAsync(new(buffer, Replace: true, folders, files, hiddenFolders, hiddenFiles), ct);
                             buffer = new List<FilePaneItem>(ChunkSize);
                         }
                     }
                     // Never waits on the list: while it is still taking the last batch, what is read here joins the next one.
                     // Each turn of the pane's thread ends in a rendered frame, so a read that waited would go at one chunk per
                     // frame however fast the place answers.
-                    else if (buffer.Count >= ChunkSize && writer.TryWrite(new(buffer, false, folders, files)))
+                    else if (buffer.Count >= ChunkSize && writer.TryWrite(new(buffer, false, folders, files, hiddenFolders, hiddenFiles)))
                     {
                         buffer = new List<FilePaneItem>(ChunkSize);
                     }
@@ -457,11 +495,11 @@ public sealed partial class FilePaneListing : ObservableObject
                 List<FilePaneItem> sorted;
                 using (_host.Measure($"Folder.sort n={buffer.Count}"))
                     sorted = Sorted(buffer, names);
-                await writer.WriteAsync(new(sorted, true, folders, files, failure), ct);
+                await writer.WriteAsync(new(sorted, true, folders, files, hiddenFolders, hiddenFiles, failure), ct);
             }
             else if (buffer.Count > 0 || failure is not null)
             {
-                await writer.WriteAsync(new(buffer, false, folders, files, failure), ct);
+                await writer.WriteAsync(new(buffer, false, folders, files, hiddenFolders, hiddenFiles, failure), ct);
             }
         }
         catch (Exception ex) { error = ex; }
@@ -578,7 +616,18 @@ public sealed partial class FilePaneListing : ObservableObject
 
     /// <summary>True while the rows are an outline: each folder opened shows what it holds beneath it, a level deeper, and the place
     /// read is the outline's root. Its model sets it from its layout.</summary>
-    public bool IsOutline { get; internal set; }
+    public bool IsOutline
+    {
+        get => _isOutline;
+        internal set
+        {
+            if (_isOutline == value) return;
+            _isOutline = value;
+            Rearrange();
+        }
+    }
+
+    private bool _isOutline;
 
     // The folders opened in place, by path: kept while the place is read again, so a reload opens them again, and let go of on
     // leaving it.
@@ -697,6 +746,7 @@ public sealed partial class FilePaneListing : ObservableObject
             if (await _source.OpenFolderAsync(folder.Path, ct) is not { } opened) return null;
             await foreach (var row in _source.ListAsync(opened, FilePaneRead.Browse, ct))
             {
+                if (!Showing.Shows(row)) continue;
                 row.Depth = folder.Depth + 1;
                 rows.Add(row);
             }
@@ -717,5 +767,260 @@ public sealed partial class FilePaneListing : ObservableObject
             row.IsExpanded = false;
             if (_opened.Contains(row.Path)) await ExpandAsync(row);
         }
+    }
+
+    // ── Arranged ─────────────────────────────────────────────────────────────
+
+    private IFilePaneArrangement? _arrangement;
+    private bool _sortChosenHere;
+    private bool _shownArranged;
+    private int _arranging;
+    private int _arrangementHeld;
+    private bool _arrangementOwed;
+    private IReadOnlyList<FilePaneArrangedGroup> _groups = [];
+    private readonly Dictionary<string, FilePaneSection> _sections = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> _folds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _openStacks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FilePaneStack> _stacks = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The page's arrangement of the place's rows under headings — a browser's Smart view — or none, for the rows in the order
+    /// of the column chosen. Changed, the rows shown are arranged again at once.
+    /// </summary>
+    public IFilePaneArrangement? Arrangement
+    {
+        get => _arrangement;
+        set
+        {
+            if (ReferenceEquals(_arrangement, value)) return;
+            if (_arrangement is not null) _arrangement.Changed -= Rearrange;
+            _arrangement = value;
+            if (_arrangement is not null)
+            {
+                // Asked for now, the arrangement is the reader's latest choice, over a column they chose before.
+                _sortChosenHere = false;
+                _arrangement.Changed += Rearrange;
+            }
+            Rearrange();
+        }
+    }
+
+    /// <summary>
+    /// Whether the list shows the arranged rows: there is an arrangement, the place is a folder rather than home, the layout is not
+    /// an outline (which keeps each level's order) and the reader has not chosen a column's order here.
+    /// </summary>
+    public bool IsArranged => _arrangement is not null && !_isOutline && !_sortChosenHere && _location.Folder is { IsHome: false };
+
+    /// <summary>The rows an arrangement shows: headings, the rows of the open ones, and a stack's files beneath it while it is open.</summary>
+    public RangeObservableCollection<object> Shown { get; } = [];
+
+    /// <summary>What the list shows: <see cref="Shown"/> while the place is arranged, <see cref="Entries"/> otherwise.</summary>
+    public System.Collections.IList Rows => IsArranged ? Shown : Entries;
+
+    /// <summary>The place's rows a choice in the list stands for: a stack's files for the stack, none for a heading, each once.</summary>
+    public static IReadOnlyList<FilePaneItem> EntriesOf(System.Collections.IEnumerable rows)
+    {
+        var entries = new List<FilePaneItem>();
+        var seen    = new HashSet<FilePaneItem>(ReferenceEqualityComparer.Instance);
+        foreach (var row in rows)
+        {
+            if (row is FilePaneStack stack)
+            {
+                foreach (var member in stack.Members)
+                    if (seen.Add(member)) entries.Add(member);
+            }
+            else if (row is FilePaneItem item && seen.Add(item)) entries.Add(item);
+        }
+        return entries;
+    }
+
+    /// <summary>Shuts a heading's rows away, or opens them; remembered while the reader stays in the place.</summary>
+    public void ToggleSection(FilePaneSection section)
+    {
+        if (!IsArranged) return;
+        _folds[section.Key] = !section.IsOpen;
+        ShowArranged();
+    }
+
+    /// <summary>Opens a stack's files beneath it, or shuts them away — saying so first, so a view choosing one of them can choose the stack.</summary>
+    public void ToggleStack(FilePaneStack stack)
+    {
+        if (!IsArranged) return;
+        if (_openStacks.Remove(stack.Key)) Shutting?.Invoke(stack, stack.Members);
+        else _openStacks.Add(stack.Key);
+        ShowArranged();
+    }
+
+    /// <summary>
+    /// Opens the heading and the stack <paramref name="row"/> is shut away under, so it is in the list to choose; false where the
+    /// list is not arranged or does not hold it.
+    /// </summary>
+    public bool Unfold(FilePaneItem row)
+    {
+        if (!IsArranged) return false;
+        foreach (var group in _groups)
+            foreach (var held in group.Rows)
+            {
+                var stack = held as FilePaneStack;
+                if (!ReferenceEquals(held, row) && stack?.Members.Contains(row) != true) continue;
+
+                var opened = _groups.Count > 1 && _sections.TryGetValue(group.Key, out var section) && !section.IsOpen;
+                if (opened) _folds[group.Key] = true;
+                if (stack is not null && !ReferenceEquals(held, row)) opened |= _openStacks.Add(stack.Key);
+                if (opened) ShowArranged();
+                return true;
+            }
+        return false;
+    }
+
+    /// <summary>A new place: what the reader shut and opened, and the order they chose, were the last place's.</summary>
+    private void ForgetArrangement()
+    {
+        _sortChosenHere = false;
+        _folds.Clear();
+        _openStacks.Clear();
+        _sections.Clear();
+        _stacks.Clear();
+    }
+
+    /// <summary>Changes to the place's rows made as one — a reading's batch, a sort — arrange them once, when the last is made.</summary>
+    private IDisposable HoldArrangement()
+    {
+        _arrangementHeld++;
+        return new ArrangementHold(this);
+    }
+
+    private sealed class ArrangementHold(FilePaneListing owner) : IDisposable
+    {
+        private bool _done;
+
+        public void Dispose()
+        {
+            if (_done) return;
+            _done = true;
+            if (--owner._arrangementHeld > 0 || !owner._arrangementOwed) return;
+            owner._arrangementOwed = false;
+            owner.Rearrange();
+        }
+    }
+
+    /// <summary>Says whether the list shows the arranged rows, when that changes.</summary>
+    private void AnnounceArranged()
+    {
+        var arranged = IsArranged;
+        if (_shownArranged == arranged) return;
+        _shownArranged = arranged;
+        OnPropertyChanged(nameof(IsArranged));
+        OnPropertyChanged(nameof(Rows));
+    }
+
+    /// <summary>
+    /// Arranges the place's rows again — off the UI thread past the streaming threshold, the newest asking winning — and shows
+    /// them; or, the list no longer arranged, lets the arranged rows go.
+    /// </summary>
+    private async void Rearrange()
+    {
+        AnnounceArranged();
+        var generation = ++_arranging;
+        if (!IsArranged)
+        {
+            if (Shown.Count == 0) return;
+            Shown.Clear();
+            foreach (var entry in Entries) entry.InStack = false;
+            _groups = [];
+            return;
+        }
+
+        var arrangement = _arrangement!;
+        var request     = new FilePaneArrangeRequest(_location.CurrentPath, [.. Entries], NamesHere);
+        IReadOnlyList<FilePaneArrangedGroup> groups;
+        try
+        {
+            groups = request.Rows.Count > StreamThreshold
+                ? await Task.Run(() => arrangement.Arrange(request))
+                : arrangement.Arrange(request);
+        }
+        catch (Exception ex)
+        {
+            // An arrangement that fails is said in the log, and the place's rows are shown under no heading rather than not at all.
+            _host.Note("Folder.Arrange failed", ex.Message);
+            groups = [new FilePaneArrangedGroup("all", string.Empty, request.Rows)];
+        }
+        if (generation != _arranging || !IsArranged) return;
+
+        _groups = KeepStacks(groups);
+        ShowArranged();
+    }
+
+    /// <summary>The stacks shown before stand for the same files again, so one chosen stays chosen as the place changes.</summary>
+    private List<FilePaneArrangedGroup> KeepStacks(IReadOnlyList<FilePaneArrangedGroup> groups)
+    {
+        var kept   = new List<FilePaneArrangedGroup>(groups.Count);
+        var standing = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            if (!group.Rows.Any(row => row is FilePaneStack))
+            {
+                kept.Add(group);
+                continue;
+            }
+            var rows = new List<FilePaneItem>(group.Rows.Count);
+            foreach (var row in group.Rows)
+            {
+                if (row is not FilePaneStack fresh) { rows.Add(row); continue; }
+                standing.Add(fresh.Key);
+                if (_stacks.TryGetValue(fresh.Key, out var held) && held.Path == fresh.Path && held.TakeOn(fresh))
+                {
+                    held.Members = fresh.Members;
+                    rows.Add(held);
+                }
+                else
+                {
+                    _stacks[fresh.Key] = fresh;
+                    rows.Add(fresh);
+                }
+            }
+            kept.Add(group with { Rows = rows });
+        }
+        foreach (var key in _stacks.Keys.Where(key => !standing.Contains(key)).ToList()) _stacks.Remove(key);
+        return kept;
+    }
+
+    /// <summary>Lays the arranged groups out as the list's rows: each heading (one group has none), then what is open beneath it.</summary>
+    private void ShowArranged()
+    {
+        var rows   = new List<object>(Entries.Count + _groups.Count);
+        var headed = _groups.Count > 1;
+        foreach (var group in _groups)
+        {
+            var open = true;
+            if (headed)
+            {
+                if (!_sections.TryGetValue(group.Key, out var section)) _sections[group.Key] = section = new FilePaneSection(group.Key);
+                open = _folds.TryGetValue(group.Key, out var left) ? left : !group.StartsShut;
+                section.Hold(group.Heading, group.Rows, open);
+                rows.Add(section);
+            }
+
+            foreach (var row in group.Rows)
+            {
+                if (open) rows.Add(row);
+                if (row is not FilePaneStack stack)
+                {
+                    row.InStack = false;
+                    continue;
+                }
+                var stackOpen = _openStacks.Contains(stack.Key);
+                stack.IsExpanded = stackOpen;
+                foreach (var member in stack.Members)
+                {
+                    member.InStack = true;
+                    if (open && stackOpen) rows.Add(member);
+                }
+            }
+        }
+
+        if (rows.Count > StreamThreshold) Shown.ReplaceAll(rows);
+        else Shown.MatchTo(rows, row => row, ReferenceEqualityComparer.Instance, (_, _) => true);
     }
 }

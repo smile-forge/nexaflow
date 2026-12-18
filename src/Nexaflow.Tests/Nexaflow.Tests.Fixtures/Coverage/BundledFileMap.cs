@@ -61,9 +61,8 @@ public static class BundledFileMap
         ["/text/html"]          = new DoubleClickOutcome.OpensIn("Web_View"),
         ["/text/json"]          = new DoubleClickOutcome.OpensIn("JsonView"),
         ["/text/log"]           = new DoubleClickOutcome.OpensIn("LogView"),
-        ["/text/markdown"]      = new DoubleClickOutcome.OpensIn("WritingView"),
-        // A tune opens on a Writing page, as the one fenced block it is.
-        ["/text/music"]         = new DoubleClickOutcome.OpensIn("WritingView"),
+        // A Markdown document and a tune open on a Writing page, in the format their extension names.
+        ["/text/writing"]       = new DoubleClickOutcome.OpensIn("WritingView"),
         ["/video"]              = new DoubleClickOutcome.OpensIn("VideoView"),
     };
 

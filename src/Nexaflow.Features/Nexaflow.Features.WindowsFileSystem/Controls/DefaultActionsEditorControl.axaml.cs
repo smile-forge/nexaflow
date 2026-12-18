@@ -12,7 +12,7 @@ namespace Nexaflow.Features.WindowsFileSystem.Controls;
 /// <summary>Options → Default Actions, drawn over a <see cref="DefaultActionsEditorViewModel"/>. What it does itself is put
 /// the caret in the extension field as the add / edit panel opens.</summary>
 [ViewFor(typeof(DefaultActionsConfig))]
-public partial class DefaultActionsEditorControl : UserControl, ICustomConfigApply, IConfigChangeTracker
+public partial class DefaultActionsEditorControl : UserControl, ICustomConfigApply, IConfigChangeTracker, IShellAware
 {
     private readonly DefaultActionsEditorViewModel? _model;
 
@@ -31,6 +31,9 @@ public partial class DefaultActionsEditorControl : UserControl, ICustomConfigApp
     public event EventHandler? HasChangesChanged;
 
     public void Apply() => _model?.Apply();
+
+    /// <summary>The viewers offered are the file actions the runtime's features hold, found through its shell.</summary>
+    public void AttachShell(IShellServices shell) => _model?.FindViewersWith(() => shell.DiscoverImplementations<IFileAction>());
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {

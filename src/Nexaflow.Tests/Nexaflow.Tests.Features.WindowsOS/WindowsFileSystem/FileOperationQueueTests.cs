@@ -117,7 +117,7 @@ public class FileOperationQueueTests
         var runtime = new FileBrowserRuntime(shell, ai, cfg, VirtualFileSystem.Instance);
         var tabs    = new FileSystemPageRegistration(shell, ai, cfg, new FileMapConfig(), new ExternalAppsConfig(),
                                                      new TemplatedCreateConfig(), VirtualFileSystem.Instance,
-                                                     runtime.Registry, runtime.Operations, runtime.Companions);
+                                                     runtime.Registry, runtime.Operations, runtime.Companions, runtime.History);
 
         FileSystemViewModel OpenTab() =>
             (FileSystemViewModel)tabs.CreatePageDefinition(new() { ["mode"] = "path", ["path"] = _scratch }).ViewModelFactory!();

@@ -78,6 +78,15 @@ public partial class NexaGrid
             return;
         }
 
+        // A heading is not a row to choose: a press folds or opens what it gathers, as its owner says, and the second press of a
+        // double-click does nothing more.
+        if (row.Item is IGridSection)
+        {
+            if (e.ClickCount == 1) ActivateRow(row.Index, NexaGridActivation.Pointer, e.KeyModifiers);
+            e.Handled = true;
+            return;
+        }
+
         if (e.ClickCount > 1) return;   // the second press of a double-click opens the row: DoubleTapped says so
 
         var cell = CellUnder(e.Source);
@@ -167,7 +176,7 @@ public partial class NexaGrid
         base.OnDoubleTapped(e);
         CancelSlowClick();
         if (e.Handled || IsOnChrome(e.Source) || _editing is not null) return;
-        if (RowUnder(e.Source) is not { Index: >= 0 } row) return;
+        if (RowUnder(e.Source) is not { Index: >= 0 } row || row.Item is IGridSection) return;
         ActivateRow(row.Index, NexaGridActivation.Pointer, e.KeyModifiers);
         e.Handled = true;
     }
@@ -300,12 +309,28 @@ public partial class NexaGrid
         var to = GridNavigation.Target(from, move, rows, _columns.Count, _rowsPresenter?.RowsPerPage ?? 10, byRow);
         if (to.IsNone) return;
         if (SelectionUnit == GridSelectionUnit.Column) to = to with { Row = Math.Min(to.Row, _rows.Count - 1) };
+        to = PastSections(to, move);
+        if (to.IsNone) return;
 
         if (shift) _selection.ExtendTo(to, adding: ctrl);
         else if (ctrl) _selection.MoveCurrent(to);
         else _selection.Select(to);
 
         if (to.Row >= 0) ScrollIntoView(to.Row, byRow && move is not (GridMove.Left or GridMove.Right) ? null : ColumnAt(to.Column));
+    }
+
+    /// <summary>
+    /// Where the keyboard lands: <paramref name="to"/>, or — a heading there — the nearest row past it the way the key was going,
+    /// and back the other way where only headings lie ahead (a shut group last in the list). None where every row is a heading.
+    /// </summary>
+    private GridCell PastSections(GridCell to, GridMove move)
+    {
+        if (to.Row < 0 || ItemAt(to.Row) is not IGridSection) return to;
+        var ahead = move is GridMove.Up or GridMove.PageUp or GridMove.Last or GridMove.Previous ? -1 : 1;
+        foreach (var step in (int[])[ahead, -ahead])
+            for (var row = to.Row + step; row >= 0 && row < _rows.Count; row += step)
+                if (ItemAt(row) is not IGridSection) return to with { Row = row };
+        return GridCell.None;
     }
 
     private NexaGridColumn? ColumnAt(int displayIndex) => displayIndex >= 0 && displayIndex < _columns.Count ? _columns[displayIndex] : null;

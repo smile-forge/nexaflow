@@ -24,7 +24,7 @@ public sealed class InspectPeAction(IShellServices shell) : IFileAction, ICachea
     public string ExperienceDescription =>
         Str.Get("Executable.Action.InspectDescription");
 
-    public string DisplayName => Str.Get("Executable.Inspector.Inspect");
+    public string DisplayName => Str.Get("Executable.Inspector.AsExecutable");
     public IconRef Icon       => IconRef.Emoji("🔬");
     public string? Tooltip    => "Inspect this binary's PE structure";
 

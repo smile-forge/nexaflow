@@ -42,7 +42,7 @@ public class FileSystemTabTitleTests
         return new FileSystemPageRegistration(
             shell, ai, configs,
             new FileMapConfig(), new ExternalAppsConfig(), new TemplatedCreateConfig(), VirtualFileSystem.Instance,
-            runtime.Registry, runtime.Operations, runtime.Companions);
+            runtime.Registry, runtime.Operations, runtime.Companions, runtime.History);
     }
 
     /// <summary>The params a ribbon button holds: how the folder was reached, and nothing about naming.</summary>

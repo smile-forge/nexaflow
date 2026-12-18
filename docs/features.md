@@ -385,7 +385,7 @@ reflect the tab's current state (set it after in-tab navigation so `FindTab` and
 | Solver | *(none)* — the page is a fresh surface every time, which is why pinning the tab does not pin the definition or the results |
 | ProjectDetail | `folder` |
 | VirtualDisk | `path` (a disk image — vhd/vhdx/vdi/vmdk/dmg/img/iso — opened via "As Disk") |
-| Executable | `path` (a Portable Executable — exe/dll/sys — opened via "Inspect") |
+| Executable | `path` (a Portable Executable — exe/dll/sys — opened via "As Executable") |
 | Hex | `path`, `offset` (optional, decimal or `0x` hex), `length` (optional — bytes to select) |
 | Pdf | `path`, `page` (optional, 1-based — opens at, or jumps to, that page) |
 | WslShell | `path` (required — a folder of a WSL distro as the file system names it, `::wsl-<distro>\…`; the distro's own shell starts there) |

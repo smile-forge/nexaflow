@@ -74,7 +74,10 @@ public sealed class DefaultFileOpener
 
         var (internalActions, shellOpenVerb) = await Task.Run(() =>
         {
-            var actions  = _actions.FilterActions([entry], canPerform.File);
+            // What every file takes — copy, zip, properties — is a command on the file, never a way to open it.
+            var actions  = _actions.FilterActions([entry], canPerform.File)
+                .Where(action => action.ExperienceId != FileMapManager.EveryFileExperience)
+                .ToList();
             var typeInfo = ShellTypeResolver.Resolve(ext);
             var openVerb = typeInfo?.Verbs.FirstOrDefault(v =>
                 string.Equals(v.Verb, "open", System.StringComparison.OrdinalIgnoreCase));
@@ -115,8 +118,14 @@ public sealed class DefaultFileOpener
                 });
             }
             catch { }
+            return false;
         }
-        return false;
+
+        // A type nothing claims and Windows cannot open is looked at, as text or as bytes by what it holds.
+        var contentViewer = await ViewerForContentAsync(filePath);
+        if (contentViewer is null) return false;
+        await contentViewer.PerformActionAsync(filePath);
+        return contentViewer.RequiresRefresh;
     }
 
     /// <summary>
@@ -146,7 +155,7 @@ public sealed class DefaultFileOpener
     }
 
     /// <summary>The file map's two roots every file is one of, for a file whose type is mapped to nothing.</summary>
-    private const string TextExperience = "/text", BytesExperience = "/binary";
+    internal const string TextExperience = "/text", BytesExperience = "/binary";
 
     /// <summary>The viewer of text or of bytes, by what the file's start holds.</summary>
     private async Task<IFileAction?> ViewerForContentAsync(string filePath)

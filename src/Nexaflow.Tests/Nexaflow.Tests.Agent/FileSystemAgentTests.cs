@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -234,4 +235,96 @@ public class FileSystemAgentTests
         Assert.AreEqual(1, declined.BatchRequests);
         StringAssert.Contains(page.Context, "notes.txt", "and so is what the model is told of the folder");
     });
+
+    // ── How the user's list is shown: what the toggles above the actions and a stack's arrow change ──────────────────────
+
+    /// <summary>The test's folder with six photos named alike, which Smart stacks, and a file the folder hides.</summary>
+    private static string ViewFolder()
+    {
+        var folder = Folder();
+        for (var i = 1; i <= 6; i++) File.WriteAllText(Path.Combine(folder, $"shot_{i:000}.png"), "p");
+        var hidden = Path.Combine(folder, "secret.txt");
+        File.WriteAllText(hidden, "s");
+        File.SetAttributes(hidden, File.GetAttributes(hidden) | FileAttributes.Hidden);
+        return folder;
+    }
+
+    private static FilePaneStack StackOf(OpenedPage page) =>
+        ModelOf(page).Model.Listing.Shown
+            .SelectMany(row => row is FilePaneSection section ? section.Rows : row is FilePaneItem item ? [item] : [])
+            .OfType<FilePaneStack>().Single();
+
+    [TestMethod]
+    [AgentCovers("tool:FileSystem/set_smart_arrangement")]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_SmartToggle")]
+    [CoversNode("win-file-system-ai-act-set-smart")]
+    public void SetSmartArrangement_ArrangesTheUsersList_OrListsItPlainly_AndTheToggleFollows() =>
+        AgentTest.OnUi(Over(ViewFolder()), async page =>
+        {
+            var vm = ModelOf(page);
+            var toggled = new List<string?>();
+            vm.PropertyChanged += (_, e) => toggled.Add(e.PropertyName);
+            Assert.IsTrue(vm.IsSmart, "Smart is on until the user says otherwise");
+            StringAssert.Contains(page.Context, "Smart on", "the model is told how the list is shown");
+
+            var off = await page.CalledAsync("set_smart_arrangement", new JsonObject { ["on"] = false });
+            off.AssertCalledOnce("set_smart_arrangement");
+            page.Settle();
+            Assert.IsFalse(vm.IsSmart);
+            Assert.IsFalse(vm.Model.Listing.IsArranged, "the list is listed plainly, folders first");
+            CollectionAssert.Contains(toggled, nameof(FileSystemViewModel.IsSmart), "the toggle shows what the model did");
+            StringAssert.Contains(page.Context, "Smart off");
+
+            await page.CalledAsync("set_smart_arrangement", new JsonObject { ["on"] = true });
+            await page.SettleUntilAsync(() => vm.Model.Listing.IsArranged, "the list to be arranged again");
+            Assert.IsTrue(vm.IsSmart);
+        });
+
+    [TestMethod]
+    [AgentCovers("tool:FileSystem/set_hidden_files")]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_HiddenFilesToggle")]
+    [CoversNode("win-file-system-ai-act-set-hidden-files")]
+    public void SetHiddenFiles_ListsWhatTheFolderHides_OrLeavesItOut_AndTheToggleFollows() =>
+        AgentTest.OnUi(Over(ViewFolder()), async page =>
+        {
+            var vm = ModelOf(page);
+            bool Listed() => vm.Model.Listing.Entries.Any(entry => entry.Name == "secret.txt");
+            Assert.IsFalse(Listed(), "a hidden file is left out until the user, or the model, asks for it");
+
+            var shown = await page.CalledAsync("set_hidden_files", new JsonObject { ["show"] = true });
+            shown.AssertCalledOnce("set_hidden_files");
+            await page.SettleUntilAsync(Listed, "the hidden file to be listed");
+            Assert.IsTrue(vm.ShowsHiddenFiles, "the toggle shows what the model did");
+            StringAssert.Contains(page.Context, "hidden files shown");
+
+            await page.CalledAsync("set_hidden_files", new JsonObject { ["show"] = false });
+            await page.SettleUntilAsync(() => !Listed(), "the hidden file to be left out again");
+            Assert.IsFalse(vm.ShowsHiddenFiles);
+        });
+
+    [TestMethod]
+    [AgentCovers("tool:FileSystem/set_stack_open")]
+    [AgentCovers("action:Visuals.Avalonia.FilePane/FileList_StackToggle")]
+    [CoversNode("win-file-system-ai-act-set-stack-open")]
+    public void SetStackOpen_OpensTheStackHoldingAFile_ThenShutsIt_AndNamesTheStacksWhenAskedForOneNotThere() =>
+        AgentTest.OnUi(Over(ViewFolder()), async page =>
+        {
+            var vm = ModelOf(page);
+            await page.SettleUntilAsync(() => vm.Model.Listing.Shown.Count > 0, "the folder to be arranged");
+            StringAssert.Contains(page.Context, "Stacks: shot_001.png to shot_006.png (6, shut)", "the model is told the stacks by their files");
+
+            var opened = await page.CalledAsync("set_stack_open", new JsonObject { ["name"] = "shot_003.png", ["open"] = true });
+            opened.AssertCalledOnce("set_stack_open");
+            page.Settle();
+            Assert.IsTrue(StackOf(page).IsExpanded);
+            Assert.IsTrue(vm.Model.Listing.Shown.OfType<FilePaneItem>().Any(row => row.Name == "shot_003.png"), "its files are listed beneath it");
+
+            await page.CalledAsync("set_stack_open", new JsonObject { ["name"] = "SHOT_001.PNG", ["open"] = false });
+            page.Settle();
+            Assert.IsFalse(StackOf(page).IsExpanded, "a file is named as Windows names it");
+            Assert.IsFalse(vm.Model.Listing.Shown.OfType<FilePaneItem>().Any(row => row.Name == "shot_003.png"));
+
+            var missing = await page.CalledAsync("set_stack_open", new JsonObject { ["name"] = "notes.txt", ["open"] = true });
+            StringAssert.Contains(missing.AnswerToStep(0), "No stack holds 'notes.txt'. The stacks start with: shot_001.png");
+        });
 }

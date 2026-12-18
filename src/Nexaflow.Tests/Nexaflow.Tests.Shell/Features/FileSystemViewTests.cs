@@ -99,7 +99,8 @@ public class FileSystemViewTests
     {
         var shell      = Shell();
         var ai         = Substitute.For<IAIService>();
-        var configs    = new Dictionary<Type, IFeatureConfig>();
+        // The views are read here as the place lists them; Smart's arranging of them is read by its own tests.
+        var configs    = new Dictionary<Type, IFeatureConfig> { [typeof(FileBrowsingConfig)] = new FileBrowsingConfig { Smart = false } };
         var vfs        = VirtualFileSystem.Instance;
         var companions = new FileCompanions(shell);
         var operations = new FileOperationQueue(shell, vfs, companions);
@@ -110,8 +111,8 @@ public class FileSystemViewTests
         shell.RunOnUiAsync(Arg.Any<Func<Task<IReadOnlyList<FilePaneItem>>>>())
              .Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Func<Task<IReadOnlyList<FilePaneItem>>>>()));
         return folder is null
-            ? FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions)
-            : new FileSystemViewModel(folder, shell, ai, configs, vfs, registry, operations, companions);
+            ? FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions, new BrowsingHistory(shell, configs))
+            : new FileSystemViewModel(folder, shell, ai, configs, vfs, registry, operations, companions, new BrowsingHistory(shell, configs));
     }
 
     private static Window Show(Control view)
@@ -285,6 +286,25 @@ public class FileSystemViewTests
         vm.Model.Pane.ToggleFolderFilterCommand.Execute(null);
         Settle(window);
         Assert.AreEqual(2, RowsOnScreen(files).Count);
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-smart")]
+    public void TheStripsSwitches_AreRuledOff_LevelWithTheListsHeaders() => HeadlessShell.Run(() =>
+    {
+        File.WriteAllText(Path.Combine(_scratch, "file.txt"), "x");
+        var vm = Browse(_scratch);
+        var window = Show(new FileSystemView(vm));
+        var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
+        Until(window, () => !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 1, "the folder to list");
+
+        var smart = Named<ToggleButton>((Control)window.Content!, "FileSystem_SmartToggle");
+        var rule  = smart.GetVisualAncestors().OfType<Border>().First(border => border.BorderThickness.Bottom > 0);
+        var ruleFoot  = rule.TranslatePoint(new Point(0, rule.Bounds.Height), window)!.Value.Y;
+        var rows      = files.GetVisualDescendants().OfType<ScrollViewer>().First(scroller => scroller.Name == "PART_Scroller");
+        var headsFoot = rows.TranslatePoint(default, window)!.Value.Y;
+        Assert.AreEqual(headsFoot, ruleFoot, 0.5, "the strip's rule runs on from the line under the list's headers, where its rows begin");
         window.Close();
     });
 

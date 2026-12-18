@@ -128,8 +128,8 @@ public class MarkdownDocumentWorkJourneyTests : UiJourneyTestBase
     [SecondLaunch(SecondLaunchReason.SecondState, "The workspace's Documents model is Nexaflow's own and the app is started on its folder; without it the journey is inconclusive, and the editor's journey runs without.")]
     public void AWholeDocument_IsSummarisedAndTranslatedBesideIt_TheSummaryLeadingBackToEachSection()
     {
-        var view = OpenFileVia(_folder, FileName, "ShowMarkdownAction", "WritingView");
-        Assert.IsNotNull(view, "MarkdownView did not open via the 'Markdown' action.");
+        var view = OpenFileVia(_folder, FileName, "AsWritingAction", "WritingView");
+        Assert.IsNotNull(view, "The document did not open via the 'As Writing' action.");
         Check("the pond starts out of view, below the birds", () => Link("pond notes") is null or { IsOffscreen: true });
 
         // Summarise: the model loads, then the document is read a section at a time in the background.
@@ -166,8 +166,8 @@ public class MarkdownDocumentWorkJourneyTests : UiJourneyTestBase
     [TestMethod]
     public void APackage_IsSummarisedAsItsDocument_ItsButtonSayingWhatItDoes_AndTheSummaryLeadsBackIntoIt()
     {
-        var view = OpenFileVia(_folder, PackageName, "ShowMarkdownAction", "WritingView");
-        Assert.IsNotNull(view, "MarkdownView did not open the package via the 'Markdown' action.");
+        var view = OpenFileVia(_folder, PackageName, "AsWritingAction", "WritingView");
+        Assert.IsNotNull(view, "The package did not open via the 'As Writing' action.");
 
         var summarize = CheckPresent("Summarise", "Writing_Summarize");
         Check("Summarise is offered for a package", () => summarize is not null && summarize.IsEnabled);

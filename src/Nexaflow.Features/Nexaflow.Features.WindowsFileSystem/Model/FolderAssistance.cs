@@ -55,6 +55,7 @@ public sealed class FolderAssistance
         var sb = new StringBuilder($"File browser at '{Location.CurrentPath}'");
         if (_model.Listing.IsLoadingEntries) sb.Append(" (still listing)");
         sb.Append('\n').Append(Listed("Folders", folders)).Append('\n').Append(Listed("Files", files));
+        sb.Append('\n').Append(Shown());
 
         var selection = _model.Selection;
         if (selection.Count > 0)
@@ -86,6 +87,18 @@ public sealed class FolderAssistance
         return names.Count > ListedNames ? text + $" and {names.Count - ListedNames} more — find_files_by_name finds any of them" : text;
     }
 
+    /// <summary>How the user's list is shown — what the view tools change — and the stacks Smart has made, by their files.</summary>
+    private string Shown()
+    {
+        var shown = new StringBuilder("The user's list: Smart ").Append(_model.UsesSmart ? "on" : "off")
+            .Append(", hidden files ").Append(_model.Pane.ShowsHidden ? "shown" : "left out").Append('.');
+        var stacks = ViewTools.StacksOf(_model.Listing);
+        if (stacks.Count > 0)
+            shown.Append(" Stacks: ").Append(string.Join("; ", stacks.Select(stack =>
+                $"{stack.Members[0].Name} to {stack.Members[^1].Name} ({stack.Members.Count}, {(stack.IsExpanded ? "open" : "shut")})")));
+        return shown.ToString();
+    }
+
     /// <summary>The tools that read and change what this tab shows, and those of its active viewlets.</summary>
     public IReadOnlyList<IClientTool> GetClientTools()
     {
@@ -102,6 +115,9 @@ public sealed class FolderAssistance
             new MoveTool(_model),
             new RenameTool(_model),
             new DeleteTool(_model),
+            new SetSmartArrangementTool(_model),
+            new SetHiddenFilesTool(_model),
+            new SetStackOpenTool(_model),
         };
 
         // Tools contributed by the active viewlets (dotnet build/test, git status/diff…).
