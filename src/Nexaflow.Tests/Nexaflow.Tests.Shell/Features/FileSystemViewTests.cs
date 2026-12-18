@@ -290,6 +290,25 @@ public class FileSystemViewTests
     });
 
     [TestMethod]
+    [CoversNode("winfs-smart")]
+    public void TheStripsSwitches_AreRuledOff_LevelWithTheListsHeaders() => HeadlessShell.Run(() =>
+    {
+        File.WriteAllText(Path.Combine(_scratch, "file.txt"), "x");
+        var vm = Browse(_scratch);
+        var window = Show(new FileSystemView(vm));
+        var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
+        Until(window, () => !vm.Model.Listing.IsLoadingEntries && RowsOnScreen(files).Count == 1, "the folder to list");
+
+        var smart = Named<ToggleButton>((Control)window.Content!, "FileSystem_SmartToggle");
+        var rule  = smart.GetVisualAncestors().OfType<Border>().First(border => border.BorderThickness.Bottom > 0);
+        var ruleFoot  = rule.TranslatePoint(new Point(0, rule.Bounds.Height), window)!.Value.Y;
+        var rows      = files.GetVisualDescendants().OfType<ScrollViewer>().First(scroller => scroller.Name == "PART_Scroller");
+        var headsFoot = rows.TranslatePoint(default, window)!.Value.Y;
+        Assert.AreEqual(headsFoot, ruleFoot, 0.5, "the strip's rule runs on from the line under the list's headers, where its rows begin");
+        window.Close();
+    });
+
+    [TestMethod]
     [CoversNode("winfs-cloud-status")]
     public void AnOrdinaryFolder_ShowsNeitherTheCloudStatusNorThePosixColumns() => HeadlessShell.Run(() =>
     {

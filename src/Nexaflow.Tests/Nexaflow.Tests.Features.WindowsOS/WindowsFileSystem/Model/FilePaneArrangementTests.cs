@@ -130,6 +130,19 @@ public class FilePaneArrangementTests
     }
 
     [TestMethod]
+    public async Task AnArrangementAskedForAfterAColumn_TakesThePlaceBack()
+    {
+        var model = await ArrangedAsync(_scratch);
+        model.Listing.SortBy(FilePaneSortKeys.Size);
+        model.Listing.Arrangement = null;
+
+        model.Listing.Arrangement = new TextsFirst();
+
+        Assert.IsTrue(model.Listing.IsArranged, "switched on again, it is the reader's latest choice");
+        CollectionAssert.AreEqual(new[] { "# Texts", "alpha.txt", "big.txt", "# The rest" }, Shown(model));
+    }
+
+    [TestMethod]
     [CoversNode("winfs-stacks")]
     public void FilesNamedAlike_GatherFromFive_InTheOrderTheirNumbersRun_FoldersAndNamesWithNoDigitNever()
     {

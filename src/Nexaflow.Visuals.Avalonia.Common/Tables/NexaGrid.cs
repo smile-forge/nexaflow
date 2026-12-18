@@ -163,6 +163,22 @@ public partial class NexaGrid : TemplatedControl
     }
 
     /// <summary>
+    /// How far below the grid's top edge its column headers end, the rule beneath them included: where its rows begin. What stands
+    /// beside the grid rules itself off level with it; NaN until the grid is first laid out.
+    /// </summary>
+    public static readonly DirectProperty<NexaGrid, double> HeaderBandHeightProperty =
+        AvaloniaProperty.RegisterDirect<NexaGrid, double>(nameof(HeaderBandHeight), grid => grid.HeaderBandHeight);
+
+    private double _headerBandHeight = double.NaN;
+
+    /// <inheritdoc cref="HeaderBandHeightProperty"/>
+    public double HeaderBandHeight
+    {
+        get => _headerBandHeight;
+        private set => SetAndRaise(HeaderBandHeightProperty, ref _headerBandHeight, value);
+    }
+
+    /// <summary>
     /// Whether a header clicked a third time puts the rows back in the list's own order: up, down, then as the list has them —
     /// a table whose order means something, as a spreadsheet's does. Off, the default, a header turns the rows only up and down.
     /// </summary>
@@ -346,6 +362,18 @@ public partial class NexaGrid : TemplatedControl
     private void OnScrollerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == ScrollViewer.OffsetProperty || e.Property == ScrollViewer.ViewportProperty) _rowsPresenter?.InvalidateMeasure();
+
+    }
+
+    /// <summary>
+    /// Lays the grid out, then reads where its rows begin: only once the whole template is arranged does the rows' place
+    /// include the padding and border around them, which a reading while it is still being arranged would miss.
+    /// </summary>
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var arranged = base.ArrangeOverride(finalSize);
+        if (_scroller?.TranslatePoint(default, this) is { } rowsTop) HeaderBandHeight = rowsTop.Y;
+        return arranged;
     }
 
     /// <summary>The part of the rows in view, read from the scroll viewer itself; null before it has been laid out.</summary>

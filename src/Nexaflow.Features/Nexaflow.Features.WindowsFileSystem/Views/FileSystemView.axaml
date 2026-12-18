@@ -65,6 +65,41 @@
             </Style>
         </ControlTheme>
 
+
+        <!-- A switch for what the list shows, over the actions: an icon on a tile, as the actions are, filled with the accent while on. -->
+        <ControlTheme x:Key="ShowingToggle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Tile" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Tile">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:checked">
+                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:checked /template/ Border#Tile">
+                <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Tile">
+                <Setter Property="Opacity" Value="0.75"/>
+            </Style>
+        </ControlTheme>
+
         <!-- A file kind in the create picker; the chosen one ringed in the accent colour. -->
         <ControlTheme x:Key="CreateTile" TargetType="Button">
             <Setter Property="Width" Value="84"/>
@@ -156,17 +191,23 @@
                         Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
                         IsVisible="{Binding Viewlets.ShowsFiles}">
                     <DockPanel>
-                        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5,6">
-                            <StackPanel Spacing="4">
-                                <ToggleButton Content="{loc:Str WindowsFileSystem.ActionStrip.Smart}" IsChecked="{Binding IsSmart}"
-                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11"
+                        <!-- As tall as the list's column headers, so its rule runs on from theirs. -->
+                        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4,0"
+                                Height="{Binding $parent[fpv:FilePaneView].ListHeadersHeight}">
+                            <UniformGrid Columns="2" VerticalAlignment="Center">
+                                <ToggleButton Theme="{StaticResource ShowingToggle}" IsChecked="{Binding IsSmart}"
                                               ToolTip.Tip="{loc:Str WindowsFileSystem.ActionStrip.SmartTip}"
-                                              AutomationProperties.AutomationId="FileSystem_SmartToggle"/>
-                                <ToggleButton Content="{loc:Str WindowsFileSystem.ActionStrip.HiddenFiles}" IsChecked="{Binding ShowsHiddenFiles}"
-                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11"
+                                              AutomationProperties.Name="{loc:Str WindowsFileSystem.ActionStrip.Smart}"
+                                              AutomationProperties.AutomationId="FileSystem_SmartToggle">
+                                    <icons:IconGlyph Icon="fluent:sparkle" FontSize="16"/>
+                                </ToggleButton>
+                                <ToggleButton Theme="{StaticResource ShowingToggle}" IsChecked="{Binding ShowsHiddenFiles}"
                                               ToolTip.Tip="{loc:Str WindowsFileSystem.ActionStrip.HiddenFilesTip}"
-                                              AutomationProperties.AutomationId="FileSystem_HiddenFilesToggle"/>
-                            </StackPanel>
+                                              AutomationProperties.Name="{loc:Str WindowsFileSystem.ActionStrip.HiddenFiles}"
+                                              AutomationProperties.AutomationId="FileSystem_HiddenFilesToggle">
+                                    <icons:IconGlyph Icon="fluent:eye" FontSize="16"/>
+                                </ToggleButton>
+                            </UniformGrid>
                         </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding FileActions}" Margin="4,6" VerticalAlignment="Top">

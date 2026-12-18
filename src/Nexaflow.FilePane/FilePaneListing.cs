@@ -795,7 +795,12 @@ public sealed partial class FilePaneListing : ObservableObject
             if (ReferenceEquals(_arrangement, value)) return;
             if (_arrangement is not null) _arrangement.Changed -= Rearrange;
             _arrangement = value;
-            if (_arrangement is not null) _arrangement.Changed += Rearrange;
+            if (_arrangement is not null)
+            {
+                // Asked for now, the arrangement is the reader's latest choice, over a column they chose before.
+                _sortChosenHere = false;
+                _arrangement.Changed += Rearrange;
+            }
             Rearrange();
         }
     }

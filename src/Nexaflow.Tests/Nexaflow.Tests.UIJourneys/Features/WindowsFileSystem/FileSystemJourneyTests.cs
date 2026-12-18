@@ -499,7 +499,7 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
             return list.FindFirstChild(cf => cf.ByName("bulk-3.txt")) is { } row && row.Patterns.SelectionItem.Pattern.IsSelected.Value;
         });
 
-        // Smart, above Hidden files, arranges the folder and stacks the five files named alike into one row; its chevron
+        // Smart, beside Hidden files above the actions, arranges the folder and stacks the five files named alike into one row; its chevron
         // opens them beneath it, and Smart off lists them one by one again.
         const string bulkStack = "bulk-1.txt \u2013 bulk-5.txt";
         Check("Smart stacks the files named alike into one row", () =>

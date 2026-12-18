@@ -80,6 +80,10 @@ public partial class FilePaneView : UserControl
     {
         InitializeComponent();
         _declaredColumns = [.. FileListView.Columns];
+        FileListView.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NexaGrid.HeaderBandHeightProperty && FileListView.HeaderBandHeight > 0) ListHeadersHeight = FileListView.HeaderBandHeight;
+        };
 
         // Heard on the pane, as it tunnels down, so the place left behind refuses keys before a list acts on any.
         AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
@@ -106,6 +110,22 @@ public partial class FilePaneView : UserControl
     public object? TreeHeader { get => GetValue(TreeHeaderProperty); set => SetValue(TreeHeaderProperty, value); }
     public object? ListHeader { get => GetValue(ListHeaderProperty); set => SetValue(ListHeaderProperty, value); }
     public object? ListSide { get => GetValue(ListSideProperty); set => SetValue(ListSideProperty, value); }
+
+    /// <summary>
+    /// How far below the top of the list's row its column headers end, the rule beneath them included — what a
+    /// <see cref="ListSide"/> rules itself off level with. NaN until the list is first laid out; kept while it is hidden.
+    /// </summary>
+    public static readonly DirectProperty<FilePaneView, double> ListHeadersHeightProperty =
+        AvaloniaProperty.RegisterDirect<FilePaneView, double>(nameof(ListHeadersHeight), view => view.ListHeadersHeight);
+
+    private double _listHeadersHeight = double.NaN;
+
+    /// <inheritdoc cref="ListHeadersHeightProperty"/>
+    public double ListHeadersHeight
+    {
+        get => _listHeadersHeight;
+        private set => SetAndRaise(ListHeadersHeightProperty, ref _listHeadersHeight, value);
+    }
     public object? ListCover { get => GetValue(ListCoverProperty); set => SetValue(ListCoverProperty, value); }
     public bool ShowsList { get => GetValue(ShowsListProperty); set => SetValue(ShowsListProperty, value); }
     public bool ShowsTree { get => GetValue(ShowsTreeProperty); set => SetValue(ShowsTreeProperty, value); }

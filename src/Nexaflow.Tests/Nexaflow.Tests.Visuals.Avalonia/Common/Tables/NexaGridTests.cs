@@ -37,6 +37,14 @@ public class NexaGridTests
     });
 
     [TestMethod]
+    public void TheHeaderBand_SaysWhereTheRowsBegin_SoWhatStandsBesideCanRuleItselfOffLevel() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        var headers = h.Grid.HeadersPresenter!;
+        var ruleBottom = headers.TranslatePoint(new Point(0, headers.Bounds.Height), h.Grid)!.Value.Y + 1;
+        Assert.AreEqual(ruleBottom, h.Grid.HeaderBandHeight, 0.5, "the headers' foot, the rule beneath them included");
+    });
+
+    [TestMethod]
     public void Scrolling_MakesTheRowsScrolledTo_FromTheRowsScrolledFrom() => NexaGridHarness.Run(NexaGridHarness.Items(10_000), h =>
     {
         h.Grid.Scroller!.Offset = new Vector(0, 20 * 2_000);
