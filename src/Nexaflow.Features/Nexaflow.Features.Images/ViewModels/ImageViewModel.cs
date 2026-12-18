@@ -179,6 +179,12 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     // ── What the toolbar shows ────────────────────────────────────────────
 
+    /// <summary>
+    /// Ready once the picture on show is decoded — or failed to be — so what the assistant is told of it, and what it captures, is the
+    /// picture rather than a gap: a page made without a view decodes as soon as it shows a picture, as one in a tab does.
+    /// </summary>
+    public bool IsContextReady => CurrentSession is not { Proxy: null } || Stage.LoadFailed;
+
     /// <summary>The photo on show; null while nothing is.</summary>
     public ImageEditSession? CurrentSession => Stage.CurrentSession;
 
@@ -1068,6 +1074,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     private void OnStagePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(PictureStage.LoadFailed) or nameof(PictureStage.CurrentSession)) OnPropertyChanged(nameof(IsContextReady));
         if (e.PropertyName is not { } name || !RaisedStageProperties.Contains(name)) return;
         OnPropertyChanged(name);
         if (name == nameof(PictureStage.IsEdited)) OnPropertyChanged(nameof(ShowsEditedMark));
@@ -1282,6 +1289,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         ReadPage.PictureDecoded(session);
         FollowDetails();
         OpenInArtistCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(IsContextReady));
     }
 
     /// <summary>The Details panel follows the picture on screen: its file, its size upright once decoded, and the size its edits save it at.</summary>

@@ -23,7 +23,7 @@ namespace Nexaflow.Features.Audio.ViewModels;
 /// (~30 fps) pulls position + FFT bands while playing. Leaving the tab pauses playback (resumed on return) unless it plays in the
 /// background; the engine + timer are torn down when the tab closes.
 /// </summary>
-public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable, ILoadsWhenUsed, IEditedPage
 {
     private const int WaveformBuckets = 800;
     private static readonly TimeSpan RestartThreshold = TimeSpan.FromSeconds(3);
@@ -249,7 +249,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
     // ── Lifecycle (driven by the view) ───────────────────────────────────────
 
-    /// <summary>First-load entry point — called once, when the view is first shown. Honours "Play folder" auto-play.</summary>
+    /// <summary>The page shown for the first time: reads the track, and starts it playing when the page was opened to play.</summary>
     public async Task LoadAsync()
     {
         var playing = Task.CompletedTask;
@@ -258,8 +258,25 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
             _autoPlayPending = false;
             playing = StartPlaybackAsync();
         }
-        await LoadCurrentAsync();
+        await EnsureLoadedAsync();
         await playing;
+    }
+
+    private Task? _firstRead;
+
+    /// <summary>Reads the current track — its tags, picture and lyrics — once, playing nothing: what the assistant needs of a page it
+    /// works on without showing it.</summary>
+    public Task EnsureLoadedAsync() => _firstRead ??= LoadCurrentAsync();
+
+    /// <inheritdoc/>
+    public bool HoldsUnsavedEdits => TagEditor?.IsDirty == true;
+
+    /// <inheritdoc/>
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        if (TagEditor is { IsDirty: true } tags && tags.SaveCommand.CanExecute(null))
+            await _shell.RunOnUiAsync(async () => { await tags.SaveCommand.ExecuteAsync(null); return true; });
+        return TagEditor?.IsDirty != true;
     }
 
     /// <summary>The tab became visible: reclaim playback from the chrome remote (or resume if it was paused by

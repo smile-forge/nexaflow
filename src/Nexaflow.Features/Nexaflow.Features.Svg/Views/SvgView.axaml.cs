@@ -37,13 +37,13 @@ public partial class SvgView : UserControl, IKeyboardHandler, IDisposable
         if (_page is not null) _page.PropertyChanged += OnPageChanged;
 
         ShowOverview();
-        if (IsLoaded) _ = _page?.LoadAsync();
+        if (IsLoaded) _ = _page?.EnsureLoadedAsync();
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        _ = _page?.LoadAsync();
+        _ = _page?.EnsureLoadedAsync();
     }
 
     private void OnPageChanged(object? sender, PropertyChangedEventArgs e)

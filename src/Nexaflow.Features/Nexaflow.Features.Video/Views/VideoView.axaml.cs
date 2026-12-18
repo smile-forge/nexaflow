@@ -42,7 +42,7 @@ public partial class VideoView : UserControl, IKeyboardHandler, IDisposable
         Focus();
         if (_loadedOnce) return;
         _loadedOnce = true;
-        await ViewModel.LoadAsync();
+        await ViewModel.EnsureLoadedAsync();
     }
 
     protected override void OnUnloaded(RoutedEventArgs e)

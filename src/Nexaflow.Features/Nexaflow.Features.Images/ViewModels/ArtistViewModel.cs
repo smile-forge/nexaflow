@@ -36,7 +36,7 @@ namespace Nexaflow.Features.Images.ViewModels;
 /// Artist: one picture edited — a photo with its edits, or a layered picture — with the editor's tools beside it; or, holding
 /// none, the start screen that makes one. Whatever the start screen opens, the tab edits from then on.
 /// </summary>
-public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, IDisposable
+public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, IDisposable, IEditedPage
 {
     /// <summary>How long after the last change a layered picture is written, so a burst of edits is one write.</summary>
     private static readonly TimeSpan DocumentSaveDelay = TimeSpan.FromSeconds(1.5);
@@ -798,5 +798,25 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         Start.Dispose();
         Pictures.Dispose();
         _cts.Dispose();
+    }
+
+    /// <summary>
+    /// A layered picture's change not yet written — it is written a moment after the last — or a photo's edits that last only as long
+    /// as the page (<see cref="PictureStage.SessionOnlyNotice"/>): a photo's other edits are kept beside it as they are made.
+    /// </summary>
+    public bool HoldsUnsavedEdits => _documentSave.IsRunning || (CurrentDocument is null && Stage.IsEdited && Stage.HasSessionOnlyNotice);
+
+    /// <summary>
+    /// Writes a layered picture's waiting change now. A photo's edits that last only as long as the page are not saved here: where
+    /// they cannot be kept beside it the photo is not this page's to replace, so they stay unsaved — the user saves a copy from the page.
+    /// </summary>
+    public Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        if (_documentSave.IsRunning)
+        {
+            _documentSave.Stop();
+            SaveDocument();
+        }
+        return Task.FromResult(!HoldsUnsavedEdits);
     }
 }

@@ -30,6 +30,9 @@ public sealed class OpenAsFontAction(IShellServices shell) : IFileAction, ICache
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default) => Task.FromResult(Open(filePaths));
 
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => FontFileTypes.IsFont(filePath) ? new PageOpening(FontTabRegistration.StaticPageKind, new() { ["paths"] = filePath }) : null;
+
     private bool Open(IEnumerable<string> filePaths)
     {
         var fonts = filePaths.Where(FontFileTypes.IsFont).ToList();

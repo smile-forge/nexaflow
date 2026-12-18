@@ -44,4 +44,7 @@ public sealed class EditImageAction : IFileAction, ICacheable
             _shellServices.OpenTab(ArtistTabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = image });
         return Task.FromResult(images.Count > 0);
     }
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => ImageFileTypes.IsImage(filePath) ? new PageOpening(ArtistTabRegistration.StaticPageKind, new() { ["path"] = filePath }) : null;
 }

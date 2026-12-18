@@ -50,5 +50,8 @@ namespace Nexaflow.Features.Web.FileActions
             }
             return Task.FromResult(false);
         }
+
+        /// <inheritdoc/>
+        public PageOpening? ViewerPageFor(string filePath) => _exts.Contains(Path.GetExtension(filePath)) ? new PageOpening("Html", new() { ["path"] = filePath }) : null;
     }
 }

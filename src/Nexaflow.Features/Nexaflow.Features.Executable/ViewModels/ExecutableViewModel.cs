@@ -120,10 +120,22 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
             // Signature verification is left out of the initial parse: it calls into the OS and can
             // consult catalogs, so it belongs with the other lazy Analysis work.
             var options = new PeReadOptions { VerifySignature = false };
-            var image   = await Task.Run(() => PeReader.Read(owner._localPath!, options), ct);
-
-            ct.ThrowIfCancellationRequested();
-            await owner._shell.RunOnUiAsync(() => owner.Publish(image));
+            try
+            {
+                var image = await Task.Run(() => PeReader.Read(owner._localPath!, options), ct);
+                ct.ThrowIfCancellationRequested();
+                await owner._shell.RunOnUiAsync(() => owner.Publish(image));
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // A file the parser cannot read is said to be so, and the page is done reading it — not left inspecting for ever, which
+                // an assistant waiting on it would wait through too.
+                await owner._shell.RunOnUiAsync(() =>
+                {
+                    owner.LoadError = Str.Format("Executable.Inspector.ReadFailedFormat", e.Message);
+                    owner.IsLoading = false;
+                });
+            }
         }
     }
 

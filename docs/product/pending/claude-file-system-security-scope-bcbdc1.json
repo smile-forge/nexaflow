@@ -1,0 +1,188 @@
+{
+  "branch": "claude/file-system-security-scope-bcbdc1",
+  "nodes": {
+    "win-file-system-ai-act-file-pages": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/FilePages/RunPages.cs",
+          "class": "RunPages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FolderAssistance.cs",
+          "class": "FolderAssistance",
+          "method": "PageForFileAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/ILoadsWhenUsed.cs",
+          "class": "ILoadsWhenUsed"
+        }
+      ]
+    },
+    "win-file-system-ai-act-file-tools": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/FilePages/FileToolsTool.cs",
+          "class": "FileToolsTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FilePagesAgentTests.cs",
+            "class": "FilePagesAgentTests",
+            "method": "TheToolsOfAFilesOwnPage_AreListed_WithoutATabOpened"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-use-file-tool": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/FilePages/UseFileToolTool.cs",
+          "class": "UseFileToolTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FilePagesAgentTests.cs",
+            "class": "FilePagesAgentTests",
+            "method": "APagesToolIsUsedOnEachFile_InTheFolderAndBelow_ApprovedOnce_ThenSaved"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-save-edits": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/FilePages/SaveEditsTool.cs",
+          "class": "SaveEditsTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/RunPagesTests.cs",
+            "class": "RunPagesTests",
+            "method": "SavedEdits_AreNotDiscarded"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-show-edits": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/FilePages/ShowEditsTool.cs",
+          "class": "ShowEditsTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/RunPagesTests.cs",
+            "class": "RunPagesTests",
+            "method": "APageShown_IsHandedToTheWindow_NotClosedNorDiscardedWithTheRun"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-unsaved-edits": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/AIService.cs",
+          "class": "AIService",
+          "method": "RunStepsAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/RunPagesTests.cs",
+            "class": "RunPagesTests",
+            "method": "PagesMadeWithoutATab_AreClosedWhenTheRunEnds_NamingTheEditsDiscarded"
+          }
+        ]
+      }
+    },
+    "win-file-system-ai-act-screen-tools": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/ClientTools/IClientTool.cs",
+          "class": "IClientTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/RunPagesTests.cs",
+            "class": "RunPagesTests",
+            "method": "APageNothingDraws_OffersNoToolThatMeansTheScreen_ADrawnOneDoes"
+          }
+        ]
+      }
+    },
+    "markdown-open-action": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/FileActions/AsWritingAction.cs",
+          "class": "AsWritingAction",
+          "method": "PerformActionAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/WritingTabRegistration.cs",
+          "class": "WritingTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/features.md",
+          "title_path": [
+            "Building a Feature",
+            "Tab parameters convention"
+          ]
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/FileActions/ViewerActionConformanceTests.cs",
+            "class": "AsWritingActionConformance"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 15,
+  "touched_nodes": [
+    "markdown-open-action",
+    "win-file-system-ai-act-file-pages",
+    "win-file-system-ai-act-file-tools",
+    "win-file-system-ai-act-save-edits",
+    "win-file-system-ai-act-screen-tools",
+    "win-file-system-ai-act-show-edits",
+    "win-file-system-ai-act-unsaved-edits",
+    "win-file-system-ai-act-use-file-tool"
+  ]
+}

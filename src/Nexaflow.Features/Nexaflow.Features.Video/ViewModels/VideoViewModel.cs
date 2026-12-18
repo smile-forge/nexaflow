@@ -25,7 +25,7 @@ namespace Nexaflow.Features.Video.ViewModels;
 /// can close the tab with a notice.
 /// </para>
 /// </summary>
-public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable, ILoadsWhenUsed
 {
     private const int KeyframeCount = 32;
     private const uint ThumbWidth = 160, ThumbHeight = 90;
@@ -164,6 +164,11 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
 
     /// <summary>The file has been opened and its facts read, or it could not be: until then the assistant has nothing to be told.</summary>
     public bool IsContextReady => IsLoaded || HasError;
+
+    private Task? _firstRead;
+
+    /// <inheritdoc/>
+    public Task EnsureLoadedAsync() => _firstRead ??= LoadAsync();
 
     /// <summary>Opens the engine and parses the media off the UI thread (so opening a tab never blocks — a "Loading…" placeholder
     /// shows until ready), then starts sampling the scene strip. Idempotent.</summary>

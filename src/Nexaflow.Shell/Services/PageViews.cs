@@ -48,6 +48,7 @@ public sealed class PageViews(ViewRegistry registry, Func<Page, Exception?, Cont
     {
         if (_views.TryGetValue(page, out var view)) return view;
         view = Make(page);
+        page.IsDrawn = true;
         _views[page] = view;
         return view;
     }
@@ -55,7 +56,9 @@ public sealed class PageViews(ViewRegistry registry, Func<Page, Exception?, Cont
     /// <summary>Lets go of a closed page's view, disposing it where it holds anything.</summary>
     public void Release(Page page)
     {
-        if (_views.Remove(page, out var view) && view is IDisposable disposable)
+        if (!_views.Remove(page, out var view)) return;
+        page.IsDrawn = false;
+        if (view is IDisposable disposable)
             try { disposable.Dispose(); } catch { /* a view failing to let go must not stop the tab closing */ }
     }
 

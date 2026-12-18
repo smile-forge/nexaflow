@@ -26,7 +26,7 @@ internal static class Model3DTools
             [],
             ToolSafety.SafeOperation,
             (_, ct) => Capture(vm, ct),
-            exemptFromRepeatGuard: true) { Needs = [AiAbility.ImageRecognition] },
+            exemptFromRepeatGuard: true) { Needs = [AiAbility.ImageRecognition], OnScreenOnly = true },
 
         new DelegateClientTool(
             "get_model_info",
@@ -45,21 +45,21 @@ internal static class Model3DTools
                 new ClientToolParameter("pitch", "Degrees to orbit vertically, e.g. 30 or -15.", Required: false, Type: "number"),
             ],
             ToolSafety.SafeOperation,
-            (args, _) => Task.FromResult(Orbit(vm, args))),
+            (args, _) => Task.FromResult(Orbit(vm, args))) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "roll_model",
             "Roll the camera about the line of sight (the third rotation axis). 'degrees' positive = the model turns clockwise as you look at it.",
             [new ClientToolParameter("degrees", "Degrees to roll, e.g. 90 (clockwise) or -45 (counter-clockwise).", Type: "number")],
             ToolSafety.SafeOperation,
-            (args, _) => Task.FromResult(Roll(vm, args))),
+            (args, _) => Task.FromResult(Roll(vm, args))) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "zoom_model",
             "Zoom the camera. 'factor' > 1 zooms in (2 = twice as close); between 0 and 1 zooms out.",
             [new ClientToolParameter("factor", "Zoom factor, e.g. 2 to zoom in, 0.5 to zoom out.", Type: "number")],
             ToolSafety.SafeOperation,
-            (args, _) => Task.FromResult(Zoom(vm, args))),
+            (args, _) => Task.FromResult(Zoom(vm, args))) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "pan_model",
@@ -69,21 +69,21 @@ internal static class Model3DTools
                 new ClientToolParameter("dy", "Vertical pan as a viewport fraction; up is positive.", Required: false, Type: "number"),
             ],
             ToolSafety.SafeOperation,
-            (args, _) => Task.FromResult(Pan(vm, args))),
+            (args, _) => Task.FromResult(Pan(vm, args))) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "reset_view",
             "Return to the opening view, where the whole model fits the viewport (or the file's own camera, if it has one).",
             [],
             ToolSafety.SafeOperation,
-            (_, _) => Task.FromResult(Reset(vm))),
+            (_, _) => Task.FromResult(Reset(vm))) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "set_render_mode",
             "Switch between solid and wireframe rendering.",
             [new ClientToolParameter("wireframe", "true for wireframe, false for solid shaded.", Type: "boolean")],
             ToolSafety.SafeOperation,
-            (args, _) => SetRenderMode(vm, args)),
+            (args, _) => SetRenderMode(vm, args)) { OnScreenOnly = true },
     ];
 
     private static async Task<ToolResult> Capture(Model3DViewModel vm, CancellationToken ct)

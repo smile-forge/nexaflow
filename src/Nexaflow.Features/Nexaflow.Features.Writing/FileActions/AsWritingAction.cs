@@ -22,11 +22,10 @@ public sealed class AsWritingAction(IShellServices shellServices) : IFileAction,
     public bool    CanPerformAction       => true;
     public bool    OpensViewer            => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        shellServices.OpenTab(WritingTabRegistration.StaticPageKind, Opening(filePath));
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(shellServices, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new(WritingTabRegistration.StaticPageKind, Opening(filePath));
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
     {

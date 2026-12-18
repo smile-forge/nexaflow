@@ -47,5 +47,8 @@ namespace Nexaflow.Features.Images.FileActions
             _shellServices.OpenTab(ImageTabRegistration.StaticPageKind, page);
             return Task.FromResult(true);
         }
+
+        /// <inheritdoc/>
+        public PageOpening? ViewerPageFor(string filePath) => ImageFileTypes.IsImage(filePath) ? new PageOpening(ImageTabRegistration.StaticPageKind, new() { ["paths"] = filePath, ["scope"] = ImageTabRegistration.AroundScope }) : null;
     }
 }
