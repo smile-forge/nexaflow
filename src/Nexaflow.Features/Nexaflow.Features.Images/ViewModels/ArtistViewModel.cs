@@ -102,7 +102,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         Layers = new LayersViewModel(shell, runOnUi, picture => Painting.InkIn(picture));
         Layers.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(LayersViewModel.MaskAlone) or nameof(LayersViewModel.ViewExposure)) RequestRender(); };
         Start = new ImageStartViewModel(this, shell, ai, editing, _config);
-        Pictures = new CanvasPictures(this, shell, ai, editing);
+        Pictures = new CanvasPictures(this, shell, ai, editing, _config);
         Edits    = new PictureEdits(this, shell, ai);
         Editor.HeldSelectionChanged += Edits.Refresh;
         Layers.ResizeCanvasCommand.CanExecuteChanged += (_, _) => Edits.GenerateCanvasCommand.NotifyCanExecuteChanged();

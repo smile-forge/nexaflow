@@ -59,14 +59,14 @@ public static partial class HostCatalog
                                 bool ToolCalls, List<Part>? Parts, List<Voice>? Voices, Sampler? Sampler, Choosing? TokenSampling, Filming? Filming,
                                 List<Lora>? Loras);
     private sealed record Lora(string? Id, string? DisplayName, string? Description, string? Trigger, float Strength, bool Adult, string? Adapter,
-                               string? Sampler, List<LoraFile>? Files);
+                               string? Sampler, List<LoraFile>? Files, float[]? StrengthRange = null);
     private sealed record LoraFile(string? Path, string? Url, long Size, string? Sha256);
     private sealed record Filming(FilmingMethod? Method, int Steps, float Shift, float Guidance, List<int>? Timesteps, string? NegativePrompt,
                                   int FramesPerSecond, List<int>? Seconds, Dictionary<string, int[]>? Sizes, bool StartsFromPictures);
     private sealed record Choosing(Choice? Thinking, Choice? Answering);
     private sealed record Choice(float Temperature, int TopK, float TopP, float PresencePenalty);
     private sealed record Sampler(DrawingMethod? Method, int Steps, float Shift, float Guidance, Dictionary<string, int[]>? Sizes, bool NegativePrompts,
-                                  Editing? Editing);
+                                  Editing? Editing, int[]? StepRange = null, float[]? GuidanceRange = null);
     private sealed record Editing(int Sources, bool Masks);
     private sealed record Voice(string? Language, string? Part, string? File, string? Lexicon);
     private sealed record Part(string? Role, string? Runner, string? Folder, string? File, long MemoryBytes, int ContextTokens,
@@ -206,7 +206,30 @@ public static partial class HostCatalog
                 throw new InvalidDataException($"Model '{modelId}' works from pictures without saying how many.");
             editing = new HostedEditing(e.Sources, e.Masks);
         }
-        return new HostedSampler(method, s.Steps, s.Shift, s.Guidance, sizes, s.NegativePrompts, editing);
+        return new HostedSampler(method, s.Steps, s.Shift, s.Guidance, sizes, s.NegativePrompts, editing)
+        {
+            StepRange     = StepRangeOf(modelId, s),
+            GuidanceRange = GuidanceRangeOf(modelId, s),
+        };
+    }
+
+    /// <summary>The steps a picture may be asked to be drawn in, where the catalog lets them be chosen: a range holding the model's own.</summary>
+    private static (int Min, int Max)? StepRangeOf(string modelId, Sampler s)
+    {
+        if (s.StepRange is null) return null;
+        if (s.StepRange is not [var min, var max] || min < 1 || min > s.Steps || max < s.Steps)
+            throw new InvalidDataException($"Model '{modelId}' gives a range of steps that does not hold its own {s.Steps}.");
+        return (min, max);
+    }
+
+    /// <summary>How closely a picture may be asked to follow its prompt, where the catalog lets it be chosen: a range holding the
+    /// model's own — never for a model drawn without guidance.</summary>
+    private static (float Min, float Max)? GuidanceRangeOf(string modelId, Sampler s)
+    {
+        if (s.GuidanceRange is null) return null;
+        if (s.Guidance <= 0 || s.GuidanceRange is not [var min, var max] || min <= 0 || min > s.Guidance || max < s.Guidance)
+            throw new InvalidDataException($"Model '{modelId}' gives a range of guidance that does not hold its own {s.Guidance}; a model drawn without guidance takes none.");
+        return (min, max);
     }
 
     /// <exception cref="InvalidDataException">The LoRA does not say what it is, what it does, how strongly it is drawn
@@ -224,7 +247,18 @@ public static partial class HostCatalog
                       ?? throw new InvalidDataException($"LoRA '{l.Id}' of model '{modelId}' does not list its sampler among its files.");
         if (files.Count != (sampler is null ? 1 : 2))
             throw new InvalidDataException($"LoRA '{l.Id}' of model '{modelId}' lists a file that is neither its adapter nor its sampler.");
-        return new HostedLora(l.Id, l.DisplayName, l.Description, l.Adult, string.IsNullOrWhiteSpace(l.Trigger) ? null : l.Trigger, l.Strength, adapter, sampler);
+        (float Min, float Max)? strengthRange = null;
+        if (l.StrengthRange is not null)
+        {
+            // A distillation draws at the strength it was made for, in its own steps.
+            if (sampler is not null || l.StrengthRange is not [var min, var max] || min <= 0 || min > l.Strength || max < l.Strength)
+                throw new InvalidDataException($"LoRA '{l.Id}' of model '{modelId}' gives a range of strength that does not hold its own, or brings its own sampler.");
+            strengthRange = (min, max);
+        }
+        return new HostedLora(l.Id, l.DisplayName, l.Description, l.Adult, string.IsNullOrWhiteSpace(l.Trigger) ? null : l.Trigger, l.Strength, adapter, sampler)
+        {
+            StrengthRange = strengthRange,
+        };
     }
 
     /// <exception cref="InvalidDataException">It does not say how it films, how many steps and how far shifted — a distilled

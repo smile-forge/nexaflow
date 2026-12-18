@@ -59,4 +59,21 @@ public static class ToolArgs
         }
         return null;
     }
+
+    /// <summary>A number argument, given as a number or as invariant text; null where it is not given or is not a number.</summary>
+    public static double? DoubleOrNull(JsonObject args, string key)
+    {
+        if (args.TryGetPropertyValue(key, out var n) && n is JsonValue v)
+        {
+            // A value built in code keeps its own type, so a whole number arrives as an int, not a double.
+            if (v.TryGetValue<double>(out var d)) return d;
+            if (v.TryGetValue<int>(out var i)) return i;
+            if (v.TryGetValue<long>(out var l)) return l;
+            if (v.TryGetValue<float>(out var f)) return f;
+            if (v.TryGetValue<decimal>(out var m)) return (double)m;
+            if (v.TryGetValue<string>(out var s)
+                && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p)) return p;
+        }
+        return null;
+    }
 }

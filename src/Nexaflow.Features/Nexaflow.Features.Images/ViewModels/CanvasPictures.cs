@@ -73,11 +73,13 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
     private readonly IShellServices? _shell;
     private readonly IAIService? _ai;
     private readonly ImageEditingServices _editing;
+    private readonly ImagesConfig? _config;
 
-    internal CanvasPictures(ArtistViewModel viewer, IShellServices? shell, IAIService? ai, ImageEditingServices editing)
+    internal CanvasPictures(ArtistViewModel viewer, IShellServices? shell, IAIService? ai, ImageEditingServices editing, ImagesConfig? config = null)
     {
         _viewer  = viewer;
         _shell   = shell;
+        _config  = config;
         _ai      = ai;
         _editing = editing;
         Pending.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasPending));
@@ -154,7 +156,7 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
     public bool OffersGeneration => _ai is not null && GenerateImageOptions.Offered(_ai);
 
     /// <summary>What Generate layer draws: the prompt and what the model offers, its proportions those nearest the canvas's.</summary>
-    public GenerateImageOptions? Options => _options ??= _ai is null ? null : new GenerateImageOptions(_ai, DraftLocation.Root);
+    public GenerateImageOptions? Options => _options ??= _ai is null ? null : new GenerateImageOptions(_ai, DraftLocation.Root, _config, _shell);
 
     private GenerateImageOptions? _options;
 
@@ -202,7 +204,9 @@ public sealed partial class CanvasPictures : ObservableObject, IDisposable
         if (_ai is null || options.Asked(DraftLocation.NewFile(Str.Get("Images.Canvas.GeneratedName") + ".png")) is not { } asked) return null;
         try
         {
-            return (_ai.MakePicture(asked with { OpensWhenMade = false }), NameOf(asked.Prompt));
+            var job = _ai.MakePicture(asked with { OpensWhenMade = false });
+            options.Remember();
+            return (job, NameOf(asked.Prompt));
         }
         catch (InvalidOperationException ex)
         {

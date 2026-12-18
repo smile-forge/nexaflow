@@ -42,6 +42,8 @@ public sealed class OpenAIImageGenerationProvider : IImageGenerationProvider
 
     public ImageSettings Settings => SettingsOf(_model);
 
+    public string ModelName => _model;
+
     /// <summary>
     /// What each model draws with: the gpt-image family at three levels of detail and on a transparent background when
     /// asked; dall-e-3 at standard and hd, taken as medium and high. Each draws one size of each shape (<see cref="Size"/>).

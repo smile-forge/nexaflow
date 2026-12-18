@@ -78,6 +78,8 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
     /// it takes them; one of a name it does not have draws nothing, so it offers a square alone.</summary>
     public ImageSettings Settings => _model?.Sampler is { } ? SettingsOf(_model) : new([new(1, 1)]);
 
+    public string ModelName => _model?.Catalog.DisplayName ?? "";
+
     internal static ImageSettings SettingsOf(HostedModel model)
     {
         var sampler = model.Sampler!;
@@ -90,6 +92,10 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
             NegativePrompts = sampler.NegativePrompts,
             Loras           = [.. model.Loras.Select(l => l.Offer)],
             KeepsSourceProportions = sampler.Editing is not null,
+            Steps                  = sampler.StepRange is { } steps ? new SettingRange(steps.Min, steps.Max, sampler.Steps) : null,
+            Guidance               = sampler.GuidanceRange is { } guidance
+                                         ? new SettingRange(OwnedModels.Rounded(guidance.Min), OwnedModels.Rounded(guidance.Max), OwnedModels.Rounded(sampler.Guidance))
+                                         : null,
         };
     }
 
@@ -129,7 +135,7 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
         if (lora is not null)
         {
             await _runtime.FetchAsync(_model, $"the {lora.Offer.Name} LoRA for {_model.Catalog.DisplayName}", lora.Files, ct);
-            drawingLora = new DrawingLora(lora.Id, lora.Strength);
+            drawingLora = new DrawingLora(lora.Id, request.LoraStrength is { } strength ? (float)strength : lora.Strength);
         }
         string prompt = lora?.Prompted(request.Prompt) ?? request.Prompt;
         string? negative = string.IsNullOrWhiteSpace(request.NegativePrompt) ? null : request.NegativePrompt;
@@ -152,7 +158,7 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
             if (mask is not null) shared.Add(covered = await host.ShareAsync(mask, ct));
             byte[]? png = null;
             await foreach (var reply in host.SendAsync(id => new Draw(id, model, prompt, width, height, seed, RequestPriority.Job, negative, drawingLora)
-                                                             { Sources = drawingSources, Mask = covered },
+                                                             { Sources = drawingSources, Mask = covered, Steps = request.Steps, Guidance = request.Guidance is { } guided ? (float)guided : null },
                                                        OwnedModelRuntime.StallLimit, ct))
             {
                 switch (reply)

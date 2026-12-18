@@ -60,8 +60,18 @@ internal sealed class EditImageTool : IClientTool
         .. Settings.NegativePrompts
             ? [new ClientToolParameter("negative_prompt", "What to keep out of what it makes.", Required: false)]
             : Array.Empty<ClientToolParameter>(),
+        .. Settings.Steps is { } steps
+            ? [new ClientToolParameter("steps", $"How many steps it is drawn in: more is slower and can be finer, fewer is quicker. {Capitalised(steps.Described)}. The model's own when not given.",
+                                       Required: false, Type: "integer")]
+            : Array.Empty<ClientToolParameter>(),
+        .. Settings.Guidance is { } guidance
+            ? [new ClientToolParameter("guidance", $"How closely it follows the instruction: higher keeps closer to it, lower leaves the model freer. {Capitalised(guidance.Described)}. The model's own when not given.",
+                                       Required: false, Type: "number")]
+            : Array.Empty<ClientToolParameter>(),
         new("path", GenerationTools.SavedWhere, Required: false),
     ];
+
+    private static string Capitalised(string said) => said.Length == 0 ? said : char.ToUpperInvariant(said[0]) + said[1..];
 
     public ToolSafety Safety => ToolSafety.SafeOperation;
 
@@ -111,6 +121,8 @@ internal sealed class EditImageTool : IClientTool
         {
             Seed           = ToolArgs.IntOrNull(arguments, "seed"),
             NegativePrompt = ToolArgs.Str(arguments, "negative_prompt") is { Length: > 0 } keptOut ? keptOut.Trim() : null,
+            Steps          = ToolArgs.IntOrNull(arguments, "steps"),
+            Guidance       = ToolArgs.DoubleOrNull(arguments, "guidance"),
             Sources        = sources,
             Mask           = mask,
         };

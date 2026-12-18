@@ -199,5 +199,7 @@ public class AiAbilityGridViewModelTests
         public ImageSettings Settings => new([new(1, 1)]);
         public Task<IReadOnlyList<string>> GetAvailableModelsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(["draws", "edits"]);
         public Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public string ModelName => "Studio";
     }
 }

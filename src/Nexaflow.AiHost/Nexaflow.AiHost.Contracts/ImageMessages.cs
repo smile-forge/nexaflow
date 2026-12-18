@@ -83,6 +83,12 @@ public sealed record Draw(long RequestId, string Model, string Prompt, int Width
     /// the picture is drawn again, 0 where the first source is kept, and between them a blend; null to draw the whole
     /// picture.</summary>
     public SharedBytes? Mask { get; init; }
+
+    /// <summary>The steps it is drawn in, within its model's range; null for the model's own.</summary>
+    public int? Steps { get; init; }
+
+    /// <summary>How closely it follows the prompt, within its model's range; null for the model's own.</summary>
+    public float? Guidance { get; init; }
 }
 
 /// <summary>A picture to work from: interleaved 8-bit RGB, row by row.</summary>

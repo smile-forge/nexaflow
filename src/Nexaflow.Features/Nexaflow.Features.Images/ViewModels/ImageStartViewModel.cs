@@ -53,7 +53,7 @@ public sealed partial class ImageStartViewModel : ObservableObject, IDisposable
         _shell.Clipboard.KindsChanged += OnClipboardChanged;
         if (ai is not null)
         {
-            Generation = new GenerateImageOptions(ai, DraftLocation.Root);
+            Generation = new GenerateImageOptions(ai, DraftLocation.Root, config, shell);
             Generation.PropertyChanged += OnGenerationChanged;
             PreferCanvasShape();
         }

@@ -48,7 +48,7 @@ internal sealed class DrawHandler(ModelRegistry models, RequestModels requests, 
         }
 
         Task Stage(string stage) => reply(new Progress(request.RequestId, stage, 0, 0));
-        var model = await requests.DrawingAsync(entry, request.Lora, Stage, ct);
+        var model = await requests.DrawingAsync(entry, request.Lora, request.Steps, request.Guidance, Stage, ct);
 
         using var room = models.BorrowRoom();
         var rgb = await method.DrawAsync(request, model, Stage,

@@ -47,7 +47,11 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         // The edits a workspace's model offers follow it: one that becomes available after the picture opened — its files read from the
         // store, its host reached again — is offered then.
         if (_ai is not null) _ai.AbilitiesChanged += OnAbilitiesChanged;
+        Sampling.Offer(Editing?.Steps, Editing?.Guidance);
     }
+
+    /// <summary>Steps and guidance for every edit, where the workspace's Image Editing model lets them be set.</summary>
+    public SamplerSettings Sampling { get; } = new();
 
     /// <summary>The workspace's models changed, on whichever thread: what is offered is said again, on the UI's.</summary>
     private void OnAbilitiesChanged(object? sender, EventArgs e)
@@ -185,6 +189,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         OnPropertyChanged(nameof(OffersChange));
         OnPropertyChanged(nameof(OffersFill));
         OnPropertyChanged(nameof(OffersEditing));
+        Sampling.Offer(Editing?.Steps, Editing?.Guidance);
         GenerateChangeCommand.NotifyCanExecuteChanged();
         AskFillCommand.NotifyCanExecuteChanged();
         GenerateExpansionCommand.NotifyCanExecuteChanged();
@@ -344,7 +349,10 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         PictureJob job;
         try
         {
-            job = _ai.EditPicture(new PictureEditAsked(prompt, [source], made) { Mask = mask, OpensWhenMade = false });
+            job = _ai.EditPicture(new PictureEditAsked(prompt, [source], made)
+            {
+                Mask = mask, OpensWhenMade = false, Steps = Sampling.StepsChosen, Guidance = Sampling.GuidanceChosen,
+            });
         }
         catch (InvalidOperationException ex)
         {

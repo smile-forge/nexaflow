@@ -44,6 +44,8 @@ public sealed class GeminiImageGenerationProvider : IImageGenerationProvider
 
     public ImageSettings Settings => SettingsOf(_model);
 
+    public string ModelName => _model;
+
     /// <summary>What each model draws with; the first of each shape is the one it was drawn in before any other was offered.</summary>
     internal static ImageSettings SettingsOf(string model) => IsImagen(model)
         ? new([new(1, 1), new(16, 9), new(9, 16), new(4, 3), new(3, 4)])

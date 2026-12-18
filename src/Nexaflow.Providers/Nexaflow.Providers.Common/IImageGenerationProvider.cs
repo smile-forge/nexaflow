@@ -26,6 +26,9 @@ public interface IImageGenerationProvider : IAiProvider
     /// <summary>What a picture may be asked for with besides its prompt and sources.</summary>
     ImageSettings Settings { get; }
 
+    /// <summary>The model it draws with, as a person knows it — "Z-Image Turbo", "gpt-image-1".</summary>
+    string ModelName { get; }
+
     Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default);
 }
 
@@ -50,6 +53,16 @@ public sealed record ImageGenerationRequest(string Prompt, MediaAspect Aspect)
 
     /// <summary>One of the model's <see cref="ImageSettings.Loras"/>, by its id; null for none.</summary>
     public string? Lora { get; init; }
+
+    /// <summary>The steps it is drawn in, within <see cref="ImageSettings.Steps"/>; null for the model's own.</summary>
+    public int? Steps { get; init; }
+
+    /// <summary>How closely it follows the prompt, within <see cref="ImageSettings.Guidance"/>; null for the model's own.</summary>
+    public double? Guidance { get; init; }
+
+    /// <summary>How strongly its <see cref="Lora"/> is drawn with, within that LoRA's <see cref="ImageLora.Strength"/>; null for its own.</summary>
+    public double? LoraStrength { get; init; }
+
     /// <summary>Images to work from, at most <see cref="IImageGenerationProvider.MaxSources"/>.</summary>
     public IReadOnlyList<MediaBytes> Sources { get; init; } = [];
 

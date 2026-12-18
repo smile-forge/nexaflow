@@ -65,6 +65,19 @@ public enum ImageDetail
     High,
 }
 
+/// <summary>The values a setting may be given, from <see cref="Min"/> to <see cref="Max"/>, and the model's own.</summary>
+public sealed record SettingRange(double Min, double Max, double Default)
+{
+    /// <summary>Whether <paramref name="value"/> lies within it.</summary>
+    public bool Holds(double value) => value >= Min - 1e-6 && value <= Max + 1e-6;
+
+    /// <summary>"4 to 16".</summary>
+    public override string ToString() => $"{Min.ToString(CultureInfo.InvariantCulture)} to {Max.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>"from 4 to 16, 9 its own": the range as a model is told it.</summary>
+    public string Described => $"from {this}, {Default.ToString(CultureInfo.InvariantCulture)} its own";
+}
+
 /// <summary>
 /// What an image model lets a picture be asked for with besides its prompt — offered alike to the person making one and
 /// to the assistant, and held to by <see cref="Refusal"/> before the model is asked.
@@ -95,6 +108,12 @@ public sealed record ImageSettings(IReadOnlyList<MediaAspect> Aspects)
     /// <see cref="ImageGenerationRequest.Aspect"/> asks — an edit keeping the picture it changes as it is.</summary>
     public bool KeepsSourceProportions { get; init; }
 
+    /// <summary>The steps it may be asked to draw in; null where it draws in its own alone.</summary>
+    public SettingRange? Steps { get; init; }
+
+    /// <summary>How closely it may be asked to follow the prompt; null where it follows it as it was made to.</summary>
+    public SettingRange? Guidance { get; init; }
+
     /// <summary>The LoRA of that id, or null where it has none.</summary>
     public ImageLora? LoraOf(string? id) => Loras.FirstOrDefault(l => l.Id == id);
 
@@ -120,6 +139,25 @@ public sealed record ImageSettings(IReadOnlyList<MediaAspect> Aspects)
             if (!string.IsNullOrWhiteSpace(request.NegativePrompt) && !lora.NegativePrompts)
                 return $"With {lora.Name} it is told nothing to keep out.";
         }
+        var chosen = LoraOf(request.Lora);
+        if ((request.Steps is not null || request.Guidance is not null) && chosen is { OwnSampler: true })
+            return $"With {chosen.Name} it draws in its own steps, guided as it was made to be.";
+        if (request.Steps is { } steps)
+        {
+            if (Steps is not { } range) return "It draws in its own steps.";
+            if (!range.Holds(steps)) return $"It draws in {range} steps, not {steps}.";
+        }
+        if (request.Guidance is { } guidance)
+        {
+            if (Guidance is not { } range) return "It follows the prompt as it was made to.";
+            if (!range.Holds(guidance)) return $"Its guidance is {range}, not {guidance.ToString(CultureInfo.InvariantCulture)}.";
+        }
+        if (request.LoraStrength is { } strength)
+        {
+            if (chosen is null) return "A strength is given with a LoRA.";
+            if (chosen.Strength is not { } range) return $"{chosen.Name} is drawn at its own strength.";
+            if (!range.Holds(strength)) return $"{chosen.Name} is drawn at a strength of {range}, not {strength.ToString(CultureInfo.InvariantCulture)}.";
+        }
         return null;
     }
 }
@@ -137,6 +175,12 @@ public sealed record ImageLora(string Id, string Name, string Description)
 
     /// <summary>Whether a picture drawn with it is told what to keep out: a distillation drawing in its own few steps is not.</summary>
     public bool NegativePrompts { get; init; } = true;
+
+    /// <summary>Whether it brings its own sampler — a distillation drawing in its own few steps — and so takes no steps or guidance.</summary>
+    public bool OwnSampler { get; init; }
+
+    /// <summary>The strengths it may be drawn at; null where it is drawn at its own alone.</summary>
+    public SettingRange? Strength { get; init; }
 }
 
 /// <summary>A size a video model makes clips at, as it names it ("1080p"), and the lengths it makes at that size where it

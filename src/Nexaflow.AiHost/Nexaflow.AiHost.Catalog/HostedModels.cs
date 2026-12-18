@@ -261,7 +261,14 @@ public sealed record HostedVoice(string Language, string Part, string File, stri
 /// works from pictures, for a model that does.
 /// </summary>
 public sealed record HostedSampler(DrawingMethod Method, int Steps, float Shift, float Guidance, IReadOnlyDictionary<HostedShape, (int Width, int Height)> Sizes,
-                                   bool NegativePrompts = false, HostedEditing? Editing = null);
+                                   bool NegativePrompts = false, HostedEditing? Editing = null)
+{
+    /// <summary>The steps a picture may be asked to be drawn in, holding <see cref="Steps"/>; null where only its own are drawn.</summary>
+    public (int Min, int Max)? StepRange { get; init; }
+
+    /// <summary>How closely a picture may be asked to follow its prompt, holding <see cref="Guidance"/>; null where only its own is.</summary>
+    public (float Min, float Max)? GuidanceRange { get; init; }
+}
 
 /// <summary>
 /// How a model works from pictures: how many it reads, and whether a mask over the first keeps what it does not cover. The
@@ -287,6 +294,9 @@ public sealed record HostedLora(string Id, string DisplayName, string Descriptio
 
     /// <summary>The prompt as the LoRA is asked with it: its trigger first, where it has one.</summary>
     public string Prompted(string prompt) => Trigger is null ? prompt : $"{Trigger}, {prompt}";
+
+    /// <summary>The strengths it may be drawn at, holding <see cref="Strength"/>; null where it is drawn at its own alone.</summary>
+    public (float Min, float Max)? StrengthRange { get; init; }
 }
 
 /// <summary>

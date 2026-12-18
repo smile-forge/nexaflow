@@ -2,6 +2,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Nexaflow.Features.Common;
 
+/// <summary>The values a setting of a model may be given, from <see cref="Min"/> to <see cref="Max"/>, and the model's own.</summary>
+public sealed record PictureRange(double Min, double Max, double Default);
+
 /// <summary>
 /// What one of the workspace's image models lets a picture be asked for with, for a person setting one up — what
 /// <c>generate_image</c> offers the assistant, read from the same model.
@@ -37,6 +40,15 @@ public sealed record PictureChoices(IReadOnlyList<string> Aspects)
     /// <summary>Whether a picture made from pictures keeps the first one's proportions, whatever
     /// <see cref="PictureAsked.Aspect"/> asks.</summary>
     public bool KeepsSourceProportions { get; init; }
+
+    /// <summary>The model, as a person knows it — "Z-Image Turbo".</summary>
+    public string Model { get; init; } = "";
+
+    /// <summary>The steps it may be asked to draw in; null where it draws in its own alone.</summary>
+    public PictureRange? Steps { get; init; }
+
+    /// <summary>How closely it may be asked to follow the prompt; null where it follows it as it was made to.</summary>
+    public PictureRange? Guidance { get; init; }
 }
 
 /// <summary>A LoRA a model draws with when asked — a style, or a faster way of drawing — as it is offered.</summary>
@@ -44,7 +56,14 @@ public sealed record PictureChoices(IReadOnlyList<string> Aspects)
 /// <param name="Name">What it is shown as.</param>
 /// <param name="Description">What it does to a picture, in a sentence.</param>
 /// <param name="NegativePrompts">Whether a picture drawn with it is told what to keep out.</param>
-public sealed record PictureLora(string Id, string Name, string Description, bool NegativePrompts);
+public sealed record PictureLora(string Id, string Name, string Description, bool NegativePrompts)
+{
+    /// <summary>Whether it draws in its own steps, guided as it was made to be: no steps or guidance are offered with it.</summary>
+    public bool OwnSampler { get; init; }
+
+    /// <summary>The strengths it may be drawn at; null where it is drawn at its own alone.</summary>
+    public PictureRange? Strength { get; init; }
+}
 
 /// <summary>What the workspace draws a picture with now: at standard quality, at high quality, or at either.</summary>
 public sealed record PictureMaking(PictureChoices? Standard, PictureChoices? HighQuality);
@@ -76,7 +95,14 @@ public sealed record PictureAsked(string Prompt, string Path, bool HighQuality)
     /// <summary>The id of one of its <see cref="PictureChoices.Loras"/>; null for none.</summary>
     public string? Lora { get; init; }
 
+    /// <summary>The steps it is drawn in, within <see cref="PictureChoices.Steps"/>; null for the model's own.</summary>
+    public int? Steps { get; init; }
 
+    /// <summary>How closely it follows the prompt, within <see cref="PictureChoices.Guidance"/>; null for the model's own.</summary>
+    public double? Guidance { get; init; }
+
+    /// <summary>How strongly its <see cref="Lora"/> is drawn with, within that LoRA's <see cref="PictureLora.Strength"/>; null for its own.</summary>
+    public double? LoraStrength { get; init; }
 
     /// <summary>Opened in the workspace's viewers once it is made, as a picture asked for in the file view is; false for one
     /// whoever asked for it takes in themselves — a canvas, adding it as a layer.</summary>
@@ -96,6 +122,12 @@ public sealed record PictureEditAsked(string Instruction, IReadOnlyList<string> 
 
     /// <summary>0 or more, where it <see cref="PictureChoices.Seeds"/>; null for a new one.</summary>
     public int? Seed { get; init; }
+
+    /// <summary>The steps it is drawn in, within <see cref="PictureChoices.Steps"/>; null for the model's own.</summary>
+    public int? Steps { get; init; }
+
+    /// <summary>How closely it follows the instruction, within <see cref="PictureChoices.Guidance"/>; null for the model's own.</summary>
+    public double? Guidance { get; init; }
 
     /// <summary>Opened in the workspace's viewers once it is made; false for one whoever asked for it takes in themselves — a
     /// canvas, adding it as a layer.</summary>

@@ -127,6 +127,46 @@ public class GenerationToolsTests
     }
 
     [TestMethod]
+    public async Task StepsGuidanceAndALorasStrength_AreOfferedWithinTheModelsRanges_AndPassedOn()
+    {
+        var painter = new Painter
+        {
+            Settings = new([new(1, 1)])
+            {
+                Steps    = new SettingRange(20, 80, 50),
+                Guidance = new SettingRange(1, 8, 3),
+                Loras    = [new ImageLora("ink", "Ink", "Ink and wash.") { Strength = new SettingRange(0.2, 1.2, 1) },
+                            new ImageLora("fast", "Fast", "In eight steps.") { OwnSampler = true, NegativePrompts = false }],
+            },
+        };
+        var tool = new GenerateImageTool(painter, null, Files);
+
+        var offered = tool.Parameters.ToDictionary(p => p.Name);
+        Assert.AreEqual(("integer", "number", "number"), (offered["steps"].Type, offered["guidance"].Type, offered["lora_strength"].Type));
+        StringAssert.Contains(offered["steps"].Description, "20 to 80, 50 its own", "the range, and the model's own");
+        StringAssert.Contains(offered["lora_strength"].Description, "ink: from 0.2 to 1.2, 1 its own");
+        Assert.IsFalse(offered["lora_strength"].Description.Contains("fast:"), "a distillation is drawn at its own strength");
+        Assert.IsFalse(new GenerateImageTool(new Painter(), null, Files).Parameters.Any(p => p.Name is "steps" or "guidance" or "lora_strength"),
+                       "a model that lets none be set offers none");
+
+        var made = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["steps"] = 30, ["guidance"] = 4.5, ["lora"] = "ink", ["lora_strength"] = 0.6 }, default);
+        Assert.IsTrue(made.Success, made.ModelText);
+        var asked = painter.Asked.Single();
+        Assert.AreEqual(((int?)30, (double?)4.5, (double?)0.6), (asked.Steps, asked.Guidance, asked.LoraStrength));
+
+        foreach (var outside in new[]
+                 {
+                     new JsonObject { ["prompt"] = "a heron", ["steps"] = 90 },
+                     new JsonObject { ["prompt"] = "a heron", ["guidance"] = 9 },
+                     new JsonObject { ["prompt"] = "a heron", ["lora"] = "ink", ["lora_strength"] = 2 },
+                     new JsonObject { ["prompt"] = "a heron", ["lora"] = "fast", ["steps"] = 30 },
+                     new JsonObject { ["prompt"] = "a heron", ["lora_strength"] = 0.5 },
+                 })
+            Assert.IsFalse((await tool.InvokeAsync(outside, default)).Success, outside.ToJsonString());
+        Assert.AreEqual(1, painter.Asked.Count, "nothing outside what the model offers is asked of it");
+    }
+
+    [TestMethod]
     public void ASettingNoModelOffers_IsNotOffered_AndOneOnlyHighQualityOffers_SaysSo()
     {
         var standard = new Painter();
@@ -593,6 +633,8 @@ public class GenerationToolsTests
                 ? Task.FromException<GeneratedMedia>(new LlmProviderException(refusal))
                 : Task.FromResult(new GeneratedMedia(new MediaBytes(Drawn, "image/png"), "a fox, curled up"));
         }
+
+        public string ModelName => "Painter";
     }
 
     private sealed class Filmer : IVideoGenerationProvider

@@ -137,12 +137,21 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
             Seeds                  = settings.Seeds,
             NegativePrompts        = settings.NegativePrompts,
             TransparentBackgrounds = settings.TransparentBackgrounds,
-            Loras                  = [.. settings.Loras.Select(l => new PictureLora(l.Id, l.Name, l.Description, l.NegativePrompts))],
+            Loras                  = [.. settings.Loras.Select(l => new PictureLora(l.Id, l.Name, l.Description, l.NegativePrompts)
+                                      {
+                                          OwnSampler = l.OwnSampler,
+                                          Strength   = RangeOf(l.Strength),
+                                      })],
+            Model                  = model.ModelName,
+            Steps                  = RangeOf(settings.Steps),
+            Guidance               = RangeOf(settings.Guidance),
             Sources                = model.MaxSources,
             Masks                  = model.Masks,
             KeepsSourceProportions = settings.KeepsSourceProportions,
         };
     }
+
+    private static PictureRange? RangeOf(SettingRange? range) => range is null ? null : new(range.Min, range.Max, range.Default);
 
     public PictureJob MakePicture(PictureAsked picture)
     {
@@ -168,6 +177,9 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         if (picture.NegativePrompt is { Length: > 0 } keep)  arguments["negative_prompt"]        = keep;
         if (picture.TransparentBackground)                   arguments["transparent_background"] = true;
         if (picture.Lora is { Length: > 0 } lora)            arguments["lora"]                   = lora;
+        if (picture.Steps is { } steps)                      arguments["steps"]                  = steps;
+        if (picture.Guidance is { } guidance)                arguments["guidance"]               = guidance;
+        if (picture.LoraStrength is { } strength)            arguments["lora_strength"]          = strength;
         var (_, job, ended) = jobs.Start(tool, arguments, origin: null);
         return PictureJobOf(job, ended);
     }
@@ -189,6 +201,8 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         };
         if (edit.Mask is { } mask) arguments["mask"] = mask;
         if (edit.Seed is { } seed) arguments["seed"] = seed;
+        if (edit.Steps is { } steps) arguments["steps"] = steps;
+        if (edit.Guidance is { } guidance) arguments["guidance"] = guidance;
         var (_, job, ended) = jobs.Start(tool, arguments, origin: null);
         return PictureJobOf(job, ended);
     }

@@ -213,6 +213,7 @@
                                                 <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
                                             </Button>
                                         </Grid>
+                                        <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
                                     </StackPanel>
                                 </StackPanel>
                             </views:FoldingGroup>
@@ -318,6 +319,7 @@
                                             <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
                                         </Button>
                                     </Grid>
+                                    <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
                                 </StackPanel>
                             </views:FoldingGroup>
 
@@ -819,10 +821,11 @@
                                                 <icons:IconGlyph Icon="fluent:dismiss" FontSize="14"/>
                                             </Button>
                                         </Grid>
+                                        <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
                                     </StackPanel>
                                 </StackPanel>
                             </views:FoldingGroup>
-                        </StackPanel>
+                                    </StackPanel>
 
                         <!-- ── Retouch: what fills where the marks and the selection were, and erasing them ── -->
                         <StackPanel IsVisible="{Binding Editor.IsRetouchTool}">
