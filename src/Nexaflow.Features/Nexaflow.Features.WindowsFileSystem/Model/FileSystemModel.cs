@@ -16,8 +16,40 @@ namespace Nexaflow.Features.WindowsFileSystem.Model;
 /// </summary>
 public sealed class FileSystemModel
 {
+    /// <summary>How the browser lists a folder, remembered for every browser tab.</summary>
+    public FileBrowsingConfig Browsing { get; }
+
+    /// <summary>What the reader opens and goes into, which Smart reads; the one every tab of the runtime shares.</summary>
+    public BrowsingHistory History { get; }
+
+    /// <summary>The Smart view of a place, the list's arrangement while <see cref="FileBrowsingConfig.Smart"/> is on.</summary>
+    public SmartArrangement Smart { get; }
+
+    /// <summary>Turns the Smart view on or off for this tab, and remembers it for every tab.</summary>
+    public void UseSmart(bool on)
+    {
+        Browsing.Smart           = on;
+        Pane.Listing.Arrangement = on ? Smart : null;
+    }
+
+    /// <summary>Going into a folder touches it, for Smart to show it among what the reader had lately in the place above.</summary>
+    private void OnLocationChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(FilePaneLocation.CurrentPath) && Location.Folder is { IsHome: false } folder) History.Entered(folder.Path);
+    }
+
+    /// <summary>Whether a file of <paramref name="extension"/> opens in something of Nexaflow's own, the file map says — a command every file has is not one.</summary>
+    private static bool HasViewer(string extension)
+        => FileMapManager.Instance.GetExperiencesForFile(FileSubject.ByName("file" + extension), includeOptional: false)
+                                  .Any(id => id != FileMapManager.EveryFileExperience);
+
+    /// <summary>Whether a folder holds a repository: a .git folder, or the .git file a worktree has.</summary>
+    private async ValueTask<bool> HoldsRepositoryAsync(string folder, CancellationToken ct)
+        => Path.IsPathFullyQualified(folder) && await Vfs.ExistsAsync(Path.Combine(folder, ".git"), ct);
+
     public FileSystemModel(IShellServices shell, IReadOnlyDictionary<Type, IFeatureConfig> configs, IVirtualFileSystem vfs,
-                           FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions)
+                           FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions,
+                           BrowsingHistory history)
     {
         Shell         = shell;
         Vfs           = vfs;
@@ -29,6 +61,13 @@ public sealed class FileSystemModel
                             ? apps : new ExternalAppsConfig();
 
         Pane       = shell.FileSystems.CreatePane();
+        History    = history;
+        Browsing   = history.Config;
+        Smart      = new SmartArrangement(history, PlaceRoots.OfThisMachine(), HasViewer, HoldsRepositoryAsync, shell.RunOnUiAsync,
+                                          TimeProvider.System);
+        Pane.ShowsHidden          = Browsing.ShowHiddenFiles;
+        Pane.Listing.Arrangement  = Browsing.Smart ? Smart : null;
+        Location.PropertyChanged += OnLocationChanged;
         Creation   = new FileCreation(Location, vfs, shell);
         Actions    = new SelectionActions(Location, ActionManager, vfs);
         Assistance = new FolderAssistance(this);

@@ -2,7 +2,7 @@
   "Video.Config.Video": "Vidéo",
   "Video.Config.Video.EnableHardwareDecoding": "Utiliser le décodage matériel (plus rapide ; à désactiver si la lecture est instable)",
 
-  "Video.Action.Play": "Lire la vidéo",
+  "Video.Action.AsVideo": "En tant que vidéo",
   "Video.Action.ExperienceDescription": "Lecteur vidéo intégré : lecture, panneau codec et métadonnées, bandeau d'images clés des scènes et plein écran",
 
   "Video.Page.Title": "Vidéo",

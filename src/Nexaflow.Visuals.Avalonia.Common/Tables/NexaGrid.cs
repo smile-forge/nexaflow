@@ -14,6 +14,7 @@ using Avalonia.Metadata;
 using Nexaflow.Interaction.Grid;
 using Nexaflow.Visuals.Avalonia.Common.Tables.Automation;
 using Nexaflow.Visuals.Avalonia.Common.Theming;
+using Avalonia.Controls.Templates;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 
@@ -73,6 +74,10 @@ public partial class NexaGrid : TemplatedControl
 
     public static readonly StyledProperty<ICommand?> RowActivatedCommandProperty =
         AvaloniaProperty.Register<NexaGrid, ICommand?>(nameof(RowActivatedCommand));
+
+    /// <summary>Draws a row whose item is an <see cref="IGridSection"/>: a heading across the grid, over the rows it gathers.</summary>
+    public static readonly StyledProperty<IDataTemplate?> SectionTemplateProperty =
+        AvaloniaProperty.Register<NexaGrid, IDataTemplate?>(nameof(SectionTemplate));
 
     public static readonly RoutedEvent<NexaGridSortEventArgs> SortRequestedEvent =
         RoutedEvent.Register<NexaGrid, NexaGridSortEventArgs>(nameof(SortRequested), RoutingStrategies.Bubble);
@@ -200,6 +205,13 @@ public partial class NexaGrid : TemplatedControl
     {
         get => GetValue(RowActivatedCommandProperty);
         set => SetValue(RowActivatedCommandProperty, value);
+    }
+
+    /// <summary>How a heading row (an <see cref="IGridSection"/> item) is drawn, across every column.</summary>
+    public IDataTemplate? SectionTemplate
+    {
+        get => GetValue(SectionTemplateProperty);
+        set => SetValue(SectionTemplateProperty, value);
     }
 
     /// <summary>What is selected and where the keyboard is, by index.</summary>
@@ -365,6 +377,8 @@ public partial class NexaGrid : TemplatedControl
         else if (change.Property == SelectionModeProperty) _selection.Mode = SelectionMode;
         else if (change.Property == ShowsRowLinesProperty)
             foreach (var row in RealizedRows) row.SetLined(ShowsRowLines);
+        else if (change.Property == SectionTemplateProperty)
+            foreach (var row in RealizedRows) row.RefreshSection();
     }
 
     // ── The rows ───────────────────────────────────────────────────────────

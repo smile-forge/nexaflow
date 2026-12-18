@@ -10,6 +10,10 @@ Browses the drives and folders on this PC and acts on the files in them.
 - Go to a path by typing it into the bar at the bottom after `>` — `> C:\data`, `> %AppData%`, or a folder name relative to where you are. A full path is recognised there without the `>`.
 - Right-click a folder in the tree for Open in right pane, which puts a second folder beside this one.
 - F5 re-reads the folder. Clicking the folder or file tally under the list shows only that kind; clicking it again shows both.
+- Hidden and system files are left out of the list and the tree, and counted in the tally — "8 folders (2 hidden)". Hidden files, above the actions beside the list, shows them in every browser tab, and is remembered. [Show me](locate:FileSystem_HiddenFilesToggle)
+- Smart, above Hidden files, arranges a folder by the kind of place it is. Your own folders lead with what you touched lately — changed, downloaded or opened here — under Today, Yesterday, Last week, Last month and Older, and put litter and old files nothing opens under Less likely to matter. A project (a solution, a project file, or a Git repository) leads with this week's changes and puts what builds made under Made by builds. Windows, Program Files, AppData and a drive's root list as Explorer does, with today's changes on top. [Show me](locate:FileSystem_SmartToggle)
+- Click a heading to fold it; the folds are kept for each folder. Clicking a column header sorts by that column instead, until you go to another folder. Smart off lists every folder by name, folders first.
+- Under Smart, five or more files whose names differ only in their numbers — IMG_0001.jpg to IMG_0400.jpg — stand as one stack, with a count and their date span. Its arrow, or Right and Left, opens and shuts it. Choosing the stack chooses every file in it, to open, copy or drag.
 
 ## Linux (WSL)
 
@@ -29,7 +33,7 @@ Browses the drives and folders on this PC and acts on the files in them.
 
 ## Opening a file
 
-- Double-click a file, or press Enter on it in the list — F6 takes you to the folder tree and then the list, and typing the first letters of a name goes to it. Shift+Enter opens the one row selected from anywhere on the page. It opens in whichever built-in viewer claims its type, and in the Windows default program when none does.
+- Double-click a file, or press Enter on it in the list — F6 takes you to the folder tree and then the list, and typing the first letters of a name goes to it. Shift+Enter opens the one row selected from anywhere on the page. It opens in whichever built-in viewer claims its type, in the Windows default program when none does, and as text or as bytes — whichever it holds — when Windows has no program for it either.
 - A `.zip`, `.7z`, `.tar.gz`, `.iso` or `.vhd` opens in place — you browse inside it as though it were a folder. A file that merely happens to be a container, like `.docx` or `.eml`, keeps its own viewer.
 - Define New fixes what a type opens with from then on: a viewer inside the app or an outside program, applied to this one file, to that extension in this folder, or to the extension anywhere. [Show me](locate:DefineNew_TargetInternal,DefineNew_TargetNewApp)
 

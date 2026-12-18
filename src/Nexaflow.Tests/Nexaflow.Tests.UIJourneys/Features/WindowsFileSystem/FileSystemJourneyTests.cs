@@ -36,6 +36,9 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem.UI;
 [CoversNode("win-file-system")]
 public partial class FileSystemJourneyTests : UiJourneyTestBase
 {
+    /// <summary>A file the folder holds with Windows' hidden flag, which the list leaves out until Hidden files shows it.</summary>
+    private const string HiddenName = "kept-out.txt";
+
     private const string TemplateBody = "TEMPLATE-CONTENT-XYZ";
 
     /// <summary>The operations pass waits on real copies, zips and extractions of hundreds of megabytes.</summary>
@@ -43,6 +46,19 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
 
     private string _folder = null!;
     private string _sourceTemplate = null!;
+
+    /// <summary>
+    /// Smart starts off, so the passes before the listing's read the folder as Explorer lists it — the five bulk files one by
+    /// one — and the listing pass turns it on to see them stacked.
+    /// </summary>
+    protected override void SeedConfig(string configDir)
+    {
+        base.SeedConfig(configDir);
+        var version  = System.Diagnostics.FileVersionInfo.GetVersionInfo(BuiltOutput.App).FileVersion ?? "1.0.0.0";
+        var browsing = Path.Combine(configDir, "filebrowsing");
+        Directory.CreateDirectory(browsing);
+        File.WriteAllText(Path.Combine(browsing, $"config_{version}.json"), """{ "ConfigName": "filebrowsing", "Smart": false }""");
+    }
 
     protected override void OnUISetup()
     {
@@ -52,6 +68,10 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
 
         // Enough rows that a band can cross several and still leave empty space to start the drag in.
         for (int i = 1; i <= 5; i++) File.WriteAllText(Path.Combine(_folder, $"bulk-{i}.txt"), "x");
+
+        var hidden = Path.Combine(_folder, HiddenName);
+        File.WriteAllText(hidden, "x");
+        File.SetAttributes(hidden, File.GetAttributes(hidden) | FileAttributes.Hidden);
 
         _sourceTemplate = Path.Combine(TestTemp.Root,
             "nexaflow-tplsrc-" + Guid.NewGuid().ToString("N") + ".md");
@@ -436,6 +456,15 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
                 && TypeShownFor(list, "hello.txt") is { Length: > 0 } text && text != "TXT";
         });
 
+        // A hidden file is left out of the list until Hidden files, above the actions, shows it; switched off again, it goes.
+        Check("a hidden file is left out of the list", () =>
+            FindInFileList("bulk-1.txt", Affordable(8)) is not null && list.FindFirstChild(cf => cf.ByName(HiddenName)) is null);
+        Check("Hidden files lists it", () =>
+            SetToggle("FileSystem_HiddenFilesToggle", true) && FindInFileList(HiddenName, Affordable(8)) is not null);
+        Check("Hidden files off leaves it out again", () =>
+            SetToggle("FileSystem_HiddenFilesToggle", false)
+            && WaitForFs(() => list.FindFirstChild(cf => cf.ByName(HiddenName)) is null, Affordable(8)));
+
         Check("no Status column outside a synced folder", () =>
             list.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.HeaderItem).And(cf.ByName("Status"))) is null);
 
@@ -469,6 +498,23 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
             Thread.Sleep(300);
             return list.FindFirstChild(cf => cf.ByName("bulk-3.txt")) is { } row && row.Patterns.SelectionItem.Pattern.IsSelected.Value;
         });
+
+        // Smart, above Hidden files, arranges the folder and stacks the five files named alike into one row; its chevron
+        // opens them beneath it, and Smart off lists them one by one again.
+        const string bulkStack = "bulk-1.txt \u2013 bulk-5.txt";
+        Check("Smart stacks the files named alike into one row", () =>
+            SetToggle("FileSystem_SmartToggle", true) && FindInFileList(bulkStack, Affordable(8)) is not null
+            && WaitForFs(() => list.FindFirstChild(cf => cf.ByName("bulk-3.txt")) is null, Affordable(4)));
+        Check("the stack's chevron opens its files beneath it", () =>
+        {
+            if (list.FindFirstDescendant(cf => cf.ByAutomationId("FileList_StackToggle")) is not { } chevron) return false;
+            chevron.AsButton().Invoke();
+            Wait.UntilInputIsProcessed();
+            return WaitForFs(() => list.FindFirstChild(cf => cf.ByName("bulk-3.txt")) is not null, Affordable(4));
+        });
+        Check("Smart off lists the folder one by one again", () =>
+            SetToggle("FileSystem_SmartToggle", false)
+            && WaitForFs(() => list.FindFirstChild(cf => cf.ByName(bulkStack)) is null, Affordable(8)));
 
         // A header dragged past its neighbour moves its column there; dragged back, the list is as it was.
         Check("Dragging the Type header before Name moves the column", () =>

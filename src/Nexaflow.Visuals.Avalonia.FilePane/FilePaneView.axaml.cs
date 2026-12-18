@@ -15,6 +15,7 @@ using Nexaflow.Visuals.Avalonia.Common.Tables;
 using Nexaflow.Visuals.Avalonia.FilePane.Controls;
 using HeldKeys = Avalonia.Input.KeyModifiers;
 using Avalonia.Automation;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Visuals.Avalonia.FilePane;
 
@@ -143,12 +144,28 @@ public partial class FilePaneView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _model?.Attach();
+        RowDensity.Changed += OnRowDensityChanged;
+        ApplyRowDensity();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         _model?.Detach();
+        RowDensity.Changed -= OnRowDensityChanged;
+    }
+
+    /// <summary>How tall a row of the lists is in compact view.</summary>
+    private const double CompactRowHeight = 23;
+
+    private void OnRowDensityChanged(object? sender, EventArgs e) => ApplyRowDensity();
+
+    /// <summary>The lists' rows and the tree's as close together as the shell's Compact view says.</summary>
+    private void ApplyRowDensity()
+    {
+        FileListView.RowHeight  = RowDensity.RowHeight(CompactRowHeight);
+        DriveListView.RowHeight = RowDensity.RowHeight(CompactRowHeight);
+        DirectoryTree.Classes.Set("spacious", !RowDensity.IsCompact);
     }
 
     private void Hook(FilePaneModel model)
@@ -191,6 +208,11 @@ public partial class FilePaneView : UserControl
     {
         // The place left behind stands until the new one's rows replace it: what was selected in it is not now, and a name being
         // typed over in it is let go.
+        if (e.PropertyName == nameof(FilePaneListing.Rows))
+        {
+            ShowRows();
+            return;
+        }
         if (e.PropertyName == nameof(FilePaneListing.HoldsPreviousFolder) && _model?.Listing.HoldsPreviousFolder == true)
         {
             FileListView.CancelEdit();
@@ -214,7 +236,8 @@ public partial class FilePaneView : UserControl
         hidden.IsVisible   = false;
         shown.IsVisible    = ShowsList;
         Footer.IsVisible   = ShowsList;
-        if (!ReferenceEquals(shown.ItemsSource, _model.Listing.Entries)) shown.ItemsSource = _model.Listing.Entries;
+        // The place's rows as sorted, or as the page arranges them under headings — whichever the listing shows now.
+        if (!ReferenceEquals(shown.ItemsSource, _model.Listing.Rows)) shown.ItemsSource = _model.Listing.Rows;
     }
 
     private void LayOutTree()
@@ -230,7 +253,14 @@ public partial class FilePaneView : UserControl
     private void ApplyRowFilter()
     {
         var shows = _model?.RowFilter;
-        FileListView.RowFilter = shows is null ? null : row => row is FilePaneItem item && shows(item);
+        // A heading stays while any row beneath it is let through, and a stack while any of its files is.
+        FileListView.RowFilter = shows is null ? null : row => row switch
+        {
+            FilePaneSection section => section.Rows.Any(held => held is FilePaneStack stack ? stack.Members.Any(m => shows(m)) : shows(held)),
+            FilePaneStack stack     => stack.Members.Any(member => shows(member)),
+            FilePaneItem item       => shows(item),
+            _                       => false,
+        };
     }
 
     /// <summary>
@@ -315,7 +345,7 @@ public partial class FilePaneView : UserControl
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is not NexaGrid { IsVisible: true } list || _model is null) return;
-        _model.Selection = [.. list.SelectedItems.OfType<FilePaneItem>()];
+        _model.Selection = FilePaneListing.EntriesOf(list.SelectedItems);   // a stack chosen is its files
     }
 
     /// <summary>
@@ -339,7 +369,22 @@ public partial class FilePaneView : UserControl
     /// one, else as its place opens such things.</summary>
     private void OnListRowActivated(object? sender, NexaGridRowEventArgs e)
     {
-        if (e.Item is not FilePaneItem item || e.Modifiers != HeldKeys.None || _model is null) return;
+        if (_model is null) return;
+        // A heading shuts its rows away or opens them; a stack opens its files beneath it, or shuts them.
+        if (e.Item is FilePaneSection section)
+        {
+            e.Handled = true;
+            _model.Listing.ToggleSection(section);
+            return;
+        }
+        if (e.Modifiers != HeldKeys.None) return;
+        if (e.Item is FilePaneStack stack)
+        {
+            e.Handled = true;
+            _model.Listing.ToggleStack(stack);
+            return;
+        }
+        if (e.Item is not FilePaneItem item) return;
         e.Handled = true;
         if (_model.Commands?.Open(item) != true) _ = _model.Navigation.OpenAsync(item);
     }
@@ -350,6 +395,16 @@ public partial class FilePaneView : UserControl
         if (_model?.Listing.HoldsPreviousFolder == true && (Inside(e.Source, FileListView) || Inside(e.Source, DriveListView)))
         {
             e.Handled = true;
+            return;
+        }
+
+        // An arranged list's Right opens the stack selected, and Left shuts it.
+        if (_model is { Listing.IsArranged: true } arranged && e.Key is Key.Right or Key.Left && e.KeyModifiers == HeldKeys.None
+            && Inside(e.Source, FileListView) && FileListView.SelectedItems.Count == 1 && FileListView.SelectedItem is FilePaneStack stack
+            && stack.IsExpanded != (e.Key == Key.Right))
+        {
+            e.Handled = true;
+            arranged.Listing.ToggleStack(stack);
             return;
         }
 
@@ -385,7 +440,9 @@ public partial class FilePaneView : UserControl
     /// <summary>Only what the host says can be renamed opens for its name to be typed over.</summary>
     private void OnRenameStarting(object? sender, NexaGridEditStartingEventArgs e)
     {
-        if (_model is null || e.Item is not FilePaneItem item || _model.Listing.HoldsPreviousFolder || _model.Commands?.CanRename(item) != true)
+        // A stack stands for many files, and has no one name to type over.
+        if (_model is null || e.Item is not FilePaneItem item || item.IsStack || _model.Listing.HoldsPreviousFolder
+            || _model.Commands?.CanRename(item) != true)
             e.Cancel = true;
     }
 
@@ -456,13 +513,20 @@ public partial class FilePaneView : UserControl
             }
 
             _menuOnRelease = list;
-            _menuTargets   = row is null ? [] : [.. list.SelectedItems.OfType<FilePaneItem>()];
+            _menuTargets   = row is not { DataContext: FilePaneItem } ? [] : FilePaneListing.EntriesOf(list.SelectedItems);
             e.Handled = true;
             return;
         }
 
         if (!point.Properties.IsLeftButtonPressed) return;
         _deselectOnRelease = null;
+
+        // A heading is the grid's to fold: it neither clears the selection nor starts a drag.
+        if (row?.DataContext is FilePaneSection)
+        {
+            _listDrag.Disarm();
+            return;
+        }
 
         if (row is not { DataContext: FilePaneItem item })
         {
@@ -540,7 +604,7 @@ public partial class FilePaneView : UserControl
     {
         if (_model?.Commands is not { } commands || _pressed is not { } pressed || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
 
-        var paths = await commands.PathsToDragAsync([.. FileListView.SelectedItems.OfType<FilePaneItem>()]);
+        var paths = await commands.PathsToDragAsync(FilePaneListing.EntriesOf(FileListView.SelectedItems));
         if (paths.Count == 0) return;
 
         var point = trigger.GetCurrentPoint(this).Properties;

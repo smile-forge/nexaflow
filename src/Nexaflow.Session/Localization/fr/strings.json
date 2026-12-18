@@ -25,6 +25,7 @@
   "Shell.Config.Shell.Theme": "Thème",
   "Shell.Config.Shell.Language": "Langue",
   "Shell.Config.Shell.TextFontSize": "Taille du texte",
+  "Shell.Config.Shell.CompactView": "Affichage compact",
   "Shell.Config.Shell.PrestartAtLogin": "Démarrer avec Windows",
   "Shell.Config.Shell.KeepWindowReady": "Garder une fenêtre prête",
   "Shell.Config.Shell.DisableAnimationsOnBattery": "Désactiver les animations d'arrière-plan sur batterie",

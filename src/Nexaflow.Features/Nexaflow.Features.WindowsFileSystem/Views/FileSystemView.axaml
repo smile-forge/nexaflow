@@ -151,10 +151,23 @@
                 </Panel>
             </fpv:FilePaneView.ListCover>
             <fpv:FilePaneView.ListSide>
-                <!-- The action strip: what can be done to the selection, two to a row. -->
+                <!-- The action strip: what the list shows, ruled off above what can be done to the selection, two to a row. -->
                 <Border x:Name="ActionStrip" x:DataType="vm:FileSystemViewModel" Width="120"
                         Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
                         IsVisible="{Binding Viewlets.ShowsFiles}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5,6">
+                            <StackPanel Spacing="4">
+                                <ToggleButton Content="{loc:Str WindowsFileSystem.ActionStrip.Smart}" IsChecked="{Binding IsSmart}"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11"
+                                              ToolTip.Tip="{loc:Str WindowsFileSystem.ActionStrip.SmartTip}"
+                                              AutomationProperties.AutomationId="FileSystem_SmartToggle"/>
+                                <ToggleButton Content="{loc:Str WindowsFileSystem.ActionStrip.HiddenFiles}" IsChecked="{Binding ShowsHiddenFiles}"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11"
+                                              ToolTip.Tip="{loc:Str WindowsFileSystem.ActionStrip.HiddenFilesTip}"
+                                              AutomationProperties.AutomationId="FileSystem_HiddenFilesToggle"/>
+                            </StackPanel>
+                        </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding FileActions}" Margin="4,6" VerticalAlignment="Top">
                             <ItemsControl.ItemsPanel>
@@ -190,6 +203,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+                    </DockPanel>
                 </Border>
             </fpv:FilePaneView.ListSide>
         </fpv:FilePaneView><!-- ── Modal overlays: over the whole page, tree and all ── -->

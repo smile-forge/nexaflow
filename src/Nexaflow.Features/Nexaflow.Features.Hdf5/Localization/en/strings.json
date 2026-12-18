@@ -1,5 +1,5 @@
 {
-  "Hdf5.Action.Open": "Open in HDF5 viewer",
+  "Hdf5.Action.AsHdf5": "As HDF5",
   "Hdf5.Action.OpenDescription": "Open an HDF5 file with its object tree, a table over any dataset, and a drawer of each object's type, storage and attributes.",
   "Hdf5.Action.OpenTooltip": "Browse this HDF5 file's groups, datasets and attributes",
   "Hdf5.Attributes.CopyName": "Copy name",

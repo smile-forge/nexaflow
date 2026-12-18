@@ -1,13 +1,13 @@
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Writing.Model;
 using Nexaflow.Icons;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Writing.FileActions;
 
 /// <summary>
-/// Opens a text file in a Writing page, as writing: its lines drawn as one page of flowing text, read-only until editing starts. Offered
-/// beside the text page rather than in its place, so a text file still opens as text.
+/// Opens a file in a Writing page, as writing, in the format its extension names — a Markdown document or package, a tune — and as
+/// plain flowing text where none does, read-only until editing starts. The default for the formats that are writing; offered beside the
+/// text page for a plain text file, so that still opens as text.
 /// </summary>
 public sealed class AsWritingAction(IShellServices shellServices) : IFileAction, ICacheable
 {
@@ -38,10 +38,6 @@ public sealed class AsWritingAction(IShellServices shellServices) : IFileAction,
         return Task.FromResult(false);
     }
 
-    /// <summary>What a Writing page is opened with to show <paramref name="path"/> as plain text, whatever its extension.</summary>
-    private static Dictionary<string, string> Opening(string path) => new()
-    {
-        ["path"]                                 = path,
-        [WritingTabRegistration.FormatParameter] = PlainWritingFormat.FormatId,
-    };
+    /// <summary>What a Writing page is opened with to show <paramref name="path"/>: the page picks the format its extension names.</summary>
+    private static Dictionary<string, string> Opening(string path) => new() { ["path"] = path };
 }

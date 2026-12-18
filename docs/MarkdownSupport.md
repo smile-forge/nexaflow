@@ -2092,7 +2092,7 @@ maths is one of them.
 | Touch point | Where |
 |---|---|
 | Which extensions are one block, and in what language | [`SingleBlockFiles`](../src/Nexaflow.Features/Nexaflow.Features.Markdown/SingleBlockFiles.cs) — one row per file type |
-| The tab that opens | [`ShowMusicAction`](../src/Nexaflow.Features/Nexaflow.Features.Markdown/FileActions/ShowMusicAction.cs), experience `/text/music` |
+| The tab that opens | [`AsWritingAction`](../src/Nexaflow.Features/Nexaflow.Features.Writing/FileActions/AsWritingAction.cs), experience `/text/writing`, which opens the file in the format claiming its extension ([`MarkdownWritingFormat`](../src/Nexaflow.Features/Nexaflow.Features.Writing.Markdown/MarkdownWritingFormat.cs)) |
 | The extension → experience mapping | `default-filemap.json` |
 | The editor property | [`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurface.cs) |
 

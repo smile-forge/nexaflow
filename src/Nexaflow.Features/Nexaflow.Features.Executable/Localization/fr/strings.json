@@ -118,7 +118,7 @@
   "Executable.Inspector.ILOnly": "IL uniquement",
   "Executable.Inspector.ImageBase": "Base de l'image",
   "Executable.Inspector.Imports": "Importations",
-  "Executable.Inspector.Inspect": "Inspecter",
+  "Executable.Inspector.AsExecutable": "En tant qu'exécutable",
   "Executable.Inspector.InternalName": "Nom interne",
   "Executable.Inspector.Issuer": "Émetteur",
   "Executable.Inspector.LegitimateCodeRarelyNeedsBoth": "Du code légitime a rarement besoin des deux",

@@ -8,7 +8,7 @@
   "Images.Action.ViewerDescription": "Image Viewer",
   "Images.Action.Album": "Album",
   "Images.Action.Slideshow": "Slideshow",
-  "Images.Action.Edit": "Edit",
+  "Images.Action.AsImageEditor": "As Image Editor",
   "Images.Action.EditTip": "Edit in the image editor",
   "Images.Action.EditDescription": "Image Editor",
   "Images.Action.RevertEdits": "Revert edits",

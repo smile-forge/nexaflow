@@ -1,0 +1,225 @@
+{
+  "branch": "claude/windows-file-system-view-4d8a52",
+  "nodes": {
+    "opt-shell-compact-view": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Theming/RowDensity.cs",
+          "class": "RowDensity"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "ApplyRowDensity"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ShellCompactViewTests.cs",
+            "class": "ShellCompactViewTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Core/SetupWizardTests.cs",
+            "class": "SetupWizardTests",
+            "method": "FirstRunWizard_ConfiguresEveryStep_AndPersistsToDisk"
+          }
+        ]
+      }
+    },
+    "winfs-hidden-files": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneShowing.cs",
+          "class": "FilePaneShowing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneListing.cs",
+          "class": "FilePaneListing",
+          "method": "ProduceEntriesAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/ViewModels/FileSystemViewModel.cs",
+          "class": "FileSystemViewModel",
+          "method": "ShowsHiddenFiles"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/Model/FilePaneListingTests.cs",
+            "class": "FilePaneListingTests",
+            "method": "WhatThePlaceHides_IsLeftOutOfTheListAndTheTree_AndCounted_UntilThePaneShowsIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/WindowsFileSystem/FileSystemJourneyTests.cs",
+            "class": "FileSystemJourneyTests",
+            "method": "RunListingPass"
+          }
+        ]
+      }
+    },
+    "markdown-open-action": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/WritingTabRegistration.cs",
+          "class": "WritingTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/features.md",
+          "title_path": [
+            "Building a Feature",
+            "Tab parameters convention"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/FileActions/AsWritingAction.cs",
+          "class": "AsWritingAction",
+          "method": "PerformActionAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Markdown/MarkdownDocumentWorkJourneyTests.cs",
+            "class": "MarkdownDocumentWorkJourneyTests",
+            "method": "AWholeDocument_IsSummarisedAndTranslatedBesideIt_TheSummaryLeadingBackToEachSection"
+          }
+        ]
+      }
+    },
+    "winfs-smart": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/SmartArrangement.cs",
+          "class": "SmartArrangement"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/PlaceProfiler.cs",
+          "class": "PlaceProfiler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Services/BrowsingHistory.cs",
+          "class": "BrowsingHistory"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneListing.cs",
+          "class": "FilePaneListing",
+          "method": "Rearrange"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/SmartArrangementTests.cs",
+            "class": "SmartArrangementTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/Model/FilePaneArrangementTests.cs",
+            "class": "FilePaneArrangementTests",
+            "method": "Headings_GatherTheirRows_AShutOneHidesThem_AndThePlacesOwnRowsAreUntouched"
+          }
+        ]
+      }
+    },
+    "winfs-stacks": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneStack.cs",
+          "class": "FilePaneStacks"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneStack.cs",
+          "class": "FilePaneStack"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneListing.cs",
+          "class": "FilePaneListing",
+          "method": "ToggleStack"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/Model/FilePaneArrangementTests.cs",
+            "class": "FilePaneArrangementTests",
+            "method": "AStack_OpensItsFilesBeneathIt_AndChosen_StandsForThemAll"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/Model/FilePaneArrangementTests.cs",
+            "class": "FilePaneArrangementTests",
+            "method": "FilesNamedAlike_GatherFromFive_InTheOrderTheirNumbersRun_FoldersAndNamesWithNoDigitNever"
+          }
+        ]
+      }
+    },
+    "nexa-grid-sections": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/IGridSection.cs",
+          "class": "IGridSection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridRow.cs",
+          "class": "NexaGridRow",
+          "method": "RefreshSection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Input.cs",
+          "class": "NexaGrid",
+          "method": "PastSections"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridTests.cs",
+            "class": "NexaGridTests",
+            "method": "AHeading_IsDrawnAcross_NeverChosen_PassedByTheKeyboard_AndActivatedByAPress"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 12,
+  "touched_nodes": [
+    "markdown-open-action",
+    "nexa-grid-sections",
+    "opt-shell-compact-view",
+    "winfs-hidden-files",
+    "winfs-smart",
+    "winfs-stacks"
+  ]
+}

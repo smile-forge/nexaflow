@@ -1,5 +1,5 @@
 {
-  "Hdf5.Action.Open": "Ouvrir dans la visionneuse HDF5",
+  "Hdf5.Action.AsHdf5": "En tant que HDF5",
   "Hdf5.Action.OpenDescription": "Ouvrir un fichier HDF5 avec son arborescence d'objets, un tableau sur n'importe quel jeu de données et un panneau du type, du stockage et des attributs de chaque objet.",
   "Hdf5.Action.OpenTooltip": "Parcourir les groupes, jeux de données et attributs de ce fichier HDF5",
   "Hdf5.Attributes.CopyName": "Copier le nom",

@@ -99,7 +99,8 @@ public class FileSystemViewTests
     {
         var shell      = Shell();
         var ai         = Substitute.For<IAIService>();
-        var configs    = new Dictionary<Type, IFeatureConfig>();
+        // The views are read here as the place lists them; Smart's arranging of them is read by its own tests.
+        var configs    = new Dictionary<Type, IFeatureConfig> { [typeof(FileBrowsingConfig)] = new FileBrowsingConfig { Smart = false } };
         var vfs        = VirtualFileSystem.Instance;
         var companions = new FileCompanions(shell);
         var operations = new FileOperationQueue(shell, vfs, companions);
@@ -110,8 +111,8 @@ public class FileSystemViewTests
         shell.RunOnUiAsync(Arg.Any<Func<Task<IReadOnlyList<FilePaneItem>>>>())
              .Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Func<Task<IReadOnlyList<FilePaneItem>>>>()));
         return folder is null
-            ? FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions)
-            : new FileSystemViewModel(folder, shell, ai, configs, vfs, registry, operations, companions);
+            ? FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions, new BrowsingHistory(shell, configs))
+            : new FileSystemViewModel(folder, shell, ai, configs, vfs, registry, operations, companions, new BrowsingHistory(shell, configs));
     }
 
     private static Window Show(Control view)

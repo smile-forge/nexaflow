@@ -17,6 +17,7 @@ public sealed class ShellAppearance(ThemeManager themes, BatteryAnimationGuard b
         Themes.Apply(shell.Theme);
         battery.SetDisableOnBattery(shell.DisableAnimationsOnBattery);
         TextTypography.BaseFontSize = shell.TextFontSize;
+        RowDensity.IsCompact        = shell.CompactView;
     }
 
     /// <summary>The features' theme dictionaries, merged below every theme as each feature activates.</summary>
