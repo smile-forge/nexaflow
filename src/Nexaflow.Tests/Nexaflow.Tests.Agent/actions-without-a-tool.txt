@@ -451,29 +451,29 @@ action:Tabular/Tabular_TemplatePanelClose  unreviewed
 action:Tabular/Tabular_TemplateSave  unreviewed
 action:Tabular/Tabular_TemplateThis  unreviewed
 action:Tabular/TabularTemplates_Remove  unreviewed
-action:Text/Text_CloseFind  unreviewed
-action:Text/Text_Copy  unreviewed
-action:Text/Text_Cut  unreviewed
-action:Text/Text_EditToggle  unreviewed
-action:Text/Text_Find  unreviewed
-action:Text/Text_FindMenu  unreviewed
-action:Text/Text_FindNext  unreviewed
-action:Text/Text_FindPrevious  unreviewed
-action:Text/Text_GoToLine  unreviewed
-action:Text/Text_GoToLineGo  unreviewed
-action:Text/Text_LineNumbers  unreviewed
-action:Text/Text_MatchCase  unreviewed
-action:Text/Text_Monitor  unreviewed
-action:Text/Text_Paste  unreviewed
-action:Text/Text_Redo  unreviewed
-action:Text/Text_Replace  unreviewed
-action:Text/Text_SplitClose  unreviewed
-action:Text/Text_SplitNow  unreviewed
-action:Text/Text_SplitToggle  unreviewed
-action:Text/Text_Undo  unreviewed
-action:Text/Text_UseRegex  unreviewed
-action:Text/Text_UseWildcards  unreviewed
-action:Text/Text_WordWrap  unreviewed
+action:Text/Text_CloseFind  no-tool: visual - closes the find bar
+action:Text/Text_Copy  no-tool: the clipboard is the person's; copy_visible_text puts what is on screen on it
+action:Text/Text_Cut  no-tool: the clipboard is the person's
+
+action:Text/Text_Find  no-tool: visual - opens the find bar; find_text shows its search there
+action:Text/Text_FindMenu  no-tool: visual - opens the find menu
+
+
+
+
+
+action:Text/Text_MatchCase  no-tool: an input the find_text tool takes as 'case_sensitive'
+
+action:Text/Text_Paste  no-tool: the clipboard is the person's
+
+action:Text/Text_Replace  no-tool: replaces the one match the reader is at; replace_in_range and replace_all replace by the lines the model names
+action:Text/Text_SplitClose  no-tool: visual - closes the split panel
+
+action:Text/Text_SplitToggle  no-tool: visual - opens the split panel; split_file takes the mode and the value
+
+action:Text/Text_UseRegex  no-tool: an input the find_text tool takes as 'regex'
+action:Text/Text_UseWildcards  no-tool: a way of writing a search; find_text's regex says everything it does
+
 action:UsbProbe.AudioTools/UsbAudio_Identify  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_PickFile  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_Play  unreviewed
@@ -1202,13 +1202,13 @@ action:Tabular/Tabular_ShownRows  unreviewed
 action:Tabular/Tabular_ShowOnlyCompatible  unreviewed
 action:Tabular/Tabular_TemplateName  unreviewed
 action:Tabular/TabularView  unreviewed
-action:Text/Text_Encoding  unreviewed
-action:Text/Text_FindMenu_Find  unreviewed
-action:Text/Text_FindMenu_Replace  unreviewed
-action:Text/Text_GoToLineBox  unreviewed
-action:Text/Text_SplitMode  unreviewed
-action:Text/Text_SplitValue  unreviewed
-action:Text/TextView  unreviewed
+
+action:Text/Text_FindMenu_Find  no-tool: visual - opens the find bar; find_text shows its search there
+action:Text/Text_FindMenu_Replace  no-tool: visual - opens the replace row; replace_in_range and replace_all do the replacing
+
+
+
+action:Text/TextView  no-tool: the page itself
 action:UsbProbe.AudioTools/UsbAudio_Channel  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_Duration  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_Frequency  unreviewed

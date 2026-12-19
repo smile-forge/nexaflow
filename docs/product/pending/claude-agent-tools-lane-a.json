@@ -1,0 +1,169 @@
+{
+  "branch": "claude/agent-tools-lane-a",
+  "nodes": {
+    "text-viewer-ai-act-go-to-line": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "GoToLine_LeavesThePageAsTheGoToLineBoxDoes"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-step-through-matches": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "StepThroughMatches_LeavesThePageAsTheNextAndPreviousButtonsDo"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-set-view-options": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "SetViewOptions_LeavesThePageAsTheToolbarTogglesDo"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-set-encoding": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "SetEncoding_LeavesThePageAsTheSelectorDoes"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-set-editing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "SetEditing_LeavesThePageAsTheEditButtonDoes"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-undo": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "UndoAndRedo_LeaveTheDocumentAsTheButtonsDo"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-redo": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "UndoAndRedo_LeaveTheDocumentAsTheButtonsDo"
+          }
+        ]
+      }
+    },
+    "text-viewer-ai-act-split-file": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Text/ClientTools/TextViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TextAgentTests.cs",
+            "class": "TextAgentTests",
+            "method": "SplitFile_WritesThePartsTheSplitPanelDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 16,
+  "touched_nodes": [
+    "text-viewer-ai-act-go-to-line",
+    "text-viewer-ai-act-redo",
+    "text-viewer-ai-act-set-editing",
+    "text-viewer-ai-act-set-encoding",
+    "text-viewer-ai-act-set-view-options",
+    "text-viewer-ai-act-split-file",
+    "text-viewer-ai-act-step-through-matches",
+    "text-viewer-ai-act-undo"
+  ]
+}
