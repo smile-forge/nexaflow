@@ -20,6 +20,8 @@ config:ConsoleConfig.WatcherMaxSeconds
 config:DefaultActionsConfig.Overrides
 config:ExternalAppsConfig.Apps
 config:ExternalAppsConfig.UseRegistryMapping
+config:FileBrowsingConfig.ShowHiddenFiles
+config:FileBrowsingConfig.Smart
 config:GitOptions.GitManagerPath
 config:ImagesConfig.BrushSpacing
 config:ImagesConfig.FoldedPanelGroups

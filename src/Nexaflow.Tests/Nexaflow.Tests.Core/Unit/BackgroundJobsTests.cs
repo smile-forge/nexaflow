@@ -249,6 +249,10 @@ public class BackgroundJobsTests
             Asked.TrySetResult(request);
             return Task.FromResult(new GeneratedMedia(new MediaBytes(Drawn, "image/png")));
         }
+
+        public string ModelName => "Painting";
+
+        public string ModelId => "painting";
     }
 
     [TestMethod]

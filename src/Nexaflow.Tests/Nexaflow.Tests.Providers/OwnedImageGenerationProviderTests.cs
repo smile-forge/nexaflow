@@ -102,6 +102,39 @@ public class OwnedImageGenerationProviderTests
     }
 
     [TestMethod]
+    public async Task ABatch_IsOneDrawingInTheHost_EachPictureYieldedAsItLands_WithItsOwnSeed()
+    {
+        var host = Drawing(new Drawn(0, 2, 1, SharedBytes.Of([1, 2, 3, 4, 5, 6])) { Seed = 40 },
+                           new Drawn(0, 2, 1, SharedBytes.Of([7, 8, 9, 10, 11, 12])) { Seed = 41 });
+
+        var made = new List<GeneratedMedia>();
+        await foreach (var picture in Provider(Here(), host).GenerateImagesAsync(new ImageGenerationRequest("a fox", new MediaAspect(1344, 768)) { Seed = 40 }, 2))
+            made.Add(picture);
+
+        var draw = (Draw)host.Requests.Single();
+        Assert.AreEqual((40L, 2), (draw.Seed, draw.Count), "one drawing of both, from the seed asked for");
+        CollectionAssert.AreEqual(new int?[] { 40, 41 }, made.Select(m => m.Used?.Seed).ToList(), "each picture reports the seed it was drawn from");
+        CollectionAssert.AreEqual(new byte[] { 7, 8, 9, 10, 11, 12 }, PngReader.Read(made[1].Media.Bytes).Rgb);
+    }
+
+    [TestMethod]
+    public async Task ABatchOfMoreThanTheModelDraws_OrFromASeedThatLeavesNoRoomForIt_IsRefused_BeforeTheHostIsAsked()
+    {
+        var host = Drawing();
+        var provider = Provider(Here(), host);
+        Assert.AreEqual(Draw.MaxCount, provider.Settings.MaxPictures);
+
+        async Task DrawAll(ImageGenerationRequest request, int count)
+        {
+            await foreach (var _ in provider.GenerateImagesAsync(request, count)) { }
+        }
+        var fox = new ImageGenerationRequest("a fox", new MediaAspect(1344, 768));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => DrawAll(fox, Draw.MaxCount + 1));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => DrawAll(fox with { Seed = int.MaxValue }, 2));
+        Assert.AreEqual(0, host.Requests.Count);
+    }
+
+    [TestMethod]
     [DataRow(MediaShape.Square, 1024, 1024)]
     [DataRow(MediaShape.Portrait, 768, 1344)]
     public async Task EachShape_IsDrawnAtAboutAMegapixel(MediaShape shape, int width, int height)

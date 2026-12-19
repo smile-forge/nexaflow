@@ -53,7 +53,7 @@ public partial class NotebookView : UserControl, IDisposable
         };
         OutlineList.AddHandler(KeyDownEvent, OnOutlineKeyDown, RoutingStrategies.Tunnel);
 
-        Loaded += (_, _) => _ = model.LoadAsync();
+        Loaded += (_, _) => _ = model.EnsureLoadedAsync();
         DataContext = model;
     }
 

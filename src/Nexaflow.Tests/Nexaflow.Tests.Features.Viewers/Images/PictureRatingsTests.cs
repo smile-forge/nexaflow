@@ -9,6 +9,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using SkiaSharp;
 using Nexaflow.Features.Images.Editing.Recipe;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Tests.Features.Images;
 

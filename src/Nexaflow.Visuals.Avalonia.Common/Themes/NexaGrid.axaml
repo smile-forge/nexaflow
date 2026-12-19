@@ -153,6 +153,9 @@
                     <Border Name="Wash" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"
                             Margin="2,1" CornerRadius="4"/>
                     <g:NexaGridCellsPresenter Name="PART_Cells"/>
+                    <!-- A heading over the rows it gathers, drawn across the row by the grid's SectionTemplate. -->
+                    <ContentPresenter Name="PART_Section" IsVisible="False" HorizontalContentAlignment="Stretch"
+                                      VerticalContentAlignment="Stretch"/>
                     <!-- A row whose item is not read yet: a quiet bar where its words will be, rather than nothing. -->
                     <Border Name="Placeholder" IsVisible="False" Margin="8,7" CornerRadius="3" Opacity="0.6"
                             Background="{DynamicResource SurfaceBrush}"/>
@@ -190,6 +193,12 @@
             <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="^:pending /template/ Border#Placeholder">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^:section /template/ g|NexaGridCellsPresenter#PART_Cells">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:section /template/ ContentPresenter#PART_Section">
             <Setter Property="IsVisible" Value="True"/>
         </Style>
     </ControlTheme>

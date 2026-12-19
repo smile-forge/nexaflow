@@ -250,7 +250,8 @@ when asked which the step needs, so a call it makes is one it was offered. What 
 What each page must have proved is a set of keys made from the code (`AgentCoverageKeys`): `context:<PageKind>` and `open:<PageKind>`
 for each page the feature manager offers, `tool:<PageKind>/<tool>` for each tool an opened page offers, `open:viewlet:<Type>` for each
 viewlet surface and `tool:viewlet:<Type>/<tool>` for each tool it adds, `tool:standing/<tool>` for each tool offered on every page,
-`tool:shell/<tool>` for each the workspace offers on every page (the shell's, what it can make, what it can work through), and
+`tool:shell/<tool>` for each the workspace offers on every page (the shell's, what it can make, what it can work through),
+`tool:files/<tool>` for each a run is given to work on a folder's files through their own pages (`RunPages`), and
 `action:<Owner>/<AutomationId>` for each id the views declare
 (`AutomationIdInventory`, the one inventory the journeys' `AutomationIdJourneyCoverageTests` also holds its list against). A test names
 what it proves with `[AgentCovers("<key>")]`; what none proves yet is in `still-to-cover.txt` of the project,

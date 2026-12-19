@@ -171,4 +171,64 @@ public abstract class ImageEditJourneyBase : UiJourneyTestBase
         encoder.Save(file);
         return path;
     }
+
+    /// <summary>
+    /// The PNG at <paramref name="path"/> given the record a picture an image model drew carries — <paramref name="prompt"/>, by
+    /// Z-Image Turbo from seed 42 — as the XMP <c>iTXt</c> chunk the app writes, ahead of its image data; <paramref name="path"/> back.
+    /// </summary>
+    protected static string Recorded(string path, string prompt)
+    {
+        var packet = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+                   + "<rdf:Description rdf:about=\"\" xmlns:nfm=\"https://smile-forge.github.io/nexaflow/ns/made/1.0/\">"
+                   + $"<nfm:Kind>Drawn</nfm:Kind><nfm:Prompt>{System.Security.SecurityElement.Escape(prompt)}</nfm:Prompt>"
+                   + "<nfm:ModelProvider>Nexaflow</nfm:ModelProvider><nfm:ModelId>z-image-turbo</nfm:ModelId><nfm:ModelName>Z-Image Turbo</nfm:ModelName>"
+                   + "<nfm:Seed>42</nfm:Seed></rdf:Description></rdf:RDF></x:xmpmeta>";
+        // iTXt: the keyword, then no compression, no language and no translated keyword, then the text.
+        byte[] data = [.. Encoding.Latin1.GetBytes("XML:com.adobe.xmp"), 0, 0, 0, 0, 0, .. Encoding.UTF8.GetBytes(packet)];
+        byte[] typed = [.. Encoding.ASCII.GetBytes("iTXt"), .. data];
+        byte[] chunk = [.. BigEndian((uint)data.Length), .. typed, .. BigEndian(Crc32(typed))];
+
+        var png = File.ReadAllBytes(path);
+        int at = 8;
+        while (at < png.Length && Encoding.ASCII.GetString(png, at + 4, 4) != "IDAT")
+            at += 12 + (int)((uint)png[at] << 24 | (uint)png[at + 1] << 16 | (uint)png[at + 2] << 8 | png[at + 3]);
+        File.WriteAllBytes(path, [.. png[..at], .. chunk, .. png[at..]]);
+        return path;
+
+        static byte[] BigEndian(uint value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
+
+        static uint Crc32(byte[] bytes)
+        {
+            uint crc = 0xFFFFFFFF;
+            foreach (var b in bytes)
+            {
+                crc ^= b;
+                for (int bit = 0; bit < 8; bit++) crc = (crc & 1) != 0 ? 0xEDB88320 ^ (crc >> 1) : crc >> 1;
+            }
+            return ~crc;
+        }
+    }
+
+    /// <summary>Picks <paramref name="itemId"/> from the menu of the layer named <paramref name="layer"/>.</summary>
+    protected bool LayerMenu(string layer, string itemId) => OpenLayerMenu(layer) && PickMenuItemById(itemId);
+
+    /// <summary>Opens the menu of the layer named <paramref name="layer"/>, with a right-click on its row.</summary>
+    protected bool OpenLayerMenu(string layer)
+    {
+        var row = WaitForId("Image_LayersList", 3)?.FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName(layer)));
+        if (row is null) return false;
+        RightClickAt(CentreOf(row));
+        return WaitForFs(() => FindInAppWindows("Image_LayersMadeWith") is not null, 3);
+    }
+
+    /// <summary>The text on the clipboard, read as the app wrote it.</summary>
+    protected static string? ClipboardText()
+    {
+        string? text = null;
+        var thread = new Thread(() => text = Clipboard.ContainsText() ? Clipboard.GetText() : null);
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        return text;
+    }
 }

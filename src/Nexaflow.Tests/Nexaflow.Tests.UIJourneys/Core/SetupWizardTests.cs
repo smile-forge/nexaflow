@@ -97,6 +97,8 @@ public class SetupWizardTests
         themeCombo.Select(chosenTheme);
         var textSizeCombo = WaitFor(() => wizard.FindFirstDescendant(cf => cf.ByAutomationId("ShellTextSizeCombo"))?.AsComboBox());
         textSizeCombo.Select(chosenTextSize);
+        var compactView = WaitFor(() => wizard.FindFirstDescendant(cf => cf.ByAutomationId("ShellCompactViewToggle"))?.AsToggleButton());
+        compactView.Toggle();   // on by default; off, the file lists' rows are a tenth taller
         ClickNext(wizard);
 
         // ── Who runs the AI — asked only on a machine that can run Nexaflow's own model. This journey sets up a
@@ -155,6 +157,7 @@ public class SetupWizardTests
         Assert.AreEqual(chosenTheme, shell.GetProperty("Theme").GetString(), "Shell theme not persisted.");
         Assert.IsFalse(shell.GetProperty("PrestartAtLogin").GetBoolean(), "PrestartAtLogin should remain off.");
         Assert.AreEqual(16d, shell.GetProperty("TextFontSize").GetDouble(), "Shell text size not persisted.");
+        Assert.IsFalse(shell.GetProperty("CompactView").GetBoolean(), "Compact view turned off not persisted.");
 
         // ── Verify what landed on disk under Contexts\Default ──
         var defaultDir = Path.Combine(_configDir, "Contexts", "Default");

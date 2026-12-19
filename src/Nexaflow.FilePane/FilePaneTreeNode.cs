@@ -21,22 +21,26 @@ public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
     /// <summary>The source the node reads its children through; null only for <see cref="Dummy"/>, which reads nothing.</summary>
     private readonly IFilePaneSource? _source;
 
-    /// <summary>A folder node, reading its children through <paramref name="source"/>.</summary>
-    public FilePaneTreeNode(string name, string path, IFilePaneSource source)
-        : this(name, path, FilePaneNodeKind.Folder, null, source) { }
+    /// <summary>A folder node, reading its children through <paramref name="source"/> and showing those <paramref name="showing"/>
+    /// lets through — every one, without it.</summary>
+    public FilePaneTreeNode(string name, string path, IFilePaneSource source, FilePaneShowing? showing = null)
+        : this(name, path, FilePaneNodeKind.Folder, null, source, showing) { }
 
     /// <summary>Home's node: its children are the places it lists, put there by the navigation.</summary>
-    public static FilePaneTreeNode ForHome(FilePaneHome home, IFilePaneSource source) => new(home.Label, home.Path, FilePaneNodeKind.Home, null, source);
+    public static FilePaneTreeNode ForHome(FilePaneHome home, IFilePaneSource source, FilePaneShowing? showing = null)
+        => new(home.Label, home.Path, FilePaneNodeKind.Home, null, source, showing);
 
     /// <summary>A place's node, sharing the row home lists for it, so what its owner finds out shows in both.</summary>
-    public static FilePaneTreeNode ForPlace(FilePaneItem place, IFilePaneSource source) => new(place.ShownName, place.Path, FilePaneNodeKind.Place, place, source);
+    public static FilePaneTreeNode ForPlace(FilePaneItem place, IFilePaneSource source, FilePaneShowing? showing = null)
+        => new(place.ShownName, place.Path, FilePaneNodeKind.Place, place, source, showing);
 
-    private FilePaneTreeNode(string name, string path, FilePaneNodeKind kind, FilePaneItem? place, IFilePaneSource? source)
+    private FilePaneTreeNode(string name, string path, FilePaneNodeKind kind, FilePaneItem? place, IFilePaneSource? source, FilePaneShowing? showing)
     {
         _name   = name;
         Path    = path;
         Kind    = kind;
         _source = source;
+        Showing = showing ?? new FilePaneShowing();
         Children.CollectionChanged += OnChildrenChanged;
         if (place is not null) Rebind(place);
 
@@ -47,10 +51,14 @@ public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
     /// <summary>The placeholder row under a node not yet read.</summary>
     private FilePaneTreeNode(string name)
     {
-        _name = name;
-        Path  = string.Empty;
-        Kind  = FilePaneNodeKind.Folder;
+        _name   = name;
+        Path    = string.Empty;
+        Kind    = FilePaneNodeKind.Folder;
+        Showing = new FilePaneShowing();
     }
+
+    /// <summary>Which of the folders under it the node shows — its pane's, shared by every node of the tree.</summary>
+    internal FilePaneShowing Showing { get; }
 
     /// <summary>The placeholder that keeps an expander showing before the node's children are read.</summary>
     internal static readonly FilePaneTreeNode Dummy = new("…");
@@ -166,7 +174,8 @@ public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
 
         var folders = await _source.ChildFoldersAsync(Path, CancellationToken.None);
         var made    = new List<FilePaneTreeNode>(folders.Count);
-        foreach (var folder in folders) made.Add(new FilePaneTreeNode(folder.ShownName, folder.Path, _source));
+        foreach (var folder in folders)
+            if (Showing.Shows(folder)) made.Add(new FilePaneTreeNode(folder.ShownName, folder.Path, _source, Showing));
 
         // One notification for the lot: an Add per child is one per folder, and a folder can hold tens of thousands.
         Children.ReplaceAll(made);

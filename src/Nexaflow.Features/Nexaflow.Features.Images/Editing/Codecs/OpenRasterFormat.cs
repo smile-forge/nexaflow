@@ -11,6 +11,8 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.OpenRaster;
 using SkiaSharp;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.Features.Common;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Features.Images.Editing.Codecs;
 
@@ -34,7 +36,7 @@ public sealed class OpenRasterFormat(IVirtualFileSystem fileSystem) : ILayeredPi
     private const string RoleMasked = "masked", RoleMask = "mask";
 
     /// <summary>Nexaflow's attributes, which it reads itself and writes afresh, so never keeps.</summary>
-    private static readonly HashSet<string> OwnAttributes = ["id", "source", "recipe", "markup", "placement", "pixels", "alpha-locked", "role", "mask-linked", "background", "colour"];
+    private static readonly HashSet<string> OwnAttributes = ["id", "source", "recipe", "markup", "placement", "pixels", "alpha-locked", "role", "mask-linked", "background", "colour", "made"];
 
     /// <summary>The file system packages are read and written through.</summary>
     private IVirtualFileSystem FileSystem { get; } = fileSystem;
@@ -152,8 +154,13 @@ public sealed class OpenRasterFormat(IVirtualFileSystem fileSystem) : ILayeredPi
             };
             var op = entry.CompositeOp ?? NormalOp;
             bool clips = op == ClipOp || entry is OpenRasterLayerEntry { AlphaPreserve: true };
+            // How an image model made it, as XMP beside the layer: a file named by nexaflow:made, which other readers pass over.
+            var made = Own(entry.Kept, "made") is { } madeFile && await BytesAsync(madeFile) is { } packet
+                ? MadeWith.FromProperties(XmpProperties.Read(packet, MadeWith.Namespace))
+                : null;
             var read = layer with
             {
+                Made = made ?? layer.Made,
                 Id = Guid.TryParse(Own(entry.Kept, "id"), out var id) ? id : layer.Id,
                 Name = entry.Name,
                 Opacity = entry.Opacity,
@@ -363,6 +370,7 @@ public sealed class OpenRasterFormat(IVirtualFileSystem fileSystem) : ILayeredPi
             var own = new List<OpenRasterAttribute> { new(Ns, "id", layer.Id.ToString("D")) };
             if (layer.AlphaLocked) own.Add(new OpenRasterAttribute(Ns, "alpha-locked", "true"));
             if (role is not null) own.Add(new OpenRasterAttribute(Ns, "role", role));
+            if (layer.Made is { } made) own.Add(new OpenRasterAttribute(Ns, "made", MadeFile(layer.Id, made)));
             var shared = entry with
             {
                 Name = layer.Name,
@@ -374,6 +382,14 @@ public sealed class OpenRasterFormat(IVirtualFileSystem fileSystem) : ILayeredPi
                 Kept = layerKept with { Attributes = [.. own, .. entry.Kept.Attributes, .. layerKept.Attributes] },
             };
             return shared is OpenRasterLayerEntry layerEntry && layer.ClipsToBelow && !normal ? layerEntry with { AlphaPreserve = true } : shared;
+        }
+
+        /// <summary>How a layer was made, written once as XMP of its own — a masked layer's stack and the layer in it both name it.</summary>
+        private string MadeFile(Guid id, MadeWith made)
+        {
+            var file = $"data/nexaflow/made-{id:N}.xmp";
+            if (!Names(file)) Add(file, XmpProperties.Written(null, MadeWith.Namespace, MadeWith.Prefix, made.Properties(), MadeWith.Lists), stored: false);
+            return file;
         }
 
         private OpenRasterLayerEntry MaskEntry(LayerMask mask)

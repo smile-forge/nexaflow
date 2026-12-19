@@ -1,5 +1,5 @@
 {
-  "Web.Action.Browse": "Browse",
+  "Web.Action.AsWebPage": "As Web Page",
   "Web.Action.BrowseDescription": "Open a browser tab to display HTML content",
 
   "Web.Page.Title": "Web",

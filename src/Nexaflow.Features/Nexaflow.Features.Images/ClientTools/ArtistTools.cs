@@ -141,9 +141,11 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             [
                 new ClientToolParameter("description", "What to draw, as you would tell an illustrator."),
                 new ClientToolParameter("above", "The layer it goes above, by id or name. The active layer when not given.", Required: false),
+                new ClientToolParameter("count", "How many variations to draw, up to what the model draws at once: more than one waits in the layers panel "
+                                               + "for the user to choose which to keep. One when not given.", Required: false, Type: "integer"),
             ],
             ToolSafety.SafeOperation,
-                async (args, _) => await GenerateLayerAsync(ToolArgs.Str(args, "description"), ToolArgs.Str(args, "above"))),
+                async (args, _) => await GenerateLayerAsync(ToolArgs.Str(args, "description"), ToolArgs.Str(args, "above"), ToolArgs.IntOrNull(args, "count") ?? 1)),
 
             new DelegateClientTool(
                 "fill_selection",
@@ -347,6 +349,8 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 ["active"] = item.IsActive,
             };
             if (artist.Arranging.BoundsOf(layer) is { IsEmpty: false } bounds) entry["bounds"] = Box(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
+            // How an image model made it, where one did: what Made with reads out to the person.
+            if (layer.Made is { } made) entry["made"] = PictureMadeWith.BriefOf(made);
             list.Add(entry);
         }
         return list;
@@ -1042,7 +1046,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
 
     // ── generate_layer ────────────────────────────────────────────────────
 
-    private async Task<ToolResult> GenerateLayerAsync(string? description, string? above)
+    private async Task<ToolResult> GenerateLayerAsync(string? description, string? above, int count)
     {
         if (string.IsNullOrWhiteSpace(description)) return ToolResult.Error("nothing to draw", "Say what to draw as 'description'.");
         return await OnUiAsync(() =>
@@ -1062,9 +1066,16 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             options.Prefer(document.Picture.Width, document.Picture.Height);
             options.Prompt = description.Trim();
             if (!options.CanCreate) return ToolResult.Error("cannot draw yet", "The workspace's image model is not ready: it may still be downloading.");
-            if (pictures.Draw(options) is not var (job, name)) return ToolResult.Error("could not begin", "The picture could not be begun; the user was told why.");
-            pictures.Follow(job, name, document.Path, under);
-            return ToolResult.Ok($"drawing '{name}'", $"Drawing \"{name}\" among the workspace's jobs; it shows in the layers panel while it draws and arrives as a layer.");
+            int most = Math.Max(1, options.HowMany.Choices.Count);
+            if (count < 1 || count > most)
+                return ToolResult.Error("not offered", most == 1 ? "'count' is 1: the model draws one picture at a time." : $"'count' is 1 to {most}.");
+            options.HowMany.Chosen = count;
+            if (pictures.Draw(options) is not var (job, name, asked)) return ToolResult.Error("could not begin", "The picture could not be begun; the user was told why.");
+            pictures.Follow(job, name, document.Path, under, again: () => pictures.Ask(asked with { Seed = null }));
+            return count == 1
+                ? ToolResult.Ok($"drawing '{name}'", $"Drawing \"{name}\" among the workspace's jobs; it shows in the layers panel while it draws and arrives as a layer.")
+                : ToolResult.Ok($"drawing {count} of '{name}'", $"Drawing {count} variations of \"{name}\" among the workspace's jobs; they wait in the layers panel "
+                                                              + "for the user to choose which to keep, so say so rather than waiting for a layer.");
         });
     }
 

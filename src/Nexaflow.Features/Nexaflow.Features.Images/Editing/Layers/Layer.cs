@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Selection;
 using Nexaflow.IO.Common.OpenRaster;
@@ -204,6 +205,9 @@ public abstract record Layer
     public bool ClipsToBelow { get; init; }
 
     public LayerMask? Mask { get; init; }
+
+    /// <summary>How an image model made it — what was asked, and what it drew with; null for a layer made any other way.</summary>
+    public MadeWith? Made { get; init; }
 
     /// <summary>What the file it was read from said of it that Nexaflow does not understand, written back as it was.</summary>
     public KeptFromFile Kept { get; init; } = KeptFromFile.None;

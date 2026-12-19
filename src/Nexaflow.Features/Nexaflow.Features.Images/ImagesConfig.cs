@@ -26,6 +26,9 @@ public sealed class ImagesConfig : IFeatureConfig
     /// </summary>
     public List<string> RecentCanvases { get; set; } = [];
 
+    /// <summary>What Gen Image was last set up with, so it opens as it was left. Not an Options setting: written as pictures are asked for.</summary>
+    public GenImageMemory GenImage { get; set; } = new();
+
     /// <summary>The Artist panels' groups folded away — Light, Brush, Refine — by name, so every Artist tab opens its panels as
     /// they were left (<c>PanelFolds</c>). Not an Options setting: written as groups are folded and opened. To begin with, the
     /// Layers panel's mask, pixels and canvas sections, wanted less often than the layer list above them, and Adjust's Light,
@@ -61,4 +64,33 @@ public sealed class ImagesConfig : IFeatureConfig
 
     /// <summary>The budget in bytes, never less than enough for a step or two.</summary>
     public long HistoryBudget => Math.Max(64, HistoryMegabytes) * 1024L * 1024L;
+}
+
+/// <summary>What Gen Image was last set up with (<see cref="ImagesConfig.GenImage"/>) — never the prompt or the seed.</summary>
+public sealed class GenImageMemory
+{
+    /// <summary>Each model's settings as they were last chosen, by the model's name.</summary>
+    public Dictionary<string, RememberedPicture> Models { get; set; } = [];
+
+    /// <summary>The quality it last drew at — "standard" or "high" — where the workspace offers both.</summary>
+    public string? Quality { get; set; }
+}
+
+/// <summary>A model's settings as Gen Image was last set up with them (<see cref="GenImageMemory.Models"/>): each the
+/// value chosen, null for the model's own.</summary>
+public sealed class RememberedPicture
+{
+    public string? Aspect { get; set; }
+
+    public string? Resolution { get; set; }
+
+    public string? Detail { get; set; }
+
+    public string? Lora { get; set; }
+
+    public double? LoraStrength { get; set; }
+
+    public int? Steps { get; set; }
+
+    public double? Guidance { get; set; }
 }

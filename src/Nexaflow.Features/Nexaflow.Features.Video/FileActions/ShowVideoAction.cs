@@ -21,7 +21,7 @@ public sealed class ShowVideoAction : IFileAction, ICacheable
     public bool   IsDestructive         => false;
     public bool   SupportsMultipleFiles => false;
     public IconRef Icon                 => IconRef.Emoji("🎬");
-    public string DisplayName           => Str.Get("Video.Action.Play");
+    public string DisplayName           => Str.Get("Video.Action.AsVideo");
     public static string? StaticExperienceId => "/video";
     public string ExperienceId          => "/video";
     public string ExperienceDescription => Str.Get("Video.Action.ExperienceDescription");
@@ -29,11 +29,10 @@ public sealed class ShowVideoAction : IFileAction, ICacheable
     public bool   CanPerformAction      => true;
     public bool   OpensViewer           => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        _shellServices.OpenTab("Video", new Dictionary<string, string> { ["path"] = filePath });
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(_shellServices, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new("Video", new() { ["path"] = filePath });
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
     {

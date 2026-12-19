@@ -157,7 +157,7 @@ public sealed partial class LogViewModel
                 var total = Shown.LineCount;
                 var lines = _picked.Within(total).Select(n => $"{n}: {Shown.LineText(n - 1)}");
                 return ToolResult.Ok($"{_picked.Count} selected line(s)", string.Join("\n", lines));
-            })),
+                })) { OnScreenOnly = true },
 
         // ── View state (auto-run) — mirror the user's filter / highlight / tail controls (reversible, faded) ──
         new DelegateClientTool(
@@ -174,7 +174,7 @@ public sealed partial class LogViewModel
                 return IsFilterActive
                     ? ToolResult.Ok($"filtering /{pattern}/", $"Applied regex filter '{pattern}'. Non-matching lines are faded.")
                     : ToolResult.Error($"'{pattern}' is not a valid regular expression.");
-            }),
+                    }) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "set_time_filter",
@@ -215,7 +215,7 @@ public sealed partial class LogViewModel
                 return ToolResult.Ok("time filter applied",
                     $"Filtering to timestamps in [{FilterStart?.ToString("s") ?? "…"} .. {FilterEnd?.ToString("s") ?? "…"}]. "
                   + "Lines outside the range are faded.");
-            }),
+                  }) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "highlight_levels",
@@ -243,7 +243,7 @@ public sealed partial class LogViewModel
                 return ToolResult.Ok(
                     on.Count > 0 ? $"highlighting {string.Join(", ", on)}" : "highlighting off",
                     on.Count > 0 ? $"Highlighting levels: {string.Join(", ", on)}." : "Turned off all level highlighting.");
-            }),
+            }) { OnScreenOnly = true },
 
         new DelegateClientTool(
             "set_tail_paused",
@@ -257,7 +257,7 @@ public sealed partial class LogViewModel
                 await _shell.RunOnUiAsync(() => IsPaused = paused);
                 return ToolResult.Ok(paused ? "tail paused" : "tail resumed",
                     paused ? "Paused the live tail." : "Resumed the live tail.");
-            }),
+                    }) { OnScreenOnly = true },
     ];
 
     // Runs a tool body that reads what is shown on the workspace UI thread, which shows it, returning its result — features never touch

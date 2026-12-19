@@ -78,6 +78,16 @@
             </Grid>
             <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.TextSizeNote}"/>
 
+            <!-- How close the rows of the file lists and folder trees sit. -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*" Margin="0,12,0,2">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.CompactView}"/>
+                <StackPanel Grid.Column="1" Classes="switchLine" Orientation="Horizontal">
+                    <ToggleSwitch AutomationProperties.AutomationId="ShellCompactViewToggle" IsChecked="{Binding CompactView}"/>
+                    <TextBlock Text="{loc:Str Shell.Options.Shell.CompactViewLine}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.CompactViewNote}"/>
+
             <!-- Start with Windows -->
             <Grid Classes="settingRow" ColumnDefinitions="180,*" Margin="0,12,0,2">
                 <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Startup}"/>

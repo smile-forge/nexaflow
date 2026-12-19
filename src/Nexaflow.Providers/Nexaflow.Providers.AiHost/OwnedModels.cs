@@ -62,6 +62,9 @@ internal static class OwnedModels
         _ => ModelTier.Standard,
     };
 
+    /// <summary>A catalog's value as a person reads it: 0.2, not the 0.2000000029802 a float widens to.</summary>
+    public static double Rounded(float value) => Math.Round(value, 4);
+
     extension(HostedEntry entry)
     {
         /// <summary>The entry as a workspace shows and fetches it: every file any machine might need.</summary>
@@ -82,6 +85,12 @@ internal static class OwnedModels
     {
         /// <summary>What it is offered as.</summary>
         public ImageLora Offer
-            => Offers.GetValue(lora, l => new ImageLora(l.Id, l.DisplayName, l.Description) { Adult = l.Adult, NegativePrompts = l.NegativePrompts });
+            => Offers.GetValue(lora, l => new ImageLora(l.Id, l.DisplayName, l.Description)
+            {
+                Adult           = l.Adult,
+                NegativePrompts = l.NegativePrompts,
+                OwnSampler      = l.Sampler is not null,
+                Strength        = l.StrengthRange is { } range ? new SettingRange(Rounded(range.Min), Rounded(range.Max), Rounded(l.Strength)) : null,
+            });
     }
 }

@@ -137,24 +137,35 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
             Seeds                  = settings.Seeds,
             NegativePrompts        = settings.NegativePrompts,
             TransparentBackgrounds = settings.TransparentBackgrounds,
-            Loras                  = [.. settings.Loras.Select(l => new PictureLora(l.Id, l.Name, l.Description, l.NegativePrompts))],
+            Loras                  = [.. settings.Loras.Select(l => new PictureLora(l.Id, l.Name, l.Description, l.NegativePrompts)
+                                      {
+                                          OwnSampler = l.OwnSampler,
+                                          Strength   = RangeOf(l.Strength),
+                                      })],
+            Model                  = model.ModelName,
+            Steps                  = RangeOf(settings.Steps),
+            Guidance               = RangeOf(settings.Guidance),
             Sources                = model.MaxSources,
             Masks                  = model.Masks,
             KeepsSourceProportions = settings.KeepsSourceProportions,
+            MaxPictures            = settings.MaxPictures,
         };
     }
+
+    private static PictureRange? RangeOf(SettingRange? range) => range is null ? null : new(range.Min, range.Max, range.Default);
 
     public PictureJob MakePicture(PictureAsked picture)
     {
         if (ImageGenerator is null && HighQualityImageGenerator is null)
             throw new InvalidOperationException("This workspace has no model that draws pictures.");
         var (shell, jobs, target) = UsersJob(picture.Path);
+        var landed = Landings(picture.Count);
 
         // The call generate_image would be given, run as the assistant's slow calls run — but the user's, so nothing is asked.
         // It saves only where the user named, and opens the picture once it is there unless whoever asked takes it in.
         var tool = new Generation.GenerateImageTool(ImageGenerator, HighQualityImageGenerator,
-                                                    Generation.GeneratedFiles.For(shell, new PathScope([], [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), picture.OpensWhenMade),
-                                                    AllowsAdultContent, PictureCheck);
+                                                    Generation.GeneratedFiles.For(shell, new PathScope([], [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), picture.OpensWhenMade, _history),
+                                                    AllowsAdultContent, PictureCheck, picture.MadeAs, Landed(landed));
         var arguments = new JsonObject
         {
             ["prompt"]  = picture.Prompt,
@@ -168,19 +179,24 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         if (picture.NegativePrompt is { Length: > 0 } keep)  arguments["negative_prompt"]        = keep;
         if (picture.TransparentBackground)                   arguments["transparent_background"] = true;
         if (picture.Lora is { Length: > 0 } lora)            arguments["lora"]                   = lora;
+        if (picture.Steps is { } steps)                      arguments["steps"]                  = steps;
+        if (picture.Guidance is { } guidance)                arguments["guidance"]               = guidance;
+        if (picture.LoraStrength is { } strength)            arguments["lora_strength"]          = strength;
+        if (picture.Count > 1)                               arguments["count"]                  = picture.Count;
         var (_, job, ended) = jobs.Start(tool, arguments, origin: null);
-        return PictureJobOf(job, ended);
+        return PictureJobOf(job, ended, landed);
     }
 
     public PictureJob EditPicture(PictureEditAsked edit)
     {
         if (ImageEditor is not { } editor) throw new InvalidOperationException("This workspace has no model that works from pictures.");
         var (shell, jobs, target) = UsersJob(edit.Path);
+        var landed = Landings(edit.Count);
 
         // The call edit_image would be given, the user's: it reads only the pictures the user gave it and saves only where they named.
         string[] given = [.. edit.Sources, .. edit.Mask is { } stencil ? [stencil] : Array.Empty<string>()];
-        var tool = new Generation.EditImageTool(editor, Generation.GeneratedFiles.For(shell, new PathScope(given, [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), edit.OpensWhenMade),
-                                                PictureCheck);
+        var tool = new Generation.EditImageTool(editor, Generation.GeneratedFiles.For(shell, new PathScope(given, [Path.GetDirectoryName(target)!], _workspace.Vfs.GetNameComparison), edit.OpensWhenMade, _history),
+                                                PictureCheck, edit.MadeAs, edit.Area, Landed(landed));
         var arguments = new JsonObject
         {
             ["instruction"] = edit.Instruction,
@@ -189,27 +205,39 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         };
         if (edit.Mask is { } mask) arguments["mask"] = mask;
         if (edit.Seed is { } seed) arguments["seed"] = seed;
+        if (edit.Steps is { } steps) arguments["steps"] = steps;
+        if (edit.Guidance is { } guidance) arguments["guidance"] = guidance;
+        if (edit.Count > 1) arguments["count"] = edit.Count;
         var (_, job, ended) = jobs.Start(tool, arguments, origin: null);
-        return PictureJobOf(job, ended);
+        return PictureJobOf(job, ended, landed);
     }
 
-    /// <summary>The job a picture is drawn as, for whoever asked: its task's step as its progress, its Stop, and the file the
-    /// drawing saved — null where it was stopped, withheld or failed.</summary>
-    private static PictureJob PictureJobOf(BackgroundJobs.Job job, Task ended)
+    /// <summary>
+    /// A user's picture job: one task for each picture asked for, each completed by the tool as its picture lands, and every one
+    /// still waiting completed with nothing once the job ends — stopped, failed or refused.
+    /// </summary>
+    private static PictureJob PictureJobOf(BackgroundJobs.Job job, Task ended, TaskCompletionSource<string?>[] landed)
     {
-        var made = ended.ContinueWith(_ => job.Result is { IsError: false, Attachments: [var saved, ..] } ? saved : null, TaskScheduler.Default);
-        var picture = new PictureJob(made, () => { if (job.Task.StopCommand.CanExecute(null)) job.Task.StopCommand.Execute(null); })
+        _ = ended.ContinueWith(_ => { foreach (var picture in landed) picture.TrySetResult(null); }, TaskScheduler.Default);
+        var made = new PictureJob([.. landed.Select(l => l.Task)], () => { if (job.Task.StopCommand.CanExecute(null)) job.Task.StopCommand.Execute(null); })
         {
             Progress = job.Task.Detail,
         };
         void Follow(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(BackgroundTask.Detail)) picture.Progress = job.Task.Detail;
+            if (e.PropertyName == nameof(BackgroundTask.Detail)) made.Progress = job.Task.Detail;
         }
         job.Task.PropertyChanged += Follow;
-        _ = made.ContinueWith(_ => job.Task.PropertyChanged -= Follow, TaskScheduler.Default);
-        return picture;
+        _ = made.Made.ContinueWith(_ => job.Task.PropertyChanged -= Follow, TaskScheduler.Default);
+        return made;
     }
+
+    /// <summary>A task for each of <paramref name="count"/> pictures, completed as each lands.</summary>
+    private static TaskCompletionSource<string?>[] Landings(int count) =>
+        [.. Enumerable.Range(0, Math.Max(1, count)).Select(_ => new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously))];
+
+    private static Action<int, string?> Landed(TaskCompletionSource<string?>[] landed) =>
+        (index, path) => { if (index < landed.Length) landed[index].TrySetResult(path); };
 
     public ClipChoices? MakesClips => Generation.GenerateVideoTool.FromDescriptionOf(VideoGenerator, HighQualityVideoGenerator) is not { } model
         ? null
@@ -455,7 +483,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
 
         if (_workspace.ShellServices is { } shell)
         {
-            var made = Generation.GeneratedFiles.For(shell, scope);
+            var made = Generation.GeneratedFiles.For(shell, scope, history: _history);
             tools.AddRange(new Generation.GenerationTools(ImageGenerator, HighQualityImageGenerator, ImageEditor, TextToSpeech, VideoGenerator,
                                                           HighQualityVideoGenerator, made, _framing, AllowsAdultContent, PictureCheck).Tools);
             tools.AddRange(AwaitingMakingTools(made));
@@ -654,10 +682,16 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// <param name="language">The UI language, which a spoken conversation is held in.</param>
     /// <param name="conversationsDir">Full path to the directory where this workspace's conversations are stored.</param>
     
+    /// <summary>The workspace's generation history, which every picture its models make is added to.</summary>
+    private readonly Generation.GenerationHistory _history;
+
+    public IGenerationHistory History => _history;
+
     /// <param name="speech">The microphone and speakers a spoken conversation is held through, as the platform opens them.</param>
     /// <param name="jobs">Where slow tool calls run on in the background; without it, every call is waited for.</param>
     public AIService(WorkspaceRuntime workspace, FeatureManager features, ProviderManager pool, ShellConfig shell, SecurityConfig security,
-                     LanguageManager language, string conversationsDir, IPictureFitting framing, ISpeechDevices speech, BackgroundJobs? jobs = null)
+                     LanguageManager language, string conversationsDir, string generationsDir, GenerationHistoryConfig generations, IPictureFitting framing,
+                     ISpeechDevices speech, BackgroundJobs? jobs = null)
     {
         _workspace = workspace;
         _features  = features;
@@ -669,6 +703,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         
         _jobs      = jobs;
         _framing   = framing;
+        _history   = new Generation.GenerationHistory(generationsDir, generations, framing);
         SpeechDevices = speech;
         _readiness = new(() => _abilityConfig, id => _providers.GetValueOrDefault(id), () => workspace.Providers, pool, () => workspace.ShellServices);
     }
@@ -1074,6 +1109,10 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         // What the user is looking at as they asked, read on the caller's thread before anything is awaited.
         var (context, pageTools, scope) = GatherContext(page, includeContext);
 
+        // A folder open in a tab gives the files in it, each through its own page, as a tab of it would: the pages are this run's.
+        var filePages = FilePagesFor(page, includeContext);
+        if (filePages is not null) pageTools.AddRange(filePages.Tools);
+
         ModelRoute? route;
         try { route = await RouteAsync(AiAbility.GeneralIntelligence, input, options.History, ct); }
         catch (OperationCanceledException) { return null; }
@@ -1091,7 +1130,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
             StepsEnded run;
             try
             {
-                run = await RunStepsAsync(route.Model, page, context, includeContext, pageTools, input, null, approval, options,
+                run = await RunStepsAsync(route.Model, page, context, includeContext, pageTools, filePages, input, null, approval, options,
                                           Delegates(route.Reader, approval, scope), ran, ct);
             }
             catch (LlmProviderException failed) when (route.HandOverTo is not null)
@@ -1105,25 +1144,51 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
             {
                 approval.ReportProgress(Str.Format("Shell.AiResponse.HandingOverFormat", larger.Name));
                 var taken = new List<LlmMessage>();
-                run = await RunStepsAsync(larger, page, context, includeContext, pageTools, input, HandOver(stuck.Why), approval,
+                run = await RunStepsAsync(larger, page, context, includeContext, pageTools, filePages, input, HandOver(stuck.Why), approval,
                                           options with { History = [.. options.History, .. ran] }, Delegates(route.Model, approval, scope), taken, ct);
                 ran.AddRange(taken.Skip(1));   // the first is the hand-over, said to the model and not by the user
             }
 
             if (run.Stuck is { } unfinished)
             {
-                ran.Add(new(LlmRole.Assistant, unfinished.Message));
-                approval.ShowFinal(unfinished.Message);
-                return AiResponse.AsMessage(unfinished.Message, run.Artifacts);
+                // Stopped before it finished: edits it left unsaved go with its pages, and the answer says so.
+                var message = filePages?.Close() is { Count: > 0 } discarded
+                    ? unfinished.Message + "\n\n" + FilePages.RunPages.DiscardedNote(discarded)
+                    : unfinished.Message;
+                ran.Add(new(LlmRole.Assistant, message));
+                approval.ShowFinal(message);
+                return AiResponse.AsMessage(message, run.Artifacts);
             }
             return run.Response;
         }
-        finally { options.Ran?.Invoke(ran); }
+        finally
+            {
+                options.Ran?.Invoke(ran);
+
+                // The run's pages close with it. One stopped by the user, or refused, has no answer to say so in: the user is told.
+                if (filePages?.Close() is { Count: > 0 } lost)
+                    _workspace.ShellServices?.ShowNotification(FilePages.RunPages.DiscardedNote(lost));
+            }
 
         static string HandOver(string why) =>
             $"A smaller model began the request above, and what it did and what came of it are above too. It stopped because {why}. " +
             "Take the request over from where it stands: what it did has been done.";
     }
+
+    /// <summary>
+    /// The pages a run works on files through, for a page whose files can be worked on so (a folder tab, a conversation with one
+    /// pinned); null for any other. Each file's page is the tab already showing it, or one made without a tab as a conversation's
+    /// context pages are, and offers its tools as it does in a tab.
+    /// </summary>
+    private FilePages.RunPages? FilePagesFor(IPageViewModel? page, bool includeContext)
+        => includeContext && page is IFilePageSource { OffersFilePages: true } source && _workspace.ShellServices is { } shell
+            ? new FilePages.RunPages(source,
+                                     opening => shell.FindTab(opening.PageKind, opening.Parameters),
+                                     opening => _features.CreateTab(opening.PageKind, _workspace, opening.Parameters),
+                                     shell.AdoptTab,
+    viewModel => [.. PageToolsOf(viewModel).Select(Offered).OfType<IClientTool>()],
+                                     _workspace.Vfs.GetNameComparison)
+            : null;
 
     /// <summary>The models a run on a larger model may hand work to: the machine's own, to read for it.</summary>
     private IReadOnlyList<IClientTool> Delegates(ILlmProvider? reader, IAIResponseHandler approval, PathScope scope)
@@ -1158,8 +1223,8 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// </summary>
     private async Task<StepsEnded> RunStepsAsync(
         ILlmProvider provider, IPageViewModel? page, string context, bool includeContext, List<IClientTool> pageTools,
-        string input, string? handOver, IAIResponseHandler approval, AgentRunOptions options, IReadOnlyList<IClientTool> delegates,
-        List<LlmMessage> added, CancellationToken ct)
+        FilePages.RunPages? filePages, string input, string? handOver, IAIResponseHandler approval, AgentRunOptions options,
+        IReadOnlyList<IClientTool> delegates, List<LlmMessage> added, CancellationToken ct)
     {
         var ranker = ToolChooser.Picks(pageTools.Count) ? GetProvider(AiAbility.Disambiguation) : null;
         var artifacts = new List<string>();   // files the tools read/created, for conversation context
@@ -1277,6 +1342,22 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
                     {
                         approval.EndReplyDraft(keep: false);
                         return new(null, artifacts, Unanswered(taken.Ended?.Reason));
+                    }
+
+                    // Edits the run made through a file's page and left unsaved: the model is told once, before it finishes, to
+                    // save them or show them to the user. Still unsaved when it finishes again, they are discarded, and the
+                    // answer says so.
+                    if (filePages?.Unsaved is { Count: > 0 } unsaved)
+                    {
+                        if (!filePages.ToldOfUnsaved)
+                        {
+                            filePages.ToldOfUnsaved = true;
+                            KeepNarration(approval, turn);
+                            messages.Add(protocol.Said(taken));
+                            messages.Add(new(LlmRole.User, FilePages.RunPages.UnsavedNotice(unsaved)));
+                            continue;
+                        }
+                        final += "\n\n" + FilePages.RunPages.DiscardedNote(filePages.Close());
                     }
                     messages.Add(new(LlmRole.Assistant, final));
                     approval.ShowFinal(final);

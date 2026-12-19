@@ -44,10 +44,15 @@ public sealed class ShowAudioAction : IFileAction, ICacheable
         return Task.FromResult(true);
     }
 
-    private void Open(IReadOnlyList<string> queue, int index) =>
-        _shell.OpenTab("Audio", new Dictionary<string, string>
-        {
-            ["paths"] = string.Join('|', queue),
-            ["index"] = index.ToString(),
-        });
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => AudioFileTypes.IsAudio(filePath) ? new PageOpening("Audio", Opening([filePath], 0)) : null;
+
+    private void Open(IReadOnlyList<string> queue, int index) => _shell.OpenTab("Audio", Opening(queue, index));
+
+    /// <summary>What the Audio page is opened with to play <paramref name="queue"/> from <paramref name="index"/>.</summary>
+    private static Dictionary<string, string> Opening(IReadOnlyList<string> queue, int index) => new()
+    {
+        ["paths"] = string.Join('|', queue),
+        ["index"] = index.ToString(),
+    };
 }

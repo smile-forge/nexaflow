@@ -81,7 +81,10 @@ internal sealed class InProcessHost : IDisposable
     {
         if (request.Sources.Count > 0) request = EditFitting.Fitted(request, method.ReadSize);
         using var room = Models.BorrowRoom();
-        using var rgb = await method.DrawAsync(request, model, _ => Task.CompletedTask, (_, _) => Task.CompletedTask, room, ct);
+        SharedBytes? first = null;
+        await method.DrawAsync(request, model, _ => Task.CompletedTask, (_, _) => Task.CompletedTask,
+                               (_, picture) => { if (first is null) first = picture; else picture.Dispose(); return Task.CompletedTask; }, room, ct);
+        using var rgb = first ?? throw new InvalidOperationException("The drawing made no picture.");
         return new PngReader.Picture(request.Width, request.Height, rgb.ToArray(), []);
     }
 

@@ -1,0 +1,61 @@
+<!-- More settings for a picture being set up — the steps it is drawn in, how closely it follows its prompt, and its LoRA's
+     strength — each shown only where the model lets it be chosen. Bound to a SamplerSettings. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.SamplerSettingsView"
+             x:DataType="vm:SamplerSettings"
+             IsVisible="{Binding OffersAny}"
+             AutomationProperties.AutomationId="Images_SamplerSettings">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.optionLabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,8,0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Expander Header="{loc:Str Images.Generate.MoreSettings}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
+              AutomationProperties.AutomationId="Images_SamplerMore">
+        <StackPanel>
+            <StackPanel IsVisible="{Binding OffersSteps}">
+                <TextBlock Text="{loc:Str Images.Generate.Steps}" Classes="optionLabel"/>
+                <NumericUpDown Value="{Binding Steps}" Minimum="{Binding StepsMin}" Maximum="{Binding StepsMax}" Increment="1" FormatString="0"
+                               PlaceholderText="{Binding StepsHint}" HorizontalAlignment="Stretch"
+                               ToolTip.Tip="{loc:Str Images.Generate.StepsTip}"
+                               AutomationProperties.AutomationId="Images_SamplerSteps"
+                               AutomationProperties.Name="{loc:Str Images.Generate.Steps}"/>
+                <TextBlock Text="{Binding StepsHint}" Classes="hint muted"/>
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding OffersGuidance}">
+                <TextBlock Text="{loc:Str Images.Generate.Guidance}" Classes="optionLabel"/>
+                <NumericUpDown Value="{Binding Guidance}" Minimum="{Binding GuidanceMin}" Maximum="{Binding GuidanceMax}" Increment="0.5" FormatString="0.0#"
+                               PlaceholderText="{Binding GuidanceHint}" HorizontalAlignment="Stretch"
+                               ToolTip.Tip="{loc:Str Images.Generate.GuidanceTip}"
+                               AutomationProperties.AutomationId="Images_SamplerGuidance"
+                               AutomationProperties.Name="{loc:Str Images.Generate.Guidance}"/>
+                <TextBlock Text="{Binding GuidanceHint}" Classes="hint muted"/>
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding OffersStrength}">
+                <TextBlock Text="{loc:Str Images.Generate.LoraStrength}" Classes="optionLabel"/>
+                <Slider Value="{Binding LoraStrength}" Minimum="{Binding StrengthMin}" Maximum="{Binding StrengthMax}"
+                        TickFrequency="0.05" IsSnapToTickEnabled="True"
+                        AutomationProperties.AutomationId="Images_SamplerLoraStrength"
+                        AutomationProperties.Name="{loc:Str Images.Generate.LoraStrength}"/>
+                <TextBlock Text="{Binding StrengthHint}" Classes="hint muted"/>
+            </StackPanel>
+
+            <Button Content="{loc:Str Images.Generate.ResetSettings}" Command="{Binding ResetCommand}" Classes="row"
+                    HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,4"
+                    AutomationProperties.AutomationId="Images_SamplerReset"/>
+        </StackPanel>
+    </Expander>
+</UserControl>

@@ -7,6 +7,7 @@ using Nexaflow.Localization;
 using System.Collections.Generic;
 using System.IO;
 using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Features.Images.Editing.Made;
 
 namespace Nexaflow.Features.Images;
 
@@ -28,6 +29,8 @@ public sealed class ArtistTabRegistration : IPageRegistration
     private readonly ImagesConfig _config;
     private readonly IPrinting _printing;
 
+    private readonly PictureBatches? _batches;
+
     /// <param name="ai">The workspace's AI, which draws a picture into a canvas where it has a model for it.</param>
     /// <param name="editing">The runtime's editing engine — codecs, renderer and the recipe store — shared with its viewer tabs.</param>
     /// <param name="pictures">The picture tools, which restore a photo — AI enhance and upscale — where the app has them.</param>
@@ -35,8 +38,9 @@ public sealed class ArtistTabRegistration : IPageRegistration
     /// <param name="erasing">Picture erasing, which fills what Erase takes out, where the app has it.</param>
     /// <param name="config">The Images settings: what a layered picture's history may hold, the canvases opened lately.</param>
     /// <param name="printing">The platform's printer, which prints the picture as edited, or the canvas.</param>
+    /// <param name="batches">The batches Gen Image hands the tabs it opens for them, to be chosen from.</param>
     public ArtistTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPrinting printing, IPictureTools? pictures = null,
-                                 IPictureSelection? selection = null, IPictureErasing? erasing = null, ImagesConfig? config = null)
+                                 IPictureSelection? selection = null, IPictureErasing? erasing = null, ImagesConfig? config = null, PictureBatches? batches = null)
     {
         _shell     = shell;
         _printing  = printing;
@@ -46,10 +50,17 @@ public sealed class ArtistTabRegistration : IPageRegistration
         _pictures  = pictures;
         _selection = selection;
         _erasing   = erasing;
+        _batches   = batches;
     }
 
     public static string StaticPageKind => "Artist";
     public string PageKind => StaticPageKind;
+
+    /// <summary>The page parameter naming a batch Gen Image handed over (<see cref="PictureBatches"/>): the tab opens on its pictures, to choose from.</summary>
+    public const string BatchParameter = "batch";
+
+    /// <summary>The page parameter that, beside "recall", sets Gen Image up for a batch of variations: More like this.</summary>
+    public const string MoreParameter = "more";
 
     public IReadOnlyList<PageParameter> Parameters =>
     [
@@ -80,10 +91,19 @@ public sealed class ArtistTabRegistration : IPageRegistration
             artist = new ArtistViewModel(path, _shell, _editing, _ai, _pictures, _selection, _erasing, _config, _printing)
             {
                 MakeDraft = (picture, folder) => Drafted(page, artist!, picture, folder),
+                CloseTab  = () => _shell.CloseTab(page),
             };
             if (draft is var (draftPath, draftFolder)) artist.Draft = Drafted(page, artist, draftPath, draftFolder);
             if (ParseTool(pageParams?.GetValueOrDefault("tool")) is { } tool) artist.Editor.Tool = tool;
             artist.PictureReplaced += shown => Follow(page, shown);
+            if (PictureMadeRecord.Decode(pageParams?.GetValueOrDefault("recall")) is { } recalled)
+            {
+                // A drawing is drawn again from nothing; an edit, on the picture the page opens.
+                bool more = pageParams!.ContainsKey(MoreParameter);
+                if (recalled.Kind is MakingKind.Drawn or MakingKind.Layer) artist.Start.Recall(recalled, more);
+                else artist.Edits.Recall(recalled, more);
+            }
+            if (pageParams?.GetValueOrDefault(BatchParameter) is { Length: > 0 } batchId && _batches?.Take(batchId) is { } batch) artist.FollowBatch(batch);
             return artist;
         };
         return page;

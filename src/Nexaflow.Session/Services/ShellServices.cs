@@ -331,6 +331,18 @@ public sealed class ShellServices : IShellServices, IDisposable
         _ui.Run(() => OpenTabCore(pageKind, pageParams, caller, inRightPane, inBackground));
     }
 
+    /// <summary>
+    /// Shows <paramref name="tab"/>, a page made without a tab and holding work (the assistant's page of a file, with edits not yet
+    /// saved), as a tab of its own in the focused window: the page itself, its view-model and all it holds, never one made again
+    /// from its kind and parameters. From then on the window owns it, as any tab it opened.
+    /// </summary>
+    public void AdoptTab(Page tab) => _ui.Run(() =>
+    {
+        if (ResolveTargetWindow(null) is not { } window) return;
+        _tabToWindow[tab] = window;
+        window.AddTab(tab);
+    });
+
     /// <summary>Resolves the window a tab open should target: the one showing <paramref name="caller"/>,
     /// else the focused window, else the first.</summary>
     private IWindowHost? ResolveTargetWindow(Page? caller)

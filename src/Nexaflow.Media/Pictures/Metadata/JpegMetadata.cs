@@ -1,14 +1,12 @@
-using Nexaflow.Features.Images.Editing.Codecs;
 using System.Buffers.Binary;
-using System.IO;
 
-namespace Nexaflow.Features.Images.Editing.Metadata;
+namespace Nexaflow.Media.Pictures.Metadata;
 
 /// <summary>
 /// JPEG metadata lives in application segments before the image data: EXIF and XMP in APP1, the ICC profile in
 /// APP2 (in numbered pieces), IPTC inside the Photoshop resources of APP13.
 /// </summary>
-public sealed class JpegMetadata : IMetadataReader, IMetadataWriter
+public sealed class JpegMetadata : IPictureMetadata
 {
     private const byte App0 = 0xE0, App1 = 0xE1, App2 = 0xE2, App13 = 0xED, StartOfScan = 0xDA, EndOfImage = 0xD9;
     private const int MaxSegmentPayload = 65533;
@@ -17,9 +15,6 @@ public sealed class JpegMetadata : IMetadataReader, IMetadataWriter
     private static ReadOnlySpan<byte> XmpHeader => "http://ns.adobe.com/xap/1.0/\0"u8;
     private static ReadOnlySpan<byte> IccHeader => "ICC_PROFILE\0"u8;
     private static ReadOnlySpan<byte> PhotoshopHeader => "Photoshop 3.0\0"u8;
-
-    public bool Reads(ImageContainer container) => container == ImageContainer.Jpeg;
-    public bool Writes(ImageContainer container) => container == ImageContainer.Jpeg;
 
     public MetadataBlocks Read(byte[] file)
     {

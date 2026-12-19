@@ -260,7 +260,8 @@ public sealed class ImageDisplay : IDisposable
             RenderPicture(look, ImageRecipe.Identity, mode with { EditFrame = RenderFrame.Output, ShowOriginal = false });
             return;
         }
-        var picture = document.Picture;
+        // What the canvas shows: the picture, with a variation being chosen laid in.
+        var picture = document.Shown;
         if (mode.Editing && picture.Active is PictureLayer active && document.RenderingOf(active.Id) is { } alone
             && (mode.EditFrame == RenderFrame.CropEditing || mode.ShowOriginal))
         {

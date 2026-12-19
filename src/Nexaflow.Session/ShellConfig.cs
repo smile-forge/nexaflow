@@ -41,6 +41,13 @@ public sealed class ShellConfig : IFeatureConfig
     public double TextFontSize { get; set; } = DefaultTextFontSize;
 
     /// <summary>
+    /// Whether the rows of the file lists and their folder trees sit close together, as they were drawn; off, each row is a tenth
+    /// taller. Applies live, no restart.
+    /// </summary>
+    [ConfigDisplayName("Shell.Config.Shell.CompactView")]
+    public bool CompactView { get; set; } = true;
+
+    /// <summary>
     /// When true, Nexaflow registers itself to launch at login with <c>--prestart</c> as a windowless
     /// daemon so windows open instantly. Synced to the HKCU Run key on save; takes effect next login.
     /// </summary>

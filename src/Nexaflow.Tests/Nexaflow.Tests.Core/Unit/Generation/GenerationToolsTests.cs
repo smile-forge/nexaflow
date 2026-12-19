@@ -127,6 +127,126 @@ public class GenerationToolsTests
     }
 
     [TestMethod]
+    public async Task StepsGuidanceAndALorasStrength_AreOfferedWithinTheModelsRanges_AndPassedOn()
+    {
+        var painter = new Painter
+        {
+            Settings = new([new(1, 1)])
+            {
+                Steps    = new SettingRange(20, 80, 50),
+                Guidance = new SettingRange(1, 8, 3),
+                Loras    = [new ImageLora("ink", "Ink", "Ink and wash.") { Strength = new SettingRange(0.2, 1.2, 1) },
+                            new ImageLora("fast", "Fast", "In eight steps.") { OwnSampler = true, NegativePrompts = false }],
+            },
+        };
+        var tool = new GenerateImageTool(painter, null, Files);
+
+        var offered = tool.Parameters.ToDictionary(p => p.Name);
+        Assert.AreEqual(("integer", "number", "number"), (offered["steps"].Type, offered["guidance"].Type, offered["lora_strength"].Type));
+        StringAssert.Contains(offered["steps"].Description, "20 to 80, 50 its own", "the range, and the model's own");
+        StringAssert.Contains(offered["lora_strength"].Description, "ink: from 0.2 to 1.2, 1 its own");
+        Assert.IsFalse(offered["lora_strength"].Description.Contains("fast:"), "a distillation is drawn at its own strength");
+        Assert.IsFalse(new GenerateImageTool(new Painter(), null, Files).Parameters.Any(p => p.Name is "steps" or "guidance" or "lora_strength"),
+                       "a model that lets none be set offers none");
+
+        var made = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["steps"] = 30, ["guidance"] = 4.5, ["lora"] = "ink", ["lora_strength"] = 0.6 }, default);
+        Assert.IsTrue(made.Success, made.ModelText);
+        var asked = painter.Asked.Single();
+        Assert.AreEqual(((int?)30, (double?)4.5, (double?)0.6), (asked.Steps, asked.Guidance, asked.LoraStrength));
+
+        foreach (var outside in new[]
+                 {
+                     new JsonObject { ["prompt"] = "a heron", ["steps"] = 90 },
+                     new JsonObject { ["prompt"] = "a heron", ["guidance"] = 9 },
+                     new JsonObject { ["prompt"] = "a heron", ["lora"] = "ink", ["lora_strength"] = 2 },
+                     new JsonObject { ["prompt"] = "a heron", ["lora"] = "fast", ["steps"] = 30 },
+                     new JsonObject { ["prompt"] = "a heron", ["lora_strength"] = 0.5 },
+                 })
+            Assert.IsFalse((await tool.InvokeAsync(outside, default)).Success, outside.ToJsonString());
+        Assert.AreEqual(1, painter.Asked.Count, "nothing outside what the model offers is asked of it");
+    }
+
+    [TestMethod]
+    [CoversNode("images-made-with")]
+    public async Task APicture_CarriesHowItWasMade_InItsFile_AndTheSeedItWasDrawnFrom_IsToldToTheModel()
+    {
+        var picture = Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[2 * 2 * 3], 2, 2);
+        var painter = new Painter
+        {
+            Picture  = picture,
+            Used     = new ImageUsed(1234, 28, 3.5, null, null, null),
+            Settings = new([new(1, 1)]) { Seeds = true, NegativePrompts = true },
+        };
+        var made = await new GenerateImageTool(painter, null, Files).InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["negative_prompt"] = "fog" }, default);
+
+        Assert.IsTrue(made.Success, made.ModelText);
+        StringAssert.Contains(made.ModelText, "seed 1234", "the model can give it again without seeing the picture");
+        var saved = File.ReadAllBytes(((DraftFile)_opened.Single()).Path);
+        var record = MadeWith.FromProperties(Nexaflow.Media.Pictures.Metadata.PictureXmp.Properties(saved, MadeWith.Namespace));
+        Assert.IsNotNull(record, "the picture says how it was made");
+        Assert.AreEqual((MakingKind.Drawn, "a heron", "fog", (int?)1234, (int?)28, true, (double?)3.5, true),
+                        (record.Kind, record.Prompt, record.NegativePrompt, record.Seed, record.Steps, record.StepsOwn, record.Guidance, record.GuidanceOwn),
+                        "what was asked, and what the model reports it drew with");
+        Assert.AreEqual((new MadeModel("painter", "painter", "Painter", false), 2, 2), (record.Model, record.Width, record.Height),
+                        "the model as it was, and the size read from the picture where the model gives none");
+    }
+
+    [TestMethod]
+    [CoversNode("images-variations")]
+    public async Task ABatch_IsDrawnFromSeedsOneAfterAnother_EachPictureKeptAndToldToTheModel_OneBatchInEveryRecord()
+    {
+        var painter = new Painter
+        {
+            Picture  = Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[2 * 2 * 3], 2, 2),
+            Settings = new([new(1, 1)]) { Seeds = true, MaxPictures = 3 },
+        };
+        var tool = new GenerateImageTool(painter, null, Files);
+        Assert.IsTrue(tool.Parameters.Any(p => p.Name == "count"), "a model that draws several at once is offered a count");
+
+        var made = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["seed"] = 50, ["count"] = 3 }, default);
+
+        Assert.IsTrue(made.Success, made.ModelText);
+        CollectionAssert.AreEqual(new int?[] { 50, 51, 52 }, painter.Asked.Select(a => a.Seed).ToList());
+        foreach (var seed in new[] { "seed 50", "seed 51", "seed 52" }) StringAssert.Contains(made.ModelText, seed);
+        var records = _opened.Cast<DraftFile>()
+                             .Select(d => MadeWith.FromProperties(Nexaflow.Media.Pictures.Metadata.PictureXmp.Properties(File.ReadAllBytes(d.Path), MadeWith.Namespace))!)
+                             .ToList();
+        Assert.AreEqual(3, records.Count, "every picture is kept");
+        Assert.AreEqual(1, records.Select(r => r.Batch).Distinct().Count(), "one batch");
+        Assert.IsNotNull(records[0].Batch);
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, records.Select(r => r.Index).ToList());
+        Assert.IsTrue(records.All(r => r.Count == 3));
+
+        var tooMany = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["count"] = 4 }, default);
+        Assert.IsFalse(tooMany.Success, "more than the model draws at once is refused");
+    }
+
+    [TestMethod]
+    [CoversNode("images-generation-history")]
+    public async Task EveryPictureKept_IsAddedToTheWorkspacesHistory_ABatchsDraftsAsNotYetKept()
+    {
+        var painter = new Painter
+        {
+            Picture  = Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[2 * 2 * 3], 2, 2),
+            Settings = new([new(1, 1)]) { Seeds = true, MaxPictures = 2 },
+        };
+        var history = new GenerationHistory(Path.Combine(_home, "generations"), new GenerationHistoryConfig(), Framing);
+        var files = new GeneratedFiles(new PathScope([], [Context]), Drafts, kind => Path.Combine(_home, "offered", kind.ToString()),
+                                       made => { _opened.Add(made); return Task.CompletedTask; }, history: history);
+        var tool = new GenerateImageTool(painter, null, files);
+
+        var saved = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a heron", ["seed"] = 50, ["path"] = Path.Combine(Context, "heron.png") }, default);
+        var batch = await tool.InvokeAsync(new JsonObject { ["prompt"] = "a fox", ["seed"] = 60, ["count"] = 2 }, default);
+
+        Assert.IsTrue(saved.Success && batch.Success, saved.ModelText + batch.ModelText);
+        var entries = history.Query(new GenerationQuery());
+        CollectionAssert.AreEqual(new[] { ("a fox", (int?)61, false), ("a fox", (int?)60, false), ("a heron", (int?)50, true) },
+                                  entries.Select(e => (e.Made.Prompt, e.Made.Seed, e.Kept)).ToArray(),
+                                  "each picture as it was drawn; one saved where it was asked for is kept, a batch's drafts wait to be chosen");
+        Assert.AreEqual(Path.Combine(Context, "heron.png"), entries[2].Path);
+    }
+
+    [TestMethod]
     public void ASettingNoModelOffers_IsNotOffered_AndOneOnlyHighQualityOffers_SaysSo()
     {
         var standard = new Painter();
@@ -576,6 +696,8 @@ public class GenerationToolsTests
         public bool Masking { get; init; }
         public string? Refusal { get; init; }
         public readonly List<ImageGenerationRequest> Asked = [];
+        public byte[] Picture { get; init; } = Drawn;
+        public ImageUsed? Used { get; init; }
 
         public string Name => "painter";
         public DataResidency Residency => DataResidency.LeavesMachine;
@@ -591,8 +713,12 @@ public class GenerationToolsTests
             Asked.Add(request);
             return Refusal is { } refusal
                 ? Task.FromException<GeneratedMedia>(new LlmProviderException(refusal))
-                : Task.FromResult(new GeneratedMedia(new MediaBytes(Drawn, "image/png"), "a fox, curled up"));
+                : Task.FromResult(new GeneratedMedia(new MediaBytes(Picture, "image/png"), "a fox, curled up") { Used = Used });
         }
+
+        public string ModelName => "Painter";
+
+        public string ModelId => "painter";
     }
 
     private sealed class Filmer : IVideoGenerationProvider

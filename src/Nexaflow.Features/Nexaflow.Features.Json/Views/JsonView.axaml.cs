@@ -31,8 +31,6 @@ public partial class JsonView : UserControl, IDisposable
     private const double DragThreshold = 5.0;
 
     private JsonViewModel? _model;
-    private bool _read;
-
     // A row pressed, where, and — once pulled past the threshold — the sibling it would land beside.
     private JsonTreeDisplayItem? _pressed;
     private Point _pressedAt;
@@ -77,10 +75,8 @@ public partial class JsonView : UserControl, IDisposable
     protected override async void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        if (_model is null || _read) return;
-
-        _read = true;
-        await _model.LoadAsync(CancellationToken.None);
+        if (_model is null) return;
+        await _model.EnsureLoadedAsync();
     }
 
     /// <summary>The page closed: the view-model stops its reads and lets go of the table.</summary>

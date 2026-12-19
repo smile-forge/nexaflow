@@ -540,7 +540,7 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
             [],
             ToolSafety.SafeOperation,
             (_, ct) => BuildCaptureResultAsync(ct),
-            parallelizable: false) { Needs = [AiAbility.ImageRecognition] },
+            parallelizable: false) { Needs = [AiAbility.ImageRecognition], OnScreenOnly = true },
 
         new DelegateClientTool(
             "scroll_web_page",
@@ -551,7 +551,7 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
             ToolSafety.SafeOperation,
             ScrollWebPageToolAsync,
             parallelizable: false,
-            exemptFromRepeatGuard: true),   // repeated "scroll down" is real progress, not spinning
+            exemptFromRepeatGuard: true) { OnScreenOnly = true },   // repeated "scroll down" is real progress, not spinning
     ];
 
     private async Task<ToolResult> ScrollWebPageToolAsync(JsonObject args, CancellationToken ct)

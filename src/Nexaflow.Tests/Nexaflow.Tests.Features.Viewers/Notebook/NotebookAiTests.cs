@@ -61,7 +61,7 @@ public class NotebookAiTests
     public async Task Context_And_SecurityScope()
     {
         var vm = new NotebookViewModel(_path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
-        await vm.LoadAsync();
+        await vm.EnsureLoadedAsync();
 
         // ── security scope is the notebook file path (the tool boundary) ──
         Assert.AreEqual(_path, vm.GetSecurityContext());
@@ -83,7 +83,7 @@ public class NotebookAiTests
     public async Task ReadNotebook_ReturnsEveryCellSourceAndOutputs()
     {
         var vm = new NotebookViewModel(_path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
-        await vm.LoadAsync();
+        await vm.EnsureLoadedAsync();
 
         // ── the exact tool surface (a change here should force a tree reconcile) ──
         var tools = vm.GetClientTools();
@@ -112,7 +112,7 @@ public class NotebookAiTests
     public async Task ReadCell_ReturnsRequestedCell_AndErrorsOutOfRange()
     {
         var vm = new NotebookViewModel(_path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
-        await vm.LoadAsync();
+        await vm.EnsureLoadedAsync();
 
         var readCell = vm.GetClientTools().Single(t => t.Name == "read_cell");
 

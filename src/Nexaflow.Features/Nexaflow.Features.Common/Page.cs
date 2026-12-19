@@ -102,6 +102,13 @@ public partial class Page : ObservableObject
     /// </summary>
     public Exception? LoadException { get; private set; }
 
+    /// <summary>
+    /// True while a view draws the page — in a tab, in front or behind others. A page made without one (a file's own page an
+    /// assistant run works on, a page pinned only to a conversation) has nothing on screen, so a tool that means what is on screen
+    /// (<see cref="IClientTool.OnScreenOnly"/>) is not offered on it. Set by whatever makes and lets go of the page's view.
+    /// </summary>
+    public bool IsDrawn { get; set; }
+
     /// <summary>Raised when the page is permanently closed (not merely deactivated).</summary>
     public event EventHandler? Closed;
 

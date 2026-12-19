@@ -25,6 +25,10 @@
         <Style Selector="trees|NexaTree#DirectoryTree trees|NexaTreeItem" x:DataType="fp:FilePaneTreeNode">
             <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
         </Style>
+        <!-- Out of compact view a folder's row is a pixel taller above and below its name: a tenth, as the list's rows are. -->
+        <Style Selector="trees|NexaTree#DirectoryTree.spacious trees|NexaTreeItem">
+            <Setter Property="Padding" Value="0,1"/>
+        </Style>
 
         <!-- An outline's folder chevron: pointing right while the folder is shut, down while it is open. -->
         <Style Selector="Button.outlineChevron">
@@ -38,6 +42,15 @@
         <Style Selector="Button.outlineChevron Path">
             <Setter Property="Data" Value="M 6 4 L 10 8 L 6 12"/>
             <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <!-- An arranged list's heading chevron: pointing right while its rows are shut away, down while they show. -->
+        <Style Selector="Path.sectionChevron">
+            <Setter Property="Data" Value="M 6 4 L 10 8 L 6 12"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Path.sectionChevron.open">
+            <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
         </Style>
         <Style Selector="Button.outlineChevron.open Path">
             <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
@@ -163,7 +176,7 @@
             </Border>
 
             <!-- Home's places. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
+            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" FontSize="13"
                              Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
                              AutomationProperties.AutomationId="DriveListView">
                 <tables:NexaGridTemplateColumn x:DataType="fp:FilePaneItem" Width="300" SortKey="Name" Text="{Binding ShownName}"
@@ -211,11 +224,23 @@
             </tables:NexaGrid>
 
             <!-- What is in the place. A name is typed over in place — F2, or a slow second click on it — as Explorer's is. -->
-            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="23" FontSize="13"
+            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" beh:KeyboardRegion.IsRegion="True" SelectionMode="Extended" ShowsRowLines="False" FontSize="13"
                              Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
                              CanReorderColumns="True"
                              IsHitTestVisible="{Binding !Listing.HoldsPreviousFolder}"
                              AutomationProperties.AutomationId="FileListView">
+                <!-- An arranged place's heading over the rows it gathers, with how many: pressed, it shuts them away or opens them. -->
+                <tables:NexaGrid.SectionTemplate>
+                    <DataTemplate x:DataType="fp:FilePaneSection">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0" Spacing="6" Background="Transparent" Cursor="Hand">
+                            <Path Classes="sectionChevron" Classes.open="{Binding IsOpen}" Width="16" Height="16" StrokeThickness="1.5"
+                                  StrokeJoin="Round" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Heading}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock Text="{Binding CountLabel}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </tables:NexaGrid.SectionTemplate>
                 <tables:NexaGridTemplateColumn x:DataType="fp:FilePaneItem" Width="300" SortKey="Name" Text="{Binding ShownName}"
                                                NamesRow="True" IsEditable="True" AutomationProperties.AutomationId="FileList_Column_Name">
                     <tables:NexaGridTemplateColumn.Header>
@@ -239,6 +264,16 @@
                                     </Button>
                                 </Panel>
                             </StackPanel>
+                            <!-- Arranged: a stack's chevron opens its files beneath it, and a file shown in an open stack sits a step in. -->
+                            <Panel Width="16" Height="16" Margin="0,0,4,0" IsVisible="{Binding IsStack}">
+                                <Button Classes="outlineChevron" Classes.open="{Binding IsExpanded}" Focusable="False"
+                                        Command="{Binding $parent[tables:NexaGrid].((fp:FilePaneModel)DataContext).ToggleStackCommand}"
+                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding ShownName}"
+                                        AutomationProperties.AutomationId="FileList_StackToggle">
+                                    <Path Width="16" Height="16" StrokeThickness="1.5" StrokeJoin="Round"/>
+                                </Button>
+                            </Panel>
+                            <Panel Width="20" IsVisible="{Binding InStack}"/>
                             <!-- The shell's icon for the row, as Explorer draws it; a link carries an arrow in its corner. -->
                             <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
                                 <icons:FileIcon Path="{Binding Path}" IsFolder="{Binding IsFolder}" NameOnly="{Binding InContainer}"

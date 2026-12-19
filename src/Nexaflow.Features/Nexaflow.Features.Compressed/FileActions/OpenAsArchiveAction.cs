@@ -25,11 +25,10 @@ public sealed class OpenAsArchiveAction(IShellServices shell) : IFileAction, ICa
     public bool CanPerformAction => true;
     public bool OpensViewer => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        shell.OpenTab(CompressedTabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = filePath });
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(shell, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new(CompressedTabRegistration.StaticPageKind, new() { ["path"] = filePath });
 
     // SupportsMultipleFiles is false, so a selection opens the first archive and nothing else — this used to
     // open a tab per file (contradicting the flag the file browser reads) and to return true for an empty

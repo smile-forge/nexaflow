@@ -213,6 +213,10 @@
                                                 <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
                                             </Button>
                                         </Grid>
+                                        <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
+                                        <views:PictureCountView DataContext="{Binding Edits.HowMany}"/>
+                                        <TextBlock Text="{Binding Edits.RecallNote}" IsVisible="{Binding Edits.RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                   FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
                                     </StackPanel>
                                 </StackPanel>
                             </views:FoldingGroup>
@@ -318,6 +322,10 @@
                                             <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
                                         </Button>
                                     </Grid>
+                                    <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
+                                    <views:PictureCountView DataContext="{Binding Edits.HowMany}"/>
+                                    <TextBlock Text="{Binding Edits.RecallNote}" IsVisible="{Binding Edits.RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
                                 </StackPanel>
                             </views:FoldingGroup>
 
@@ -819,10 +827,14 @@
                                                 <icons:IconGlyph Icon="fluent:dismiss" FontSize="14"/>
                                             </Button>
                                         </Grid>
+                                        <views:SamplerSettingsView DataContext="{Binding Edits.Sampling}"/>
+                                        <views:PictureCountView DataContext="{Binding Edits.HowMany}"/>
+                                        <TextBlock Text="{Binding Edits.RecallNote}" IsVisible="{Binding Edits.RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                   FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
                                     </StackPanel>
                                 </StackPanel>
                             </views:FoldingGroup>
-                        </StackPanel>
+                                    </StackPanel>
 
                         <!-- ── Retouch: what fills where the marks and the selection were, and erasing them ── -->
                         <StackPanel IsVisible="{Binding Editor.IsRetouchTool}">

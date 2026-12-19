@@ -15,7 +15,7 @@ namespace Nexaflow.Features.Svg.ViewModels;
 /// figures, the error that replaces a drawing, and whether the checkerboard is behind it — plus what the assistant is told and given.
 /// The file reads itself once, off the UI thread, when the view first asks; the figures are published here as it finishes.
 /// </summary>
-public sealed partial class SvgViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public sealed partial class SvgViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable, ILoadsWhenUsed
 {
     public SvgViewModel(string filePath, IVirtualFileSystem vfs, SvgLoader? loader = null) =>
         File = new SvgFile(filePath, vfs, loader ?? new SvgLoader());
@@ -45,6 +45,11 @@ public sealed partial class SvgViewModel : ObservableObject, IPageViewModel, ICo
 
     /// <summary>Whether the transparency checkerboard shows behind the art, else the plain canvas colour.</summary>
     [ObservableProperty] private bool _showCheckerboard = true;
+
+    private Task? _firstRead;
+
+    /// <inheritdoc/>
+    public Task EnsureLoadedAsync() => _firstRead ??= LoadAsync();
 
     /// <summary>Reads the file (once, however often asked) and publishes what it came to. Its continuation runs on the caller's thread.</summary>
     public async Task LoadAsync()

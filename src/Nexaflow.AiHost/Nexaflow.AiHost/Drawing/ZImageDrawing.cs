@@ -25,16 +25,17 @@ internal sealed class ZImageDrawing(ModelRegistry models, GpuScheduler gpu) : ID
 
     public bool Masks => false;
 
-    public async Task<SharedBytes> DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, ModelRegistry.Room room, CancellationToken ct)
+    public async Task DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, Func<long, SharedBytes, Task> drawn, ModelRegistry.Room room, CancellationToken ct)
     {
         var lane  = gpu.Open(request.Priority);
         int h = request.Height / ZImageSampler.PixelsPerLatent, w = request.Width / ZImageSampler.PixelsPerLatent;
+        var seeds = DrawingBatch.Seeds(request);
 
         (float[] Caption, int Rows, int Width) caption;
         using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.PromptEncoder], resident: false, stage, ct, room))
         {
             var encoder = lease.As<ZImagePromptEncoder>();
-            await stepped(0, model.Steps);
+            await stepped(0, model.Steps * seeds.Count);
             using (await lane.NextAsync(model.Parts[DrawingParts.PromptEncoder].Device, ct))
             {
                 ct.ThrowIfCancellationRequested();
@@ -43,33 +44,37 @@ internal sealed class ZImageDrawing(ModelRegistry models, GpuScheduler gpu) : ID
         }
         var (rows, padding, rowPositions) = ZImageSampler.PromptRows(caption.Caption, caption.Rows, caption.Width);
         var positions = ZImageSampler.ImagePositions(h, w, padding.Length);
+        var sigmas    = ZImageSampler.Sigmas(model.Steps, model.Shift);
 
-        var sigmas  = ZImageSampler.Sigmas(model.Steps, model.Shift);
-        var latents = ZImageSampler.Noise(request.Seed, h, w);
-        using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Denoiser], resident: false, stage, ct, room))
+        for (int pass = 0; pass < seeds.Count; pass++)
         {
-            var denoiser = lease.As<ZImageDenoiser>();
-            for (int step = 0; step < model.Steps; step++)
+            var passStepped = DrawingBatch.Pass(stepped, pass, seeds.Count);
+            var latents = ZImageSampler.Noise(seeds[pass], h, w);
+            using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Denoiser], resident: false, stage, ct, room))
             {
-                float[] velocity;
-                using (await lane.NextAsync(model.Parts[DrawingParts.Denoiser].Device, ct))
+                var denoiser = lease.As<ZImageDenoiser>();
+                for (int step = 0; step < model.Steps; step++)
                 {
-                    ct.ThrowIfCancellationRequested();
-                    velocity = denoiser.Velocity(ZImageSampler.Patchify(latents, h, w), positions, rows, padding, rowPositions,
-                                                 1f - sigmas[step], lastStep: step == model.Steps - 1);
+                    float[] velocity;
+                    using (await lane.NextAsync(model.Parts[DrawingParts.Denoiser].Device, ct))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        velocity = denoiser.Velocity(ZImageSampler.Patchify(latents, h, w), positions, rows, padding, rowPositions,
+                                                     1f - sigmas[step], lastStep: step == model.Steps - 1);
+                    }
+                    ZImageSampler.Step(latents, velocity, h, w, sigmas[step + 1] - sigmas[step]);
+                    await passStepped(step + 1, model.Steps);
                 }
-                ZImageSampler.Step(latents, velocity, h, w, sigmas[step + 1] - sigmas[step]);
-                await stepped(step + 1, model.Steps);
             }
-        }
 
-        float[] pixels;
-        using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Decoder], resident: false, stage, ct, room))
-        using (await lane.NextAsync(model.Parts[DrawingParts.Decoder].Device, ct))
-        {
-            ct.ThrowIfCancellationRequested();
-            pixels = lease.As<ZImageDecoder>().Decode(latents, h, w);
+            float[] pixels;
+            using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Decoder], resident: false, stage, ct, room))
+            using (await lane.NextAsync(model.Parts[DrawingParts.Decoder].Device, ct))
+            {
+                ct.ThrowIfCancellationRequested();
+                pixels = lease.As<ZImageDecoder>().Decode(latents, h, w);
+            }
+            await drawn(seeds[pass], DecodedPixels.Rgb(pixels, request.Height, request.Width));
         }
-        return DecodedPixels.Rgb(pixels, request.Height, request.Width);
     }
 }

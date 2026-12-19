@@ -5,6 +5,7 @@ using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Localization;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 
@@ -67,6 +68,35 @@ public class FilePaneListingTests
         model.Listing.SortBy(FilePaneSortKeys.Size);
         CollectionAssert.AreEqual(new[] { "big.txt", "alpha.txt", "zeta" }, model.Listing.Entries.Select(e => e.Name).ToArray(),
                                   "turned round, the files are still first");
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task WhatThePlaceHides_IsLeftOutOfTheListAndTheTree_AndCounted_UntilThePaneShowsIt()
+    {
+        var secret = Path.Combine(_scratch, "secret.txt");
+        File.WriteAllText(secret, "s");
+        File.SetAttributes(secret, FileAttributes.Hidden);
+        var vault = Directory.CreateDirectory(Path.Combine(_scratch, "vault"));
+        vault.Attributes |= FileAttributes.Hidden;
+
+        var model = await ModelHarness.AtAsync(_scratch);
+
+        CollectionAssert.AreEqual(new[] { "zeta", "alpha.txt", "big.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
+        Assert.AreEqual(1, model.Listing.HiddenFolderCount);
+        Assert.AreEqual(1, model.Listing.HiddenFileCount);
+        Assert.AreEqual(Str.Format("FilePane.Footer.HiddenFormat", Str.Format("FilePane.Footer.FolderCountOne", 1), 1), model.Pane.FolderCountText,
+                        "the tally counts what it leaves out beside what it lists");
+
+        var tree = new FilePaneTreeNode("scratch", _scratch, model.Pane.Source, model.Listing.Showing) { IsExpanded = true };
+        for (var i = 0; i < 200 && tree.Children.All(c => c.Name != "zeta"); i++) await Task.Delay(10);
+        CollectionAssert.AreEqual(new[] { "zeta" }, tree.Children.Select(c => c.Name).ToArray(), "the tree leaves the hidden folder out too");
+
+        model.Pane.ShowsHidden = true;
+        await model.Listing.EntriesLoaded;
+
+        CollectionAssert.AreEqual(new[] { "vault", "zeta", "alpha.txt", "big.txt", "secret.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
+        Assert.AreEqual(0, model.Listing.HiddenFolderCount + model.Listing.HiddenFileCount);
     }
 
     [TestMethod]

@@ -143,6 +143,13 @@ public sealed partial class FilePaneModel : ObservableObject
     [RelayCommand]
     private Task ToggleOutline(FilePaneItem? folder) => folder is null ? Task.CompletedTask : Listing.ToggleAsync(folder);
 
+    /// <summary>Opens an arranged list's stack beneath it, or shuts it.</summary>
+    [RelayCommand]
+    private void ToggleStack(FilePaneItem? row)
+    {
+        if (row is FilePaneStack stack) Listing.ToggleStack(stack);
+    }
+
     // ── What a host's search found ────────────────────────────────────────────
 
     // The folders the person had open before a search opened the way to what it found, so clearing it hands the outline back as it
@@ -185,6 +192,20 @@ public sealed partial class FilePaneModel : ObservableObject
         _openBeforeFound = null;
     }
 
+    /// <summary>Whether the rows a place hides — Windows' hidden and system files — are listed, in the list and in the tree. Every
+    /// row is until the pane's host says otherwise; those left out are counted in the footer. A change reads the place again.</summary>
+    public bool ShowsHidden
+    {
+        get => Listing.Showing.ShowsHidden;
+        set
+        {
+            if (Listing.Showing.ShowsHidden == value) return;
+            Listing.Showing.ShowsHidden = value;
+            OnPropertyChanged();
+            Navigation.Refresh();
+        }
+    }
+
     private void OnLocationChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(FilePaneLocation.Folder)) return;
@@ -219,18 +240,24 @@ public sealed partial class FilePaneModel : ObservableObject
     [ObservableProperty] private bool   _isEmpty = true;
 
     /// <summary>The footer from the counts the listing last published — never counted off the live collection, which the
-    /// loader may still be appending to — and the selection.</summary>
+    /// loader may still be appending to — and the selection. What the place hides and the pane leaves out is counted beside
+    /// what it lists: "8 folders (2 hidden)".</summary>
     private void Summarise()
     {
         int folders = Listing.FolderCount, files = Listing.FileCount, selected = Selection.Count;
-        HasFolders         = folders > 0;
-        HasFiles           = files > 0;
-        ShowCountSeparator = folders > 0 && files > 0;
-        IsEmpty            = folders == 0 && files == 0;
-        FolderCountText    = folders == 1 ? Str.Format("FilePane.Footer.FolderCountOne", folders) : Str.Format("FilePane.Footer.FolderCountMany", folders);
-        FileCountText      = files == 1 ? Str.Format("FilePane.Footer.FileCountOne", files) : Str.Format("FilePane.Footer.FileCountMany", files);
+        int hiddenFolders = Listing.HiddenFolderCount, hiddenFiles = Listing.HiddenFileCount;
+        HasFolders         = folders + hiddenFolders > 0;
+        HasFiles           = files + hiddenFiles > 0;
+        ShowCountSeparator = HasFolders && HasFiles;
+        IsEmpty            = !HasFolders && !HasFiles;
+        FolderCountText    = WithHidden(folders == 1 ? Str.Format("FilePane.Footer.FolderCountOne", folders) : Str.Format("FilePane.Footer.FolderCountMany", folders), hiddenFolders);
+        FileCountText      = WithHidden(files == 1 ? Str.Format("FilePane.Footer.FileCountOne", files) : Str.Format("FilePane.Footer.FileCountMany", files), hiddenFiles);
         SelectionSummary   = selected > 0 ? Str.Format("FilePane.Footer.SelectedFormat", selected) : string.Empty;
     }
+
+    /// <summary><paramref name="count"/>, and how many more the place hides where it hides any.</summary>
+    private static string WithHidden(string count, int hidden)
+        => hidden > 0 ? Str.Format("FilePane.Footer.HiddenFormat", count, hidden) : count;
 
     // ── While a view shows it ─────────────────────────────────────────────────
 

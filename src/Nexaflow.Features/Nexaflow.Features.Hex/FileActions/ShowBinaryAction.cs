@@ -28,11 +28,10 @@ public sealed class ShowBinaryAction : IFileAction, ICacheable
     public bool   CanPerformAction      => true;
     public bool   OpensViewer           => true;
 
-    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
-    {
-        _shell.OpenTab("Hex", new Dictionary<string, string> { ["path"] = filePath });
-        return Task.FromResult(true);
-    }
+    public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default) => PageOpening.InTab(_shell, ViewerPageFor(filePath));
+
+    /// <inheritdoc/>
+    public PageOpening? ViewerPageFor(string filePath) => new("Hex", new() { ["path"] = filePath });
 
     public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)
     => filePaths.FirstOrDefault() is { } first ? PerformActionAsync(first, ct) : Task.FromResult(false);

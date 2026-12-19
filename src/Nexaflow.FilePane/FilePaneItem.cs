@@ -49,6 +49,30 @@ public class FilePaneItem : INotifyPropertyChanged, IClipboardText
     /// <summary>A folder, or something the pane browses into as one — an archive inside an archive.</summary>
     public bool IsFolder { get; init; }
 
+    /// <summary>Its place hides it — Windows' hidden or system flag, or what a location counts as hidden — so a pane lists it
+    /// only when it is asked to (<see cref="FilePaneShowing"/>).</summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>When the row was made where it is — copied, downloaded or saved here — where the place says; a file brought in keeps its old Modified.</summary>
+    public DateTime? Created { get; init; }
+
+    /// <summary>Whether the row is a <see cref="FilePaneStack"/>: files gathered into one row an arranged list shows in their place.</summary>
+    public virtual bool IsStack => false;
+
+    /// <summary>Whether the row is one of a stack's files, shown a step in beneath it while the stack is open.</summary>
+    public bool InStack
+    {
+        get => _inStack;
+        internal set
+        {
+            if (_inStack == value) return;
+            _inStack = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _inStack;
+
     /// <summary>Inside an archive or another container: its icon is read from its name alone, nothing being on disk.</summary>
     public bool InContainer { get; init; }
 

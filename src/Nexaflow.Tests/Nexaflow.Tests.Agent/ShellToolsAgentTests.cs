@@ -127,7 +127,19 @@ public class ShellToolsAgentTests
         painter.Settings.Returns(new ImageSettings([new(1, 1), new(3, 2), new(2, 3)]));
         painter.GenerateImageAsync(Arg.Any<ImageGenerationRequest>(), Arg.Any<CancellationToken>())
                .Returns(Task.FromResult(new GeneratedMedia(new MediaBytes(Png, "image/png"), "a fox, curled up")));
+               // What the tools draw with: a substitute answers the contract's batch with nothing, so it is drawn as the contract draws it.
+               painter.GenerateImagesAsync(Arg.Any<ImageGenerationRequest>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                      .Returns(call => Drawn(painter, call.Arg<ImageGenerationRequest>(), call.Arg<int>(), call.Arg<CancellationToken>()));
         return painter;
+    }
+
+    /// <summary>A batch drawn as <see cref="IImageGenerationProvider.GenerateImagesAsync"/>'s own default draws it: a picture at a time,
+    /// each from the seed after the last.</summary>
+    private static async IAsyncEnumerable<GeneratedMedia> Drawn(IImageGenerationProvider painter, ImageGenerationRequest asked, int count,
+                                                                [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        for (int index = 0; index < Math.Max(1, count); index++)
+            yield return await painter.GenerateImageAsync(asked.Seed is { } seed ? asked with { Seed = seed + index } : asked, ct);
     }
 
     [TestMethod]
@@ -141,7 +153,10 @@ public class ShellToolsAgentTests
         var answer = await page.AnsweredAsync("generate_image", new JsonObject { ["prompt"] = "a fox", ["path"] = folder });
 
         var made = Made(folder, "*.png").Single();
-        CollectionAssert.AreEqual(Png, File.ReadAllBytes(made));
+        var saved = File.ReadAllBytes(made);
+        Assert.AreEqual(Nexaflow.Media.Pictures.Metadata.PictureDataHash.Of(Png), Nexaflow.Media.Pictures.Metadata.PictureDataHash.Of(saved), "the painter's picture");
+        Assert.AreEqual("a fox", MadeWith.FromProperties(Nexaflow.Media.Pictures.Metadata.PictureXmp.Properties(saved, MadeWith.Namespace))?.Prompt,
+                        "carrying how it was made");
         StringAssert.Contains(answer, made);
         await painter.Received(1).GenerateImageAsync(Arg.Is<ImageGenerationRequest>(r => r.Prompt == "a fox"), Arg.Any<CancellationToken>());
         await page.SettleUntilAsync(() => window.Tabs.Count == 2, "the picture is opened");
@@ -165,6 +180,68 @@ public class ShellToolsAgentTests
         StringAssert.Contains(run.AnswerToStep(0), made);
         CollectionAssert.AreEqual(Png, File.ReadAllBytes(photo));
         await painter.Received(1).GenerateImageAsync(Arg.Is<ImageGenerationRequest>(r => r.Prompt == "make it night"), Arg.Any<CancellationToken>());
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:shell/generate_image")]
+    [AgentCovers("action:Images/Images_HowMany")]
+    [AgentCovers("action:Images/Images_SamplerSteps")]
+    [AgentCovers("action:Images/Images_SamplerGuidance")]
+    [AgentCovers("action:Images/Images_SamplerLoraStrength")]
+    [CoversNode("images-gen-settings")]
+    [CoversNode("images-gen-count")]
+    public void GenerateImage_DrawsAsManyAsAsked_WithTheStepsGuidanceAndLoraStrengthAsked() => OnFolder(async (page, _, folder) =>
+    {
+        var painter = Painter();
+        painter.Settings.Returns(new ImageSettings([new(1, 1)])
+        {
+            Seeds       = true,
+            MaxPictures = 2,
+            Steps       = new SettingRange(1, 50, 20),
+            Guidance    = new SettingRange(1, 10, 4),
+            Loras       = [new ImageLora("ink", "Ink", "inked lines") { Strength = new SettingRange(0, 1, 0.8) }],
+        });
+        page.Rows[AiAbility.ImageGeneration] = painter;
+
+        var answer = await page.AnsweredAsync("generate_image", new JsonObject
+        {
+            ["prompt"] = "a fox", ["path"] = folder, ["count"] = 2, ["steps"] = 8, ["guidance"] = 3.5, ["lora"] = "ink", ["lora_strength"] = 0.6,
+        });
+
+        Assert.AreEqual(2, Made(folder, "*.png").Length, answer);
+        await painter.Received(2).GenerateImageAsync(
+            Arg.Is<ImageGenerationRequest>(r => r.Steps == 8 && r.Guidance == 3.5 && r.Lora == "ink" && r.LoraStrength == 0.6), Arg.Any<CancellationToken>());
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:shell/picture_history")]
+    [AgentCovers("action:Images/Image_History")]
+    [AgentCovers("action:Images/Images_History")]
+    [AgentCovers("action:Images/Image_EditHistory")]
+    [AgentCovers("action:Images/Image_VariationsHistory")]
+    [AgentCovers("action:Images/Image_HistorySearch")]
+    [AgentCovers("action:Images/Image_HistoryModel")]
+    [AgentCovers("action:Images/Image_HistoryKind")]
+    [AgentCovers("action:Images/Image_HistoryNote")]
+    [CoversNode("agent-generation-picture-history")]
+    public void PictureHistory_ListsWhatWasDrawn_NarrowedAsAsked_AndOnePicturesWholeRecordByItsPath() => OnFolder(async (page, _, folder) =>
+    {
+        var painter = Painter();
+        painter.ModelName.Returns("Fox Painter");
+        page.Rows[AiAbility.ImageGeneration] = painter;
+        await page.AnsweredAsync("generate_image", new JsonObject { ["prompt"] = "a fox curled up in the snow", ["path"] = folder });
+        var made = Made(folder, "*.png").Single();
+
+        var listed = await page.AnsweredAsync("picture_history", new JsonObject { ["query"] = "curled up", ["model"] = "Fox Painter" });
+        StringAssert.Contains(listed, "drawn | Fox Painter | \"a fox curled up in the snow\"");
+        StringAssert.Contains(listed, made);
+        StringAssert.Contains(await page.AnsweredAsync("picture_history", new JsonObject { ["query"] = "curled up", ["kind"] = "filled" }), "No picture",
+                              "narrowed by the kind of making");
+        StringAssert.Contains(await page.AnsweredAsync("picture_history", new JsonObject { ["path"] = made }), "Prompt: a fox curled up in the snow",
+                              "one picture's whole record");
+
+        File.Delete(made);
+        StringAssert.Contains(await page.AnsweredAsync("picture_history", new JsonObject { ["query"] = "curled up" }), made + " (moved or deleted)");
     });
 
     [TestMethod]

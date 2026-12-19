@@ -32,7 +32,7 @@ namespace Nexaflow.Features.Text.ViewModels;
 /// held against other writers — read again first, where it changed meanwhile — and let go of once editing ends.
 /// </para>
 /// </summary>
-public sealed partial class TextViewModel : ObservableObject, IDisposable, IPageViewModel, IContextPreview, ISearchable
+public sealed partial class TextViewModel : ObservableObject, IDisposable, IPageViewModel, IContextPreview, ISearchable, ILoadsWhenUsed, IEditedPage
 {
     // ── File info ─────────────────────────────────────────────────────────────
 
@@ -580,4 +580,14 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// <summary>Puts the text the page shows on the clipboard; false while another application holds it open.</summary>
     public Task<bool> CopyVisibleTextAsync() =>
         _shell.Clipboard.WriteAsync(ComposedPayload.OfText(string.Join("\n", _text.Shown.ShownLines().Lines)));
+
+    /// <inheritdoc/>
+    public bool HoldsUnsavedEdits => IsDirty;
+
+    /// <inheritdoc/>
+    public async Task<bool> SaveEditsAsync(CancellationToken ct)
+    {
+        await SaveFromToolAsync();
+        return !IsDirty;
+    }
 }

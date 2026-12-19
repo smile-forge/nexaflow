@@ -38,7 +38,7 @@ public class RequestModelsTests
         using var _ = host;
         var (model, sampler) = requests.Drawer("z-image-turbo");
 
-        var drawing = await requests.DrawingAsync(model, null, Quiet, default);
+        var drawing = await requests.DrawingAsync(model, null, null, null, Quiet, default);
 
         Assert.AreEqual((DrawingMethod.ZImage, 9, 3f, 0f), (drawing.Method, drawing.Steps, drawing.Shift, drawing.Guidance));
         Assert.AreEqual((sampler.Steps, sampler.Shift, sampler.Guidance), (drawing.Steps, drawing.Shift, drawing.Guidance));
@@ -57,13 +57,40 @@ public class RequestModelsTests
         using var _ = host;
         var (model, _) = requests.Drawer("moss-image");
 
-        var anime = await requests.DrawingAsync(model, new DrawingLora("moss-anime", 0.8f), Quiet, default);
-        var fast  = await requests.DrawingAsync(model, new DrawingLora("moss-fast-8step", 1f), Quiet, default);
+        var anime = await requests.DrawingAsync(model, new DrawingLora("moss-anime", 0.8f), null, null, Quiet, default);
+        var fast  = await requests.DrawingAsync(model, new DrawingLora("moss-fast-8step", 1f), null, null, Quiet, default);
 
         Assert.AreEqual((DrawingMethod.MossImage, 50, 5f, 3f), (anime.Method, anime.Steps, anime.Shift, anime.Guidance), "drawn with MOSS's own sampler");
         Assert.AreEqual(new LoraFiles("models/moss-image/loras/moss-anime.onnx_adapter", 0.8f, null), anime.Lora);
         Assert.AreEqual(new LoraFiles("models/moss-image/loras/moss-fast-8step.onnx_adapter", 1f, "models/moss-image/loras/moss-fast-8step.sampler.json"),
                         fast.Lora, "the distillation's sampler, in place of the model's own");
+    }
+
+    [TestMethod]
+    public async Task StepsGuidanceAndStrength_AreDrawnWithWithinTheCatalogsRanges_AndRefusedOutsideThemOrWithADistillation()
+    {
+        var (host, requests) = On(CardOf(24));
+        using var _ = host;
+        var (moss, sampler) = requests.Drawer("moss-image");
+        Assert.AreEqual((20, 80), sampler.StepRange!.Value);
+        Assert.AreEqual((1f, 8f), sampler.GuidanceRange!.Value);
+
+        var chosen = await requests.DrawingAsync(moss, new DrawingLora("moss-anime", 0.6f), 30, 4.5f, Quiet, default);
+        Assert.AreEqual((30, 4.5f, 0.6f), (chosen.Steps, chosen.Guidance, chosen.Lora!.Strength));
+
+        foreach (var (lora, steps, guidance) in new (DrawingLora?, int?, float?)[]
+                 {
+                     (null, 90, null), (null, null, 9f), (new DrawingLora("moss-anime", 2f), null, null),
+                     (new DrawingLora("moss-fast-8step", 1f), 8, null), (new DrawingLora("moss-fast-8step", 0.5f), null, null),
+                 })
+        {
+            var refused = await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(moss, lora, steps, guidance, Quiet, default));
+            Assert.AreEqual(HostErrorKind.Invalid, refused.Kind, refused.Message);
+        }
+
+        var (zImage, turbo) = requests.Drawer("z-image-turbo");
+        Assert.IsNull(turbo.GuidanceRange, "a model drawn without guidance takes none");
+        await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(zImage, null, null, 2f, Quiet, default));
     }
 
     [TestMethod]
@@ -74,8 +101,8 @@ public class RequestModelsTests
         var (model, _) = requests.Drawer("moss-image");
         host.Store.Missing.Add("models/moss-image/loras/moss-gouache.onnx_adapter");
 
-        var unknown = await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(model, new DrawingLora("no-such-lora", 1f), Quiet, default));
-        var absent  = await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(model, new DrawingLora("moss-gouache", 1f), Quiet, default));
+        var unknown = await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(model, new DrawingLora("no-such-lora", 1f), null, null, Quiet, default));
+        var absent  = await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(model, new DrawingLora("moss-gouache", 1f), null, null, Quiet, default));
 
         Assert.AreEqual((HostErrorKind.NotFound, HostErrorKind.NotFound), (unknown.Kind, absent.Kind));
         Assert.AreEqual(0, host.Store.Fetched.Count, "a LoRA's files are the app's to ask for");
@@ -98,7 +125,7 @@ public class RequestModelsTests
         using var _ = host;
         var (model, _) = requests.Drawer("z-image-turbo");
 
-        var refused = await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(model, null, Quiet, default));
+        var refused = await Assert.ThrowsExactlyAsync<HostRequestException>(() => requests.DrawingAsync(model, null, null, null, Quiet, default));
 
         Assert.AreEqual(HostErrorKind.Refused, refused.Kind);
         StringAssert.Contains(refused.Message, "more than any GPU here has for models");

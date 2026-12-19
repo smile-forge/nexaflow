@@ -103,6 +103,10 @@ public class LocalModelsTests
         public ImageSettings Settings { get; } = new([new(1, 1)]) { Seeds = true };
         public Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> GetAvailableModelsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(["z"]);
+
+        public string ModelName => "Pictures";
+
+        public string ModelId => "pictures";
     }
 
     private sealed class Clips : IVideoGenerationProvider, ILocalModelCatalog

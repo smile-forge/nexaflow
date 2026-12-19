@@ -34,9 +34,22 @@ internal interface IDrawingMethod
     /// <summary>Whether it draws again only what a mask covers over the first source (<see cref="Draw.Mask"/>).</summary>
     bool Masks { get; }
 
-    /// <summary>Draws <paramref name="request"/>'s picture with <paramref name="model"/>, as interleaved 8-bit RGB rows.</summary>
-    /// <param name="model">The model the request names, its parts where they run for this picture.</param>
-    /// <param name="stage">Told of a part loading, by what it is doing.</param>
-    /// <param name="stepped">Told of each denoising step as it finishes: how many are done, of how many.</param>
-    Task<SharedBytes> DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, ModelRegistry.Room room, CancellationToken ct);
+    /// <summary>
+    /// Draws each of the request's pictures — <see cref="Draw.Count"/> of them, from seeds one after another — and hands each to
+    /// <paramref name="drawn"/> with its seed as soon as it is decoded. What the pictures share (the prompt, the pictures worked from)
+    /// is read once; each is then denoised and decoded in turn, the denoiser let go before the decoder is asked for, so a card that
+    /// holds one of them at a time draws a batch as it draws one. <paramref name="stepped"/> counts steps across the whole batch.
+    /// </summary>
+    Task DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, Func<long, SharedBytes, Task> drawn, ModelRegistry.Room room, CancellationToken ct);
+}
+
+/// <summary>A request's pictures, drawn one pass after another from seeds one after another.</summary>
+internal static class DrawingBatch
+{
+    /// <summary>The seed each picture is drawn from: the request's, then each one after it.</summary>
+    public static IReadOnlyList<long> Seeds(Draw request) => [.. Enumerable.Range(0, request.Count).Select(index => request.Seed + index)];
+
+    /// <summary>One pass's steps told as the batch's: step <c>d</c> of <c>t</c> in pass <c>p</c> is step <c>p·t + d</c> of <c>n·t</c>.</summary>
+    public static Func<int, int, Task> Pass(Func<int, int, Task> stepped, int pass, int passes) =>
+        (done, total) => stepped(pass * total + done, passes * total);
 }

@@ -149,6 +149,41 @@ public class FolderActionMatchingTests
     }
 
     [TestMethod]
+    public void OpenFolder_IsPutToTheActionsOwnFolderGate()
+    {
+        // A WSL distro's "Shell here" gates itself by path; with nothing selected the open folder answers that gate,
+        // so the action is not offered on a Windows folder it cannot reach.
+        var shell = Substitute.For<IShellServices>();
+        shell.DiscoverImplementations<IFileAction>().Returns(Array.Empty<Type>());
+        shell.DiscoverImplementations<IFolderAction>().Returns([typeof(OnlyOnGatedFolders)]);
+        shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());
+        shell.DiscoverImplementations<IFolderViewlet>().Returns(Array.Empty<Type>());
+        var manager = new FileActionManager(new FileBrowserRuntime(shell, Substitute.For<IAIService>(),
+            new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).Registry);
+        var canPerform = manager.SnapshotCanPerform().Folder;
+
+        Assert.AreEqual(1, manager.FilterFolderActions([], canPerform, @"C:\gated").Count);
+        Assert.AreEqual(0, manager.FilterFolderActions([], canPerform, @"C:\Windows").Count);
+        Assert.AreEqual(0, manager.FilterFolderActions([], canPerform, null).Count);
+    }
+
+    /// <summary>A root action that applies only to a folder named "gated".</summary>
+    public sealed class OnlyOnGatedFolders : IFolderAction, ICacheable
+    {
+        public bool    IsDestructive         => false;
+        public bool    SupportsMultipleFiles => false;
+        public Nexaflow.Icons.IconRef Icon   => Nexaflow.Icons.IconRef.Emoji("🐧");
+        public string  DisplayName           => "Gated";
+        public bool    RequiresRefresh       => false;
+        public bool    CanPerformAction      => true;
+        public bool    AppliesToRoot         => true;
+        public bool    AppliesToDrives       => true;
+        public bool    AppliesToFolder(string folderPath) => Path.GetFileName(folderPath) == "gated";
+        public Task<bool> PerformActionAsync(string folderPath, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<bool> PerformActionAsync(IEnumerable<string> folderPaths, CancellationToken ct = default) => Task.FromResult(true);
+    }
+
+    [TestMethod]
     public void ContainsFileGlobs_MatchesInsideAVirtualPath_NotJustRealFolders()
     {
         // A folder action's content check must go through the VFS for a virtual folder (a mounted disk image

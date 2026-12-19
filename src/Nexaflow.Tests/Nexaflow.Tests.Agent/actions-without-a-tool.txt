@@ -224,6 +224,13 @@ action:Images/Image_FlipHorizontal  unreviewed
 action:Images/Image_FlipVertical  unreviewed
 action:Images/Image_FocusedSubjectAction  unreviewed
 action:Images/Image_FullScreen  unreviewed
+action:Images/Image_HistoryForget  no-tool: what the history keeps is the person's to decide
+action:Images/Image_HistoryMore  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and asks generate_image for a count itself
+action:Images/Image_HistoryOpen  no-tool: opens a picture for the person to look at; open_page opens one for the model's work
+action:Images/Image_HistoryPeriod  gap
+action:Images/Image_HistoryPin  no-tool: what the history keeps is the person's to decide
+action:Images/Image_HistoryRecall  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and draws with generate_image itself
+action:Images/Image_HistoryShowInFolder  no-tool: opens the folder for the person; open_page opens one for the model
 action:Images/Image_KeepSharpest  unreviewed
 action:Images/Image_KenBurns  unreviewed
 action:Images/Image_LayersAddMarkup  unreviewed
@@ -263,11 +270,16 @@ action:Images/Image_LayersMaskInvert  unreviewed
 action:Images/Image_LayersMaskRevealAll  unreviewed
 action:Images/Image_LayersMaskThumbnail  unreviewed
 action:Images/Image_LayersMergeDown  unreviewed
+action:Images/Image_LayersMoreLike  no-tool: sets Generate layer up for the person; the model reads the layer's record in describe_picture and asks generate_layer for a count itself
 action:Images/Image_LayersMoveDown  unreviewed
 action:Images/Image_LayersMoveUp  unreviewed
 action:Images/Image_LayersPendingStop  unreviewed
 action:Images/Image_LayersRasterize  unreviewed
+action:Images/Image_LayersRecall  no-tool: sets Generate layer up for the person; the model reads the layer's record in describe_picture and draws with generate_layer itself
 action:Images/Image_LayersThumbnail  unreviewed
+action:Images/Image_MadeWithCopyPrompt  no-tool: puts the prompt on the person's clipboard; the model is told it as text
+action:Images/Image_MadeWithMore  no-tool: sets the form up for the person; the model is told the record in the page's context and asks generate_image or generate_layer for a count itself
+action:Images/Image_MadeWithRecall  no-tool: sets the form up for the person; the model is told the record in the page's context and draws with generate_image or generate_layer itself
 action:Images/Image_MakeVideo  unreviewed
 action:Images/Image_MakeVideoCancel  unreviewed
 action:Images/Image_MakeVideoLandscape  unreviewed
@@ -342,6 +354,15 @@ action:Images/Image_SlideshowMusic  unreviewed
 action:Images/Image_SlideshowMusicClear  unreviewed
 action:Images/Image_SourceGoneSaveCopy  unreviewed
 action:Images/Image_TimelineMonth  unreviewed
+action:Images/Image_Variations  no-tool: visual - the pictures of a batch, which the model is told of as they are drawn
+action:Images/Image_VariationsChoose  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
+action:Images/Image_VariationsDiscard  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
+action:Images/Image_VariationsKeep  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
+action:Images/Image_VariationsKeepAll  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
+action:Images/Image_VariationsList  no-tool: visual - the pictures of a batch, which the model is told of as they are drawn
+action:Images/Image_VariationsMore  no-tool: draws more for the person to choose from; the model asks generate_layer for a count itself
+action:Images/Image_VariationsNext  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
+action:Images/Image_VariationsPrevious  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
 action:Images/Image_ViewAlbum  unreviewed
 action:Images/Image_ViewCarousel  unreviewed
 action:Images/Image_ViewCollage  unreviewed
@@ -353,6 +374,9 @@ action:Images/Images_CanvasBackgroundTransparent  unreviewed
 action:Images/Images_CanvasBackgroundWhite  unreviewed
 action:Images/Images_CanvasSwap  unreviewed
 action:Images/Images_GenerateDownload  unreviewed
+action:Images/Images_SamplerMore  no-tool: visual - unfolds the settings, each a parameter of the picture tools
+action:Images/Images_SamplerReset  no-tool: a call that names no steps or guidance is drawn with the model's own
+action:Images/Images_SamplerSettings  no-tool: visual - the settings' heading, each a parameter of the picture tools
 action:Images/Images_StartAiSettings  unreviewed
 action:Images/Images_StartCreate  unreviewed
 action:Images/Images_StartGenerate  unreviewed
@@ -665,6 +689,7 @@ action:WindowsFileSystem/FileOps_StopPaused  unreviewed
 action:WindowsFileSystem/FileOps_Toggle  unreviewed
 action:WindowsFileSystem/FileSystem_CreateCancel  unreviewed
 action:WindowsFileSystem/FileSystem_CreateConfirm  unreviewed
+
 action:WindowsFileSystem/TemplatedCreate_Add  unreviewed
 action:WindowsFileSystem/TemplatedCreate_BrowseSource  unreviewed
 action:WindowsFileSystem/TemplatedCreate_Remove  unreviewed
@@ -1226,6 +1251,7 @@ action:Shell/RibbonEditor_UsedColour  unreviewed
 action:Shell/RibbonEditor_Weights  unreviewed
 action:Shell/ShellAiProtectionToggle  unreviewed
 action:Shell/ShellBatteryAnimationsToggle  unreviewed
+action:Shell/ShellCompactViewToggle  no-tool: an Options setting, how tightly the reader's own lists and trees are drawn
 action:Shell/ShellDormantWorkspaceCombo  unreviewed
 action:Shell/ShellKeepWindowReadyToggle  unreviewed
 action:Shell/ShellLanguageCombo  unreviewed
@@ -1389,6 +1415,7 @@ action:Visuals.Avalonia.FilePane/FileList_Column_Name  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_Column_Size  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_Column_Type  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_OutlineToggle  unreviewed
+
 action:Visuals.Avalonia.FilePane/FileListRetryButton  unreviewed
 action:Visuals.Avalonia.FilePane/FileListView  unreviewed
 action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed

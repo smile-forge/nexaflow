@@ -179,14 +179,16 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
                 // actions cost only one virtual call per selected item.
                 if (!selected.All(e => action.AppliesToFolder(e.Path))) continue;
             }
-            else if (IsConstrained(action))
+            else
             {
                 // Root / current-folder case: honour the action's name & content constraints against
                 // the open folder so a restricted action (e.g. the image Slideshow/Album, gated to
                 // folders that are ≥30% images) only appears when that folder actually qualifies.
                 // Without a folder path the constraint can't be verified, so the action is hidden.
-                if (string.IsNullOrEmpty(currentFolderPath) || !FolderMatchesPath(action, currentFolderPath))
+                if (IsConstrained(action) && (string.IsNullOrEmpty(currentFolderPath) || !FolderMatchesPath(action, currentFolderPath)))
                     continue;
+                // The open folder answers the per-path gate as a selected one does — a distro's shell only on a distro.
+                if (!action.AppliesToFolder(currentFolderPath ?? string.Empty)) continue;
             }
 
             filtered.Add(_adapters.GetValue(action, static inner => new FolderActionAdapter(inner)));
