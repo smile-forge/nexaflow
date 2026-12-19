@@ -288,7 +288,7 @@ action:Logs/Log_LineNumbers  unreviewed
 action:Model3D/Model3D_InspectorToggle  unreviewed
 action:Model3D/Model3D_ResetView  unreviewed
 action:Network/Net_Discover  unreviewed
-action:Network/Net_PanelTabClose  unreviewed
+action:Network/Net_PanelTabClose  no-tool: closes the tab an device action made; the page offers the assistant no device action, so none is ever there to close
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
 action:OneDrive/OneDriveOpt_RemoveFolder  unreviewed
 action:Pdf/Pdf_ConversionDownload  unreviewed
@@ -900,17 +900,17 @@ action:Model3D/Model3D_Stage  unreviewed
 action:Model3D/Model3D_ViewCube  unreviewed
 action:Model3D/Model3DView  unreviewed
 action:Model3D/Model3D_NotRendered  no-tool: a readout of what the page shows, not something a user does
-action:Network/Net_Column_Detail  unreviewed
-action:Network/Net_Column_Device  unreviewed
-action:Network/Net_Column_FoundBy  unreviewed
-action:Network/Net_Column_Mac  unreviewed
-action:Network/Net_DevicePanel  unreviewed
-action:Network/Net_Devices  unreviewed
-action:Network/Net_PanelTabs  unreviewed
-action:Network/NetOpt_Enabled  unreviewed
-action:Network/NetOpt_MaxPackets  unreviewed
-action:Network/NetOpt_MaxSeconds  unreviewed
-action:Network/NetworkView  unreviewed
+action:Network/Net_Column_Detail  no-tool: visual - a column of the device list; the context lists every device with these
+action:Network/Net_Column_Device  no-tool: visual - a column of the device list; the context lists every device with these
+action:Network/Net_Column_FoundBy  no-tool: visual - a column of the device list; the context lists every device with these
+action:Network/Net_Column_Mac  no-tool: visual - a column of the device list; the context lists every device with these
+action:Network/Net_DevicePanel  no-tool: a readout; show_device opens it and the context states what it shows
+
+action:Network/Net_PanelTabs  no-tool: a readout; the context names the open device and the facts of its tab
+action:Network/NetOpt_Enabled  no-tool: the network kill switch and its limits are the person's, deliberately - the model must not be able to loosen what stops the page sending
+action:Network/NetOpt_MaxPackets  no-tool: the network kill switch and its limits are the person's, deliberately - the model must not be able to loosen what stops the page sending
+action:Network/NetOpt_MaxSeconds  no-tool: the network kill switch and its limits are the person's, deliberately - the model must not be able to loosen what stops the page sending
+action:Network/NetworkView  no-tool: visual - the page itself, not an action
 action:Notebook/Notebook_Cells  unreviewed
 action:Notebook/Notebook_Outline  unreviewed
 action:Notebook/Notebook_Outputs  unreviewed

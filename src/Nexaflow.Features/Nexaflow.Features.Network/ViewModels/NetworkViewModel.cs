@@ -11,6 +11,7 @@ using Nexaflow.IO.Network.Model;
 using Nexaflow.IO.Network.Probes;
 using Nexaflow.Plugins;
 using Nexaflow.Localization;
+using Nexaflow.Features.Common.ClientTools;
 
 namespace Nexaflow.Features.Network.ViewModels;
 
@@ -147,6 +148,48 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
         } + (device.IsNew ? ", new" : ""));
         return string.Join("; ", parts);
     }
+
+    /// <summary>The device whose name, address or MAC is <paramref name="words"/>: exactly, or failing that the one device it is part of.
+    /// Null when none, or when several, are.</summary>
+    internal DeviceRow? FindDevice(string words, out int matches)
+    {
+        var wanted = words.Trim();
+        bool Is(DeviceRow device) =>
+            device.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)
+            || device.Mac.Equals(wanted, StringComparison.OrdinalIgnoreCase)
+            || device.IPv4.Concat(device.IPv6).Any(address => address.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+        bool Has(DeviceRow device) =>
+            device.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase)
+            || device.IPv4.Concat(device.IPv6).Any(address => address.Contains(wanted, StringComparison.OrdinalIgnoreCase));
+
+        var found = wanted.Length == 0 ? [] : Devices.Where(Is).ToList();
+        if (found.Count == 0 && wanted.Length > 0) found = [.. Devices.Where(Has)];
+        matches = found.Count;
+        return found.Count == 1 ? found[0] : null;
+    }
+
+    /// <summary>What the page offers the assistant: looking at a device the page has found. Nothing here reaches the wire — no sweep, no
+    /// device action — and none changes anything on a device.</summary>
+    public IReadOnlyList<IClientTool> GetClientTools() =>
+    [
+        new DelegateClientTool(
+            "show_device",
+            "Open one of the devices already found in the panel, as clicking its row does, and answer what is known of it and how each fact was learned. Names, IPv4 or IPv6 addresses or a MAC identify it.",
+            [new ClientToolParameter("device", "The device's name, address or MAC, exactly or in part.")],
+            ToolSafety.SafeOperation,
+            (args, _) =>
+            {
+                var words = ToolArgs.Str(args, "device", "name") ?? "";
+                if (words.Trim().Length == 0) return Task.FromResult(ToolResult.Error("No device named."));
+                if (Devices.Count == 0) return Task.FromResult(ToolResult.Error("No devices have been found yet."));
+                if (FindDevice(words, out var matches) is not { } device)
+                    return Task.FromResult(ToolResult.Error(matches == 0
+                        ? $"No device found matching '{words}'."
+                        : $"{matches} devices match '{words}': name one of them more exactly."));
+                Selected = device;
+                return Task.FromResult(ToolResult.Ok($"Opened {device.Name}", GetContext()));
+            }),
+    ];
 
     /// <summary>Remembers a layer switch, so the page opens the way it was left.</summary>
     private void OnLayerSwitched(object? sender, PropertyChangedEventArgs e)

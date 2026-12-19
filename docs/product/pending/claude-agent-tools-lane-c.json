@@ -536,10 +536,29 @@
           }
         ]
       }
+    },
+    "network-ai-act-show-device": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/NetworkViewModel.cs",
+          "class": "NetworkViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "ShowDevice_OpensTheRowAsClickingItDoes_AndSaysWhatIsKnown"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 56,
+  "changed_sets": 58,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -547,6 +566,7 @@
     "compressed-ai-act-recompress-archive",
     "compressed-ai-act-sign-archive",
     "compressed-ai-act-verify-archive-signature",
+    "network-ai-act-show-device",
     "processes-ai-act-kill-this-process",
     "processes-ai-act-load-handles",
     "processes-ai-act-refresh-process",
