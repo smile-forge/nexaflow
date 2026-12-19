@@ -19,6 +19,7 @@ using Nexaflow.Shell.Platform;
 using Nexaflow.IO.Native;
 using Nexaflow.IO.Common.Shell;
 using Nexaflow.AiHost.Client;
+using Nexaflow.IO.Common.Video;
 
 namespace Nexaflow.Tests.Runtimes;
 
@@ -152,6 +153,11 @@ internal static class TestRuntimes
     /// </summary>
     public static FeatureManager Features => _features.Value;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WorkspaceRuntime, IMp4Encoder> OwnFilms = [];
+
+    /// <summary>Has the features of <paramref name="runtime"/> encode films with <paramref name="films"/>, in place of the OS's encoders.</summary>
+    public static void FilmWith(WorkspaceRuntime runtime, IMp4Encoder films) => OwnFilms.AddOrUpdate(runtime, films);
+
     private static readonly Lazy<FeatureManager> _features = new(() =>
     {
         var features = new FeatureManager(NewCatalog(), Config,
@@ -167,7 +173,8 @@ internal static class TestRuntimes
         features.ProvideTool(Native.Pictures);
         features.ProvideTool(Native.Sound);
         features.ProvideTool(Native.SoundDecoder);
-        features.ProvideTool(Native.Video);
+        // Films encoded by the OS's encoders — or, for a runtime a test gives its own (FilmWith), by that.
+        features.Injector.Injectables.Add<IMp4Encoder>(nameof(IMp4Encoder), runtime => OwnFilms.TryGetValue(runtime, out var own) ? own : Native.Video);
         return features;
     });
 

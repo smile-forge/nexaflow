@@ -29,7 +29,7 @@ public class ViewerJudgingAgentTests
     private static ImageViewModel ModelOf(OpenedPage page) => (ImageViewModel)page.ViewModel;
 
     /// <summary>The set of shots, written afresh: its own folder, so what is rated is this page's alone.</summary>
-    internal static PageSample Shots()
+    internal static PageSample Shots(int count = 4)
     {
         var dir = TestTemp.CreateSubdirectory("agent-shots-").FullName;
         var editing = new ImageEditingServices(VirtualFileSystem.Instance);
@@ -40,7 +40,7 @@ public class ViewerJudgingAgentTests
             Shot(editing, dir, "c.jpg", Noon.AddSeconds(2), blur: 3),
             Shot(editing, dir, "d.jpg", null, blur: 0),
         ];
-        return new PageSample("Images", new Dictionary<string, string> { ["paths"] = string.Join('|', paths) });
+        return new PageSample("Images", new Dictionary<string, string> { ["paths"] = string.Join('|', paths.Take(count)) });
     }
 
     private static string Shot(ImageEditingServices editing, string dir, string name, DateTime? taken, float blur)

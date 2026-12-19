@@ -52,20 +52,24 @@ public class ViewerMakingAgentTests
         pickers.PickSaveFileAsync(default, default!, default!, default!, default, default, default)
                .ReturnsForAnyArgs(call => Task.FromResult<string?>(Path.Combine((string)call[4]!, (string)call[2])));
         var (runtime, _) = AgentTest.Windowed(tasks: new BackgroundActivityManager(TestRuntimes.CurrentUi()), pickers: pickers);
-        using var hand = await OpenedPage.OpenAsync(ViewerJudgingAgentTests.Shots(), runtime);
-        using var agent = await OpenedPage.OpenAsync(ViewerJudgingAgentTests.Shots(), runtime);
+        // Two shots, the shortest set a slideshow films, each frame drawn but not encoded: what is filmed is what the film's line says.
+        TestRuntimes.FilmWith(runtime, new FilmLedger());
+        using var hand = await OpenedPage.OpenAsync(ViewerJudgingAgentTests.Shots(2), runtime);
+        using var agent = await OpenedPage.OpenAsync(ViewerJudgingAgentTests.Shots(2), runtime);
         string Film(OpenedPage page) => Path.Combine(Path.GetDirectoryName(ModelOf(page).Thumbnails[0].FilePath)!, ModelOf(page).Slideshow.SuggestedName());
 
+        // Both films made at once — Export goes on in the background as make_slideshow's job does — each its own page's set.
         hand.Press("Image_Slideshow");
         hand.Press("Image_SlideshowExport");
-        await hand.SettleUntilAsync(() => File.Exists(Film(hand)) && !ModelOf(hand).Slideshow.IsExporting, "Export made the film", turns: 2000);
-
         var run = await agent.CalledAsync("make_slideshow");
         run.AssertCalledOnce("make_slideshow");
         Assert.AreEqual(1, run.Approver.BatchRequests, "the person is asked before the film is made");
-        await agent.SettleUntilAsync(() => File.Exists(Film(agent)) && !ModelOf(agent).Slideshow.IsExporting, "make_slideshow made the film", turns: 2000);
+        await hand.SettleUntilAsync(() => File.Exists(Film(hand)) && !ModelOf(hand).Slideshow.IsExporting
+                                          && File.Exists(Film(agent)) && !ModelOf(agent).Slideshow.IsExporting,
+                                    "Export and make_slideshow made their films", turns: 2000);
 
-        Assert.AreEqual(new FileInfo(Film(hand)).Length, new FileInfo(Film(agent)).Length, "Export and make_slideshow make the same film");
-        Assert.IsTrue(new FileInfo(Film(agent)).Length > 0, "a film was made");
+        var made = File.ReadAllText(Film(agent));
+        Assert.AreEqual(File.ReadAllText(Film(hand)), made, "Export and make_slideshow film the same frames");
+        StringAssert.Matches(made, new System.Text.RegularExpressions.Regex(@"^1920x1080@30 frames [1-9]\d* "), "a full-HD film at 30 frames a second, with frames in it");
     });
 }
