@@ -131,10 +131,10 @@ action:Images/Image_CutOutAction  no-tool: fetches or retries a picture model, t
 action:Images/Image_CutOutCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_CutOutMarkPick  no-tool: cut_out and select_in_picture box the thing
 action:Images/Image_CutOutSave  no-tool: cut_out opens the cut-out for the person to save
-action:Images/Image_DepthAsLayer  gap â€” the model cannot make the scene's depth a layer or a mask
-action:Images/Image_DepthAsMask  gap â€” the model cannot make the scene's depth a layer or a mask
+
+
 action:Images/Image_DepthFocusPoint  no-tool: blur_background focuses on the thing the model names
-action:Images/Image_DepthFocusRange  gap â€” blur_background focuses on a thing named, not on a span of distance
+
 action:Images/Image_Details  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_DetailsClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_DotJump  no-tool: next_image and previous_image step to any picture
@@ -798,7 +798,7 @@ action:Images/Image_BurstsNote  no-tool: a readout of what the page shows, not s
 action:Images/Image_Collage  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_ColourDock  no-tool: the panel itself, not something a user does
 action:Images/Image_ConversionNotice  no-tool: a readout of what the page shows, not something a user does
-action:Images/Image_DepthFocusBand  gap â€” blur_background focuses on a thing named, not on a span of distance
+
 action:Images/Image_DetailsPanel  no-tool: the panel itself, not something a user does
 action:Images/Image_EditCanvas  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 

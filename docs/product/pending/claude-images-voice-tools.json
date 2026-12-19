@@ -142,12 +142,33 @@
           }
         ]
       }
+    },
+    "images-edit-ai-depth-layer": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/SceneDepthClientTools.cs",
+          "class": "SceneDepthClientTools",
+          "method": "DepthLayerAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistDepthAgentTests.cs",
+            "class": "ArtistDepthAgentTests",
+            "method": "TheScenesDepth_IsMadeALayerAndAMask_AsDepthLayerMakesThem"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 9,
+  "changed_sets": 11,
   "touched_nodes": [
     "images-edit-ai-change-picture",
+    "images-edit-ai-depth-layer",
     "images-edit-ai-edit-annotations",
     "images-edit-ai-edit-picture",
     "images-edit-ai-read-colours",
