@@ -148,6 +148,7 @@ public class WindowsRegistryAgentTests
 
     [TestMethod]
     [AgentCovers("action:WindowsRegistry/Registry_PromptConfirm")]
+    [AgentCovers("action:WindowsRegistry/Registry_ModifyValue")]
     [CoversNode("win-registry-ai-act-registry-set-value")]
     public void ThePromptsOk_WritesWhatTheSetToolWrites() => OnUi(async (page, key, _) =>
     {
@@ -162,6 +163,36 @@ public class WindowsRegistryAgentTests
         await page.CalledAsync("registry_set_value", Value("Greeting", "goodbye"));
 
         Assert.AreEqual(byHand, (key.GetValue("Greeting"), key.GetValueKind("Greeting")));
+    });
+
+    [TestMethod]
+    [AgentCovers("action:WindowsRegistry/Registry_NewValue")]
+    [AgentCovers("action:WindowsRegistry/Registry_NewValue_String")]
+    [AgentCovers("action:WindowsRegistry/Registry_NewValue_ExpandString")]
+    [AgentCovers("action:WindowsRegistry/Registry_NewValue_MultiString")]
+    [AgentCovers("action:WindowsRegistry/Registry_NewValue_DWord")]
+    [AgentCovers("action:WindowsRegistry/Registry_NewValue_QWord")]
+    [AgentCovers("action:WindowsRegistry/Registry_NewValue_Binary")]
+    [CoversNode("win-registry-ai-act-registry-insert-value")]
+    public void TheNewValueMenu_MakesWhatTheInsertToolMakes_OfEveryKind() => OnUi(async (page, key, _) =>
+    {
+        var empties = new (string Kind, string Wire)[]
+        {
+            ("String", ""), ("ExpandString", ""), ("MultiString", ""), ("DWord", "0"), ("QWord", "0"), ("Binary", ""),
+        };
+        foreach (var (kind, wire) in empties)
+        {
+            Model(page).NewValueCommand.Execute(kind);
+            Model(page).InputPrompt!.Value = "ByHand" + kind;
+            page.Settle();
+            page.Press("Registry_PromptConfirm");
+            await page.SettleUntilAsync(() => key.GetValue("ByHand" + kind) is not null, "the prompt's OK makes the " + kind + " value");
+
+            await page.CalledAsync("registry_insert_value", Value("ByTool" + kind, wire, kind));
+
+            Assert.AreEqual(key.GetValueKind("ByHand" + kind), key.GetValueKind("ByTool" + kind), kind);
+            Assert.AreEqual(key.GetValue("ByHand" + kind)?.ToString(), key.GetValue("ByTool" + kind)?.ToString(), kind);
+        }
     });
 
     // ── Searching ─────────────────────────────────────────────────────────────
@@ -194,5 +225,152 @@ public class WindowsRegistryAgentTests
         await page.AskAsync("Take me there.", model);
 
         Assert.AreEqual($@"HKCU\{path}\Child", Model(page).CurrentKeyPath);
+    });
+
+    // ── Keys and values, under the test's own key, with the shell a test's ──────
+
+    private static void OnUiDoubled(DoubledShell shell, Func<OpenedPage, RegistryKey, string, Task> body)
+    {
+        var path = $@"Software\Nexaflow.Tests\{Guid.NewGuid():N}";
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(path, writable: true);
+            key.SetValue("Greeting", "hello", RegistryValueKind.String);
+            key.SetValue("Retries", 3, RegistryValueKind.DWord);
+            using (var child = key.CreateSubKey("Child"))
+                child.SetValue("Inner", "deeper", RegistryValueKind.String);
+
+            AgentTest.OnUi(PageSamples.RegistryDoubled(path, shell), page => body(page, key, path));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+        }
+    }
+
+    private static JsonObject Named(string name, string field = "name") => new() { [field] = name };
+
+    [TestMethod]
+    [AgentCovers("tool:WindowsRegistry/registry_create_key")]
+    [AgentCovers("action:WindowsRegistry/Registry_NewKey")]
+    [CoversNode("win-registry-ai-act-registry-create-key")]
+    public void CreateKey_AsksFirst_AndMakesWhatTheNewKeyPromptMakes() => OnUiDoubled(new DoubledShell(), async (page, key, path) =>
+    {
+        Model(page).NewKeyCommand.Execute(null);
+        Model(page).InputPrompt!.Value = "ByHand";
+        Model(page).InputPrompt!.ConfirmCommand.Execute(null);
+        await page.SettleUntilAsync(() => key.OpenSubKey("ByHand") is not null, "the prompt's OK makes the key");
+        Model(page).NavigateTo($@"HKCU\{path}");
+
+        var answer = await page.AskedFirstAsync("registry_create_key", Named("ByTool"), () => key.OpenSubKey("ByTool") is null);
+
+        StringAssert.Contains(answer, "Created");
+        Assert.IsNotNull(key.OpenSubKey("ByTool"));
+        Assert.AreEqual($@"HKCU\{path}\ByTool", Model(page).CurrentKeyPath, "the page goes into the key it made, as the prompt does");
+        Model(page).NavigateTo($@"HKCU\{path}");
+        var again = await page.CalledAsync("registry_create_key", Named("ByTool"));
+        StringAssert.Contains(again.AnswerToStep(0), "already there");
+        var bad = await page.CalledAsync("registry_create_key", Named(@"a\b"));
+        StringAssert.Contains(bad.AnswerToStep(0), "is not a name a key can have");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:WindowsRegistry/registry_rename_key")]
+    [AgentCovers("action:WindowsRegistry/Registry_RenameKey")]
+    [CoversNode("win-registry-ai-act-registry-rename-key")]
+    public void RenameKey_AsksFirst_AndRenamesAsTheRenamePromptDoes() => OnUiDoubled(new DoubledShell(), async (page, key, path) =>
+    {
+        Model(page).NavigateTo($@"HKCU\{path}\Child");
+        Model(page).RenameKeyCommand.Execute(null);
+        Model(page).InputPrompt!.Value = "ChildByHand";
+        Model(page).InputPrompt!.ConfirmCommand.Execute(null);
+        await page.SettleUntilAsync(() => key.OpenSubKey("ChildByHand") is not null, "the prompt's OK renames the key");
+        var byHand = Model(page).CurrentKeyPath;
+        Model(page).NavigateTo($@"HKCU\{path}");
+
+        var answer = await page.AskedFirstAsync("registry_rename_key", new JsonObject { ["path"] = "ChildByHand", ["new_name"] = "ChildByTool" },
+                                                () => key.OpenSubKey("ChildByHand") is not null);
+
+        StringAssert.Contains(answer, "ChildByTool");
+        Assert.IsNull(key.OpenSubKey("ChildByHand"));
+        Assert.AreEqual("deeper", key.OpenSubKey("ChildByTool")!.GetValue("Inner"), "the values go with the key");
+        Assert.AreEqual(byHand.Replace("ChildByHand", "ChildByTool"), Model(page).CurrentKeyPath);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:WindowsRegistry/registry_delete_key")]
+    [AgentCovers("action:WindowsRegistry/Registry_DeleteKey")]
+    [CoversNode("win-registry-ai-act-registry-delete-key")]
+    public void DeleteKey_AsksFirst_AndDeletesAsTheDeleteButtonDoes() => OnUiDoubled(new DoubledShell(), async (page, key, path) =>
+    {
+        using (var spare = key.CreateSubKey("Spare")) spare.SetValue("Here", 1);
+        Model(page).NavigateTo($@"HKCU\{path}\Spare");
+        await Model(page).DeleteKeyCommand.ExecuteAsync(null);
+        Assert.IsNull(key.OpenSubKey("Spare"), "the button, once the person has said yes, deletes the key");
+        Assert.AreEqual($@"HKCU\{path}", Model(page).CurrentKeyPath, "and goes to its parent");
+
+        var missing = await page.CalledAsync("registry_delete_key", Named("Northwind", "path"));
+        StringAssert.Contains(missing.AnswerToStep(0), "There is no readable key");
+        var none = await page.CalledAsync("registry_delete_key", new JsonObject());
+        StringAssert.Contains(none.AnswerToStep(0), "No 'path' provided");
+
+        var answer = await page.AskedFirstAsync("registry_delete_key", Named("Child", "path"), () => key.OpenSubKey("Child") is not null);
+
+        StringAssert.Contains(answer, "Deleted");
+        Assert.IsNull(key.OpenSubKey("Child"), "the key and what it held are gone");
+        Assert.AreEqual($@"HKCU\{path}", Model(page).CurrentKeyPath);
+        Assert.AreEqual("hello", key.GetValue("Greeting"), "nothing else was touched");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:WindowsRegistry/registry_delete_value")]
+    [AgentCovers("action:WindowsRegistry/Registry_DeleteValue")]
+    [CoversNode("win-registry-ai-act-registry-delete-value")]
+    public void DeleteValue_AsksFirst_AndDeletesAsTheDeleteButtonDoes() => OnUiDoubled(new DoubledShell(), async (page, key, _) =>
+    {
+        key.SetValue("ByHand", "x");
+        key.SetValue("ByTool", "x");
+        Model(page).Refresh();
+        await Model(page).DeleteValueCommand.ExecuteAsync(Model(page).Values.Single(v => v.RawName == "ByHand"));
+        Assert.IsNull(key.GetValue("ByHand"), "the button, once the person has said yes, deletes the value");
+
+        var missing = await page.CalledAsync("registry_delete_value", Named("Absent"));
+        StringAssert.Contains(missing.AnswerToStep(0), "does not exist");
+        var unnamed = await page.CalledAsync("registry_delete_value", Named(""));
+        StringAssert.Contains(unnamed.AnswerToStep(0), "default value cannot be deleted");
+
+        var answer = await page.AskedFirstAsync("registry_delete_value", Named("ByTool"), () => key.GetValue("ByTool") is not null);
+
+        StringAssert.Contains(answer, "Deleted");
+        Assert.IsNull(key.GetValue("ByTool"));
+        Assert.IsNull(Model(page).Values.FirstOrDefault(v => v.RawName == "ByTool"), "the page shows the key as it now is");
+        Assert.AreEqual("hello", key.GetValue("Greeting"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:WindowsRegistry/registry_export_key")]
+    [AgentCovers("action:WindowsRegistry/Registry_Export")]
+    [AgentCovers("action:WindowsRegistry/Registry_ExportKey")]
+    [CoversNode("win-registry-ai-act-registry-export-key")]
+    public void ExportKey_AsksFirst_AndWritesWhatTheExportButtonWrites() => OnUiDoubled(new DoubledShell(), async (page, key, path) =>
+    {
+        var folder = TestTemp.CreateSubdirectory("agent-reg-").FullName;
+        var byHand = Path.Combine(folder, "hand.reg");
+        var byTool = Path.Combine(folder, "tool.reg");
+        var shell = new DoubledShell { PicksSave = byHand };
+        using var opened = await OpenedPage.OpenAsync(PageSamples.RegistryDoubled(path, shell));
+
+        await Model(opened).ExportCommand.ExecuteAsync(null);
+        Assert.IsTrue(File.Exists(byHand), "the button writes the file picked");
+
+        var notReg = await opened.CalledAsync("registry_export_key", Named(Path.Combine(folder, "x.txt"), "file"));
+        StringAssert.Contains(notReg.AnswerToStep(0), "full path of a .reg file");
+
+        var answer = await opened.AskedFirstAsync("registry_export_key", Named(byTool, "file"), () => !File.Exists(byTool));
+
+        StringAssert.Contains(answer, "Exported");
+        Assert.IsTrue(File.Exists(byTool));
+        Assert.AreEqual(File.ReadAllText(byHand), File.ReadAllText(byTool), "the same key, the same file");
+        StringAssert.Contains(File.ReadAllText(byTool), "Greeting");
     });
 }

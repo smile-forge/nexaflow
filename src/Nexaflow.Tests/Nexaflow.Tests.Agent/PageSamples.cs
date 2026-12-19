@@ -15,6 +15,7 @@ using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.Features.VirtualDisk.ViewModels;
 using Nexaflow.Features.WindowsApps.Services;
 using Nexaflow.Features.WindowsApps.ViewModels;
+using Nexaflow.Features.WindowsRegistry.ViewModels;
 using Nexaflow.Features.WindowsSearch.ViewModels;
 using Nexaflow.Features.Wsl;
 using Nexaflow.Features.Wsl.Services;
@@ -238,6 +239,20 @@ internal static class PageSamples
     public static PageSample Registry(string? key = null) => new(
         "WindowsRegistry",
         key is null ? new Dictionary<string, string> { ["hive"] = "HKCU" } : new Dictionary<string, string> { ["hive"] = "HKCU", ["path"] = key });
+
+    /// <summary>The registry page rooted at a key of the test's own under the user's hive, with the shell a test's: what asks the
+    /// person is answered, and what is shown is recorded.</summary>
+    public static PageSample RegistryDoubled(string key, DoubledShell shell) => new(
+        "WindowsRegistry",
+        new Dictionary<string, string> { ["hive"] = "HKCU", ["path"] = key })
+    {
+        OnDoubles = runtime =>
+        {
+            var page = new RegistryViewModel(Doubled(shell, runtime));
+            page.RootAt($@"HKCU\{key}");
+            return page;
+        },
+    };
 
     /// <summary>The network page as the app opens it: it sends nothing until Discover is pressed, which no test does.</summary>
     public static PageSample Network() => new("Network", None());

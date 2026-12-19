@@ -616,9 +616,9 @@ action:WindowsFileSystem/TemplatedCreate_Remove  unreviewed
 action:WindowsFileSystem/Viewlet_FileView  unreviewed
 action:WindowsFileSystem/Viewlet_SwitchViewlet  unreviewed
 action:WindowsFileSystem/Viewlet_ViewletView  unreviewed
-action:WindowsRegistry/Registry_Export  unreviewed
+
 action:WindowsRegistry/Registry_Import  unreviewed
-action:WindowsRegistry/Registry_PromptCancel  unreviewed
+action:WindowsRegistry/Registry_PromptCancel  no-tool: closing the prompt the person is typing into; the tools never open one
 action:WindowsSearch/DeclineNewSearch  no-tool: visual - dismisses a banner offer; the model runs any query with search
 
 action:WindowsSearch/OpenResult  no-tool: opens a result; open_page (the shell tool) opens its folder or file page
@@ -1327,27 +1327,27 @@ action:WindowsFileSystem/FileMap_Tree  unreviewed
 action:WindowsFileSystem/FileOps_Panel  unreviewed
 action:WindowsFileSystem/FileOps_Progress  unreviewed
 action:WindowsFileSystem/TemplatedCreate_List  unreviewed
-action:WindowsRegistry/Registry_Column_Data  unreviewed
-action:WindowsRegistry/Registry_Column_Name  unreviewed
-action:WindowsRegistry/Registry_Column_Type  unreviewed
-action:WindowsRegistry/Registry_DeleteKey  unreviewed
-action:WindowsRegistry/Registry_DeleteValue  unreviewed
-action:WindowsRegistry/Registry_ExportKey  unreviewed
-action:WindowsRegistry/Registry_KeyTree  unreviewed
-action:WindowsRegistry/Registry_ModifyValue  unreviewed
-action:WindowsRegistry/Registry_NewKey  unreviewed
-action:WindowsRegistry/Registry_NewValue  unreviewed
-action:WindowsRegistry/Registry_NewValue_Binary  unreviewed
-action:WindowsRegistry/Registry_NewValue_DWord  unreviewed
-action:WindowsRegistry/Registry_NewValue_ExpandString  unreviewed
-action:WindowsRegistry/Registry_NewValue_MultiString  unreviewed
-action:WindowsRegistry/Registry_NewValue_QWord  unreviewed
-action:WindowsRegistry/Registry_NewValue_String  unreviewed
-action:WindowsRegistry/Registry_PromptValue  unreviewed
-action:WindowsRegistry/Registry_RenameKey  unreviewed
-action:WindowsRegistry/Registry_RootSelector  unreviewed
-action:WindowsRegistry/Registry_ValueList  unreviewed
-action:WindowsRegistry/RegistryView  unreviewed
+action:WindowsRegistry/Registry_Column_Data  no-tool: visual - a column of the value list; registry_get_values lists the values
+action:WindowsRegistry/Registry_Column_Name  no-tool: visual - a column of the value list; registry_get_values lists the values
+action:WindowsRegistry/Registry_Column_Type  no-tool: visual - a column of the value list; registry_get_values lists the values
+
+
+
+action:WindowsRegistry/Registry_KeyTree  no-tool: the page's own navigation; registry_list_subkeys, registry_get_values and show_search_results move it
+
+
+
+
+
+
+
+
+
+action:WindowsRegistry/Registry_PromptValue  no-tool: the text the person types into the prompt; the tools take the value as an argument
+
+action:WindowsRegistry/Registry_RootSelector  no-tool: picks the hive the page is rooted at; the tools only go downward from where the page is, by design
+action:WindowsRegistry/Registry_ValueList  no-tool: a readout; registry_get_values lists the values and the context counts them
+action:WindowsRegistry/RegistryView  no-tool: visual - the page itself, not an action
 action:WindowsSearch/ResultList  no-tool: a readout; search lists the results and the context counts them
 action:WindowsSearch/SearchProgress  no-tool: a readout; the page context says a scan is running
 action:WindowsSearch/SearchQueryBox  no-tool: an input the search tool takes as query

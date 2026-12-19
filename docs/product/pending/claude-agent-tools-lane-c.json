@@ -422,10 +422,105 @@
           }
         ]
       }
+    },
+    "win-registry-ai-act-registry-create-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryCreateKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "CreateKey_AsksFirst_AndMakesWhatTheNewKeyPromptMakes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-rename-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryRenameKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "RenameKey_AsksFirst_AndRenamesAsTheRenamePromptDoes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-delete-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryDeleteKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "DeleteKey_AsksFirst_AndDeletesAsTheDeleteButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-delete-value": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryDeleteValueTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "DeleteValue_AsksFirst_AndDeletesAsTheDeleteButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-export-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryExportKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ExportKey_AsksFirst_AndWritesWhatTheExportButtonWrites"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 44,
+  "changed_sets": 54,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -445,6 +540,11 @@
     "sysinfo-ai-act-resume-service",
     "virtual-disk-viewer-ai-act-extract-disk-image",
     "virtual-disk-viewer-ai-act-mount-disk-image",
+    "win-registry-ai-act-registry-create-key",
+    "win-registry-ai-act-registry-delete-key",
+    "win-registry-ai-act-registry-delete-value",
+    "win-registry-ai-act-registry-export-key",
+    "win-registry-ai-act-registry-rename-key",
     "win-search-ai-act-scan-folder",
     "win-search-ai-act-skip-verification",
     "win-search-ai-act-stop-scan",

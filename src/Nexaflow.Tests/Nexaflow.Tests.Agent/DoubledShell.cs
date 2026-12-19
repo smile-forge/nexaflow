@@ -35,6 +35,9 @@ internal sealed class DoubledShell
     /// <summary>The file the person picks when a page asks for one to open; none unless a test says.</summary>
     public string? PicksFile { get; set; }
 
+    /// <summary>The file the person names when a page asks where to save; none unless a test says.</summary>
+    public string? PicksSave { get; set; }
+
     public List<string> Opened { get; } = [];
 
     /// <summary>The parameters each tab of <see cref="Opened"/> was opened with.</summary>
@@ -62,6 +65,9 @@ internal sealed class DoubledShell
 
         shell.PickFolderAsync(Arg.Any<string?>(), Arg.Any<FileReach>()).Returns(_ => Task.FromResult(PicksFolder));
         shell.PickOpenFileAsync(Arg.Any<IReadOnlyList<string>?>(), Arg.Any<string?>(), Arg.Any<FileReach>()).Returns(_ => Task.FromResult(PicksFile));
+
+        shell.PickSaveFileAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<string?>(), Arg.Any<long>(), Arg.Any<FileReach>())
+             .Returns(_ => Task.FromResult(PicksSave));
 
         shell.When(s => s.ShowError(Arg.Any<string>())).Do(call => Errors.Add(call.Arg<string>()));
         shell.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
