@@ -27,6 +27,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Nexaflow.Features.Images.Editing.Screen;
 using Nexaflow.Features.Images.Model;
+using System.Text.Json.Nodes;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -736,30 +737,29 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     private void ToggleReject() => Judge(CurrentRating.IsRejected ? PictureRating.None : PictureRating.Rejected);
 
     /// <summary>The picture on show judged — see <see cref="Judge(ImageThumbItem, PictureRating)"/>.</summary>
-    private void Judge(PictureRating rating)
-    {
-        if (CurrentThumb is { } item) Judge(item, rating);
-    }
+    private string? Judge(PictureRating rating) => CurrentThumb is { } item ? Judge(item, rating) : null;
 
     /// <summary>
     /// A picture judged: shown so at once, on its card and wherever it is shown, and written into its file once the reader settles on
     /// it. A picture that cannot hold a rating says why instead.
     /// </summary>
-    private void Judge(ImageThumbItem item, PictureRating rating)
+    private string? Judge(ImageThumbItem item, PictureRating rating)
     {
-        if (_shell is not { } shell) return;
+        if (_shell is not { } shell) return null;
         var refusal = _editing.Ratings.WhyNotRateable(item.FilePath);
         if (refusal != RatingRefusal.None)
         {
-            shell.ShowNotification(WhyNotRateable(refusal, item.FilePath));
-            return;
+            var why = WhyNotRateable(refusal, item.FilePath);
+            shell.ShowNotification(why);
+            return why;
         }
-        if (item.Rating == rating) return;
+        if (item.Rating == rating) return null;
 
         item.Rating = rating;
         _ratedHere.Add(item.FilePath);
         _ratingWrites.Ask(item.FilePath, rating);
         ShowCurrentRating();
+        return null;
     }
 
     private static string WhyNotRateable(RatingRefusal refusal, string path) => refusal switch
@@ -953,9 +953,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     private async Task KeepSharpestAsync()
     {
         if (_shell is not { } shell) return;
-        var rejected = _bursts.SelectMany(b => b.Shots.Where(shot => shot != b.Sharpest && shot.Rating == PictureRating.None
-                                                                     && _editing.Ratings.WhyNotRateable(shot.FilePath) == RatingRefusal.None))
-                              .ToList();
+        var rejected = AllButTheSharpest();
         if (rejected.Count == 0)
         {
             shell.ShowNotification(Str.Get("Images.Bursts.NothingToReject"));
@@ -963,7 +961,17 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         }
         if (!await shell.ConfirmAsync(Str.Get("Images.Bursts.KeepSharpestTitle"), Str.Format("Images.Bursts.KeepSharpestMessageFormat", rejected.Count)))
             return;
-        foreach (var shot in rejected.Where(_all.Contains))   // a picture deleted while the reader was asked is left out
+        RejectAll(rejected);
+    }
+
+    /// <summary>Every shot of every burst but its sharpest that Keep sharpest rejects: unrated, its file able to hold a rating.</summary>
+    private List<ImageThumbItem> AllButTheSharpest() =>
+        [.. _bursts.SelectMany(b => b.Shots.Where(shot => shot != b.Sharpest && shot.Rating == PictureRating.None
+                                                          && _editing.Ratings.WhyNotRateable(shot.FilePath) == RatingRefusal.None))];
+
+    private void RejectAll(IEnumerable<ImageThumbItem> shots)
+    {
+        foreach (var shot in shots.Where(_all.Contains))   // a picture deleted while the reader was asked is left out
             Judge(shot, PictureRating.Rejected);
     }
 
@@ -1025,7 +1033,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (_shell is not { } shell) return;
         ClosePanes();
         foreach (var item in _all.Where(_picked.Contains))
-            ComparePanes.Add(new ComparePane(item, _sessions.Open(item.FilePath), _editing, shell, _cts.Token, Judge, _editing.Ratings.WhyNotRateable));
+            ComparePanes.Add(new ComparePane(item, _sessions.Open(item.FilePath), _editing, shell, _cts.Token, (shot, rating) => Judge(shot, rating), _editing.Ratings.WhyNotRateable));
         OnPropertyChanged(nameof(CompareColumns));
         if (!IsCompare) _beforeCompare = ViewMode;
         ViewMode = ImageViewMode.Compare;
@@ -1434,8 +1442,81 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
           + "seconds; the picture's own text, never a description of it.",
             [],
             ToolSafety.SafeOperation,
-            async (_, ct) => await ReadPageToolAsync(ct)),
-    ];
+                async (_, ct) => await ReadPageToolAsync(ct)),
+
+            // ── Judging: as the stars and the reject button do, written into the file as Windows reads it ──
+            new DelegateClientTool(
+                "rate_picture",
+                "Rate the picture on screen as its stars do — 1 to 5 stars, 0 to clear its rating — or reject it, written into the file "
+              + "as Windows reads it. Answers with its rating now.",
+                [
+                    new ClientToolParameter("stars", "1 to 5, or 0 to clear its rating.", Required: false, Type: "integer"),
+                    new ClientToolParameter("reject", "true to reject it; false to take a rejection back.", Required: false, Type: "boolean"),
+                ],
+                ToolSafety.SafeOperation,
+                async (args, _) => await RateFromToolAsync(ToolArgs.IntOrNull(args, "stars"), args["reject"] is JsonValue r && r.TryGetValue<bool>(out var reject) ? reject : null)),
+
+            new DelegateClientTool(
+                "keep_sharpest",
+                "In every burst in the set — one moment taken several times — reject all but the sharpest shot, as Keep sharpest does; a shot "
+              + "already rated is left as it is. Finds and shows the bursts first where they are not shown. Asks the user first. Answers how "
+              + "many it rejected.",
+                [],
+                ToolSafety.RequiresApproval,
+                async (_, _) => await KeepSharpestFromToolAsync()),
+        ];
+
+    private static string RatingSaid(PictureRating rating) => rating.IsRejected ? "rejected" : rating.IsRated ? $"{rating.Stars} of 5 stars" : "unrated";
+
+    private Task OnUiAsync(Action action)
+    {
+        if (_shell is { } shell) return shell.RunOnUiAsync(action);
+        action();
+        return Task.CompletedTask;
+    }
+
+    private async Task<ToolResult> RateFromToolAsync(int? stars, bool? reject)
+    {
+        if (stars is null && reject is null) return ToolResult.Error("nothing to rate", "Give 'stars' (0 to 5) or 'reject'.");
+        if (stars is < 0 or > 5) return ToolResult.Error("no such rating", "'stars' is 0 to 5.");
+        string? why = null, name = null;
+        PictureRating now = default;
+        await OnUiAsync(() =>
+        {
+            if (CurrentThumb is null) return;
+            var rating = reject == true ? PictureRating.Rejected
+                       : stars is { } given ? PictureRating.FromStars(given)
+                       : CurrentRating.IsRejected ? PictureRating.None : CurrentRating;
+            why = Judge(rating);
+            (name, now) = (CurrentFileName, CurrentRating);
+        });
+        if (name is null) return ToolResult.Error("no picture", "No picture is shown.");
+        if (why is not null) return ToolResult.Error("not rated", why);
+        return ToolResult.Ok($"rated {name}", $"'{name}' is now {RatingSaid(now)}.");
+    }
+
+    private async Task<ToolResult> KeepSharpestFromToolAsync()
+    {
+        Task finding = Task.CompletedTask;
+        await OnUiAsync(() =>
+        {
+            if (!ShowsBursts) ShowsBursts = true;
+            finding = _burstsFinding;
+        });
+        await finding;
+        int rejected = -1, bursts = 0;
+        await OnUiAsync(() =>
+        {
+            if (IsFindingBursts) return;
+            bursts = _bursts.Count;
+            var shots = AllButTheSharpest();
+            RejectAll(shots);
+            rejected = shots.Count;
+        });
+        if (rejected < 0) return ToolResult.Error("still finding", "The bursts are still being found: try again in a moment.");
+        if (bursts == 0) return ToolResult.Ok("no bursts", "The set has no bursts — no moment taken several times — so nothing was rejected.");
+        return ToolResult.Ok($"rejected {rejected}", $"Found {bursts} burst(s) and rejected {rejected} shot(s), every one but the sharpest of each that was unrated.");
+    }
 
     /// <summary>The tab showing the pictures, set by its registration: what opens beside it opens in its window.</summary>
     public Nexaflow.Features.Common.Page? Host { get; set; }
@@ -1503,7 +1584,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (CurrentPixelSize() is { } px) lines.Add($"Dimensions: {px.Width}×{px.Height} px{(IsEdited ? " (as edited)" : string.Empty)}");
         var size = CurrentFileSize();
         if (size >= 0) lines.Add($"Size: {SizeFormatter.FormatBytes(size)}");
-        lines.Add(TotalImages == 1 ? "Position: single image" : $"Position: {CurrentIndex + 1} of {TotalImages}");
+    lines.Add(TotalImages == 1 ? "Position: single image" : $"Position: {CurrentIndex + 1} of {TotalImages}");
+        lines.Add($"Rating: {RatingSaid(CurrentRating)}");
         return string.Join("\n", lines);
     }
 

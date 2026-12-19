@@ -162,11 +162,53 @@
           }
         ]
       }
+    },
+    "images-ai-act-rate-picture": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "RateFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerJudgingAgentTests.cs",
+            "class": "ViewerJudgingAgentTests",
+            "method": "Stars_AndARejection_JudgeThePictureAsRatePictureJudgesIt"
+          }
+        ]
+      }
+    },
+    "images-ai-act-keep-sharpest": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "KeepSharpestFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerJudgingAgentTests.cs",
+            "class": "ViewerJudgingAgentTests",
+            "method": "KeepingTheSharpest_RejectsWhatKeepSharpestRejects"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 11,
+  "changed_sets": 15,
   "touched_nodes": [
+    "images-ai-act-keep-sharpest",
+    "images-ai-act-rate-picture",
     "images-edit-ai-change-picture",
     "images-edit-ai-depth-layer",
     "images-edit-ai-edit-annotations",

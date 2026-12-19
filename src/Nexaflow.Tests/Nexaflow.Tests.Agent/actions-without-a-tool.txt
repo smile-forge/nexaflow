@@ -188,7 +188,7 @@ action:Images/Image_HistoryPeriod  gap
 action:Images/Image_HistoryPin  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryRecall  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and draws with generate_image itself
 action:Images/Image_HistoryShowInFolder  no-tool: opens the folder for the person; open_page opens one for the model
-action:Images/Image_KeepSharpest  gap â€” the model cannot reject all but the sharpest of each burst
+
 action:Images/Image_KenBurns  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 
 action:Images/Image_LayersGenerateCancel  no-tool: closes a prompt the person opened
@@ -218,12 +218,12 @@ action:Images/Image_PrintGo  no-tool: printing is the person's, on their own pri
 action:Images/Image_PrintLandscape  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintPortrait  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintWidth  no-tool: printing is the person's, on their own printer
-action:Images/Image_RateReject  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar1  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar2  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar3  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar4  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar5  gap â€” the model cannot rate a picture or reject it
+
+
+
+
+
+
 action:Images/Image_RegionSelectSubject  no-tool: select_in_picture's find names the subject
 action:Images/Image_RemoveBackgroundAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_RestoreAction  no-tool: fetches or retries a picture model, the person's to download
