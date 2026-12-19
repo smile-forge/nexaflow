@@ -507,10 +507,86 @@
           }
         ]
       }
+    },
+    "solver-ai-act-remove-result": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Solver/ViewModels/SolverViewModel.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "RemoveResult_LeavesThePageAsTheResultsRemoveButtonDoes"
+          }
+        ]
+      }
+    },
+    "solver-ai-act-use-result-as-definition": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Solver/ViewModels/SolverViewModel.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "UseResultAsDefinition_LeavesThePageAsTheResultsButtonDoes_OnlyOnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "solver-ai-act-set-definition": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Solver/SolverViewModelTests.cs",
+            "class": "SolverViewModelTests",
+            "method": "SetDefinitionReplacesTheDefinitionAndCanSwitchTab"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SetDefinition_ReplacesWhatIsOnThePage_OnlyOnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SettingASumAndRunningItsChip_LeavesThePageAsTypingItAndPressingTheChipDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SettingADefinitionInAMode_ShowsTheEditorThatModesTabDoes"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SolverAgentTests.cs",
+            "class": "SolverAgentTests",
+            "method": "SettingAnEmptyDefinition_LeavesThePageAsTheClearButtonDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 50,
+  "changed_sets": 55,
   "touched_nodes": [
     "code-ai-act-run-editor-command",
     "code-ai-act-set-encoding",
@@ -527,6 +603,9 @@
     "log-viewer-ai-act-set-encoding",
     "log-viewer-ai-act-set-regex-filter",
     "log-viewer-ai-act-set-view-options",
+    "solver-ai-act-remove-result",
+    "solver-ai-act-set-definition",
+    "solver-ai-act-use-result-as-definition",
     "text-viewer-ai-act-go-to-line",
     "text-viewer-ai-act-redo",
     "text-viewer-ai-act-set-editing",

@@ -422,12 +422,12 @@ action:Serial/Serial_Rts  unreviewed
 action:Serial/Serial_Save  unreviewed
 action:Serial/Serial_ShowHex  unreviewed
 action:Serial/Serial_Times  unreviewed
-action:Solver/Solver_ClearDefinition  unreviewed
-action:Solver/Solver_Result_Copy  unreviewed
-action:Solver/Solver_Result_Remove  unreviewed
-action:Solver/Solver_Result_UseAsDefinition  unreviewed
-action:Solver/Solver_SourceToggle  unreviewed
-action:Solver/Solver_TogglePalette  unreviewed
+
+action:Solver/Solver_Result_Copy  no-tool: the clipboard is the person's; solver_read_state gives the model every answer
+
+
+action:Solver/Solver_SourceToggle  no-tool: visual - shows the LaTeX characters instead of the typeset form; solver_read_state gives the model the source
+action:Solver/Solver_TogglePalette  no-tool: visual - folds the keypad, a way to type; solver_set_definition writes any definition
 action:Svg/Svg_Checkerboard  unreviewed
 action:Svg/Svg_ResetView  unreviewed
 action:SystemInfo/EnvVars_AddEntry  unreviewed
@@ -911,11 +911,11 @@ action:Network/NetOpt_Enabled  unreviewed
 action:Network/NetOpt_MaxPackets  unreviewed
 action:Network/NetOpt_MaxSeconds  unreviewed
 action:Network/NetworkView  unreviewed
-action:Notebook/Notebook_Cells  unreviewed
-action:Notebook/Notebook_Outline  unreviewed
-action:Notebook/Notebook_Outputs  unreviewed
-action:Notebook/Notebook_Scroller  unreviewed
-action:Notebook/NotebookView  unreviewed
+action:Notebook/Notebook_Cells  no-tool: a readout of the cells; read_notebook and read_cell give the model every cell and its outputs
+action:Notebook/Notebook_Outline  no-tool: a readout of the headings, which read_notebook gives; pressing one scrolls the view, and read_cell reads any cell
+action:Notebook/Notebook_Outputs  no-tool: a readout of a cell's outputs; read_cell gives the model them
+action:Notebook/Notebook_Scroller  no-tool: visual - scrolls the cells; read_cell reads any cell
+action:Notebook/NotebookView  no-tool: the page itself
 action:OneDrive/OneDriveOpt_AddNotice  unreviewed
 action:OneDrive/OneDriveOpt_Shown  unreviewed
 action:Pdf/Pdf_Contents  unreviewed
@@ -1165,12 +1165,12 @@ action:Shell/Workspaces_Clone  unreviewed
 action:Shell/Workspaces_Configure  unreviewed
 action:Shell/Workspaces_Remove  unreviewed
 action:Shell/Workspaces_Swatch  unreviewed
-action:Solver/Solver_LatexInput  unreviewed
-action:Solver/Solver_Navigator  unreviewed
-action:Solver/Solver_ResultBody  unreviewed
-action:Solver/Solver_Results  unreviewed
-action:Solver/Solver_TextInput  unreviewed
-action:Solver/SolverView  unreviewed
+action:Solver/Solver_LatexInput  no-tool: the editor's text surface; solver_set_definition writes it
+action:Solver/Solver_Navigator  no-tool: a keyboard of symbols for typing a definition; solver_set_definition writes any
+action:Solver/Solver_ResultBody  no-tool: a readout of an answer; solver_read_state gives the model every answer
+action:Solver/Solver_Results  no-tool: a readout of the answers; solver_read_state gives the model every answer
+action:Solver/Solver_TextInput  no-tool: the editor's text surface; solver_set_definition writes it
+action:Solver/SolverView  no-tool: the page itself
 action:Svg/Svg_Canvas  unreviewed
 action:Svg/SvgView  unreviewed
 action:SystemInfo/EnvVars_Filter  unreviewed
