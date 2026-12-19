@@ -93,12 +93,63 @@
           }
         ]
       }
+    },
+    "images-edit-ai-edit-annotations": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/ArtistNoteTools.cs",
+          "class": "ArtistNoteTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistEditsAgentTests.cs",
+            "class": "ArtistEditsAgentTests",
+            "method": "Annotations_AreChangedAndRemovedAsEditAnnotationsChangesThem"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-edit-picture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests",
+            "method": "EditPicture_AppliesEverythingAskedAsOneStep_AndAnswersWithTheEdits"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "EditPicture_ChangesTheEditsOnThePage_AndLeavesTheFileAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TurningFlippingAndUndoing_LeaveThePictureAsTheEditorsButtonsDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistEditsAgentTests.cs",
+            "class": "ArtistEditsAgentTests",
+            "method": "StrokesAndStyledNotes_AreAnnotatedAsEditPictureAnnotates"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 6,
+  "changed_sets": 9,
   "touched_nodes": [
     "images-edit-ai-change-picture",
+    "images-edit-ai-edit-annotations",
+    "images-edit-ai-edit-picture",
     "images-edit-ai-read-colours",
     "images-edit-ai-save-picture"
   ]

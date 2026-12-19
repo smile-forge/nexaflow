@@ -86,7 +86,7 @@ public sealed class CutOutMasks(string folder, long budgetBytes)
     private async Task KeepAtAsync(string path, byte[] mask, int width, int height, CancellationToken ct)
     {
         Directory.CreateDirectory(Folder);
-        var written = path + ".tmp";
+        var written = KeptFiles.StagingFor(path);
         await Task.Run(() => Encode(mask, width, height, written), ct);
         _kept.Keep(written, path);
     }

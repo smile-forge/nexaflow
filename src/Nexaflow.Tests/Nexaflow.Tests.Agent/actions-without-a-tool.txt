@@ -147,23 +147,23 @@ action:Images/Image_EditAspectOriginal  no-tool: edit_picture crops to the box t
 action:Images/Image_EditAspectPortrait  no-tool: edit_picture crops to the box the model gives, in any proportions
 action:Images/Image_EditAspectSixteenNine  no-tool: edit_picture crops to the box the model gives, in any proportions
 action:Images/Image_EditAspectSquare  no-tool: edit_picture crops to the box the model gives, in any proportions
-action:Images/Image_EditClearMarkup  gap â€” the model cannot change or remove an annotation once made
+
 action:Images/Image_EditCompare  no-tool: visual - shows the picture before its edits, or its layers' bounds
-action:Images/Image_EditDeleteMarkup  gap â€” the model cannot change or remove an annotation once made
+
 action:Images/Image_EditDiscardChanged  no-tool: the person's answer when the picture changed on disk
-action:Images/Image_EditFillBoxes  gap â€” annotate sets no text size, backing, font, line weight or box fill
+
 action:Images/Image_EditKeepChanged  no-tool: the person's answer when the picture changed on disk
 action:Images/Image_EditLevel  no-tool: edit_picture straightens by the degrees the model reads off the picture
-action:Images/Image_EditMarkupHighlighter  gap â€” annotate draws arrows, boxes and text, not freehand or highlighter strokes
-action:Images/Image_EditMarkupPen  gap â€” annotate draws arrows, boxes and text, not freehand or highlighter strokes
-action:Images/Image_EditMarkupSelect  gap â€” the model cannot change or remove an annotation once made
+
+
+
 action:Images/Image_EditPasteLayer  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_EditRevert  no-tool: history undoes the edits
 
 action:Images/Image_EditSaveOptions  no-tool: visual - shows the save options, which save_picture saves with
 action:Images/Image_EditShowLayers  no-tool: visual - shows the picture before its edits, or its layers' bounds
 action:Images/Image_EditStripMetadata  gap — save_picture keeps or strips the metadata as the person set it: the model cannot choose
-action:Images/Image_EditTextBacking  gap â€” annotate sets no text size, backing, font, line weight or box fill
+
 action:Images/Image_EditToolAdjust  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EditToolCrop  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EditToolMarkup  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
@@ -801,11 +801,11 @@ action:Images/Image_ConversionNotice  no-tool: a readout of what the page shows,
 action:Images/Image_DepthFocusBand  gap â€” blur_background focuses on a thing named, not on a span of distance
 action:Images/Image_DetailsPanel  no-tool: the panel itself, not something a user does
 action:Images/Image_EditCanvas  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
-action:Images/Image_EditFont  gap â€” annotate sets no text size, backing, font, line weight or box fill
-action:Images/Image_EditMarkupTextBox  gap â€” the model cannot change or remove an annotation once made
+
+
 action:Images/Image_EditQuality  gap — save_picture saves at the quality the person set: the model cannot choose it
-action:Images/Image_EditTextSize  gap â€” annotate sets no text size, backing, font, line weight or box fill
-action:Images/Image_EditWeight  gap â€” annotate sets no text size, backing, font, line weight or box fill
+
+
 action:Images/Image_EraseBrushSize  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
 action:Images/Image_FixBackground  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
 action:Images/Image_FixDownscale  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background

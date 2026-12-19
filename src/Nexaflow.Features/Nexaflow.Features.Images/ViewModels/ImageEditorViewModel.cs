@@ -1043,21 +1043,41 @@ public partial class ImageEditorViewModel : ObservableObject
 
     /// <summary>
     /// An annotation as the markup tool <paramref name="tool"/> draws one now, from <paramref name="from"/> to <paramref name="to"/> in
-    /// <paramref name="ink"/>: the weight, fill, type, size and backing chosen, in proportion to the notes being marked. What a press
-    /// with the tool begins, and what the assistant's annotations are made as, so the two look alike.
+    /// <paramref name="ink"/>: the weight, fill, type, size and backing chosen — or, where <paramref name="look"/> says otherwise, its —
+    /// in proportion to the notes being marked. What a press with the tool begins, and what the assistant's annotations are made as,
+    /// so the two look alike.
     /// </summary>
-    internal MarkupElement MarkupAsDrawn(MarkupTool tool, MarkupPoint from, MarkupPoint to, uint ink, string text = "") => tool switch
+    internal MarkupElement MarkupAsDrawn(MarkupTool tool, MarkupPoint from, MarkupPoint to, uint ink, string text = "", MarkupLook? look = null)
     {
-        MarkupTool.Arrow => new MarkupArrow { From = from, To = to, Color = ink, StrokeWidth = StrokeFor(false) },
-        MarkupTool.Box   => new MarkupBox { Corner = from, OppositeCorner = to, Color = ink, StrokeWidth = StrokeFor(false), Fill = FillBoxes ? Wash(ink) : 0 },
-        MarkupTool.Pen   => new MarkupStroke { Points = [from], Color = ink, StrokeWidth = StrokeFor(false) },
-        MarkupTool.Highlighter => new MarkupStroke { Points = [from], Style = StrokeStyle.Highlighter, Color = HighlighterInk(ink), StrokeWidth = StrokeFor(true) },
-        _ => new MarkupText
+        double weight = look?.Weight ?? Weight, size = look?.TextSize ?? TextSize;
+        string font = look?.FontFamily ?? FontFamily;
+        bool fill = look?.FillBoxes ?? FillBoxes, backing = look?.TextBacking ?? TextBacking;
+        return tool switch
         {
-            Anchor = from, Text = text, Color = ink, FontFamily = FontFamily, FontSize = Math.Max(4, TextSize * TextUnit * (LongEdge ?? 1000)),
-            RotationDegrees = UprightTextRotation(), Backing = TextBacking ? BackingFor(ink) : 0,
-        },
-    };
+            MarkupTool.Arrow => new MarkupArrow { From = from, To = to, Color = ink, StrokeWidth = StrokeFor(false, weight) },
+            MarkupTool.Box   => new MarkupBox { Corner = from, OppositeCorner = to, Color = ink, StrokeWidth = StrokeFor(false, weight), Fill = fill ? Wash(ink) : 0 },
+            MarkupTool.Pen   => new MarkupStroke { Points = [from], Color = ink, StrokeWidth = StrokeFor(false, weight) },
+            MarkupTool.Highlighter => new MarkupStroke { Points = [from], Style = StrokeStyle.Highlighter, Color = HighlighterInk(ink), StrokeWidth = StrokeFor(true, weight) },
+            _ => new MarkupText
+            {
+                Anchor = from, Text = text, Color = ink, FontFamily = font, FontSize = Math.Max(4, size * TextUnit * (LongEdge ?? 1000)),
+                RotationDegrees = UprightTextRotation(), Backing = backing ? BackingFor(ink) : 0,
+            },
+        };
+    }
+
+    /// <summary>The annotations of the notes the markup tools mark, oldest first.</summary>
+    internal IReadOnlyList<MarkupElement> Annotations => Markup;
+
+    /// <summary>Selects the annotation <paramref name="id"/>, as a click on it with Select does — its style read into the panel's
+    /// controls, so setting one restyles it; false where there is none.</summary>
+    internal bool SelectAnnotation(Guid id)
+    {
+        if (Markup.FirstOrDefault(e => e.Id == id) is not { } element) return false;
+        SelectedId = id;
+        PullStyleFrom(element);
+        return true;
+    }
 
     /// <summary>The pointer moved with the button down: the new shape grows, the stroke extends, the selection moves.</summary>
     public void MarkupDrag(SKPoint at, float minStep)
@@ -1174,7 +1194,9 @@ public partial class ImageEditorViewModel : ObservableObject
 
     private double? LongEdge => Notes?.Extent is { } s ? Math.Max(s.Width, s.Height) : null;
 
-    private double StrokeFor(bool highlighter) => Math.Max(1, Weight * WeightUnit * (LongEdge ?? 1000) * (highlighter ? 4 : 1));
+    private double StrokeFor(bool highlighter) => StrokeFor(highlighter, Weight);
+
+    private double StrokeFor(bool highlighter, double weight) => Math.Max(1, weight * WeightUnit * (LongEdge ?? 1000) * (highlighter ? 4 : 1));
 
     // Text reads upright on screen however the markup layer it is written on is turned.
     private double UprightTextRotation() => _viewer.CurrentDocument?.Picture.Active is MarkupLayer notes ? -notes.Placement.RotationDegrees : 0;

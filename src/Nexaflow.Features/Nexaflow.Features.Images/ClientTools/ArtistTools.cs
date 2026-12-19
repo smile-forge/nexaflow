@@ -75,7 +75,10 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
           + "clockwise (negative anticlockwise), 'flip' horizontal or vertical, 'straighten' degrees. 'crop' is a box to keep, or "
           + "\"none\". 'resize' sets the size it saves at: {\"percent\": n} or {\"width\": w, \"height\": h} (one alone keeps its "
           + "proportions). 'annotate' adds annotations: [{\"kind\": \"arrow\"|\"box\"|\"text\", \"from\": [x, y], \"to\": [x, y], "
-          + "\"text\": \"…\", \"colour\": \"#RRGGBB\"}]. 'background' is \"remove\", keeping what is selected, or \"keep\" to put it back. "
+          + "\"text\": \"…\"} or {\"kind\": \"pen\"|\"highlighter\", \"points\": [[x, y], …]}, each with \"colour\": \"#RRGGBB\" and, "
+          + "where the markup panel's own should not do, \"weight\": 1-20 (a line's), \"size\": 1-20 (text's), \"font\", \"backing\": "
+          + "true|false (text's plate), \"fill\": true|false (a box's wash)] — edit_annotations changes or removes them after. "
+          + "'background' is \"remove\", keeping what is selected, or \"keep\" to put it back. "
           + "Answers with the edits as they now stand. " + Coordinates,
             [
                 new ClientToolParameter("adjust", "Slider values by name.", Required: false, Type: "object"),
@@ -305,6 +308,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
         if (artist.CurrentSession?.OutputSize(artist.CurrentRecipe) is { } output && document is null) state["saves_at"] = Size(output.Width, output.Height);
         if (artist.EditTarget is not null) state[document is null ? "edits" : "active_picture_layer_edits"] = Edits(artist.CurrentRecipe);
         if (document is not null) state["layers"] = Layers();
+    if (ArtistNoteTools.Described(artist) is { } annotations) state["annotations"] = annotations;
         state["selection"] = Selection();
         state["can_undo"] = artist.UndoEditCommand.CanExecute(null);
         state["can_redo"] = artist.RedoEditCommand.CanExecute(null);
@@ -483,7 +487,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     }
 
     /// <summary>An annotation as asked for: which markup tool would draw it, where, in what colour (the editor's ink when none), and its words.</summary>
-    private sealed record NoteAsked(MarkupTool Tool, MarkupPoint From, MarkupPoint To, uint? Colour, string Text);
+    private sealed record NoteAsked(MarkupTool Tool, MarkupPoint From, MarkupPoint To, uint? Colour, string Text, IReadOnlyList<MarkupPoint>? Points = null, MarkupLook? Look = null);
 
     private async Task<ToolResult> EditPictureAsync(JsonObject args)
     {
@@ -544,7 +548,11 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
         if (artist.NotesToMark(openStep: true) is not { } layer) return;
         // Made once there are notes to mark, as the markup tools make them: their weight and type in proportion to the notes.
         var ink = SpecColours.Argb(artist.Editor.InkColour);
-        var notes = asked.Select(note => artist.Editor.MarkupAsDrawn(note.Tool, note.From, note.To, note.Colour ?? ink, note.Text)).ToList();
+    var notes = asked.Select(note => artist.Editor.MarkupAsDrawn(note.Tool, note.From, note.To, note.Colour ?? ink, note.Text, note.Look) switch
+        {
+            MarkupStroke stroke when note.Points is { } points => stroke with { Points = [.. points] },
+            var drawn => drawn,
+        }).ToList();
         var toLayer = onCanvas && artist.CurrentDocument?.Picture.Active is MarkupLayer active && active.Placement.ToMatrix().TryInvert(out var inverse)
             ? inverse
             : SKMatrix.Identity;
@@ -624,26 +632,42 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
         note = null;
         if (node is null) return ToolResult.Error("no such annotation", "Each annotation is an object with its kind.");
         var kind = node["kind"]?.GetValue<string>();
-        if (!TryPoint(node["from"], out var from)) return ToolResult.Error("no start", "Each annotation needs 'from' as [x, y].");
         uint? colour = null;
         if (node["colour"]?.GetValue<string>() is { Length: > 0 } text)
         {
             if (Colour(text) is not { } parsed) return ToolResult.Error("no such colour", "A colour is #RRGGBB.");
             colour = parsed;
         }
+        double? weight = Number(node["weight"]), size = Number(node["size"]);
+        if (weight is < 1 or > 20 || size is < 1 or > 20) return ToolResult.Error("no such weight", "weight and size are 1 to 20, in proportion to the picture.");
+        bool? Flag(string key) => node[key] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
+        var font = node["font"]?.GetValue<string>();
+        var look = weight is null && size is null && font is null && node["backing"] is null && node["fill"] is null
+            ? null : new MarkupLook(weight, size, font, Flag("fill"), Flag("backing"));
+
+        if (kind is "pen" or "highlighter")
+        {
+            var points = (node["points"] as JsonArray)?.Select(Numbers).ToList();
+            if (points is not { Count: >= 2 } || points.Any(p => p is not { Length: 2 }))
+                return ToolResult.Error("no stroke", $"A {kind} stroke needs 'points' as [[x, y], …], two or more, in the order drawn.");
+            var drawn = points.Select(p => new MarkupPoint(p![0], p[1])).ToList();
+            note = new NoteAsked(kind == "pen" ? MarkupTool.Pen : MarkupTool.Highlighter, drawn[0], drawn[^1], colour, string.Empty, drawn, look);
+            return null;
+        }
+        if (!TryPoint(node["from"], out var from)) return ToolResult.Error("no start", "Each annotation needs 'from' as [x, y].");
         switch (kind)
         {
             case "arrow" or "box":
                 if (!TryPoint(node["to"], out var to)) return ToolResult.Error("no end", $"A {kind} needs 'to' as [x, y].");
-                note = new NoteAsked(kind == "arrow" ? MarkupTool.Arrow : MarkupTool.Box, from, to, colour, string.Empty);
+                note = new NoteAsked(kind == "arrow" ? MarkupTool.Arrow : MarkupTool.Box, from, to, colour, string.Empty, null, look);
                 return null;
             case "text":
                 if (node["text"]?.GetValue<string>() is not { Length: > 0 } words || string.IsNullOrWhiteSpace(words))
                     return ToolResult.Error("no words", "Text needs its 'text'.");
-                note = new NoteAsked(MarkupTool.Text, from, from, colour, words.Trim());
+                note = new NoteAsked(MarkupTool.Text, from, from, colour, words.Trim(), null, look);
                 return null;
             default:
-                return ToolResult.Error("no such annotation", "An annotation is an arrow, a box or text.");
+                return ToolResult.Error("no such annotation", "An annotation is an arrow, a box, text, or a pen or highlighter stroke.");
         }
     }
 
@@ -821,7 +845,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     private static string BlendName(LayerBlend blend) => BlendNames.FirstOrDefault(n => n.Value == blend).Key ?? blend.Op;
 
     /// <summary>A layer's id as the assistant is given it: short, and unique in any picture a person makes.</summary>
-    private static string ShortId(Guid id) => id.ToString("N")[..8];
+    internal static string ShortId(Guid id) => id.ToString("N")[..8];
 
     /// <summary>The layer a reference names — its id (whole or short), or its name — or the active one where there is none.</summary>
     private (LayerItem? Item, string? Why) Resolve(JsonNode? reference)

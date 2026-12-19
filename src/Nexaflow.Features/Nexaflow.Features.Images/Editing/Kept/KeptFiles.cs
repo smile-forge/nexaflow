@@ -66,9 +66,21 @@ public sealed class KeptFiles(string folder, long budgetBytes, string extension)
     /// <summary>Takes <paramref name="written"/> as what is kept at <paramref name="path"/>, letting the oldest go past the budget.</summary>
     public void Keep(string written, string path)
     {
-        File.Move(written, path, overwrite: true);
+        try { File.Move(written, path, overwrite: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && File.Exists(path))
+        {
+            // Another maker of the same file put it in place first, and it is being read: theirs is kept, the same file.
+            try { File.Delete(written); } catch (Exception gone) when (gone is IOException or UnauthorizedAccessException) { /* swept by Prune */ }
+        }
         Prune(path);
     }
+
+    /// <summary>Where a file to be kept at <paramref name="path"/> is written first: its own to each writer, so two making the same file
+    /// at once — two tabs on one picture — never write into each other's; <see cref="Keep"/> then puts it in place.</summary>
+    public static string StagingFor(string path) => $"{path}.{Guid.NewGuid():N}.tmp";
+
+    /// <summary>How long a staged file is left before it is taken for one a maker never finished — the app closed as it wrote.</summary>
+    private static readonly TimeSpan Unfinished = TimeSpan.FromHours(1);
 
     /// <summary>Marks what is kept at <paramref name="path"/> as just used.</summary>
     public static void Touch(string path)
@@ -87,5 +99,7 @@ public sealed class KeptFiles(string folder, long budgetBytes, string extension)
             if (total <= budgetBytes || string.Equals(file.FullName, Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase)) continue;
             try { file.Delete(); } catch (IOException) { /* in use by a viewer: next time */ }
         }
+        foreach (var left in new DirectoryInfo(folder).GetFiles("*.tmp").Where(f => f.LastWriteTimeUtc < DateTime.UtcNow - Unfinished))
+            try { left.Delete(); } catch (IOException) { /* still being written after all: next time */ }
     }
 }

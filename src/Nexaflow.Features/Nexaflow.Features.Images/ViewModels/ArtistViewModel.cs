@@ -60,6 +60,8 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
     private readonly ArtistColourTools _colourTools;
     private readonly ArtistSavingTools _savingTools;
 
+    private readonly ArtistNoteTools _noteTools;
+
     /// <summary>The photo edited — the merged image of a layered picture, which opens over it — and its history; null on the start screen.</summary>
     private ImageEditSession? _session;
 
@@ -135,6 +137,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         _depthTools = new SceneDepthClientTools(this, shell, editing);
         _colourTools = new ArtistColourTools(this, shell);
         _savingTools = new ArtistSavingTools(this, shell, editing);
+        _noteTools = new ArtistNoteTools(this, shell);
 
         if (path is { Length: > 0 }) ShowPath(path);
         else _ = Start.RefreshAsync();
@@ -923,7 +926,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
       + "list of layer operations; each is one step the user can undo, and answers with the state it left. Saving is the user's.";
 
     /// <summary>What the assistant can do here: <see cref="ArtistTools"/>.</summary>
-    public IReadOnlyList<IClientTool> GetClientTools() => [.. _tools.All(), .. _colourTools.All(), .. _depthTools.All(), .. _savingTools.All()];
+    public IReadOnlyList<IClientTool> GetClientTools() => [.. _tools.All(), .. _noteTools.All(), .. _colourTools.All(), .. _depthTools.All(), .. _savingTools.All()];
 
     /// <summary>A re-open that names a tool opens the editor on it, while a picture is being edited.</summary>
     public void Reinitialize(Dictionary<string, string> pageParams)
