@@ -114,16 +114,56 @@
           }
         ]
       }
+    },
+    "virtual-disk-viewer-ai-act-extract-disk-image": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ClientTools/DiskActionTools.cs",
+          "class": "DiskActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "ExtractDiskImage_AsksFirst_AndWritesWhatTheExtractButtonWrites"
+          }
+        ]
+      }
+    },
+    "virtual-disk-viewer-ai-act-mount-disk-image": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ClientTools/DiskActionTools.cs",
+          "class": "DiskActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "MountDiskImage_AsksFirst_AndMakesTheElevatedRunTheMountButtonMakes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 12,
+  "changed_sets": 16,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
     "compressed-ai-act-extract-archive",
     "compressed-ai-act-recompress-archive",
     "compressed-ai-act-sign-archive",
-    "compressed-ai-act-verify-archive-signature"
+    "compressed-ai-act-verify-archive-signature",
+    "virtual-disk-viewer-ai-act-extract-disk-image",
+    "virtual-disk-viewer-ai-act-mount-disk-image"
   ]
 }

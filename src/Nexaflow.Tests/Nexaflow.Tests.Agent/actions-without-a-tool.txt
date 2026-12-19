@@ -525,8 +525,8 @@ action:Video/Video_Speed  unreviewed
 action:Video/Video_StepBack  unreviewed
 action:Video/Video_StepForward  unreviewed
 action:Video/Video_Subtitles  unreviewed
-action:VirtualDisk/VirtualDisk_Extract  unreviewed
-action:VirtualDisk/VirtualDisk_Mount  unreviewed
+
+
 action:Web/Web_Back  unreviewed
 action:Web/Web_CertificateBack  no-tool: leaving a site whose certificate failed is the user's call on whom to trust
 action:Web/Web_CertificateContinue  no-tool: going past a certificate that failed is the user's own risk to take, never the model's
@@ -1278,11 +1278,11 @@ action:Video/Video_Speed_1x  unreviewed
 action:Video/Video_Speed_2x  unreviewed
 action:Video/Video_Volume  unreviewed
 action:Video/VideoView  unreviewed
-action:VirtualDisk/VirtualDisk_Contents  unreviewed
-action:VirtualDisk/VirtualDisk_Format  unreviewed
-action:VirtualDisk/VirtualDisk_Status  unreviewed
-action:VirtualDisk/VirtualDisk_Volumes  unreviewed
-action:VirtualDisk/VirtualDiskView  unreviewed
+action:VirtualDisk/VirtualDisk_Contents  no-tool: a readout; list_files lists what is inside the image
+action:VirtualDisk/VirtualDisk_Format  no-tool: a readout; the page context names the image and its capacity
+action:VirtualDisk/VirtualDisk_Status  no-tool: a readout; each tool answers with the status it leaves
+action:VirtualDisk/VirtualDisk_Volumes  no-tool: a readout; list_volumes gives the table and the context counts them
+action:VirtualDisk/VirtualDiskView  no-tool: visual - the page itself, not an action
 action:Visuals.Avalonia.Common/Draft_Banner  unreviewed
 action:Visuals.Avalonia.Common/Draft_SaveAs  unreviewed
 action:Visuals.Avalonia.FilePane/DirectoryTree  unreviewed

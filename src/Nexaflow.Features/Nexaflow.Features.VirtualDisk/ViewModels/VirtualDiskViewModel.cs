@@ -15,6 +15,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.FilePane;
+using Nexaflow.Features.VirtualDisk.ClientTools;
 
 namespace Nexaflow.Features.VirtualDisk.ViewModels;
 
@@ -159,16 +160,29 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
     {
         var dest = await _shell.PickFolderAsync(Path.GetDirectoryName(_contents.ImagePath));
         if (string.IsNullOrEmpty(dest)) return;
-        await RunBusyAsync(Str.Get("VirtualDisk.Status.Extracting"), () => _contents.ExtractAllAsync(dest));
+        await ExtractToAsync(dest);
+    }
+
+    /// <summary>Extracts everything in the image into <paramref name="dest"/> — the Extract button's pick, or the folder the assistant
+    /// names — and says where it went; false, with the failure shown in the status, when it did not.</summary>
+    public async Task<bool> ExtractToAsync(string dest)
+    {
+        if (!await RunBusyAsync(Str.Get("VirtualDisk.Status.Extracting"), () => _contents.ExtractAllAsync(dest))) return false;
         StatusText = Str.Format("VirtualDisk.Status.ExtractedToFormat", dest);
+        return true;
     }
 
     [RelayCommand(CanExecute = nameof(CanMount))]
-    private Task Mount() => DiskMountService.MountAsync(_shell, _contents.ImagePath);
+    private Task Mount() => MountImageAsync();
 
-    /// <summary>Runs <paramref name="work"/> off the UI thread with the status saying what it is doing. Done, the status goes back to
-    /// what it said before, so a folder read leaves the line as it was; failed, it carries the reason.</summary>
-    private async Task RunBusyAsync(string status, Func<Task> work)
+    /// <summary>Mounts the image as a drive, asking for elevation where Windows needs it, and says how it came out.</summary>
+    public Task<DiskMountOutcome> MountImageAsync() => DiskMountService.MountAsync(_shell, _contents.ImagePath);
+
+
+
+    /// <summary>Runs <paramref name="work"/> off the UI thread with the page busy and <paramref name="status"/> shown; a failure is shown
+    /// in its place and answered false.</summary>
+    private async Task<bool> RunBusyAsync(string status, Func<Task> work)
     {
         var resting = StatusText;
         IsBusy = true;
@@ -177,8 +191,9 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         {
             await Task.Run(work);
             StatusText = resting;
+            return true;
         }
-        catch (Exception ex) { StatusText = ex.Message; }
+        catch (Exception ex) { StatusText = ex.Message; return false; }
         finally { IsBusy = false; }
     }
 
@@ -201,7 +216,8 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         return $"Virtual disk image '{ContextFileName}' ({info.Format}, {info.PartitionScheme}) — " +
                $"{Volumes.Count} volume{(Volumes.Count == 1 ? "" : "s")}, capacity {CapacityText}.\n" +
                "(Use list_volumes for the volume table, list_files to browse an in-disk folder, " +
-               "or read_file to read one file's text — all read the image without extracting.)";
+               "or read_file to read one file's text — all read the image without extracting; extract_disk_image and " +
+                                "mount_disk_image change the machine and ask first.)";
     }
 
     /// <summary>The disk-image file path — the scope this page's tools act within (aspect-4 disambiguation).</summary>
@@ -212,6 +228,7 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
+        .. DiskActionTools.For(this),
         // ── Read / explore (auto-run) — the disk's structure and file contents, without extracting ──
         new DelegateClientTool(
             "list_volumes",

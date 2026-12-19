@@ -12,6 +12,7 @@ using Nexaflow.Features.SystemInfo.Services;
 using Nexaflow.Features.SystemInfo.ViewModels;
 using Nexaflow.Features.UsbProbe;
 using Nexaflow.Features.UsbProbe.ViewModels;
+using Nexaflow.Features.VirtualDisk.ViewModels;
 using Nexaflow.Features.WindowsApps.Services;
 using Nexaflow.Features.WindowsApps.ViewModels;
 using Nexaflow.Features.WindowsSearch.ViewModels;
@@ -149,6 +150,24 @@ internal static class PageSamples
                 var doubled = Doubled(shell, runtime);
                 doubled.FileSystems.Returns(runtime.ShellServices.FileSystems);
                 return new CompressedViewModel(copy, doubled, VirtualFileSystem.Instance);
+            },
+        };
+    }
+
+    /// <summary>The disk image page over its own copy of the floppy image, with the shell a test's: its pickers answered and its
+    /// elevated runs recorded, so that what mounts or extracts it is the test's to see.</summary>
+    public static PageSample VirtualDiskOnACopy(DoubledShell shell)
+    {
+        var original = VirtualDisk().Params["path"];
+        var copy = System.IO.Path.Combine(TestTemp.CreateSubdirectory("agent-disk-").FullName, System.IO.Path.GetFileName(original));
+        File.Copy(original, copy);
+        return new("VirtualDisk", new Dictionary<string, string> { ["path"] = copy })
+        {
+            OnDoubles = runtime =>
+            {
+                var doubled = Doubled(shell, runtime);
+                doubled.FileSystems.Returns(runtime.ShellServices.FileSystems);
+                return new VirtualDiskViewModel(copy, doubled, VirtualFileSystem.Instance);
             },
         };
     }
