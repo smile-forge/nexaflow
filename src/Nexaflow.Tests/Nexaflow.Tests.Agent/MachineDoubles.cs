@@ -124,7 +124,12 @@ internal sealed class FakeServices : IServicesCollector
         var name = operation.Args[ElevatedArgs.ServiceName];
         var (status, mode) = _states[name];
         if (operation.Op == ElevatedOps.ServiceSetStartMode) mode = operation.Args[ElevatedArgs.StartMode];
-        else status = operation.Op == ElevatedOps.ServiceStop ? "Stopped" : "Running";
+        else status = operation.Op switch
+                {
+                    ElevatedOps.ServiceStop  => "Stopped",
+                    ElevatedOps.ServicePause => "Paused",
+                    _                        => "Running",
+                };
         _states[name] = (status, mode);
         return new ElevatedResult { Success = true, Message = $"Done: {operation.Op} on {name}." };
     }
@@ -174,11 +179,14 @@ internal sealed class FakeDeviceSummary : ISystemInfoCollector
     /// <summary>The summary cannot be gathered.</summary>
     public bool Fails { get; init; }
 
+    /// <summary>What the operating system card says its edition is, which a test can change under a page that has read it.</summary>
+    public string Edition { get; set; } = "Contoso OS 12";
+
     public SystemInfoSnapshot Collect(LocalAiSetup? localAi = null)
     {
         if (Fails) throw new InvalidOperationException("Windows did not answer.");
         var snapshot = new SystemInfoSnapshot();
-        snapshot.Sections.Add(new SystemInfoSection("Operating System", "🪟").Add("Edition", "Contoso OS 12").Add("Secure Boot", "On"));
+        snapshot.Sections.Add(new SystemInfoSection("Operating System", "🪟").Add("Edition", Edition).Add("Secure Boot", "On"));
         snapshot.Sections.Add(new SystemInfoSection("Hardware", "🖥").Add("Processor", "Fabrikam F9, 16 cores").Add("Memory", "64 GB"));
         return snapshot;
     }

@@ -430,16 +430,16 @@ action:Solver/Solver_SourceToggle  unreviewed
 action:Solver/Solver_TogglePalette  unreviewed
 action:Svg/Svg_Checkerboard  unreviewed
 action:Svg/Svg_ResetView  unreviewed
-action:SystemInfo/EnvVars_AddEntry  unreviewed
-action:SystemInfo/EnvVars_EntryDown  unreviewed
-action:SystemInfo/EnvVars_EntryRemove  unreviewed
-action:SystemInfo/EnvVars_EntryUp  unreviewed
-action:SystemInfo/EnvVars_Refresh  unreviewed
-action:SystemInfo/Services_Pause  unreviewed
-action:SystemInfo/Services_Refresh  unreviewed
-action:SystemInfo/Services_Resume  unreviewed
-action:SystemInfo/SysInfo_Refresh  unreviewed
-action:SystemInfo/SysInfo_SectionAction  unreviewed
+action:SystemInfo/EnvVars_AddEntry  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
+action:SystemInfo/EnvVars_EntryDown  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
+action:SystemInfo/EnvVars_EntryRemove  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
+action:SystemInfo/EnvVars_EntryUp  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
+
+
+
+
+
+action:SystemInfo/SysInfo_SectionAction  gap - the Local AI card's Check button runs the machine check against the workspace models and opens its report; no tool runs it yet
 action:Tabular/Tabular_ApplyTemplate  unreviewed
 action:Tabular/Tabular_ScopeFolder  unreviewed
 action:Tabular/Tabular_ScopeGlob  unreviewed
@@ -1173,18 +1173,18 @@ action:Solver/Solver_TextInput  unreviewed
 action:Solver/SolverView  unreviewed
 action:Svg/Svg_Canvas  unreviewed
 action:Svg/SvgView  unreviewed
-action:SystemInfo/EnvVars_Filter  unreviewed
-action:SystemInfo/EnvVars_List  unreviewed
-action:SystemInfo/EnvVars_NewEntry  unreviewed
-action:SystemInfo/EnvVars_Scope  unreviewed
-action:SystemInfo/EnvVars_Value  unreviewed
-action:SystemInfo/EnvVarsView  unreviewed
-action:SystemInfo/Services_Column_Service  unreviewed
-action:SystemInfo/Services_Column_StartupType  unreviewed
-action:SystemInfo/Services_Column_Status  unreviewed
-action:SystemInfo/Services_List  unreviewed
-action:SystemInfo/ServicesView  unreviewed
-action:SystemInfo/SystemInfoView  unreviewed
+action:SystemInfo/EnvVars_Filter  no-tool: narrows the list on screen; search_page looks and show_search_results narrows it
+action:SystemInfo/EnvVars_List  no-tool: a readout; get_environment_variables lists them
+action:SystemInfo/EnvVars_NewEntry  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
+action:SystemInfo/EnvVars_Scope  no-tool: an input the environment variable tools take as scope
+action:SystemInfo/EnvVars_Value  no-tool: an input set_environment_variable takes as value
+action:SystemInfo/EnvVarsView  no-tool: visual - the page itself, not an action
+action:SystemInfo/Services_Column_Service  no-tool: visual - sorts the list; get_services and find_service pick what the model wants
+action:SystemInfo/Services_Column_StartupType  no-tool: visual - sorts the list; get_services and find_service pick what the model wants
+action:SystemInfo/Services_Column_Status  no-tool: visual - sorts the list; get_services takes a state to list
+action:SystemInfo/Services_List  no-tool: a readout; get_services lists them and the context counts them
+action:SystemInfo/ServicesView  no-tool: visual - the page itself, not an action
+action:SystemInfo/SystemInfoView  no-tool: visual - the page itself, not an action
 action:Tabular/Tabular_FilterFalse  unreviewed
 action:Tabular/Tabular_FilterFrom  unreviewed
 action:Tabular/Tabular_FilterFromTime  unreviewed

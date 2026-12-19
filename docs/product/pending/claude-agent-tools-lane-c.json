@@ -327,10 +327,105 @@
           }
         ]
       }
+    },
+    "sysinfo-ai-act-pause-service": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ClientTools/ServiceTools.cs",
+          "class": "ServiceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "PauseService_AsksFirst_AndRefusesAServiceThatCannotBePaused"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-resume-service": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ClientTools/ServiceTools.cs",
+          "class": "ServiceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "ResumeService_AsksFirst_AndMakesTheRunTheResumeButtonMakes"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-refresh-services": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServicesViewModel.cs",
+          "class": "ServicesViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "RefreshServices_ReadsThemAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-refresh-environment-variables": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/EnvironmentVariablesViewModel.cs",
+          "class": "EnvironmentVariablesViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "RefreshEnvironmentVariables_ReadsThemAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-refresh-system-information": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/SystemInfoViewModel.cs",
+          "class": "SystemInfoViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemInfoAgentTests.cs",
+            "class": "SystemInfoAgentTests",
+            "method": "RefreshSystemInformation_GathersAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 34,
+  "changed_sets": 44,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -343,6 +438,11 @@
     "processes-ai-act-refresh-process",
     "processes-ai-act-refresh-processes",
     "processes-ai-act-set-this-process-priority",
+    "sysinfo-ai-act-pause-service",
+    "sysinfo-ai-act-refresh-environment-variables",
+    "sysinfo-ai-act-refresh-services",
+    "sysinfo-ai-act-refresh-system-information",
+    "sysinfo-ai-act-resume-service",
     "virtual-disk-viewer-ai-act-extract-disk-image",
     "virtual-disk-viewer-ai-act-mount-disk-image",
     "win-search-ai-act-scan-folder",
