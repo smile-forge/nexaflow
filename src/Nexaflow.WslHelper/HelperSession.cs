@@ -119,6 +119,10 @@ internal sealed class HelperSession(ReplyChannel replies, FileRequests files, In
                 await files.StatAsync(id, DistroPath.Checked(request.Text()), ct).ConfigureAwait(false);
                 return;
 
+            case WslOp.Space:
+                await files.SpaceAsync(id, DistroPath.Checked(request.Text()), ct).ConfigureAwait(false);
+                return;
+
             case WslOp.CreateDirectory:
                 FileRequests.CreateDirectory(DistroPath.Checked(request.Text()));
                 break;

@@ -66,6 +66,12 @@ public sealed class FolderAssistance
             if (selection.Count > cap) sb.Append($" and {selection.Count - cap} more");
         }
 
+        // The tiles the strip beside the list shows for that, by the names the user sees and may ask for (run_file_action).
+        if (_model.Actions.Offered is { Actions.Count: > 0 } offered)
+            sb.Append(selection.Count > 0 ? "\nThe action strip offers for it: " : "\nThe action strip offers for the open folder: ")
+              .Append(string.Join(", ", offered.Actions.Select(action =>
+                  ReferenceEquals(action, offered.Default) ? $"{action.DisplayName} (what a double-click does)" : action.DisplayName)));
+
         // Append each active viewlet's context line (a .NET solution's build state, a git repo's status…).
         foreach (var surface in _viewletSurfaces)
         {
@@ -119,6 +125,7 @@ public sealed class FolderAssistance
             new SetSmartArrangementTool(_model),
             new SetHiddenFilesTool(_model),
             new SetStackOpenTool(_model),
+            new RunFileActionTool(_model),
         };
 
         // Tools contributed by the active viewlets (dotnet build/test, git status/diff…).

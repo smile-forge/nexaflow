@@ -78,6 +78,7 @@ public sealed class WslLocationContractTests : LocationSessionContract
         public ValueTask MoveAsync(string from, string to, bool replace, CancellationToken ct) => inner.MoveAsync(In(from), In(to), replace, ct);
         public ValueTask CopyWithinAsync(string from, string to, bool replace, CancellationToken ct) => inner.CopyWithinAsync(In(from), In(to), replace, ct);
         public ValueTask DeleteAsync(string path, bool recursive, CancellationToken ct) => inner.DeleteAsync(In(path), recursive, ct);
+        public ValueTask<LocationSpace?> GetSpaceAsync(string path, CancellationToken ct) => inner.GetSpaceAsync(In(path), ct);
         public ValueTask CreateDirectoryAsync(string path, CancellationToken ct) => inner.CreateDirectoryAsync(In(path), ct);
 
         public ILocationWatch? Watch(string path, bool recursive)
@@ -133,6 +134,16 @@ public sealed class WslDistroTests
         Assert.AreEqual("root", hosts.Owner);
         Assert.AreEqual("root", hosts.Group);
         Assert.IsTrue(hosts.Mode!.Value.HasFlag(UnixFileMode.UserRead));
+    }
+
+    [TestMethod]
+    public async Task TheRoot_SaysItsFileSystemAndHowFullItIs()
+    {
+        var space = await _session.GetSpaceAsync("/", default);
+
+        Assert.IsNotNull(space);
+        Assert.IsFalse(string.IsNullOrEmpty(space.FileSystem), "the mount table names the root's file system");
+        Assert.IsTrue(space.TotalBytes > 0 && space.UsedBytes > 0 && space.UsedBytes <= space.TotalBytes, $"{space}");
     }
 
     [TestMethod]

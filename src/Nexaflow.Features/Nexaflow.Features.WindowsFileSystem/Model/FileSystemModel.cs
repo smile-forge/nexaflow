@@ -90,7 +90,7 @@ public sealed class FileSystemModel
         Pane.Listing.Arrangement  = Browsing.Smart ? Smart : null;
         Location.PropertyChanged += OnLocationChanged;
         Creation   = new FileCreation(Location, vfs, shell);
-        Actions    = new SelectionActions(Location, ActionManager, vfs);
+        Actions    = new SelectionActions(Location, ActionManager, vfs, new DefaultFileOpener(registry));
         Assistance = new FolderAssistance(this);
 
         FileMapManager.Instance.RegisterKnownExperiences(ActionManager.AllExperiences);
@@ -132,6 +132,14 @@ public sealed class FileSystemModel
     {
         get => Pane.Selection;
         set => Pane.Selection = value;
+    }
+
+    /// <summary>An action run on <paramref name="paths"/>, from a tile or by the assistant: each counts as opened, so Smart puts it with
+    /// what the user touched lately — unless the action is one every file is offered, which says nothing of what the user wants.</summary>
+    public void NotePerformed(IFileAction action, IReadOnlyList<string> paths)
+    {
+        if (action.ExperienceId == FileMapManager.EveryFileExperience) return;
+        foreach (var path in paths) History.Opened(path);
     }
 
     /// <summary>Surfaces a file-operation error (a failed drag-drop move, say) as a toast.</summary>

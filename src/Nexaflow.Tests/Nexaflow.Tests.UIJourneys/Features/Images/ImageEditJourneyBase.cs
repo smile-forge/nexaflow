@@ -220,15 +220,4 @@ public abstract class ImageEditJourneyBase : UiJourneyTestBase
         RightClickAt(CentreOf(row));
         return WaitForFs(() => FindInAppWindows("Image_LayersMadeWith") is not null, 3);
     }
-
-    /// <summary>The text on the clipboard, read as the app wrote it.</summary>
-    protected static string? ClipboardText()
-    {
-        string? text = null;
-        var thread = new Thread(() => text = Clipboard.ContainsText() ? Clipboard.GetText() : null);
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        return text;
-    }
 }

@@ -22,12 +22,13 @@
   "WindowsFileSystem.Locations.UnreachableFormat": "{0} — indisponible : {1}",
 
   "WindowsFileSystem.ActionStrip.Modify": "Modifier",
+  "WindowsFileSystem.ActionStrip.DefaultStatus": "Par défaut — ce que fait un double-clic",
   "WindowsFileSystem.ActionStrip.AddToRibbon": "Ajouter au ruban",
   "WindowsFileSystem.ActionStrip.DefineNew": "Définir…",
   "WindowsFileSystem.ActionStrip.Smart": "Intelligent",
-  "WindowsFileSystem.ActionStrip.SmartTip": "Organiser la liste selon ce que vous voudrez sans doute : le récent d'abord, sous des titres adaptés au lieu, les fichiers aux noms semblables empilés",
+  "WindowsFileSystem.ActionStrip.SmartTip": "Vue intelligente",
   "WindowsFileSystem.ActionStrip.HiddenFiles": "Fichiers cachés",
-  "WindowsFileSystem.ActionStrip.HiddenFilesTip": "Afficher les fichiers cachés et système dans la liste et l'arborescence",
+  "WindowsFileSystem.ActionStrip.HiddenFilesTip": "Afficher les fichiers et dossiers cachés",
   "WindowsFileSystem.Menu.OpenInRightPane": "Ouvrir dans le volet droit",
   "WindowsFileSystem.Open.FailedFormat": "Impossible d'ouvrir {0} : {1}",
 
@@ -280,5 +281,9 @@
   "WindowsFileSystem.Announce.FileDeleted": "Fichier supprimé.",
   "WindowsFileSystem.Announce.FolderDeleted": "Dossier supprimé.",
   "WindowsFileSystem.Announce.FileUnchanged": "Le fichier n'a pas été modifié.",
-  "WindowsFileSystem.Announce.FolderUnchanged": "Le dossier n'a pas été modifié."
+  "WindowsFileSystem.Announce.FolderUnchanged": "Le dossier n'a pas été modifié.",
+  "WindowsFileSystem.Announce.OpenFolderTarget": "ce dossier",
+  "WindowsFileSystem.Announce.RunningFormat": "Exécution de {0}",
+  "WindowsFileSystem.Announce.RanFormat": "{0} est terminé.",
+  "WindowsFileSystem.Announce.NothingChanged": "Rien n'a été modifié."
 }

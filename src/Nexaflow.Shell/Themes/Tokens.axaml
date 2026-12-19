@@ -63,6 +63,9 @@
     <!-- ── File view secondary panels (tree + action strip). Default to the panel surface so Dark is
          unchanged; a theme can make them transparent-to-scene like the file list. ── -->
     <SolidColorBrush x:Key="FileList.PanelBg" Color="{StaticResource SurfaceColor}"/>
+    <!-- ── Rows of a list or table (NexaGrid): the wash under the pointer. The panel surface by default; a theme whose lists are
+         translucent to its scene makes it a translucent wash too, or a hovered row is an opaque slab over the scene. ── -->
+    <SolidColorBrush x:Key="Row.HoverBg" Color="{StaticResource SurfaceColor}"/>
     <!-- Outline on an action button that came from the registry (a shell verb) rather than a built-in, so
          the two are tellable apart at a glance. The secondary accent because it must read as "different
          kind of thing" rather than "warning" — these are ordinary actions the user can turn off in Options.

@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.FilePane;
+using Nexaflow.Interaction;
+using NSubstitute;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -301,6 +303,45 @@ public class FileSystemAgentTests
             await page.SettleUntilAsync(() => !Listed(), "the hidden file to be left out again");
             Assert.IsFalse(vm.ShowsHiddenFiles);
         });
+
+    [TestMethod]
+    [AgentCovers("tool:FileSystem/run_file_action")]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_ActionTiles")]
+    public void RunFileAction_RunsTheTileNamed_OnTheFilesItChoosesInTheUsersList() => OnUi(async (page, folder) =>
+    {
+        var vm = ModelOf(page);
+        string? placed = null;
+        vm.Model.Shell.Clipboard.WriteAsync(Arg.Any<IDragPayload>(), Arg.Any<CancellationToken>())
+          .Returns(call =>
+          {
+              placed = call.Arg<IDragPayload>().Text();
+              return Task.FromResult(true);
+          });
+        StringAssert.Contains(page.Context, "The action strip offers for the open folder: ", "the model is told the tiles the user sees");
+        StringAssert.Contains(page.Context, "Copy path");
+
+        var run = await page.CalledAsync("run_file_action", new JsonObject { ["action"] = "Copy path", ["names"] = new JsonArray("notes.txt") });
+
+        run.AssertCalledOnce("run_file_action");
+        Assert.AreEqual(Path.Combine(folder, "notes.txt"), placed?.Trim().Trim('"'), "the tile ran on the file named");
+        CollectionAssert.AreEqual(new[] { "notes.txt" }, vm.Model.Selection.Select(entry => entry.Name).ToArray(), "chosen in the user's list, so they see it");
+        await page.SettleUntilAsync(() => page.Context.Contains("The action strip offers for it: "), "the strip to offer what the file is offered");
+
+        var missing = await page.CalledAsync("run_file_action", new JsonObject { ["action"] = "Fly away" });
+        StringAssert.Contains(missing.AnswerToStep(0), "It offers: ", "a name the strip does not offer is answered with the ones it does");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:FileSystem/run_file_action")]
+    public void RunFileAction_AsksBeforeATileThatDeletes_AndWhenTheUserSaysNoTheFileIsStillThere() => OnUi(async (page, folder) =>
+    {
+        var declined = new RecordingApprover { BatchResult = false };
+
+        await page.CalledAsync("run_file_action", new JsonObject { ["action"] = "Delete", ["names"] = new JsonArray("readme.md") }, approver: declined);
+
+        Assert.AreEqual("run_file_action", declined.Batches.Single().Single().Tool, "the user was asked");
+        Assert.IsTrue(File.Exists(Path.Combine(folder, "readme.md")), "and said no, so the file is where it was");
+    });
 
     [TestMethod]
     [AgentCovers("tool:FileSystem/set_stack_open")]

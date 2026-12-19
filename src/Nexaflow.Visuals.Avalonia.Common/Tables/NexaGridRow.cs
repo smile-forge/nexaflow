@@ -74,7 +74,11 @@ public class NexaGridRow : TemplatedControl
     internal void RefreshSection()
     {
         var heading = DataContext is IGridSection;
+        if (heading != PseudoClasses.Contains(":section")) _peer?.OnHeadingChanged();
         PseudoClasses.Set(":section", heading);
+        // The cells stand for an item: a heading's row puts them away and hands them nothing, so no binding in a cell — a command
+        // given its row, say — ever reads a heading as the item it was written for.
+        if (_cells is not null) _cells.DataContext = heading ? null : DataContext;
         if (_section is null) return;
         // The heading arrives before its template and leaves after it, so the template is only ever handed a heading.
         if (heading)
@@ -104,7 +108,10 @@ public class NexaGridRow : TemplatedControl
         RefreshSection();
     }
 
-    protected override AutomationPeer OnCreateAutomationPeer() => new NexaGridRowAutomationPeer(this);
+    // Told when the row turns into a heading or back, since what it hands a reader changes with it.
+    private NexaGridRowAutomationPeer? _peer;
+
+    protected override AutomationPeer OnCreateAutomationPeer() => _peer = new NexaGridRowAutomationPeer(this);
 }
 
 /// <summary>

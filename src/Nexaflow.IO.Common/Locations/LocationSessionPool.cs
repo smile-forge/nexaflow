@@ -71,6 +71,7 @@ public sealed class LocationSessionPool : IAsyncDisposable
                     NativeRoots = entry.NativeRoots,
                     NativePaths = entry.NativeRoots.Count > 0 ? provider as ILocationNativePaths : null,
                     Condition   = entry,
+                    Space       = entry,
                 });
             }
         }
@@ -140,7 +141,7 @@ public sealed class LocationSet
 /// it from closing while idle.
 /// </summary>
 internal sealed class PooledConnection(ConnectionProfile connection, ILocationProvider provider, ICredentialSource credentials,
-                                       TimeSpan idleTime, TimeProvider time) : ILocationSessionSource, ILocationConditionSource
+                                       TimeSpan idleTime, TimeProvider time) : ILocationSessionSource, ILocationConditionSource, ILocationSpaceSource
 {
     private readonly Lock _gate = new();
     private Task<PooledLocationSession>? _connecting;
@@ -151,6 +152,9 @@ internal sealed class PooledConnection(ConnectionProfile connection, ILocationPr
 
     /// <summary>Why the last connect failed, until one succeeds.</summary>
     private string? _failure;
+
+    // The last room the location's session said its root has; kept past the session, so a location left alone can stop.
+    private LocationSpace? _space;
 
     /// <summary>How many sets hold this entry. Guarded by the pool's lock.</summary>
     public int Holders;
@@ -281,6 +285,39 @@ internal sealed class PooledConnection(ConnectionProfile connection, ILocationPr
 
     public event Action? ConditionChanged;
 
+    /// <summary>
+    /// Asked of the live session. Without one, the last reading stands, and a location never yet read is connected to only when its
+    /// backend says it is running (<see cref="ILocationActivity"/>) — so asking never starts a location, never reaches a host that
+    /// cannot say whether it runs, and never keeps one running: a session opened for this idles out like any other, and is not
+    /// opened again.
+    /// </summary>
+    public async ValueTask<LocationSpace?> GetSpaceAsync(CancellationToken ct)
+    {
+        bool live;
+        LocationSpace? known;
+        lock (_gate)
+        {
+            live  = _session is not null;
+            known = _space;
+        }
+        if (!live && (known is not null || provider is not ILocationActivity activity
+                      || await activity.IsRunningAsync(connection, ct).ConfigureAwait(false) is not true))
+            return known;
+
+        LocationSpace? space;
+        try
+        {
+            var session = await GetSessionAsync(ct).ConfigureAwait(false);
+            space = await session.GetSpaceAsync("/", ct).ConfigureAwait(false);
+        }
+        catch (LocationException)
+        {
+            return known;   // a connect that failed is the location's condition, which says so
+        }
+        lock (_gate) _space = space ?? _space;
+        return space ?? known;
+    }
+
     public async Task CloseAsync()
     {
         PooledLocationSession? session;
@@ -368,6 +405,8 @@ internal sealed class PooledLocationSession(ILocationSession inner, PooledConnec
     }
 
     public ValueTask<LocationEntry?> GetEntryAsync(string path, CancellationToken ct) => Run(() => inner.GetEntryAsync(path, ct));
+
+    public ValueTask<LocationSpace?> GetSpaceAsync(string path, CancellationToken ct) => Run(() => inner.GetSpaceAsync(path, ct));
 
     public async ValueTask<Stream> OpenReadAsync(string path, ReadIntent intent, CancellationToken ct)
     {

@@ -28,6 +28,16 @@ public sealed class WslThisPcProviderTests
         public ValueTask<LocationCondition> ConditionAsync(string id, CancellationToken ct)
             => new(_conditions.GetValueOrDefault(id, LocationCondition.Ready));
 
+        public Dictionary<string, LocationSpace> Spaces { get; } = [];
+
+        public List<string> SpacesAsked { get; } = [];
+
+        public ValueTask<LocationSpace?> SpaceAsync(string id, CancellationToken ct)
+        {
+            SpacesAsked.Add(id);
+            return new(Spaces.GetValueOrDefault(id));
+        }
+
         public void Condition(string id, LocationCondition condition)
         {
             _conditions[id] = condition;
@@ -95,5 +105,22 @@ public sealed class WslThisPcProviderTests
         StringAssert.Contains(failed.Note!, "libstdc++", "its hover says why Nexaflow could not reach it");
 
         CollectionAssert.AreEqual(new[] { "wsl-ubuntu", "wsl-docker-desktop" }, told, "each distro whose condition changed is probed again, and no other location");
+    }
+
+    [TestMethod]
+    public async Task ARunningDistro_SaysItsFileSystemAndHowFullItIs_AndAStoppedOneIsNotAsked()
+    {
+        var directory = new Locations { Mounted = [Distro("Ubuntu"), Distro("Debian")] };
+        directory.Spaces["wsl-ubuntu"] = new LocationSpace("ext4", 1000, 250);
+        directory.Condition("wsl-debian", new LocationCondition(LocationReadiness.Stopped));
+        var provider = new WslThisPcProvider(directory);
+        var rows     = provider.GetItems();
+
+        var running = await provider.GetDetailAsync(rows[0]);
+        Assert.AreEqual(("ext4", 750L, 1000L), (running.FileSystem, running.UsedBytes, running.TotalBytes), "a distro's row reads as a volume's");
+
+        var stopped = await provider.GetDetailAsync(rows[1]);
+        Assert.AreEqual((null, 0L), (stopped.FileSystem, stopped.TotalBytes));
+        CollectionAssert.AreEqual(new[] { "wsl-ubuntu" }, directory.SpacesAsked, "a stopped distro's room is never asked");
     }
 }

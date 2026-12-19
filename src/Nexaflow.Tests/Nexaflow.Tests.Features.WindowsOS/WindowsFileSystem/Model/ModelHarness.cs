@@ -25,10 +25,24 @@ internal static class ModelHarness
         return shell;
     }
 
-    /// <summary>A model opened on <paramref name="folder"/>, once it has arrived there and read it.</summary>
-    public static async Task<FileSystemModel> AtAsync(string folder, IShellServices? shell = null)
+    /// <summary>A shell that discovers the actions of the assemblies <paramref name="fromAssembliesOf"/> are in — the feature's own, and
+    /// a viewer's — for a test of what a selection is offered.</summary>
+    public static IShellServices ShellOffering(params Type[] fromAssembliesOf)
     {
-        var model = Runtime(shell).OpenModel();
+        var shell = Shell();
+        var types = fromAssembliesOf.Select(type => type.Assembly).Distinct().SelectMany(assembly => assembly.GetTypes())
+                                    .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(ICacheable).IsAssignableFrom(type))
+                                    .ToArray();
+        shell.DiscoverImplementations<IFileAction>().Returns([.. types.Where(typeof(IFileAction).IsAssignableFrom)]);
+        shell.DiscoverImplementations<IFolderAction>().Returns([.. types.Where(typeof(IFolderAction).IsAssignableFrom)]);
+        return shell;
+    }
+
+    /// <summary>A model opened on <paramref name="folder"/>, once it has arrived there and read it — through <paramref name="vfs"/>, or
+    /// the process's own file system.</summary>
+    public static async Task<FileSystemModel> AtAsync(string folder, IShellServices? shell = null, IVirtualFileSystem? vfs = null)
+    {
+        var model = Runtime(shell, vfs).OpenModel();
         model.Navigation.StartAt(folder);
         await model.Navigation.Browsing;
         await model.Listing.EntriesLoaded;
@@ -52,6 +66,6 @@ internal static class ModelHarness
         return dir;
     }
 
-    private static FileBrowserRuntime Runtime(IShellServices? shell)
-        => new(shell ?? Shell(), Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance);
+    private static FileBrowserRuntime Runtime(IShellServices? shell, IVirtualFileSystem? vfs = null)
+        => new(shell ?? Shell(), Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), vfs ?? VirtualFileSystem.Instance);
 }

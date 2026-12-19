@@ -15,7 +15,8 @@ namespace Nexaflow.Features.WindowsFileSystem.FileActions
     /// that a terminal, a chat message or another app's Open dialog can take. Distinct from
     /// <see cref="CopyFiles"/>, which puts the file itself there for a paste.
     /// <para>
-    /// Offered for files, folders and drives, so the directory tree and the file list both carry it. The
+    /// Offered for files, folders and drives, so the directory tree and the file list both carry it, and for the open folder
+    /// with nothing chosen. The
     /// path copied is the one Nexaflow itself reopens: inside an archive the virtual path — materialising to a temp
     /// copy would name a location the user never asked about — and on a location its address, a WSL distro's
     /// <c>wsl://Ubuntu/etc</c> rather than the file system's own <c>::wsl-ubuntu\etc</c> (<see cref="AsCopied"/>).
@@ -46,9 +47,8 @@ namespace Nexaflow.Features.WindowsFileSystem.FileActions
         string IFolderAction.DisplayName           => Str.Get("WindowsFileSystem.Actions.CopyPath");
         bool   IFolderAction.RequiresRefresh       => false;
         bool   IFolderAction.CanPerformAction      => true;
-        /// <summary>The breadcrumb bar already offers the open folder's own path, so an empty selection
-        /// has nothing to add here — the action stands for the item you clicked.</summary>
-        public bool   AppliesToRoot                => false;
+        /// <summary>With nothing chosen it copies the open folder's own path, as the breadcrumb bar's menu does.</summary>
+        public bool   AppliesToRoot                => true;
         public bool   AppliesToDrives              => true;
 
         // ── Actions ───────────────────────────────────────────────────────────
