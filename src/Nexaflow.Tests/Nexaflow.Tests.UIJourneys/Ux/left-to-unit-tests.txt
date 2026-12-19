@@ -62,6 +62,7 @@ node:hex-windowing                     HexBufferTests.LargeFile_ReadAcrossWindow
 node:images-bake                       ImageExportTests.SavingOverTheOriginal_LeavesOnlyTheNewFile
 node:images-codecs                     ImageEditRenderTests.AJpegPreview_IsDecodedReduced_AndKnowsItsFullSize
 node:images-collage-layout             ImagesSurfaceTests.CollageScatter_IsStableAcrossReEntry_AndSpreadsTheCards
+node:images-foreign-recall             ForeignRecordsTests.A1111sParameters_ReadAsTheRecord_TheModelAnotherAppsAndAQuotedValueKeptWhole
 node:images-metadata-transfer          ImageExportTests.ASavedJpeg_IsUpright_AndItsExifSaysSo
 node:images-navigation                 ImagesViewModelTests.Advance_WrapsToFirst_UnlikeManualStep
 node:images-recipe                     ImageRecipeTests.ASessionKeepsItsEditsBesideThePhoto_AndRevertRemovesThem
