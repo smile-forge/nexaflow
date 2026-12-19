@@ -26,12 +26,16 @@ internal sealed class EditImageTool : IClientTool
 
     private readonly Action<int, string?>? _landed;
 
+    private readonly IPictureFitting? _encoding;
+
     /// <param name="making">How what it makes is recorded as made — an edit, or the canvas edit it is.</param>
     /// <param name="area">For a canvas's edit, the part of the canvas it is drawn into.</param>
     /// <param name="landed">Told of each picture as it lands, by its place in the batch: the file it was saved as, or null where it was withheld.</param>
+    /// <param name="encoding">What a picture of a kind the model does not take is encoded again as a PNG by; null to take PNG, JPEG and WebP alone.</param>
     public EditImageTool(IImageGenerationProvider model, GeneratedFiles files, IPictureCheck? check = null, MakingKind making = MakingKind.Edited,
-                         MadeArea? area = null, Action<int, string?>? landed = null)
+                         MadeArea? area = null, Action<int, string?>? landed = null, IPictureFitting? encoding = null)
     {
+        _encoding = encoding;
         if (model.MaxSources < 1) throw new ArgumentException("An editing model works from pictures.", nameof(model));
         _model  = model;
         _files  = files;
@@ -55,7 +59,7 @@ internal sealed class EditImageTool : IClientTool
     public IReadOnlyList<ClientToolParameter> Parameters =>
     [
         new("instruction", "What to change, or how to combine the pictures, in a sentence."),
-        new("sources", $"Full paths of 1 to {_model.MaxSources} PNG, JPEG or WebP picture(s) to work from: pictures open in a tab, or in a folder open in one. The first is the one changed.",
+        new("sources", $"Full paths of 1 to {_model.MaxSources} picture(s) to work from{(_encoding is null ? ", each a PNG, JPEG or WebP" : "")}: pictures open in a tab, or in a folder open in one. The first is the one changed.",
             Type: "array", ItemType: "string"),
         .. _model.Masks
             ? [new ClientToolParameter("mask", "Full path of a PNG the size of the first picture: only its transparent part is drawn again. The whole picture is changed when not given.", Required: false)]
@@ -112,7 +116,7 @@ internal sealed class EditImageTool : IClientTool
         var sources = new List<MediaBytes>();
         foreach (var path in paths)
         {
-            if (_files.ReadPicture(path, out var unread) is not { } picture) return ToolResult.Error("source unreadable", unread!);
+            if (_files.ReadPicture(path, out var unread, _encoding) is not { } picture) return ToolResult.Error("source unreadable", unread!);
             sources.Add(picture);
         }
 

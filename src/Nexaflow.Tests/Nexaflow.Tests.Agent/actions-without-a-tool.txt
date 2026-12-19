@@ -125,8 +125,8 @@ action:Images/Image_Compare  no-tool: visual - how the person looks through the 
 action:Images/Image_CompareClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_ConversionDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_ConversionOfferDismiss  no-tool: dismisses an offer to download a model, the person's to decide
-action:Images/Image_Convert  gap â€” the model reads the page but cannot convert it to a document
-action:Images/Image_ConvertTo  gap â€” the model reads the page but cannot convert it to a document
+
+
 action:Images/Image_CutOutAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_CutOutCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_CutOutMarkPick  no-tool: cut_out and select_in_picture box the thing
@@ -184,7 +184,7 @@ action:Images/Image_FullScreen  no-tool: visual - how the person looks through t
 action:Images/Image_HistoryForget  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryMore  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and asks generate_image for a count itself
 action:Images/Image_HistoryOpen  no-tool: opens a picture for the person to look at; open_page opens one for the model's work
-action:Images/Image_HistoryPeriod  gap
+
 action:Images/Image_HistoryPin  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryRecall  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and draws with generate_image itself
 action:Images/Image_HistoryShowInFolder  no-tool: opens the folder for the person; open_page opens one for the model
@@ -242,7 +242,7 @@ action:Images/Image_SelectFillCancel  no-tool: closes a prompt the person opened
 action:Images/Image_SelectPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 
 action:Images/Image_Slideshow  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_SlideshowExport  gap â€” the model cannot make a slideshow video
+
 action:Images/Image_SlideshowExportCancel  no-tool: stops a slideshow video the person is making
 action:Images/Image_SlideshowMusic  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_SlideshowMusicClear  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image

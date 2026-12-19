@@ -189,9 +189,9 @@ internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKi
         }
     }
 
-    /// <summary>A picture the model named, to work from — one open in a tab, or in a folder open in one — read whole,
-    /// with its type from its extension.</summary>
-    internal MediaBytes? ReadPicture(string path, out string? problem)
+    /// <summary>The picture at <paramref name="path"/>, inside what the user gave: a PNG, JPEG or WebP as it is — or, where
+    /// <paramref name="encoding"/> is given, any other kind it reads, encoded again as a PNG. Null, with why, where it cannot be had.</summary>
+    internal MediaBytes? ReadPicture(string path, out string? problem, IPictureFitting? encoding = null)
     {
         problem = null;
         if (scope.Resolve(path) is not { } full) { problem = RunScope.Outside(path); return null; }
@@ -204,8 +204,10 @@ internal sealed class GeneratedFiles(PathScope scope, string drafts, Func<MadeKi
             ".webp"           => "image/webp",
             _                 => null,
         };
-        if (type is null) { problem = $"'{Path.GetFileName(full)}' is not a PNG, JPEG or WebP picture."; return null; }
-        return new MediaBytes(File.ReadAllBytes(full), type);
+        if (type is not null) return new MediaBytes(File.ReadAllBytes(full), type);
+        if (encoding?.AsPng(File.ReadAllBytes(full)) is { } encoded) return encoded;
+        problem = encoding is null ? $"'{Path.GetFileName(full)}' is not a PNG, JPEG or WebP picture." : $"'{Path.GetFileName(full)}' is not a picture this machine reads.";
+        return null;
     }
 
     /// <summary>What a tool says once a file is made: where it went to the model and the file to the conversation — or, for

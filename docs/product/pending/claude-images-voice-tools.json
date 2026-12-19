@@ -220,12 +220,54 @@
           }
         ]
       }
+    },
+    "images-ai-act-convert-page": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "ConvertFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerMakingAgentTests.cs",
+            "class": "ViewerMakingAgentTests",
+            "method": "ThePageOnScreen_IsConvertedAsConvertPageConvertsIt"
+          }
+        ]
+      }
+    },
+    "images-ai-act-make-slideshow": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "SlideshowFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerMakingAgentTests.cs",
+            "class": "ViewerMakingAgentTests",
+            "method": "AFilmOfTheSet_IsMadeAsMakeSlideshowMakesIt"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 17,
+  "changed_sets": 21,
   "touched_nodes": [
+    "images-ai-act-convert-page",
     "images-ai-act-keep-sharpest",
+    "images-ai-act-make-slideshow",
     "images-ai-act-rate-picture",
     "images-edit-ai-change-picture",
     "images-edit-ai-depth-layer",

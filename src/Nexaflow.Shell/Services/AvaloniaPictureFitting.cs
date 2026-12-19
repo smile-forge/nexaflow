@@ -46,4 +46,13 @@ internal sealed class AvaloniaPictureFitting : IPictureFitting
         using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Webp, 80);
         return new MediaBytes(data.ToArray(), "image/webp");
     }
+
+    public MediaBytes? AsPng(byte[] file)
+    {
+        using var read = SkiaSharp.SKBitmap.Decode(file);
+        if (read is null) return null;
+        using var image = SkiaSharp.SKImage.FromBitmap(read);
+        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        return new MediaBytes(data.ToArray(), "image/png");
+    }
 }

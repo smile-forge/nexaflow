@@ -288,8 +288,8 @@ public class ArtistGenerationAgentTests
         filmer.GenerateVideoAsync(Arg.Do<VideoGenerationRequest>(asked.Enqueue), Arg.Any<CancellationToken>())
               .Returns(Task.FromResult(new GeneratedMedia(new MediaBytes([0, 0, 0, 0x18], "video/mp4"))));
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.VideoGeneration, filmer) };
-        // A picture generate_video takes as it is: the viewer hands any picture it shows over as a PNG.
-        var picture = TestSampleData.Files("images").Order(StringComparer.Ordinal).First(path => Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg");
+        // A picture of a kind the model does not take — a BMP — which the viewer and generate_video alike hand over as a PNG.
+        var picture = TestSampleData.Files("images").Order(StringComparer.Ordinal).First(path => Path.GetExtension(path).ToLowerInvariant() == ".bmp");
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), () => Task.FromResult(new PageSample("Images", new Dictionary<string, string> { ["paths"] = picture })), rows);
         using var hand = byHand;
         using var agent = byAgent;

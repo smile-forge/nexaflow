@@ -74,7 +74,7 @@ internal sealed class GenerateVideoTool : IClientTool
             ? [new ClientToolParameter("negative_prompt", $"What to keep out of the clip.{Only(s => s.NegativePrompts)}", Required: false)]
             : Array.Empty<ClientToolParameter>(),
         .. FromPicture is not null
-            ? [new ClientToolParameter("first_frame", "Full path of a PNG, JPEG or WebP picture the clip starts from: one open in a tab, or in a folder open in one.", Required: false)]
+            ? [new ClientToolParameter("first_frame", "Full path of the picture the clip starts from — any kind this machine reads: one open in a tab, or in a folder open in one.", Required: false)]
             : Array.Empty<ClientToolParameter>(),
         new("path", GenerationTools.SavedWhere, Required: false),
     ];
@@ -143,7 +143,7 @@ internal sealed class GenerateVideoTool : IClientTool
         if (ToolArgs.Str(arguments, "first_frame") is { Length: > 0 } framePath)
         {
             if (!model.StartsFromImages) return ToolResult.Error("first frame unused", "No model here starts a clip from a picture.");
-            if (_files.ReadPicture(framePath, out problem) is not { } picture) return ToolResult.Error("first frame unreadable", problem!);
+            if (_files.ReadPicture(framePath, out problem, _framing) is not { } picture) return ToolResult.Error("first frame unreadable", problem!);
             request = request with
             {
                 FirstFrame = model.FirstFrameSize(request.Aspect, request.Resolution) is var (width, height) ? _framing.FitToFrame(picture, width, height) : picture,

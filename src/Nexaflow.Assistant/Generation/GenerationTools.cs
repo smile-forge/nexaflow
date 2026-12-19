@@ -22,7 +22,7 @@ internal sealed class GenerationTools(IImageGenerationProvider? images, IImageGe
         .. images is null && highQualityImages is null
             ? Array.Empty<IClientTool>()
             : [new GenerateImageTool(images, highQualityImages, files, allowsAdultContent, pictureCheck)],
-        .. imageEdits is { MaxSources: > 0 } ? [new EditImageTool(imageEdits, files, pictureCheck)] : Array.Empty<IClientTool>(),
+        .. imageEdits is { MaxSources: > 0 } ? [new EditImageTool(imageEdits, files, pictureCheck, encoding: framing)] : Array.Empty<IClientTool>(),
         .. files.History is { } history && (images is not null || highQualityImages is not null || imageEdits is not null)
             ? [new PictureHistoryTool(history)]
             : Array.Empty<IClientTool>(),

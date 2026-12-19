@@ -222,6 +222,7 @@ public class ShellToolsAgentTests
     [AgentCovers("action:Images/Image_HistorySearch")]
     [AgentCovers("action:Images/Image_HistoryModel")]
     [AgentCovers("action:Images/Image_HistoryKind")]
+    [AgentCovers("action:Images/Image_HistoryPeriod")]
     [AgentCovers("action:Images/Image_HistoryNote")]
     [CoversNode("agent-generation-picture-history")]
     public void PictureHistory_ListsWhatWasDrawn_NarrowedAsAsked_AndOnePicturesWholeRecordByItsPath() => OnFolder(async (page, _, folder) =>
@@ -237,6 +238,8 @@ public class ShellToolsAgentTests
         StringAssert.Contains(listed, made);
         StringAssert.Contains(await page.AnsweredAsync("picture_history", new JsonObject { ["query"] = "curled up", ["kind"] = "filled" }), "No picture",
                               "narrowed by the kind of making");
+        StringAssert.Contains(await page.AnsweredAsync("picture_history", new JsonObject { ["query"] = "curled up", ["period"] = "day" }), made,
+                              "narrowed to the past day, which it was drawn in");
         StringAssert.Contains(await page.AnsweredAsync("picture_history", new JsonObject { ["path"] = made }), "Prompt: a fox curled up in the snow",
                               "one picture's whole record");
 

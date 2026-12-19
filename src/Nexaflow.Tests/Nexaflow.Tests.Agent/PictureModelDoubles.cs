@@ -27,6 +27,7 @@ internal sealed class PictureModelDoubles
         Supply<IPictureSelection>(injectables, doubles => doubles.Picking);
         Supply<IPictureErasing>(injectables, doubles => doubles.Erasing);
         Supply<ISceneDepth>(injectables, doubles => doubles.Depth);
+        Supply<IPageReading>(injectables, doubles => doubles.Reading);
     }
 
     private static void Supply<T>(FeatureInjectables injectables, Func<PictureModelDoubles, T> engine) where T : class =>
@@ -40,6 +41,8 @@ internal sealed class PictureModelDoubles
     public Rubber Erasing { get; } = new();
 
     public Ramp Depth { get; } = new();
+
+    public Unfetched Reading { get; } = new();
 
     /// <summary>A runtime whose pages run on a new set of these, and the set.</summary>
     public static (WorkspaceRuntime Runtime, PictureModelDoubles Models) Runtime()
@@ -184,5 +187,26 @@ internal sealed class PictureModelDoubles
     {
         public Memory<byte> Memory => bytes;
         public void Dispose() { }
+    }
+
+    /// <summary>Page reading this machine runs once its models are fetched, which they are not: offered for download, reading nothing.</summary>
+    internal sealed class Unfetched : IPageReading
+    {
+        public int DownloadsAsked;
+
+        public ToolModelsState State => ToolModelsState.NotDownloaded;
+        public long DownloadBytes => 1_000_000;
+        public int DownloadPercent => 0;
+        public string? DownloadFailure => null;
+        public string ModelsVersion => "reading-double-1";
+        public event EventHandler? Changed { add { } remove { } }
+        public void Download() => Interlocked.Increment(ref DownloadsAsked);
+        public int PagesAtOnce => 1;
+
+        public Task<TextOnPicture> FindTextAsync(ReadOnlyMemory<byte> rgba, int width, int height, CancellationToken ct) =>
+            throw new InvalidOperationException("Page reading is not downloaded.");
+
+        public Task<IReadOnlyList<PageBlock>> ReadPageAsync(string picture, IProgress<PageBlock>? read, CancellationToken ct) =>
+            throw new InvalidOperationException("Page reading is not downloaded.");
     }
 }

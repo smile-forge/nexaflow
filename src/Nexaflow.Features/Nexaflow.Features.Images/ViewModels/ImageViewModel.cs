@@ -1463,8 +1463,75 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
               + "many it rejected.",
                 [],
                 ToolSafety.RequiresApproval,
-                async (_, _) => await KeepSharpestFromToolAsync()),
-        ];
+                    async (_, _) => await KeepSharpestFromToolAsync()),
+
+                // ── Making: a document from the page on screen, a film of the set ──
+                new DelegateClientTool(
+                    "convert_page",
+                    "Turn the picture on screen, read as a page of writing, into a document, as Convert does — a background job; the document "
+                  + "opens as a draft once it is made. 'to' is one of what Convert offers: " + string.Join(", ", ReadPage.Conversions.Select(c => c.Title)) + ".",
+                    [new ClientToolParameter("to", "What to make of it, as Convert names it.")],
+                    ToolSafety.SafeOperation,
+                    async (args, _) => await ConvertFromToolAsync(ToolArgs.Str(args, "to"))),
+
+                new DelegateClientTool(
+                    "make_slideshow",
+                    "Make a film of the set as its slideshow shows it — each picture in turn with the slideshow's pans, and its music where "
+                  + "chosen — saved as an MP4 beside the pictures, as the slideshow's Export does. 'name' is the file's name; the slideshow's own "
+                  + "when not given. Asks the user first; a background job, which you hear the end of.",
+                    [new ClientToolParameter("name", "The film's file name, ending .mp4.", Required: false)],
+                    ToolSafety.RequiresApproval,
+                    async (args, _) => await SlideshowFromToolAsync(ToolArgs.Str(args, "name"))),
+            ];
+
+        private async Task<ToolResult> ConvertFromToolAsync(string? to)
+        {
+            if (string.IsNullOrWhiteSpace(to)) return ToolResult.Error("nothing to make", "Say what to make of the page as 'to'.");
+            ToolResult? result = null;
+            await OnUiAsync(() =>
+            {
+                var reading = ReadPage;
+                if (!reading.CanRead) { result = ToolResult.Error("nothing to convert", "The picture on screen cannot be converted: it is not a page this machine can read."); return; }
+                if (reading.Conversions.FirstOrDefault(c => string.Equals(c.Title, to.Trim(), StringComparison.OrdinalIgnoreCase)
+                                                            || string.Equals(c.To, to.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } conversion)
+                {
+                    result = ToolResult.Error("no such conversion", "Convert offers " + string.Join(", ", reading.Conversions.Select(c => c.Title)) + ".");
+                    return;
+                }
+                reading.ConvertCommand.Execute(conversion);
+                result = reading.ConversionOffer is not null
+                    ? ToolResult.Ok("waiting on page reading", $"Making {conversion.Title} needs page reading, which is not on this machine yet: the user is offered its download beside the picture, and it is made once that is done.")
+                    : ToolResult.Ok($"making {conversion.Title}", $"Making {conversion.Title} of '{CurrentFileName}' among the workspace's jobs; it opens as a draft once it is made.");
+            });
+            return result!;
+        }
+
+        private async Task<ToolResult> SlideshowFromToolAsync(string? name)
+        {
+            string? target = null, why = null;
+            await OnUiAsync(() =>
+            {
+                if (!Slideshow.ExportCommand.CanExecute(null) || _all.Count == 0) { why = "No film can be made of this set now: it may be making one already."; return; }
+                var folder = Path.GetDirectoryName(_all[0].FilePath)!;
+                var file = string.IsNullOrWhiteSpace(name) ? Slideshow.SuggestedName() : name.Trim();
+                if (!file.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)) file += ".mp4";
+                if (file.IndexOfAny(['/', '\\', ':']) >= 0 || file.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { why = "Give 'name' as a file name alone."; return; }
+                target = Path.Combine(folder, file);
+            });
+            if (why is not null) return ToolResult.Error("no film", why);
+            if (Exists(target!)) return ToolResult.Error("already there", $"'{Path.GetFileName(target)}' is already beside the pictures: give another name.");
+            return ToolResult.HandOff($"Making the film '{Path.GetFileName(target)}' of the set.", "Making a slideshow film", async ct =>
+            {
+                Task<string?> making = Task.FromResult<string?>(null);
+                await OnUiAsync(() => making = Slideshow.ExportToAsync(target!, ct));
+                return await making is { } failed
+                    ? ToolResult.Error("no film", failed)
+                    : ToolResult.Ok($"made {Path.GetFileName(target)}", $"Made the film '{Path.GetFileName(target)}' of the set, beside the pictures.") with { Attachments = [target!] };
+            });
+        }
+
+        [LocalDiskOnly("whether a film to be made is already beside the pictures on this disk, which making it would write over")]
+        private static bool Exists(string path) => File.Exists(path);
 
     private static string RatingSaid(PictureRating rating) => rating.IsRejected ? "rejected" : rating.IsRated ? $"{rating.Stars} of 5 stars" : "unrated";
 
