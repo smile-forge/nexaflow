@@ -49,11 +49,7 @@ config:ProjectsConfig.ProjectDirectory
 config:ProjectsConfig.ShelfDirectory
 config:ScratchpadConfig.NoteLifetime
 config:ScratchpadConfig.RecycleBinRetention
-config:SolverConfig.Angles
-config:SolverConfig.DecimalPlaces
-config:SolverConfig.RecentSymbols
-config:SolverConfig.ShowPalette
-config:SolverConfig.StartMode
+
 config:TabularTemplatesConfig.Templates
 config:TemplatedCreateConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly
@@ -126,17 +122,7 @@ node:json-streaming-format   not built yet (the tree's status is should): a jour
 node:languages-switch
 node:launch-control          not built yet (the tree's status is should): a journey proves it once it is
 node:log-file-types          not built yet (the tree's status is should): a journey proves it once it is
-node:markdown-block-model
-node:markdown-copy
 node:markdown-dragdrop
-node:markdown-find
-node:markdown-heading-scroll
-node:markdown-links
-
-node:markdown-paste
-
-node:markdown-save-as
-node:markdown-scroll-anchor
 node:messages-workspace-tag
 node:model3d-rendering
 node:network-discovery       not built yet (the tree's status is should): a journey proves it once it is
@@ -177,7 +163,7 @@ node:search-browser-route
 node:search-in-file          not built yet (the tree's status is should): a journey proves it once it is
 node:search-index-query
 node:solver-ai-solve
-node:solver-config
+
 node:svg-open-actions
 node:sysinfo-elevation
 node:tear-off
