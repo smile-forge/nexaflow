@@ -108,12 +108,12 @@ action:Git/Git_PullButton  no-tool: deliberate (git-ai-act) - changing the repos
 action:Git/Git_RemoveWorktreeButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
 action:Hdf5/Hdf5_DetailsToggle  unreviewed
 action:Help/Help_IndexButton  unreviewed
-action:Hex/Hex_EditMode  unreviewed
-action:Hex/Hex_EvalPane  unreviewed
-action:Hex/Hex_ModeReadOnly  unreviewed
-action:Hex/Hex_Redo  unreviewed
-action:Hex/Hex_SaveOptions  unreviewed
-action:Hex/Hex_Undo  unreviewed
+
+
+
+
+action:Hex/Hex_SaveOptions  no-tool: visual - opens the save menu
+
 action:Images/Image_ArrangeCancel  no-tool: lays back what the person lifted and is moving; edit_layers' lift and transform apply at once
 action:Images/Image_ArrangeDrop  no-tool: lays back what the person lifted and is moving; edit_layers' lift and transform apply at once
 action:Images/Image_AutoAdvance  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
@@ -279,9 +279,9 @@ action:Images/Images_StartRecent  no-tool: open_page opens a picture
 action:Json/Json_Breadcrumb  no-tool: deliberate (json-ai-act) — there is no navigate tool: the model reads, the user moves
 action:Json/Json_RowExpand  no-tool: deliberate (json-ai-act) — there is no navigate tool: the model reads, the user opens and closes rows
 action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit tool: the model reads, the user edits and saves
-action:Json/Json_TableMode  gap — the model cannot show the user a node as a table
-action:Json/Json_TextMode  gap — the model cannot show the user a node as text
-action:Json/Json_TreeMode  gap — the model cannot bring a node back to the tree
+
+
+
 action:Logs/Log_CopySelected  unreviewed
 action:Logs/Log_Follow  unreviewed
 action:Logs/Log_LineNumbers  unreviewed
@@ -778,17 +778,17 @@ action:Hdf5/Hdf5View  unreviewed
 action:Help/Help_Document  unreviewed
 action:Help/Help_OtherResults  unreviewed
 action:Help/Help_SearchBox  unreviewed
-action:Hex/Hex_Bytes  unreviewed
-action:Hex/Hex_CopyHex  unreviewed
-action:Hex/Hex_CopyOffset  unreviewed
-action:Hex/Hex_CopyText  unreviewed
-action:Hex/Hex_EncodingStatus  unreviewed
-action:Hex/Hex_SaveMenuSave  unreviewed
-action:Hex/Hex_SaveMenuSaveAs  unreviewed
-action:Hex/Hex_Scroll  unreviewed
-action:Hex/Hex_SelectAll  unreviewed
-action:Hex/Hex_Text  unreviewed
-action:Hex/HexView  unreviewed
+action:Hex/Hex_Bytes  no-tool: a readout of the bytes on screen; read_bytes gives the model any bytes, and the page's context says which rows are on screen
+action:Hex/Hex_CopyHex  no-tool: the clipboard is the person's
+action:Hex/Hex_CopyOffset  no-tool: the clipboard is the person's
+action:Hex/Hex_CopyText  no-tool: the clipboard is the person's
+action:Hex/Hex_EncodingStatus  no-tool: a readout; the model is told the encoding in the page's context
+action:Hex/Hex_SaveMenuSave  no-tool: the same Save as Hex_Save; the save tool does it
+
+action:Hex/Hex_Scroll  no-tool: moves the rows on screen; goto_offset brings an offset into view and read_bytes reads beyond it
+
+action:Hex/Hex_Text  no-tool: a readout of the bytes on screen as text; read_bytes gives the model any bytes as hex and text
+action:Hex/HexView  no-tool: the page itself
 action:Images/ArtistView  no-tool: the view itself, not something a user does
 action:Images/Image_Album  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_ArrangeMoving  no-tool: a readout of what the page shows, not something a user does
@@ -879,12 +879,12 @@ action:Images/Images_Start  no-tool: the panel itself, not something a user does
 action:Images/Images_StartRecentList  no-tool: open_page opens a picture
 action:Images/ImageView  no-tool: the view itself, not something a user does
 action:Images/Image_ThumbPending  no-tool: a readout of what the page shows, not something a user does
-action:Json/Json_DisplayList  unreviewed
-action:Json/Json_InlineEditor  unreviewed
-action:Json/Json_InlineTable  unreviewed
-action:Json/Json_Modified  unreviewed
-action:Json/Json_RootTable  unreviewed
-action:Json/JsonView  unreviewed
+action:Json/Json_DisplayList  no-tool: a readout; read_json and query_json_path read what it lists, and the page's context names the selected node and the top level
+action:Json/Json_InlineEditor  no-tool: deliberate (json-ai-act) — there is no edit tool: the model reads, the user edits
+action:Json/Json_InlineTable  no-tool: a readout of a node shown as a table; query_json_path reads it
+action:Json/Json_Modified  no-tool: a readout; the model is told '(unsaved changes)' in the page's context
+action:Json/Json_RootTable  no-tool: a readout of the document shown as a table; read_json reads it
+action:Json/JsonView  no-tool: the page itself
 action:Logs/Log_Document  unreviewed
 action:Logs/Log_Encoding  unreviewed
 action:Logs/Log_FilterEndDate  unreviewed

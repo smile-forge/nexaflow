@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Hex.Buffer;
+using Nexaflow.Features.Hex.ClientTools;
 using Nexaflow.Features.Hex.Models;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
@@ -552,6 +553,12 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             Buffer.FileLength);
         if (path is null) return;
 
+        await SaveToAsync(path);
+    }
+
+    /// <summary>Writes the edited file to <paramref name="path"/> and makes it the file the page shows; false, with the user told, where it could not be written.</summary>
+    private async Task<bool> SaveToAsync(string path)
+    {
         try
         {
             await Buffer.SaveAsync(path);
@@ -562,12 +569,17 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             SaveAsCommand.NotifyCanExecuteChanged();
             UndoCommand.NotifyCanExecuteChanged();
             RedoCommand.NotifyCanExecuteChanged();
+            return true;
         }
         catch (Exception ex)
         {
             _shell.ShowError(Str.Format("Hex.Error.SaveFailedFormat", ex.Message));
+            return false;
         }
     }
+
+    /// <summary>Writes the edited file to <paramref name="path"/> on the UI thread, as Save as does once the user has picked it.</summary>
+    internal Task<bool> SaveToFromToolAsync(string path) => _shell.RunOnUiAsync(() => SaveToAsync(path));
 
     private bool CanSave() => IsModified;
 
@@ -855,6 +867,9 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
                     ? ToolResult.Error("save failed", "The save did not complete; the file may be read-only or in use.")
                     : ToolResult.Ok("saved", "Saved all edits to disk.");
             }),
+
+        // ── The toolbar beside the bytes (HexViewTools) ──
+        .. HexViewTools.For(this),
     ];
 
     // ── Helpers ───────────────────────────────────────────────────────────────

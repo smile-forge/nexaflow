@@ -285,15 +285,161 @@
           }
         ]
       }
+    },
+    "hex-ai-act-set-edit-mode": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hex/ClientTools/HexViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "SetEditMode_LeavesThePageAsTheModeButtonsDo"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-undo": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hex/ClientTools/HexViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "UndoAndRedo_LeaveTheBytesAsTheButtonsDo"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-redo": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hex/ClientTools/HexViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "UndoAndRedo_LeaveTheBytesAsTheButtonsDo"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-show-decoded-pane": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hex/ClientTools/HexViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "ShowDecodedPane_LeavesThePageAsTheToolbarToggleDoes"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-save-as": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hex/ClientTools/HexViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "SaveAs_WritesTheEditedBytesAsAnotherFile_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-select-range": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexAiToolTests.cs",
+            "class": "HexAiToolTests",
+            "method": "SelectRange_SelectsInTheView"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "SelectRange_SelectsThoseBytesOnThePage"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "SelectRange_LeavesThePageAsSelectAllDoes_OverTheWholeFile"
+          }
+        ]
+      }
+    },
+    "json-ai-act-show-selected-node-as": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Json/ClientTools/JsonViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/JsonAgentTests.cs",
+            "class": "JsonAgentTests",
+            "method": "ShowSelectedNodeAs_LeavesThePageAsTheModeTogglesDo"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 30,
+  "changed_sets": 43,
   "touched_nodes": [
     "code-ai-act-run-editor-command",
     "code-ai-act-set-encoding",
     "code-ai-act-set-line-endings",
     "code-ai-act-set-view-options",
+    "hex-ai-act-redo",
+    "hex-ai-act-save-as",
+    "hex-ai-act-select-range",
+    "hex-ai-act-set-edit-mode",
+    "hex-ai-act-show-decoded-pane",
+    "hex-ai-act-undo",
+    "json-ai-act-show-selected-node-as",
     "text-viewer-ai-act-go-to-line",
     "text-viewer-ai-act-redo",
     "text-viewer-ai-act-set-editing",
