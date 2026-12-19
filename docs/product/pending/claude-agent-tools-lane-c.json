@@ -232,10 +232,105 @@
           }
         ]
       }
+    },
+    "processes-ai-act-refresh-processes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessTools.cs",
+          "class": "ProcessTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "RefreshProcesses_SamplesAtOnce_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-refresh-process": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "RefreshProcess_ReadsAtOnce_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-kill-this-process": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "KillThisProcess_AsksFirst_AndEndsWhatTheKillButtonEnds"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-set-this-process-priority": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "SetThisProcessPriority_AsksFirst_AndSetsWhatThePriorityListSets"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-load-handles": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "LoadHandles_AsksFirst_AndMakesTheElevatedRunTheHandlesButtonMakes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 24,
+  "changed_sets": 34,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -243,6 +338,11 @@
     "compressed-ai-act-recompress-archive",
     "compressed-ai-act-sign-archive",
     "compressed-ai-act-verify-archive-signature",
+    "processes-ai-act-kill-this-process",
+    "processes-ai-act-load-handles",
+    "processes-ai-act-refresh-process",
+    "processes-ai-act-refresh-processes",
+    "processes-ai-act-set-this-process-priority",
     "virtual-disk-viewer-ai-act-extract-disk-image",
     "virtual-disk-viewer-ai-act-mount-disk-image",
     "win-search-ai-act-scan-folder",

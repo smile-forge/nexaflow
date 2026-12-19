@@ -316,21 +316,21 @@ action:Pdf/Pdf_TogglePanel  unreviewed
 action:Pdf/Pdf_Undo  unreviewed
 action:Pdf/Pdf_ZoomIn  unreviewed
 action:Pdf/Pdf_ZoomOut  unreviewed
-action:Processes/Proc_CollapseAll  unreviewed
-action:Processes/Proc_ExpandAll  unreviewed
-action:Processes/Proc_Refresh  unreviewed
-action:Processes/Proc_RowExpand  unreviewed
-action:Processes/Proc_ToggleLive  unreviewed
-action:Processes/Proc_ToggleTree  unreviewed
-action:Processes/ProcessDetail_CopyCommandLine  unreviewed
-action:Processes/ProcessDetail_CopyPath  unreviewed
-action:Processes/ProcessDetail_Kill  unreviewed
-action:Processes/ProcessDetail_LoadHandles  unreviewed
-action:Processes/ProcessDetail_LoadModulesAdmin  unreviewed
-action:Processes/ProcessDetail_OpenLocation  unreviewed
-action:Processes/ProcessDetail_Refresh  unreviewed
-action:Processes/ProcessDetail_ReloadHandles  unreviewed
-action:Processes/ProcessDetail_ToggleLive  unreviewed
+action:Processes/Proc_CollapseAll  no-tool: visual - folds the tree; get_process_tree answers it whole
+action:Processes/Proc_ExpandAll  no-tool: visual - folds the tree; get_process_tree answers it whole
+
+action:Processes/Proc_RowExpand  no-tool: visual - folds the tree; get_process_tree answers it whole
+action:Processes/Proc_ToggleLive  no-tool: pauses the page sampling; refresh_processes samples on demand
+action:Processes/Proc_ToggleTree  no-tool: visual - draws the list as a tree; get_process_tree answers the tree
+action:Processes/ProcessDetail_CopyCommandLine  no-tool: the clipboard is the person's
+action:Processes/ProcessDetail_CopyPath  no-tool: the clipboard is the person's; the page context states the path
+
+
+
+action:Processes/ProcessDetail_OpenLocation  no-tool: opens the process folder; open_page (the shell tool) opens it, the page context states the path
+
+
+action:Processes/ProcessDetail_ToggleLive  no-tool: pauses the page reading; refresh_process reads on demand
 action:ProductManager/Graph_Back  unreviewed
 action:ProductManager/Graph_OpenInCode  unreviewed
 action:ProductManager/Graph_ResetFocus  unreviewed
@@ -958,15 +958,15 @@ action:Pdf/Pdf_Tab_Properties  unreviewed
 action:Pdf/Pdf_Thumbnails  unreviewed
 action:Pdf/Pdf_Zoom  unreviewed
 action:Pdf/PdfView  unreviewed
-action:Processes/Proc_ViewDetails  unreviewed
-action:Processes/ProcessDetail_Handles  unreviewed
-action:Processes/ProcessDetail_Modules  unreviewed
-action:Processes/ProcessDetail_Priority  unreviewed
-action:Processes/ProcessDetail_Sections  unreviewed
-action:Processes/ProcessDetail_Threads  unreviewed
-action:Processes/ProcessDetailView  unreviewed
-action:Processes/ProcessesView  unreviewed
-action:Processes/ProcList  unreviewed
+action:Processes/Proc_ViewDetails  no-tool: opens the process page; open_page (the shell tool) opens ProcessDetail with its pid
+action:Processes/ProcessDetail_Handles  no-tool: a readout; load_handles reads and answers them, search_page looks in them
+action:Processes/ProcessDetail_Modules  no-tool: a readout; search_page looks in the modules on screen
+
+action:Processes/ProcessDetail_Sections  no-tool: visual - the page tabs; search_page reads the one on screen
+action:Processes/ProcessDetail_Threads  no-tool: a readout; search_page looks in the threads on screen
+action:Processes/ProcessDetailView  no-tool: visual - the page itself, not an action
+action:Processes/ProcessesView  no-tool: visual - the page itself, not an action
+action:Processes/ProcList  no-tool: a readout; list_processes lists the rows and the context counts them
 action:ProductManager/Graph_CapNote  unreviewed
 action:ProductManager/Graph_Depth  unreviewed
 action:ProductManager/Graph_MinConfidence  unreviewed

@@ -200,12 +200,12 @@ internal static class PageSamples
         OnDoubles = runtime => new ProcessesViewModel(Doubled(shell, runtime), source ?? SampleProcesses.Running()),
     };
 
-    /// <summary>One process's details, over made-up processes.</summary>
-    public static PageSample ProcessDetail(IProcessSource? source = null, DoubledShell? shell = null) => new(
+    /// <summary>One process's details, over made-up processes; the one of <paramref name="pid"/> where a test has a process of its own.</summary>
+    public static PageSample ProcessDetail(IProcessSource? source = null, DoubledShell? shell = null, int? pid = null) => new(
         "ProcessDetail",
-        new Dictionary<string, string> { ["pid"] = SampleProcesses.Worker.ToString() })
+        new Dictionary<string, string> { ["pid"] = (pid ?? SampleProcesses.Worker).ToString() })
     {
-        OnDoubles = runtime => new ProcessDetailViewModel(Doubled(shell, runtime), SampleProcesses.Worker, source ?? SampleProcesses.Running()),
+        OnDoubles = runtime => new ProcessDetailViewModel(Doubled(shell, runtime), pid ?? SampleProcesses.Worker, source ?? SampleProcesses.Running()),
     };
 
     /// <summary>The device summary of a made-up device, with no model of its own to describe.</summary>

@@ -30,6 +30,17 @@ internal static class ProcessTools
             parallelizable: true),
 
         new DelegateClientTool(
+            "refresh_processes",
+            "Sample the processes again now instead of waiting for the page's next tick (the page may be paused), and answer how many run.",
+            [],
+            ToolSafety.SafeOperation,
+            async (_, _) =>
+            {
+                await vm.ReadAgainAsync();
+                return ToolResult.Ok("sampled again", $"{vm.RowsSnapshot().Count} processes running.");
+            }),
+
+        new DelegateClientTool(
             "get_top_consumers",
             "List the top processes by a resource. Args: metric (cpu|memory), count (default 5).",
             [
