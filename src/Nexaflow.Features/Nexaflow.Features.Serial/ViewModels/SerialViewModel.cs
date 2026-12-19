@@ -337,6 +337,14 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     private async Task SaveAsync()
     {
         if (await _shell.PickSaveFileAsync($"{Port} {DateTime.Now:yyyy-MM-dd HHmm}.txt", [".txt"], reach: FileReach.ThisComputer) is not { } path) return;
+        await SaveTranscriptToAsync(path);
+    }
+
+    /// <summary>Writes the whole transcript, with each line's hex beneath, to <paramref name="path"/> and says so in the status line —
+    /// the Save button with the file the person picked.</summary>
+    [LocalDiskOnly("a transcript of this computer's serial port, saved where the Windows save dialog picked")]
+    internal async Task SaveTranscriptToAsync(string path)
+    {
         await File.WriteAllTextAsync(path, TranscriptText(Transcript.Count, withHex: true));
         Status = Str.Format("Serial.Status.Saved", Path.GetFileName(path));
     }

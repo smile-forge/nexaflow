@@ -416,12 +416,12 @@ action:Scratchpad/Scratchpad_Zoom50  unreviewed
 action:Scratchpad/Scratchpad_Zoom75  unreviewed
 action:Scratchpad/Scratchpad_ZoomLabel  unreviewed
 action:Scratchpad/Scratchpad_ZoomToFit  unreviewed
-action:Serial/Serial_Clear  unreviewed
-action:Serial/Serial_Dtr  unreviewed
-action:Serial/Serial_Rts  unreviewed
-action:Serial/Serial_Save  unreviewed
-action:Serial/Serial_ShowHex  unreviewed
-action:Serial/Serial_Times  unreviewed
+
+
+
+
+
+
 action:Solver/Solver_ClearDefinition  unreviewed
 action:Solver/Solver_Result_Copy  unreviewed
 action:Solver/Solver_Result_Remove  unreviewed
@@ -1001,18 +1001,18 @@ action:Projects/ProjectsConfig_Enable  unreviewed
 action:Projects/ProjectsView  unreviewed
 action:Scratchpad/Scratchpad_Canvas  unreviewed
 action:Scratchpad/ScratchpadView  unreviewed
-action:Serial/Serial_Baud  unreviewed
-action:Serial/Serial_ByteCounts  unreviewed
-action:Serial/Serial_DataBits  unreviewed
-action:Serial/Serial_Handshake  unreviewed
-action:Serial/Serial_LineEnding  unreviewed
-action:Serial/Serial_Parity  unreviewed
-action:Serial/Serial_Port  unreviewed
-action:Serial/Serial_SendText  unreviewed
-action:Serial/Serial_Status  unreviewed
-action:Serial/Serial_StopBits  unreviewed
-action:Serial/Serial_Transcript  unreviewed
-action:Serial/SerialView  unreviewed
+
+action:Serial/Serial_ByteCounts  no-tool: a readout; the context states the bytes in and out
+
+
+
+
+
+
+action:Serial/Serial_Status  no-tool: a readout of the last result; each tool answers with that same message
+
+action:Serial/Serial_Transcript  no-tool: a readout; the context carries the end of it and serial_read reads further back
+action:Serial/SerialView  no-tool: visual - the page itself, not an action
 action:Shell/About_CheckForUpdates  unreviewed
 action:Shell/About_ComponentsList  unreviewed
 action:Shell/About_ComponentsToggle  unreviewed

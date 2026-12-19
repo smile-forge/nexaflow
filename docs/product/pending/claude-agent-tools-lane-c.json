@@ -555,10 +555,86 @@
           }
         ]
       }
+    },
+    "serial-ai-act-serial-set-lines": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialSetLines_AsksFirst_AndRaisesTheLinesTheButtonsRaise"
+          }
+        ]
+      }
+    },
+    "serial-ai-act-serial-set-view": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialSetView_ShowsTheTranscriptAsTheTogglesDo"
+          }
+        ]
+      }
+    },
+    "serial-ai-act-serial-clear": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialClear_AsksFirst_AndEmptiesWhatTheClearButtonEmpties"
+          }
+        ]
+      }
+    },
+    "serial-ai-act-serial-save-transcript": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialSaveTranscript_AsksFirst_AndWritesWhatTheSaveButtonWrites"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 58,
+  "changed_sets": 66,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -572,6 +648,10 @@
     "processes-ai-act-refresh-process",
     "processes-ai-act-refresh-processes",
     "processes-ai-act-set-this-process-priority",
+    "serial-ai-act-serial-clear",
+    "serial-ai-act-serial-save-transcript",
+    "serial-ai-act-serial-set-lines",
+    "serial-ai-act-serial-set-view",
     "sysinfo-ai-act-pause-service",
     "sysinfo-ai-act-refresh-environment-variables",
     "sysinfo-ai-act-refresh-services",
