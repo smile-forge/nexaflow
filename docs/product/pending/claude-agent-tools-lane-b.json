@@ -1,0 +1,145 @@
+{
+  "branch": "claude/agent-tools-lane-b",
+  "nodes": {
+    "executable-ai-act-show-section": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Assistant.cs",
+          "class": "ExecutableViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ShowSection_LeavesThePageAsTheRailsTabsDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ShowSection_SweepsForStringsOfTheLengthAsTheBoxAndRescanDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ShowSection_ShowsTheManifestAsWrittenAsTheRawToggleDoes"
+          }
+        ]
+      }
+    },
+    "executable-ai-act-read-section": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Assistant.cs",
+          "class": "ExecutableViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ReadSection_GivesTheModelWhatASectionHolds_WithoutMovingTheUsersView"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ReadSection_WorksOutWhatTheTabsWouldHaveToldTheModel_OfAProgramThatImports"
+          }
+        ]
+      }
+    },
+    "executable-ai-act-show-dependency": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Assistant.cs",
+          "class": "ExecutableViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ShowDependency_PicksAndOpensModulesAsTheDependenciesTabDoes"
+          }
+        ]
+      }
+    },
+    "executable-ai-act-extract-resources": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Assistant.cs",
+          "class": "ExecutableViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ExtractResources_WritesWhatTheButtonWrites_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "executable-ai-act-scan-with-antivirus": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Assistant.cs",
+          "class": "ExecutableViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ScanWithAntivirus_SaysWhatTheScanButtonSays"
+          }
+        ]
+      }
+    },
+    "executable-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ExecutableAgentTests.cs",
+            "class": "ExecutableAgentTests",
+            "method": "ShowSection_LeavesThePageAsTheRailsTabsDo"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 11,
+  "touched_nodes": [
+    "executable-ai-act",
+    "executable-ai-act-extract-resources",
+    "executable-ai-act-read-section",
+    "executable-ai-act-scan-with-antivirus",
+    "executable-ai-act-show-dependency",
+    "executable-ai-act-show-section"
+  ]
+}

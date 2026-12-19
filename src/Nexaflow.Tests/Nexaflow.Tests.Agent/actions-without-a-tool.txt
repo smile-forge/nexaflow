@@ -82,15 +82,15 @@ action:Email/Email_HtmlSource  unreviewed
 action:Email/Email_OpenInBrowser  unreviewed
 action:Email/Email_PlainText  unreviewed
 action:Email/Email_Rendered  unreviewed
-action:Executable/Executable_CollapseDependencies  unreviewed
-action:Executable/Executable_DependencyDetailImportsLink  unreviewed
-action:Executable/Executable_DependencyDetailInspect  unreviewed
-action:Executable/Executable_DependencyTreeToggle  unreviewed
-action:Executable/Executable_ExtractAllResources  unreviewed
-action:Executable/Executable_LocateDependency  unreviewed
-action:Executable/Executable_RawManifest  unreviewed
-action:Executable/Executable_RescanStrings  unreviewed
-action:Executable/Executable_ScanButton  unreviewed
+
+
+action:Executable/Executable_DependencyDetailInspect  no-tool: opens that module in an inspector tab of its own; read_section dependencies gives its path for the shell's open tools
+action:Executable/Executable_DependencyTreeToggle  no-tool: visual - the same graph as a tree or a diagram
+
+action:Executable/Executable_LocateDependency  no-tool: reveals a file in the file explorer, for the person; read_section dependencies gives the path
+
+
+
 action:Font/FontAddButton  unreviewed
 action:Font/FontCopyName  unreviewed
 action:Font/FontCopyPath  unreviewed
@@ -725,32 +725,32 @@ action:Email/Email_HtmlSourceBody  unreviewed
 action:Email/Email_PlainTextBody  unreviewed
 action:Email/Email_RenderedBody  unreviewed
 action:Email/EmailView  unreviewed
-action:Executable/Executable_AnalysisCards  unreviewed
-action:Executable/Executable_DependencyDetail  unreviewed
-action:Executable/Executable_DependencyDetailFunctions  unreviewed
-action:Executable/Executable_DependencyDetailName  unreviewed
-action:Executable/Executable_DependencyDetailSplitter  unreviewed
-action:Executable/Executable_DependencyTree  unreviewed
-action:Executable/Executable_DependencyViewport  unreviewed
-action:Executable/Executable_DotnetCards  unreviewed
-action:Executable/Executable_EntropyHeatmap  unreviewed
-action:Executable/Executable_ExportList  unreviewed
-action:Executable/Executable_ImportTree  unreviewed
-action:Executable/Executable_ManifestXml  unreviewed
-action:Executable/Executable_ResourceTree  unreviewed
-action:Executable/Executable_ScanResult  unreviewed
-action:Executable/Executable_SectionTree  unreviewed
-action:Executable/Executable_StringLength  unreviewed
-action:Executable/Executable_StringList  unreviewed
-action:Executable/Executable_Tab_Analysis  unreviewed
-action:Executable/Executable_Tab_Dependencies  unreviewed
-action:Executable/Executable_Tab_Dotnet  unreviewed
-action:Executable/Executable_Tab_ImportsExports  unreviewed
-action:Executable/Executable_Tab_Manifest  unreviewed
-action:Executable/Executable_Tab_Overview  unreviewed
-action:Executable/Executable_Tab_Resources  unreviewed
-action:Executable/Executable_Tab_Strings  unreviewed
-action:Executable/ExecutableView  unreviewed
+action:Executable/Executable_AnalysisCards  no-tool: a readout; read_section gives the model the analysis cards
+action:Executable/Executable_DependencyDetail  no-tool: a readout; read_section gives the model the picked module's detail - read_section dependencies with 'module'
+action:Executable/Executable_DependencyDetailFunctions  no-tool: a readout; read_section gives the model the functions the importer uses - read_section dependencies with 'module'
+action:Executable/Executable_DependencyDetailName  no-tool: a readout; read_section gives the model the picked module's name - read_section dependencies with 'module'
+action:Executable/Executable_DependencyDetailSplitter  no-tool: visual - the width of the detail pane
+action:Executable/Executable_DependencyTree  no-tool: a readout; read_section gives the model the dependency tree - read_section dependencies
+action:Executable/Executable_DependencyViewport  no-tool: visual - pans and zooms the diagram of the graph read_section dependencies gives in words
+action:Executable/Executable_DotnetCards  no-tool: a readout; read_section gives the model the .NET cards - read_section dotnet
+action:Executable/Executable_EntropyHeatmap  no-tool: visual - the entropy strip, whose figures read_section analysis gives; opening a sample in the hex page is the person's
+action:Executable/Executable_ExportList  no-tool: a readout; read_section gives the model the exports - read_section imports_exports
+action:Executable/Executable_ImportTree  no-tool: a readout; read_section gives the model the imports - read_section imports_exports
+action:Executable/Executable_ManifestXml  no-tool: a readout; read_section gives the model the manifest as written - read_section manifest
+action:Executable/Executable_ResourceTree  no-tool: a readout; read_section gives the model the resources - read_section resources
+action:Executable/Executable_ScanResult  no-tool: a readout; scan_with_antivirus answers the model with it
+action:Executable/Executable_SectionTree  no-tool: a readout; read_section gives the model the sections - read_section overview
+
+action:Executable/Executable_StringList  no-tool: a readout; read_section gives the model the strings - read_section strings
+
+
+
+
+
+
+
+
+action:Executable/ExecutableView  no-tool: the page itself, not something a user does
 action:Font/FontDetailsPanel  unreviewed
 action:Font/FontGlyphMap  unreviewed
 action:Font/FontList  unreviewed
