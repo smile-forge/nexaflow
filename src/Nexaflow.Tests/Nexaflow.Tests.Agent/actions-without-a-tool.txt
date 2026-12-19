@@ -190,9 +190,9 @@ action:Images/Image_HistoryRecall  no-tool: sets Gen Image up for the person; th
 action:Images/Image_HistoryShowInFolder  no-tool: opens the folder for the person; open_page opens one for the model
 action:Images/Image_KeepSharpest  gap â€” the model cannot reject all but the sharpest of each burst
 action:Images/Image_KenBurns  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_LayersConvertColour  gap â€” the model cannot change a layered picture's colour mode or depth
+
 action:Images/Image_LayersGenerateCancel  no-tool: closes a prompt the person opened
-action:Images/Image_LayersIsolated  gap â€” edit_layers cannot make a group isolated
+
 action:Images/Image_LayersMaskFromCutOut  no-tool: select_in_picture's find, then edit_layers' mask from_selection
 action:Images/Image_LayersMaskThumbnail  no-tool: chooses whether the person's brush and fill paint the mask; edit_layers names the mask it changes
 action:Images/Image_LayersMoreLike  no-tool: sets Generate layer up for the person; the model reads the layer's record in describe_picture and asks generate_layer for a count itself
@@ -203,8 +203,8 @@ action:Images/Image_MadeWithMore  no-tool: sets the form up for the person; the 
 action:Images/Image_MadeWithRecall  no-tool: sets the form up for the person; the model is told the record in the page's context and draws with generate_image or generate_layer itself
 action:Images/Image_MakeVideoCancel  no-tool: closes a prompt the person opened
 action:Images/Image_MapChosenClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_PaintBrush  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintEraser  gap â€” the model cannot paint brush or eraser strokes
+
+
 action:Images/Image_PaintEyedropper  no-tool: the tools take a colour as #RRGGBB, and read_colours reads one off the picture
 action:Images/Image_PaintSampleMerged  no-tool: the tools take a colour as #RRGGBB
 action:Images/Image_PictureModelsDownload  no-tool: fetches or retries a picture model, the person's to download
@@ -839,8 +839,8 @@ action:Images/Image_GroupSelectWith  no-tool: visual - folds a group of the pane
 action:Images/Image_HistogramHighlights  no-tool: visual - marks clipped highlights or shadows on the picture
 action:Images/Image_HistogramShadows  no-tool: visual - marks clipped highlights or shadows on the picture
 action:Images/Image_LayersCanvasSection  no-tool: visual - folds a group of the panel's controls
-action:Images/Image_LayersColourDepth  gap â€” the model cannot change a layered picture's colour mode or depth
-action:Images/Image_LayersColourMode  gap â€” the model cannot change a layered picture's colour mode or depth
+
+
 action:Images/Image_LayersList  no-tool: the list itself; a row's thumbnail makes its layer active, as edit_layers' set active does
 action:Images/Image_LayersMaskSection  no-tool: visual - folds a group of the panel's controls
 action:Images/Image_LayersPanel  no-tool: the panel itself, not something a user does
@@ -849,12 +849,12 @@ action:Images/Image_LayersPixelsSection  no-tool: visual - folds a group of the 
 action:Images/Image_LayersViewExposure  no-tool: visual - shows the layer's exposure as it draws
 action:Images/Image_Map  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_MapNote  no-tool: a readout of what the page shows, not something a user does
-action:Images/Image_PaintFlow  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintHardness  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintIntensity  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintOpacity  gap â€” the model cannot paint brush or eraser strokes
+
+
+
+
 action:Images/Image_PaintPanel  no-tool: the panel itself, not something a user does
-action:Images/Image_PaintSize  gap â€” the model cannot paint brush or eraser strokes
+
 action:Images/Image_PrintCentre  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintMargins  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintWidthMillimetres  no-tool: printing is the person's, on their own printer

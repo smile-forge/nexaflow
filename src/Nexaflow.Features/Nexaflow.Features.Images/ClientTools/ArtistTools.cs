@@ -129,13 +129,17 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
           + "a layered picture first where it is not one, kept apart from it until saved. A layer is named by its id from "
           + "describe_picture, or its name; left out, the active layer. Operations, each {\"op\": …}: "
           + "add {kind: pixels|notes|group, name?} (a group holds the active layer; the new layer is active); "
-          + "set {layer?, name?, visible?, opacity? 0-100, blend?, locked?, clip?, keep_transparency?, active?}; "
+          + "set {layer?, name?, visible?, opacity? 0-100, blend?, locked?, clip?, keep_transparency?, active?, isolated? (a group's)}; "
+          + "colour {mode?: rgb|grey, depth?: 8|16|32}, the whole picture converted, 32 bits holding light; "
           + "move {layer?, above|below|into: layer, or to: top|bottom}; duplicate {layer?}; delete {layer?}; merge_down {layer?}; "
           + "flatten {}; rasterize {layer?}; "
           + "lift {layer?, copy?: true}, what is selected into a layer of its own above — cut out of the layer unless copy; a photo or "
           + "notes keep all they hold, hidden by their mask where it was; "
           + "transform {layer?, move: [dx, dy], scale: percent, rotate: degrees, flip: horizontal|vertical} about its middle; "
           + "fill {layer?, colour: #RRGGBB} and clear {layer?}, what is selected on a pixel layer or its mask; "
+          + "paint {layer?, points: [[x, y], …], tool?: brush|eraser, colour?, size?: 1-500 pixels, hardness?: 0-100, opacity?: 1-100, "
+          + "flow?: 1-100, intensity?: -4 to 10 stops (a 32-bit picture's)}, a stroke of the Paint panel's tip through the points, "
+          + "kept within what is selected, the panel's own settings where not given; "
           + "mask {layer?, make: reveal_all|hide_all|from_selection|hiding_selection|from_transparency|invert|apply|delete|enable|disable}; "
           + "canvas {width?, height?, anchor?: top_left…bottom_right|centre} or canvas {to_selection: true}. "
           + "Blends: " + string.Join(", ", BlendNames.Keys) + ". Answers with each operation's outcome and the layers as they now stand.",
@@ -303,6 +307,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             var picture = layered.Picture;
             state["canvas"] = Size(picture.Width, picture.Height);
             state["dpi"] = picture.Dpi;
+            state["colour"] = $"{(picture.Colour.Model == ColourModel.Grey ? "grey" : "rgb")} {picture.Colour.Bits}-bit";
         }
         else if (artist.CurrentSession?.Proxy?.SourceSize is { } source) state["photo"] = Size((int)Math.Round(source.Width), (int)Math.Round(source.Height));
         if (artist.CurrentSession?.OutputSize(artist.CurrentRecipe) is { } output && document is null) state["saves_at"] = Size(output.Width, output.Height);
@@ -374,6 +379,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 ["mask"] = layer.Mask is null ? "none" : layer.Mask.Enabled ? "on" : "off",
                 ["active"] = item.IsActive,
             };
+            if (layer is GroupLayer group) entry["isolated"] = group.Isolated;
             if (artist.Arranging.BoundsOf(layer) is { IsEmpty: false } bounds) entry["bounds"] = Box(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
             // How an image model made it, where one did: what Made with reads out to the person.
             if (layer.Made is { } made) entry["made"] = PictureMadeWith.BriefOf(made);
@@ -975,7 +981,29 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 }
                 if (Flag(op["clip"]) is { } clip) layers.ActiveClips = clip;
                 if (Flag(op["keep_transparency"]) is { } keep) layers.ActiveAlphaLocked = keep;
+                if (Flag(op["isolated"]) is { } isolated)
+                {
+                    if (!layers.ActiveIsGroup) return Outcome.No("only a group is isolated");
+                    layers.ActiveIsolated = isolated;
+                }
                 return Outcome.Ok($"set '{layers.ActiveName}'");
+            }
+            case "colour":
+            {
+                var picture = artist.CurrentDocument!.Picture;
+                ColourModel? model = op["mode"]?.GetValue<string>() switch { null => picture.Colour.Model, "rgb" => ColourModel.Rgb, "grey" => ColourModel.Grey, _ => null };
+                ChannelDepth? depth = (op["depth"] is { } bits ? Number(bits) : picture.Colour.Bits) switch { 8 => ChannelDepth.U8, 16 => ChannelDepth.U16, 32 => ChannelDepth.F32, _ => null };
+                if (model is null || depth is null) return Outcome.No("colour takes mode rgb or grey, and depth 8, 16 or 32");
+                layers.ColourMode = ColourModelChoice.Of(model.Value);
+                layers.ColourDepth = ChannelDepthChoice.Of(depth.Value);
+                if (!layers.ConvertColourCommand.CanExecute(null)) return Outcome.Ok("already held so");
+                layers.ConvertColourCommand.Execute(null);
+                return Outcome.Ok($"held as {(model == ColourModel.Grey ? "grey" : "rgb")} {artist.CurrentDocument!.Picture.Colour.Bits}-bit");
+            }
+            case "paint":
+            {
+                if (Target(out var why) is null) return Outcome.No(why!);
+                return ArtistPaintStrokes.Paint(artist, op) is { } failed ? Outcome.No(failed) : Outcome.Ok($"painted on '{layers.ActiveName}'");
             }
             case "move":
             {
