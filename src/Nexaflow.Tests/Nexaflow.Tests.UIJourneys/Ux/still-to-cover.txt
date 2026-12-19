@@ -58,7 +58,12 @@ config:TabularTemplatesConfig.Templates
 config:TemplatedCreateConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly
 config:VideoConfig.EnableHardwareDecoding
+config:WebConfig.AskWhereToSave
+config:WebConfig.DownloadFolder
 config:WebConfig.HomePage
+config:WebConfig.RecordHistory
+config:WebConfig.SavePasswords
+config:WebConfig.SearchAddress
 config:WslConfig.NotifyAfterSeconds
 config:WslConfig.SuggestAsYouType
 config:WslConfig.SyncRules
@@ -109,8 +114,11 @@ node:executable-report       not built yet (the tree's status is should): a jour
 node:graph-build             not built yet (the tree's status is should): a journey proves it once it is
 node:help-locate
 node:hex-open-actions
+node:images-foreign-recall      temporary: the Images work is adding its journey; remove this line when it lands
 node:images-gen-image
+node:images-generation-history  temporary: the Images work is adding its journey; remove this line when it lands
 node:images-rating           not built yet (the tree's status is should): a journey proves it once it is
+node:images-variations          temporary: the Images work is adding its journey; remove this line when it lands
 node:integrity-scan
 node:integrity-validate
 node:json-splice-save        not built yet (the tree's status is should): a journey proves it once it is
@@ -184,10 +192,18 @@ node:voice-input
 node:voice-session
 node:web-address-from-ai-bar
 node:web-browser-kept
+node:web-background-links
+node:web-default-browser
+node:web-downloads
+node:web-history
+node:web-sound
 node:web-home-page
+node:web-new-windows
+node:web-passwords
 node:win-cux-dpi-placement
 node:win-cux-file-picker
 node:win-cux-folder-picker
+node:win-cux-reopen-tab
 node:win-cux-tab-drag-transfer
 node:win-registry-search
 node:win-search-folder-scan

@@ -113,6 +113,15 @@ public class FeatureDiFailureTests
         Assert.AreSame(ws.Vfs, built.Vfs);
     }
 
+    [TestMethod]
+    public void AWorkspaceLocalDataParameter_IsAFolderOfTheFeaturesOwn_InTheWorkspacesLocalFolder()
+    {
+        var ws    = WiredRuntime();
+        var built = (NeedsLocalData)TestRuntimes.Features.Injector.Instantiate(typeof(NeedsLocalData), ws);
+
+        Assert.AreEqual(Path.Combine(ws.Workspace.LocalDir, "Web"), built.Local.FolderFor("Web"));
+    }
+
     // ── A feature's own services ─────────────────────────────────────────────
 
     [TestMethod]
@@ -285,6 +294,11 @@ public class FeatureDiFailureTests
     private sealed class NeedsFileSystem(Nexaflow.IO.Common.IVirtualFileSystem vfs)
     {
         public Nexaflow.IO.Common.IVirtualFileSystem Vfs { get; } = vfs;
+    }
+
+    private sealed class NeedsLocalData(IWorkspaceLocalData local)
+    {
+        public IWorkspaceLocalData Local { get; } = local;
     }
 
     [FeatureService]

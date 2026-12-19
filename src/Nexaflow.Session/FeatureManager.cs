@@ -85,6 +85,8 @@ public sealed class FeatureManager
         // The runtime's file systems: every place routed to the provider that owns it, which a feature's provider, panel or display
         // reads through.
         injectables.Add<IFileSystems>(nameof(IFileSystems), runtime => runtime.ShellServices.FileSystems);
+        // What the workspace keeps on this machine alone: a folder per feature in its local folder, which goes with the workspace.
+        injectables.Add<IWorkspaceLocalData>(nameof(IWorkspaceLocalData), runtime => new Services.WorkspaceLocalData(runtime.Workspace));
         // The feature's own log, in the session's: its entries reach every destination under the category the type argument names.
         injectables.Add("ILogger<T>",
             asked => asked.IsGenericType && asked.GetGenericTypeDefinition() == typeof(ILogger<>),

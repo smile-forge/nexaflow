@@ -30,9 +30,26 @@ public static class WebPageChrome
     }
 
     /// <summary>
+    /// Puts the breadcrumb for <paramref name="url"/> on <paramref name="page"/>: a file on this PC as every viewer shows one — its
+    /// folder, which opens it in a file tab, then its name (<see cref="FileBreadcrumbs"/>) — and anything else as <see cref="Crumbs"/>
+    /// breaks it down, a web address into its host and each part of its path.
+    /// </summary>
+    public static void ShowCrumbs(Page page, string url, Action<string> navigate)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var address) && address.IsFile)
+        {
+            page.SetFileBreadcrumbs(address.LocalPath);
+            return;
+        }
+
+        page.Breadcrumbs.Clear();
+        foreach (var crumb in Crumbs(url, navigate)) page.Breadcrumbs.Add(crumb);
+    }
+
+    /// <summary>
     /// Breadcrumb segments: the host (clicking it navigates to <c>scheme://host/</c>) followed by
     /// one crumb per path segment (clicking navigates to that point). Query and fragment are
-    /// stripped. Local files yield a single file-name crumb.
+    /// stripped. Any other address yields one crumb naming it; a file on this PC is <see cref="ShowCrumbs"/>'s.
     /// </summary>
     public static IReadOnlyList<BreadcrumbSegment> Crumbs(string url, Action<string> navigate)
     {

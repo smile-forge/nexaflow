@@ -18,7 +18,10 @@ namespace Nexaflow.Tests.Features.Web;
 public class WebHomePageTests
 {
     private static HtmlTabRegistration Registration(WebConfig config)
-        => new(Substitute.For<IShellServices>(), VirtualFileSystem.Instance, config);
+        => new(Substitute.For<IShellServices>(), VirtualFileSystem.Instance, config,
+               new Nexaflow.Features.Web.Model.WebHistory(Substitute.For<IWorkspaceLocalData>(), config),
+               new Nexaflow.Features.Web.Model.WebZoomLevels(Substitute.For<IWorkspaceLocalData>()),
+               new Nexaflow.Features.Web.ViewModels.WebDownloads(config, Substitute.For<IShellServices>()));
 
     [TestMethod]
     public void AWorkspaceStartsOnGoogle_AndItsSettingIsAWorkspaces()

@@ -17,8 +17,9 @@ so what you are reading is always about what you are looking at.
   puts you where you were in it.
 - In the ribbon and the tabs, the **arrow keys** move along and **Enter** opens what you are on; **Tab** goes past
   the whole row at once. **More…** opens with Enter, and **Esc** puts it away.
-- **Ctrl+PageDown** and **Ctrl+PageUp** go to the next and previous tab, **Ctrl+W** closes the tab you are on, and
-  **Ctrl+Tab** goes straight to the AI bar.
+- **Ctrl+PageDown** and **Ctrl+PageUp** go to the next and previous tab, **Ctrl+W** closes the tab you are on,
+  **Ctrl+T** opens a new Web tab, **Ctrl+Shift+T** reopens the tab you closed last, and **Ctrl+Tab** goes straight to
+  the AI bar.
 - In a list, type the first letters of a name to go to it, and press **Enter** to open it.
 
 ## Dragging things in

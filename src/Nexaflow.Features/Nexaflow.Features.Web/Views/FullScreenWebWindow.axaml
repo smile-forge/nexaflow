@@ -1,0 +1,21 @@
+<!--
+    A web page over the whole display, as it asked to be — a video's full-screen button, say. The tab's own browser is carried here
+    and back, so the page goes on uninterrupted; Escape, or the page's own button, brings it back to its tab.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Nexaflow.Features.Web.ViewModels"
+        x:Class="Nexaflow.Features.Web.Views.FullScreenWebWindow"
+        x:DataType="vm:HtmlViewModel"
+        Title="{Binding PageTitle}"
+        WindowDecorations="None"
+        WindowState="FullScreen"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Focusable="True"
+        Background="{DynamicResource BgBrush}"
+        AutomationProperties.AutomationId="Web_FullScreen">
+
+    <Panel x:Name="Stage"/>
+</Window>
