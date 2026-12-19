@@ -36,7 +36,7 @@
 
         <RegistryKey Root="HKMU" Key="Software\Classes\Nexaflow.Url">
           <RegistryValue Type="string" Value="!(loc.BrowserUrlName)" />
-          <RegistryValue Name="URL Protocol" Type="string" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
           <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]Nexaflow.exe,0" />
           <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]Nexaflow.exe&quot; --open &quot;%1&quot;" />
         </RegistryKey>

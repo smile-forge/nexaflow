@@ -114,8 +114,11 @@ node:executable-report       not built yet (the tree's status is should): a jour
 node:graph-build             not built yet (the tree's status is should): a journey proves it once it is
 node:help-locate
 node:hex-open-actions
+node:images-foreign-recall      temporary: the Images work is adding its journey; remove this line when it lands
 node:images-gen-image
+node:images-generation-history  temporary: the Images work is adding its journey; remove this line when it lands
 node:images-rating           not built yet (the tree's status is should): a journey proves it once it is
+node:images-variations          temporary: the Images work is adding its journey; remove this line when it lands
 node:integrity-scan
 node:integrity-validate
 node:json-splice-save        not built yet (the tree's status is should): a journey proves it once it is
