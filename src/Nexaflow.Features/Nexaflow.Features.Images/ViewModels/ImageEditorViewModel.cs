@@ -1032,18 +1032,7 @@ public partial class ImageEditorViewModel : ObservableObject
 
         var point = new MarkupPoint(at.X, at.Y);
         uint ink = SpecColours.Argb(InkColour);
-        MarkupElement created = MarkupTool switch
-        {
-            MarkupTool.Arrow => new MarkupArrow { From = point, To = point, Color = ink, StrokeWidth = StrokeFor(false) },
-            MarkupTool.Box   => new MarkupBox { Corner = point, OppositeCorner = point, Color = ink, StrokeWidth = StrokeFor(false), Fill = FillBoxes ? Wash(ink) : 0 },
-            MarkupTool.Pen   => new MarkupStroke { Points = [point], Color = ink, StrokeWidth = StrokeFor(false) },
-            MarkupTool.Highlighter => new MarkupStroke { Points = [point], Style = StrokeStyle.Highlighter, Color = HighlighterInk(ink), StrokeWidth = StrokeFor(true) },
-            _ => new MarkupText
-            {
-                Anchor = point, Color = ink, FontFamily = FontFamily, FontSize = Math.Max(4, TextSize * TextUnit * (LongEdge ?? 1000)),
-                RotationDegrees = UprightTextRotation(), Backing = TextBacking ? BackingFor(ink) : 0,
-            },
-        };
+        var created = MarkupAsDrawn(MarkupTool, point, point, ink);
 
         if (!session.InGesture) session.BeginGesture();
         session.CommitMarkup(m => m.Add(created));
@@ -1051,6 +1040,24 @@ public partial class ImageEditorViewModel : ObservableObject
         SelectedId = created.Id;
         if (created is MarkupText) TextEditRequested?.Invoke();   // its gesture ends when the typing does
     }
+
+    /// <summary>
+    /// An annotation as the markup tool <paramref name="tool"/> draws one now, from <paramref name="from"/> to <paramref name="to"/> in
+    /// <paramref name="ink"/>: the weight, fill, type, size and backing chosen, in proportion to the notes being marked. What a press
+    /// with the tool begins, and what the assistant's annotations are made as, so the two look alike.
+    /// </summary>
+    internal MarkupElement MarkupAsDrawn(MarkupTool tool, MarkupPoint from, MarkupPoint to, uint ink, string text = "") => tool switch
+    {
+        MarkupTool.Arrow => new MarkupArrow { From = from, To = to, Color = ink, StrokeWidth = StrokeFor(false) },
+        MarkupTool.Box   => new MarkupBox { Corner = from, OppositeCorner = to, Color = ink, StrokeWidth = StrokeFor(false), Fill = FillBoxes ? Wash(ink) : 0 },
+        MarkupTool.Pen   => new MarkupStroke { Points = [from], Color = ink, StrokeWidth = StrokeFor(false) },
+        MarkupTool.Highlighter => new MarkupStroke { Points = [from], Style = StrokeStyle.Highlighter, Color = HighlighterInk(ink), StrokeWidth = StrokeFor(true) },
+        _ => new MarkupText
+        {
+            Anchor = from, Text = text, Color = ink, FontFamily = FontFamily, FontSize = Math.Max(4, TextSize * TextUnit * (LongEdge ?? 1000)),
+            RotationDegrees = UprightTextRotation(), Backing = TextBacking ? BackingFor(ink) : 0,
+        },
+    };
 
     /// <summary>The pointer moved with the button down: the new shape grows, the stroke extends, the selection moves.</summary>
     public void MarkupDrag(SKPoint at, float minStep)

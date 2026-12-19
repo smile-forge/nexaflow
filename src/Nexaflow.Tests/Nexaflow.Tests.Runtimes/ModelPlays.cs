@@ -66,7 +66,8 @@ internal static class AgentServices
         {
             var column = $"row-{ability}";
             svc.Register(column, model);
-            config.Columns.Add(new ProviderModelPair { Id = column, ProviderName = "fake", Model = ability.ToString() });
+            // Of the kind of model the row holds, as a workspace's grid has it: a row's column of another kind serves nothing.
+            config.Columns.Add(new ProviderModelPair { Id = column, ProviderName = "fake", Model = ability.ToString(), Kind = AiAbilityNames.Kind(ability) });
             config.Assignments[ability.ToString()] = AbilityChain.Of(column);
         }
         svc.LoadAbilityConfig(config);

@@ -19,6 +19,9 @@ using System.ComponentModel;
 using Avalonia.Controls.Primitives;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Data;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -157,6 +160,63 @@ internal sealed class OpenedPage : IDisposable
         Settle();
     }
 
+    /// <summary>Chooses the radio button of its view that carries <paramref name="automationId"/>, as a click on it does, and lets the page settle.</summary>
+    public void Choose(string automationId)
+    {
+        var choice = Named<RadioButton>(automationId);
+        Assert.IsTrue(choice.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot choose it");
+        choice.IsChecked = true;
+        Settle();
+    }
+
+    /// <summary>Moves the slider of its view that carries <paramref name="automationId"/> to <paramref name="value"/>, as a drag of its thumb
+    /// does, and lets the page settle.</summary>
+    public void Slide(string automationId, double value)
+    {
+        var slider = Named<Slider>(automationId);
+        Assert.IsTrue(slider.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot move it");
+        // As a drag of its thumb does: begun, moved, and let go.
+        slider.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragStartedEvent });
+        slider.Value = value;
+        slider.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragCompletedEvent });
+        Settle();
+    }
+
+    /// <summary>Types <paramref name="text"/> into the box of its view that carries <paramref name="automationId"/>, in place of what it held,
+    /// leaves the box, and lets the page settle.</summary>
+    public void TypeInto(string automationId, string text)
+    {
+        var box = Named<TextBox>(automationId);
+        Assert.IsTrue(box.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot type in it");
+        box.Text = text;
+        // And leaves it, as a person moves on: a box that takes what is typed when it loses focus takes it then.
+        BindingOperations.GetBindingExpressionBase(box, TextBox.TextProperty)?.UpdateSource();
+        Settle();
+    }
+
+    /// <summary>Picks <paramref name="item"/> from the list of its view that carries <paramref name="automationId"/>, as a click on it does,
+    /// and lets the page settle.</summary>
+    public void Pick(string automationId, object item)
+    {
+        var list = Named<SelectingItemsControl>(automationId);
+        Assert.IsTrue(list.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot pick from it");
+        list.SelectedItem = item;
+        Settle();
+    }
+
+    /// <summary>Flips the toggle <paramref name="automationId"/> names on the row showing <paramref name="row"/>, as a user does, through its
+    /// automation peer, and lets the page settle.</summary>
+    public void ToggleOnRow(string automationId, Func<object?, bool> row)
+    {
+        var button = View.GetVisualDescendants().OfType<ToggleButton>().Single(toggle =>
+            AutomationProperties.GetAutomationId(toggle) == automationId && toggle.IsEffectivelyVisible && row(toggle.DataContext));
+        Assert.IsTrue(button.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot press it");
+        var toggle = ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IToggleProvider>();
+        Assert.IsNotNull(toggle, $"{automationId} cannot be toggled");
+        toggle.Toggle();
+        Settle();
+    }
+
     private void Press(Button button, string automationId)
     {
         Assert.IsTrue(button.IsEffectivelyEnabled, $"{automationId} is not enabled: a user cannot press it");
@@ -167,8 +227,28 @@ internal sealed class OpenedPage : IDisposable
     }
 
     /// <summary>The control of its view that carries <paramref name="automationId"/>: what a user reaches by that name.</summary>
-    public T Named<T>(string automationId) where T : Control =>
-        View.GetVisualDescendants().OfType<T>().First(control => AutomationProperties.GetAutomationId(control) == automationId);
+    public T Named<T>(string automationId) where T : Control
+    {
+        // What a folded group holds is drawn only once it is opened, as a person opens the groups to reach what is inside.
+        while (true)
+        {
+            if (Reached().OfType<T>().FirstOrDefault(control => AutomationProperties.GetAutomationId(control) == automationId) is { } found)
+                return found;
+            var folded = Reached().OfType<Expander>().Where(group => !group.IsExpanded && group.IsEffectivelyVisible).ToList();
+            if (folded.Count == 0) throw new AssertFailedException($"Nothing a user reaches on the page '{Page.PageKind}' carries {automationId}.");
+            foreach (var group in folded) group.IsExpanded = true;
+            Settle();
+        }
+    }
+
+    /// <summary>Everything drawn of the page: its view, and what each popup of it holds while open — drawn apart from the view, but
+    /// as much in reach.</summary>
+    private IEnumerable<Visual> Reached()
+    {
+        var drawn = View.GetVisualDescendants().ToList();
+        return drawn.Concat(drawn.OfType<Popup>().Where(popup => popup.IsOpen && popup.Child is not null)
+                                 .SelectMany(popup => popup.Child!.GetSelfAndVisualDescendants()));
+    }
 
     /// <summary>
     /// Asks the agent loop — the app's own, on this page — to do <paramref name="instruction"/>, answered by <paramref name="model"/>,
