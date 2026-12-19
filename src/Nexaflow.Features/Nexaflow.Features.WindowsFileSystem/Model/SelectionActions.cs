@@ -44,6 +44,9 @@ public sealed class SelectionActions
         _opener   = opener;
     }
 
+    /// <summary>What the strip was last given to offer — the tiles the user sees, which the assistant is told of and may run.</summary>
+    public SelectionActionSet? Offered { get; private set; }
+
     /// <summary>
     /// The actions the strip offers for <paramref name="selected"/>. Asked on the UI thread, whose state the actions read
     /// whether they can act; the filtering, the shell's verbs and the external apps are worked out off it.
@@ -120,7 +123,7 @@ public sealed class SelectionActions
         // "New" — the first item when an empty folder area is in focus (no file selected).
         bool offersNew = useFolderActions && selected.Count == 0 && _location.CanCreateHere;
         var  doubleClick = !useFolderActions && selected.Count == 1 ? TileFor(await DoubleClickOnAsync(selected[0].Path), ordered) : null;
-        return new SelectionActionSet(ordered, offersNew, TargetsOf(selected), doubleClick);
+        return Offered = new SelectionActionSet(ordered, offersNew, TargetsOf(selected), doubleClick);
     }
 
     /// <summary>

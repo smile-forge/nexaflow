@@ -281,5 +281,9 @@
   "WindowsFileSystem.Announce.FileDeleted": "Fichier supprimé.",
   "WindowsFileSystem.Announce.FolderDeleted": "Dossier supprimé.",
   "WindowsFileSystem.Announce.FileUnchanged": "Le fichier n'a pas été modifié.",
-  "WindowsFileSystem.Announce.FolderUnchanged": "Le dossier n'a pas été modifié."
+  "WindowsFileSystem.Announce.FolderUnchanged": "Le dossier n'a pas été modifié.",
+  "WindowsFileSystem.Announce.OpenFolderTarget": "ce dossier",
+  "WindowsFileSystem.Announce.RunningFormat": "Exécution de {0}",
+  "WindowsFileSystem.Announce.RanFormat": "{0} est terminé.",
+  "WindowsFileSystem.Announce.NothingChanged": "Rien n'a été modifié."
 }

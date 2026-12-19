@@ -282,5 +282,9 @@
   "WindowsFileSystem.Announce.FileDeleted": "File deleted.",
   "WindowsFileSystem.Announce.FolderDeleted": "Folder deleted.",
   "WindowsFileSystem.Announce.FileUnchanged": "The file is unchanged.",
-  "WindowsFileSystem.Announce.FolderUnchanged": "The folder is unchanged."
+  "WindowsFileSystem.Announce.FolderUnchanged": "The folder is unchanged.",
+  "WindowsFileSystem.Announce.OpenFolderTarget": "this folder",
+  "WindowsFileSystem.Announce.RunningFormat": "Running {0}",
+  "WindowsFileSystem.Announce.RanFormat": "{0} is done.",
+  "WindowsFileSystem.Announce.NothingChanged": "Nothing was changed."
 }

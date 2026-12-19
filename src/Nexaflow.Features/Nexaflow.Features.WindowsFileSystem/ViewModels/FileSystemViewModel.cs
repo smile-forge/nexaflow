@@ -179,11 +179,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     }
 
     /// <summary>An action that opens what it is given — a viewer, not a command every file has — counts as the reader opening it.</summary>
-    private void OnActionPerformed(IFileAction action, IReadOnlyList<string> paths)
-    {
-        if (action.ExperienceId == FileMapManager.EveryFileExperience) return;
-        foreach (var path in paths) Model.History.Opened(path);
-    }
+    private void OnActionPerformed(IFileAction action, IReadOnlyList<string> paths) => Model.NotePerformed(action, paths);
 
     /// <summary>Surfaces a file-operation error (e.g. a failed drag-drop move) as a toast.</summary>
     internal void ReportError(string message) => Model.ReportError(message);
