@@ -152,10 +152,90 @@
           }
         ]
       }
+    },
+    "win-search-ai-act-scan-folder": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "ScanFolder_AsksFirst_AndListsWhatTheScanButtonFinds"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-stop-scan": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "StopScan_TurnsDownTheOffer_AsTheNoThanksButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-verify-remaining": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "VerifyRemaining_ReadsTheRest_AsTheCheckThemButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-skip-verification": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "SkipVerification_LeavesTheRestUnread_AsTheSkipButtonDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 16,
+  "changed_sets": 24,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -164,6 +244,10 @@
     "compressed-ai-act-sign-archive",
     "compressed-ai-act-verify-archive-signature",
     "virtual-disk-viewer-ai-act-extract-disk-image",
-    "virtual-disk-viewer-ai-act-mount-disk-image"
+    "virtual-disk-viewer-ai-act-mount-disk-image",
+    "win-search-ai-act-scan-folder",
+    "win-search-ai-act-skip-verification",
+    "win-search-ai-act-stop-scan",
+    "win-search-ai-act-verify-remaining"
   ]
 }

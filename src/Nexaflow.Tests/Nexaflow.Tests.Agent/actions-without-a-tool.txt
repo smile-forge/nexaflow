@@ -619,16 +619,16 @@ action:WindowsFileSystem/Viewlet_ViewletView  unreviewed
 action:WindowsRegistry/Registry_Export  unreviewed
 action:WindowsRegistry/Registry_Import  unreviewed
 action:WindowsRegistry/Registry_PromptCancel  unreviewed
-action:WindowsSearch/DeclineNewSearch  unreviewed
-action:WindowsSearch/DeclineScan  unreviewed
-action:WindowsSearch/OpenResult  unreviewed
-action:WindowsSearch/OpenResultLocation  unreviewed
-action:WindowsSearch/RescanFolder  unreviewed
-action:WindowsSearch/RunAsNewSearch  unreviewed
-action:WindowsSearch/ScanFolder  unreviewed
-action:WindowsSearch/SkipVerification  unreviewed
-action:WindowsSearch/StopScan  unreviewed
-action:WindowsSearch/VerifyRemaining  unreviewed
+action:WindowsSearch/DeclineNewSearch  no-tool: visual - dismisses a banner offer; the model runs any query with search
+
+action:WindowsSearch/OpenResult  no-tool: opens a result; open_page (the shell tool) opens its folder or file page
+action:WindowsSearch/OpenResultLocation  no-tool: opens a result folder; open_page (the shell tool) opens the folder
+action:WindowsSearch/RescanFolder  no-tool: the scan scan_folder runs, offered again after one was stopped
+action:WindowsSearch/RunAsNewSearch  no-tool: runs the refinement as a fresh search; search runs a query fresh
+
+
+action:WindowsSearch/StopScan  no-tool: the command stop_scan runs, shown while a scan is running
+
 action:Writing/Writing_Print  unreviewed
 action:Writing/Writing_Reload  unreviewed
 action:Writing/Writing_SaveAs  unreviewed
@@ -1348,14 +1348,14 @@ action:WindowsRegistry/Registry_RenameKey  unreviewed
 action:WindowsRegistry/Registry_RootSelector  unreviewed
 action:WindowsRegistry/Registry_ValueList  unreviewed
 action:WindowsRegistry/RegistryView  unreviewed
-action:WindowsSearch/ResultList  unreviewed
-action:WindowsSearch/SearchProgress  unreviewed
-action:WindowsSearch/SearchQueryBox  unreviewed
-action:WindowsSearch/SearchScope  unreviewed
-action:WindowsSearch/SearchStatus  unreviewed
-action:WindowsSearch/SearchView  unreviewed
-action:WindowsSearch/VerificationBanner  unreviewed
-action:WindowsSearch/VerificationBannerText  unreviewed
+action:WindowsSearch/ResultList  no-tool: a readout; search lists the results and the context counts them
+action:WindowsSearch/SearchProgress  no-tool: a readout; the page context says a scan is running
+action:WindowsSearch/SearchQueryBox  no-tool: an input the search tool takes as query
+action:WindowsSearch/SearchScope  no-tool: a readout; the page context names the scope searched
+action:WindowsSearch/SearchStatus  no-tool: a readout; the page context gives the count and the banner
+action:WindowsSearch/SearchView  no-tool: visual - the page itself, not an action
+action:WindowsSearch/VerificationBanner  no-tool: a readout; the page context carries the banner text
+action:WindowsSearch/VerificationBannerText  no-tool: a readout; the page context carries the banner text
 action:Writing/Writing_Editor  unreviewed
 action:Writing/Writing_Formatting  unreviewed
 action:Writing/Writing_Outline  unreviewed
