@@ -30,16 +30,12 @@ action:Code/Code_MapToggle  unreviewed
 action:Code/Editor_LineCommands  unreviewed
 action:Code/Editor_LineNumbers  unreviewed
 action:Code/Editor_Whitespace  unreviewed
-
 action:Compressed/Compressed_ChoiceCancel  no-tool: closes a picker the user opened; convert_archive and recompress_archive take the choice as 'format' and 'level'
-
 
 action:Compressed/Compressed_Decrypt  no-tool: a password is the person's to type
 action:Compressed/Compressed_Encrypt  no-tool: a password is the person's to type
-
 action:Compressed/Compressed_PasswordCancel  no-tool: a password is the person's to type
 action:Compressed/Compressed_PasswordOk  no-tool: a password is the person's to type
-
 
 
 
@@ -126,15 +122,12 @@ action:Images/Image_CompareClose  no-tool: visual - how the person looks through
 action:Images/Image_ConversionDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_ConversionOfferDismiss  no-tool: dismisses an offer to download a model, the person's to decide
 
-
 action:Images/Image_CutOutAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_CutOutCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_CutOutMarkPick  no-tool: cut_out and select_in_picture box the thing
 action:Images/Image_CutOutSave  no-tool: cut_out opens the cut-out for the person to save
 
-
 action:Images/Image_DepthFocusPoint  no-tool: blur_background focuses on the thing the model names
-
 action:Images/Image_Details  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_DetailsClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_DotJump  no-tool: next_image and previous_image step to any picture
@@ -147,22 +140,16 @@ action:Images/Image_EditAspectOriginal  no-tool: edit_picture crops to the box t
 action:Images/Image_EditAspectPortrait  no-tool: edit_picture crops to the box the model gives, in any proportions
 action:Images/Image_EditAspectSixteenNine  no-tool: edit_picture crops to the box the model gives, in any proportions
 action:Images/Image_EditAspectSquare  no-tool: edit_picture crops to the box the model gives, in any proportions
-
 action:Images/Image_EditCompare  no-tool: visual - shows the picture before its edits, or its layers' bounds
-
 action:Images/Image_EditDiscardChanged  no-tool: the person's answer when the picture changed on disk
-
 action:Images/Image_EditKeepChanged  no-tool: the person's answer when the picture changed on disk
 action:Images/Image_EditLevel  no-tool: edit_picture straightens by the degrees the model reads off the picture
 
 
-
 action:Images/Image_EditPasteLayer  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_EditRevert  no-tool: history undoes the edits
-
 action:Images/Image_EditSaveOptions  no-tool: visual - shows the save options, which save_picture saves with
 action:Images/Image_EditShowLayers  no-tool: visual - shows the picture before its edits, or its layers' bounds
-
 
 action:Images/Image_EditToolAdjust  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EditToolCrop  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
@@ -174,7 +161,6 @@ action:Images/Image_EditToolRetouch  no-tool: visual - chooses which of the pane
 action:Images/Image_EditToolSelect  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EraseAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_EraseClear  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
-
 action:Images/Image_FitMode  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_Fix  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
 action:Images/Image_FlipHorizontal  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
@@ -184,15 +170,11 @@ action:Images/Image_FullScreen  no-tool: visual - how the person looks through t
 action:Images/Image_HistoryForget  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryMore  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and asks generate_image for a count itself
 action:Images/Image_HistoryOpen  no-tool: opens a picture for the person to look at; open_page opens one for the model's work
-
 action:Images/Image_HistoryPin  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryRecall  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and draws with generate_image itself
 action:Images/Image_HistoryShowInFolder  no-tool: opens the folder for the person; open_page opens one for the model
-
 action:Images/Image_KenBurns  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-
 action:Images/Image_LayersGenerateCancel  no-tool: closes a prompt the person opened
-
 action:Images/Image_LayersMaskFromCutOut  no-tool: select_in_picture's find, then edit_layers' mask from_selection
 action:Images/Image_LayersMaskThumbnail  no-tool: chooses whether the person's brush and fill paint the mask; edit_layers names the mask it changes
 action:Images/Image_LayersMoreLike  no-tool: sets Generate layer up for the person; the model reads the layer's record in describe_picture and asks generate_layer for a count itself
@@ -203,7 +185,6 @@ action:Images/Image_MadeWithMore  no-tool: sets the form up for the person; the 
 action:Images/Image_MadeWithRecall  no-tool: sets the form up for the person; the model is told the record in the page's context and draws with generate_image or generate_layer itself
 action:Images/Image_MakeVideoCancel  no-tool: closes a prompt the person opened
 action:Images/Image_MapChosenClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-
 
 action:Images/Image_PaintEyedropper  no-tool: the tools take a colour as #RRGGBB, and read_colours reads one off the picture
 action:Images/Image_PaintSampleMerged  no-tool: the tools take a colour as #RRGGBB
@@ -223,7 +204,6 @@ action:Images/Image_PrintWidth  no-tool: printing is the person's, on their own 
 
 
 
-
 action:Images/Image_RegionSelectSubject  no-tool: select_in_picture's find names the subject
 action:Images/Image_RemoveBackgroundAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_RestoreAction  no-tool: fetches or retries a picture model, the person's to download
@@ -236,13 +216,9 @@ action:Images/Image_SelectCopy  no-tool: the clipboard is the person's; edit_lay
 action:Images/Image_SelectCopyMerged  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_SelectCut  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 
-
 action:Images/Image_SelectFillCancel  no-tool: closes a prompt the person opened
-
 action:Images/Image_SelectPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
-
 action:Images/Image_Slideshow  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-
 action:Images/Image_SlideshowExportCancel  no-tool: stops a slideshow video the person is making
 action:Images/Image_SlideshowMusic  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_SlideshowMusicClear  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
@@ -266,13 +242,11 @@ action:Images/Image_ViewTimeline  no-tool: visual - how the person looks through
 
 
 
-
 action:Images/Images_GenerateDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Images_SamplerMore  no-tool: visual - unfolds the settings, each a parameter of the picture tools
 action:Images/Images_SamplerReset  no-tool: a call that names no steps or guidance is drawn with the model's own
 action:Images/Images_SamplerSettings  no-tool: visual - the settings' heading, each a parameter of the picture tools
 action:Images/Images_StartAiSettings  no-tool: opens the workspace's AI settings for the person
-
 action:Images/Images_StartOpen  no-tool: open_page opens a picture
 action:Images/Images_StartPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Images_StartRecent  no-tool: open_page opens a picture
@@ -318,7 +292,6 @@ action:Pdf/Pdf_ZoomIn  unreviewed
 action:Pdf/Pdf_ZoomOut  unreviewed
 action:Processes/Proc_CollapseAll  no-tool: visual - folds the tree; get_process_tree answers it whole
 action:Processes/Proc_ExpandAll  no-tool: visual - folds the tree; get_process_tree answers it whole
-
 action:Processes/Proc_RowExpand  no-tool: visual - folds the tree; get_process_tree answers it whole
 action:Processes/Proc_ToggleLive  no-tool: pauses the page sampling; refresh_processes samples on demand
 action:Processes/Proc_ToggleTree  no-tool: visual - draws the list as a tree; get_process_tree answers the tree
@@ -326,9 +299,7 @@ action:Processes/ProcessDetail_CopyCommandLine  no-tool: the clipboard is the pe
 action:Processes/ProcessDetail_CopyPath  no-tool: the clipboard is the person's; the page context states the path
 
 
-
 action:Processes/ProcessDetail_OpenLocation  no-tool: opens the process folder; open_page (the shell tool) opens it, the page context states the path
-
 
 action:Processes/ProcessDetail_ToggleLive  no-tool: pauses the page reading; refresh_process reads on demand
 action:ProductManager/Graph_Back  unreviewed
@@ -421,7 +392,6 @@ action:Scratchpad/Scratchpad_ZoomToFit  unreviewed
 
 
 
-
 action:Solver/Solver_ClearDefinition  unreviewed
 action:Solver/Solver_Result_Copy  unreviewed
 action:Solver/Solver_Result_Remove  unreviewed
@@ -434,7 +404,6 @@ action:SystemInfo/EnvVars_AddEntry  no-tool: edits the list a PATH-like value is
 action:SystemInfo/EnvVars_EntryDown  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
 action:SystemInfo/EnvVars_EntryRemove  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
 action:SystemInfo/EnvVars_EntryUp  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
-
 
 
 
@@ -503,9 +472,7 @@ action:UsbProbe.SerialLink/UsbSerial_OpenTerminal  unreviewed
 action:UsbProbe.StorageTools/UsbStorage_OpenVolume  unreviewed
 action:UsbProbe.StorageTools/UsbStorage_Refresh  unreviewed
 
-
 action:UsbProbe/UsbDevice_CopyDebug  no-tool: puts the debug details on the person's clipboard; usb_device_save_debug writes the same details to a file the model names
-
 
 
 action:UsbProbe/UsbDevice_TileToggle  no-tool: visual - folds a live tool's tile; usb_device_tools lists every tool whether folded or not
@@ -525,7 +492,6 @@ action:Video/Video_Speed  unreviewed
 action:Video/Video_StepBack  unreviewed
 action:Video/Video_StepForward  unreviewed
 action:Video/Video_Subtitles  unreviewed
-
 
 action:Web/Web_Back  unreviewed
 action:Web/Web_CertificateBack  no-tool: leaving a site whose certificate failed is the user's call on whom to trust
@@ -562,73 +528,67 @@ action:Web/Web_SuggestionRemove  no-tool: takes a page out of the user's own his
 action:Web/Web_Suggestions  no-tool: a list, not an action - what the address bar offers while the user types
 action:WindowsApps/WindowsApps_AdvancedClose  unreviewed
 action:WindowsApps/WindowsApps_Move  unreviewed
-
 action:WindowsApps/WindowsApps_RefreshAddOns  unreviewed
 action:WindowsApps/WindowsApps_RemoveAddOn  unreviewed
 action:WindowsApps/WindowsApps_Repair  unreviewed
 action:WindowsApps/WindowsApps_Reset  unreviewed
 action:WindowsApps/WindowsApps_RowMenu  no-tool: visual - the row's menu of the actions listed beside it
 action:WindowsApps/WindowsApps_Terminate  unreviewed
-action:WindowsFileSystem/DefaultActions_Add  unreviewed
-action:WindowsFileSystem/DefaultActions_Cancel  unreviewed
-action:WindowsFileSystem/DefaultActions_Confirm  unreviewed
-action:WindowsFileSystem/DefaultActions_Edit  unreviewed
-action:WindowsFileSystem/DefaultActions_Remove  unreviewed
-action:WindowsFileSystem/DefineNew_Advance  unreviewed
-action:WindowsFileSystem/DefineNew_Back  unreviewed
-action:WindowsFileSystem/DefineNew_BrowseAppPath  unreviewed
-action:WindowsFileSystem/DefineNew_BrowseIconPath  unreviewed
-action:WindowsFileSystem/DefineNew_Cancel  unreviewed
-action:WindowsFileSystem/DefineNew_ScopeCustomGlobs  unreviewed
-action:WindowsFileSystem/DefineNew_ScopeExtAnywhere  unreviewed
-action:WindowsFileSystem/DefineNew_ScopeExtInFolder  unreviewed
-action:WindowsFileSystem/DefineNew_ScopeThisFile  unreviewed
-action:WindowsFileSystem/DefineNew_TargetExistingApp  unreviewed
-action:WindowsFileSystem/DefineNew_TargetInternal  unreviewed
-action:WindowsFileSystem/DefineNew_TargetNewApp  unreviewed
-action:WindowsFileSystem/DefineNew_ToggleAdvanced  unreviewed
-action:WindowsFileSystem/ExternalApps_Add  unreviewed
-action:WindowsFileSystem/ExternalApps_AddRule  unreviewed
-action:WindowsFileSystem/ExternalApps_AdvancedToggle  unreviewed
-action:WindowsFileSystem/ExternalApps_BrowseApp  unreviewed
-action:WindowsFileSystem/ExternalApps_BrowseIcon  unreviewed
-action:WindowsFileSystem/ExternalApps_BrowseWorkingDir  unreviewed
-action:WindowsFileSystem/ExternalApps_Remove  unreviewed
-action:WindowsFileSystem/ExternalApps_RemoveRule  unreviewed
-action:WindowsFileSystem/ExternalApps_RulesToggle  unreviewed
-action:WindowsFileSystem/FileMap_AddCriterion  unreviewed
-action:WindowsFileSystem/FileMap_RemoveCriterion  unreviewed
-action:WindowsFileSystem/FileMap_ResetCancel  unreviewed
-action:WindowsFileSystem/FileMap_ResetConfirm  unreviewed
-action:WindowsFileSystem/FileMap_ResetToDefault  unreviewed
-action:WindowsFileSystem/FileOps_CancelAll  unreviewed
-action:WindowsFileSystem/FileOps_CancelRow  unreviewed
-action:WindowsFileSystem/FileOps_DismissRow  unreviewed
-action:WindowsFileSystem/FileOps_Retry  unreviewed
-action:WindowsFileSystem/FileOps_StopPaused  unreviewed
-action:WindowsFileSystem/FileOps_Toggle  unreviewed
-action:WindowsFileSystem/FileSystem_CreateCancel  unreviewed
-action:WindowsFileSystem/FileSystem_CreateConfirm  unreviewed
+action:WindowsFileSystem/DefaultActions_Add  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefaultActions_Cancel  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefaultActions_Confirm  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefaultActions_Edit  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefaultActions_Remove  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_Advance  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_Back  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_BrowseAppPath  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_BrowseIconPath  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_Cancel  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_ScopeCustomGlobs  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_ScopeExtAnywhere  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_ScopeExtInFolder  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_ScopeThisFile  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_TargetExistingApp  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_TargetInternal  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_TargetNewApp  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_ToggleAdvanced  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_Add  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_AddRule  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_AdvancedToggle  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_BrowseApp  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_BrowseIcon  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_BrowseWorkingDir  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_Remove  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_RemoveRule  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_RulesToggle  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileMap_AddCriterion  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileMap_RemoveCriterion  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileMap_ResetCancel  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileMap_ResetConfirm  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileMap_ResetToDefault  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileOps_CancelAll  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
+action:WindowsFileSystem/FileOps_CancelRow  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
+action:WindowsFileSystem/FileOps_DismissRow  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
+action:WindowsFileSystem/FileOps_Retry  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
+action:WindowsFileSystem/FileOps_StopPaused  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
+action:WindowsFileSystem/FileOps_Toggle  no-tool: visual - folds the operations panel to one line
 
-action:WindowsFileSystem/TemplatedCreate_Add  unreviewed
-action:WindowsFileSystem/TemplatedCreate_BrowseSource  unreviewed
-action:WindowsFileSystem/TemplatedCreate_Remove  unreviewed
-action:WindowsFileSystem/Viewlet_FileView  unreviewed
-action:WindowsFileSystem/Viewlet_SwitchViewlet  unreviewed
-action:WindowsFileSystem/Viewlet_ViewletView  unreviewed
 
+action:WindowsFileSystem/TemplatedCreate_Add  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/TemplatedCreate_BrowseSource  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/TemplatedCreate_Remove  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/Viewlet_FileView  no-tool: visual - the file preview a viewlet shows
+action:WindowsFileSystem/Viewlet_SwitchViewlet  gap: which viewlet the side panel shows is a view choice the assistant cannot make yet
+action:WindowsFileSystem/Viewlet_ViewletView  no-tool: visual - the viewlet panel itself, not an action
 action:WindowsRegistry/Registry_Import  unreviewed
 action:WindowsRegistry/Registry_PromptCancel  no-tool: closing the prompt the person is typing into; the tools never open one
 action:WindowsSearch/DeclineNewSearch  no-tool: visual - dismisses a banner offer; the model runs any query with search
-
 action:WindowsSearch/OpenResult  no-tool: opens a result; open_page (the shell tool) opens its folder or file page
 action:WindowsSearch/OpenResultLocation  no-tool: opens a result folder; open_page (the shell tool) opens the folder
 action:WindowsSearch/RescanFolder  no-tool: the scan scan_folder runs, offered again after one was stopped
 action:WindowsSearch/RunAsNewSearch  no-tool: runs the refinement as a fresh search; search runs a query fresh
 
-
 action:WindowsSearch/StopScan  no-tool: the command stop_scan runs, shown while a scan is running
-
 action:Writing/Writing_Print  unreviewed
 action:Writing/Writing_Reload  unreviewed
 action:Writing/Writing_SaveAs  unreviewed
@@ -798,10 +758,8 @@ action:Images/Image_BurstsNote  no-tool: a readout of what the page shows, not s
 action:Images/Image_Collage  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_ColourDock  no-tool: the panel itself, not something a user does
 action:Images/Image_ConversionNotice  no-tool: a readout of what the page shows, not something a user does
-
 action:Images/Image_DetailsPanel  no-tool: the panel itself, not something a user does
 action:Images/Image_EditCanvas  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
-
 
 
 
@@ -840,7 +798,6 @@ action:Images/Image_HistogramHighlights  no-tool: visual - marks clipped highlig
 action:Images/Image_HistogramShadows  no-tool: visual - marks clipped highlights or shadows on the picture
 action:Images/Image_LayersCanvasSection  no-tool: visual - folds a group of the panel's controls
 
-
 action:Images/Image_LayersList  no-tool: the list itself; a row's thumbnail makes its layer active, as edit_layers' set active does
 action:Images/Image_LayersMaskSection  no-tool: visual - folds a group of the panel's controls
 action:Images/Image_LayersPanel  no-tool: the panel itself, not something a user does
@@ -852,14 +809,11 @@ action:Images/Image_MapNote  no-tool: a readout of what the page shows, not some
 
 
 
-
 action:Images/Image_PaintPanel  no-tool: the panel itself, not something a user does
-
 action:Images/Image_PrintCentre  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintMargins  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintWidthMillimetres  no-tool: printing is the person's, on their own printer
 action:Images/Image_RatingFilter  no-tool: narrows what the person looks through; the model reads each picture's rating
-
 
 action:Images/Image_SlideshowExportNote  no-tool: a readout of what the page shows, not something a user does
 action:Images/Image_Surface  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
@@ -870,9 +824,7 @@ action:Images/ImageEditView  no-tool: the view itself, not something a user does
 
 
 
-
 action:Images/Images_CanvasSetup  no-tool: the panel itself, not something a user does
-
 
 action:Images/Images_GenerateOptions  no-tool: the panel itself, not something a user does
 action:Images/Images_Start  no-tool: the panel itself, not something a user does
@@ -905,7 +857,6 @@ action:Network/Net_Column_Device  no-tool: visual - a column of the device list;
 action:Network/Net_Column_FoundBy  no-tool: visual - a column of the device list; the context lists every device with these
 action:Network/Net_Column_Mac  no-tool: visual - a column of the device list; the context lists every device with these
 action:Network/Net_DevicePanel  no-tool: a readout; show_device opens it and the context states what it shows
-
 action:Network/Net_PanelTabs  no-tool: a readout; the context names the open device and the facts of its tab
 action:Network/NetOpt_Enabled  no-tool: the network kill switch and its limits are the person's, deliberately - the model must not be able to loosen what stops the page sending
 action:Network/NetOpt_MaxPackets  no-tool: the network kill switch and its limits are the person's, deliberately - the model must not be able to loosen what stops the page sending
@@ -961,7 +912,6 @@ action:Pdf/PdfView  unreviewed
 action:Processes/Proc_ViewDetails  no-tool: opens the process page; open_page (the shell tool) opens ProcessDetail with its pid
 action:Processes/ProcessDetail_Handles  no-tool: a readout; load_handles reads and answers them, search_page looks in them
 action:Processes/ProcessDetail_Modules  no-tool: a readout; search_page looks in the modules on screen
-
 action:Processes/ProcessDetail_Sections  no-tool: visual - the page tabs; search_page reads the one on screen
 action:Processes/ProcessDetail_Threads  no-tool: a readout; search_page looks in the threads on screen
 action:Processes/ProcessDetailView  no-tool: visual - the page itself, not an action
@@ -1001,16 +951,13 @@ action:Projects/ProjectsConfig_Enable  unreviewed
 action:Projects/ProjectsView  unreviewed
 action:Scratchpad/Scratchpad_Canvas  unreviewed
 action:Scratchpad/ScratchpadView  unreviewed
-
 action:Serial/Serial_ByteCounts  no-tool: a readout; the context states the bytes in and out
 
 
 
 
 
-
 action:Serial/Serial_Status  no-tool: a readout of the last result; each tool answers with that same message
-
 action:Serial/Serial_Transcript  no-tool: a readout; the context carries the end of it and serial_read reads further back
 action:Serial/SerialView  no-tool: visual - the page itself, not an action
 action:Shell/About_CheckForUpdates  unreviewed
@@ -1295,7 +1242,6 @@ action:Visuals.Avalonia.FilePane/FileList_Column_Name  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_Column_Size  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_Column_Type  unreviewed
 action:Visuals.Avalonia.FilePane/FileList_OutlineToggle  unreviewed
-
 action:Visuals.Avalonia.FilePane/FileListRetryButton  unreviewed
 action:Visuals.Avalonia.FilePane/FileListView  unreviewed
 action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed
@@ -1318,19 +1264,18 @@ action:WindowsApps/WindowsApps_RemoveFromList  unreviewed
 action:WindowsApps/WindowsApps_ShowMove  unreviewed
 action:WindowsApps/WindowsApps_Uninstall  unreviewed
 action:WindowsApps/WindowsAppsView  no-tool: visual - the page itself, not an action
-action:WindowsFileSystem/DefaultActions_Candidates  unreviewed
-action:WindowsFileSystem/DefaultActions_Extension  unreviewed
-action:WindowsFileSystem/DefineNew_InternalPicker  unreviewed
-action:WindowsFileSystem/ExternalApps_List  unreviewed
-action:WindowsFileSystem/ExternalApps_UseRegistry  unreviewed
-action:WindowsFileSystem/FileMap_Tree  unreviewed
-action:WindowsFileSystem/FileOps_Panel  unreviewed
-action:WindowsFileSystem/FileOps_Progress  unreviewed
-action:WindowsFileSystem/TemplatedCreate_List  unreviewed
+action:WindowsFileSystem/DefaultActions_Candidates  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefaultActions_Extension  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/DefineNew_InternalPicker  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_List  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/ExternalApps_UseRegistry  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileMap_Tree  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
+action:WindowsFileSystem/FileOps_Panel  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
+action:WindowsFileSystem/FileOps_Progress  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
+action:WindowsFileSystem/TemplatedCreate_List  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
 action:WindowsRegistry/Registry_Column_Data  no-tool: visual - a column of the value list; registry_get_values lists the values
 action:WindowsRegistry/Registry_Column_Name  no-tool: visual - a column of the value list; registry_get_values lists the values
 action:WindowsRegistry/Registry_Column_Type  no-tool: visual - a column of the value list; registry_get_values lists the values
-
 
 
 action:WindowsRegistry/Registry_KeyTree  no-tool: the page's own navigation; registry_list_subkeys, registry_get_values and show_search_results move it
@@ -1342,9 +1287,7 @@ action:WindowsRegistry/Registry_KeyTree  no-tool: the page's own navigation; reg
 
 
 
-
 action:WindowsRegistry/Registry_PromptValue  no-tool: the text the person types into the prompt; the tools take the value as an argument
-
 action:WindowsRegistry/Registry_RootSelector  no-tool: picks the hive the page is rooted at; the tools only go downward from where the page is, by design
 action:WindowsRegistry/Registry_ValueList  no-tool: a readout; registry_get_values lists the values and the context counts them
 action:WindowsRegistry/RegistryView  no-tool: visual - the page itself, not an action

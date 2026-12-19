@@ -368,4 +368,48 @@ public class FileSystemAgentTests
             var missing = await page.CalledAsync("set_stack_open", new JsonObject { ["name"] = "notes.txt", ["open"] = true });
             StringAssert.Contains(missing.AnswerToStep(0), "No stack holds 'notes.txt'. The stacks start with: shot_001.png");
         });
+
+    [TestMethod]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_CreateConfirm")]
+    [CoversNode("win-file-system-ai-act-create-directory")]
+    public void TheCreateOverlaysFolder_MakesWhatCreateDirectoryMakes() => OnUi(async (page, folder) =>
+    {
+        var model = ModelOf(page);
+        model.OpenCreateOverlay();
+        var kinds = string.Join(", ", model.CreateActions.Select(a => $"{a.DisplayName}[{a.FileExtension}]"));
+        page.Settle();
+            var asFolder = model.CreateActions.FirstOrDefault(a => a.FileExtension.Length == 0 && a.DisplayName.Contains("older", StringComparison.OrdinalIgnoreCase))
+                       ?? throw new AssertFailedException($"the overlay offers no folder: {kinds}");
+        page.Press(asFolder.AutomationId);
+        model.CreateFileName = "byhand";
+        await model.CreateNameChecked;
+        page.Settle();
+        page.Press("FileSystem_CreateConfirm");
+        await page.SettleUntilAsync(() => Directory.Exists(Path.Combine(folder, "byhand")), "the overlay's Create makes the folder");
+
+        await page.CalledAsync("create_directory", new JsonObject { ["name"] = "bytool" });
+
+        Assert.IsTrue(Directory.Exists(Path.Combine(folder, "bytool")));
+        Assert.AreEqual(Directory.GetFileSystemEntries(Path.Combine(folder, "byhand")).Length, Directory.GetFileSystemEntries(Path.Combine(folder, "bytool")).Length);
+        Assert.IsFalse(model.CreateOverlayVisible, "the overlay closes once it has made the folder");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_CreateCancel")]
+    [CoversNode("win-file-system-ai-act-create-directory")]
+    public void TheCreateOverlaysCancel_MakesNothing_AsDecliningTheToolDoes() => OnUi(async (page, folder) =>
+    {
+        var model = ModelOf(page);
+        var before = Directory.GetFileSystemEntries(folder).Length;
+        model.OpenCreateOverlay();
+        model.CreateFileName = "never";
+        page.Settle();
+        page.Press("FileSystem_CreateCancel");
+
+        var declined = await page.CalledAsync("create_directory", new JsonObject { ["name"] = "never" }, approver: AgentTest.Declining());
+
+        Assert.IsFalse(model.CreateOverlayVisible);
+        Assert.AreEqual(before, Directory.GetFileSystemEntries(folder).Length, "neither the cancelled overlay nor the declined tool made anything");
+        Assert.AreEqual(1, declined.Approver.BatchRequests);
+    });
 }
