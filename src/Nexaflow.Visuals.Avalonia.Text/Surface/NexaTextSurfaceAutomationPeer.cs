@@ -188,7 +188,11 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner)
         var lines = owner.LinesShown();
         var written = owner.Editor.Written;
 
-        if (lines.Count == 0) return [new SurfaceTextRange(this, 0, Math.Min(written.LengthWritten, ContentDocument.FlatBelow))];
+        // Content laid without lines - rendered prose, a diagram - is the stretch drawn where the view stands, as the surface says it.
+        if (lines.Count == 0)
+            return owner.ShownFrom is >= 0 and var from
+                ? [new SurfaceTextRange(this, Math.Min(from, written.LengthWritten), Math.Clamp(owner.ShownUntil, from, written.LengthWritten))]
+                : [new SurfaceTextRange(this, 0, Math.Min(written.LengthWritten, ContentDocument.FlatBelow))];
 
         var start = written.LineWrittenAt(lines[0].Number - 1);
         var end = written.LineAroundWritten(written.LineWrittenAt(lines[^1].Number - 1)).End;
@@ -413,7 +417,11 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     public void Select()
     {
         var (from, to) = Ends;
-        peer.TextSurface.Editor.Select(from, to - from);
+        var editor = peer.TextSurface.Editor;
+
+        // An empty range picked out is where the caret goes: it is how a screen reader puts the caret at a place.
+        if (to == from) editor.MoveCaretTo(from);
+        else editor.Select(from, to - from);
     }
 
     public void AddToSelection() => throw new InvalidOperationException("Only one stretch is picked out at a time.");
