@@ -1,11 +1,15 @@
 <!--
-    The Web tab: a toolbar with Back, Forward, the address, Reload and the way out to the default browser, over the page in the
-    browser. While the page loads a note says so; when the browser cannot run here a fallback panel says why and offers the
-    default browser instead, with the runtime's install link when that is what is missing.
+    The Web tab: a toolbar with Back, Forward, the address bar — the padlock saying how safely the page came, and the star pinning it
+    to the ribbon — then the workspace's downloads, the page's sound, its zoom, Find, Print, Reload and the way out to the default browser, over
+    the page in the browser, with the find bar between them while it is open. Typed in, the address bar offers where Enter goes and
+    the pages from the workspace's history the text matches. While the page loads a note says so; panels stand in for the page when
+    the browser cannot run here, when a site's certificate failed, and when the page stopped working.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.Web.ViewModels"
+
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              x:Class="Nexaflow.Features.Web.Views.HtmlView"
              x:DataType="vm:HtmlViewModel"
@@ -28,9 +32,33 @@
         <Style Selector="Button.row:pointerover Path.glyph">
             <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
         </Style>
+        <!-- A connection that is not secure says so in the warning colour. -->
+        <Style Selector="Button.row Path.glyph.warning">
+            <Setter Property="Stroke" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <!-- What kind of place a suggestion goes to: an address, a search, a page from the history. -->
+        <Style Selector="Path.kind">
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.3"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Stretch" Value="None"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- The suggestions are chosen with the keys while the caret stays in the bar, so no row takes the focus. -->
+        <Style Selector="ListBox.suggestions ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="6,3"/>
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="42,*">
+    <Grid RowDefinitions="42,Auto,*">
 
         <!-- ── Toolbar ── -->
         <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -51,16 +79,175 @@
                     </Button>
                 </StackPanel>
 
-                <!-- The address: a label, not a field — nothing is typed here. -->
-                <Border Grid.Column="1" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="4" Padding="8,0" Margin="0,6">
-                    <TextBlock Text="{Binding CurrentUrl}" AutomationProperties.AutomationId="Web_Address"
-                               Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"/>
-                </Border>
+                <!-- The address bar: the page's address until it is typed in. Typed in, Enter goes where the text reads — an
+                     address, or a search for it — and the pages from the workspace's history it matches are offered beneath. The
+                     padlock before it says how safely the page came; the star after it pins the page to the ribbon. -->
+                <Panel Grid.Column="1" Margin="0,6">
+                    <TextBox x:Name="AddressBox" Text="{Binding AddressBar.Text}" FontSize="12" MinHeight="0" Padding="4,0,8,0"
+                             VerticalContentAlignment="Center" Background="{DynamicResource DeepBgBrush}"
+                             BorderBrush="{DynamicResource BorderBrush}" CornerRadius="4" AutomationProperties.Name="{loc:Str Web.Address.Name}"
+                             AutomationProperties.AutomationId="Web_Address"
+                             PlaceholderText="{loc:Str Web.Address.Watermark}">
+                        <TextBox.InnerLeftContent>
+                            <Button Classes="row" Focusable="False" Margin="2,0,0,0" Padding="4,2"
+                                    ToolTip.Tip="{Binding Connection.Heading}" AutomationProperties.Name="{Binding Connection.Heading}"
+                                    AutomationProperties.AutomationId="Web_Security">
+                                <Panel>
+                                    <Path Classes="glyph" IsVisible="{Binding Connection.IsSecure}"
+                                          Data="M 4.5 6.5 L 4.5 4.5 A 2.5 2.5 0 0 1 9.5 4.5 L 9.5 6.5 M 3 6.5 L 11 6.5 L 11 12.5 L 3 12.5 Z"/>
+                                    <Path Classes="glyph warning" IsVisible="{Binding Connection.IsWarning}"
+                                          Data="M 7 1.5 L 12.8 12 L 1.2 12 Z M 7 5.5 L 7 8.5 M 7 10.2 L 7 10.4"/>
+                                    <Path Classes="glyph" IsVisible="{Binding Connection.IsLocal}"
+                                          Data="M 1.5 7 A 5.5 5.5 0 1 1 12.5 7 A 5.5 5.5 0 1 1 1.5 7 M 7 6.5 L 7 10 M 7 4.2 L 7 4.4"/>
+                                </Panel>
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedLeft">
+                                        <StackPanel MaxWidth="340" Spacing="4">
+                                            <TextBlock Text="{Binding Connection.Heading}" FontWeight="SemiBold" FontSize="13"
+                                                       AutomationProperties.AutomationId="Web_SecurityDetails"
+                                                       Foreground="{DynamicResource TextBrush}"/>
+                                            <TextBlock Classes="muted" Text="{Binding Connection.Explanation}"/>
+                                            <StackPanel IsVisible="{Binding Connection.HasCertificate}" Margin="0,6,0,0" Spacing="2">
+                                                <TextBlock Classes="muted" Text="{Binding Connection.IssuedTo}"/>
+                                                <TextBlock Classes="muted" Text="{Binding Connection.IssuedBy}"/>
+                                                <TextBlock Classes="muted" Text="{Binding Connection.ValidUntil}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </TextBox.InnerLeftContent>
+                        <TextBox.InnerRightContent>
+                            <Button Classes="row" Focusable="False" Padding="4,2" Command="{Binding PinToRibbonCommand}"
+                                    ToolTip.Tip="{loc:Str Web.Toolbar.Pin}" AutomationProperties.Name="{loc:Str Web.Toolbar.Pin}"
+                                    AutomationProperties.AutomationId="Web_Pin">
+                                <Path Classes="glyph"
+                                      Data="M 7 1.5 L 8.7 5.2 L 12.7 5.6 L 9.7 8.3 L 10.6 12.3 L 7 10.2 L 3.4 12.3 L 4.3 8.3 L 1.3 5.6 L 5.3 5.2 Z"/>
+                            </Button>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
 
-                <!-- Reload, and open in the default browser. -->
+                    <Popup x:Name="SuggestionPopup" PlacementTarget="{Binding #AddressBox}" Placement="BottomEdgeAlignedLeft"
+                           IsOpen="{Binding AddressBar.IsOffering}" IsLightDismissEnabled="False"
+                           MinWidth="{Binding #AddressBox.Bounds.Width}">
+                        <Border x:Name="SuggestionPanel" DataContext="{Binding AddressBar}" Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="2">
+                            <StackPanel x:DataType="vm:WebAddressBar">
+                                <ListBox x:Name="SuggestionList" Classes="plain suggestions" ItemsSource="{Binding Suggestions}"
+                                         SelectedItem="{Binding Selected}" Focusable="False" MaxHeight="420"
+                                         AutomationProperties.AutomationId="Web_Suggestions">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:WebSuggestion">
+                                            <Grid ColumnDefinitions="22,*,Auto">
+                                                <Path Classes="kind" IsVisible="{Binding IsAddress}"
+                                                      Data="M 1.5 7 A 5.5 5.5 0 1 1 12.5 7 A 5.5 5.5 0 1 1 1.5 7 M 1.5 7 L 12.5 7 M 7 1.5 A 3 5.5 0 0 1 7 12.5 A 3 5.5 0 0 1 7 1.5"/>
+                                                <Path Classes="kind" IsVisible="{Binding IsSearch}"
+                                                      Data="M 2 6 A 4 4 0 1 1 10 6 A 4 4 0 1 1 2 6 M 9 9 L 12.5 12.5"/>
+                                                <Path Classes="kind" IsVisible="{Binding IsVisited}"
+                                                      Data="M 1.5 7 A 5.5 5.5 0 1 1 12.5 7 A 5.5 5.5 0 1 1 1.5 7 M 7 4 L 7 7 L 9.5 8.5"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Heading}" FontSize="12" Foreground="{DynamicResource TextBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <!-- A page from the history can be taken out of it, as Shift+Delete does to the one chosen. -->
+                                                <Button Grid.Column="2" Classes="row" Focusable="False" IsVisible="{Binding IsVisited}"
+                                                        Click="OnRemoveSuggestion"
+                                                        ToolTip.Tip="{loc:Str Web.Address.Remove}" AutomationProperties.Name="{loc:Str Web.Address.Remove}"
+                                                        AutomationProperties.AutomationId="Web_SuggestionRemove">
+                                                    <Path Classes="glyph" Data="M 4 4 L 10 10 M 10 4 L 4 10"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button Classes="link" HorizontalAlignment="Right" Margin="0,2,6,2" Focusable="False"
+                                        IsVisible="{Binding OffersVisited}" Command="{Binding ClearHistoryCommand}"
+                                        Content="{loc:Str Web.Address.ClearHistory}"
+                                        AutomationProperties.AutomationId="Web_ClearHistory"/>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Panel>
+
+                <!-- The workspace's downloads, the page's zoom, Find, Print, Reload, and open in the default browser. -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="6,0,0,0">
+                    <Button x:Name="DownloadsButton" Classes="row" IsVisible="{Binding Downloads.HasAny, FallbackValue=False}"
+                            ToolTip.Tip="{loc:Str Web.Toolbar.Downloads}" AutomationProperties.Name="{loc:Str Web.Toolbar.Downloads}"
+                            AutomationProperties.AutomationId="Web_Downloads">
+                        <Grid RowDefinitions="*,Auto">
+                            <Path Classes="glyph" Data="M 7 1.5 L 7 9 M 3.5 5.5 L 7 9 L 10.5 5.5 M 2 12.5 L 12 12.5"/>
+                            <!-- While a download is still coming in. -->
+                            <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="2" MinHeight="2" MinWidth="14" Width="14"
+                                         IsVisible="{Binding Downloads.AnyRunning, FallbackValue=False}"/>
+                        </Grid>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Width="360" Spacing="6" DataContext="{Binding Downloads}" x:DataType="vm:WebDownloads">
+                                    <TextBlock Text="{loc:Str Web.Downloads.Title}" FontWeight="SemiBold" FontSize="13"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                    <ScrollViewer MaxHeight="360">
+                                        <ItemsControl ItemsSource="{Binding Items}" AutomationProperties.AutomationId="Web_DownloadList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:WebDownload">
+                                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,4">
+                                                        <TextBlock Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource TextBrush}"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                                                        <ProgressBar Grid.Row="1" Minimum="0" Maximum="1" Value="{Binding Progress}" Height="3" MinHeight="3"
+                                                                     Margin="0,3" IsIndeterminate="{Binding !SizeKnown}" IsVisible="{Binding IsRunning}"/>
+                                                        <TextBlock Grid.Row="2" Classes="muted" FontSize="11" Text="{Binding Status}"/>
+                                                        <StackPanel Grid.Column="1" Grid.RowSpan="3" Orientation="Horizontal" Spacing="2"
+                                                                    VerticalAlignment="Center" Margin="6,0,0,0">
+                                                            <Button Classes="row" Command="{Binding OpenCommand}" IsVisible="{Binding IsDone}"
+                                                                    ToolTip.Tip="{loc:Str Web.Downloads.Open}" AutomationProperties.Name="{loc:Str Web.Downloads.Open}"
+                                                                    AutomationProperties.AutomationId="Web_DownloadOpen">
+                                                                <Path Classes="glyph" Data="M 2 2.5 L 9 2.5 L 12 5.5 L 12 12 L 2 12 Z M 9 2.5 L 9 5.5 L 12 5.5"/>
+                                                            </Button>
+                                                            <Button Classes="row" Command="{Binding ShowInFolderCommand}"
+                                                                    ToolTip.Tip="{loc:Str Web.Downloads.ShowInFolder}" AutomationProperties.Name="{loc:Str Web.Downloads.ShowInFolder}"
+                                                                    AutomationProperties.AutomationId="Web_DownloadFolder">
+                                                                <Path Classes="glyph" Data="M 1.5 3 L 5.5 3 L 7 4.5 L 12.5 4.5 L 12.5 11.5 L 1.5 11.5 Z"/>
+                                                            </Button>
+                                                            <Button Classes="row" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}"
+                                                                    ToolTip.Tip="{loc:Str Web.Downloads.Cancel}" AutomationProperties.Name="{loc:Str Web.Downloads.Cancel}"
+                                                                    AutomationProperties.AutomationId="Web_DownloadCancel">
+                                                                <Path Classes="glyph" Data="M 4 4 L 10 10 M 10 4 L 4 10"/>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <Button Classes="link" HorizontalAlignment="Right" Command="{Binding ClearFinishedCommand}"
+                                            Content="{loc:Str Web.Downloads.Clear}" AutomationProperties.AutomationId="Web_DownloadsClear"/>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <!-- The page's sound: held back until let be, and then heard only while the tab is in front. -->
+                    <Button Classes="row" Command="{Binding ToggleSoundCommand}"
+                            ToolTip.Tip="{Binding SoundLabel}" AutomationProperties.Name="{Binding SoundLabel}"
+                            AutomationProperties.AutomationId="Web_Sound">
+                        <Panel>
+                            <Path Classes="glyph" IsVisible="{Binding !SoundAllowed}"
+                                  Data="M 1.5 5 L 4.5 5 L 7.5 2 L 7.5 12 L 4.5 9 L 1.5 9 Z M 9.5 5 L 12.5 9 M 12.5 5 L 9.5 9"/>
+                            <Path Classes="glyph" IsVisible="{Binding SoundAllowed}"
+                                  Data="M 1.5 5 L 4.5 5 L 7.5 2 L 7.5 12 L 4.5 9 L 1.5 9 Z M 9.5 5 A 2.5 2.5 0 0 1 9.5 9 M 11 3 A 5 5 0 0 1 11 11"/>
+                        </Panel>
+                    </Button>
+                    <controls:ZoomChip Zoom="{Binding Zoom}" PagePrefix="Web" VerticalAlignment="Center"/>
+                    <Button Classes="row" Command="{Binding FindBar.OpenCommand}"
+                            ToolTip.Tip="{loc:Str Web.Toolbar.Find}" AutomationProperties.Name="{loc:Str Web.Toolbar.Find}"
+                            AutomationProperties.AutomationId="Web_Find">
+                        <Path Classes="glyph" Data="M 2 6 A 4 4 0 1 1 10 6 A 4 4 0 1 1 2 6 M 9 9 L 12.5 12.5"/>
+                    </Button>
+                    <Button Classes="row" Command="{Binding PrintCommand}"
+                            ToolTip.Tip="{loc:Str Web.Toolbar.Print}" AutomationProperties.Name="{loc:Str Web.Toolbar.Print}"
+                            AutomationProperties.AutomationId="Web_Print">
+                        <Path Classes="glyph" Data="M 4 5 L 4 1.5 L 10 1.5 L 10 5 M 2 5 L 12 5 L 12 10 L 2 10 Z M 4 8.5 L 10 8.5 L 10 12.5 L 4 12.5 Z"/>
+                    </Button>
                     <Button Classes="row" Command="{Binding ReloadCommand}"
                             ToolTip.Tip="{loc:Str Web.Toolbar.Reload}" AutomationProperties.Name="{loc:Str Web.Toolbar.Reload}"
                             AutomationProperties.AutomationId="Web_Reload">
@@ -75,21 +262,83 @@
             </Grid>
         </Border>
 
+        <!-- ── Find on page: as it is typed, every match highlighted; Enter and the arrows step through them. ── -->
+        <Border Grid.Row="1" IsVisible="{Binding FindBar.IsOpen}" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,4">
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" DataContext="{Binding FindBar}"
+                        x:DataType="vm:WebFindBar">
+                <TextBox x:Name="FindBox" Width="240" FontSize="12" MinHeight="0" Padding="8,3" Text="{Binding Text}"
+                         PlaceholderText="{loc:Str Web.Find.Watermark}" AutomationProperties.Name="{loc:Str Web.Find.Watermark}"
+                         AutomationProperties.AutomationId="Web_FindText"/>
+                <TextBlock Classes="muted" Text="{Binding Count}" MinWidth="72" VerticalAlignment="Center"
+                           AutomationProperties.AutomationId="Web_FindCount"/>
+                <CheckBox Content="{loc:Str Web.Find.MatchCase}" IsChecked="{Binding MatchCase}" FontSize="12"
+                          AutomationProperties.AutomationId="Web_FindMatchCase"/>
+                <Button Classes="row" Command="{Binding PreviousCommand}"
+                        ToolTip.Tip="{loc:Str Web.Find.Previous}" AutomationProperties.Name="{loc:Str Web.Find.Previous}"
+                        AutomationProperties.AutomationId="Web_FindPrevious">
+                    <Path Classes="glyph" Data="M 3 9 L 7 5 L 11 9"/>
+                </Button>
+                <Button Classes="row" Command="{Binding NextCommand}"
+                        ToolTip.Tip="{loc:Str Web.Find.Next}" AutomationProperties.Name="{loc:Str Web.Find.Next}"
+                        AutomationProperties.AutomationId="Web_FindNext">
+                    <Path Classes="glyph" Data="M 3 5 L 7 9 L 11 5"/>
+                </Button>
+                <Button Classes="row" Command="{Binding CloseCommand}"
+                        ToolTip.Tip="{loc:Str Web.Find.Close}" AutomationProperties.Name="{loc:Str Web.Find.Close}"
+                        AutomationProperties.AutomationId="Web_FindClose">
+                    <Path Classes="glyph" Data="M 4 4 L 10 10 M 10 4 L 4 10"/>
+                </Button>
+            </StackPanel>
+        </Border>
+
         <!-- While the page loads. -->
-        <Border Grid.Row="1" Background="{DynamicResource BgBrush}" IsVisible="{Binding IsLoading}" ZIndex="10">
+        <Border Grid.Row="2" Background="{DynamicResource BgBrush}" IsVisible="{Binding IsLoading}" ZIndex="10">
             <TextBlock Text="{loc:Str Web.Loading}" Foreground="{DynamicResource TextMutedBrush}" FontSize="14"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
 
-        <!-- The browser. Hidden while a shell overlay covers the page: it is a native window, drawn over everything in the app's
-             window, so the overlay could not show otherwise. The side margins keep it off the window's resize border, which it
-             would otherwise take for itself. Its background is a web page's default canvas, white in every browser, rather than
-             a colour of the theme: a page that sets none is written against it, and NativeWebView would otherwise paint it in
-             the window's background, putting black text on a dark theme. A page's own background still wins. -->
-        <NativeWebView x:Name="Browser" Grid.Row="1" Margin="8,0" Background="White" IsVisible="{Binding WebViewVisible}"/>
+        <!-- The browser. Hidden while a shell overlay covers the page, or a panel stands in for it: it is a native window, drawn
+             over everything in the app's window, so neither could show otherwise. The side margins keep it off the window's resize
+             border, which it would otherwise take for itself. Its background is a web page's default canvas, white in every
+             browser, rather than a colour of the theme: a page that sets none is written against it, and NativeWebView would
+             otherwise paint it in the window's background, putting black text on a dark theme. A page's own background still wins. -->
+        <NativeWebView x:Name="Browser" Grid.Row="2" Margin="8,0" Background="White" IsVisible="{Binding WebViewVisible}"/>
+
+        <!-- A site whose certificate failed: back, or on to it anyway. -->
+        <Border Grid.Row="2" Background="{DynamicResource BgBrush}"
+                ZIndex="20" IsVisible="{Binding HasCertificateProblem}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
+                <TextBlock Text="⚠️" FontSize="40" HorizontalAlignment="Center" Opacity="0.8" Margin="0,0,0,12"/>
+                <TextBlock Text="{Binding CertificateHeading}" Foreground="{DynamicResource TextBrush}"
+                           FontSize="16" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,8"
+                           AutomationProperties.AutomationId="Web_CertificateHeading"/>
+                <TextBlock Classes="muted" FontSize="13" Text="{Binding CertificateReason}"
+                           TextAlignment="Center" Margin="0,0,0,8"/>
+                <TextBlock Classes="muted" Text="{loc:Str Web.Certificate.Advice}" TextAlignment="Center" Margin="0,0,0,18"/>
+                <Button Classes="primaryAction" HorizontalAlignment="Center" Command="{Binding LeaveSiteCommand}"
+                        Content="{loc:Str Web.Certificate.Back}" AutomationProperties.AutomationId="Web_CertificateBack"/>
+                <Button Classes="link" HorizontalAlignment="Center" Margin="0,16,0,0" Command="{Binding ContinueToSiteCommand}"
+                        Content="{loc:Str Web.Certificate.Continue}" AutomationProperties.AutomationId="Web_CertificateContinue"/>
+            </StackPanel>
+        </Border>
+
+        <!-- A page that stopped working: load it again. -->
+        <Border Grid.Row="2" Background="{DynamicResource BgBrush}"
+                ZIndex="20" IsVisible="{Binding IsCrashed}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                <TextBlock Text="🌐" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" Margin="0,0,0,12"/>
+                <TextBlock Text="{loc:Str Web.Crashed.Title}" Foreground="{DynamicResource TextBrush}" FontSize="16"
+                           FontWeight="SemiBold" TextAlignment="Center" Margin="0,0,0,8"
+                           AutomationProperties.AutomationId="Web_CrashedHeading"/>
+                <TextBlock Classes="muted" FontSize="13" Text="{loc:Str Web.Crashed.Detail}" TextAlignment="Center" Margin="0,0,0,18"/>
+                <Button Classes="primaryAction" HorizontalAlignment="Center" Command="{Binding ReloadCrashedCommand}"
+                        Content="{loc:Str Web.Crashed.Reload}" AutomationProperties.AutomationId="Web_CrashedReload"/>
+            </StackPanel>
+        </Border>
 
         <!-- When the browser cannot run here. -->
-        <Border Grid.Row="1" AutomationProperties.AutomationId="Web_FallbackPanel" Background="{DynamicResource BgBrush}"
+        <Border Grid.Row="2" AutomationProperties.AutomationId="Web_FallbackPanel" Background="{DynamicResource BgBrush}"
                 ZIndex="20" IsVisible="{Binding !WebViewAvailable}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
                 <TextBlock Text="🌐" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" Margin="0,0,0,12"/>

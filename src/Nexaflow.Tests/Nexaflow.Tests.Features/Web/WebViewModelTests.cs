@@ -180,21 +180,6 @@ public class WebViewModelTests
 
     // ── Navigation: what the toolbar and the crumbs do to the live page ────
 
-    /// <summary>A browser that notes what it was asked to do.</summary>
-    private sealed class NotingBrowser : ILiveWebPage
-    {
-        public readonly List<string> Asked = [];
-
-        public void Navigate(Uri address) => Asked.Add("go " + address.AbsoluteUri);
-        public void GoBack()    => Asked.Add("back");
-        public void GoForward() => Asked.Add("forward");
-        public void Reload()    => Asked.Add("reload");
-
-        public Task<byte[]?> CapturePngAsync(double maxEdge, CancellationToken ct) => Task.FromResult<byte[]?>(null);
-        public Task<WebScrollInfo?> ReadScrollAsync(CancellationToken ct) => Task.FromResult<WebScrollInfo?>(null);
-        public Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct) => Task.CompletedTask;
-    }
-
     [TestMethod]
     [TestCategory("Unit")]
     public async Task BackAndForward_AreOfferedOnlyWhereTheHistoryGoes_AndStepTheBrowser()
@@ -229,5 +214,28 @@ public class WebViewModelTests
         vm.NavigateTo("not an address");
 
         CollectionAssert.AreEqual(new[] { "go https://example.com/docs" }, browser.Asked);
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    [CoversNode("web-breadcrumbs")]
+    public async Task ASiteMovingWithinItsPage_MovesTheAddressAndTheChrome_WithoutStartingAPage()
+    {
+        var vm = new HtmlViewModel(Write("h.html", "<html></html>"), VirtualFileSystem.Instance, Substitute.For<IShellServices>());
+        await vm.Loaded;
+        vm.ReportNavigationStarting("https://www.example.com/");
+        vm.ReportNavigationCompleted("https://www.example.com/", "Example", succeeded: true);
+        var changes = 0;
+        vm.PageChanged += () => changes++;
+
+        vm.ReportAddress("https://www.example.com/results?q=kestrel");
+
+        Assert.AreEqual("https://www.example.com/results?q=kestrel", vm.CurrentUrl);
+        Assert.AreEqual("https://www.example.com/results?q=kestrel", vm.AddressBar.Text, "the bar follows it");
+        Assert.AreEqual(1, changes, "the tab's title and breadcrumb follow it");
+        Assert.IsFalse(vm.IsLoading, "no page started");
+
+        vm.ReportAddress("https://www.example.com/results?q=kestrel");
+        Assert.AreEqual(1, changes, "the same address again changes nothing");
     }
 }

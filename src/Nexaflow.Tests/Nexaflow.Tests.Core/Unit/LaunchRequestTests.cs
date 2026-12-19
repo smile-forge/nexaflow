@@ -56,6 +56,16 @@ public class LaunchRequestTests
     }
 
     [TestMethod]
+    [CoversNode("web-default-browser")]
+    public void AWebLink_HandedToNexaflowAsABrowser_IsKeptAsTheLink()
+    {
+        Assert.AreEqual("https://example.com/news?id=7#top", LaunchRequest.Parse(["--open", "https://example.com/news?id=7#top"]).OpenPath);
+        Assert.AreEqual("http://intranet.example/", LaunchRequest.Parse(["--open", "\"http://intranet.example/\""]).OpenPath,
+                        "quoted, as Windows quotes %1");
+        Assert.AreEqual(Path.GetFullPath("page.html"), LaunchRequest.Parse(["--open", "page.html"]).OpenPath, "a page on this PC is still a path");
+    }
+
+    [TestMethod]
     public void WithNoWorkspaceOpen_TheItemGoesToTheFirst()
     {
         Workspace first = new() { Name = "Default" }, dev = new() { Name = "Dev" };

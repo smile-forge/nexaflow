@@ -7,7 +7,7 @@ namespace Nexaflow.Features.Common;
 /// <summary>
 /// A page open in the shell: title + breadcrumb + its lazily made view-model, plus the
 /// page kind and params used to recreate or reidentify it. How it is drawn is the UI layer's. Pages mutate their own
-/// observable surface directly (Title, Icon, Breadcrumbs) — the tab strip and breadcrumb
+/// observable surface directly (Title, Icon, IconPicture, IsBusy, Badge, Breadcrumbs) — the tab strip and breadcrumb
 /// bar are views onto these properties, not their owners.
 /// </summary>
 public partial class Page : ObservableObject
@@ -15,6 +15,15 @@ public partial class Page : ObservableObject
     [ObservableProperty] private string _title = string.Empty;
     [ObservableProperty] private string _icon  = string.Empty;
     [ObservableProperty] private bool   _isActive;
+
+    /// <summary>The page is at work — a web page loading, say: its tab shows it turning in place of its icon.</summary>
+    [ObservableProperty] private bool _isBusy;
+
+    /// <summary>A picture the tab shows in place of <see cref="Icon"/> — a web site's own icon — as PNG bytes; null for none.</summary>
+    [ObservableProperty] private byte[]? _iconPicture;
+
+    /// <summary>Something the page is doing that its tab says at a glance, after its title — sound playing, say; null for nothing.</summary>
+    [ObservableProperty] private PageBadge? _badge;
 
     /// <summary>
     /// Advisory security risk of letting the AI act within this page, shown as a badge when the page is

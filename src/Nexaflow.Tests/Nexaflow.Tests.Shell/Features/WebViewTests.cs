@@ -20,6 +20,8 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
+using Avalonia.Headless;
+using Avalonia.Input;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -71,7 +73,8 @@ public class WebViewTests
     }
 
     private static T Find<T>(Control root, string automationId) where T : Control
-        => root.GetLogicalDescendants().OfType<T>().Single(c => AutomationProperties.GetAutomationId(c) == automationId);
+        => root.GetLogicalDescendants().Concat(root.GetVisualDescendants()).OfType<T>().Distinct()
+               .Single(c => AutomationProperties.GetAutomationId(c) == automationId);
 
     /// <summary>A browser standing in for the real one: it answers each picture with the next of <paramref name="pictures"/>.</summary>
     private sealed class PicturingBrowser(params byte[]?[] pictures) : ILiveWebPage
@@ -91,6 +94,16 @@ public class WebViewTests
         public void Reload() { }
         public Task<WebScrollInfo?> ReadScrollAsync(CancellationToken ct) => Task.FromResult<WebScrollInfo?>(null);
         public Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct) => Task.CompletedTask;
+
+        public Task FindAsync(string term, bool matchCase) => Task.CompletedTask;
+        public void FindNext() { }
+        public void FindPrevious() { }
+        public void StopFinding() { }
+        public void SetZoom(double factor) { }
+        public void Print() { }
+        public void ProceedPast(Uri address) { }
+
+        public void SetMuted(bool muted) { }
     }
 
     private static byte[] Png(int width, int height)
@@ -113,17 +126,155 @@ public class WebViewTests
         try
         {
             Assert.AreEqual("Web_View", AutomationProperties.GetAutomationId(view));
-            foreach (var id in new[] { "Web_Back", "Web_Forward", "Web_Reload", "Web_OpenExternal" })
+            foreach (var id in new[] { "Web_Back", "Web_Forward", "Web_Reload", "Web_OpenExternal", "Web_Security", "Web_Pin", "Web_Find", "Web_Print" })
                 Assert.IsTrue(Find<Button>(view, id).IsEffectivelyVisible, id);
 
-            Assert.AreEqual(vm.CurrentUrl, Find<TextBlock>(view, "Web_Address").Text, "the address shown is the page's");
+            Assert.AreEqual(vm.CurrentUrl, Find<TextBox>(view, "Web_Address").Text, "the address shown is the page's");
             Assert.IsFalse(Find<Button>(view, "Web_Back").IsEffectivelyEnabled, "nowhere to go back to yet");
             Assert.IsFalse(Find<Button>(view, "Web_Forward").IsEffectivelyEnabled);
+            Assert.IsFalse(Find<Button>(view, "Web_Downloads").IsEffectivelyVisible, "no downloads, no button for them");
+            Assert.IsFalse(Find<Button>(view, "Web_Pin").IsEffectivelyEnabled, "a file is not pinned as a link");
 
             vm.ReportHistory(canGoBack: true, canGoForward: false);
             Settle(window);
             Assert.IsTrue(Find<Button>(view, "Web_Back").IsEffectivelyEnabled, "history to go back through");
             Assert.IsFalse(Find<Button>(view, "Web_Forward").IsEffectivelyEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    /// <summary>A browser standing in for the real one, noting where it is sent.</summary>
+    private sealed class SteeredBrowser : ILiveWebPage
+    {
+        public readonly List<Uri> Went = [];
+
+        public void Navigate(Uri address) => Went.Add(address);
+        public void GoBack() { }
+        public void GoForward() { }
+        public void Reload() { }
+        public Task<byte[]?> CapturePngAsync(double maxEdge, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+        public Task<WebScrollInfo?> ReadScrollAsync(CancellationToken ct) => Task.FromResult<WebScrollInfo?>(null);
+        public Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct) => Task.CompletedTask;
+
+        public Task FindAsync(string term, bool matchCase) => Task.CompletedTask;
+        public void FindNext() { }
+        public void FindPrevious() { }
+        public void StopFinding() { }
+        public void SetZoom(double factor) { }
+        public void Print() { }
+        public void ProceedPast(Uri address) { }
+
+        public void SetMuted(bool muted) { }
+    }
+
+    [TestMethod]
+    [CoversNode("web-address-bar")]
+    public void TheAddressBar_TypedIn_OffersWhereEnterGoes_EnterTakesTheBrowserThere_AndCtrlLComesBack() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        var browser = new SteeredBrowser();
+        vm.Live = browser;
+        var window = Show(view);
+        try
+        {
+            var box = Find<TextBox>(view, "Web_Address");
+            box.Focus();
+            Settle(window);
+            Assert.IsTrue(vm.AddressBar.IsEditing, "the caret in the bar begins typing");
+            Assert.AreEqual(box.Text, box.SelectedText, "with the address chosen, so what is typed replaces it");
+
+            window.KeyTextInput("bbc.co.uk");
+            Settle(window);
+            Assert.IsTrue(vm.AddressBar.IsOffering, "where Enter goes is offered under the bar");
+            var offered = Find<ListBox>(view, "Web_Suggestions");
+            Assert.IsTrue(offered.IsEffectivelyVisible);
+            Assert.AreEqual("https://bbc.co.uk/", ((WebSuggestion)offered.SelectedItem!).Address.AbsoluteUri);
+
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Settle(window);
+            Assert.AreEqual("https://bbc.co.uk/", browser.Went.Single().AbsoluteUri, "Enter took the browser there");
+            Assert.IsFalse(vm.AddressBar.IsEditing);
+            Assert.IsFalse(vm.AddressBar.IsOffering);
+
+            vm.ReportNavigationStarting("https://www.bbc.co.uk/");
+            Settle(window);
+            Assert.AreEqual("https://www.bbc.co.uk/", box.Text, "the bar follows the page once it is not typed in");
+
+            window.KeyPress(Key.L, RawInputModifiers.Control, PhysicalKey.L, "l");
+            Settle(window);
+            Assert.IsTrue(vm.AddressBar.IsEditing, "Ctrl+L puts the caret back in the bar");
+            Assert.AreEqual(box.Text, box.SelectedText, "with the whole address chosen");
+
+            window.KeyTextInput("half");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Settle(window);
+            Assert.AreEqual("https://www.bbc.co.uk/", box.Text, "Escape puts the page's address back");
+            Assert.AreEqual(1, browser.Went.Count, "and goes nowhere");
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    [CoversNode("web-keys")]
+    public void AKeyPressedInThePage_ReachesTheWindowsKeysAndTheTabs_AndTypingStaysThePages() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        vm.Live = new SteeredBrowser();
+        var window = Show(view);
+        var newTabs = 0;
+        window.KeyBindings.Add(new KeyBinding
+        {
+            Gesture = new KeyGesture(Key.T, KeyModifiers.Control),
+            Command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => newTabs++),
+        });
+        try
+        {
+            Assert.IsTrue(view.OfferPageKey(Key.T, KeyModifiers.Control), "the window's Ctrl+T, pressed in the page, is the window's");
+            Assert.AreEqual(1, newTabs);
+
+            Assert.IsTrue(view.OfferPageKey(Key.F, KeyModifiers.Control), "and the tab's Ctrl+F is the tab's");
+            Settle(window);
+            Assert.IsTrue(vm.FindBar.IsOpen);
+            Assert.IsTrue(Find<TextBox>(view, "Web_FindText").IsFocused, "with the caret in the find bar");
+
+            Assert.IsFalse(view.OfferPageKey(Key.A, KeyModifiers.None), "typing is the page's");
+            Assert.IsFalse(view.OfferPageKey(Key.B, KeyModifiers.Control), "a key nothing here takes goes on to the page");
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    [CoversNode("web-security")]
+    public void ACertificateThatFailed_AndAPageThatStopped_AreShownInPanelsInsteadOfThePage() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        var browser = new SteeredBrowser();
+        vm.Live = browser;
+        var window = Show(view);
+        try
+        {
+            var page = view.GetLogicalDescendants().OfType<NativeWebView>().Single();
+            vm.ReportNavigationStarting("https://expired.example/");
+            vm.ReportCertificateProblem(new CertificateProblem(new Uri("https://expired.example/"), WebCertificateError.Expired, null));
+            Settle(window);
+
+            Assert.IsTrue(Find<TextBlock>(view, "Web_CertificateHeading").IsEffectivelyVisible);
+            Assert.IsFalse(page.IsVisible, "the browser's window would cover the panel");
+            Assert.IsTrue(Find<Button>(view, "Web_CertificateBack").IsEffectivelyVisible);
+
+            Find<Button>(view, "Web_CertificateContinue").Command!.Execute(null);
+            Settle(window);
+            Assert.IsFalse(Find<TextBlock>(view, "Web_CertificateHeading").IsEffectivelyVisible);
+
+            vm.ReportCrash();
+            Settle(window);
+            Assert.IsTrue(Find<TextBlock>(view, "Web_CrashedHeading").IsEffectivelyVisible);
+            Find<Button>(view, "Web_CrashedReload").Command!.Execute(null);
+            Settle(window);
+            Assert.IsFalse(Find<TextBlock>(view, "Web_CrashedHeading").IsEffectivelyVisible);
         }
         finally { window.Close(); }
     });

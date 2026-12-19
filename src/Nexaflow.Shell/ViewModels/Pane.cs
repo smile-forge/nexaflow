@@ -33,6 +33,15 @@ public partial class Pane(PageViews views) : ObservableObject, IPaneNode
         ActivePage = page;
     }
 
+    /// <summary>Puts the page just after the active one, which stays in front — where a link opened in the background goes. In a pane
+    /// with no page, the page is its first, and in front.</summary>
+    public void AddInBackground(Page page)
+    {
+        var at = ActivePage is { } active ? Pages.IndexOf(active) + 1 : 0;
+        Pages.Insert(Math.Clamp(at, 0, Pages.Count), page);
+        ActivePage ??= page;
+    }
+
     /// <summary>Removes the page; if it was active, activates the adjacent page (or null when empty).</summary>
     public void Remove(Page page)
     {

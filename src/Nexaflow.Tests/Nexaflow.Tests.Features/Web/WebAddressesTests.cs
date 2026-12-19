@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using Nexaflow.Features.Web;
 using Nexaflow.Features.Web.Model;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
@@ -52,6 +53,65 @@ public class WebAddressesTests
     [DataRow("", "nothing")]
     public void AnythingElse_IsWords(string typed, string because)
         => Assert.IsNull(WebAddresses.FromTyped(typed), because);
+
+    [TestMethod]
+    [CoversNode("web-address-bar")]
+    [DataRow("bbc.co.uk", "https://bbc.co.uk/")]
+    [DataRow("example.com/news?id=1", "https://example.com/news?id=1")]
+    [DataRow("www.example.com", "https://www.example.com/")]
+    [DataRow("bücher.de", "https://bücher.de/")]
+    [DataRow("localhost:5000/app", "http://localhost:5000/app")]
+    [DataRow("192.168.1.10", "http://192.168.1.10/")]
+    [DataRow("[::1]:8080", "http://[::1]:8080/")]
+    [DataRow("http://example.com/a", "http://example.com/a")]
+    [DataRow("file:///C:/pages/a.html", "file:///C:/pages/a.html")]
+    [DataRow("about:blank", "about:blank")]
+    public void TheAddressBar_GoesToAnAddress_ItsSchemePutInFrontWhereItWasLeftOff(string typed, string address)
+    {
+        var destination = WebAddresses.FromAddressBar(typed, new WebConfig());
+
+        Assert.IsNotNull(destination, typed);
+        Assert.IsFalse(destination.IsSearch, typed);
+        Assert.AreEqual(address, destination.Address.AbsoluteUri);
+    }
+
+    [TestMethod]
+    [CoversNode("web-address-bar")]
+    [DataRow("weather tomorrow", "weather%20tomorrow", "words")]
+    [DataRow("nexaflow", "nexaflow", "one word, with no dot")]
+    [DataRow("? example.com", "example.com", "a question mark asks for a search, whatever follows")]
+    [DataRow("someone@example.com", "someone%40example.com", "an email address")]
+    [DataRow("1.5", "1.5", "a number")]
+    [DataRow("ftp://example.com", "ftp%3A%2F%2Fexample.com", "a scheme a Web tab does not go to")]
+    [DataRow("javascript:alert(1)", "javascript%3Aalert%281%29", "script")]
+    public void TheAddressBar_SearchesForAnythingElse(string typed, string terms, string because)
+    {
+        var destination = WebAddresses.FromAddressBar(typed, new WebConfig());
+
+        Assert.IsNotNull(destination, because);
+        Assert.IsTrue(destination.IsSearch, because);
+        Assert.AreEqual("https://www.google.com/search?q=" + terms, destination.Address.AbsoluteUri, because);
+    }
+
+    [TestMethod]
+    [CoversNode("web-address-bar")]
+    public void TheAddressBar_GoesNowhere_WithNothingTyped()
+    {
+        Assert.IsNull(WebAddresses.FromAddressBar("   ", new WebConfig()));
+        Assert.IsNull(WebAddresses.FromAddressBar("?", new WebConfig()));
+    }
+
+    [TestMethod]
+    [CoversNode("web-address-bar")]
+    public void ASearchIsMadeWithTheWorkspacesSearchAddress_AndOneThatCannotSearch_FallsBackToGoogle()
+    {
+        var duck = new WebConfig { SearchAddress = "https://duckduckgo.com/?q=%s" };
+        Assert.AreEqual("https://duckduckgo.com/?q=two%20words", WebAddresses.FromAddressBar("two words", duck)!.Address.AbsoluteUri);
+
+        foreach (var broken in new[] { "not an address %s", "https://example.com/no-place-for-words", "javascript:%s" })
+            Assert.AreEqual("https://www.google.com/search?q=word",
+                            new WebConfig { SearchAddress = broken }.SearchAddressFor("word").AbsoluteUri, broken);
+    }
 
     [TestMethod]
     [CoversNode("web-viewer")]

@@ -99,6 +99,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     // tab follow the pane that owns it. This keeps ShellServices pane-agnostic — it deals in windows,
     // and the window resolves which of its panes the tab lives in.
     void IWindowHost.AddTab(Page tab) { FocusedPane.Add(tab); ChatInputFocusRequested?.Invoke(); }
+    void IWindowHost.AddTabInBackground(Page tab) => FocusedPane.AddInBackground(tab);
 
     // Split off (or focus the existing) right pane so the next AddTab lands there — backs "Open in
     // right pane". SplitEmpty already creates the pane and focuses it; when already split we just refocus.
@@ -925,6 +926,22 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     {
         if (AnyOverlayCoversPage) return;
         if (ActiveTab is { } tab) CloseTab(tab);
+    }
+
+    /// <summary>Ctrl+T: a new tab, on the web page a new tab opens on.</summary>
+    [RelayCommand]
+    private void OpenNewTab()
+    {
+        if (AnyOverlayCoversPage) return;
+        _shellServices.OpenNewTab();
+    }
+
+    /// <summary>Ctrl+Shift+T: the tab closed last, open again.</summary>
+    [RelayCommand]
+    private void ReopenClosedTab()
+    {
+        if (AnyOverlayCoversPage) return;
+        _shellServices.ReopenClosedTab(ActiveTab);
     }
 
     /// <summary>Ctrl+PageDown: the focused pane's next tab comes forward, round from the last to the first.</summary>

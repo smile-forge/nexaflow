@@ -39,6 +39,15 @@ internal sealed class FakeWindowHost : IWindowHost
     public void Rejoin(WorkspaceRuntime from, WorkspaceRuntime to) => Rejoined.Add(to);
 
     public void AddTab(Page tab) => _tabs.Insert(0, tab);
+
+    /// <summary>The tabs added in the background, the tab in front left in front.</summary>
+    public List<Page> AddedInBackground { get; } = [];
+
+    public void AddTabInBackground(Page tab)
+    {
+        _tabs.Add(tab);
+        AddedInBackground.Add(tab);
+    }
     public void FocusSecondPane() { }   // no pane model in the stub; AddTab still records the tab
     public void RemoveTab(Page tab) => _tabs.Remove(tab);
     public void BringToFront(Page tab) { }

@@ -1,0 +1,545 @@
+{
+  "branch": "claude/nexaflow-browser-experience-64be80",
+  "nodes": {
+    "web-address-bar": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/WebAddressBar.cs",
+          "class": "WebAddressBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebAddresses.cs",
+          "class": "WebAddresses",
+          "method": "FromAddressBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "OnAddressKeyDown"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebAddressBarTests.cs",
+            "class": "WebAddressBarTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/WebViewTests.cs",
+            "class": "WebViewTests",
+            "method": "TheAddressBar_TypedIn_OffersWhereEnterGoes_EnterTakesTheBrowserThere_AndCtrlLComesBack"
+          }
+        ]
+      }
+    },
+    "web-history": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebHistory.cs",
+          "class": "WebHistory"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebHistoryTests.cs",
+            "class": "WebHistoryTests"
+          }
+        ]
+      }
+    },
+    "web-new-windows": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebWindowRequests.cs",
+          "class": "WebWindowRequests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/NewWebWindow.cs",
+          "class": "NewWebWindow"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebWindowTests.cs",
+            "class": "WebWindowTests"
+          }
+        ]
+      }
+    },
+    "web-security": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebConnection.cs",
+          "class": "WebConnection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/CertificateProblem.cs",
+          "class": "CertificateProblem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnCertificateError"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnProcessFailed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "PutBrowserBack"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebSecurityTests.cs",
+            "class": "WebSecurityTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/WebViewTests.cs",
+            "class": "WebViewTests",
+            "method": "ACertificateThatFailed_AndAPageThatStopped_AreShownInPanelsInsteadOfThePage"
+          }
+        ]
+      }
+    },
+    "web-page-tools": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/WebFindBar.cs",
+          "class": "WebFindBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/WebZoomLevels.cs",
+          "class": "WebZoomLevels"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "ReportZoom"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserController.cs",
+          "class": "BrowserController"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebPageToolsTests.cs",
+            "class": "WebPageToolsTests"
+          }
+        ]
+      }
+    },
+    "web-keys": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "OfferPageKey"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "TakeTabKey"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnBrowserKey"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/Windows/WindowsSystemInput.cs",
+          "class": "WindowsSystemInput",
+          "method": "KeyFromNativeCode"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/Windows/WindowsSystemInput.cs",
+          "class": "WindowsSystemInput",
+          "method": "TakeKeyboardBack"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/WebViewTests.cs",
+            "class": "WebViewTests",
+            "method": "AKeyPressedInThePage_ReachesTheWindowsKeysAndTheTabs_AndTypingStaysThePages"
+          }
+        ]
+      }
+    },
+    "web-downloads": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/WebDownloads.cs",
+          "class": "WebDownloads"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/WebDownload.cs",
+          "class": "WebDownload"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Model/DownloadFileNames.cs",
+          "class": "DownloadFileNames"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/NewWebDownload.cs",
+          "class": "NewWebDownload"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebDownloadsTests.cs",
+            "class": "WebDownloadsTests"
+          }
+        ]
+      }
+    },
+    "web-url-pin": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/RibbonHandlers/UrlRibbonPinHandler.cs",
+          "class": "UrlRibbonPinHandler",
+          "method": "Pin"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/WebObjectHandler.cs",
+          "class": "WebObjectHandler",
+          "method": "Handle"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "PinToRibbon"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebUrlRoutingTests.cs",
+            "class": "WebUrlRoutingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebPageToolsTests.cs",
+            "class": "WebPageToolsTests",
+            "method": "TheStar_PinsAWebPageToTheRibbon_AndNotAFile"
+          }
+        ]
+      }
+    },
+    "win-cux-reopen-tab": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/ShellServices.cs",
+          "class": "ShellServices",
+          "method": "ReopenClosedTab"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/ShellServices.cs",
+          "class": "ShellServices",
+          "method": "OpenNewTab"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/ViewModels/NexaWindowViewModel.cs",
+          "class": "NexaWindowViewModel",
+          "method": "ReopenClosedTab"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ShellServicesTests.cs",
+            "class": "ShellServicesTests",
+            "method": "AClosedTab_IsReopenedOnWhatItShowed_LatestFirst_AndEachOnce"
+          }
+        ]
+      }
+    },
+    "web-breadcrumbs": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/WebPageChrome.cs",
+          "class": "WebPageChrome",
+          "method": "Crumbs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/WebPageChrome.cs",
+          "class": "WebPageChrome",
+          "method": "ShowCrumbs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "ReportAddress"
+        }
+      ]
+    },
+    "web-full-screen": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "EnterFullScreen"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.axaml.cs",
+          "class": "HtmlView",
+          "method": "PutPageBack"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/FullScreenWebWindow.axaml.cs",
+          "class": "FullScreenWebWindow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "LeaveFullScreen"
+        }
+      ]
+    },
+    "web-tab-activity": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/HtmlTabRegistration.cs",
+          "class": "HtmlTabRegistration",
+          "method": "ShowActivity"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnSiteIconChanged"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Controls/TabStrip.axaml.cs",
+          "class": "TabStrip",
+          "method": "BuildTab"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/PageBadge.cs",
+          "class": "PageBadge"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebSoundTests.cs",
+            "class": "WebSoundTests",
+            "method": "TheTab_TurnsWhileThePageLoads_ShowsTheSitesIcon_AndSaysWhetherItsSoundIsHeard"
+          }
+        ]
+      }
+    },
+    "web-sound": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "ApplySound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs",
+          "class": "HtmlViewModel",
+          "method": "ToggleSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "SetMuted"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebSoundTests.cs",
+            "class": "WebSoundTests"
+          }
+        ]
+      }
+    },
+    "web-background-links": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnCoreNewWindowRequested"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/ViewModels/Pane.cs",
+          "class": "Pane",
+          "method": "AddInBackground"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/ShellServices.cs",
+          "class": "ShellServices",
+          "method": "OpenTabCore"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ShellServicesTests.cs",
+            "class": "ShellServicesTests",
+            "method": "ATabOpenedInTheBackground_JoinsTheWindow_AndTheTabInFrontStaysInFront"
+          }
+        ]
+      }
+    },
+    "web-default-browser": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "nexaflowSetup/Browser.wxs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/LaunchRequest.cs",
+          "class": "LaunchRequest",
+          "method": "OpenTarget"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/LaunchRequestTests.cs",
+            "class": "LaunchRequestTests",
+            "method": "AWebLink_HandedToNexaflowAsABrowser_IsKeptAsTheLink"
+          }
+        ]
+      }
+    },
+    "web-passwords": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnAdapterCreated"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/WebConfig.cs",
+          "class": "WebConfig"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebPageToolsTests.cs",
+            "class": "WebPageToolsTests",
+            "method": "Passwords_AreOfferedToBeSaved_UnlessTheWorkspaceSaysNot"
+          }
+        ]
+      }
+    },
+    "images-recipe": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/ImageEditSession.cs",
+          "class": "ImageEditSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Pictures/Metadata/PictureDataHash.cs",
+          "class": "PictureDataHash"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 31,
+  "touched_nodes": [
+    "images-recipe",
+    "web-address-bar",
+    "web-background-links",
+    "web-breadcrumbs",
+    "web-default-browser",
+    "web-downloads",
+    "web-full-screen",
+    "web-history",
+    "web-keys",
+    "web-new-windows",
+    "web-page-tools",
+    "web-passwords",
+    "web-security",
+    "web-sound",
+    "web-tab-activity",
+    "web-url-pin",
+    "win-cux-reopen-tab"
+  ]
+}
