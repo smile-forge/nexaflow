@@ -282,9 +282,9 @@ action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit to
 
 
 
-action:Logs/Log_CopySelected  unreviewed
-action:Logs/Log_Follow  unreviewed
-action:Logs/Log_LineNumbers  unreviewed
+action:Logs/Log_CopySelected  no-tool: the clipboard is the person's; read_selected_lines gives the model the lines
+
+
 action:Model3D/Model3D_InspectorToggle  unreviewed
 action:Model3D/Model3D_ResetView  unreviewed
 action:Network/Net_Discover  unreviewed
@@ -885,15 +885,15 @@ action:Json/Json_InlineTable  no-tool: a readout of a node shown as a table; que
 action:Json/Json_Modified  no-tool: a readout; the model is told '(unsaved changes)' in the page's context
 action:Json/Json_RootTable  no-tool: a readout of the document shown as a table; read_json reads it
 action:Json/JsonView  no-tool: the page itself
-action:Logs/Log_Document  unreviewed
-action:Logs/Log_Encoding  unreviewed
-action:Logs/Log_FilterEndDate  unreviewed
-action:Logs/Log_FilterEndTime  unreviewed
-action:Logs/Log_FilterRegex  unreviewed
-action:Logs/Log_FilterStartDate  unreviewed
-action:Logs/Log_FilterStartTime  unreviewed
-action:Logs/Log_HighlightTerm  unreviewed
-action:Logs/LogView  unreviewed
+action:Logs/Log_Document  no-tool: a readout of the lines on screen; read_tail and read_lines give the model any lines
+
+action:Logs/Log_FilterEndDate  no-tool: an input of set_time_filter, which takes the whole range
+action:Logs/Log_FilterEndTime  no-tool: an input of set_time_filter, which takes the whole range
+
+action:Logs/Log_FilterStartDate  no-tool: an input of set_time_filter, which takes the whole range
+action:Logs/Log_FilterStartTime  no-tool: an input of set_time_filter, which takes the whole range
+
+action:Logs/LogView  no-tool: the page itself
 action:Logs/Log_Format  no-tool: a readout of what the page shows, not something a user does
 action:Logs/Log_Lines  no-tool: a readout of what the page shows, not something a user does
 action:Model3D/Model3D_Stage  unreviewed
