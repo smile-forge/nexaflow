@@ -78,7 +78,8 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
           + "\"text\": \"…\"} or {\"kind\": \"pen\"|\"highlighter\", \"points\": [[x, y], …]}, each with \"colour\": \"#RRGGBB\" and, "
           + "where the markup panel's own should not do, \"weight\": 1-20 (a line's), \"size\": 1-20 (text's), \"font\", \"backing\": "
           + "true|false (text's plate), \"fill\": true|false (a box's wash)] — edit_annotations changes or removes them after. "
-          + "'background' is \"remove\", keeping what is selected, or \"keep\" to put it back. "
+          + "'background' is \"remove\", keeping what is selected, or \"keep\" to put it back. 'export' sets how save_picture and the "
+          + "user's Save write it: {\"quality\": 50-100 (a JPEG's), \"strip_metadata\": true|false (where and when it was taken left out)}. "
           + "Answers with the edits as they now stand. " + Coordinates,
             [
                 new ClientToolParameter("adjust", "Slider values by name.", Required: false, Type: "object"),
@@ -90,6 +91,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 new ClientToolParameter("resize", "{\"percent\": n} or {\"width\": w, \"height\": h}.", Required: false, Type: "object"),
                 new ClientToolParameter("annotate", "Annotations to add.", Required: false, Type: "array", ItemType: "object"),
                 new ClientToolParameter("background", "remove (keeping what is selected) or keep.", Required: false, Choices: ["remove", "keep"]),
+                new ClientToolParameter("export", "{\"quality\": 50-100, \"strip_metadata\": true|false}.", Required: false, Type: "object"),
             ],
             ToolSafety.SafeOperation,
             async (args, _) => await EditPictureAsync(args)),
@@ -351,7 +353,8 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             ["restore"] = recipe.Restore is { } r ? new JsonObject { ["scale"] = r.Scale, ["faces"] = r.Faces, ["strength"] = Math.Round(r.Strength * 100) } : null,
             ["background_removed"] = recipe.CutOut is not null,
             ["erasures"] = recipe.Erasures.Length,
-            ["annotations"] = artist.MarkupTarget?.Markup.Length ?? recipe.Markup.Length,
+    ["annotations"] = artist.MarkupTarget?.Markup.Length ?? recipe.Markup.Length,
+            ["export"] = new JsonObject { ["quality"] = recipe.Export.JpegQuality, ["strip_metadata"] = recipe.Export.StripMetadata },
         };
         return edits;
     }
@@ -485,11 +488,12 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     private sealed record PictureEdit(
         IReadOnlyList<(double Value, Action<ImageEditorViewModel, double> Set)> Sliders, bool Auto, int Turns, bool? FlipAcross,
         double? Straighten, PictureBox? Crop, bool Uncrop, double? Percent, int? Width, int? Height, IReadOnlyList<NoteAsked> Notes,
-        string? Background)
+        string? Background, int? Quality = null, bool? StripMetadata = null)
     {
         /// <summary>Whether it changes the picture's own edits — anything but annotations, which go on notes.</summary>
         public bool EditsThePicture => Sliders.Count > 0 || Auto || Turns != 0 || FlipAcross is not null || Straighten is not null || Crop is not null || Uncrop
-                                       || Percent is not null || Width is not null || Height is not null || !string.IsNullOrEmpty(Background);
+                                       || Percent is not null || Width is not null || Height is not null || !string.IsNullOrEmpty(Background)
+                                       || Quality is not null || StripMetadata is not null;
     }
 
     /// <summary>An annotation as asked for: which markup tool would draw it, where, in what colour (the editor's ink when none), and its words.</summary>
@@ -529,7 +533,9 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                     if (edit.Width is { } w) editor.ResizeWidth = w;
                     if (edit.Height is { } h) editor.ResizeHeight = h;
                 }
-                if (edit.Notes.Count > 0) Annotate(artist, edit.Notes);
+    if (edit.Notes.Count > 0) Annotate(artist, edit.Notes);
+                if (edit.Quality is { } quality) editor.Quality = quality;
+                if (edit.StripMetadata is { } strip) editor.StripMetadata = strip;
                 if (edit.Background == "remove")
                 {
                     if (!editor.RemoveBackgroundCommand.CanExecute(null))
@@ -623,12 +629,24 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 if (ReadNote(node as JsonObject, out var note) is { } bad) return bad;
                 notes.Add(note!);
             }
+    int? quality = null;
+        bool? strip = null;
+        if (args["export"] is JsonObject export)
+        {
+            if (export["quality"] is { } q)
+            {
+                if (Number(q) is not { } value || value is < 50 or > 100) return ToolResult.Error("no such quality", "export.quality is from 50 to 100.");
+                quality = (int)Math.Round(value);
+            }
+            if (export["strip_metadata"] is JsonValue stripping && stripping.TryGetValue<bool>(out var stripped)) strip = stripped;
+            if (quality is null && strip is null) return ToolResult.Error("no export", "export takes quality and/or strip_metadata.");
+        }
         var background = ToolArgs.Str(args, "background");
         if (background is { Length: > 0 } && background is not ("remove" or "keep")) return ToolResult.Error("no such background", "background is remove or keep.");
         if (sliders.Count == 0 && !auto && turns == 0 && across is null && straighten is null && crop is null && !uncrop
-            && percent is null && width is null && height is null && notes.Count == 0 && string.IsNullOrEmpty(background))
-            return ToolResult.Error("nothing to edit", "Say what should change: adjust, auto_enhance, turn, flip, straighten, crop, resize, annotate or background.");
-        edit = new PictureEdit(sliders, auto, turns, across, straighten, crop, uncrop, percent, width, height, notes, background);
+            && percent is null && width is null && height is null && notes.Count == 0 && string.IsNullOrEmpty(background) && quality is null && strip is null)
+            return ToolResult.Error("nothing to edit", "Say what should change: adjust, auto_enhance, turn, flip, straighten, crop, resize, annotate, background or export.");
+        edit = new PictureEdit(sliders, auto, turns, across, straighten, crop, uncrop, percent, width, height, notes, background, quality, strip);
         return null;
     }
 

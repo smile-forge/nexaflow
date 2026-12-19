@@ -162,7 +162,7 @@ action:Images/Image_EditRevert  no-tool: history undoes the edits
 
 action:Images/Image_EditSaveOptions  no-tool: visual - shows the save options, which save_picture saves with
 action:Images/Image_EditShowLayers  no-tool: visual - shows the picture before its edits, or its layers' bounds
-action:Images/Image_EditStripMetadata  gap — save_picture keeps or strips the metadata as the person set it: the model cannot choose
+
 
 action:Images/Image_EditToolAdjust  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EditToolCrop  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
@@ -803,7 +803,7 @@ action:Images/Image_DetailsPanel  no-tool: the panel itself, not something a use
 action:Images/Image_EditCanvas  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 
 
-action:Images/Image_EditQuality  gap — save_picture saves at the quality the person set: the model cannot choose it
+
 
 
 action:Images/Image_EraseBrushSize  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase

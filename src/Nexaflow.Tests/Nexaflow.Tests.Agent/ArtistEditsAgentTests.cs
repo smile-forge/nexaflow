@@ -353,4 +353,23 @@ public class ArtistEditsAgentTests
         Assert.AreEqual("", Drawn(agent), "clear leaves no annotations");
         Assert.AreEqual(Drawn(hand), Drawn(agent), "Clear and edit_annotations' clear");
     });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_EditQuality")]
+    [AgentCovers("action:Images/Image_EditStripMetadata")]
+    [CoversNode("images-edit-ai-edit-picture")]
+    public void HowItIsSaved_IsSetAsEditPicturesExportSetsIt() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+
+        hand.Press("Image_EditSaveOptions");
+        hand.Slide("Image_EditQuality", 70);
+        hand.Toggle("Image_EditStripMetadata");
+        await DoneAsync(agent, "edit_picture", new JsonObject { ["export"] = new JsonObject { ["quality"] = 70, ["strip_metadata"] = true } });
+
+        await AssertAlikeAsync(hand, agent, recipe => recipe.Export, "the save options set by hand and edit_picture's export");
+        await AssertDescribedAlikeAsync(hand, agent, "the save options set by hand and edit_picture's export");
+    });
 }
