@@ -583,10 +583,143 @@
           }
         ]
       }
+    },
+    "scratchpad-ai-act-style-note": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ClientTools/ScratchpadBoardTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "StyleNote_LeavesANoteAsTheHeadersRibbonDoes"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-remove-note": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ClientTools/ScratchpadBoardTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "RemoveNote_SendsANoteToTheBinAsItsCloseButtonDoes_OnlyOnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-list-recycle-bin": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ClientTools/ScratchpadBoardTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "TheRecycleBin_IsListedShownRestoredAndDeletedFrom_AsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-restore-note": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ClientTools/ScratchpadBoardTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "TheRecycleBin_IsListedShownRestoredAndDeletedFrom_AsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-delete-from-bin": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ClientTools/ScratchpadBoardTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "TheRecycleBin_IsListedShownRestoredAndDeletedFrom_AsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-show-recycle-bin": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ClientTools/ScratchpadBoardTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "TheRecycleBin_IsListedShownRestoredAndDeletedFrom_AsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "scratchpad-ai-act-empty-recycle-bin": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ClientTools/ScratchpadBoardTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ScratchpadAgentTests.cs",
+            "class": "ScratchpadAgentTests",
+            "method": "EmptyRecycleBin_DeletesWhatIsInTheBinAsItsMenuItemDoes_OnlyOnceTheUserAllows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 55,
+  "changed_sets": 69,
   "touched_nodes": [
     "code-ai-act-run-editor-command",
     "code-ai-act-set-encoding",
@@ -603,6 +736,13 @@
     "log-viewer-ai-act-set-encoding",
     "log-viewer-ai-act-set-regex-filter",
     "log-viewer-ai-act-set-view-options",
+    "scratchpad-ai-act-delete-from-bin",
+    "scratchpad-ai-act-empty-recycle-bin",
+    "scratchpad-ai-act-list-recycle-bin",
+    "scratchpad-ai-act-remove-note",
+    "scratchpad-ai-act-restore-note",
+    "scratchpad-ai-act-show-recycle-bin",
+    "scratchpad-ai-act-style-note",
     "solver-ai-act-remove-result",
     "solver-ai-act-set-definition",
     "solver-ai-act-use-result-as-definition",
