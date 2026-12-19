@@ -510,21 +510,21 @@ action:UsbProbe/UsbDevice_SaveDebug  unreviewed
 action:UsbProbe/UsbDevice_ShowInTree  unreviewed
 action:UsbProbe/UsbDevice_TileToggle  unreviewed
 action:UsbProbe/UsbOpt_CheckNow  unreviewed
-action:Video/Video_BigPlay  unreviewed
-action:Video/Video_ClickCatcher  unreviewed
-action:Video/Video_CutOutFrame  unreviewed
-action:Video/Video_Fullscreen  unreviewed
-action:Video/Video_FullscreenClickCatcher  unreviewed
-action:Video/Video_GenerateDownload  unreviewed
-action:Video/Video_InfoToggle  unreviewed
-action:Video/Video_Keyframe  unreviewed
-action:Video/Video_Mute  unreviewed
-action:Video/Video_PlayPause  unreviewed
-action:Video/Video_SceneStripToggle  unreviewed
-action:Video/Video_Speed  unreviewed
-action:Video/Video_StepBack  unreviewed
-action:Video/Video_StepForward  unreviewed
-action:Video/Video_Subtitles  unreviewed
+
+
+
+action:Video/Video_Fullscreen  no-tool: visual - the person's own window; the picture is the same
+action:Video/Video_FullscreenClickCatcher  no-tool: the fullscreen window's copy of Video_ClickCatcher; video_playback plays and pauses
+action:Video/Video_GenerateDownload  no-tool: fetches a model, the person's to download
+action:Video/Video_InfoToggle  no-tool: visual - folds the info panel; get_media_info gives the model what it lists
+
+
+
+action:Video/Video_SceneStripToggle  no-tool: visual - folds the strip; video_go_to_scene lists its scenes
+
+
+
+
 action:VirtualDisk/VirtualDisk_Extract  unreviewed
 action:VirtualDisk/VirtualDisk_Mount  unreviewed
 action:Web/Web_Back  unreviewed
@@ -1264,20 +1264,20 @@ action:UsbProbe/UsbDevice_Tiles  unreviewed
 action:UsbProbe/UsbDeviceView  unreviewed
 action:UsbProbe/UsbOpt_CheckMonthly  unreviewed
 action:UsbProbe/UsbProbeView  unreviewed
-action:Video/Video_GenerateKeepOut  unreviewed
-action:Video/Video_GenerateLength  unreviewed
-action:Video/Video_GenerateOptions  unreviewed
-action:Video/Video_GeneratePrompt  unreviewed
-action:Video/Video_GenerateSeed  unreviewed
-action:Video/Video_GenerateShape  unreviewed
-action:Video/Video_GenerateSize  unreviewed
-action:Video/Video_SeekBar  unreviewed
-action:Video/Video_Speed_1_25x  unreviewed
-action:Video/Video_Speed_1_5x  unreviewed
-action:Video/Video_Speed_1x  unreviewed
-action:Video/Video_Speed_2x  unreviewed
-action:Video/Video_Volume  unreviewed
-action:Video/VideoView  unreviewed
+action:Video/Video_GenerateKeepOut  no-tool: an input the generate_video tool takes as 'negative_prompt'
+action:Video/Video_GenerateLength  no-tool: an input the generate_video tool takes as 'seconds'
+action:Video/Video_GenerateOptions  no-tool: the options generate_video takes, as a group
+action:Video/Video_GeneratePrompt  no-tool: an input the generate_video tool takes as 'prompt'
+action:Video/Video_GenerateSeed  no-tool: an input the generate_video tool takes as 'seed'
+action:Video/Video_GenerateShape  no-tool: an input the generate_video tool takes as 'shape'
+action:Video/Video_GenerateSize  no-tool: an input the generate_video tool takes as 'resolution'
+
+
+
+
+
+
+action:Video/VideoView  no-tool: the page itself, not something a user does
 action:VirtualDisk/VirtualDisk_Contents  unreviewed
 action:VirtualDisk/VirtualDisk_Format  unreviewed
 action:VirtualDisk/VirtualDisk_Status  unreviewed

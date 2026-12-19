@@ -340,10 +340,130 @@
           }
         ]
       }
+    },
+    "video-ai-act-playback": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.Assistant.cs",
+          "class": "VideoViewModel",
+          "method": "PlaybackAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "VideoPlayback_PlaysAndPauses_AsTheTransportAndTheSurfaceDo"
+          }
+        ]
+      }
+    },
+    "video-ai-act-set-sound": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.Assistant.cs",
+          "class": "VideoViewModel",
+          "method": "SetSoundAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "VideoSetSound_SetsVolumeAndMute_AsTheSliderAndTheMuteButtonDo"
+          }
+        ]
+      }
+    },
+    "video-ai-act-set-speed": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.Assistant.cs",
+          "class": "VideoViewModel",
+          "method": "SetSpeedAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "VideoSetSpeed_SetsThePlaybackSpeed_AsTheSpeedMenuDoes"
+          }
+        ]
+      }
+    },
+    "video-ai-act-set-subtitles": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.Assistant.cs",
+          "class": "VideoViewModel",
+          "method": "SetSubtitlesAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "VideoSetSubtitles_SaysWhenTheVideoHasNone_AsTheCaptionMenuOffersOnlyOff"
+          }
+        ]
+      }
+    },
+    "video-ai-act-go-to-scene": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.Assistant.cs",
+          "class": "VideoViewModel",
+          "method": "GoToSceneAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "VideoGoToScene_JumpsAsTheStripDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "video-ai-act-cut-out-frame": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.Assistant.cs",
+          "class": "VideoViewModel",
+          "method": "CutOutFrameAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VideoAgentTests.cs",
+            "class": "VideoAgentTests",
+            "method": "VideoCutOutFrame_OpensTheFrameInThePictureEditor_AsTheButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 30,
+  "changed_sets": 42,
   "touched_nodes": [
     "executable-ai-act",
     "executable-ai-act-extract-resources",
@@ -360,6 +480,12 @@
     "pdf-ai-act-set-zoom",
     "pdf-ai-act-show-find",
     "pdf-ai-act-undo",
-    "pdf-ai-act-view-page"
+    "pdf-ai-act-view-page",
+    "video-ai-act-cut-out-frame",
+    "video-ai-act-go-to-scene",
+    "video-ai-act-playback",
+    "video-ai-act-set-sound",
+    "video-ai-act-set-speed",
+    "video-ai-act-set-subtitles"
   ]
 }
