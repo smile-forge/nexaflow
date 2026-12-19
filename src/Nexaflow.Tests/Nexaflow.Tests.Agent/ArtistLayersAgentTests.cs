@@ -7,6 +7,7 @@ using Nexaflow.Features.Images.ViewModels;
 using SkiaSharp;
 
 using static Nexaflow.Tests.Agent.ArtistPages;
+using Nexaflow.Features.Images.Editing.Layers;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -306,5 +307,102 @@ public class ArtistLayersAgentTests
         await DoneAsync(agent, "select_in_picture", new JsonObject { ["whole"] = "none" });
         await AssertDescribedAlikeAsync(hand, agent, "the bucket and select_in_picture's colour then edit_layers' fill");
         Assert.AreEqual(PixelsOf(hand), PixelsOf(agent), "the bucket and select_in_picture's colour then edit_layers' fill leave the pixels alike");
+    });
+
+    /// <summary>A stroke of the Paint panel's tip through <paramref name="points"/>, pressed and dragged as the canvas paints one.</summary>
+    private static void Painted(OpenedPage page, params (float X, float Y)[] points)
+    {
+        var painting = ModelOf(page).Painting;
+        Assert.IsTrue(painting.BeginStroke(new SKPoint(points[0].X, points[0].Y), 1f), "the active layer takes paint");
+        foreach (var (x, y) in points.Skip(1)) painting.ContinueStroke(new SKPoint(x, y), 1f);
+        painting.EndStroke();
+        page.Settle();
+    }
+
+    private static JsonArray PointsOf(params (float X, float Y)[] points) => new([.. points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]);
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_PaintBrush")]
+    [AgentCovers("action:Images/Image_PaintEraser")]
+    [AgentCovers("action:Images/Image_PaintSize")]
+    [AgentCovers("action:Images/Image_PaintHardness")]
+    [AgentCovers("action:Images/Image_PaintOpacity")]
+    [AgentCovers("action:Images/Image_PaintFlow")]
+    [CoversNode("images-edit-ai-edit-layers")]
+    public void BrushAndEraserStrokes_ArePaintedAsEditLayersPaintsThem() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await ThreeLayersAsync();
+        using var hand = byHand;
+        using var agent = byAgent;
+        hand.Choose("Image_EditToolPaint");
+        hand.Choose("Image_PaintBrush");
+        hand.Slide("Image_PaintSize", 12);
+        hand.Slide("Image_PaintHardness", 40);
+        hand.Slide("Image_PaintOpacity", 70);
+    hand.Slide("Image_PaintFlow", 50);
+        double ownSize = ModelOf(agent).Painting.Size;
+
+        (float, float)[] stroke = [(10, 10), (40, 20), (55, 40)];
+        Painted(hand, stroke);
+        await DoneAsync(agent, "edit_layers", Ops(Op("paint", ("points", PointsOf(stroke)), ("size", 12), ("hardness", 40), ("opacity", 70), ("flow", 50))));
+        Assert.AreEqual(PixelsOf(hand), PixelsOf(agent), "a brush stroke painted and edit_layers' paint leave the pixels alike");
+
+        hand.Choose("Image_PaintEraser");
+        (float, float)[] rub = [(20, 5), (22, 25), (20, 45)];
+        Painted(hand, rub);
+        await DoneAsync(agent, "edit_layers", Ops(Op("paint", ("points", PointsOf(rub)), ("tool", "eraser"), ("size", 12), ("hardness", 40), ("opacity", 70), ("flow", 50))));
+        Assert.AreEqual(PixelsOf(hand), PixelsOf(agent), "an eraser stroke and edit_layers' paint with the eraser leave the pixels alike");
+        await AssertDescribedAlikeAsync(hand, agent, "strokes painted by hand and by edit_layers");
+        Assert.AreEqual(ownSize, ModelOf(agent).Painting.Size, "the panel's own brush is put back after the assistant's stroke");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_LayersColourMode")]
+    [AgentCovers("action:Images/Image_LayersColourDepth")]
+    [AgentCovers("action:Images/Image_LayersConvertColour")]
+    [AgentCovers("action:Images/Image_PaintIntensity")]
+    [CoversNode("images-edit-ai-edit-layers")]
+    public void ThePicturesColour_IsConvertedAsEditLayersConvertsIt_AndLightIsPaintedInto32Bits() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await ThreeLayersAsync();
+        using var hand = byHand;
+        using var agent = byAgent;
+        await SelectAndFillAsync(hand, agent);
+        var layers = ModelOf(hand).Layers;
+
+        foreach (var (model, depth, mode, bits) in new[] { (ColourModel.Grey, ChannelDepth.U16, "grey", 16), (ColourModel.Rgb, ChannelDepth.F32, "rgb", 32) })
+        {
+            hand.Pick("Image_LayersColourMode", layers.ColourModes.First(c => c.Model == model));
+            hand.Pick("Image_LayersColourDepth", layers.ColourDepths.First(c => c.Depth == depth));
+            hand.Press("Image_LayersConvertColour");
+            await DoneAsync(agent, "edit_layers", Ops(Op("colour", ("mode", mode), ("depth", bits))));
+            await AssertDescribedAlikeAsync(hand, agent, $"the picture converted to {mode} {bits}-bit by hand and by edit_layers");
+            Assert.AreEqual(PixelsOf(hand), PixelsOf(agent), $"the picture converted to {mode} {bits}-bit leaves the pixels alike");
+        }
+
+        // Held as light now, a stroke three stops brighter than the ink.
+        hand.Choose("Image_EditToolPaint");
+        hand.Choose("Image_PaintBrush");
+        hand.Slide("Image_PaintIntensity", 3);
+        (float, float)[] stroke = [(8, 8), (50, 30)];
+        Painted(hand, stroke);
+        await DoneAsync(agent, "edit_layers", Ops(Op("paint", ("points", PointsOf(stroke)), ("intensity", 3))));
+        Assert.AreEqual(PixelsOf(hand), PixelsOf(agent), "a stroke painted three stops bright and edit_layers' paint at intensity 3 leave the pixels alike");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_LayersIsolated")]
+    [CoversNode("images-edit-ai-edit-layers")]
+    public void AGroupsIsolation_IsSetAsEditLayersSetsIt() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await ThreeLayersAsync();
+        using var hand = byHand;
+        using var agent = byAgent;
+        foreach (var page in new[] { hand, agent }) await DoneAsync(page, "edit_layers", Ops(Op("add", ("kind", "group"))));
+
+        hand.Toggle("Image_LayersIsolated");
+        bool isolated = ((GroupLayer)ModelOf(hand).CurrentDocument!.Picture.Active!).Isolated;
+        await DoneAsync(agent, "edit_layers", Ops(Op("set", ("isolated", isolated))));
+        await AssertDescribedAlikeAsync(hand, agent, "a group's isolation toggled and edit_layers' isolated");
     });
 }

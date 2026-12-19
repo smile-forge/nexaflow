@@ -352,9 +352,29 @@ public sealed partial class RegionMarking : ObservableObject
     /// </summary>
     public Task SelectDistanceAsync(RegionMode mode) => DistanceAsync(mode, again: false);
 
+    private bool _settingSpan;
+
+    /// <summary>
+    /// What lies from <paramref name="near"/> to <paramref name="far"/> of the photo's scene depth — percentages, as the span's
+    /// slider shows them, its edges softened over <paramref name="softness"/> — selected afresh, meeting what is selected as
+    /// <paramref name="mode"/> says: the span's ends set as the person sets them, without moving one already held.
+    /// </summary>
+    internal Task SelectSpanAsync(double near, double far, double softness, RegionMode mode)
+    {
+        _settingSpan = true;
+        try
+        {
+            DistanceNear = near;
+            DistanceFar = far;
+            DistanceSoftness = softness;
+        }
+        finally { _settingSpan = false; }
+        return SelectDistanceAsync(mode);
+    }
+
     /// <summary>The span's ends moved: the span last selected, while it is still what the selection ends with, is selected again over
     /// what it met.</summary>
-    private Task MoveDistanceAsync() => HoldsSpan ? DistanceAsync(SpanMode, again: true) : Task.CompletedTask;
+    private Task MoveDistanceAsync() => HoldsSpan && !_settingSpan ? DistanceAsync(SpanMode, again: true) : Task.CompletedTask;
 
     /// <summary>The selection ends with a span of distance, which moving the span's ends selects again; until it does, the first move
     /// selects it (<see cref="ImageEditorViewModel"/>).</summary>

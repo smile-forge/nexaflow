@@ -74,6 +74,12 @@ public sealed partial class VariationStrip : ObservableObject
     private readonly IVariationsHome _home;
     private readonly List<PictureJob> _jobs = [];
 
+    private readonly TaskCompletionSource<bool> _landing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes once what was asked for is in: true where a picture is laid, or a batch has come in to choose from; false
+    /// where nothing came of it, or the person discarded it.</summary>
+    internal Task<bool> Landing => _landing.Task;
+
     internal VariationStrip(IVariationsHome home, string name)
     {
         _home = home;
@@ -141,6 +147,7 @@ public sealed partial class VariationStrip : ObservableObject
         {
             IsDone = true;
             await _home.KeepAsync(this, variation);
+            _landing.TrySetResult(true);
             return;
         }
         variation.Thumbnail = await _home.ThumbnailOfAsync(path);
@@ -159,7 +166,10 @@ public sealed partial class VariationStrip : ObservableObject
         {
             IsDone = true;
             _home.Discard(this);
+            _landing.TrySetResult(false);
         }
+        // A batch drawn whole waits on the person's choice.
+        else if (!IsDrawing && !IsDone && IsBatch && Arrived.Count > 0) _landing.TrySetResult(true);
     }
 
     partial void OnSelectedChanged(Variation? oldValue, Variation? newValue)
@@ -210,7 +220,8 @@ public sealed partial class VariationStrip : ObservableObject
         if (IsDone || Selected is not { } chosen) return;
         IsDone = true;
         StopDrawing();
-        await _home.KeepAsync(this, chosen);
+    await _home.KeepAsync(this, chosen);
+        _landing.TrySetResult(true);
     }
 
     /// <summary>Keeps every picture that arrived, the one selected foremost.</summary>
@@ -220,7 +231,8 @@ public sealed partial class VariationStrip : ObservableObject
         if (IsDone || Selected is not { } chosen) return;
         IsDone = true;
         StopDrawing();
-        await _home.KeepAllAsync(this, Arrived, chosen);
+    await _home.KeepAllAsync(this, Arrived, chosen);
+        _landing.TrySetResult(true);
     }
 
     private bool CanKeepAll() => !IsDone && Selected is not null && Arrived.Count > 1;
@@ -232,7 +244,8 @@ public sealed partial class VariationStrip : ObservableObject
         if (IsDone) return;
         IsDone = true;
         StopDrawing();
-        _home.Discard(this);
+    _home.Discard(this);
+        _landing.TrySetResult(false);
     }
 
     /// <summary>Draws another batch as this one was, from new seeds, added to the strip.</summary>

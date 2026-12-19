@@ -206,6 +206,7 @@
   "Images.Slideshow.FailedFormat": "The film couldn't be made: {0}",
   "Images.Slideshow.MusicFailedFormat": "{0} couldn't be played",
   "Images.Slideshow.Nothing": "Every picture is left out, so there is no film to make.",
+  "Images.Slideshow.Stopped": "The film was stopped before it was made.",
   "Images.Fix.Label": "Fix",
   "Images.Fix.Tip": "Fix the picture with one key; each fix is an edit, undone with Ctrl+Z",
   "Images.Fix.Tone": "Auto tone",

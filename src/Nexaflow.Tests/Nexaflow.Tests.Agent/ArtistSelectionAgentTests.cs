@@ -4,6 +4,7 @@ using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.ViewModels;
 
 using static Nexaflow.Tests.Agent.ArtistPages;
+using Nexaflow.Visuals.Avalonia.Common.Controls;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -20,6 +21,14 @@ public class ArtistSelectionAgentTests
     /// <summary>What a photo's selection is kept as: the steps it was made by, and the phrase and box picture selection picked with.</summary>
     private static (string? Steps, string? Phrase, RecipeCutBox? Box) Selected(ImageRecipe recipe) =>
         (recipe.CutOut?.Region?.Describe(), recipe.CutOut?.Phrase, recipe.CutOut?.Box);
+
+    /// <summary>What a page has selected as it stands, before anything uses it: the steps it was made by, and what picture selection
+    /// picked — by phrase or box.</summary>
+    private static string Marked(OpenedPage page)
+    {
+        var picked = ModelOf(page).Cutter.PickedCutOut;
+        return $"{ModelOf(page).Editor.RegionMarks.Region?.Describe()} | {picked?.Phrase} {picked?.Box}";
+    }
 
     private static JsonArray Box(double left, double top, double right, double bottom) => new(left, top, right, bottom);
 
@@ -65,6 +74,7 @@ public class ArtistSelectionAgentTests
                 ["shapes"] = new JsonArray(new JsonObject { ["shape"] = shape, ["box"] = Box(l, t, r, b), ["mode"] = mode }),
             });
             await AssertAlikeAsync(hand, agent, Selected, $"a {shape} drawn in {mode} and select_in_picture's");
+            Assert.AreEqual(Marked(hand), Marked(agent), $"a {shape} drawn in {mode} and select_in_picture's");
             await AssertDescribedAlikeAsync(hand, agent, $"a {shape} drawn in {mode} and select_in_picture's");
         }
     });
@@ -94,11 +104,13 @@ public class ArtistSelectionAgentTests
             hand.Press(button);
             await DoneAsync(agent, "select_in_picture", new JsonObject { ["refine"] = new JsonArray(new JsonObject { ["how"] = how, ["by"] = 6 }) });
             await AssertAlikeAsync(hand, agent, Selected, $"{button} by the amount set and select_in_picture's {how}");
+            Assert.AreEqual(Marked(hand), Marked(agent), $"{button} by the amount set and select_in_picture's {how}");
         }
 
         hand.Press("Image_RegionInvert");
         await DoneAsync(agent, "select_in_picture", new JsonObject { ["whole"] = "invert" });
         await AssertAlikeAsync(hand, agent, Selected, "Invert and select_in_picture's");
+        Assert.AreEqual(Marked(hand), Marked(agent), "Invert and select_in_picture's");
         await AssertDescribedAlikeAsync(hand, agent, "Invert and select_in_picture's");
 
         foreach (var deselect in new[] { "Image_RegionDeselect", "Image_CutOutClear" })
@@ -107,6 +119,7 @@ public class ArtistSelectionAgentTests
             hand.Press(deselect);
             await DoneAsync(agent, "select_in_picture", new JsonObject { ["whole"] = "none" });
             await AssertAlikeAsync(hand, agent, Selected, $"{deselect} and select_in_picture's none");
+            Assert.AreEqual(Marked(hand), Marked(agent), $"{deselect} and select_in_picture's none");
             await AssertDescribedAlikeAsync(hand, agent, $"{deselect} and select_in_picture's none");
         }
     });
@@ -133,6 +146,7 @@ public class ArtistSelectionAgentTests
             ["colour"] = new JsonObject { ["at"] = new JsonArray(50, 40), ["tolerance"] = 40, ["joined"] = marks.ColourJoined },
         });
         await AssertAlikeAsync(hand, agent, Selected, "a colour clicked and select_in_picture's colour");
+        Assert.AreEqual(Marked(hand), Marked(agent), "a colour clicked and select_in_picture's colour");
         await AssertDescribedAlikeAsync(hand, agent, "a colour clicked and select_in_picture's colour");
     });
 
@@ -179,6 +193,7 @@ public class ArtistSelectionAgentTests
         hand.Press("Image_CutOutFind");
         await DoneAsync(agent, "select_in_picture", new JsonObject { ["find"] = "the mug" });
         await AssertAlikeAsync(hand, agent, Selected, "the mug found by the panel and by select_in_picture");
+        Assert.AreEqual(Marked(hand), Marked(agent), "the mug found by the panel and by select_in_picture");
         await AssertDescribedAlikeAsync(hand, agent, "the mug found by the panel and by select_in_picture");
 
         hand.Press("Image_CutOutRemoveBackground");
@@ -216,5 +231,110 @@ public class ArtistSelectionAgentTests
             await AssertDescribedAlikeAsync(hand, agent, $"{button} and erase_in_picture's {fill}");
         }
         Assert.IsTrue(models.Erasing.Asks > 0, "the AI fill erased by the picture model");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_SelectLasso")]
+    [AgentCovers("action:Images/Image_SelectPolygon")]
+    [CoversNode("images-ai-act-select-in-picture")]
+    public void ALassoAndAPolygon_SelectAsSelectInPicturesOutlines() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+        hand.Choose("Image_EditToolSelect");
+        var marks = ModelOf(hand).Editor.RegionMarks;
+
+        // A lasso drawn freehand, closed as the canvas closes it.
+        MarkupPoint[] lasso = [new(30, 20), new(110, 25), new(140, 80), new(90, 120), new(35, 95)];
+        hand.Choose("Image_SelectLasso");
+        marks.Add(new RegionPolygon { Points = [.. lasso], Mode = marks.Mode });
+        hand.Settle();
+        await DoneAsync(agent, "select_in_picture", new JsonObject
+        {
+            ["shapes"] = new JsonArray(new JsonObject { ["shape"] = "polygon", ["points"] = Points(lasso), ["mode"] = "replace" }),
+        });
+        await AssertAlikeAsync(hand, agent, Selected, "a lasso drawn and select_in_picture's polygon");
+        Assert.AreEqual(Marked(hand), Marked(agent), "a lasso drawn and select_in_picture's polygon");
+
+        // A polygon clicked corner by corner and closed, added to it.
+        MarkupPoint[] corners = [new(120, 60), new(180, 60), new(180, 130), new(120, 130)];
+        hand.Choose("Image_SelectPolygon");
+        hand.Choose("Image_RegionModeAdd");
+        foreach (var corner in corners) marks.AddDraftPoint(corner, marks.Mode);
+        marks.CloseDraft();
+        hand.Settle();
+        await DoneAsync(agent, "select_in_picture", new JsonObject
+        {
+            ["shapes"] = new JsonArray(new JsonObject { ["shape"] = "polygon", ["points"] = Points(corners), ["mode"] = "add" }),
+        });
+        await AssertAlikeAsync(hand, agent, Selected, "a polygon clicked and select_in_picture's polygon added");
+        Assert.AreEqual(Marked(hand), Marked(agent), "a polygon clicked and select_in_picture's polygon added");
+        await AssertDescribedAlikeAsync(hand, agent, "outlines drawn by hand and by select_in_picture");
+    });
+
+    private static JsonArray Points(IEnumerable<MarkupPoint> points) => new([.. points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]);
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_SelectDistance")]
+    [AgentCovers("action:Images/Image_RegionDistanceSpan")]
+    [AgentCovers("action:Images/Image_RegionDistanceSoftness")]
+    [CoversNode("images-ai-act-select-in-picture")]
+    public void WhatLiesWithinASpanOfDistance_IsSelectedAsSelectInPicturesDistanceSelectsIt() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+        hand.Choose("Image_EditToolSelect");
+
+        hand.Choose("Image_SelectDistance");
+        var span = hand.Named<RangeSlider>("Image_RegionDistanceSpan");
+        span.UpperValue = 70;
+        span.LowerValue = 20;
+        hand.Settle();
+        hand.Slide("Image_RegionDistanceSoftness", 10);
+        await DoneAsync(agent, "select_in_picture", new JsonObject { ["distance"] = new JsonObject { ["near"] = 0.2, ["far"] = 0.7, ["softness"] = 0.1 } });
+
+        await AssertAlikeAsync(hand, agent, Selected, "a span of distance set by the sliders and select_in_picture's distance");
+        Assert.AreEqual(Marked(hand), Marked(agent), "a span of distance set by the sliders and select_in_picture's distance");
+        await AssertDescribedAlikeAsync(hand, agent, "a span of distance set by the sliders and select_in_picture's distance");
+    var spans = (Hand: ModelOf(hand).Editor.RegionMarks.Region?.Describe(), Agent: ModelOf(agent).Editor.RegionMarks.Region?.Describe());
+        Assert.AreEqual("distance:Replace:0.2,0.7:0.1", spans.Agent, "a span of distance is what is selected");
+        Assert.AreEqual(spans.Hand, spans.Agent, "the span set by the sliders and select_in_picture's distance alike");
+    });
+
+    /// <summary>What a photo's erasures are: how each was filled, healed from where, and what it erased.</summary>
+    private static string Erased(ImageRecipe recipe) =>
+        string.Join(" | ", recipe.Erasures.Select(e => $"{e.Fill} {e.HealFrom} {e.Region?.Describe()} {e.Pick?.Box} {e.Strokes.Length}"));
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_SelectErase")]
+    [AgentCovers("action:Images/Image_EraseFillHeal")]
+    [CoversNode("images-ai-act-erase-in-picture")]
+    public void WhatIsSelected_IsErasedAndHealed_AsEraseInPictureErasesIt() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+        var box = new JsonObject { ["shapes"] = new JsonArray(new JsonObject { ["shape"] = "rectangle", ["box"] = new JsonArray(60, 40, 110, 80) }) };
+
+        foreach (var page in new[] { hand, agent }) await DoneAsync(page, "select_in_picture", box.DeepClone().AsObject());
+        hand.Choose("Image_EditToolSelect");
+        hand.Press("Image_SelectErase");
+        hand.Choose("Image_EraseFillContentAware");
+        hand.Press("Image_EraseApply");
+        await DoneAsync(agent, "erase_in_picture", new JsonObject { ["selection"] = true, ["fill"] = "content-aware" });
+        await AssertAlikeAsync(hand, agent, Erased, "Erase on what is selected and erase_in_picture's selection");
+
+        foreach (var page in new[] { hand, agent }) await DoneAsync(page, "select_in_picture", box.DeepClone().AsObject());
+        hand.Choose("Image_EditToolSelect");
+        hand.Press("Image_SelectErase");
+        hand.Choose("Image_EraseFillHeal");
+        ModelOf(hand).Editor.EraseMarks.SetHealSource(new MarkupPoint(20, 20));   // as an Alt-click on the canvas sets it
+        hand.Settle();
+        hand.Press("Image_EraseApply");
+        await DoneAsync(agent, "erase_in_picture", new JsonObject { ["selection"] = true, ["fill"] = "heal", ["heal_from"] = new JsonArray(20, 20) });
+        await AssertAlikeAsync(hand, agent, Erased, "Heal on what is selected and erase_in_picture's heal");
+        await AssertDescribedAlikeAsync(hand, agent, "what is selected erased and healed by hand and by erase_in_picture");
     });
 }

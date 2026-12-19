@@ -7,6 +7,7 @@ using SkiaSharp;
 
 using static Nexaflow.Tests.Agent.ArtistPages;
 using Nexaflow.Features.Images.Editing.Layers;
+using Nexaflow.Features.Images.Editing.Recipe;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -222,4 +223,153 @@ public class ArtistEditsAgentTests
 
     /// <summary>How many annotations the active notes of the page hold: what describe_picture's bounds alone cannot tell apart.</summary>
     private static int Notes(OpenedPage page) => (ModelOf(page).CurrentDocument?.Picture.Active as MarkupLayer)?.Elements.Length ?? 0;
+
+    /// <summary>Every annotation of the notes a page marks, as drawn — its kind, where, its ink and how heavy, its words and type —
+    /// without the id each is given.</summary>
+    private static string Drawn(OpenedPage page) => string.Join(" | ", ModelOf(page).Editor.Annotations.Select(e => e switch
+    {
+        MarkupStroke s => $"{s.Style} {string.Join(";", s.Points.Select(p => $"{p.X:0.#},{p.Y:0.#}"))} {s.Color:X8} {s.StrokeWidth:0.##}",
+        MarkupBox b => $"box {b.Corner} {b.OppositeCorner} {b.Color:X8} {b.Fill:X8} {b.StrokeWidth:0.##}",
+        MarkupArrow a => $"arrow {a.From} {a.To} {a.Color:X8} {a.StrokeWidth:0.##}",
+        MarkupText t => $"text {t.Anchor} '{t.Text}' {t.FontFamily} {t.FontSize:0.##} {t.Backing:X8} {t.Color:X8}",
+        _ => e.GetType().Name,
+    }));
+
+    /// <summary>A stroke drawn on the canvas as the pointer draws it: pressed at the first point, dragged through the rest, let go.</summary>
+    private static void Stroke(OpenedPage page, params (float X, float Y)[] points)
+    {
+        var editor = ModelOf(page).Editor;
+        editor.MarkupPress(new SKPoint(points[0].X, points[0].Y), 4);
+        foreach (var (x, y) in points.Skip(1)) editor.MarkupDrag(new SKPoint(x, y), 0);
+        editor.MarkupRelease();
+        page.Settle();
+    }
+
+    private static JsonArray Points(params (float X, float Y)[] points) => new([.. points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]);
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_EditMarkupPen")]
+    [AgentCovers("action:Images/Image_EditMarkupHighlighter")]
+    [AgentCovers("action:Images/Image_EditWeight")]
+    [AgentCovers("action:Images/Image_EditFillBoxes")]
+    [AgentCovers("action:Images/Image_EditTextSize")]
+    [AgentCovers("action:Images/Image_EditTextBacking")]
+    [AgentCovers("action:Images/Image_EditFont")]
+    [CoversNode("images-edit-ai-edit-picture")]
+    public void StrokesAndStyledNotes_AreAnnotatedAsEditPictureAnnotates() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+        hand.Choose("Image_EditToolMarkup");
+        var editor = ModelOf(hand).Editor;
+        (float, float)[] line = [(20, 20), (60, 40), (90, 30)];
+
+        hand.Slide("Image_EditWeight", 7);
+        foreach (var (button, kind) in new[] { ("Image_EditMarkupPen", "pen"), ("Image_EditMarkupHighlighter", "highlighter") })
+        {
+            hand.Choose(button);
+            Stroke(hand, line);
+            await DoneAsync(agent, "edit_picture", new JsonObject
+            {
+                ["annotate"] = new JsonArray(new JsonObject { ["kind"] = kind, ["points"] = Points(line), ["weight"] = 7 }),
+            });
+            Assert.AreEqual(Drawn(hand), Drawn(agent), $"{button} drawn and edit_picture's {kind}");
+        }
+
+        hand.Choose("Image_EditMarkupBox");
+        hand.Toggle("Image_EditFillBoxes");
+        Stroke(hand, (30, 60), (90, 110));
+        await DoneAsync(agent, "edit_picture", new JsonObject
+        {
+            ["annotate"] = new JsonArray(new JsonObject { ["kind"] = "box", ["from"] = new JsonArray(30, 60), ["to"] = new JsonArray(90, 110), ["weight"] = 7, ["fill"] = true }),
+        });
+        Assert.AreEqual(Drawn(hand), Drawn(agent), "a filled box drawn and edit_picture's filled box");
+
+        hand.Choose("Image_EditMarkupText");
+        var font = editor.FontFamilies.FirstOrDefault(f => f != editor.FontFamily) ?? editor.FontFamily;
+        hand.Slide("Image_EditTextSize", 9);
+        hand.Toggle("Image_EditTextBacking");
+        hand.Pick("Image_EditFont", font);
+        editor.MarkupPress(new SKPoint(20, 30), 4);
+        editor.SelectedText = "Look here";
+        editor.EndTextEdit();
+        hand.Settle();
+        await DoneAsync(agent, "edit_picture", new JsonObject
+        {
+            ["annotate"] = new JsonArray(new JsonObject { ["kind"] = "text", ["from"] = new JsonArray(20, 30), ["text"] = "Look here", ["size"] = 9, ["backing"] = true, ["font"] = font }),
+        });
+        Assert.AreEqual(Drawn(hand), Drawn(agent), "styled text typed and edit_picture's styled text");
+        await AssertDescribedAlikeAsync(hand, agent, "strokes and styled notes drawn by hand and by edit_picture");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_EditMarkupSelect")]
+    [AgentCovers("action:Images/Image_EditMarkupTextBox")]
+    [AgentCovers("action:Images/Image_EditDeleteMarkup")]
+    [AgentCovers("action:Images/Image_EditClearMarkup")]
+    [AgentCovers("tool:Artist/edit_annotations")]
+    [CoversNode("images-edit-ai-edit-picture")]
+    public void Annotations_AreChangedAndRemovedAsEditAnnotationsChangesThem() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+        var notes = new JsonArray(
+            new JsonObject { ["kind"] = "arrow", ["from"] = new JsonArray(10, 100), ["to"] = new JsonArray(80, 100) },
+            new JsonObject { ["kind"] = "box", ["from"] = new JsonArray(100, 20), ["to"] = new JsonArray(160, 70) },
+            new JsonObject { ["kind"] = "text", ["from"] = new JsonArray(20, 30), ["text"] = "Old words" });
+        foreach (var page in new[] { hand, agent }) await DoneAsync(page, "edit_picture", new JsonObject { ["annotate"] = notes.DeepClone() });
+        var listed = (JsonNode.Parse(await DescribedAsync(agent))!["annotations"] as JsonArray)!;
+        string IdOf(string kind) => listed.First(n => n!["kind"]!.GetValue<string>() == kind)!["id"]!.GetValue<string>();
+
+        hand.Choose("Image_EditToolMarkup");
+        hand.Choose("Image_EditMarkupSelect");
+        var editor = ModelOf(hand).Editor;
+        void Click(float x, float y)
+        {
+            editor.MarkupPress(new SKPoint(x, y), 4);
+            editor.MarkupRelease();
+            hand.Settle();
+        }
+
+        Click(22, 32);
+        hand.TypeInto("Image_EditMarkupTextBox", "New words");
+        await DoneAsync(agent, "edit_annotations", new JsonObject { ["change"] = new JsonArray(new JsonObject { ["id"] = IdOf("text"), ["text"] = "New words" }) });
+        Assert.AreEqual(Drawn(hand), Drawn(agent), "the text's words typed over and edit_annotations' text");
+
+        Click(100, 45);
+        hand.Slide("Image_EditWeight", 12);
+        await DoneAsync(agent, "edit_annotations", new JsonObject { ["change"] = new JsonArray(new JsonObject { ["id"] = IdOf("box"), ["weight"] = 12 }) });
+        Assert.AreEqual(Drawn(hand), Drawn(agent), "the box selected and made heavier, and edit_annotations' weight");
+
+        Click(45, 100);
+        hand.Press("Image_EditDeleteMarkup");
+        await DoneAsync(agent, "edit_annotations", new JsonObject { ["remove"] = new JsonArray(IdOf("arrow")) });
+        Assert.AreEqual(Drawn(hand), Drawn(agent), "the arrow selected and deleted, and edit_annotations' remove");
+
+        hand.Press("Image_EditClearMarkup");
+        await DoneAsync(agent, "edit_annotations", new JsonObject { ["clear"] = true });
+        Assert.AreEqual("", Drawn(agent), "clear leaves no annotations");
+        Assert.AreEqual(Drawn(hand), Drawn(agent), "Clear and edit_annotations' clear");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_EditQuality")]
+    [AgentCovers("action:Images/Image_EditStripMetadata")]
+    [CoversNode("images-edit-ai-edit-picture")]
+    public void HowItIsSaved_IsSetAsEditPicturesExportSetsIt() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+
+        hand.Press("Image_EditSaveOptions");
+        hand.Slide("Image_EditQuality", 70);
+        hand.Toggle("Image_EditStripMetadata");
+        await DoneAsync(agent, "edit_picture", new JsonObject { ["export"] = new JsonObject { ["quality"] = 70, ["strip_metadata"] = true } });
+
+        await AssertAlikeAsync(hand, agent, recipe => recipe.Export, "the save options set by hand and edit_picture's export");
+        await AssertDescribedAlikeAsync(hand, agent, "the save options set by hand and edit_picture's export");
+    });
 }

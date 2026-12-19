@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Nexaflow.Features.Images.Editing.Recipe;
 
 using static Nexaflow.Tests.Agent.ArtistPages;
+using Nexaflow.Visuals.Avalonia.Common.Controls;
+using Nexaflow.Features.Images.Editing.Layers;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -87,5 +89,65 @@ public class ArtistDepthAgentTests
         hand.Toggle("Image_DepthHaze");
         await DoneAsync(agent, "add_haze", new JsonObject { ["density"] = 0 });
         await AssertAlikeAsync(hand, agent, Haze, "the haze taken off, and add_haze at nothing");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_DepthFocusRange")]
+    [AgentCovers("action:Images/Image_DepthFocusBand")]
+    [CoversNode("images-edit-ai-blur-background")]
+    public void ALensBlur_KeepingABandOfDistanceSharp_IsAsBlurBackgroundsBand() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+        hand.Choose("Image_EditToolAdjust");
+
+        hand.Toggle("Image_DepthLensBlur");
+        hand.Choose("Image_DepthFocusRange");
+        var band = hand.Named<RangeSlider>("Image_DepthFocusBand");
+        band.UpperValue = 60;
+        band.LowerValue = 30;
+        hand.Settle();
+        hand.Slide("Image_DepthAperture", 70);
+        await DoneAsync(agent, "blur_background", new JsonObject { ["near"] = 0.3, ["far"] = 0.6, ["strength"] = 70 });
+        await AssertAlikeAsync(hand, agent, Blur, "a band set on the strip, and blur_background's near and far");
+    });
+
+    /// <summary>What masks the picture layers of a page's picture: a hash of each mask, top first.</summary>
+    private static string Masks(OpenedPage page)
+    {
+        var picture = ModelOf(page).CurrentDocument!.Picture;
+        var whole = new SkiaSharp.SKRectI(0, 0, picture.Width, picture.Height);
+        return string.Join(",", picture.All.OfType<PictureLayer>().Select(l => l.Mask is { } m ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(m.Coverage.Read(whole)))[..12] : "none"));
+    }
+
+    [TestMethod]
+    [AgentCovers("action:Images/Image_DepthAsLayer")]
+    [AgentCovers("action:Images/Image_DepthAsMask")]
+    [AgentCovers("tool:Artist/depth_layer")]
+    [CoversNode("images-edit-ai-describe-scene-depth")]
+    public void TheScenesDepth_IsMadeALayerAndAMask_AsDepthLayerMakesThem() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await PairAsync(PhotoAsync);
+        using var hand = byHand;
+        using var agent = byAgent;
+        hand.Choose("Image_EditToolAdjust");
+
+        hand.Press("Image_DepthAsLayer");
+        await DoneAsync(agent, "depth_layer", new JsonObject { ["as"] = "layer" });
+        await AssertDescribedAlikeAsync(hand, agent, "Depth as layer and depth_layer's layer");
+        Assert.AreEqual(PixelsOf(hand), PixelsOf(agent), "Depth as layer and depth_layer's layer leave the pixels alike");
+
+        // The photo's own layer made active again, to be masked.
+        foreach (var page in new[] { hand, agent })
+        {
+            var photoLayer = (JsonNode.Parse(await DescribedAsync(page))!["layers"] as JsonArray)!.First(l => l!["kind"]!.GetValue<string>() == "picture")!["id"]!.GetValue<string>();
+            await DoneAsync(page, "edit_layers", new JsonObject { ["ops"] = new JsonArray(new JsonObject { ["op"] = "set", ["layer"] = photoLayer, ["active"] = true }) });
+        }
+        hand.Press("Image_DepthAsMask");
+        await DoneAsync(agent, "depth_layer", new JsonObject { ["as"] = "mask" });
+        await AssertDescribedAlikeAsync(hand, agent, "Depth as mask and depth_layer's mask");
+        Assert.AreEqual(Masks(hand), Masks(agent), "Depth as mask and depth_layer's mask mask alike");
+        Assert.AreNotEqual("none", Masks(agent), "the photo's layer is masked by its depth");
     });
 }

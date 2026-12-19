@@ -27,46 +27,6 @@ namespace Nexaflow.Tests.Agent;
 [CoversNode("images-edit-ai")]
 public class ArtistGenerationAgentTests
 {
-    /// <summary>A picture model that keeps every request, drawing a flat picture: the size of the first it was given, or about 64 pixels
-    /// across in the proportions asked.</summary>
-    private sealed class Recorder(string name) : IImageGenerationProvider
-    {
-        public ConcurrentQueue<ImageGenerationRequest> Asked { get; } = [];
-
-        public string Name => name;
-        public DataResidency Residency => DataResidency.LeavesMachine;
-        public int MaxSources => 4;
-        public int MaxSourcesOf(string model) => 4;
-        public bool DrawsFromPromptsOf(string model) => true;
-        public bool Masks => true;
-        public string ModelName => name;
-        public string ModelId => name;
-
-        public ImageSettings Settings { get; } = new([new(1, 1), new(16, 9), new(9, 16)])
-        {
-            Resolutions = ["512", "1024"],
-            Details = [ImageDetail.Low, ImageDetail.High],
-            Seeds = true,
-            NegativePrompts = true,
-            TransparentBackgrounds = true,
-            Loras = [new ImageLora("ink", "Ink", "inked lines")],
-        };
-
-        public Task<IReadOnlyList<string>> GetAvailableModelsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([name]);
-
-        public Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default)
-        {
-            Asked.Enqueue(request);
-            var (width, height) = request.Sources is [var first, ..] && SKBitmap.DecodeBounds(first.Bytes) is { Width: > 0 } given
-                ? (given.Width, given.Height)
-                : (64 * request.Aspect.Width / Math.Max(request.Aspect.Width, request.Aspect.Height), 64 * request.Aspect.Height / Math.Max(request.Aspect.Width, request.Aspect.Height));
-            using var bitmap = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
-            bitmap.Erase(new SKColor((byte)request.Prompt.Length, 120, 200));
-            using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-            return Task.FromResult(new GeneratedMedia(new MediaBytes(png.ToArray(), "image/png")));
-        }
-    }
-
     /// <summary>What a request asks, and of the pictures it is given and the area it is to change, their sizes alone.</summary>
     private sealed record Asked(string Prompt, string Aspect, string? Resolution, ImageDetail? Detail, int? Seed, string? KeepOut, bool Transparent,
                                 string? Lora, string Sources, string? Mask)
@@ -99,7 +59,7 @@ public class ArtistGenerationAgentTests
     }
 
     /// <summary>The next request <paramref name="painter"/> is given, once it is.</summary>
-    private static async Task<Asked> NextAsync(OpenedPage page, Recorder painter, int before, string because)
+    private static async Task<Asked> NextAsync(OpenedPage page, RecordingPainter painter, int before, string because)
     {
         await page.SettleUntilAsync(() => painter.Asked.Count > before, because, turns: 400);
         return Asked.Of(painter.Asked.ElementAt(before));
@@ -132,7 +92,7 @@ public class ArtistGenerationAgentTests
     [CoversNode("images-gen-settings")]
     public void APictureFromTheStartPage_IsAskedForAsGenerateImageAsksForIt() => UiTurns.OnUi(async () =>
     {
-        var (standard, high) = (new Recorder("standard"), new Recorder("high"));
+        var (standard, high) = (new RecordingPainter("standard"), new RecordingPainter("high"));
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.ImageGeneration, standard), (AiAbility.HighQualityImageGeneration, high) };
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), BlankAsync, rows);
         using var hand = byHand;
@@ -170,7 +130,7 @@ public class ArtistGenerationAgentTests
     [CoversNode("images-edit-ai-generate-layer")]
     public void ALayerDrawn_IsAskedForAsGenerateLayerAsksForIt() => UiTurns.OnUi(async () =>
     {
-        var painter = new Recorder("painter");
+        var painter = new RecordingPainter("painter");
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.ImageGeneration, painter), (AiAbility.ImageEditing, painter) };
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), () => LayeredAsync(), rows);
         using var hand = byHand;
@@ -195,7 +155,7 @@ public class ArtistGenerationAgentTests
     [CoversNode("images-edit-ai-fill-selection")]
     public void WhatIsSelected_IsFilledAsFillSelectionFillsIt() => UiTurns.OnUi(async () =>
     {
-        var painter = new Recorder("painter");
+        var painter = new RecordingPainter("painter");
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.ImageGeneration, painter), (AiAbility.ImageEditing, painter) };
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), () => LayeredAsync(), rows);
         using var hand = byHand;
@@ -223,7 +183,7 @@ public class ArtistGenerationAgentTests
     [CoversNode("images-edit-ai-expand-canvas")]
     public void ACropReachingPastThePhoto_IsFilledAsExpandCanvasFillsIt() => UiTurns.OnUi(async () =>
     {
-        var painter = new Recorder("painter");
+        var painter = new RecordingPainter("painter");
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.ImageGeneration, painter), (AiAbility.ImageEditing, painter) };
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), PhotoAsync, rows);
         using var hand = byHand;
@@ -258,7 +218,7 @@ public class ArtistGenerationAgentTests
     [CoversNode("images-edit-ai-expand-canvas")]
     public void ACanvasGrown_IsFilledAsExpandCanvasFillsIt() => UiTurns.OnUi(async () =>
     {
-        var painter = new Recorder("painter");
+        var painter = new RecordingPainter("painter");
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.ImageGeneration, painter), (AiAbility.ImageEditing, painter) };
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), () => LayeredAsync(), rows);
         using var hand = byHand;
@@ -288,7 +248,7 @@ public class ArtistGenerationAgentTests
     [CoversNode("images-edit-ai-change-picture")]
     public void ThePictureOrALayer_IsChangedAsChangePictureChangesIt() => UiTurns.OnUi(async () =>
     {
-        var painter = new Recorder("painter");
+        var painter = new RecordingPainter("painter");
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.ImageGeneration, painter), (AiAbility.ImageEditing, painter) };
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), () => LayeredAsync(), rows);
         using var hand = byHand;
@@ -328,8 +288,8 @@ public class ArtistGenerationAgentTests
         filmer.GenerateVideoAsync(Arg.Do<VideoGenerationRequest>(asked.Enqueue), Arg.Any<CancellationToken>())
               .Returns(Task.FromResult(new GeneratedMedia(new MediaBytes([0, 0, 0, 0x18], "video/mp4"))));
         var rows = new (AiAbility, IAiProvider)[] { (AiAbility.VideoGeneration, filmer) };
-        // A picture generate_video takes as it is: the viewer hands any picture it shows over as a PNG.
-        var picture = TestSampleData.Files("images").Order(StringComparer.Ordinal).First(path => Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg");
+        // A picture of a kind the model does not take — a BMP — which the viewer and generate_video alike hand over as a PNG.
+        var picture = TestSampleData.Files("images").Order(StringComparer.Ordinal).First(path => Path.GetExtension(path).ToLowerInvariant() == ".bmp");
         var (byHand, byAgent) = await OpenAsync(Drawing(rows), () => Task.FromResult(new PageSample("Images", new Dictionary<string, string> { ["paths"] = picture })), rows);
         using var hand = byHand;
         using var agent = byAgent;

@@ -20,6 +20,19 @@ public sealed record GenerationEntry(string Id, MadeWith Made, string Path, bool
 /// <param name="Limit">At most this many, the newest.</param>
 public sealed record GenerationQuery(string? Text = null, string? Model = null, MakingKind? Kind = null, DateTimeOffset? Since = null, int? Limit = null);
 
+/// <summary>How far back the history is looked through, as its browser offers it and picture_history takes it: each named as a
+/// past day, week, month or year.</summary>
+public static class GenerationPeriods
+{
+    public static IReadOnlyList<(string Name, TimeSpan Back)> All { get; } =
+    [
+        ("Day", TimeSpan.FromDays(1)),
+        ("Week", TimeSpan.FromDays(7)),
+        ("Month", TimeSpan.FromDays(30)),
+        ("Year", TimeSpan.FromDays(365)),
+    ];
+}
+
 /// <summary>
 /// A workspace's generation history: every picture its models made, newest first, with how it was made. It is the
 /// workspace's own, like its conversations, and records nothing while the person has turned it off.

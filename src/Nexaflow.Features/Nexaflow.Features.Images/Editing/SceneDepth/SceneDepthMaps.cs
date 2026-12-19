@@ -50,7 +50,7 @@ public sealed class SceneDepthMaps(string folder, long budgetBytes)
         var picture = await Task.Run(() => services.ReadUprightAsync(photo, ct), ct);
         var plane = await EstimateAsync(depth, picture, ct);
         Directory.CreateDirectory(Folder);
-        var written = path + ".tmp";
+        var written = KeptFiles.StagingFor(path);
         await Task.Run(() =>
         {
             using var file = File.Create(written);

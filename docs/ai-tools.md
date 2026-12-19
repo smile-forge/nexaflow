@@ -114,9 +114,10 @@ photo whose format holds no transparency is saved only as a copy.
 
 **For the assistant.** On an image tab, `select_in_picture` picks out everything a phrase names in the picture on screen
 and shows it in the editor's Cut out; `cut_out` picks it the same way, or what a box holds, into a PNG opened for the
-user as a draft in a new tab, its Save as starting beside the picture — an image tab gives the assistant its pictures,
-never their folder, so nothing is written beside them. The assistant is told only that the tab opened, and works on the
-new picture once the user gives it that tab.
+user as a draft in a new tab, its Save as starting beside the picture. The assistant is told only that the tab opened,
+and works on the new picture once the user gives it that tab. An image tab gives the assistant its pictures and the
+folder they are in, as its breadcrumb shows the person; what it writes there it writes through `save_picture`, which asks
+first.
 
 ## Picture erasing
 

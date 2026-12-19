@@ -38,17 +38,21 @@ internal sealed class SceneDepthClientTools(ArtistViewModel artist, IShellServic
             "blur_background",
             "Focus the picture on a thing and blur everything nearer and farther than it, as a wide-open lens does — the background "
           + "behind a subject softened, the subject kept sharp whole — as one step of its edits. 'focus' names the thing in a few words; "
-          + "'strength' is how open the lens is, 0 to 100 (50), 0 taking the blur off. Answers with what it focused on and where.",
+          + "or 'near' and 'far' keep a band of distance sharp instead, as the panel's Range does. 'strength' is how open the lens is, "
+          + "0 to 100 (50), 0 taking the blur off. Answers with what it focused on and where. " + Distances,
             [
-                new ClientToolParameter("focus", "What to focus on, in a few words: \"the dog\", \"the woman in red\". Not needed to take the blur off.", Required: false),
+                new ClientToolParameter("focus", "What to focus on, in a few words: \"the dog\", \"the woman in red\". Not needed to take the blur off, or with 'near' and 'far'.", Required: false),
+                new ClientToolParameter("near", "Where the band kept sharp begins, 0 (the nearest part) to 1 (the farthest), with 'far'.", Required: false, Type: "number"),
+                new ClientToolParameter("far", "Where the band kept sharp ends, 0 to 1, with 'near'.", Required: false, Type: "number"),
                 new ClientToolParameter("strength", "How strong the blur is, 0 to 100; 0 takes it off. 50 when not given.", Required: false, Type: "number"),
                 new ClientToolParameter("shape", "The shape highlights out of focus take: round (the default) or hexagon.", Required: false, Choices: ["round", "hexagon"]),
                 new ClientToolParameter("which", "Where 'focus' names several things, which to focus on, counting from the surest as describe_scene_depth "
                                                + "lists them. 1, the surest, when not given.", Required: false, Type: "integer"),
             ],
             ToolSafety.SafeOperation,
-            async (args, ct) => await BlurAsync(ToolArgs.Str(args, "focus"), ToolArgs.Str(args, "strength"), ToolArgs.Str(args, "shape"),
-                                                ToolArgs.IntOrNull(args, "which") ?? 1, ct)),
+            async (args, ct) => ToolArgs.DoubleOrNull(args, "near") is { } near && ToolArgs.DoubleOrNull(args, "far") is { } far
+                ? await BandAsync(near, far, ToolArgs.Str(args, "strength"), ToolArgs.Str(args, "shape"))
+                : await BlurAsync(ToolArgs.Str(args, "focus"), ToolArgs.Str(args, "strength"), ToolArgs.Str(args, "shape"), ToolArgs.IntOrNull(args, "which") ?? 1, ct)),
 
         new DelegateClientTool(
             "add_haze",
@@ -61,8 +65,64 @@ internal sealed class SceneDepthClientTools(ArtistViewModel artist, IShellServic
                 new ClientToolParameter("colour", "The haze's colour as #RRGGBB; the picture's own distance's colour when not given.", Required: false),
             ],
             ToolSafety.SafeOperation,
-            async (args, ct) => await HazeAsync(ToolArgs.Str(args, "density"), ToolArgs.Str(args, "start"), ToolArgs.Str(args, "colour"), ct)),
-    ];
+                async (args, ct) => await HazeAsync(ToolArgs.Str(args, "density"), ToolArgs.Str(args, "start"), ToolArgs.Str(args, "colour"), ct)),
+
+            new DelegateClientTool(
+                "depth_layer",
+                "Make the picture's scene depth something to work with, as the depth panel's buttons do: 'as' layer adds a grey layer above "
+              + "the active picture layer, near light and far dark; 'as' mask gives the active picture layer a mask of it, so what is near "
+              + "shows and what is far fades — a layered picture's layer with no mask yet. Answers with the layers as they now stand.",
+                [new ClientToolParameter("as", "layer or mask.", Choices: ["layer", "mask"])],
+                ToolSafety.SafeOperation,
+                async (args, _) => await DepthLayerAsync(ToolArgs.Str(args, "as"))),
+        ];
+
+    /// <summary>A lens blur keeping a band of distance sharp, as the panel's Range sets one: its ends to the whole percent, as its slider
+    /// moves them.</summary>
+    private async Task<ToolResult> BandAsync(double near, double far, string? strength, string? shape)
+    {
+        if (near < 0 || far > 1 || far < near) return ToolResult.Error("no such band", "near and far are 0 to 1, far no nearer than near.");
+        if (!TryPercent(strength, 50, out var open)) return ToolResult.Error("no such strength", "Give 'strength' as a number from 0 to 100.");
+        var bokeh = shape?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "round" => BokehShape.Circle,
+            "hexagon" => BokehShape.Hexagon,
+            _ => (BokehShape?)null,
+        };
+        if (bokeh is not { } chosen) return ToolResult.Error("no such shape", "Give 'shape' as round or hexagon.");
+        if (open == 0) return await TakeOffAsync(r => r.LensBlur is null ? null : r with { LensBlur = null }, "lens blur");
+        if (DepthRefused() is { } refused) return refused;
+        var blur = new RecipeLensBlur { Aperture = Math.Round(open) / 100, Shape = chosen }.Banded(Math.Round(near * 100) / 100, Math.Round(far * 100) / 100);
+        if (!await OnUiAsync(() => Commit(r => r with { LensBlur = blur }))) return NoPicture();
+        return ToolResult.Ok("blurred outside a band", string.Create(CultureInfo.InvariantCulture,
+            $"Kept sharp what lies from {blur.Near:0.00} to {blur.Far:0.00} of the picture's distance, and blurred what is nearer and farther at strength {open:0}, as one of its edits; the user can undo it or save it."));
+    }
+
+    /// <summary>The scene's depth made a layer or a mask by the depth panel's own command.</summary>
+    private async Task<ToolResult> DepthLayerAsync(string? made)
+    {
+        if (made is not ("layer" or "mask")) return ToolResult.Error("no such way", "Give 'as' as layer or mask.");
+        if (DepthRefused() is { } refused) return refused;
+        Task? making = null;
+        string? why = null;
+        await OnUi(() =>
+        {
+            if (!artist.IsEditing) { why = "No picture is open in this Artist tab."; return; }
+            var command = made == "layer" ? artist.Depth.DepthAsLayerCommand : artist.Depth.DepthAsMaskCommand;
+            if (!command.CanExecute(null))
+            {
+                why = made == "layer" ? "The active layer is not a picture: make one active with edit_layers first."
+                    : "A mask of the depth goes on a layered picture's active picture layer that has no mask yet.";
+                return;
+            }
+            making = command.ExecuteAsync(null);
+        });
+        if (why is not null) return ToolResult.Error($"no depth {made}", why);
+        await making!;
+        return ToolResult.Ok($"depth as a {made}", made == "layer"
+            ? "Added the scene's depth as a grey layer above the active picture layer, near light and far dark; describe_picture lists it."
+            : "Gave the active picture layer a mask of the scene's depth, so what is near shows and what is far fades; describe_picture shows the mask.");
+    }
 
     private Task OnUi(Action action) => shell is null ? RunHere(action) : shell.RunOnUiAsync(action);
 

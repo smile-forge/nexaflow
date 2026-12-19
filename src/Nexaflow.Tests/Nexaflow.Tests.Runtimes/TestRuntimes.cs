@@ -19,6 +19,7 @@ using Nexaflow.Shell.Platform;
 using Nexaflow.IO.Native;
 using Nexaflow.IO.Common.Shell;
 using Nexaflow.AiHost.Client;
+using Nexaflow.IO.Common.Video;
 
 namespace Nexaflow.Tests.Runtimes;
 
@@ -101,7 +102,7 @@ internal static class TestRuntimes
     /// in a file dialog.</summary>
     public static WorkspaceRuntimeFactory FactoryWith(BackgroundActivityManager? tasks, Action<NotificationItem> notify,
                                                       WorkspaceManager? savedWorkspaces = null, ISpeechDevices? speech = null,
-                                                                                                        IDesktopWindowList? desktop = null, bool canElevate = true)
+                                                      IDesktopWindowList? desktop = null, bool canElevate = true, IFilePickers? pickers = null)
     {
         var ui        = UiTurns.Ui;
         var locations = new LocationProviderRegistry();
@@ -113,7 +114,7 @@ internal static class TestRuntimes
             Config, shell, security,
             Providers, savedWorkspaces ?? SavedListOf(), Features, tasks, notify, VirtualFileSystem.Instance, locations,
             new DiscoveredLocations(locations), Substitute.For<ICredentialSource>(), FirstDiscovery: () => Task.CompletedTask,
-            ui, new FolderActivity(ui, Native.FolderChanges), canElevate ? new ElevatedBridgeLauncher() : null, Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
+            ui, new FolderActivity(ui, Native.FolderChanges), canElevate ? new ElevatedBridgeLauncher() : null, Substitute.For<IShellClipboard>(), pickers ?? Substitute.For<IFilePickers>(),
             desktop ?? Native.DesktopWindows,
             dependencies, language,
             PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, new GenerationHistoryConfig(), language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
@@ -152,6 +153,11 @@ internal static class TestRuntimes
     /// </summary>
     public static FeatureManager Features => _features.Value;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WorkspaceRuntime, IMp4Encoder> OwnFilms = [];
+
+    /// <summary>Has the features of <paramref name="runtime"/> encode films with <paramref name="films"/>, in place of the OS's encoders.</summary>
+    public static void FilmWith(WorkspaceRuntime runtime, IMp4Encoder films) => OwnFilms.AddOrUpdate(runtime, films);
+
     private static readonly Lazy<FeatureManager> _features = new(() =>
     {
         var features = new FeatureManager(NewCatalog(), Config,
@@ -167,7 +173,8 @@ internal static class TestRuntimes
         features.ProvideTool(Native.Pictures);
         features.ProvideTool(Native.Sound);
         features.ProvideTool(Native.SoundDecoder);
-        features.ProvideTool(Native.Video);
+        // Films encoded by the OS's encoders — or, for a runtime a test gives its own (FilmWith), by that.
+        features.Injector.Injectables.Add<IMp4Encoder>(nameof(IMp4Encoder), runtime => OwnFilms.TryGetValue(runtime, out var own) ? own : Native.Video);
         return features;
     });
 
@@ -175,10 +182,10 @@ internal static class TestRuntimes
     /// of its own — kept in <paramref name="config"/>, or the suite's configuration — standing ready for a launch that has not come
     /// yet when <paramref name="standby"/>.</summary>
     public static WorkspaceRuntime Unstarted(Workspace? workspace = null, bool standby = false, ConfigManager? config = null,
-                                             IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null)
+                                             IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null, IFilePickers? pickers = null)
     {
         var subject = workspace ?? new Workspace();
-        var runtime = FactoryWith(tasks, notify: _ => { }, SavedListIn(config ?? Config, subject), desktop: desktop).CreateUnstarted(subject);
+        var runtime = FactoryWith(tasks, notify: _ => { }, SavedListIn(config ?? Config, subject), desktop: desktop, pickers: pickers).CreateUnstarted(subject);
         runtime.IsStandby = standby;
         return runtime;
     }

@@ -241,13 +241,14 @@ internal sealed class OpenedPage : IDisposable
         }
     }
 
-    /// <summary>Everything drawn of the page: its view, and what each popup of it holds while open — drawn apart from the view, but
-    /// as much in reach.</summary>
+    /// <summary>Everything drawn of the page: its view, and what each popup of it and each button's flyout holds while open — drawn
+    /// apart from the view, but as much in reach.</summary>
     private IEnumerable<Visual> Reached()
     {
         var drawn = View.GetVisualDescendants().ToList();
-        return drawn.Concat(drawn.OfType<Popup>().Where(popup => popup.IsOpen && popup.Child is not null)
-                                 .SelectMany(popup => popup.Child!.GetSelfAndVisualDescendants()));
+        var popups = drawn.OfType<Popup>().Where(popup => popup.IsOpen && popup.Child is not null).Select(popup => (Visual)popup.Child!);
+        var flyouts = drawn.OfType<Button>().Select(button => button.Flyout).OfType<Flyout>().Where(flyout => flyout.IsOpen).Select(flyout => flyout.Content).OfType<Visual>();
+        return drawn.Concat(popups.Concat(flyouts).SelectMany(open => open.GetSelfAndVisualDescendants()));
     }
 
     /// <summary>

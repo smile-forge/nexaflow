@@ -16,5 +16,9 @@ public interface IPictureFitting
     /// a thumbnail.</summary>
     /// <exception cref="System.IO.InvalidDataException">The picture could not be read.</exception>
     MediaBytes ShrunkToWebp(MediaBytes picture, int longEdge);
+
+    /// <summary>A picture of any kind this machine reads — BMP, GIF, TIFF, HEIF and the rest — encoded again as a PNG, for a model that
+    /// takes PNG, JPEG or WebP alone; null where <paramref name="file"/> is no picture it reads.</summary>
+    MediaBytes? AsPng(byte[] file);
 }
 

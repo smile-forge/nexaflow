@@ -99,7 +99,7 @@ public sealed class ErasedPictures(string folder, long budgetBytes)
             };
             picture = picture with { Rgba = erased };
             var kept = _kept.PathOf(photo, Made(steps.Steps, i + 1, modelsVersion));
-            var written = kept + ".tmp";
+            var written = KeptFiles.StagingFor(kept);
             await Task.Run(() => Encode(picture, written), ct);
             _kept.Keep(written, kept);
         }

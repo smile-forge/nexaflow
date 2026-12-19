@@ -62,10 +62,7 @@ public sealed partial class GenerationHistoryBrowser : ObservableObject, IDispos
         Periods  =
         [
             new HistoryPeriodChoice(Str.Get("Images.History.AnyTime"), null),
-            new HistoryPeriodChoice(Str.Get("Images.History.PastDay"), TimeSpan.FromDays(1)),
-            new HistoryPeriodChoice(Str.Get("Images.History.PastWeek"), TimeSpan.FromDays(7)),
-            new HistoryPeriodChoice(Str.Get("Images.History.PastMonth"), TimeSpan.FromDays(30)),
-            new HistoryPeriodChoice(Str.Get("Images.History.PastYear"), TimeSpan.FromDays(365)),
+            .. GenerationPeriods.All.Select(period => new HistoryPeriodChoice(Str.Get($"Images.History.Past{period.Name}"), period.Back)),
         ];
         _model  = Models[0];
         _kind   = Kinds[0];

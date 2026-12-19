@@ -66,7 +66,7 @@ public sealed class RestoredPictures(string folder, long budgetBytes)
         var upright = await Task.Run(() => services.ReadUprightAsync(photo, ct), ct);
         using var restored = await tools.RestoreAsync(new PictureRestoreRequest(upright.Rgba, upright.Width, upright.Height, restore.Scale, restore.Faces),
                                                       progress, ct);
-        var kept = path + ".tmp";
+        var kept = KeptFiles.StagingFor(path);
         await Task.Run(() => Encode(restored.Pixels.Memory, restored.Width, restored.Height, upright.Space, kept), ct);
         _kept.Keep(kept, path);
         return path;

@@ -2,13 +2,13 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace Nexaflow.Tests.Features.Images;
+namespace Nexaflow.Tests.Fixtures;
 
 /// <summary>
 /// Little-endian EXIF blocks saying when and where a shot was taken, and nothing else: the first directory pointing to the EXIF
 /// directory, holding DateTimeOriginal, and to the GPS directory, holding the position — as a camera writes them.
 /// </summary>
-internal static class ExifShots
+public static class ExifShots
 {
     private const ushort Ascii = 2, Long = 4, Rational = 5;
 

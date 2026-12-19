@@ -125,16 +125,16 @@ action:Images/Image_Compare  no-tool: visual - how the person looks through the 
 action:Images/Image_CompareClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_ConversionDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_ConversionOfferDismiss  no-tool: dismisses an offer to download a model, the person's to decide
-action:Images/Image_Convert  gap â€” the model reads the page but cannot convert it to a document
-action:Images/Image_ConvertTo  gap â€” the model reads the page but cannot convert it to a document
+
+
 action:Images/Image_CutOutAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_CutOutCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_CutOutMarkPick  no-tool: cut_out and select_in_picture box the thing
 action:Images/Image_CutOutSave  no-tool: cut_out opens the cut-out for the person to save
-action:Images/Image_DepthAsLayer  gap â€” the model cannot make the scene's depth a layer or a mask
-action:Images/Image_DepthAsMask  gap â€” the model cannot make the scene's depth a layer or a mask
+
+
 action:Images/Image_DepthFocusPoint  no-tool: blur_background focuses on the thing the model names
-action:Images/Image_DepthFocusRange  gap â€” blur_background focuses on a thing named, not on a span of distance
+
 action:Images/Image_Details  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_DetailsClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_DotJump  no-tool: next_image and previous_image step to any picture
@@ -147,24 +147,23 @@ action:Images/Image_EditAspectOriginal  no-tool: edit_picture crops to the box t
 action:Images/Image_EditAspectPortrait  no-tool: edit_picture crops to the box the model gives, in any proportions
 action:Images/Image_EditAspectSixteenNine  no-tool: edit_picture crops to the box the model gives, in any proportions
 action:Images/Image_EditAspectSquare  no-tool: edit_picture crops to the box the model gives, in any proportions
-action:Images/Image_EditClearMarkup  gap â€” the model cannot change or remove an annotation once made
+
 action:Images/Image_EditCompare  no-tool: visual - shows the picture before its edits, or its layers' bounds
-action:Images/Image_EditDeleteMarkup  gap â€” the model cannot change or remove an annotation once made
+
 action:Images/Image_EditDiscardChanged  no-tool: the person's answer when the picture changed on disk
-action:Images/Image_EditFillBoxes  gap â€” annotate sets no text size, backing, font, line weight or box fill
+
 action:Images/Image_EditKeepChanged  no-tool: the person's answer when the picture changed on disk
 action:Images/Image_EditLevel  no-tool: edit_picture straightens by the degrees the model reads off the picture
-action:Images/Image_EditMarkupHighlighter  gap â€” annotate draws arrows, boxes and text, not freehand or highlighter strokes
-action:Images/Image_EditMarkupPen  gap â€” annotate draws arrows, boxes and text, not freehand or highlighter strokes
-action:Images/Image_EditMarkupSelect  gap â€” the model cannot change or remove an annotation once made
+
+
+
 action:Images/Image_EditPasteLayer  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_EditRevert  no-tool: history undoes the edits
-action:Images/Image_EditSave  no-tool: writing the file is the person's; the model's edits wait for them to save
-action:Images/Image_EditSaveCopy  no-tool: writing the file is the person's; the model's edits wait for them to save
-action:Images/Image_EditSaveOptions  no-tool: writing the file is the person's; the model's edits wait for them to save
+
+action:Images/Image_EditSaveOptions  no-tool: visual - shows the save options, which save_picture saves with
 action:Images/Image_EditShowLayers  no-tool: visual - shows the picture before its edits, or its layers' bounds
-action:Images/Image_EditStripMetadata  no-tool: writing the file is the person's; the model's edits wait for them to save
-action:Images/Image_EditTextBacking  gap â€” annotate sets no text size, backing, font, line weight or box fill
+
+
 action:Images/Image_EditToolAdjust  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EditToolCrop  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EditToolMarkup  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
@@ -175,7 +174,7 @@ action:Images/Image_EditToolRetouch  no-tool: visual - chooses which of the pane
 action:Images/Image_EditToolSelect  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EraseAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_EraseClear  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
-action:Images/Image_EraseFillHeal  gap â€” erase_in_picture fills by AI or from what is round it, never healed from a spot the person picks
+
 action:Images/Image_FitMode  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_Fix  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
 action:Images/Image_FlipHorizontal  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
@@ -185,15 +184,15 @@ action:Images/Image_FullScreen  no-tool: visual - how the person looks through t
 action:Images/Image_HistoryForget  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryMore  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and asks generate_image for a count itself
 action:Images/Image_HistoryOpen  no-tool: opens a picture for the person to look at; open_page opens one for the model's work
-action:Images/Image_HistoryPeriod  gap
+
 action:Images/Image_HistoryPin  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryRecall  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and draws with generate_image itself
 action:Images/Image_HistoryShowInFolder  no-tool: opens the folder for the person; open_page opens one for the model
-action:Images/Image_KeepSharpest  gap â€” the model cannot reject all but the sharpest of each burst
+
 action:Images/Image_KenBurns  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_LayersConvertColour  gap â€” the model cannot change a layered picture's colour mode or depth
+
 action:Images/Image_LayersGenerateCancel  no-tool: closes a prompt the person opened
-action:Images/Image_LayersIsolated  gap â€” edit_layers cannot make a group isolated
+
 action:Images/Image_LayersMaskFromCutOut  no-tool: select_in_picture's find, then edit_layers' mask from_selection
 action:Images/Image_LayersMaskThumbnail  no-tool: chooses whether the person's brush and fill paint the mask; edit_layers names the mask it changes
 action:Images/Image_LayersMoreLike  no-tool: sets Generate layer up for the person; the model reads the layer's record in describe_picture and asks generate_layer for a count itself
@@ -204,9 +203,9 @@ action:Images/Image_MadeWithMore  no-tool: sets the form up for the person; the 
 action:Images/Image_MadeWithRecall  no-tool: sets the form up for the person; the model is told the record in the page's context and draws with generate_image or generate_layer itself
 action:Images/Image_MakeVideoCancel  no-tool: closes a prompt the person opened
 action:Images/Image_MapChosenClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_PaintBrush  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintEraser  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintEyedropper  no-tool: the tools take a colour as #RRGGBB
+
+
+action:Images/Image_PaintEyedropper  no-tool: the tools take a colour as #RRGGBB, and read_colours reads one off the picture
 action:Images/Image_PaintSampleMerged  no-tool: the tools take a colour as #RRGGBB
 action:Images/Image_PictureModelsDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_Print  no-tool: printing is the person's, on their own printer
@@ -219,12 +218,12 @@ action:Images/Image_PrintGo  no-tool: printing is the person's, on their own pri
 action:Images/Image_PrintLandscape  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintPortrait  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintWidth  no-tool: printing is the person's, on their own printer
-action:Images/Image_RateReject  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar1  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar2  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar3  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar4  gap â€” the model cannot rate a picture or reject it
-action:Images/Image_RateStar5  gap â€” the model cannot rate a picture or reject it
+
+
+
+
+
+
 action:Images/Image_RegionSelectSubject  no-tool: select_in_picture's find names the subject
 action:Images/Image_RemoveBackgroundAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_RestoreAction  no-tool: fetches or retries a picture model, the person's to download
@@ -236,18 +235,18 @@ action:Images/Image_SceneDepthAction  no-tool: fetches or retries a picture mode
 action:Images/Image_SelectCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_SelectCopyMerged  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_SelectCut  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
-action:Images/Image_SelectDistance  gap â€” the model cannot select by distance
-action:Images/Image_SelectErase  gap â€” erase_in_picture erases what it names or boxes, not the selection
+
+
 action:Images/Image_SelectFillCancel  no-tool: closes a prompt the person opened
-action:Images/Image_SelectLasso  gap â€” select_in_picture draws rectangles and ellipses, not a freehand or polygon outline
+
 action:Images/Image_SelectPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
-action:Images/Image_SelectPolygon  gap â€” select_in_picture draws rectangles and ellipses, not a freehand or polygon outline
+
 action:Images/Image_Slideshow  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_SlideshowExport  gap â€” the model cannot make a slideshow video
+
 action:Images/Image_SlideshowExportCancel  no-tool: stops a slideshow video the person is making
 action:Images/Image_SlideshowMusic  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_SlideshowMusicClear  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_SourceGoneSaveCopy  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_SourceGoneSaveCopy  no-tool: Save a copy, offered where the picture's file is gone; save_picture's name does what it does
 action:Images/Image_TimelineMonth  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_Variations  no-tool: visual - the pictures of a batch, which the model is told of as they are drawn
 action:Images/Image_VariationsChoose  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
@@ -264,16 +263,16 @@ action:Images/Image_ViewCollage  no-tool: visual - how the person looks through 
 action:Images/Image_ViewExplore  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_ViewMap  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_ViewTimeline  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Images_CanvasBackgroundColour  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasBackgroundTransparent  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasBackgroundWhite  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasSwap  gap â€” the model cannot start a blank canvas
+
+
+
+
 action:Images/Images_GenerateDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Images_SamplerMore  no-tool: visual - unfolds the settings, each a parameter of the picture tools
 action:Images/Images_SamplerReset  no-tool: a call that names no steps or guidance is drawn with the model's own
 action:Images/Images_SamplerSettings  no-tool: visual - the settings' heading, each a parameter of the picture tools
 action:Images/Images_StartAiSettings  no-tool: opens the workspace's AI settings for the person
-action:Images/Images_StartCreate  gap â€” the model cannot start a blank canvas
+
 action:Images/Images_StartOpen  no-tool: open_page opens a picture
 action:Images/Images_StartPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Images_StartRecent  no-tool: open_page opens a picture
@@ -799,14 +798,14 @@ action:Images/Image_BurstsNote  no-tool: a readout of what the page shows, not s
 action:Images/Image_Collage  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_ColourDock  no-tool: the panel itself, not something a user does
 action:Images/Image_ConversionNotice  no-tool: a readout of what the page shows, not something a user does
-action:Images/Image_DepthFocusBand  gap â€” blur_background focuses on a thing named, not on a span of distance
+
 action:Images/Image_DetailsPanel  no-tool: the panel itself, not something a user does
 action:Images/Image_EditCanvas  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
-action:Images/Image_EditFont  gap â€” annotate sets no text size, backing, font, line weight or box fill
-action:Images/Image_EditMarkupTextBox  gap â€” the model cannot change or remove an annotation once made
-action:Images/Image_EditQuality  no-tool: writing the file is the person's; the model's edits wait for them to save
-action:Images/Image_EditTextSize  gap â€” annotate sets no text size, backing, font, line weight or box fill
-action:Images/Image_EditWeight  gap â€” annotate sets no text size, backing, font, line weight or box fill
+
+
+
+
+
 action:Images/Image_EraseBrushSize  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
 action:Images/Image_FixBackground  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
 action:Images/Image_FixDownscale  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
@@ -840,8 +839,8 @@ action:Images/Image_GroupSelectWith  no-tool: visual - folds a group of the pane
 action:Images/Image_HistogramHighlights  no-tool: visual - marks clipped highlights or shadows on the picture
 action:Images/Image_HistogramShadows  no-tool: visual - marks clipped highlights or shadows on the picture
 action:Images/Image_LayersCanvasSection  no-tool: visual - folds a group of the panel's controls
-action:Images/Image_LayersColourDepth  gap â€” the model cannot change a layered picture's colour mode or depth
-action:Images/Image_LayersColourMode  gap â€” the model cannot change a layered picture's colour mode or depth
+
+
 action:Images/Image_LayersList  no-tool: the list itself; a row's thumbnail makes its layer active, as edit_layers' set active does
 action:Images/Image_LayersMaskSection  no-tool: visual - folds a group of the panel's controls
 action:Images/Image_LayersPanel  no-tool: the panel itself, not something a user does
@@ -850,31 +849,31 @@ action:Images/Image_LayersPixelsSection  no-tool: visual - folds a group of the 
 action:Images/Image_LayersViewExposure  no-tool: visual - shows the layer's exposure as it draws
 action:Images/Image_Map  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_MapNote  no-tool: a readout of what the page shows, not something a user does
-action:Images/Image_PaintFlow  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintHardness  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintIntensity  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintOpacity  gap â€” the model cannot paint brush or eraser strokes
+
+
+
+
 action:Images/Image_PaintPanel  no-tool: the panel itself, not something a user does
-action:Images/Image_PaintSize  gap â€” the model cannot paint brush or eraser strokes
+
 action:Images/Image_PrintCentre  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintMargins  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintWidthMillimetres  no-tool: printing is the person's, on their own printer
 action:Images/Image_RatingFilter  no-tool: narrows what the person looks through; the model reads each picture's rating
-action:Images/Image_RegionDistanceSoftness  gap â€” the model cannot select by distance
-action:Images/Image_RegionDistanceSpan  gap â€” the model cannot select by distance
+
+
 action:Images/Image_SlideshowExportNote  no-tool: a readout of what the page shows, not something a user does
 action:Images/Image_Surface  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_Timeline  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/ImageContextPreview  no-tool: the view itself, not something a user does
 action:Images/ImageEditView  no-tool: the view itself, not something a user does
-action:Images/Images_CanvasDepth  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasDpi  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasHeight  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasMode  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasPreset  gap â€” the model cannot start a blank canvas
+
+
+
+
+
 action:Images/Images_CanvasSetup  no-tool: the panel itself, not something a user does
-action:Images/Images_CanvasUnit  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasWidth  gap â€” the model cannot start a blank canvas
+
+
 action:Images/Images_GenerateOptions  no-tool: the panel itself, not something a user does
 action:Images/Images_Start  no-tool: the panel itself, not something a user does
 action:Images/Images_StartRecentList  no-tool: open_page opens a picture

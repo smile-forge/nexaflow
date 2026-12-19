@@ -57,6 +57,13 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
     /// <summary>The assistant's tools for the picture's scene depth.</summary>
     private readonly SceneDepthClientTools _depthTools;
 
+    private readonly ArtistColourTools _colourTools;
+    private readonly ArtistSavingTools _savingTools;
+
+    private readonly ArtistNoteTools _noteTools;
+
+    private readonly ArtistCanvasTools _canvasTools;
+
     /// <summary>The photo edited — the merged image of a layered picture, which opens over it — and its history; null on the start screen.</summary>
     private ImageEditSession? _session;
 
@@ -130,6 +137,10 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
 
         _tools = new ArtistTools(this, shell, editing);
         _depthTools = new SceneDepthClientTools(this, shell, editing);
+        _colourTools = new ArtistColourTools(this, shell);
+        _savingTools = new ArtistSavingTools(this, shell, editing);
+        _noteTools = new ArtistNoteTools(this, shell);
+        _canvasTools = new ArtistCanvasTools(this, shell);
 
         if (path is { Length: > 0 }) ShowPath(path);
         else _ = Start.RefreshAsync();
@@ -623,20 +634,40 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         var extensions = ImageExporter.CopyFormats.Select(c => c.Extension()).Prepend(ImageContainer.Png.Extension()).Distinct().ToList();
         var destination = await _shell.PickSaveFileAsync(suggested, extensions, document.DraftFolder ?? Path.GetDirectoryName(document.Path));
         if (destination is null) return;
+        await ExportDocumentToAsync(destination);
+    }
+
+    /// <summary>
+    /// The layered picture flattened into <paramref name="destination"/>, in the format its extension names — a PNG where no encoder
+    /// writes that one — among the shell's background tasks. Answers why it could not be written, the person told too; null once it is.
+    /// </summary>
+    internal async Task<string?> ExportDocumentToAsync(string destination)
+    {
+        if (_shell is null || CurrentDocument is not { } document) return Str.Get("Images.Edits.NotReady");
         var target = ImageContainers.FromExtension(destination);
         if (!_editing.Encoders.CanEncode(target)) destination = Path.ChangeExtension(destination, (target = ImageContainer.Png).Extension());
         var export = (document.Picture.All.OfType<PictureLayer>().FirstOrDefault()?.Recipe.Export) ?? RecipeExport.Default;
         if (document.Exporting(destination, target, export) is not { } write)
         {
-            _shell.ShowNotification(Str.Get("Images.Layers.WaitForTools"));
-            return;
+            var waits = Str.Get("Images.Layers.WaitForTools");
+            _shell.ShowNotification(waits);
+            return waits;
         }
         var task = new ImageSaveTask(destination, write);
+        var written = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _shell.QueueBackgroundTask(task, onComplete: finished => _ = _shell.RunOnUiAsync(() =>
         {
-            if (task.Failure is { } failure) _shell.ShowError(Str.Format("Images.Edit.Save.FailedFormat", Path.GetFileName(destination), failure.Message));
-            else _shell.ShowNotification(Str.Format("Images.Edit.Save.CopyDoneFormat", Path.GetFileName(destination)));
+            if (task.Failure is { } failure)
+            {
+                var why = Str.Format("Images.Edit.Save.FailedFormat", Path.GetFileName(destination), failure.Message);
+                _shell.ShowError(why);
+                written.TrySetResult(why);
+                return;
+            }
+            _shell.ShowNotification(Str.Format("Images.Edit.Save.CopyDoneFormat", Path.GetFileName(destination)));
+            written.TrySetResult(null);
         }));
+        return await written.Task;
     }
 
     /// <summary>Use the saved look: the picture's layers replaced by one picture layer showing its merged image, kept as a file of its own.</summary>
@@ -885,8 +916,12 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
 
     public string? GetSecurityContext() => CurrentPath;
 
-    /// <summary>The picture this tab edits — never its folder.</summary>
-    public ContextGrant GetContextGrant() => ContextGrant.OfFiles(CurrentPath is { } path ? [path] : []);
+    /// <summary>The picture open, and the folder it belongs to — the place its breadcrumb shows the person, where a copy of it is saved.</summary>
+    public ContextGrant GetContextGrant() => CurrentPath is { } path ? ContextGrant.OfFile(path).With(ContextGrant.OfFolder(PictureFolder)) : ContextGrant.None;
+
+    /// <summary>The folder the picture belongs to, as its breadcrumb shows the person: the one it is in — or, for a draft made from a
+    /// photo, the photo's.</summary>
+    internal string? PictureFolder => CurrentDocument is { DraftFolder: { } folder } ? folder : CurrentPath is { } path ? Path.GetDirectoryName(path) : null;
 
     public string? GetAiSystemPromptGuidance() =>
         "A picture is open in Artist, the image editor. describe_picture gives its whole state — edits, layers with their ids, the selection, "
@@ -894,7 +929,8 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
       + "list of layer operations; each is one step the user can undo, and answers with the state it left. Saving is the user's.";
 
     /// <summary>What the assistant can do here: <see cref="ArtistTools"/>.</summary>
-    public IReadOnlyList<IClientTool> GetClientTools() => [.. _tools.All(), .. _depthTools.All()];
+    public IReadOnlyList<IClientTool> GetClientTools() =>
+        [.. _canvasTools.All(), .. _tools.All(), .. _noteTools.All(), .. _colourTools.All(), .. _depthTools.All(), .. _savingTools.All()];
 
     /// <summary>A re-open that names a tool opens the editor on it, while a picture is being edited.</summary>
     public void Reinitialize(Dictionary<string, string> pageParams)

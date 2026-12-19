@@ -124,7 +124,7 @@ public class ImageAiEditsTests
 
     private LayeredPicture Picture(ArtistViewModel vm) => _ui.Invoke(() => vm.CurrentDocument!.Picture);
 
-    private async Task<string?> OnUi(Func<Task<string?>> begin) => await _ui.Invoke(begin);
+    private async Task<string?> OnUi(Func<Task<EditBegun>> begin) => (await _ui.Invoke(begin)).Problem;
 
     /// <summary><paramref name="action"/> on the UI thread, waited for.</summary>
     private void RunOnUi(Action action) => _ui.Run(action).GetAwaiter().GetResult();

@@ -125,7 +125,10 @@ internal static partial class ArtistPages
     private static string Comparable(string described)
     {
         if (JsonNode.Parse(described) is not JsonObject picture) return described;
-        picture.Remove("tool");
+    picture.Remove("tool");
+        if (picture["annotations"] is JsonArray notes)
+            for (int at = 0; at < notes.Count; at++)
+                if (notes[at] is JsonObject note) note["id"] = $"#{at}";
         if (picture["layers"] is JsonArray layers)
             for (int at = 0; at < layers.Count; at++)
                 if (layers[at] is JsonObject layer)

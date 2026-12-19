@@ -127,12 +127,27 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     private async Task ExportAsync()
     {
         var set = _set();
-        if (_shell is not { } shell || _media is not { } media || set.Count == 0) return;
-        var folder = Path.GetDirectoryName(set[0].FilePath);
-        var name = Str.Format("Images.Slideshow.FileFormat", Path.GetFileName(folder) is { Length: > 0 } f ? f : Str.Get("Images.Slideshow.Label"));
-        if (await shell.PickSaveFileAsync(name, [".mp4"], folder) is not { } target) return;
+        if (_shell is not { } shell || set.Count == 0) return;
+        if (await shell.PickSaveFileAsync(SuggestedName(), [".mp4"], Path.GetDirectoryName(set[0].FilePath)) is not { } target) return;
+        await ExportToAsync(target);
+    }
 
-        var exporting = _exporting = CancellationTokenSource.CreateLinkedTokenSource(_lifetime);
+    /// <summary>The name the slideshow's video is offered under: the set's folder's.</summary>
+    internal string SuggestedName()
+    {
+        var set = _set();
+        var folder = set.Count == 0 ? null : Path.GetDirectoryName(set[0].FilePath);
+        return Str.Format("Images.Slideshow.FileFormat", Path.GetFileName(folder) is { Length: > 0 } f ? f : Str.Get("Images.Slideshow.Label"));
+    }
+
+    /// <summary>
+    /// The set made a video at <paramref name="target"/>, as the slideshow shows it — each picture in turn with its pans, and the music
+    /// chosen — written beside it and made the file only once whole. Answers why it could not be, the person told too; null once it is.
+    /// </summary>
+    internal async Task<string?> ExportToAsync(string target, CancellationToken stop = default)
+    {
+        if (_shell is not { } shell || _media is not { } media) return Str.Get("Images.Slideshow.Nothing");
+        var exporting = _exporting = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, stop);
         var token = exporting.Token;
         IsExporting = true;
         ExportPercent = 0;
@@ -141,8 +156,9 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
             var order = await OrderAsync(token);
             if (order.Count == 0)
             {
-                shell.ShowNotification(Str.Get("Images.Slideshow.Nothing"));
-                return;
+                var nothing = Str.Get("Images.Slideshow.Nothing");
+                shell.ShowNotification(nothing);
+                return nothing;
             }
             var pictures = order.Select(item => (Func<CancellationToken, Task<SKImage>>)(ct => MakeAsync(item.FilePath, ct))).ToList();
             var progress = new Reported(percent => _ = shell.RunOnUiAsync(() => { if (!token.IsCancellationRequested) ExportPercent = percent; }));
@@ -155,13 +171,17 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
                 await write.CommitAsync(token);
             }, token);
             shell.ShowNotification(Str.Format("Images.Slideshow.SavedFormat", Path.GetFileName(target)));
+            return null;
         }
         catch (OperationCanceledException)
         {
+            return Str.Get("Images.Slideshow.Stopped");
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            shell.ShowError(Str.Format("Images.Slideshow.FailedFormat", failure.Message));
+            var why = Str.Format("Images.Slideshow.FailedFormat", failure.Message);
+            shell.ShowError(why);
+            return why;
         }
         finally
         {

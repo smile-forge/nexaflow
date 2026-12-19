@@ -33,6 +33,8 @@ internal sealed class PictureHistoryTool(IGenerationHistory history) : IClientTo
         new("query", "Words the prompt holds.", Required: false),
         new("model", "The model's name or id.", Required: false),
         new("kind", "The kind of making.", Required: false, Choices: Kinds),
+        new("period", "How far back: the past day, week, month or year. Any time when not given.", Required: false,
+            Choices: [.. GenerationPeriods.All.Select(p => p.Name.ToLowerInvariant())]),
         new("limit", $"How many to list, the newest — {DefaultLimit} when not given.", Required: false, Type: "integer"),
         new("path", "A picture's path: everything its record holds, instead of a list.", Required: false),
     ];
@@ -57,8 +59,15 @@ internal sealed class PictureHistoryTool(IGenerationHistory history) : IClientTo
                 return ToolResult.Error("no such kind", $"'kind' is one of {string.Join(", ", Kinds)}; '{named}' is not.");
             kind = parsed;
         }
+        DateTimeOffset? since = null;
+        if (ToolArgs.Str(arguments, "period") is { Length: > 0 } back)
+        {
+            if (GenerationPeriods.All.FirstOrDefault(p => string.Equals(p.Name, back, StringComparison.OrdinalIgnoreCase)) is not { Name: not null } period)
+                return ToolResult.Error("no such period", "'period' is day, week, month or year.");
+            since = DateTimeOffset.Now - period.Back;
+        }
         int limit = Math.Max(1, ToolArgs.IntOrNull(arguments, "limit") ?? DefaultLimit);
-        var entries = history.Query(new GenerationQuery(ToolArgs.Str(arguments, "query"), ToolArgs.Str(arguments, "model"), kind, Limit: limit));
+        var entries = history.Query(new GenerationQuery(ToolArgs.Str(arguments, "query"), ToolArgs.Str(arguments, "model"), kind, since, limit));
         if (entries.Count == 0)
             return ToolResult.Ok("no pictures", history.IsRecording ? "No picture made in this workspace matches." : "No picture matches; the history is turned off in Options, so nothing new is added.");
         return ToolResult.Ok($"{entries.Count} picture(s)", string.Join('\n', entries.Select(Line)));

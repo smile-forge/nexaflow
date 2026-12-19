@@ -1,0 +1,280 @@
+{
+  "branch": "claude/images-voice-tools",
+  "nodes": {
+    "images-edit-ai-read-colours": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/ArtistColourTools.cs",
+          "class": "ArtistColourTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ColourReadingTests.cs",
+            "class": "ColourReadingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistVoiceAgentTests.cs",
+            "class": "ArtistVoiceAgentTests",
+            "method": "APhoto_IsEditedAsThePersonWatches_ThenSavedBesideItUnderANewName_AndClosed"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-save-picture": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/ArtistSavingTools.cs",
+          "class": "ArtistSavingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistVoiceAgentTests.cs",
+            "class": "ArtistVoiceAgentTests",
+            "method": "SavingACopy_WritesWhatSaveACopyWrites"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistVoiceAgentTests.cs",
+            "class": "ArtistVoiceAgentTests",
+            "method": "SavingWhereItIsKept_WritesWhatSaveWrites"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-change-picture": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/ArtistTools.cs",
+          "class": "ArtistTools",
+          "method": "All"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureEdits.cs",
+          "class": "PictureEdits",
+          "method": "ChangeAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureEdits.cs",
+          "class": "PictureEdits",
+          "method": "ChangeSelectedAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageAiEditsTests.cs",
+            "class": "ImageAiEditsTests",
+            "method": "WithNoModelThatEdits_NoEditIsOffered_AndTheAssistantIsToldWhy"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TheGenerativeEdits_AreOfferedOnlyWithAnEditingModel_AndBeginNothingWithoutOne"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistVoiceAgentTests.cs",
+            "class": "ArtistVoiceAgentTests",
+            "method": "APhoto_IsEditedAsThePersonWatches_ThenSavedBesideItUnderANewName_AndClosed"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-edit-annotations": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/ArtistNoteTools.cs",
+          "class": "ArtistNoteTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistEditsAgentTests.cs",
+            "class": "ArtistEditsAgentTests",
+            "method": "Annotations_AreChangedAndRemovedAsEditAnnotationsChangesThem"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-edit-picture": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistToolsTests.cs",
+            "class": "ArtistToolsTests",
+            "method": "EditPicture_AppliesEverythingAskedAsOneStep_AndAnswersWithTheEdits"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "EditPicture_ChangesTheEditsOnThePage_AndLeavesTheFileAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistAgentTests.cs",
+            "class": "ArtistAgentTests",
+            "method": "TurningFlippingAndUndoing_LeaveThePictureAsTheEditorsButtonsDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistEditsAgentTests.cs",
+            "class": "ArtistEditsAgentTests",
+            "method": "StrokesAndStyledNotes_AreAnnotatedAsEditPictureAnnotates"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-depth-layer": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/SceneDepthClientTools.cs",
+          "class": "SceneDepthClientTools",
+          "method": "DepthLayerAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistDepthAgentTests.cs",
+            "class": "ArtistDepthAgentTests",
+            "method": "TheScenesDepth_IsMadeALayerAndAMask_AsDepthLayerMakesThem"
+          }
+        ]
+      }
+    },
+    "images-ai-act-rate-picture": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "RateFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerJudgingAgentTests.cs",
+            "class": "ViewerJudgingAgentTests",
+            "method": "Stars_AndARejection_JudgeThePictureAsRatePictureJudgesIt"
+          }
+        ]
+      }
+    },
+    "images-ai-act-keep-sharpest": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "KeepSharpestFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerJudgingAgentTests.cs",
+            "class": "ViewerJudgingAgentTests",
+            "method": "KeepingTheSharpest_RejectsWhatKeepSharpestRejects"
+          }
+        ]
+      }
+    },
+    "images-edit-ai-new-canvas": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/ArtistCanvasTools.cs",
+          "class": "ArtistCanvasTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistStartAgentTests.cs",
+            "class": "ArtistStartAgentTests"
+          }
+        ]
+      }
+    },
+    "images-ai-act-convert-page": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "ConvertFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerMakingAgentTests.cs",
+            "class": "ViewerMakingAgentTests",
+            "method": "ThePageOnScreen_IsConvertedAsConvertPageConvertsIt"
+          }
+        ]
+      }
+    },
+    "images-ai-act-make-slideshow": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "SlideshowFromToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ViewerMakingAgentTests.cs",
+            "class": "ViewerMakingAgentTests",
+            "method": "AFilmOfTheSet_IsMadeAsMakeSlideshowMakesIt"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 21,
+  "touched_nodes": [
+    "images-ai-act-convert-page",
+    "images-ai-act-keep-sharpest",
+    "images-ai-act-make-slideshow",
+    "images-ai-act-rate-picture",
+    "images-edit-ai-change-picture",
+    "images-edit-ai-depth-layer",
+    "images-edit-ai-edit-annotations",
+    "images-edit-ai-edit-picture",
+    "images-edit-ai-new-canvas",
+    "images-edit-ai-read-colours",
+    "images-edit-ai-save-picture"
+  ]
+}
