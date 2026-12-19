@@ -67,6 +67,12 @@ public partial class PdfView : UserControl
         };
         Pages.PlaceChanged += (_, _) => FollowPlaceOnceShown();
 
+                // What the reader is zoomed to, as the model is told it.
+                Pages.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == NexaTextSurface.MagnificationProperty && Model is { } model) model.Zoom = Pages.Magnification;
+                };
+
         // The reader moving the pages themselves — the wheel, the keys, the scroll bar — has the page box follow them again.
         Pages.AddHandler(PointerWheelChangedEvent, (_, _) => _wentTo = null, RoutingStrategies.Tunnel, handledEventsToo: true);
         Pages.AddHandler(PointerPressedEvent, (_, _) => _wentTo = null, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -112,6 +118,8 @@ public partial class PdfView : UserControl
             return true;
         };
         model.FindInPages = FindInPages;
+                model.ZoomView = ZoomView;
+                model.Zoom = Pages.Magnification;
         model.StepFound = by =>
         {
             _wentTo = null;
@@ -288,22 +296,37 @@ public partial class PdfView : UserControl
         Pages.Focus();
     }
 
-    private void ZoomOut_Click(object? sender, RoutedEventArgs e) => Pages.Magnification /= ZoomStep;
+    private void ZoomOut_Click(object? sender, RoutedEventArgs e) => ZoomView(new PdfZoomRequest(PdfZoomMode.Out));
 
-    private void ZoomIn_Click(object? sender, RoutedEventArgs e) => Pages.Magnification *= ZoomStep;
+    private void ZoomIn_Click(object? sender, RoutedEventArgs e) => ZoomView(new PdfZoomRequest(PdfZoomMode.In));
 
     /// <summary>The page being read made as wide as the view, its room either side included.</summary>
-    private void FitWidth_Click(object? sender, RoutedEventArgs e)
-    {
-        if (Model?.PageSizeAt(Model.CurrentPage - 1) is { } page && Pages.ViewportWidth > 0)
-            Pages.Magnification = Pages.ViewportWidth / PdfPageMeasure.Wide(page);
-    }
+    private void FitWidth_Click(object? sender, RoutedEventArgs e) => ZoomView(new PdfZoomRequest(PdfZoomMode.FitWidth));
 
     /// <summary>The page being read made as large as the view shows whole.</summary>
-    private void FitPage_Click(object? sender, RoutedEventArgs e)
+    private void FitPage_Click(object? sender, RoutedEventArgs e) => ZoomView(new PdfZoomRequest(PdfZoomMode.FitPage));
+
+    /// <summary>
+    /// Zooms the reader as asked — a step in or out, the page being read made as wide as the view or as large as it shows whole, or to a
+    /// magnification — by the buttons and by the assistant alike; the magnification it now shows, or null where there is no room to fit to.
+    /// </summary>
+    private double? ZoomView(PdfZoomRequest request)
     {
-        if (Model?.PageSizeAt(Model.CurrentPage - 1) is { } page && Pages.ViewportWidth > 0 && Pages.ViewportHeight > 0)
-            Pages.Magnification = Math.Min(Pages.ViewportWidth / PdfPageMeasure.Wide(page), Pages.ViewportHeight / PdfPageMeasure.Tall(page));
+        var page = Model?.PageSizeAt(Model.CurrentPage - 1);
+        switch (request.Mode)
+        {
+            case PdfZoomMode.In: Pages.Magnification *= ZoomStep; break;
+            case PdfZoomMode.Out: Pages.Magnification /= ZoomStep; break;
+            case PdfZoomMode.Factor: Pages.Magnification = request.Factor; break;
+            case PdfZoomMode.FitWidth when page is { } wide && Pages.ViewportWidth > 0:
+                Pages.Magnification = Pages.ViewportWidth / PdfPageMeasure.Wide(wide);
+                break;
+            case PdfZoomMode.FitPage when page is { } whole && Pages.ViewportWidth > 0 && Pages.ViewportHeight > 0:
+                Pages.Magnification = Math.Min(Pages.ViewportWidth / PdfPageMeasure.Wide(whole), Pages.ViewportHeight / PdfPageMeasure.Tall(whole));
+                break;
+            default: return null;
+        }
+        return Pages.Magnification;
     }
 
     /// <summary>Enter finds the next hit, Shift+Enter the previous; Escape clears the search and returns to the pages.</summary>

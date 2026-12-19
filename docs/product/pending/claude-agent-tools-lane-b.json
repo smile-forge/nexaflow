@@ -130,16 +130,236 @@
           }
         ]
       }
+    },
+    "pdf-ai-act-set-zoom": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "SetZoomToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "SetZoom_ZoomsTheReaderAsTheToolbarButtonsDo_AndTheModelIsToldTheZoom"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-show-find": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "ShowFindToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ShowFind_LooksAsTheFindBarDoes_AndStepsThroughThePlaces"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-undo": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "StepEditsToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "UndoAndRedo_StepThroughTheEdits_AsTheButtonsDo"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-redo": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "StepEditsToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "UndoAndRedo_StepThroughTheEdits_AsTheButtonsDo"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-save": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "SaveToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "Save_WritesTheEditsOverTheFile_AsTheSaveButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-save-as": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "SaveToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "SaveAs_WritesANewFile_AsTheSaveAsButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-extract-images": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "ExtractImagesToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ExtractImages_WritesWhatTheButtonWrites_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-set-page-size": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "SetPageSizeToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "SetPageSize_SetsPagesOnPaper_AsTheSizeSheetDoes_AsOneEditTheUserCanUndo"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-convert": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.Assistant.cs",
+          "class": "PdfViewModel",
+          "method": "ConvertToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "Convert_HandsTheDocumentToTheWorkspace_AsConvertDoes_AndIsRefusedWhereAModelIsToDownload"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-view-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "ViewPage_MovesTheReader_AndRefusesAPageTheDocumentLacks"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ViewPage_TurnsTheReaderToThePage_AsTheModelIsToldFromThenOn"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ViewPage_LeavesTheReaderAsTheNextPageButtonDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/PdfAgentTests.cs",
+            "class": "PdfAgentTests",
+            "method": "ViewPage_LeavesTheReaderAsThePreviousPageButtonAndThePageBoxDo"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 11,
+  "changed_sets": 30,
   "touched_nodes": [
     "executable-ai-act",
     "executable-ai-act-extract-resources",
     "executable-ai-act-read-section",
     "executable-ai-act-scan-with-antivirus",
     "executable-ai-act-show-dependency",
-    "executable-ai-act-show-section"
+    "executable-ai-act-show-section",
+    "pdf-ai-act-convert",
+    "pdf-ai-act-extract-images",
+    "pdf-ai-act-redo",
+    "pdf-ai-act-save",
+    "pdf-ai-act-save-as",
+    "pdf-ai-act-set-page-size",
+    "pdf-ai-act-set-zoom",
+    "pdf-ai-act-show-find",
+    "pdf-ai-act-undo",
+    "pdf-ai-act-view-page"
   ]
 }

@@ -291,31 +291,31 @@ action:Network/Net_Discover  unreviewed
 action:Network/Net_PanelTabClose  unreviewed
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
 action:OneDrive/OneDriveOpt_RemoveFolder  unreviewed
-action:Pdf/Pdf_ConversionDownload  unreviewed
-action:Pdf/Pdf_ConversionOfferDismiss  unreviewed
-action:Pdf/Pdf_ConvertDocument  unreviewed
-action:Pdf/Pdf_ConvertScans  unreviewed
-action:Pdf/Pdf_ConvertTo  unreviewed
-action:Pdf/Pdf_ExtractImages  unreviewed
-action:Pdf/Pdf_FallbackOpenExternal  unreviewed
-action:Pdf/Pdf_FindNext  unreviewed
-action:Pdf/Pdf_FindPrevious  unreviewed
-action:Pdf/Pdf_FitPage  unreviewed
-action:Pdf/Pdf_FitWidth  unreviewed
-action:Pdf/Pdf_OpenExternal  unreviewed
-action:Pdf/Pdf_PreviousPage  unreviewed
-action:Pdf/Pdf_Print  unreviewed
-action:Pdf/Pdf_Redo  unreviewed
-action:Pdf/Pdf_Save  unreviewed
-action:Pdf/Pdf_SaveAs  unreviewed
-action:Pdf/Pdf_ScansNoticeDismiss  unreviewed
-action:Pdf/Pdf_Sheet_Apply  unreviewed
-action:Pdf/Pdf_Sheet_Cancel  unreviewed
-action:Pdf/Pdf_SheetEdit  unreviewed
-action:Pdf/Pdf_TogglePanel  unreviewed
-action:Pdf/Pdf_Undo  unreviewed
-action:Pdf/Pdf_ZoomIn  unreviewed
-action:Pdf/Pdf_ZoomOut  unreviewed
+action:Pdf/Pdf_ConversionDownload  no-tool: fetches a model, the person's to download
+action:Pdf/Pdf_ConversionOfferDismiss  no-tool: puts away the offer of a model download, which the pdf_convert tool never raises
+action:Pdf/Pdf_ConvertDocument  no-tool: opens Convert's list; the pdf_convert tool converts at once
+action:Pdf/Pdf_ConvertScans  no-tool: opens Convert's list; the pdf_convert tool converts at once
+action:Pdf/Pdf_ConvertTo  no-tool: an input the pdf_convert tool takes as 'to'
+
+action:Pdf/Pdf_FallbackOpenExternal  no-tool: starts another program
+
+
+
+
+action:Pdf/Pdf_OpenExternal  no-tool: starts another program
+
+action:Pdf/Pdf_Print  no-tool: printing is the person's, on their own printer
+
+
+
+action:Pdf/Pdf_ScansNoticeDismiss  no-tool: visual - puts a notice away; pdf_read_scans reads the scans whether or not it shows
+action:Pdf/Pdf_Sheet_Apply  no-tool: the pdf_split_pages, pdf_merge_pages, pdf_set_margins and pdf_set_page_size tools apply their edit at once
+action:Pdf/Pdf_Sheet_Cancel  no-tool: the sheet is never opened by the tools, which apply at once
+action:Pdf/Pdf_SheetEdit  no-tool: opens the sheet the pdf_split_pages, pdf_merge_pages, pdf_set_margins and pdf_set_page_size tools do not need
+action:Pdf/Pdf_TogglePanel  no-tool: visual - folds the side panel
+
+
+
 action:Processes/Proc_CollapseAll  unreviewed
 action:Processes/Proc_ExpandAll  unreviewed
 action:Processes/Proc_Refresh  unreviewed
@@ -918,46 +918,46 @@ action:Notebook/Notebook_Scroller  unreviewed
 action:Notebook/NotebookView  unreviewed
 action:OneDrive/OneDriveOpt_AddNotice  unreviewed
 action:OneDrive/OneDriveOpt_Shown  unreviewed
-action:Pdf/Pdf_Contents  unreviewed
-action:Pdf/Pdf_ContentsEmpty  unreviewed
-action:Pdf/Pdf_ConversionNotice  unreviewed
-action:Pdf/Pdf_Find  unreviewed
-action:Pdf/Pdf_FindStatus  unreviewed
-action:Pdf/Pdf_Margins_Across  unreviewed
-action:Pdf/Pdf_Margins_Bottom  unreviewed
-action:Pdf/Pdf_Margins_Down  unreviewed
-action:Pdf/Pdf_Margins_Left  unreviewed
-action:Pdf/Pdf_Margins_Right  unreviewed
-action:Pdf/Pdf_Margins_SameScale  unreviewed
-action:Pdf/Pdf_Margins_Top  unreviewed
-action:Pdf/Pdf_Margins_Unit  unreviewed
-action:Pdf/Pdf_Merge_Booklet  unreviewed
-action:Pdf/Pdf_Merge_BookletCut  unreviewed
-action:Pdf/Pdf_Merge_Direction  unreviewed
-action:Pdf/Pdf_Merge_Paper  unreviewed
-action:Pdf/Pdf_Merge_Parts  unreviewed
-action:Pdf/Pdf_PageCount  unreviewed
-action:Pdf/Pdf_PageNumber  unreviewed
-action:Pdf/Pdf_Pages  unreviewed
-action:Pdf/Pdf_PanelStatus  unreviewed
-action:Pdf/Pdf_Properties  unreviewed
-action:Pdf/Pdf_Sheet_Edit  unreviewed
-action:Pdf/Pdf_Size_Fit  unreviewed
-action:Pdf/Pdf_Size_Height  unreviewed
-action:Pdf/Pdf_Size_Orientation  unreviewed
-action:Pdf/Pdf_Size_Paper  unreviewed
-action:Pdf/Pdf_Size_Unit  unreviewed
-action:Pdf/Pdf_Size_Width  unreviewed
-action:Pdf/Pdf_Split_Direction  unreviewed
-action:Pdf/Pdf_Split_Order  unreviewed
-action:Pdf/Pdf_Split_Parts  unreviewed
-action:Pdf/Pdf_Splitter  unreviewed
-action:Pdf/Pdf_Tab_Contents  unreviewed
-action:Pdf/Pdf_Tab_Pages  unreviewed
-action:Pdf/Pdf_Tab_Properties  unreviewed
-action:Pdf/Pdf_Thumbnails  unreviewed
-action:Pdf/Pdf_Zoom  unreviewed
-action:Pdf/PdfView  unreviewed
+action:Pdf/Pdf_Contents  no-tool: a readout; pdf_outline gives the model the table of contents
+action:Pdf/Pdf_ContentsEmpty  no-tool: a readout; the page context says whether there is a table of contents
+action:Pdf/Pdf_ConversionNotice  no-tool: a readout of a model download the person starts and watches
+
+action:Pdf/Pdf_FindStatus  no-tool: a readout; the page context and pdf_show_find give the model what the find bar shows
+action:Pdf/Pdf_Margins_Across  no-tool: an input the pdf_set_margins tool takes as 'across'
+action:Pdf/Pdf_Margins_Bottom  no-tool: an input the pdf_set_margins tool takes as 'bottom'
+action:Pdf/Pdf_Margins_Down  no-tool: an input the pdf_set_margins tool takes as 'down'
+action:Pdf/Pdf_Margins_Left  no-tool: an input the pdf_set_margins tool takes as 'left'
+action:Pdf/Pdf_Margins_Right  no-tool: an input the pdf_set_margins tool takes as 'right'
+action:Pdf/Pdf_Margins_SameScale  no-tool: an input the pdf_set_margins tool takes as 'same_scale'
+action:Pdf/Pdf_Margins_Top  no-tool: an input the pdf_set_margins tool takes as 'top'
+action:Pdf/Pdf_Margins_Unit  no-tool: an input the pdf_set_margins tool takes as 'unit'
+action:Pdf/Pdf_Merge_Booklet  no-tool: an input the pdf_merge_pages tool takes as 'booklet'
+action:Pdf/Pdf_Merge_BookletCut  no-tool: an input the pdf_merge_pages tool takes as 'cut'
+action:Pdf/Pdf_Merge_Direction  no-tool: an input the pdf_merge_pages tool takes as 'direction'
+action:Pdf/Pdf_Merge_Paper  no-tool: an input the pdf_merge_pages tool takes as 'paper'
+action:Pdf/Pdf_Merge_Parts  no-tool: an input the pdf_merge_pages tool takes as 'per_sheet'
+action:Pdf/Pdf_PageCount  no-tool: a readout; pdf_get_info and the page context give the model the page count
+
+action:Pdf/Pdf_Pages  no-tool: visual - the page thumbnails; pdf_page_image shows the model a page
+action:Pdf/Pdf_PanelStatus  no-tool: a readout; the page context gives the model what the panel says
+action:Pdf/Pdf_Properties  no-tool: a readout; pdf_get_info gives the model the document's properties
+action:Pdf/Pdf_Sheet_Edit  no-tool: picks which sheet is open; each edit is a tool of its own
+
+action:Pdf/Pdf_Size_Height  no-tool: an input the pdf_set_page_size tool takes as 'height'
+
+
+action:Pdf/Pdf_Size_Unit  no-tool: an input the pdf_set_page_size tool takes as 'unit'
+action:Pdf/Pdf_Size_Width  no-tool: an input the pdf_set_page_size tool takes as 'width'
+action:Pdf/Pdf_Split_Direction  no-tool: an input the pdf_split_pages tool takes as 'direction'
+action:Pdf/Pdf_Split_Order  no-tool: an input the pdf_split_pages tool takes as 'order'
+action:Pdf/Pdf_Split_Parts  no-tool: an input the pdf_split_pages tool takes as 'parts'
+action:Pdf/Pdf_Splitter  no-tool: visual - the divider between the panel and the pages
+action:Pdf/Pdf_Tab_Contents  no-tool: visual - which list the side panel shows; pdf_outline gives the contents
+action:Pdf/Pdf_Tab_Pages  no-tool: visual - which list the side panel shows
+action:Pdf/Pdf_Tab_Properties  no-tool: visual - which list the side panel shows; pdf_get_info gives the properties
+action:Pdf/Pdf_Thumbnails  no-tool: visual - the page thumbnails; pdf_page_image shows the model a page
+action:Pdf/Pdf_Zoom  no-tool: a readout; the page context gives the model the zoom
+action:Pdf/PdfView  no-tool: the page itself, not something a user does
 action:Processes/Proc_ViewDetails  unreviewed
 action:Processes/ProcessDetail_Handles  unreviewed
 action:Processes/ProcessDetail_Modules  unreviewed
