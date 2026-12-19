@@ -64,6 +64,9 @@ public interface IWindowHost
     /// <summary>Prepends the tab and makes it active.</summary>
     void AddTab(Page tab);
 
+    /// <summary>Puts the tab just after the active one, which stays in front — where a link opened in the background goes.</summary>
+    void AddTabInBackground(Page tab);
+
     /// <summary>
     /// Ensures the tab area is split and makes the second (right) pane the focused one, so the
     /// next <see cref="AddTab"/> lands there. Splits off a new empty right pane if currently unsplit.

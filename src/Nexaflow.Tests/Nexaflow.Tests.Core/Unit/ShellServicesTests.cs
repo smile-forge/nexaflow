@@ -287,6 +287,27 @@ public class ShellServicesTests
     }
 
     [TestMethod]
+    [CoversNode("web-background-links")]
+    public void ATabOpenedInTheBackground_JoinsTheWindow_AndTheTabInFrontStaysInFront()
+    {
+        UiTurns.Run(() =>
+        {
+            var svc  = CreateSvc();
+            var host = new FakeWindowHost();
+            svc.RegisterWindow(host);
+            var front = new Page { PageKind = "Html", PageParams = new() { { "path", "https://front.example/" } } };
+            host.AddTab(front);
+            SeedTab(svc, front, host);
+
+            svc.OpenTab("Html", new() { { "path", "https://behind.example/" } }, caller: front, inBackground: true);
+
+            Assert.AreEqual("https://behind.example/", host.AddedInBackground.Single().PageParams!["path"]);
+            Assert.AreEqual(2, host.Tabs.Count);
+            Assert.IsTrue(svc.FindTab("Html", new() { { "path", "https://behind.example/" } }) is not null, "the shell knows the tab");
+        });
+    }
+
+    [TestMethod]
     [CoversNode("win-cux-window-registry")]
     public void CloseWindowTabs_RaisesClosedForEachTab_AndClearsRegistry()
     {

@@ -115,6 +115,13 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
     /// #fragment), which starts no navigation.</summary>
     public event Action<string>? AddressChanged;
 
+    /// <summary>A link Ctrl+clicked in the page, to open in a tab behind this one.</summary>
+    public event Action<Uri>? BackgroundTabRequested;
+
+    /// <summary>Whether the browser offers to save the passwords typed into its pages, and fills them in again. On unless the
+    /// workspace turns it off.</summary>
+    public bool SavesPasswords { get; set; } = true;
+
     /// <summary>The page went full screen — a video's button, say — or left it.</summary>
     public event Action<bool>? FullScreenChanged;
 
@@ -297,6 +304,7 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
         core.IsDocumentPlayingAudioChanged  += OnPlayingSoundChanged;
         core.FaviconChanged                 += OnSiteIconChanged;
         core.IsMuted                         = _muted;
+        core.Settings.IsPasswordAutosaveEnabled = SavesPasswords;
         core.NewWindowRequested             += OnCoreNewWindowRequested;
         core.WindowCloseRequested           += OnWindowCloseRequested;
         core.ServerCertificateErrorDetected += OnCertificateError;
@@ -346,6 +354,16 @@ internal sealed class BrowserPage : ILiveWebPage, IDisposable
     /// <summary>The same request, as WebView2 raises it: held until a Web tab takes it over.</summary>
     private void OnCoreNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
+        // Ctrl+click, as in any browser: the link opens in a tab behind this one, with no tie to this page — the window it would have
+        // been is not made. Ctrl+Shift+click, like any other new window, comes to the front.
+        if (e.IsUserInitiated && SystemInput.Current.HeldModifiers == KeyModifiers.Control && BackgroundTabRequested is { } behind
+            && Uri.TryCreate(e.Uri, UriKind.Absolute, out var link) && link.Scheme is "http" or "https" or "file")
+        {
+            e.Handled = true;
+            behind(link);
+            return;
+        }
+
         var window = new NewWebWindow(e);
         if (WindowRequested is { } requested) requested(window);
         else window.Decline();

@@ -38,6 +38,11 @@ public sealed class WebConfig : IFeatureConfig
     [ConfigDisplayName("Web.Config.Web.AskWhereToSave")]
     public bool AskWhereToSave { get; set; }
 
+    /// <summary>The browser offers to save the passwords typed into pages, kept on this PC for the Windows account, and fills them in
+    /// again. On by default.</summary>
+    [ConfigDisplayName("Web.Config.Web.SavePasswords")]
+    public bool SavePasswords { get; set; } = true;
+
     /// <summary>The folder downloads go to: the one set, when it is a full path, and otherwise <paramref name="downloads"/> — Windows' own.</summary>
     public string DownloadFolderPath(Func<string> downloads)
         => DownloadFolder.Trim() is { Length: > 0 } set && Path.IsPathFullyQualified(set) ? set : downloads();

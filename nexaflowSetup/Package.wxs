@@ -76,6 +76,7 @@
       <ComponentGroupRef Id="ShortcutComponents" />
       <ComponentGroupRef Id="CleanupComponents" />
       <ComponentGroupRef Id="ExplorerMenuOfferedComponents" />
+      <ComponentGroupRef Id="BrowserComponents" />
       <ComponentGroupRef Id="AiHostOfferedComponents" />
     </Feature>
 

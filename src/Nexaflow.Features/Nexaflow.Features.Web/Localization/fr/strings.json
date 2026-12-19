@@ -87,6 +87,7 @@
   "Web.Config.Web.RecordHistory": "Mémoriser les pages visitées",
   "Web.Config.Web.DownloadFolder": "Dossier de téléchargement (vide pour votre dossier Téléchargements)",
   "Web.Config.Web.AskWhereToSave": "Demander où enregistrer chaque téléchargement",
+  "Web.Config.Web.SavePasswords": "Proposer d'enregistrer les mots de passe, et les remplir",
 
   "Web.Error.OpenDownloadPageFormat": "Impossible d'ouvrir la page de téléchargement : {0}",
   "Web.Error.OpenBrowserFormat": "Impossible d'ouvrir votre navigateur par défaut : {0}"

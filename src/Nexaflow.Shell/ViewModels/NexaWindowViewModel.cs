@@ -99,6 +99,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     // tab follow the pane that owns it. This keeps ShellServices pane-agnostic — it deals in windows,
     // and the window resolves which of its panes the tab lives in.
     void IWindowHost.AddTab(Page tab) { FocusedPane.Add(tab); ChatInputFocusRequested?.Invoke(); }
+    void IWindowHost.AddTabInBackground(Page tab) => FocusedPane.AddInBackground(tab);
 
     // Split off (or focus the existing) right pane so the next AddTab lands there — backs "Open in
     // right pane". SplitEmpty already creates the pane and focuses it; when already split we just refocus.

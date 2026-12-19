@@ -73,6 +73,8 @@ public partial class HtmlView : UserControl, IAirspaceContent, IDisposable
         _browser.SiteIconChanged     += model.ReportSiteIcon;
         _browser.PlayingSoundChanged += model.ReportPlayingSound;
         _browser.FullScreenChanged   += OnFullScreenChanged;
+        _browser.BackgroundTabRequested += model.OpenInBackground;
+        _browser.SavesPasswords      = model.SavesPasswords;
         _browser.DownloadRequested   += model.StartDownload;
         _browser.OfferKey             = OfferPageKey;
         model.Live = _browser;

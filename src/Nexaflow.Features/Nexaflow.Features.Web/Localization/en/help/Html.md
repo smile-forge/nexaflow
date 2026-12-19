@@ -17,7 +17,7 @@ Opens web pages and local HTML files in a tab.
 
 Getting about is done from [the toolbar above the page](locate:Web_Back,Web_Address,Web_Reload).
 
-- Click links in the page and they load in this tab.
+- Click links in the page and they load in this tab. **Ctrl+click** a link to open it in a new tab behind this one, which stays in front; **Ctrl+Shift+click** opens it in front.
 - Step through the pages you have visited with [Back and Forward](locate:Web_Back,Web_Forward). Each is greyed out until there is somewhere to go.
 - Fetch the current page again: [Reload](locate:Web_Reload).
 - A link that opens a new window, or a page opening one, opens it as a new Web tab beside this one. The page that opened it can still reach it, so a sign-in window works as it does in any browser, and it closes its tab when it is done.
@@ -79,6 +79,14 @@ If the page stops working, or the browser ends, [a panel](locate:Web_CrashedHead
 ## Keys
 
 The app's keys work while the page has the focus, as they do anywhere else: **Ctrl+T** opens a new Web tab, **Ctrl+W** closes this one, **Ctrl+Shift+T** reopens the tab closed last, and **Ctrl+PageDown**, **Ctrl+PageUp** and **Ctrl+Tab** do what they always do. Copy, cut, paste, undo, redo and select all stay the page's.
+
+## Passwords
+
+When you sign in to a site, the browser offers to save the password, and fills it in the next time. Saved passwords stay on this PC, for your Windows account. To have none saved, turn off **Offer to save passwords, and fill them in** under **Web** in the workspace's Configure page. Passwords saved in Edge or Chrome are not shared with Nexaflow.
+
+## Nexaflow as your default browser
+
+Nexaflow is listed among the web browsers Windows knows of. To have links you click in other apps (mail, chat, documents) open in Nexaflow, choose it in Windows: **Settings › Apps › Default apps › Nexaflow › Set default**. Windows lets only you make that choice. A link then opens as a Web tab in the Nexaflow window that is open, or in a new window when none is; an `.html` file opened from Explorer does the same.
 
 ## Your default browser
 

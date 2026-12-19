@@ -58,6 +58,7 @@ public class WebJourneyTests : UiJourneyTestBase
     private const string DownloadName = "notes.txt";
     private const string SoundButton = "Make a sound";
     private const string FullScreenButton = "Fill the screen";
+    private const string BehindLink = "Open the second page behind";
 
     /// <summary>A site whose certificate has expired, kept up for testing browsers.</summary>
     private const string ExpiredSite = "https://expired.badssl.com/";
@@ -98,7 +99,8 @@ public class WebJourneyTests : UiJourneyTestBase
             // A quiet tone begun by a click, as a page's sound is; and the page asking for full screen, as a video's button does.
             "<p><button onclick=\"const c=new AudioContext();const o=c.createOscillator();const g=c.createGain();g.gain.value=0.01;" +
             $"o.connect(g);g.connect(c.destination);o.start();\">{SoundButton}</button></p>" +
-            $"<p><button onclick=\"document.documentElement.requestFullscreen()\">{FullScreenButton}</button></p></body></html>");
+            $"<p><button onclick=\"document.documentElement.requestFullscreen()\">{FullScreenButton}</button></p>" +
+            $"<p><a href=\"{SecondPage}\">{BehindLink}</a></p></body></html>");
 
         return _folder;
     }
@@ -182,6 +184,8 @@ public class WebJourneyTests : UiJourneyTestBase
     [CoversNode("web-sound")]
     [CoversNode("web-tab-activity")]
     [CoversNode("web-full-screen")]
+    [CoversNode("web-background-links")]
+
     public void Web_UserNavigatesForwardAndBack_ThroughRealHistory()
     {
         var view = WaitForId("Web_View", 15);
@@ -398,6 +402,19 @@ public class WebJourneyTests : UiJourneyTestBase
         Check("Ctrl+Shift+T reopened it", () => WaitForFs(() => CountOf("TabItem_Html") == tabs + 1, 10));
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
         Check("And it closes again", () => WaitForFs(() => CountOf("TabItem_Html") == tabs, 10));
+
+        // ── Ctrl+click: the link opens in a tab behind this one, which stays in front.
+        Check("A link Ctrl+clicked opens in a tab behind", () =>
+        {
+            var link = WaitForName(BehindLink, 10);
+            if (link is null) return false;
+            Keyboard.Press(VirtualKeyShort.CONTROL);
+            try { link.Click(); }
+            finally { Keyboard.Release(VirtualKeyShort.CONTROL); }
+            return WaitForFs(() => CountOf("TabItem_Html") == tabs + 1, 10);
+        });
+        Check("And the page in front is still the one clicked in", () => DocumentShows(ToolsHeading, 5) && Address().Contains(ToolsPage, StringComparison.OrdinalIgnoreCase));
+
 
         // ── A site whose certificate failed: the panel stands in for it; back, or on to it anyway.
         Check("A site with an expired certificate is typed in", () => TypeInAddressBar(ExpiredSite));

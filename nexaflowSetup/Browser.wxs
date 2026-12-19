@@ -1,0 +1,52 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!--
+    Nexaflow as a web browser Windows knows of, so Settings > Apps > Default apps lists it for web links (http, https) and web
+    pages (.htm, .html). Only the person can make it the default there; this lists it, and changes no default.
+
+    A link or page handed over runs Nexaflow.exe with an open request naming it (LaunchRequest in Nexaflow.Session), as Explorer's
+    "Open in Nexaflow" does: a running Nexaflow takes it over its single-instance pipe and opens it as a Web tab in the workspace
+    that is open; otherwise it opens in a new window on the first workspace.
+
+    The registration Windows reads for a browser: the client under Clients\StartMenuInternet with what it can open (Capabilities),
+    that list named under RegisteredApplications, and the two classes a link (Nexaflow.Url) and a page (Nexaflow.Html) open as.
+    Per-machine under HKMU, as the Explorer verbs are, and taken away with the app; part of Main, since a listing changes nothing
+    until someone chooses it. Browser is the key path.
+  -->
+  <Fragment>
+    <ComponentGroup Id="BrowserComponents" Directory="INSTALLFOLDER">
+      <Component Id="BrowserRegistration">
+        <RegistryValue Root="HKMU" Key="Software\Smile-forge\Nexaflow" Name="Browser" Type="integer" Value="1" KeyPath="yes" />
+
+        <RegistryKey Root="HKMU" Key="Software\Clients\StartMenuInternet\Nexaflow">
+          <RegistryValue Type="string" Value="Nexaflow" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]Nexaflow.exe,0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]Nexaflow.exe&quot;" />
+          <RegistryValue Key="Capabilities" Name="ApplicationName" Type="string" Value="Nexaflow" />
+          <RegistryValue Key="Capabilities" Name="ApplicationDescription" Type="string" Value="!(loc.BrowserDescription)" />
+          <RegistryValue Key="Capabilities" Name="ApplicationIcon" Type="string" Value="[INSTALLFOLDER]Nexaflow.exe,0" />
+          <RegistryValue Key="Capabilities\StartMenu" Name="StartMenuInternet" Type="string" Value="Nexaflow" />
+          <RegistryValue Key="Capabilities\URLAssociations" Name="http" Type="string" Value="Nexaflow.Url" />
+          <RegistryValue Key="Capabilities\URLAssociations" Name="https" Type="string" Value="Nexaflow.Url" />
+          <RegistryValue Key="Capabilities\FileAssociations" Name=".htm" Type="string" Value="Nexaflow.Html" />
+          <RegistryValue Key="Capabilities\FileAssociations" Name=".html" Type="string" Value="Nexaflow.Html" />
+        </RegistryKey>
+
+        <RegistryValue Root="HKMU" Key="Software\RegisteredApplications" Name="Nexaflow" Type="string"
+                       Value="Software\Clients\StartMenuInternet\Nexaflow\Capabilities" />
+
+        <RegistryKey Root="HKMU" Key="Software\Classes\Nexaflow.Url">
+          <RegistryValue Type="string" Value="!(loc.BrowserUrlName)" />
+          <RegistryValue Name="URL Protocol" Type="string" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]Nexaflow.exe,0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]Nexaflow.exe&quot; --open &quot;%1&quot;" />
+        </RegistryKey>
+
+        <RegistryKey Root="HKMU" Key="Software\Classes\Nexaflow.Html">
+          <RegistryValue Type="string" Value="!(loc.BrowserHtmlName)" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]Nexaflow.exe,0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]Nexaflow.exe&quot; --open &quot;%1&quot;" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

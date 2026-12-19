@@ -424,19 +424,103 @@
           }
         ]
       }
+    },
+    "web-background-links": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnCoreNewWindowRequested"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/ViewModels/Pane.cs",
+          "class": "Pane",
+          "method": "AddInBackground"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/ShellServices.cs",
+          "class": "ShellServices",
+          "method": "OpenTabCore"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ShellServicesTests.cs",
+            "class": "ShellServicesTests",
+            "method": "ATabOpenedInTheBackground_JoinsTheWindow_AndTheTabInFrontStaysInFront"
+          }
+        ]
+      }
+    },
+    "web-default-browser": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "nexaflowSetup/Browser.wxs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/LaunchRequest.cs",
+          "class": "LaunchRequest",
+          "method": "OpenTarget"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/LaunchRequestTests.cs",
+            "class": "LaunchRequestTests",
+            "method": "AWebLink_HandedToNexaflowAsABrowser_IsKeptAsTheLink"
+          }
+        ]
+      }
+    },
+    "web-passwords": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/Views/BrowserPage.cs",
+          "class": "BrowserPage",
+          "method": "OnAdapterCreated"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/WebConfig.cs",
+          "class": "WebConfig"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebPageToolsTests.cs",
+            "class": "WebPageToolsTests",
+            "method": "Passwords_AreOfferedToBeSaved_UnlessTheWorkspaceSaysNot"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 24,
+  "changed_sets": 30,
   "touched_nodes": [
     "web-address-bar",
+    "web-background-links",
     "web-breadcrumbs",
+    "web-default-browser",
     "web-downloads",
     "web-full-screen",
     "web-history",
     "web-keys",
     "web-new-windows",
     "web-page-tools",
+    "web-passwords",
     "web-security",
     "web-sound",
     "web-tab-activity",

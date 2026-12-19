@@ -8,10 +8,10 @@ namespace Nexaflow.Session.Services;
 
 /// <summary>
 /// What one launch of Nexaflow.exe asks of the app: a window in a named workspace (<c>--context "Name"</c>, from the
-/// taskbar JumpList), an item to open (<c>--open "path"</c>, from Explorer's "Open in Nexaflow"), both, or neither.
-/// The first launch acts on it itself; a later one hands it to the running instance
-/// (<see cref="SingleInstanceService.ForwardLaunch"/>), so the path is made absolute here, against the launching
-/// process's own working directory.
+/// taskbar JumpList), an item to open (<c>--open "path"</c>, from Explorer's "Open in Nexaflow"; or a web link or page Windows
+/// hands Nexaflow as a browser), both, or neither. The first launch acts on it itself; a later one hands it to the running
+/// instance (<see cref="SingleInstanceService.ForwardLaunch"/>), so a path is made absolute here, against the launching
+/// process's own working directory, and a web address kept as it is.
 /// </summary>
 public sealed record LaunchRequest(string? WorkspaceName, string? OpenPath)
 {
@@ -19,7 +19,7 @@ public sealed record LaunchRequest(string? WorkspaceName, string? OpenPath)
     public const string OpenSwitch = "--open";
 
     public static LaunchRequest Parse(IReadOnlyList<string> args)
-        => new(ValueAfter(args, ContextSwitch), AbsolutePath(ValueAfter(args, OpenSwitch)));
+        => new(ValueAfter(args, ContextSwitch), OpenTarget(ValueAfter(args, OpenSwitch)));
 
     private static string? ValueAfter(IReadOnlyList<string> args, string name)
     {
@@ -27,6 +27,19 @@ public sealed record LaunchRequest(string? WorkspaceName, string? OpenPath)
             if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
                 return args[i + 1];
         return null;
+    }
+
+    /// <summary>
+    /// What a launch is to open: a web address as it is — a link Windows hands Nexaflow as a browser — or a file or folder made absolute
+    /// (<see cref="AbsolutePath"/>).
+    /// </summary>
+    internal static string? OpenTarget(string? given)
+    {
+        var text = given?.Trim().Trim('"');
+        if (!string.IsNullOrEmpty(text) && Uri.TryCreate(text, UriKind.Absolute, out var address)
+            && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps))
+            return address.AbsoluteUri;
+        return AbsolutePath(given);
     }
 
     /// <summary>

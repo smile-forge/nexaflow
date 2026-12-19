@@ -87,6 +87,7 @@
   "Web.Config.Web.RecordHistory": "Remember the pages you visit",
   "Web.Config.Web.DownloadFolder": "Download folder (empty for your Downloads folder)",
   "Web.Config.Web.AskWhereToSave": "Ask where to save each download",
+  "Web.Config.Web.SavePasswords": "Offer to save passwords, and fill them in",
 
   "Web.Error.OpenDownloadPageFormat": "Couldn't open the download page: {0}",
   "Web.Error.OpenBrowserFormat": "Couldn't open your default browser: {0}"

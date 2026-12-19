@@ -29,7 +29,7 @@ public interface IShellServices
     /// </para>
     /// </summary>
     void OpenTab(string pageKind, Dictionary<string, string>? pageParams = null,
-                 Page? caller = null, bool inRightPane = false);
+                 Page? caller = null, bool inRightPane = false, bool inBackground = false);
 
     /// <summary>Closes and removes a tab from the global tab registry.</summary>
     void CloseTab(Page tab);

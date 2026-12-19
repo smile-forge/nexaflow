@@ -60,6 +60,7 @@ config:WebConfig.AskWhereToSave
 config:WebConfig.DownloadFolder
 config:WebConfig.HomePage
 config:WebConfig.RecordHistory
+config:WebConfig.SavePasswords
 config:WebConfig.SearchAddress
 config:WslConfig.NotifyAfterSeconds
 config:WslConfig.SuggestAsYouType
@@ -186,11 +187,14 @@ node:voice-input
 node:voice-session
 node:web-address-from-ai-bar
 node:web-browser-kept
+node:web-background-links
+node:web-default-browser
 node:web-downloads
 node:web-history
 node:web-sound
 node:web-home-page
 node:web-new-windows
+node:web-passwords
 node:win-cux-dpi-placement
 node:win-cux-file-picker
 node:win-cux-folder-picker

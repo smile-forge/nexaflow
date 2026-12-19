@@ -64,6 +64,8 @@ public sealed class HtmlTabRegistration(IShellServices shell, IVirtualFileSystem
             };
             ShowActivity(page, vm);
             vm.WindowRequested += request => OpenWindow(request, page);
+            vm.BackgroundTabRequested += address =>
+                shell.OpenTab(StaticPageKind, new Dictionary<string, string> { ["path"] = address.AbsoluteUri }, page, inBackground: true);
             vm.CloseRequested  += () => shell.CloseTab(page);
             return vm;
         };

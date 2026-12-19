@@ -93,6 +93,15 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     [RelayCommand]
     private void ToggleSound() => SoundAllowed = !SoundAllowed;
 
+    /// <summary>A link to open in a tab behind this one — one Ctrl+clicked in the page.</summary>
+    public event Action<Uri>? BackgroundTabRequested;
+
+    /// <summary>Opens <paramref name="address"/> in a tab behind this one, which stays in front.</summary>
+    public void OpenInBackground(Uri address) => BackgroundTabRequested?.Invoke(address);
+
+    /// <summary>Whether the browser offers to save the passwords typed into pages, and fills them in again: the workspace's setting.</summary>
+    public bool SavesPasswords => _config.SavePasswords;
+
     /// <summary>The site shows a new icon.</summary>
     public void ReportSiteIcon(byte[]? picture) => SiteIcon = picture;
 

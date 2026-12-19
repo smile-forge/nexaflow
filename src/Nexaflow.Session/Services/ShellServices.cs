@@ -326,9 +326,9 @@ public sealed class ShellServices : IShellServices, IDisposable
     // ── IShellServices ────────────────────────────────────────────────────
 
     public void OpenTab(string pageKind, Dictionary<string, string>? pageParams = null,
-                        Page? caller = null, bool inRightPane = false)
+                        Page? caller = null, bool inRightPane = false, bool inBackground = false)
     {
-        _ui.Run(() => OpenTabCore(pageKind, pageParams, caller, inRightPane));
+        _ui.Run(() => OpenTabCore(pageKind, pageParams, caller, inRightPane, inBackground));
     }
 
     /// <summary>Resolves the window a tab open should target: the one showing <paramref name="caller"/>,
@@ -341,7 +341,7 @@ public sealed class ShellServices : IShellServices, IDisposable
     }
 
     private void OpenTabCore(string pageKind, Dictionary<string, string>? pageParams,
-                             Page? caller, bool inRightPane)
+                             Page? caller, bool inRightPane, bool inBackground = false)
     {
         // A draft opened is a draft in use: kept from the app's clearing of drafts (DraftLocation.Sweep).
         foreach (var path in DraftLocation.PathsIn(pageParams)) DraftLocation.Touch(path);
@@ -370,6 +370,8 @@ public sealed class ShellServices : IShellServices, IDisposable
             UpdateLocationParams(existing, pageParams);
             existing.Reinitialize(pageParams ?? []);
 
+            // Opened in the background, the tab it already is stays where it is, and the tab in front stays in front.
+            if (inBackground) return;
             targetWindow.BringToFront(existing);
             targetWindow.SetActiveTab(existing);
             return;
@@ -380,7 +382,8 @@ public sealed class ShellServices : IShellServices, IDisposable
         if (tab is null) return;
 
         _tabToWindow[tab] = targetWindow;
-        targetWindow.AddTab(tab);
+        if (inBackground) targetWindow.AddTabInBackground(tab);
+        else targetWindow.AddTab(tab);
     }
 
     /// <summary>Creates a fresh <paramref name="pageKind"/> tab and adds it to <paramref name="target"/>'s focused pane —

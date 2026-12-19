@@ -147,6 +147,35 @@ public class WebPageToolsTests
     }
 
     [TestMethod]
+    [CoversNode("web-passwords")]
+    public async Task Passwords_AreOfferedToBeSaved_UnlessTheWorkspaceSaysNot()
+    {
+        Assert.IsTrue(new WebConfig().SavePasswords, "on unless turned off");
+
+        var path = Path.Combine(_folder, "signin.html");
+        File.WriteAllText(path, "<html></html>");
+        var saving = new HtmlViewModel(path, VirtualFileSystem.Instance, Substitute.For<IShellServices>(), config: new WebConfig());
+        var not    = new HtmlViewModel(path, VirtualFileSystem.Instance, Substitute.For<IShellServices>(), config: new WebConfig { SavePasswords = false });
+        await Task.WhenAll(saving.Loaded, not.Loaded);
+
+        Assert.IsTrue(saving.SavesPasswords);
+        Assert.IsFalse(not.SavesPasswords);
+    }
+
+    [TestMethod]
+    [CoversNode("web-background-links")]
+    public async Task ALinkCtrlClicked_IsOpenedInATabBehind()
+    {
+        var (vm, _) = await PageAsync();
+        Uri? behind = null;
+        vm.BackgroundTabRequested += address => behind = address;
+
+        vm.OpenInBackground(new Uri("https://example.com/later"));
+
+        Assert.AreEqual("https://example.com/later", behind?.AbsoluteUri);
+    }
+
+    [TestMethod]
     [CoversNode("web-url-pin")]
     public async Task TheStar_PinsAWebPageToTheRibbon_AndNotAFile()
     {

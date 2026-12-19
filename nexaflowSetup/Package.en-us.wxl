@@ -11,6 +11,9 @@ This file contains the declaration of all the localizable strings.
   <String Id="FeatureExplorerMenuTitle" Value="Open in Nexaflow (Explorer menu)" />
   <String Id="FeatureExplorerMenuDescription" Value="Adds &quot;Open in Nexaflow&quot; to the right-click menu of every file, folder and drive in File Explorer. On Windows 11 it is under Show more options." />
   <String Id="ExplorerMenuVerb" Value="Open in Nexaflow" />
+  <String Id="BrowserDescription" Value="Web pages in a Nexaflow tab, beside your files, terminal and assistant." />
+  <String Id="BrowserUrlName" Value="Nexaflow web link" />
+  <String Id="BrowserHtmlName" Value="Nexaflow web page" />
   <String Id="FeatureToolsDescription" Value="Installs nfi.exe (product tree and code graph queries) into the tools folder and adds it to the system PATH, so it can be run from any terminal." />
 
 </WixLocalization>
