@@ -460,11 +460,197 @@
           }
         ]
       }
+    },
+    "audio-ai-act-read-playlist": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Details.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "ReadPlaylist"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ReadPlaylist_ListsTheQueueThePlaylistShows"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-read-lyrics": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Details.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "ReadLyrics"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ReadLyrics_GivesTheLinesThePanelShows_OrSaysThereAreNone"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-read-tags": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Details.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "ReadTags"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ReadTags_GivesTheFieldsTheTagEditorShows"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-play-track": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Details.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "PlayTrackAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "PlayTrack_PlaysARowOfTheQueue_AsTheRowDoes"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-set-player-options": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Details.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "SetPlayerOptionsAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "SetPlayerOptions_SetsVolumeAndBackgroundPlay_AsTheSliderAndTheButtonDo"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-edit-tags": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Details.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "EditTagsAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "EditTags_WritesTheTitleTheFieldAndSaveWrite_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "EditTags_ChangesAndRemovesTheCoverArt_AsTheArtButtonsDo"
+          }
+        ]
+      }
+    },
+    "audio-ai-context": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioAiTests.cs",
+            "class": "AudioAiTests",
+            "method": "NoTrack_Context_Scope_And_Read_AreHonest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "TheModelIsToldTheTrackAndItsPlaceInTheQueue"
+          }
+        ]
+      }
+    },
+    "audio-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioAiTests.cs",
+            "class": "AudioAiTests",
+            "method": "ToolSurface_IsTheTransportTheReadsAndTagEditing"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-read-now-playing": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioAiTests.cs",
+            "class": "AudioAiTests",
+            "method": "ReadNowPlaying_ReportsTrackAndQueue"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AudioAgentTests.cs",
+            "class": "AudioAgentTests",
+            "method": "ReadNowPlaying_GivesTheStateThePageShows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 42,
+  "changed_sets": 57,
   "touched_nodes": [
+    "audio-ai-act",
+    "audio-ai-act-edit-tags",
+    "audio-ai-act-play-track",
+    "audio-ai-act-read-lyrics",
+    "audio-ai-act-read-now-playing",
+    "audio-ai-act-read-playlist",
+    "audio-ai-act-read-tags",
+    "audio-ai-act-set-player-options",
+    "audio-ai-context",
     "executable-ai-act",
     "executable-ai-act-extract-resources",
     "executable-ai-act-read-section",

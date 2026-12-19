@@ -16,15 +16,15 @@ action:AIChat/Conversation_ContextRemove  no-tool: what a conversation carries t
 action:AIChat/Conversation_Rewind  no-tool: cuts away the conversation the model is part of
 action:AIChat/Conversation_ToggleContext  no-tool: visual - folds the context panel
 action:AIChat/Conversation_ToolBatchExpand  no-tool: visual - unfolds what a call did, which the model was told
-action:Audio/Audio_BackgroundToggle  unreviewed
-action:Audio/Audio_Chrome_Next  unreviewed
-action:Audio/Audio_Chrome_PlayPause  unreviewed
-action:Audio/Audio_LyricsToggle  unreviewed
-action:Audio/Audio_PlaylistToggle  unreviewed
-action:Audio/Audio_TagChangeArt  unreviewed
-action:Audio/Audio_TagRemoveArt  unreviewed
-action:Audio/Audio_TagSave  unreviewed
-action:Audio/Audio_TagsToggle  unreviewed
+
+action:Audio/Audio_Chrome_Next  no-tool: the window chrome's copy of Audio_Next; next_track moves on
+action:Audio/Audio_Chrome_PlayPause  no-tool: the window chrome's copy of Audio_PlayPause; control_playback plays and pauses
+action:Audio/Audio_LyricsToggle  no-tool: visual - folds the lyrics panel; read_lyrics gives the model the lyrics
+action:Audio/Audio_PlaylistToggle  no-tool: visual - folds the playlist drawer; read_playlist gives the model the queue
+
+
+
+action:Audio/Audio_TagsToggle  no-tool: visual - folds the tags panel; read_tags gives the model the tags
 action:Code/Code_MapReopen  unreviewed
 action:Code/Code_MapToggle  unreviewed
 action:Code/Editor_LineCommands  unreviewed
@@ -666,15 +666,15 @@ action:AIChat/AiChatPage  no-tool: the page itself
 action:AIChat/Conversation_Thread  no-tool: a readout; the model is told the conversation
 action:AIChat/Conversation_TokenFooter  no-tool: a readout
 action:AIChat/ConversationView  no-tool: the page itself
-action:Audio/Audio_Lyrics  unreviewed
-action:Audio/Audio_LyricsEmpty  unreviewed
-action:Audio/Audio_Playlist  unreviewed
-action:Audio/Audio_Position  unreviewed
-action:Audio/Audio_QueuePosition  unreviewed
-action:Audio/Audio_Volume  unreviewed
-action:Audio/Audio_Waveform  unreviewed
-action:Audio/AudioView  unreviewed
-action:Audio/Audio_TagTitle  unreviewed
+action:Audio/Audio_Lyrics  no-tool: a readout; read_lyrics gives the model the lyrics, and seek moves to a line
+action:Audio/Audio_LyricsEmpty  no-tool: a readout; read_lyrics says when there are none
+
+action:Audio/Audio_Position  no-tool: a readout; read_now_playing gives the model the position
+action:Audio/Audio_QueuePosition  no-tool: a readout; read_now_playing and read_playlist give the model the track's place
+
+action:Audio/Audio_Waveform  no-tool: visual - the shape of the track; seek moves the playhead as clicking it does
+action:Audio/AudioView  no-tool: the page itself, not something a user does
+
 action:Code/Code_Map  unreviewed
 action:Code/CodeView  unreviewed
 action:Code/Editor_ChangeBanner  unreviewed

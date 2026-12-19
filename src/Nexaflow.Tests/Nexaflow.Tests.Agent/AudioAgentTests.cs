@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using Nexaflow.Features.Audio.ViewModels;
+using NSubstitute;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -222,5 +223,185 @@ public class AudioAgentTests
         await byAgent.CalledAsync("control_playback", new JsonObject { ["action"] = "stop" });
         Assert.AreEqual(byHand.Context, byAgent.Context);
         Assert.AreEqual(ModelOf(byHand).Position, ModelOf(byAgent).Position);
+    });
+
+    // ── What the player shows beside the transport ────────────────────────────
+
+    /// <summary>A copy of a sample track in a folder of its own, which its tags can be written to.</summary>
+    private static PageSample Writable()
+    {
+        var path = Path.Combine(TestTemp.CreateSubdirectory("agent-").FullName, "tone.wav");
+        File.Copy(TestSampleData.Path("audio", "tone_mono.wav"), path);
+        return new PageSample("Audio", new Dictionary<string, string> { ["paths"] = path });
+    }
+
+    private static string Picture() => TestSampleData.Files("images").First(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
+
+    [TestMethod]
+    [AgentCovers("tool:Audio/read_playlist")]
+
+    [CoversNode("audio-ai-act-read-playlist")]
+    public void ReadPlaylist_ListsTheQueueThePlaylistShows() => AgentTest.OnUi(PageSamples.Audio(), async page =>
+    {
+        var answer = (await page.CalledAsync("read_playlist")).AnswerToStep(0);
+
+        var rows = ModelOf(page).Playlist;
+        Assert.AreEqual(2, rows.Count);
+        StringAssert.Contains(answer, $"1. {rows[0].Display} (current)");
+        StringAssert.Contains(answer, $"2. {rows[1].Display}");
+        Assert.IsFalse(answer.Contains($"{rows[1].Display} (current)"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Audio/read_lyrics")]
+
+    [CoversNode("audio-ai-act-read-lyrics")]
+    public void ReadLyrics_GivesTheLinesThePanelShows_OrSaysThereAreNone() => UiTurns.OnUi(async () =>
+    {
+        using (var bare = await OpenedPage.OpenAsync(Silence()))
+        {
+            await bare.SettleUntilAsync(() => bare.ViewModel.IsContextReady, "the track is read");
+            Assert.IsFalse(ModelOf(bare).Lyrics.HasLyrics);
+            StringAssert.Contains((await bare.CalledAsync("read_lyrics")).AnswerToStep(0), "has no lyrics");
+        }
+
+        var sung = Silence();
+        File.WriteAllText(Path.ChangeExtension(sung.Params["paths"], ".lrc"), "[00:01.00]first line\n[00:05.00]second line\n");
+        using var page = await OpenedPage.OpenAsync(sung);
+        await page.SettleUntilAsync(() => ModelOf(page).Lyrics.HasLyrics, "the lyrics are read");
+
+        var answer = (await page.CalledAsync("read_lyrics")).AnswerToStep(0);
+
+        StringAssert.Contains(answer, "Synced lyrics");
+        StringAssert.Contains(answer, "[0:01] first line");
+        StringAssert.Contains(answer, "[0:05] second line");
+        Assert.AreEqual(ModelOf(page).Lyrics.Lines.Count, System.Text.RegularExpressions.Regex.Matches(answer, @"\[\d+:\d\d\] ").Count, "every line the panel lists");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Audio/read_tags")]
+
+    [CoversNode("audio-ai-act-read-tags")]
+    public void ReadTags_GivesTheFieldsTheTagEditorShows() => AgentTest.OnUi(Writable(), async page =>
+    {
+        await page.SettleUntilAsync(() => ModelOf(page).TagEditor is not null, "the tags are read");
+        var editor = ModelOf(page).TagEditor!;
+
+        var answer = (await page.CalledAsync("read_tags")).AnswerToStep(0);
+
+        StringAssert.Contains(answer, $"Title: {editor.Title}");
+        StringAssert.Contains(answer, $"Artist: {editor.Artist}");
+        StringAssert.Contains(answer, "Cover art: none");
+        StringAssert.Contains(answer, "can be changed");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Audio/play_track")]
+    [AgentCovers("action:Audio/Audio_Playlist")]
+    [CoversNode("audio-ai-act-play-track")]
+    public void PlayTrack_PlaysARowOfTheQueue_AsTheRowDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.Audio());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Audio());
+        Hushed(byHand);
+        Hushed(byAgent);
+
+        var run = await byAgent.CalledAsync("play_track", new JsonObject { ["track"] = 2 });
+        NeedsSomethingToPlayThrough(run);
+        await byHand.SettleUntilAsync(() => byHand.ViewModel.IsContextReady, "the first track is read");
+        ModelOf(byHand).PlayTrackCommand.Execute(ModelOf(byHand).Playlist[1]);
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).IsPlaying && byHand.ViewModel.IsContextReady, "the row plays its track");
+
+        run.AssertCalledOnce("play_track");
+        Assert.IsTrue(ModelOf(byAgent).IsPlaying);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+        StringAssert.Contains((await byAgent.CalledAsync("play_track", new JsonObject { ["track"] = 9 })).AnswerToStep(0), "from 1 to 2");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Audio/set_player_options")]
+    [AgentCovers("action:Audio/Audio_Volume")]
+    [AgentCovers("action:Audio/Audio_BackgroundToggle")]
+    [CoversNode("audio-ai-act-set-player-options")]
+    public void SetPlayerOptions_SetsVolumeAndBackgroundPlay_AsTheSliderAndTheButtonDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.Audio());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Audio());
+
+        byHand.Slide("Audio_Volume", 0.4);
+        byHand.Toggle("Audio_BackgroundToggle");
+        var run = await byAgent.CalledAsync("set_player_options", new JsonObject { ["volume"] = 40, ["background_play"] = true });
+        byAgent.Settle();
+
+        run.AssertCalledOnce("set_player_options");
+        Assert.AreEqual(0.4, ModelOf(byHand).Volume, 0.001);
+        Assert.AreEqual(ModelOf(byHand).Volume, ModelOf(byAgent).Volume, 0.001);
+        Assert.IsTrue(ModelOf(byHand).BackgroundPlay);
+        Assert.AreEqual(ModelOf(byHand).BackgroundPlay, ModelOf(byAgent).BackgroundPlay);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+        StringAssert.Contains((await byAgent.CalledAsync("set_player_options", new JsonObject { ["volume"] = 400 })).AnswerToStep(0), "0 to 100");
+        StringAssert.Contains((await byAgent.CalledAsync("set_player_options")).AnswerToStep(0), "Provide");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Audio/edit_tags")]
+    [AgentCovers("action:Audio/Audio_TagSave")]
+    [AgentCovers("action:Audio/Audio_TagTitle")]
+    [CoversNode("audio-ai-act-edit-tags")]
+    public void EditTags_WritesTheTitleTheFieldAndSaveWrite_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand = await OpenedPage.OpenAsync(Writable());
+        using var byAgent = await OpenedPage.OpenAsync(Writable());
+        foreach (var page in new[] { byHand, byAgent })
+            await page.SettleUntilAsync(() => ModelOf(page).TagEditor is not null, "the tags are read");
+        var before = ModelOf(byAgent).TagEditor!.Title;
+
+        byHand.TypeInto("Audio_TagTitle", "Hum");
+        byHand.Press("Audio_TagSave");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).TagEditor is { IsDirty: false } e && e.Title == "Hum", "Save writes the title");
+
+        var answer = await byAgent.AskedFirstAsync("edit_tags", new JsonObject { ["title"] = "Hum", ["artist"] = "Nobody", ["year"] = "1999" },
+                                                   () => ModelOf(byAgent).TagEditor!.Title == before && !ModelOf(byAgent).TagEditor!.IsDirty);
+        await byAgent.SettleUntilAsync(() => ModelOf(byAgent).TagEditor is { IsDirty: false } e && e.Title == "Hum", "the tool writes the title");
+
+        StringAssert.Contains(answer, "Saved the tags");
+        Assert.AreEqual("Nobody", ModelOf(byAgent).TagEditor!.Artist);
+        Assert.AreEqual("1999", ModelOf(byAgent).TagEditor!.Year);
+        Assert.AreEqual(ModelOf(byHand).Title, ModelOf(byAgent).Title, "the page shows the new title as after Save");
+        StringAssert.Contains((await byAgent.CalledAsync("edit_tags", new JsonObject { ["year"] = "soon" })).AnswerToStep(0), "whole number");
+        StringAssert.Contains((await byAgent.CalledAsync("edit_tags")).AnswerToStep(0), "at least one tag");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Audio/edit_tags")]
+    [AgentCovers("action:Audio/Audio_TagChangeArt")]
+    [AgentCovers("action:Audio/Audio_TagRemoveArt")]
+    [CoversNode("audio-ai-act-edit-tags")]
+    public void EditTags_ChangesAndRemovesTheCoverArt_AsTheArtButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        var pickers = Substitute.For<IFilePickers>();
+        pickers.PickOpenFileAsync(default, default!, default, default, default).ReturnsForAnyArgs(Task.FromResult<string?>(Picture()));
+        var (runtime, _) = AgentTest.Windowed(pickers: pickers);
+        using var byHand = await OpenedPage.OpenAsync(Writable(), runtime);
+        using var byAgent = await OpenedPage.OpenAsync(Writable());
+        foreach (var page in new[] { byHand, byAgent })
+            await page.SettleUntilAsync(() => ModelOf(page).TagEditor is not null, "the tags are read");
+
+        byHand.Press("Audio_TagChangeArt");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).TagEditor!.IsDirty, "the picture is picked");
+        byHand.Press("Audio_TagSave");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).AlbumArt is not null, "Save writes the cover");
+
+        await byAgent.AskedFirstAsync("edit_tags", new JsonObject { ["art_path"] = Picture() }, () => ModelOf(byAgent).AlbumArt is null);
+        await byAgent.SettleUntilAsync(() => ModelOf(byAgent).AlbumArt is not null, "the tool writes the cover");
+        Assert.AreEqual(ModelOf(byHand).AlbumArt!.Length, ModelOf(byAgent).AlbumArt!.Length, "the same cover");
+        StringAssert.Contains((await byAgent.CalledAsync("read_tags")).AnswerToStep(0), "Cover art: yes");
+
+        byHand.Press("Audio_TagRemoveArt");
+        byHand.Press("Audio_TagSave");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).AlbumArt is null, "Remove art then Save takes it off");
+        await byAgent.CalledAsync("edit_tags", new JsonObject { ["remove_art"] = true });
+        await byAgent.SettleUntilAsync(() => ModelOf(byAgent).AlbumArt is null, "the tool takes it off");
+        StringAssert.Contains((await byAgent.CalledAsync("edit_tags", new JsonObject { ["art_path"] = "notes.txt" })).AnswerToStep(0), "picture");
     });
 }
