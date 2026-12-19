@@ -76,6 +76,30 @@ public class WindowsAppsAgentTests
     });
 
     [TestMethod]
+    [AgentCovers("tool:WindowsApps/refresh_applications")]
+    [AgentCovers("action:WindowsApps/WindowsApps_Refresh")]
+    [CoversNode("windowsapps-ai-act-refresh-applications")]
+    public void RefreshApplications_ScansAgain_AsTheRefreshButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var byHandApps = new FakeApps();
+        var byToolApps = new FakeApps();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.WindowsApps(byHandApps));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.WindowsApps(byToolApps));
+        byHandApps.Later.Add(new() { Name = "Northwind Notes", Version = "1.0" });
+        byToolApps.Later.Add(new() { Name = "Northwind Notes", Version = "1.0" });
+        Assert.IsFalse(Model(byTool).Apps.Any(app => app.Name == "Northwind Notes"), "the page still lists what it scanned before the install");
+
+        byHand.Press("WindowsApps_Refresh");
+        await byHand.SettleUntilAsync(() => Model(byHand).Apps.Any(app => app.Name == "Northwind Notes"), "the button scans again");
+
+        var run = await byTool.CalledAsync("refresh_applications");
+
+        run.AssertCalledOnce("refresh_applications");
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        CollectionAssert.AreEqual(Model(byHand).Apps.Select(app => app.Name).ToArray(), Model(byTool).Apps.Select(app => app.Name).ToArray());
+    });
+
+    [TestMethod]
     [AgentCovers("tool:WindowsApps/search_page")]
     public void SearchPage_FindsByName_AndNarrowsNothing() => OnUi(PageSamples.WindowsApps(), async page =>
     {

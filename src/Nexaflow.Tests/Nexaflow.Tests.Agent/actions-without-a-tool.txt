@@ -562,12 +562,12 @@ action:Web/Web_SuggestionRemove  no-tool: takes a page out of the user's own his
 action:Web/Web_Suggestions  no-tool: a list, not an action - what the address bar offers while the user types
 action:WindowsApps/WindowsApps_AdvancedClose  unreviewed
 action:WindowsApps/WindowsApps_Move  unreviewed
-action:WindowsApps/WindowsApps_Refresh  unreviewed
+
 action:WindowsApps/WindowsApps_RefreshAddOns  unreviewed
 action:WindowsApps/WindowsApps_RemoveAddOn  unreviewed
 action:WindowsApps/WindowsApps_Repair  unreviewed
 action:WindowsApps/WindowsApps_Reset  unreviewed
-action:WindowsApps/WindowsApps_RowMenu  unreviewed
+action:WindowsApps/WindowsApps_RowMenu  no-tool: visual - the row's menu of the actions listed beside it
 action:WindowsApps/WindowsApps_Terminate  unreviewed
 action:WindowsFileSystem/DefaultActions_Add  unreviewed
 action:WindowsFileSystem/DefaultActions_Cancel  unreviewed
@@ -1307,17 +1307,17 @@ action:WindowsApps/WindowsApps_AdvancedOptions  unreviewed
 action:WindowsApps/WindowsApps_AdvancedPane  unreviewed
 action:WindowsApps/WindowsApps_AdvancedStatus  unreviewed
 action:WindowsApps/WindowsApps_BackgroundMode  unreviewed
-action:WindowsApps/WindowsApps_Column_Name  unreviewed
-action:WindowsApps/WindowsApps_Column_Size  unreviewed
-action:WindowsApps/WindowsApps_List  unreviewed
+action:WindowsApps/WindowsApps_Column_Name  no-tool: visual - sorts the list; list_installed_applications is alphabetical
+action:WindowsApps/WindowsApps_Column_Size  no-tool: visual - sorts the list; get_application_details gives a size
+action:WindowsApps/WindowsApps_List  no-tool: a readout; list_installed_applications and the context list them
 action:WindowsApps/WindowsApps_Modify  unreviewed
 action:WindowsApps/WindowsApps_MoveVolume  unreviewed
 action:WindowsApps/WindowsApps_NoAddOns  unreviewed
-action:WindowsApps/WindowsApps_OpenLocation  unreviewed
+action:WindowsApps/WindowsApps_OpenLocation  no-tool: opens the app's folder in a tab; get_application_details gives the location and open_page opens it
 action:WindowsApps/WindowsApps_RemoveFromList  unreviewed
 action:WindowsApps/WindowsApps_ShowMove  unreviewed
 action:WindowsApps/WindowsApps_Uninstall  unreviewed
-action:WindowsApps/WindowsAppsView  unreviewed
+action:WindowsApps/WindowsAppsView  no-tool: visual - the page itself, not an action
 action:WindowsFileSystem/DefaultActions_Candidates  unreviewed
 action:WindowsFileSystem/DefaultActions_Extension  unreviewed
 action:WindowsFileSystem/DefineNew_InternalPicker  unreviewed

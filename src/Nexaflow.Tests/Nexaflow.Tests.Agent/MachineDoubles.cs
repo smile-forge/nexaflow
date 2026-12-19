@@ -200,12 +200,16 @@ internal sealed class FakeApps : IInstalledAppSource
 
     public AppSource Source => AppSource.Win32;
 
+    /// <summary>Applications installed after the page first scanned, which only a scan made after shows.</summary>
+    public List<InstalledApp> Later { get; } = [];
+
     public Task<IReadOnlyList<InstalledApp>> EnumerateAsync(CancellationToken ct) => Fails
         ? Task.FromException<IReadOnlyList<InstalledApp>>(new InvalidOperationException("The registry could not be read."))
         : Task.FromResult<IReadOnlyList<InstalledApp>>(
         [
             new() { Name = "Contoso Studio", Publisher = "Contoso Ltd", Version = "7.1.0", SizeBytes = 350_000_000, InstallDate = new DateTime(2025, 3, 14) },
             new() { Name = "Fabrikam Reader", Publisher = "Fabrikam", Version = "2.0", SizeBytes = 12_000_000 },
+            .. Later,
         ]);
 
     public Task<AppOperationResult> UninstallAsync(InstalledApp app, CancellationToken ct) =>

@@ -517,10 +517,29 @@
           }
         ]
       }
+    },
+    "windowsapps-ai-act-refresh-applications": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs",
+          "class": "WindowsAppsViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "RefreshApplications_ScansAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 54,
+  "changed_sets": 56,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -548,6 +567,7 @@
     "win-search-ai-act-scan-folder",
     "win-search-ai-act-skip-verification",
     "win-search-ai-act-stop-scan",
-    "win-search-ai-act-verify-remaining"
+    "win-search-ai-act-verify-remaining",
+    "windowsapps-ai-act-refresh-applications"
   ]
 }

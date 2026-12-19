@@ -109,11 +109,16 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
 
     // ── Loading ───────────────────────────────────────────────────────────
     [RelayCommand]
-    private void Refresh()
+    private void Refresh() => _ = ReadAgainAsync();
+
+    /// <summary>Scans the installed applications again in the background and lists them; completes when they are listed (at once, if a
+    /// scan is already under way). Their sizes are measured after, in the background.</summary>
+    internal Task ReadAgainAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading) return Task.CompletedTask;
         IsLoading = true;
 
+        var done = new TaskCompletionSource();
         // Pass 1 — fast: names + cheap metadata, shown as soon as it returns.
         var task = new LoadInstalledAppsTask(_service);
         _shell.QueueBackgroundTask(task, onComplete: ok =>
@@ -123,7 +128,9 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
             if (ok) Populate(task.Result);
             IsLoading = false;
             if (ok) StartSizePass();   // pass 2 runs in the background once the list is visible
+            done.TrySetResult();
         });
+        return done.Task;
     }
 
     private void Populate(IReadOnlyList<InstalledApp> apps)
@@ -356,6 +363,17 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
             [new ClientToolParameter("name", "The application name (case-insensitive, exact or partial match).")],
             ToolSafety.SafeOperation,
             (args, _) => Task.FromResult(GetApplicationDetails(args))),
+
+        new DelegateClientTool(
+            "refresh_applications",
+            "Scan the installed applications again now, as the page's refresh button does, and say how many there are.",
+            [],
+            ToolSafety.SafeOperation,
+            async (_, _) =>
+            {
+                await ReadAgainAsync();
+                return _scanFailed ? ToolResult.Error(ScanFailedText) : ToolResult.Ok("scanned again", CountText);
+            }),
 
         new DelegateClientTool(
             "list_installed_applications",
