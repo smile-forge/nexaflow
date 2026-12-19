@@ -114,116 +114,74 @@ action:Hex/Hex_ModeReadOnly  unreviewed
 action:Hex/Hex_Redo  unreviewed
 action:Hex/Hex_SaveOptions  unreviewed
 action:Hex/Hex_Undo  unreviewed
-action:Images/Image_ArrangeAddLayer  unreviewed
-action:Images/Image_ArrangeApply  unreviewed
-action:Images/Image_ArrangeCancel  unreviewed
-action:Images/Image_ArrangeDrop  unreviewed
-action:Images/Image_ArrangeFlipHorizontal  unreviewed
-action:Images/Image_ArrangeFlipVertical  unreviewed
-action:Images/Image_ArrangeRotateLeft  unreviewed
-action:Images/Image_ArrangeRotateRight  unreviewed
-action:Images/Image_ArrangeTransform  unreviewed
-action:Images/Image_AutoAdvance  unreviewed
-action:Images/Image_Bursts  unreviewed
-action:Images/Image_ColourAdd  unreviewed
-action:Images/Image_ColourCurrent  unreviewed
-action:Images/Image_ColourSwatch  unreviewed
-action:Images/Image_Compare  unreviewed
-action:Images/Image_CompareClose  unreviewed
-action:Images/Image_ConversionDownload  unreviewed
-action:Images/Image_ConversionOfferDismiss  unreviewed
-action:Images/Image_Convert  unreviewed
-action:Images/Image_ConvertTo  unreviewed
-action:Images/Image_CutOutAction  unreviewed
-action:Images/Image_CutOutClear  unreviewed
-action:Images/Image_CutOutCopy  unreviewed
-action:Images/Image_CutOutFind  unreviewed
-action:Images/Image_CutOutKeepBackground  unreviewed
-action:Images/Image_CutOutMarkPick  unreviewed
-action:Images/Image_CutOutRemoveBackground  unreviewed
-action:Images/Image_CutOutSave  unreviewed
-action:Images/Image_DepthAsLayer  unreviewed
-action:Images/Image_DepthAsMask  unreviewed
-action:Images/Image_DepthBokehCircle  unreviewed
-action:Images/Image_DepthBokehHexagon  unreviewed
-action:Images/Image_DepthFocusPoint  unreviewed
-action:Images/Image_DepthFocusRange  unreviewed
-action:Images/Image_DepthFocusSelection  unreviewed
-action:Images/Image_DepthHaze  unreviewed
-action:Images/Image_DepthHazeInk  unreviewed
-action:Images/Image_DepthHazeScene  unreviewed
-action:Images/Image_DepthLensBlur  unreviewed
-action:Images/Image_Details  unreviewed
-action:Images/Image_DetailsClose  unreviewed
-action:Images/Image_DotJump  unreviewed
-action:Images/Image_DotsPageLeft  unreviewed
-action:Images/Image_DotsPageRight  unreviewed
-action:Images/Image_Edit  unreviewed
-action:Images/Image_EditAddLayer  unreviewed
-action:Images/Image_EditAiEnhance  unreviewed
-action:Images/Image_EditAiFaces  unreviewed
-action:Images/Image_EditAspectFourThree  unreviewed
-action:Images/Image_EditAspectFree  unreviewed
-action:Images/Image_EditAspectOriginal  unreviewed
-action:Images/Image_EditAspectPortrait  unreviewed
-action:Images/Image_EditAspectSixteenNine  unreviewed
-action:Images/Image_EditAspectSquare  unreviewed
-action:Images/Image_EditAuto  unreviewed
-action:Images/Image_EditChangeGo  unreviewed
-action:Images/Image_EditChangeLayer  unreviewed
-action:Images/Image_EditChangeWhole  unreviewed
-action:Images/Image_EditClearMarkup  unreviewed
-action:Images/Image_EditCompare  unreviewed
-action:Images/Image_EditCropGenerate  unreviewed
-action:Images/Image_EditCropGenerateGo  unreviewed
-action:Images/Image_EditDeleteMarkup  unreviewed
-action:Images/Image_EditDiscardChanged  unreviewed
-action:Images/Image_EditFillBoxes  unreviewed
-action:Images/Image_EditKeepChanged  unreviewed
-action:Images/Image_EditLevel  unreviewed
-action:Images/Image_EditMarkupArrow  unreviewed
-action:Images/Image_EditMarkupBox  unreviewed
-action:Images/Image_EditMarkupHighlighter  unreviewed
-action:Images/Image_EditMarkupPen  unreviewed
-action:Images/Image_EditMarkupSelect  unreviewed
-action:Images/Image_EditMarkupText  unreviewed
-action:Images/Image_EditPasteLayer  unreviewed
-action:Images/Image_EditResetAdjust  unreviewed
-action:Images/Image_EditResetCrop  unreviewed
-action:Images/Image_EditResetResize  unreviewed
-action:Images/Image_EditResizeLock  unreviewed
-action:Images/Image_EditResizePercent  unreviewed
-action:Images/Image_EditResizePixels  unreviewed
-action:Images/Image_EditRevert  unreviewed
-action:Images/Image_EditSave  unreviewed
-action:Images/Image_EditSaveCopy  unreviewed
-action:Images/Image_EditSaveOptions  unreviewed
-action:Images/Image_EditShowLayers  unreviewed
-action:Images/Image_EditStripMetadata  unreviewed
-action:Images/Image_EditTextBacking  unreviewed
-action:Images/Image_EditToolAdjust  unreviewed
-action:Images/Image_EditToolCrop  unreviewed
-action:Images/Image_EditToolMarkup  unreviewed
-action:Images/Image_EditToolMove  unreviewed
-action:Images/Image_EditToolPaint  unreviewed
-action:Images/Image_EditToolResize  unreviewed
-action:Images/Image_EditToolRetouch  unreviewed
-action:Images/Image_EditToolSelect  unreviewed
-action:Images/Image_EditUpscaleFourTimes  unreviewed
-action:Images/Image_EditUpscaleOff  unreviewed
-action:Images/Image_EditUpscaleTwice  unreviewed
-action:Images/Image_EraseAction  unreviewed
-action:Images/Image_EraseApply  unreviewed
-action:Images/Image_EraseClear  unreviewed
-action:Images/Image_EraseFillAi  unreviewed
-action:Images/Image_EraseFillContentAware  unreviewed
-action:Images/Image_EraseFillHeal  unreviewed
-action:Images/Image_FitMode  unreviewed
-action:Images/Image_Fix  unreviewed
-action:Images/Image_FlipHorizontal  unreviewed
-action:Images/Image_FlipVertical  unreviewed
-action:Images/Image_FocusedSubjectAction  unreviewed
-action:Images/Image_FullScreen  unreviewed
+action:Images/Image_ArrangeCancel  no-tool: lays back what the person lifted and is moving; edit_layers' lift and transform apply at once
+action:Images/Image_ArrangeDrop  no-tool: lays back what the person lifted and is moving; edit_layers' lift and transform apply at once
+action:Images/Image_AutoAdvance  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_Bursts  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_ColourAdd  no-tool: the tools take a colour as #RRGGBB
+action:Images/Image_ColourCurrent  no-tool: the tools take a colour as #RRGGBB
+action:Images/Image_ColourSwatch  no-tool: the tools take a colour as #RRGGBB
+action:Images/Image_Compare  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_CompareClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_ConversionDownload  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_ConversionOfferDismiss  no-tool: dismisses an offer to download a model, the person's to decide
+action:Images/Image_Convert  gap â€” the model reads the page but cannot convert it to a document
+action:Images/Image_ConvertTo  gap â€” the model reads the page but cannot convert it to a document
+action:Images/Image_CutOutAction  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_CutOutCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
+action:Images/Image_CutOutMarkPick  no-tool: cut_out and select_in_picture box the thing
+action:Images/Image_CutOutSave  no-tool: cut_out opens the cut-out for the person to save
+action:Images/Image_DepthAsLayer  gap â€” the model cannot make the scene's depth a layer or a mask
+action:Images/Image_DepthAsMask  gap â€” the model cannot make the scene's depth a layer or a mask
+action:Images/Image_DepthFocusPoint  no-tool: blur_background focuses on the thing the model names
+action:Images/Image_DepthFocusRange  gap â€” blur_background focuses on a thing named, not on a span of distance
+action:Images/Image_Details  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_DetailsClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_DotJump  no-tool: next_image and previous_image step to any picture
+action:Images/Image_DotsPageLeft  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_DotsPageRight  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_Edit  no-tool: open_page opens the picture in Artist
+action:Images/Image_EditAspectFourThree  no-tool: edit_picture crops to the box the model gives, in any proportions
+action:Images/Image_EditAspectFree  no-tool: edit_picture crops to the box the model gives, in any proportions
+action:Images/Image_EditAspectOriginal  no-tool: edit_picture crops to the box the model gives, in any proportions
+action:Images/Image_EditAspectPortrait  no-tool: edit_picture crops to the box the model gives, in any proportions
+action:Images/Image_EditAspectSixteenNine  no-tool: edit_picture crops to the box the model gives, in any proportions
+action:Images/Image_EditAspectSquare  no-tool: edit_picture crops to the box the model gives, in any proportions
+action:Images/Image_EditClearMarkup  gap â€” the model cannot change or remove an annotation once made
+action:Images/Image_EditCompare  no-tool: visual - shows the picture before its edits, or its layers' bounds
+action:Images/Image_EditDeleteMarkup  gap â€” the model cannot change or remove an annotation once made
+action:Images/Image_EditDiscardChanged  no-tool: the person's answer when the picture changed on disk
+action:Images/Image_EditFillBoxes  gap â€” annotate sets no text size, backing, font, line weight or box fill
+action:Images/Image_EditKeepChanged  no-tool: the person's answer when the picture changed on disk
+action:Images/Image_EditLevel  no-tool: edit_picture straightens by the degrees the model reads off the picture
+action:Images/Image_EditMarkupHighlighter  gap â€” annotate draws arrows, boxes and text, not freehand or highlighter strokes
+action:Images/Image_EditMarkupPen  gap â€” annotate draws arrows, boxes and text, not freehand or highlighter strokes
+action:Images/Image_EditMarkupSelect  gap â€” the model cannot change or remove an annotation once made
+action:Images/Image_EditPasteLayer  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
+action:Images/Image_EditRevert  no-tool: history undoes the edits
+action:Images/Image_EditSave  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_EditSaveCopy  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_EditSaveOptions  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_EditShowLayers  no-tool: visual - shows the picture before its edits, or its layers' bounds
+action:Images/Image_EditStripMetadata  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_EditTextBacking  gap â€” annotate sets no text size, backing, font, line weight or box fill
+action:Images/Image_EditToolAdjust  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EditToolCrop  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EditToolMarkup  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EditToolMove  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EditToolPaint  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EditToolResize  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EditToolRetouch  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EditToolSelect  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
+action:Images/Image_EraseAction  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_EraseClear  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
+action:Images/Image_EraseFillHeal  gap â€” erase_in_picture fills by AI or from what is round it, never healed from a spot the person picks
+action:Images/Image_FitMode  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_Fix  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_FlipHorizontal  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_FlipVertical  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_FocusedSubjectAction  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_FullScreen  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_HistoryForget  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryMore  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and asks generate_image for a count itself
 action:Images/Image_HistoryOpen  no-tool: opens a picture for the person to look at; open_page opens one for the model's work
@@ -231,129 +189,66 @@ action:Images/Image_HistoryPeriod  gap
 action:Images/Image_HistoryPin  no-tool: what the history keeps is the person's to decide
 action:Images/Image_HistoryRecall  no-tool: sets Gen Image up for the person; the model reads the record with picture_history and draws with generate_image itself
 action:Images/Image_HistoryShowInFolder  no-tool: opens the folder for the person; open_page opens one for the model
-action:Images/Image_KeepSharpest  unreviewed
-action:Images/Image_KenBurns  unreviewed
-action:Images/Image_LayersAddMarkup  unreviewed
-action:Images/Image_LayersAlphaLock  unreviewed
-action:Images/Image_LayersAnchorBottom  unreviewed
-action:Images/Image_LayersAnchorBottomLeft  unreviewed
-action:Images/Image_LayersAnchorBottomRight  unreviewed
-action:Images/Image_LayersAnchorCentre  unreviewed
-action:Images/Image_LayersAnchorLeft  unreviewed
-action:Images/Image_LayersAnchorRight  unreviewed
-action:Images/Image_LayersAnchorTop  unreviewed
-action:Images/Image_LayersAnchorTopLeft  unreviewed
-action:Images/Image_LayersAnchorTopRight  unreviewed
-action:Images/Image_LayersCanvasApply  unreviewed
-action:Images/Image_LayersCanvasGenerate  unreviewed
-action:Images/Image_LayersCanvasGenerateGo  unreviewed
-action:Images/Image_LayersClip  unreviewed
-action:Images/Image_LayersConvertColour  unreviewed
-action:Images/Image_LayersCropToSelection  unreviewed
-action:Images/Image_LayersDelete  unreviewed
-action:Images/Image_LayersDuplicate  unreviewed
-action:Images/Image_LayersFlatten  unreviewed
-action:Images/Image_LayersGenerate  unreviewed
-action:Images/Image_LayersGenerateCancel  unreviewed
-action:Images/Image_LayersGenerateGo  unreviewed
-action:Images/Image_LayersGroup  unreviewed
-action:Images/Image_LayersIsolated  unreviewed
-action:Images/Image_LayersLock  unreviewed
-action:Images/Image_LayersMaskApply  unreviewed
-action:Images/Image_LayersMaskDelete  unreviewed
-action:Images/Image_LayersMaskFromCutOut  unreviewed
-action:Images/Image_LayersMaskFromSelection  unreviewed
-action:Images/Image_LayersMaskFromTransparency  unreviewed
-action:Images/Image_LayersMaskHideAll  unreviewed
-action:Images/Image_LayersMaskHideSelection  unreviewed
-action:Images/Image_LayersMaskInvert  unreviewed
-action:Images/Image_LayersMaskRevealAll  unreviewed
-action:Images/Image_LayersMaskThumbnail  unreviewed
-action:Images/Image_LayersMergeDown  unreviewed
+action:Images/Image_KeepSharpest  gap â€” the model cannot reject all but the sharpest of each burst
+action:Images/Image_KenBurns  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_LayersConvertColour  gap â€” the model cannot change a layered picture's colour mode or depth
+action:Images/Image_LayersGenerateCancel  no-tool: closes a prompt the person opened
+action:Images/Image_LayersIsolated  gap â€” edit_layers cannot make a group isolated
+action:Images/Image_LayersMaskFromCutOut  no-tool: select_in_picture's find, then edit_layers' mask from_selection
+action:Images/Image_LayersMaskThumbnail  no-tool: chooses whether the person's brush and fill paint the mask; edit_layers names the mask it changes
 action:Images/Image_LayersMoreLike  no-tool: sets Generate layer up for the person; the model reads the layer's record in describe_picture and asks generate_layer for a count itself
-action:Images/Image_LayersMoveDown  unreviewed
-action:Images/Image_LayersMoveUp  unreviewed
-action:Images/Image_LayersPendingStop  unreviewed
-action:Images/Image_LayersRasterize  unreviewed
+action:Images/Image_LayersPendingStop  no-tool: stops a drawing the person waits on; stop_background_task stops the model's own
 action:Images/Image_LayersRecall  no-tool: sets Generate layer up for the person; the model reads the layer's record in describe_picture and draws with generate_layer itself
-action:Images/Image_LayersThumbnail  unreviewed
 action:Images/Image_MadeWithCopyPrompt  no-tool: puts the prompt on the person's clipboard; the model is told it as text
 action:Images/Image_MadeWithMore  no-tool: sets the form up for the person; the model is told the record in the page's context and asks generate_image or generate_layer for a count itself
 action:Images/Image_MadeWithRecall  no-tool: sets the form up for the person; the model is told the record in the page's context and draws with generate_image or generate_layer itself
-action:Images/Image_MakeVideo  unreviewed
-action:Images/Image_MakeVideoCancel  unreviewed
-action:Images/Image_MakeVideoLandscape  unreviewed
-action:Images/Image_MakeVideoPortrait  unreviewed
-action:Images/Image_MakeVideoStart  unreviewed
-action:Images/Image_MapChosenClose  unreviewed
-action:Images/Image_PaintBrush  unreviewed
-action:Images/Image_PaintContiguous  unreviewed
-action:Images/Image_PaintEraser  unreviewed
-action:Images/Image_PaintEyedropper  unreviewed
-action:Images/Image_PaintFill  unreviewed
-action:Images/Image_PaintSampleMerged  unreviewed
-action:Images/Image_PictureModelsDownload  unreviewed
-action:Images/Image_Print  unreviewed
-action:Images/Image_PrintActual  unreviewed
-action:Images/Image_PrintAuto  unreviewed
-action:Images/Image_PrintClose  unreviewed
-action:Images/Image_PrintFill  unreviewed
-action:Images/Image_PrintFit  unreviewed
-action:Images/Image_PrintGo  unreviewed
-action:Images/Image_PrintLandscape  unreviewed
-action:Images/Image_PrintPortrait  unreviewed
-action:Images/Image_PrintWidth  unreviewed
-action:Images/Image_RateReject  unreviewed
-action:Images/Image_RateStar1  unreviewed
-action:Images/Image_RateStar2  unreviewed
-action:Images/Image_RateStar3  unreviewed
-action:Images/Image_RateStar4  unreviewed
-action:Images/Image_RateStar5  unreviewed
-action:Images/Image_RegionDeselect  unreviewed
-action:Images/Image_RegionEveryLayer  unreviewed
-action:Images/Image_RegionFeather  unreviewed
-action:Images/Image_RegionGrow  unreviewed
-action:Images/Image_RegionInvert  unreviewed
-action:Images/Image_RegionJoined  unreviewed
-action:Images/Image_RegionModeAdd  unreviewed
-action:Images/Image_RegionModeIntersect  unreviewed
-action:Images/Image_RegionModeReplace  unreviewed
-action:Images/Image_RegionModeSubtract  unreviewed
-action:Images/Image_RegionSelectSubject  unreviewed
-action:Images/Image_RegionShrink  unreviewed
-action:Images/Image_RegionSmooth  unreviewed
-action:Images/Image_RemoveBackgroundAction  unreviewed
-action:Images/Image_RestoreAction  unreviewed
-action:Images/Image_RotateLeft  unreviewed
-action:Images/Image_RotateRight  unreviewed
-action:Images/Image_SavedLookEditLayers  unreviewed
-action:Images/Image_SavedLookUse  unreviewed
-action:Images/Image_SceneDepthAction  unreviewed
-action:Images/Image_SelectClear  unreviewed
-action:Images/Image_SelectColour  unreviewed
-action:Images/Image_SelectCopy  unreviewed
-action:Images/Image_SelectCopyMerged  unreviewed
-action:Images/Image_SelectCut  unreviewed
-action:Images/Image_SelectDistance  unreviewed
-action:Images/Image_SelectEllipse  unreviewed
-action:Images/Image_SelectErase  unreviewed
-action:Images/Image_SelectFill  unreviewed
-action:Images/Image_SelectFillCancel  unreviewed
-action:Images/Image_SelectFillGo  unreviewed
-action:Images/Image_SelectGenerateFill  unreviewed
-action:Images/Image_SelectLasso  unreviewed
-action:Images/Image_SelectMove  unreviewed
-action:Images/Image_SelectNewLayer  unreviewed
-action:Images/Image_SelectPaste  unreviewed
-action:Images/Image_SelectPolygon  unreviewed
-action:Images/Image_SelectRectangle  unreviewed
-action:Images/Image_Slideshow  unreviewed
-action:Images/Image_SlideshowExport  unreviewed
-action:Images/Image_SlideshowExportCancel  unreviewed
-action:Images/Image_SlideshowMusic  unreviewed
-action:Images/Image_SlideshowMusicClear  unreviewed
-action:Images/Image_SourceGoneSaveCopy  unreviewed
-action:Images/Image_TimelineMonth  unreviewed
+action:Images/Image_MakeVideoCancel  no-tool: closes a prompt the person opened
+action:Images/Image_MapChosenClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_PaintBrush  gap â€” the model cannot paint brush or eraser strokes
+action:Images/Image_PaintEraser  gap â€” the model cannot paint brush or eraser strokes
+action:Images/Image_PaintEyedropper  no-tool: the tools take a colour as #RRGGBB
+action:Images/Image_PaintSampleMerged  no-tool: the tools take a colour as #RRGGBB
+action:Images/Image_PictureModelsDownload  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_Print  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintActual  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintAuto  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintClose  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintFill  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintFit  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintGo  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintLandscape  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintPortrait  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintWidth  no-tool: printing is the person's, on their own printer
+action:Images/Image_RateReject  gap â€” the model cannot rate a picture or reject it
+action:Images/Image_RateStar1  gap â€” the model cannot rate a picture or reject it
+action:Images/Image_RateStar2  gap â€” the model cannot rate a picture or reject it
+action:Images/Image_RateStar3  gap â€” the model cannot rate a picture or reject it
+action:Images/Image_RateStar4  gap â€” the model cannot rate a picture or reject it
+action:Images/Image_RateStar5  gap â€” the model cannot rate a picture or reject it
+action:Images/Image_RegionSelectSubject  no-tool: select_in_picture's find names the subject
+action:Images/Image_RemoveBackgroundAction  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_RestoreAction  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_RotateLeft  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_RotateRight  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_SavedLookEditLayers  no-tool: the person's choice of how to open a layered file whose layers cannot all be drawn
+action:Images/Image_SavedLookUse  no-tool: the person's choice of how to open a layered file whose layers cannot all be drawn
+action:Images/Image_SceneDepthAction  no-tool: fetches or retries a picture model, the person's to download
+action:Images/Image_SelectCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
+action:Images/Image_SelectCopyMerged  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
+action:Images/Image_SelectCut  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
+action:Images/Image_SelectDistance  gap â€” the model cannot select by distance
+action:Images/Image_SelectErase  gap â€” erase_in_picture erases what it names or boxes, not the selection
+action:Images/Image_SelectFillCancel  no-tool: closes a prompt the person opened
+action:Images/Image_SelectLasso  gap â€” select_in_picture draws rectangles and ellipses, not a freehand or polygon outline
+action:Images/Image_SelectPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
+action:Images/Image_SelectPolygon  gap â€” select_in_picture draws rectangles and ellipses, not a freehand or polygon outline
+action:Images/Image_Slideshow  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_SlideshowExport  gap â€” the model cannot make a slideshow video
+action:Images/Image_SlideshowExportCancel  no-tool: stops a slideshow video the person is making
+action:Images/Image_SlideshowMusic  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_SlideshowMusicClear  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_SourceGoneSaveCopy  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_TimelineMonth  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_Variations  no-tool: visual - the pictures of a batch, which the model is told of as they are drawn
 action:Images/Image_VariationsChoose  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
 action:Images/Image_VariationsDiscard  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
@@ -363,26 +258,25 @@ action:Images/Image_VariationsList  no-tool: visual - the pictures of a batch, w
 action:Images/Image_VariationsMore  no-tool: draws more for the person to choose from; the model asks generate_layer for a count itself
 action:Images/Image_VariationsNext  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
 action:Images/Image_VariationsPrevious  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
-action:Images/Image_ViewAlbum  unreviewed
-action:Images/Image_ViewCarousel  unreviewed
-action:Images/Image_ViewCollage  unreviewed
-action:Images/Image_ViewExplore  unreviewed
-action:Images/Image_ViewMap  unreviewed
-action:Images/Image_ViewTimeline  unreviewed
-action:Images/Images_CanvasBackgroundColour  unreviewed
-action:Images/Images_CanvasBackgroundTransparent  unreviewed
-action:Images/Images_CanvasBackgroundWhite  unreviewed
-action:Images/Images_CanvasSwap  unreviewed
-action:Images/Images_GenerateDownload  unreviewed
+action:Images/Image_ViewAlbum  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_ViewCarousel  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_ViewCollage  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_ViewExplore  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_ViewMap  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_ViewTimeline  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Images_CanvasBackgroundColour  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasBackgroundTransparent  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasBackgroundWhite  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasSwap  gap â€” the model cannot start a blank canvas
+action:Images/Images_GenerateDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Images_SamplerMore  no-tool: visual - unfolds the settings, each a parameter of the picture tools
 action:Images/Images_SamplerReset  no-tool: a call that names no steps or guidance is drawn with the model's own
 action:Images/Images_SamplerSettings  no-tool: visual - the settings' heading, each a parameter of the picture tools
-action:Images/Images_StartAiSettings  unreviewed
-action:Images/Images_StartCreate  unreviewed
-action:Images/Images_StartGenerate  unreviewed
-action:Images/Images_StartOpen  unreviewed
-action:Images/Images_StartPaste  unreviewed
-action:Images/Images_StartRecent  unreviewed
+action:Images/Images_StartAiSettings  no-tool: opens the workspace's AI settings for the person
+action:Images/Images_StartCreate  gap â€” the model cannot start a blank canvas
+action:Images/Images_StartOpen  no-tool: open_page opens a picture
+action:Images/Images_StartPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
+action:Images/Images_StartRecent  no-tool: open_page opens a picture
 action:Json/Json_Breadcrumb  no-tool: deliberate (json-ai-act) — there is no navigate tool: the model reads, the user moves
 action:Json/Json_RowExpand  no-tool: deliberate (json-ai-act) — there is no navigate tool: the model reads, the user opens and closes rows
 action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit tool: the model reads, the user edits and saves
@@ -869,135 +763,95 @@ action:Hex/Hex_Scroll  unreviewed
 action:Hex/Hex_SelectAll  unreviewed
 action:Hex/Hex_Text  unreviewed
 action:Hex/HexView  unreviewed
-action:Images/ArtistView  unreviewed
-action:Images/Image_Album  unreviewed
-action:Images/Image_ArrangeMoving  unreviewed
-action:Images/Image_ArrangePanel  unreviewed
-action:Images/Image_AutoSpeed  unreviewed
-action:Images/Image_BurstsNote  unreviewed
-action:Images/Image_Collage  unreviewed
-action:Images/Image_ColourDock  unreviewed
-action:Images/Image_ConversionNotice  unreviewed
-action:Images/Image_CutOutPhrase  unreviewed
-action:Images/Image_DepthAperture  unreviewed
-action:Images/Image_DepthFocusBand  unreviewed
-action:Images/Image_DepthHazeDensity  unreviewed
-action:Images/Image_DepthHazeStart  unreviewed
-action:Images/Image_DetailsPanel  unreviewed
-action:Images/Image_EditAiStrength  unreviewed
-action:Images/Image_EditCanvas  unreviewed
-action:Images/Image_EditChangePrompt  unreviewed
-action:Images/Image_EditContrast  unreviewed
-action:Images/Image_EditCropGeneratePrompt  unreviewed
-action:Images/Image_EditExposure  unreviewed
-action:Images/Image_EditFont  unreviewed
-action:Images/Image_EditHighlights  unreviewed
-action:Images/Image_EditMarkupTextBox  unreviewed
-action:Images/Image_EditQuality  unreviewed
-action:Images/Image_EditResizeHeight  unreviewed
-action:Images/Image_EditResizePercentValue  unreviewed
-action:Images/Image_EditResizeWidth  unreviewed
-action:Images/Image_EditSaturation  unreviewed
-action:Images/Image_EditShadows  unreviewed
-action:Images/Image_EditStraighten  unreviewed
-action:Images/Image_EditTemperature  unreviewed
-action:Images/Image_EditTextSize  unreviewed
-action:Images/Image_EditTint  unreviewed
-action:Images/Image_EditWeight  unreviewed
-action:Images/Image_EraseBrushSize  unreviewed
-action:Images/Image_FixBackground  unreviewed
-action:Images/Image_FixDownscale  unreviewed
-action:Images/Image_FixStraighten  unreviewed
-action:Images/Image_FixTone  unreviewed
-action:Images/Image_FixUpscale  unreviewed
-action:Images/Image_GroupAdjustChange  unreviewed
-action:Images/Image_GroupAdjustColour  unreviewed
-action:Images/Image_GroupAdjustDepth  unreviewed
-action:Images/Image_GroupAdjustHistogram  unreviewed
-action:Images/Image_GroupAdjustLight  unreviewed
-action:Images/Image_GroupAdjustQuickFix  unreviewed
-action:Images/Image_GroupCropAspect  unreviewed
-action:Images/Image_GroupCropExpand  unreviewed
-action:Images/Image_GroupCropRotate  unreviewed
-action:Images/Image_GroupCropStraighten  unreviewed
-action:Images/Image_GroupMarkupStroke  unreviewed
-action:Images/Image_GroupMarkupText  unreviewed
-action:Images/Image_GroupMarkupTool  unreviewed
-action:Images/Image_GroupPaintBrush  unreviewed
-action:Images/Image_GroupPaintFill  unreviewed
-action:Images/Image_GroupPaintTool  unreviewed
-action:Images/Image_GroupResizeSize  unreviewed
-action:Images/Image_GroupResizeUpscale  unreviewed
-action:Images/Image_GroupRetouchFill  unreviewed
-action:Images/Image_GroupRetouchMark  unreviewed
-action:Images/Image_GroupSelectBy  unreviewed
-action:Images/Image_GroupSelectCombine  unreviewed
-action:Images/Image_GroupSelectSelection  unreviewed
-action:Images/Image_GroupSelectWith  unreviewed
-action:Images/Image_HistogramHighlights  unreviewed
-action:Images/Image_HistogramShadows  unreviewed
-action:Images/Image_LayersBlend  unreviewed
-action:Images/Image_LayersCanvasGeneratePrompt  unreviewed
-action:Images/Image_LayersCanvasHeight  unreviewed
-action:Images/Image_LayersCanvasSection  unreviewed
-action:Images/Image_LayersCanvasWidth  unreviewed
-action:Images/Image_LayersColourDepth  unreviewed
-action:Images/Image_LayersColourMode  unreviewed
-action:Images/Image_LayersList  unreviewed
-action:Images/Image_LayersMaskSection  unreviewed
-action:Images/Image_LayersName  unreviewed
-action:Images/Image_LayersOpacity  unreviewed
-action:Images/Image_LayersPanel  unreviewed
-action:Images/Image_LayersPictures  unreviewed
-action:Images/Image_LayersPixelsSection  unreviewed
-action:Images/Image_LayersViewExposure  unreviewed
-action:Images/Image_LayersVisible  unreviewed
-action:Images/Image_MakeVideoDescription  unreviewed
-action:Images/Image_MakeVideoLength  unreviewed
-action:Images/Image_Map  unreviewed
-action:Images/Image_MapNote  unreviewed
-action:Images/Image_PaintFlow  unreviewed
-action:Images/Image_PaintHardness  unreviewed
-action:Images/Image_PaintIntensity  unreviewed
-action:Images/Image_PaintOpacity  unreviewed
-action:Images/Image_PaintPanel  unreviewed
-action:Images/Image_PaintSize  unreviewed
-action:Images/Image_PaintTolerance  unreviewed
-action:Images/Image_PrintCentre  unreviewed
-action:Images/Image_PrintMargins  unreviewed
-action:Images/Image_PrintWidthMillimetres  unreviewed
-action:Images/Image_RatingFilter  unreviewed
-action:Images/Image_RegionDistanceSoftness  unreviewed
-action:Images/Image_RegionDistanceSpan  unreviewed
-action:Images/Image_RegionRefineBy  unreviewed
-action:Images/Image_RegionTolerance  unreviewed
-action:Images/Image_SelectFillPrompt  unreviewed
-action:Images/Image_SlideshowExportNote  unreviewed
-action:Images/Image_Surface  unreviewed
-action:Images/Image_Timeline  unreviewed
-action:Images/ImageContextPreview  unreviewed
-action:Images/ImageEditView  unreviewed
-action:Images/Images_CanvasDepth  unreviewed
-action:Images/Images_CanvasDpi  unreviewed
-action:Images/Images_CanvasHeight  unreviewed
-action:Images/Images_CanvasMode  unreviewed
-action:Images/Images_CanvasPreset  unreviewed
-action:Images/Images_CanvasSetup  unreviewed
-action:Images/Images_CanvasUnit  unreviewed
-action:Images/Images_CanvasWidth  unreviewed
-action:Images/Images_GenerateDetail  unreviewed
-action:Images/Images_GenerateKeepOut  unreviewed
-action:Images/Images_GenerateLora  unreviewed
-action:Images/Images_GenerateOptions  unreviewed
-action:Images/Images_GeneratePrompt  unreviewed
-action:Images/Images_GenerateQuality  unreviewed
-action:Images/Images_GenerateSeed  unreviewed
-action:Images/Images_GenerateShape  unreviewed
-action:Images/Images_GenerateSize  unreviewed
-action:Images/Images_GenerateTransparent  unreviewed
-action:Images/Images_Start  unreviewed
-action:Images/Images_StartRecentList  unreviewed
-action:Images/ImageView  unreviewed
+action:Images/ArtistView  no-tool: the view itself, not something a user does
+action:Images/Image_Album  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
+action:Images/Image_ArrangeMoving  no-tool: a readout of what the page shows, not something a user does
+action:Images/Image_ArrangePanel  no-tool: the panel itself, not something a user does
+action:Images/Image_AutoSpeed  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
+action:Images/Image_BurstsNote  no-tool: a readout of what the page shows, not something a user does
+action:Images/Image_Collage  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
+action:Images/Image_ColourDock  no-tool: the panel itself, not something a user does
+action:Images/Image_ConversionNotice  no-tool: a readout of what the page shows, not something a user does
+action:Images/Image_DepthFocusBand  gap â€” blur_background focuses on a thing named, not on a span of distance
+action:Images/Image_DetailsPanel  no-tool: the panel itself, not something a user does
+action:Images/Image_EditCanvas  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
+action:Images/Image_EditFont  gap â€” annotate sets no text size, backing, font, line weight or box fill
+action:Images/Image_EditMarkupTextBox  gap â€” the model cannot change or remove an annotation once made
+action:Images/Image_EditQuality  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_EditTextSize  gap â€” annotate sets no text size, backing, font, line weight or box fill
+action:Images/Image_EditWeight  gap â€” annotate sets no text size, backing, font, line weight or box fill
+action:Images/Image_EraseBrushSize  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
+action:Images/Image_FixBackground  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_FixDownscale  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_FixStraighten  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_FixTone  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_FixUpscale  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
+action:Images/Image_GroupAdjustChange  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupAdjustColour  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupAdjustDepth  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupAdjustHistogram  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupAdjustLight  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupAdjustQuickFix  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupCropAspect  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupCropExpand  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupCropRotate  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupCropStraighten  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupMarkupStroke  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupMarkupText  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupMarkupTool  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupPaintBrush  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupPaintFill  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupPaintTool  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupResizeSize  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupResizeUpscale  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupRetouchFill  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupRetouchMark  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupSelectBy  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupSelectCombine  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupSelectSelection  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_GroupSelectWith  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_HistogramHighlights  no-tool: visual - marks clipped highlights or shadows on the picture
+action:Images/Image_HistogramShadows  no-tool: visual - marks clipped highlights or shadows on the picture
+action:Images/Image_LayersCanvasSection  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_LayersColourDepth  gap â€” the model cannot change a layered picture's colour mode or depth
+action:Images/Image_LayersColourMode  gap â€” the model cannot change a layered picture's colour mode or depth
+action:Images/Image_LayersList  no-tool: the list itself; a row's thumbnail makes its layer active, as edit_layers' set active does
+action:Images/Image_LayersMaskSection  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_LayersPanel  no-tool: the panel itself, not something a user does
+action:Images/Image_LayersPictures  no-tool: the panel itself, not something a user does
+action:Images/Image_LayersPixelsSection  no-tool: visual - folds a group of the panel's controls
+action:Images/Image_LayersViewExposure  no-tool: visual - shows the layer's exposure as it draws
+action:Images/Image_Map  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
+action:Images/Image_MapNote  no-tool: a readout of what the page shows, not something a user does
+action:Images/Image_PaintFlow  gap â€” the model cannot paint brush or eraser strokes
+action:Images/Image_PaintHardness  gap â€” the model cannot paint brush or eraser strokes
+action:Images/Image_PaintIntensity  gap â€” the model cannot paint brush or eraser strokes
+action:Images/Image_PaintOpacity  gap â€” the model cannot paint brush or eraser strokes
+action:Images/Image_PaintPanel  no-tool: the panel itself, not something a user does
+action:Images/Image_PaintSize  gap â€” the model cannot paint brush or eraser strokes
+action:Images/Image_PrintCentre  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintMargins  no-tool: printing is the person's, on their own printer
+action:Images/Image_PrintWidthMillimetres  no-tool: printing is the person's, on their own printer
+action:Images/Image_RatingFilter  no-tool: narrows what the person looks through; the model reads each picture's rating
+action:Images/Image_RegionDistanceSoftness  gap â€” the model cannot select by distance
+action:Images/Image_RegionDistanceSpan  gap â€” the model cannot select by distance
+action:Images/Image_SlideshowExportNote  no-tool: a readout of what the page shows, not something a user does
+action:Images/Image_Surface  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
+action:Images/Image_Timeline  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
+action:Images/ImageContextPreview  no-tool: the view itself, not something a user does
+action:Images/ImageEditView  no-tool: the view itself, not something a user does
+action:Images/Images_CanvasDepth  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasDpi  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasHeight  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasMode  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasPreset  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasSetup  no-tool: the panel itself, not something a user does
+action:Images/Images_CanvasUnit  gap â€” the model cannot start a blank canvas
+action:Images/Images_CanvasWidth  gap â€” the model cannot start a blank canvas
+action:Images/Images_GenerateOptions  no-tool: the panel itself, not something a user does
+action:Images/Images_Start  no-tool: the panel itself, not something a user does
+action:Images/Images_StartRecentList  no-tool: open_page opens a picture
+action:Images/ImageView  no-tool: the view itself, not something a user does
 action:Images/Image_ThumbPending  no-tool: a readout of what the page shows, not something a user does
 action:Json/Json_DisplayList  unreviewed
 action:Json/Json_InlineEditor  unreviewed

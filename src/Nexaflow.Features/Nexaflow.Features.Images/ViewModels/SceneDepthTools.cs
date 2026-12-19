@@ -262,13 +262,15 @@ public sealed partial class SceneDepthTools : ObservableObject
     /// cannot be kept so — a layered picture's — and only the band follows it.</param>
     private async Task FocusOnPartAsync(RecipeCutOut? subject, Func<SKSizeI, (TiledCoverage Coverage, SKMatrix ToPhoto)> part)
     {
-        if (Recipe.LensBlur is null || Photo is not { } photo || Plane is not { } plane) return;
+        if (Recipe.LensBlur is null || Photo is null) return;
         _focusing?.Cancel();
         var focusing = new CancellationTokenSource();
         _focusing = focusing;
         IsFocusing = true;
         try
         {
+        // Its depth estimated now where none is drawn yet, so a focus chosen as the blur is first turned on takes when the depth is ready.
+            if (await DepthOfTargetAsync() is not var (plane, photo) || focusing.IsCancellationRequested) return;
             var depths = await Task.Run(() =>
             {
                 var (coverage, toPhoto) = part(photo);
