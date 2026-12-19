@@ -631,10 +631,105 @@
           }
         ]
       }
+    },
+    "usbprobe-ai-act-usb-refresh": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbProbeTools.cs",
+          "class": "UsbProbeTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheRefreshButton_ReadsTheTreeAgainAsUsbRefreshDoes"
+          }
+        ]
+      }
+    },
+    "usbprobe-ai-act-usb-open-device": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbProbeTools.cs",
+          "class": "UsbProbeTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheOpenDeviceButton_OpensTheDevicePageUsbOpenDeviceOpens"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-ai-act-usb-device-reread": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbDeviceTools.cs",
+          "class": "UsbDeviceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheReReadButton_AsksTheDeviceAgainAsTheToolDoes"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-ai-act-usb-device-show-in-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbDeviceTools.cs",
+          "class": "UsbDeviceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheShowInTreeButton_OpensTheTreeWhereTheToolDoes"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-ai-act-usb-device-save-debug": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbDeviceTools.cs",
+          "class": "UsbDeviceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheSaveDebugButton_WritesWhatTheToolWrites_AndTheToolAsksFirst"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 66,
+  "changed_sets": 76,
   "touched_nodes": [
     "compressed-ai-act-add-to-archive",
     "compressed-ai-act-convert-archive",
@@ -657,6 +752,11 @@
     "sysinfo-ai-act-refresh-services",
     "sysinfo-ai-act-refresh-system-information",
     "sysinfo-ai-act-resume-service",
+    "usbprobe-ai-act-usb-open-device",
+    "usbprobe-ai-act-usb-refresh",
+    "usbprobe-device-ai-act-usb-device-reread",
+    "usbprobe-device-ai-act-usb-device-save-debug",
+    "usbprobe-device-ai-act-usb-device-show-in-tree",
     "virtual-disk-viewer-ai-act-extract-disk-image",
     "virtual-disk-viewer-ai-act-mount-disk-image",
     "win-registry-ai-act-registry-create-key",

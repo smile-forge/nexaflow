@@ -502,14 +502,14 @@ action:UsbProbe.RawTools/UsbTakeOver_TakeOver  unreviewed
 action:UsbProbe.SerialLink/UsbSerial_OpenTerminal  unreviewed
 action:UsbProbe.StorageTools/UsbStorage_OpenVolume  unreviewed
 action:UsbProbe.StorageTools/UsbStorage_Refresh  unreviewed
-action:UsbProbe/Usb_OpenDevice  unreviewed
-action:UsbProbe/Usb_Refresh  unreviewed
-action:UsbProbe/UsbDevice_CopyDebug  unreviewed
-action:UsbProbe/UsbDevice_ReRead  unreviewed
-action:UsbProbe/UsbDevice_SaveDebug  unreviewed
-action:UsbProbe/UsbDevice_ShowInTree  unreviewed
-action:UsbProbe/UsbDevice_TileToggle  unreviewed
-action:UsbProbe/UsbOpt_CheckNow  unreviewed
+
+
+action:UsbProbe/UsbDevice_CopyDebug  no-tool: puts the debug details on the person's clipboard; usb_device_save_debug writes the same details to a file the model names
+
+
+
+action:UsbProbe/UsbDevice_TileToggle  no-tool: visual - folds a live tool's tile; usb_device_tools lists every tool whether folded or not
+action:UsbProbe/UsbOpt_CheckNow  no-tool: fetches the vendor-name database over the network - the person's own setting
 action:Video/Video_BigPlay  unreviewed
 action:Video/Video_ClickCatcher  unreviewed
 action:Video/Video_CutOutFrame  unreviewed
@@ -1241,18 +1241,18 @@ action:UsbProbe.RawTools/UsbRaw_Value  unreviewed
 action:UsbProbe.RawTools/UsbRaw_WritePipe  unreviewed
 action:UsbProbe.StorageTools/UsbStorage_Note  unreviewed
 action:UsbProbe.StorageTools/UsbStorage_Volumes  unreviewed
-action:UsbProbe/Usb_Detail  unreviewed
-action:UsbProbe/Usb_DetailPath  unreviewed
-action:UsbProbe/Usb_Fields  unreviewed
-action:UsbProbe/Usb_Hex  unreviewed
-action:UsbProbe/Usb_Listing  unreviewed
-action:UsbProbe/Usb_Status  unreviewed
-action:UsbProbe/Usb_Tab_Descriptor  unreviewed
-action:UsbProbe/Usb_Tab_Overview  unreviewed
-action:UsbProbe/Usb_Tree  unreviewed
+action:UsbProbe/Usb_Detail  no-tool: a readout; usb_describe gives every fact of a place
+action:UsbProbe/Usb_DetailPath  no-tool: a readout; the context states the place the page is at
+action:UsbProbe/Usb_Fields  no-tool: a readout; usb_describe gives every decoded descriptor field
+action:UsbProbe/Usb_Hex  no-tool: a readout; usb_describe gives the descriptor bytes
+action:UsbProbe/Usb_Listing  no-tool: a readout; usb_list names what is inside the place shown
+action:UsbProbe/Usb_Status  no-tool: a readout of the last result; the tools answer with it
+action:UsbProbe/Usb_Tab_Descriptor  no-tool: visual - a tab of the detail; usb_describe gives both its views
+action:UsbProbe/Usb_Tab_Overview  no-tool: visual - a tab of the detail; usb_describe gives both its views
+action:UsbProbe/Usb_Tree  no-tool: a readout; usb_list names what is inside each place
 action:UsbProbe/UsbDevice_Log  unreviewed
 action:UsbProbe/UsbDevice_NoTools  unreviewed
-action:UsbProbe/UsbDevice_Path  unreviewed
+action:UsbProbe/UsbDevice_Path  no-tool: a readout; the context states the place the device is at
 action:UsbProbe/UsbDevice_Problems  unreviewed
 action:UsbProbe/UsbDevice_Status  unreviewed
 action:UsbProbe/UsbDevice_Structure  unreviewed
@@ -1260,10 +1260,10 @@ action:UsbProbe/UsbDevice_Tab_Diagnostics  unreviewed
 action:UsbProbe/UsbDevice_Tab_Interfaces  unreviewed
 action:UsbProbe/UsbDevice_Tab_Overview  unreviewed
 action:UsbProbe/UsbDevice_Tab_Tools  unreviewed
-action:UsbProbe/UsbDevice_Tiles  unreviewed
-action:UsbProbe/UsbDeviceView  unreviewed
-action:UsbProbe/UsbOpt_CheckMonthly  unreviewed
-action:UsbProbe/UsbProbeView  unreviewed
+action:UsbProbe/UsbDevice_Tiles  no-tool: a readout; usb_device_tools lists every live tool of the device
+action:UsbProbe/UsbDeviceView  no-tool: visual - the page itself, not an action
+action:UsbProbe/UsbOpt_CheckMonthly  no-tool: the person's own setting for when the vendor-name database is fetched
+action:UsbProbe/UsbProbeView  no-tool: visual - the page itself, not an action
 action:Video/Video_GenerateKeepOut  unreviewed
 action:Video/Video_GenerateLength  unreviewed
 action:Video/Video_GenerateOptions  unreviewed

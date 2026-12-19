@@ -371,7 +371,10 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
 
     /// <summary>Asks the device for its descriptors and strings again, waking it — standard GET_DESCRIPTOR requests only.</summary>
     [RelayCommand]
-    private async Task ReReadAsync()
+    private Task ReReadAsync() => ReReadNowAsync();
+
+    /// <summary>The re-read behind the button and the agent's <c>usb_device_reread</c>.</summary>
+    internal async Task ReReadNowAsync()
     {
         if (_track.InstanceId is not { } id || !IsPresent) return;
         IsBusy = true;
@@ -401,7 +404,20 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
     private async Task SaveDebugDetailsAsync()
     {
         if (Device is not { } device || await _debug.PickSaveFileAsync(device) is not { } path) return;
-        await TakeDebugDetailsAsync(d => _debug.SaveAsync(path, d, LiveTools(), Log.Lines(), _lifetime.Token));
+        await SaveDebugDetailsToAsync(path);
+    }
+
+    /// <summary>Saves the device's debug details to <paramref name="path"/>, the status line saying how it went — the Save button with the
+    /// file the person picked, or the agent's <c>usb_device_save_debug</c>.</summary>
+    internal async Task<bool> SaveDebugDetailsToAsync(string path)
+    {
+        var failed = false;
+        await TakeDebugDetailsAsync(async d =>
+        {
+            try { return await _debug.SaveAsync(path, d, LiveTools(), Log.Lines(), _lifetime.Token); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failed = true; throw; }
+        });
+        return !failed && Device is not null;
     }
 
     async Task TakeDebugDetailsAsync(Func<UsbDeviceNode, Task<string>> take)

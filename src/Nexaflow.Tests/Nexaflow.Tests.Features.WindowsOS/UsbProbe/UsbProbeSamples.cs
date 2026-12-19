@@ -103,7 +103,12 @@ internal sealed class FakeUsbInventory(UsbInventorySnapshot snapshot) : IUsbDevi
     public List<string> ReRead { get; } = [];
 
     public Task StartAsync(CancellationToken ct) => Task.CompletedTask;
-    public Task<UsbInventorySnapshot> RefreshAsync(CancellationToken ct) => Task.FromResult(Snapshot);
+    public int Refreshed { get; private set; }
+        public Task<UsbInventorySnapshot> RefreshAsync(CancellationToken ct)
+        {
+            Refreshed++;
+            return Task.FromResult(Snapshot);
+        }
 
     public Task<UsbDeviceNode?> RefreshDeviceAsync(string instanceId, CancellationToken ct)
     {
