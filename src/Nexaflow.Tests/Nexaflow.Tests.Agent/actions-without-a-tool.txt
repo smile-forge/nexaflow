@@ -263,16 +263,16 @@ action:Images/Image_ViewCollage  no-tool: visual - how the person looks through 
 action:Images/Image_ViewExplore  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_ViewMap  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_ViewTimeline  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Images_CanvasBackgroundColour  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasBackgroundTransparent  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasBackgroundWhite  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasSwap  gap â€” the model cannot start a blank canvas
+
+
+
+
 action:Images/Images_GenerateDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Images_SamplerMore  no-tool: visual - unfolds the settings, each a parameter of the picture tools
 action:Images/Images_SamplerReset  no-tool: a call that names no steps or guidance is drawn with the model's own
 action:Images/Images_SamplerSettings  no-tool: visual - the settings' heading, each a parameter of the picture tools
 action:Images/Images_StartAiSettings  no-tool: opens the workspace's AI settings for the person
-action:Images/Images_StartCreate  gap â€” the model cannot start a blank canvas
+
 action:Images/Images_StartOpen  no-tool: open_page opens a picture
 action:Images/Images_StartPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Images_StartRecent  no-tool: open_page opens a picture
@@ -866,14 +866,14 @@ action:Images/Image_Surface  no-tool: visual - the surface the pictures are draw
 action:Images/Image_Timeline  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/ImageContextPreview  no-tool: the view itself, not something a user does
 action:Images/ImageEditView  no-tool: the view itself, not something a user does
-action:Images/Images_CanvasDepth  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasDpi  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasHeight  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasMode  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasPreset  gap â€” the model cannot start a blank canvas
+
+
+
+
+
 action:Images/Images_CanvasSetup  no-tool: the panel itself, not something a user does
-action:Images/Images_CanvasUnit  gap â€” the model cannot start a blank canvas
-action:Images/Images_CanvasWidth  gap â€” the model cannot start a blank canvas
+
+
 action:Images/Images_GenerateOptions  no-tool: the panel itself, not something a user does
 action:Images/Images_Start  no-tool: the panel itself, not something a user does
 action:Images/Images_StartRecentList  no-tool: open_page opens a picture

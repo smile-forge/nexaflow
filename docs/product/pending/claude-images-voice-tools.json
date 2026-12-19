@@ -202,10 +202,28 @@
           }
         ]
       }
+    },
+    "images-edit-ai-new-canvas": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ClientTools/ArtistCanvasTools.cs",
+          "class": "ArtistCanvasTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ArtistStartAgentTests.cs",
+            "class": "ArtistStartAgentTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 15,
+  "changed_sets": 17,
   "touched_nodes": [
     "images-ai-act-keep-sharpest",
     "images-ai-act-rate-picture",
@@ -213,6 +231,7 @@
     "images-edit-ai-depth-layer",
     "images-edit-ai-edit-annotations",
     "images-edit-ai-edit-picture",
+    "images-edit-ai-new-canvas",
     "images-edit-ai-read-colours",
     "images-edit-ai-save-picture"
   ]
