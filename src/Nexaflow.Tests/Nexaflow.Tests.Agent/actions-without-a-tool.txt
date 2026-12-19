@@ -174,7 +174,7 @@ action:Images/Image_EditToolRetouch  no-tool: visual - chooses which of the pane
 action:Images/Image_EditToolSelect  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EraseAction  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_EraseClear  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
-action:Images/Image_EraseFillHeal  gap â€” erase_in_picture fills by AI or from what is round it, never healed from a spot the person picks
+
 action:Images/Image_FitMode  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_Fix  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
 action:Images/Image_FlipHorizontal  no-tool: the model makes it in Artist - open_page, then edit_picture, restore_picture or edit_picture's background
@@ -235,12 +235,12 @@ action:Images/Image_SceneDepthAction  no-tool: fetches or retries a picture mode
 action:Images/Image_SelectCopy  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_SelectCopyMerged  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_SelectCut  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
-action:Images/Image_SelectDistance  gap â€” the model cannot select by distance
-action:Images/Image_SelectErase  gap â€” erase_in_picture erases what it names or boxes, not the selection
+
+
 action:Images/Image_SelectFillCancel  no-tool: closes a prompt the person opened
-action:Images/Image_SelectLasso  gap â€” select_in_picture draws rectangles and ellipses, not a freehand or polygon outline
+
 action:Images/Image_SelectPaste  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
-action:Images/Image_SelectPolygon  gap â€” select_in_picture draws rectangles and ellipses, not a freehand or polygon outline
+
 action:Images/Image_Slideshow  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_SlideshowExport  gap â€” the model cannot make a slideshow video
 action:Images/Image_SlideshowExportCancel  no-tool: stops a slideshow video the person is making
@@ -859,8 +859,8 @@ action:Images/Image_PrintCentre  no-tool: printing is the person's, on their own
 action:Images/Image_PrintMargins  no-tool: printing is the person's, on their own printer
 action:Images/Image_PrintWidthMillimetres  no-tool: printing is the person's, on their own printer
 action:Images/Image_RatingFilter  no-tool: narrows what the person looks through; the model reads each picture's rating
-action:Images/Image_RegionDistanceSoftness  gap â€” the model cannot select by distance
-action:Images/Image_RegionDistanceSpan  gap â€” the model cannot select by distance
+
+
 action:Images/Image_SlideshowExportNote  no-tool: a readout of what the page shows, not something a user does
 action:Images/Image_Surface  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_Timeline  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools

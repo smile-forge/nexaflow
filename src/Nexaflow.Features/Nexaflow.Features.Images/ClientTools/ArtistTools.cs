@@ -97,8 +97,10 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
           + "— from any of: 'whole' (all, none or invert, first); 'find', everything a few words name, picked out by picture selection "
           + "(\"the mug\", \"woman with red hair\"); 'colour', what is near the colour at a point {\"at\": [x, y], \"tolerance\": 0 to 255 "
           + "(32), \"joined\": only what touches the point (true), \"every_layer\": read what shows, not the active layer alone (true), "
-          + "\"mode\"}; 'shapes', rectangles and ellipses [{\"shape\": \"rectangle\"|\"ellipse\", \"box\": "
-          + "[l, t, r, b], \"mode\": \"replace\"|\"add\"|\"subtract\"|\"intersect\"}]; then 'refine' its edge in order [{\"how\": "
+          + "\"mode\"}; 'distance', what lies within a span of the scene's depth {\"near\": 0 to 1, \"far\": 0 to 1, \"softness\": "
+          + "0 to 0.5 (0.05), \"mode\"} — 0 the nearest part, 1 the farthest, as describe_scene_depth says; 'shapes', rectangles and "
+          + "ellipses [{\"shape\": \"rectangle\"|\"ellipse\", \"box\": [l, t, r, b], \"mode\": \"replace\"|\"add\"|\"subtract\"|\"intersect\"}] "
+          + "and outlines, as a lasso draws them [{\"shape\": \"polygon\", \"points\": [[x, y], …], \"mode\"}]; then 'refine' its edge in order [{\"how\": "
           + "\"feather\"|\"grow\"|\"shrink\"|\"smooth\", \"by\": pixels}]. 'mode' is how what 'find' picks meets what is selected. "
           + "Answers with what was found, how surely and where, and the selection's bounds. " + Coordinates,
             [
@@ -110,7 +112,9 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 new ClientToolParameter("mode", "How what 'find' picks meets the selection: replace (the default), add, subtract or intersect.", Required: false,
                                         Choices: ["replace", "add", "subtract", "intersect"]),
                 new ClientToolParameter("colour", "What is near the colour at a point: at, tolerance, joined, every_layer and mode.", Required: false, Type: "object"),
-                new ClientToolParameter("shapes", "Rectangles and ellipses, each with its box and mode.", Required: false, Type: "array", ItemType: "object"),
+    new ClientToolParameter("distance", "What lies within a span of the scene's depth: near, far, softness and mode.", Required: false, Type: "object"),
+                new ClientToolParameter("shapes", "Rectangles and ellipses, each with its box and mode, and outlines with their points and mode.", Required: false,
+                                        Type: "array", ItemType: "object"),
                 new ClientToolParameter("refine", "Edge refinements, applied in order.", Required: false, Type: "array", ItemType: "object"),
             ],
             ToolSafety.SafeOperation,
@@ -207,16 +211,21 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
 
         new DelegateClientTool(
             "erase_in_picture",
-            "Erase from the picture everything 'what' names — \"the sign\", \"people in the background\" — or the thing inside 'box', "
-          + "and fill where it was from what is round it, as a step of its edits. Says what it erased and where. " + Coordinates,
+            "Erase from the picture everything 'what' names — \"the sign\", \"people in the background\" — the thing inside 'box', or "
+          + "what is selected, and fill where it was from what is round it, as a step of its edits. Says what it erased and where. " + Coordinates,
             [
-                new ClientToolParameter("what", "What to erase, in a few words. Not needed with 'box'.", Required: false),
+                new ClientToolParameter("what", "What to erase, in a few words. Not needed with 'box' or 'selection'.", Required: false),
                 new ClientToolParameter("box", "A box round the one thing to erase: left,top,right,bottom.", Required: false),
-                new ClientToolParameter("fill", "ai (LaMa, best where an edge or shape runs through it) or content-aware (the picture's own "
-                                              + "texture). AI where it is downloaded, else content-aware.", Required: false, Choices: ["ai", "content-aware"]),
+                new ClientToolParameter("selection", "true to erase what is selected — select it first with select_in_picture.", Required: false, Type: "boolean"),
+                new ClientToolParameter("fill", "ai (LaMa, best where an edge or shape runs through it), content-aware (the picture's own texture), "
+                                              + "or heal (texture copied from 'heal_from', made to meet the colour and light round it). AI where it "
+                                              + "is downloaded, else content-aware.", Required: false, Choices: ["ai", "content-aware", "heal"]),
+                new ClientToolParameter("heal_from", "For heal, the point [x, y] whose texture is copied to the middle of what is erased — a clean "
+                                                   + "patch of the same surface. With 'box' or 'selection'.", Required: false, Type: "array", ItemType: "number"),
             ],
             ToolSafety.SafeOperation,
-            async (args, ct) => await EraseAsync(ToolArgs.Str(args, "what"), ToolArgs.Str(args, "box"), ToolArgs.Str(args, "fill"), ct)),
+            async (args, ct) => await EraseAsync(ToolArgs.Str(args, "what"), ToolArgs.Str(args, "box"), ToolArgs.Str(args, "fill"),
+                                                 ToolArgs.Bool(args, "selection"), args["heal_from"], ct)),
 
         new DelegateClientTool(
             "restore_picture",
@@ -661,10 +670,20 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
         if (args["shapes"] is JsonArray given)
             foreach (var node in given)
             {
-                if (node is not JsonObject shape || !TryBox(shape["box"], out var box) || box is null)
-                    return ToolResult.Error("no such shape", "Each shape is {\"shape\": rectangle|ellipse, \"box\": [l, t, r, b], \"mode\": …}.");
+                if (node is not JsonObject shape)
+                    return ToolResult.Error("no such shape", "Each shape is {\"shape\": rectangle|ellipse, \"box\": [l, t, r, b], \"mode\": …} or {\"shape\": polygon, \"points\": [[x, y], …], \"mode\": …}.");
                 if (Mode(shape["mode"]?.GetValue<string>()) is not { } mode) return ToolResult.Error("no such mode", "A shape's mode is replace, add, subtract or intersect.");
                 var kind = shape["shape"]?.GetValue<string>() ?? "rectangle";
+                if (kind == "polygon")
+                {
+                    var points = (shape["points"] as JsonArray)?.Select(Numbers).ToList();
+                    if (points is not { Count: >= 3 } || points.Any(p => p is not { Length: 2 }))
+                        return ToolResult.Error("no such shape", "A polygon is {\"shape\": \"polygon\", \"points\": [[x, y], …] — three or more, closed back to the first — \"mode\": …}.");
+                    shapes.Add(new RegionPolygon { Points = [.. points.Select(p => new MarkupPoint(p![0], p[1]))], Mode = mode });
+                    continue;
+                }
+                if (!TryBox(shape["box"], out var box) || box is null)
+                    return ToolResult.Error("no such shape", "A rectangle or ellipse is {\"shape\": rectangle|ellipse, \"box\": [l, t, r, b], \"mode\": …}.");
                 if (kind is not ("rectangle" or "ellipse")) return ToolResult.Error("no such shape", "A shape is a rectangle or an ellipse.");
                 shapes.Add(kind == "ellipse"
                     ? new RegionEllipse(box.Left, box.Top, box.Right, box.Bottom) { Mode = mode }
@@ -679,6 +698,17 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             if (Mode(asked["mode"]?.GetValue<string>()) is not { } colourMode) return ToolResult.Error("no such mode", "The colour's mode is replace, add, subtract or intersect.");
             colour = (new MarkupPoint(x, y), tolerance, asked["joined"]?.GetValue<bool>() ?? true, asked["every_layer"]?.GetValue<bool>() ?? true, colourMode);
         }
+    (double Near, double Far, double Softness, RegionMode Mode)? span = null;
+        if (args["distance"] is JsonObject depth)
+        {
+            double spanSoftness = Number(depth["softness"]) ?? 0.05;
+            if (Number(depth["near"]) is not double spanNear || Number(depth["far"]) is not double spanFar
+                || spanNear < 0 || spanFar > 1 || spanFar < spanNear || spanSoftness < 0 || spanSoftness > 0.5)
+                return ToolResult.Error("no such distance", "distance is {\"near\": 0 to 1, \"far\": 0 to 1 and no nearer than near, \"softness\": 0 to 0.5 (0.05), \"mode\": …} — "
+                                                          + "0 the picture's nearest part, 1 its farthest.");
+            if (Mode(depth["mode"]?.GetValue<string>()) is not { } spanMode) return ToolResult.Error("no such mode", "The distance's mode is replace, add, subtract or intersect.");
+            span = (spanNear, spanFar, spanSoftness, spanMode);
+        }
         var refinements = new List<(string How, double By)>();
         if (args["refine"] is JsonArray refine)
             foreach (var node in refine)
@@ -688,8 +718,10 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                     return ToolResult.Error("no such refinement", "Each refinement is {\"how\": feather|grow|shrink|smooth, \"by\": 1 to 250 pixels}.");
                 refinements.Add((how, by));
             }
-        if (string.IsNullOrEmpty(whole) && string.IsNullOrEmpty(find) && colour is null && shapes.Count == 0 && refinements.Count == 0)
-            return ToolResult.Error("nothing to select", "Give whole, find, colour, shapes or refine.");
+        if (string.IsNullOrEmpty(whole) && string.IsNullOrEmpty(find) && colour is null && span is null && shapes.Count == 0 && refinements.Count == 0)
+            return ToolResult.Error("nothing to select", "Give whole, find, colour, distance, shapes or refine.");
+        if (span is not null && !await OnUiAsync(() => artist.Editor.DepthModels.IsReady))
+            return ToolResult.Error("scene depth not downloaded", "Selecting by distance needs scene depth, which is not on this machine yet: the user can download it in Settings > Local > Tools.");
         if (!string.IsNullOrEmpty(find) && PickingRefused() is { } refused) return refused;
 
         // whole, then find — which waits on picture selection off the UI thread — then the colour, shapes and refinements.
@@ -742,10 +774,20 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             });
             await reaching;
         }
+        if (span is { } within)
+        {
+            var spanning = await OnUiAsync(() =>
+            {
+                var marks = artist.Editor.RegionMarks;
+                if (finding is not null && colour is null && artist.IsLayered) marks.TakePicked(findMode);
+                return marks.SelectSpanAsync(within.Near * 100, within.Far * 100, within.Softness * 100, within.Mode);
+            });
+            await spanning;
+        }
         return await OnUiAsync(() =>
         {
             var marks = artist.Editor.RegionMarks;
-            if (finding is not null && colour is null && artist.IsLayered) marks.TakePicked(findMode);
+            if (finding is not null && colour is null && span is null && artist.IsLayered) marks.TakePicked(findMode);
             foreach (var shape in shapes) marks.Add(shape);
             foreach (var (how, by) in refinements)
             {
@@ -1201,24 +1243,36 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
 
     /// <summary>erase_in_picture: what is named — found first, so nothing is erased when nothing is — or what is boxed, erased as a
     /// step of the recipe with Retouch out; answered once it is made.</summary>
-    private async Task<ToolResult> EraseAsync(string? what, string? box, string? fill, CancellationToken ct)
+    private async Task<ToolResult> EraseAsync(string? what, string? box, string? fill, bool selection, JsonNode? healFrom, CancellationToken ct)
     {
         what = what?.Trim();
         if (!TryBox(box, out var boxed)) return ToolResult.Error("no such box", "Give 'box' as left,top,right,bottom.");
-        if (string.IsNullOrEmpty(what) && boxed is null) return ToolResult.Error("nothing named", "Say what to erase as 'what', or give a 'box' round it.");
-        if (PickingRefused() is { } refused) return refused;
+        MarkupPoint? source = null;
+        if (healFrom is not null)
+        {
+            if (Numbers(healFrom) is not [var hx, var hy]) return ToolResult.Error("no such point", "Give 'heal_from' as [x, y].");
+            source = new MarkupPoint(hx, hy);
+        }
         var eraser = artist.Eraser;
         var by = fill switch
         {
             null or "" => eraser.ErasesByAiNow ? EraseFill.Ai : EraseFill.ContentAware,
             _ when fill.Equals("ai", StringComparison.OrdinalIgnoreCase) => EraseFill.Ai,
             _ when fill.Equals("content-aware", StringComparison.OrdinalIgnoreCase) => EraseFill.ContentAware,
+            _ when fill.Equals("heal", StringComparison.OrdinalIgnoreCase) => EraseFill.Heal,
             _ => (EraseFill?)null,
         };
-        if (by is not { } chosen) return ToolResult.Error("no such fill", "Fill with 'ai' or 'content-aware'.");
+        if (by is not { } chosen) return ToolResult.Error("no such fill", "Fill with 'ai', 'content-aware' or 'heal'.");
         if (chosen == EraseFill.Ai && !eraser.ErasesByAiNow)
             return ToolResult.Error("picture erasing not downloaded",
                 "Picture erasing (LaMa) is not on this machine yet: the user can download it in Settings > Local > Tools, or erase with fill 'content-aware'.");
+        if (chosen == EraseFill.Heal && source is null) return ToolResult.Error("nowhere to heal from", "Heal copies texture from 'heal_from': give the point [x, y] of a clean patch.");
+        if (selection) return await EraseSelectedAsync(chosen, source, ct);
+        if (string.IsNullOrEmpty(what) && boxed is null)
+            return ToolResult.Error("nothing named", "Say what to erase as 'what', give a 'box' round it, or erase what is selected with 'selection'.");
+        if (chosen == EraseFill.Heal && boxed is null)
+            return ToolResult.Error("nowhere to heal to", "Heal a thing in a 'box', or what is selected: the texture is copied to its middle.");
+        if (PickingRefused() is { } refused) return refused;
 
         Task<IReadOnlyList<PictureFind>>? finding = null;
         bool open = false;
@@ -1246,6 +1300,9 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
         {
             Fill = chosen,
             Pick = !string.IsNullOrEmpty(what) ? new RecipeCutOut { Phrase = what } : new RecipeCutOut { Box = new RecipeCutBox(boxed!.Left, boxed.Top, boxed.Right, boxed.Bottom) },
+            // Healed from as far away as the source lies from the box's middle, as the editor's heal reads a source against what it erases.
+            HealFrom = chosen == EraseFill.Heal && source is { } from && boxed is { } around
+                ? new MarkupPoint(from.X - (around.Left + around.Right) / 2, from.Y - (around.Top + around.Bottom) / 2) : null,
         };
         var made = eraser.NextMadeAsync(ct);
         await OnUi(() =>
@@ -1257,8 +1314,47 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
 
         if (await made is { } failure) return ToolResult.Error("could not erase it", failure);
         return ToolResult.Ok($"erased {(string.IsNullOrEmpty(what) ? "the boxed thing" : what)}",
-            $"Erased {said} from '{artist.CurrentFileName}', filled {(chosen == EraseFill.Ai ? "by AI" : "content-aware")}, as a step of its edits; the user can undo it or save it.");
+            $"Erased {said} from '{artist.CurrentFileName}', filled {Filled(chosen)}, as a step of its edits; the user can undo it or save it.");
     }
+
+    /// <summary>What is selected erased as the Retouch tool's Apply erases it — the selection's picks and region, the fill and, for heal,
+    /// where its texture comes from, set first as the person sets them.</summary>
+    private async Task<ToolResult> EraseSelectedAsync(EraseFill fill, MarkupPoint? source, CancellationToken ct)
+    {
+        string? why = null;
+        Task? applying = null;
+        Task<string?>? made = null;
+        await OnUi(() =>
+        {
+            if (!artist.IsEditing)
+            {
+                why = "No picture is open in this Artist tab.";
+                return;
+            }
+            var editor = artist.Editor;
+            editor.Tool = EditTool.Retouch;
+            editor.EraseMarks.Fill = fill;
+            if (source is { } at) editor.EraseMarks.SetHealSource(at);
+            if (!editor.EraseCommand.CanExecute(null))
+            {
+                why = "Nothing is selected to erase: select it first with select_in_picture.";
+                return;
+            }
+            if (artist.CurrentDocument is null) made = artist.Eraser.NextMadeAsync(ct);
+            applying = editor.EraseCommand.ExecuteAsync(null);
+        });
+        if (why is not null) return ToolResult.Error("nothing erased", why);
+        await applying!;
+        if (made is not null && await made is { } failure) return ToolResult.Error("could not erase it", failure);
+        return ToolResult.Ok("erased the selection", $"Erased what is selected from '{artist.CurrentFileName}', filled {Filled(fill)}, as a step of its edits; the user can undo it or save it.");
+    }
+
+    private static string Filled(EraseFill fill) => fill switch
+    {
+        EraseFill.Ai => "by AI",
+        EraseFill.Heal => "by healing from the point given",
+        _ => "content-aware",
+    };
 
     /// <summary>
     /// cut_out: what is named, or boxed, picked as Cut out picks it and made a PNG — transparent around it, cropped to it — opened
