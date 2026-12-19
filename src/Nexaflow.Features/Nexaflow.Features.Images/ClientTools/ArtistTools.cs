@@ -464,8 +464,16 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     /// <summary>What edit_picture was asked, read and checked whole before anything is changed.</summary>
     private sealed record PictureEdit(
         IReadOnlyList<(double Value, Action<ImageEditorViewModel, double> Set)> Sliders, bool Auto, int Turns, bool? FlipAcross,
-        double? Straighten, PictureBox? Crop, bool Uncrop, double? Percent, int? Width, int? Height, IReadOnlyList<MarkupElement> Notes,
-        string? Background);
+        double? Straighten, PictureBox? Crop, bool Uncrop, double? Percent, int? Width, int? Height, IReadOnlyList<NoteAsked> Notes,
+        string? Background)
+    {
+        /// <summary>Whether it changes the picture's own edits — anything but annotations, which go on notes.</summary>
+        public bool EditsThePicture => Sliders.Count > 0 || Auto || Turns != 0 || FlipAcross is not null || Straighten is not null || Crop is not null || Uncrop
+                                       || Percent is not null || Width is not null || Height is not null || !string.IsNullOrEmpty(Background);
+    }
+
+    /// <summary>An annotation as asked for: which markup tool would draw it, where, in what colour (the editor's ink when none), and its words.</summary>
+    private sealed record NoteAsked(MarkupTool Tool, MarkupPoint From, MarkupPoint To, uint? Colour, string Text);
 
     private async Task<ToolResult> EditPictureAsync(JsonObject args)
     {
@@ -473,7 +481,10 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
         {
             // Read on the UI thread: an annotation given no colour of its own takes the editor's ink, which the screen owns.
             if (ReadEdit(args, out var edit) is { } refused) return refused;
-            if (artist.EditTarget is null) return NoPicture();
+            // Annotations go on notes, whichever layer is active; the picture's own edits need a picture to edit.
+            if (artist.EditTarget is null && artist.CurrentDocument is null) return NoPicture();
+            if (edit!.EditsThePicture && artist.EditTarget is null)
+                return ToolResult.Error("no picture layer active", "The active layer is not a picture: make one active with edit_layers ({\"op\": \"set\", \"active\": true}) to change its edits.");
             if (edit!.Notes.Count > 0 && artist.CurrentDocument?.Picture.Active is MarkupLayer { Locked: true })
                 return ToolResult.Error("nowhere to annotate", "The active notes layer is locked: unlock it, or make another layer active.");
             var editor = artist.Editor;
@@ -517,10 +528,13 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     /// in the canvas's pixels and are carried into that layer's own; a photo's, in its own pixels, are already in the layer made
     /// for them, placed as the photo draws.
     /// </summary>
-    private static void Annotate(ArtistViewModel artist, IReadOnlyList<MarkupElement> notes)
+    private static void Annotate(ArtistViewModel artist, IReadOnlyList<NoteAsked> asked)
     {
         bool onCanvas = artist.CurrentDocument is not null;
         if (artist.NotesToMark(openStep: true) is not { } layer) return;
+        // Made once there are notes to mark, as the markup tools make them: their weight and type in proportion to the notes.
+        var ink = SpecColours.Argb(artist.Editor.InkColour);
+        var notes = asked.Select(note => artist.Editor.MarkupAsDrawn(note.Tool, note.From, note.To, note.Colour ?? ink, note.Text)).ToList();
         var toLayer = onCanvas && artist.CurrentDocument?.Picture.Active is MarkupLayer active && active.Placement.ToMatrix().TryInvert(out var inverse)
             ? inverse
             : SKMatrix.Identity;
@@ -578,7 +592,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             if (percent is null && width is null && height is null) return ToolResult.Error("no size", "resize takes percent, or width and/or height.");
             if (width is < 1 || height is < 1) return ToolResult.Error("no such size", "A width or height is 1 pixel or more.");
         }
-        var notes = new List<MarkupElement>();
+        var notes = new List<NoteAsked>();
         if (args["annotate"] is JsonArray annotate)
             foreach (var node in annotate)
             {
@@ -595,7 +609,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     }
 
     /// <summary>One annotation read: an arrow, a box or a line of text, in the editor's ink and weight unless coloured.</summary>
-    private ToolResult? ReadNote(JsonObject? node, out MarkupElement? note)
+    private static ToolResult? ReadNote(JsonObject? node, out NoteAsked? note)
     {
         note = null;
         if (node is null) return ToolResult.Error("no such annotation", "Each annotation is an object with its kind.");
@@ -607,20 +621,16 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             if (Colour(text) is not { } parsed) return ToolResult.Error("no such colour", "A colour is #RRGGBB.");
             colour = parsed;
         }
-        uint argb = colour ?? SpecColours.Argb(artist.Editor.InkColour);
-        double weight = artist.Editor.Weight;
         switch (kind)
         {
             case "arrow" or "box":
                 if (!TryPoint(node["to"], out var to)) return ToolResult.Error("no end", $"A {kind} needs 'to' as [x, y].");
-                note = kind == "arrow"
-                    ? new MarkupArrow { From = from, To = to, Color = argb, StrokeWidth = weight }
-                    : new MarkupBox { Corner = from, OppositeCorner = to, Color = argb, StrokeWidth = weight };
+                note = new NoteAsked(kind == "arrow" ? MarkupTool.Arrow : MarkupTool.Box, from, to, colour, string.Empty);
                 return null;
             case "text":
                 if (node["text"]?.GetValue<string>() is not { Length: > 0 } words || string.IsNullOrWhiteSpace(words))
                     return ToolResult.Error("no words", "Text needs its 'text'.");
-                note = new MarkupText { Anchor = from, Text = words.Trim(), Color = argb };
+                note = new NoteAsked(MarkupTool.Text, from, from, colour, words.Trim());
                 return null;
             default:
                 return ToolResult.Error("no such annotation", "An annotation is an arrow, a box or text.");
@@ -1130,8 +1140,11 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 return;
             }
             artist.Editor.Tool = times > 1 ? EditTool.Resize : EditTool.Adjust;
-            if (session.Recipe.Restore == wanted && session.RestoredPath is not null)
+            if (session.Recipe.Restore is { } shownNow && shownNow with { Strength = wanted.Strength } == wanted && session.RestoredPath is not null)
             {
+                // The restoration shown is the one wanted, at its strength or another: a strength alone never makes it again, so it is
+                // laid over at the strength asked and nothing is waited for.
+                if (shownNow != wanted) session.History.Commit(session.Recipe with { Restore = wanted });
                 already = true;
                 return;
             }

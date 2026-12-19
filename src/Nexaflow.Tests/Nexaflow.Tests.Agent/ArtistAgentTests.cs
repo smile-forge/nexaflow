@@ -11,6 +11,7 @@ using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Restoring;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
+using static Nexaflow.Tests.Agent.ArtistPages;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -19,9 +20,8 @@ namespace Nexaflow.Tests.Agent;
 /// that each tool does what it says to the picture on the page, and that a turn, a flip, a selection, a new layer and undo leave it
 /// as the editor's buttons do.
 /// <para>
-/// A photo is never made a layered picture here — its working copy is a draft under the user's own local application data — so the
-/// layer tools run over a layered picture already. The tools that need a model this machine does not have are proved to say so and
-/// to leave the picture alone.
+/// The suite runs with no picture models, so the tools that need one are proved here to say so and to leave the picture alone; what
+/// they do with one is proved over <see cref="PictureModelDoubles"/>, beside the buttons that do the same.
 /// </para>
 /// </summary>
 [TestClass]
@@ -29,8 +29,6 @@ namespace Nexaflow.Tests.Agent;
 [CoversNode("images-edit-ai")]
 public class ArtistAgentTests
 {
-    private static ArtistViewModel ModelOf(OpenedPage page) => (ArtistViewModel)page.ViewModel;
-
     private static void OnAPhoto(Func<OpenedPage, Task> body) => AgentTest.OnUi(PageSamples.Artist().OnACopy(), body);
 
     private static void OnALayeredPicture(Func<OpenedPage, Task> body) => UiTurns.OnUi(async () =>
@@ -38,31 +36,6 @@ public class ArtistAgentTests
         using var page = await OpenedPage.OpenAsync(await LayeredAsync());
         await body(page);
     });
-
-    /// <summary>A layered picture of one empty 64 × 48 layer, as <paramref name="change"/> makes it, written to a folder of its own.</summary>
-    private static async Task<PageSample> LayeredAsync(Func<LayeredPicture, LayeredPicture>? change = null)
-    {
-        var folder = TestTemp.CreateSubdirectory("artist-layers-").FullName;
-        var files = VirtualFileSystem.Instance;
-        using var services = new ImageEditingServices(files, new ImageRecipeStore(TimeSpan.FromHours(1)),
-                                                      new RestoredPictures(Path.Combine(folder, "restored"), RestoredPictures.DefaultBudget),
-                                                      new CutOutMasks(Path.Combine(folder, "cutouts"), CutOutMasks.DefaultBudget),
-                                                      new ErasedPictures(Path.Combine(folder, "erased"), ErasedPictures.DefaultBudget));
-        var path = Path.Combine(folder, "canvas.ora");
-        var picture = LayeredPicture.Blank(64, 48, LayerBackground.Transparent, "Layer 1");
-        await services.WriteLayeredAsync(change?.Invoke(picture) ?? picture, path);
-        return Sample(path);
-    }
-
-    private static PageSample Sample(string path) => new("Artist", new Dictionary<string, string> { ["path"] = path });
-
-    /// <summary>Calls a tool and gives what the model was answered.</summary>
-    private static async Task<string> AnswerAsync(OpenedPage page, string tool, JsonObject? arguments = null)
-    {
-        var run = await page.CalledAsync(tool, arguments);
-        run.AssertCalledOnce(tool);
-        return run.AnswerToStep(0);
-    }
 
     private static int QuarterTurns(OpenedPage page) => ModelOf(page).CurrentRecipe.Geometry.QuarterTurns;
 
