@@ -383,4 +383,99 @@ public class WritingAgentTests
         Assert.AreEqual(ModelOf(byHand).ViewMode, ModelOf(byAgent).ViewMode);
         Assert.AreEqual(ModelOf(byHand).IsEditing, ModelOf(byAgent).IsEditing);
     });
+
+    // ── The outline, the file changed on disk, and saving as another ─────────
+
+    [TestMethod]
+    [AgentCovers("tool:Writing/show_outline")]
+    [AgentCovers("action:Writing/Writing_ToggleOutline")]
+    [CoversNode("writing-ai-act-show-outline")]
+    public void ShowOutline_LeavesThePageAsTheOutlineButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Writing());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Writing());
+
+        byHand.Press("Writing_ToggleOutline");
+        var opened = await byAgent.CalledAsync("show_outline", new JsonObject { ["show"] = true });
+
+        opened.AssertCalledOnce("show_outline");
+        Assert.IsTrue(ModelOf(byAgent).ShowOutline);
+        Assert.AreEqual(ModelOf(byHand).ShowOutline, ModelOf(byAgent).ShowOutline);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        byHand.Press("Writing_ToggleOutline");
+        await byAgent.CalledAsync("show_outline", new JsonObject { ["show"] = false });
+
+        Assert.IsFalse(ModelOf(byAgent).ShowOutline);
+        Assert.AreEqual(ModelOf(byHand).ShowOutline, ModelOf(byAgent).ShowOutline);
+
+        await byAgent.CalledAsync("set_view_mode", new JsonObject { ["mode"] = "source" });
+        var source = await byAgent.CalledAsync("show_outline", new JsonObject { ["show"] = true });
+        StringAssert.Contains(source.AnswerToStep(0), "rendered or split view");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Writing/reload_from_disk")]
+    [AgentCovers("action:Writing/Writing_Reload")]
+    [CoversNode("writing-ai-act-reload-from-disk")]
+    public void ReloadFromDisk_PutsTheFileAsItIsOnDiskInThePage_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (handRuntime, handWindow) = AgentTest.Windowed();
+        var (agentRuntime, _) = AgentTest.Windowed();
+        handWindow.Answers = true;
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), handRuntime);
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), agentRuntime);
+        var edit = new JsonObject { ["start_line"] = 1, ["end_line"] = 1, ["new_text"] = "# A day of my own" };
+        await byHand.CalledAsync("edit_lines", (JsonObject)edit.DeepClone());
+        await byAgent.CalledAsync("edit_lines", (JsonObject)edit.DeepClone());
+        Assert.IsTrue(ModelOf(byAgent).IsDirty);
+
+        byHand.Press("Writing_Reload");
+        await ModelOf(byHand).Settled;
+        await byAgent.CalledAsync("reload_from_disk", approver: new RecordingApprover { BatchResult = false });
+        Assert.IsTrue(ModelOf(byAgent).IsDirty, "a declined reload drops nothing");
+
+        var run = await byAgent.CalledAsync("reload_from_disk");
+
+        run.AssertCalledOnce("reload_from_disk");
+        Assert.AreEqual(1, run.Approver.BatchRequests, "dropping edits is put to the user first");
+        Assert.IsFalse(ModelOf(byAgent).IsDirty);
+        Assert.AreEqual(ModelOf(byHand).IsDirty, ModelOf(byAgent).IsDirty);
+        Assert.AreEqual(Source(byHand), Source(byAgent));
+        Assert.AreEqual(File.ReadAllText(ModelOf(byAgent).FilePath).Replace("\r\n", "\n"), Source(byAgent));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Writing/save_as")]
+    [AgentCovers("action:Writing/Writing_SaveAs")]
+    [CoversNode("writing-ai-act-save-as")]
+    public void SaveAs_WritesTheDocumentAsAnotherFile_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var pickers = Substitute.For<Nexaflow.Session.Services.IFilePickers>();
+        pickers.PickSaveFileAsync(default, default!, default!, default!, default, default, default)
+               .ReturnsForAnyArgs(call => Task.FromResult<string?>(Path.Combine((string)call[4]!, "by-hand.md")));
+        var (handRuntime, _)  = AgentTest.Windowed(pickers: pickers);
+        var (agentRuntime, _) = AgentTest.Windowed();
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), handRuntime);
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), agentRuntime);
+        var target = Path.Combine(Path.GetDirectoryName(ModelOf(byAgent).FilePath)!, "by-agent.md");
+        var write = new JsonObject { ["path"] = target };
+
+        await byAgent.CalledAsync("save_as", (JsonObject)write.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(File.Exists(target), "a declined save writes nothing");
+
+        byHand.Press("Writing_SaveAs");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).FileName == "by-hand.md", "the page follows the file");
+        var run = await byAgent.CalledAsync("save_as", write);
+
+        run.AssertCalledOnce("save_as");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual("by-agent.md", ModelOf(byAgent).FileName, "the page follows the file");
+        Assert.AreEqual(File.ReadAllText(ModelOf(byHand).FilePath), File.ReadAllText(target), "the two write the same document");
+
+        var elsewhere = await byAgent.CalledAsync("save_as", new JsonObject { ["path"] = Path.Combine(Path.GetDirectoryName(target)!, "notes.exe") });
+        StringAssert.Contains(elsewhere.AnswerToStep(0), "is saved as");
+        var relative = await byAgent.CalledAsync("save_as", new JsonObject { ["path"] = "notes.md" });
+        StringAssert.Contains(relative.AnswerToStep(0), "full path");
+    });
 }

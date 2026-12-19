@@ -629,14 +629,14 @@ action:WindowsSearch/ScanFolder  unreviewed
 action:WindowsSearch/SkipVerification  unreviewed
 action:WindowsSearch/StopScan  unreviewed
 action:WindowsSearch/VerifyRemaining  unreviewed
-action:Writing/Writing_Print  unreviewed
-action:Writing/Writing_Reload  unreviewed
-action:Writing/Writing_SaveAs  unreviewed
-action:Writing/Writing_Summarize  unreviewed
-action:Writing/Writing_ToggleOutline  unreviewed
-action:Writing/Writing_Translate  unreviewed
-action:Writing/Writing_TranslateCancel  unreviewed
-action:Writing/Writing_TranslateGo  unreviewed
+action:Writing/Writing_Print  no-tool: printing is the person's, on their own printer
+
+
+action:Writing/Writing_Summarize  no-tool: summarize_document, offered to the model for any markdown document, summarises it in the background
+
+action:Writing/Writing_Translate  no-tool: translate_document, offered to the model for any markdown document, translates it in the background; this opens its panel
+action:Writing/Writing_TranslateCancel  no-tool: visual - closes the translate panel
+action:Writing/Writing_TranslateGo  no-tool: translate_document, offered to the model for any markdown document, translates it in the background
 action:Wsl/Wsl_AddEnvVar  unreviewed
 action:Wsl/Wsl_AddSync  unreviewed
 action:Wsl/Wsl_ClearRuns  unreviewed
@@ -1356,13 +1356,13 @@ action:WindowsSearch/SearchStatus  unreviewed
 action:WindowsSearch/SearchView  unreviewed
 action:WindowsSearch/VerificationBanner  unreviewed
 action:WindowsSearch/VerificationBannerText  unreviewed
-action:Writing/Writing_Editor  unreviewed
+action:Writing/Writing_Editor  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
 action:Writing/Writing_Formatting  unreviewed
-action:Writing/Writing_Outline  unreviewed
-action:Writing/Writing_OutlineEmpty  unreviewed
-action:Writing/Writing_SourceBox  unreviewed
-action:Writing/Writing_TranslateTo  unreviewed
-action:Writing/WritingView  unreviewed
+action:Writing/Writing_Outline  no-tool: a readout; the model is told the document's outline in the page's context
+action:Writing/Writing_OutlineEmpty  no-tool: a readout; the model is told 'No headings.' in the page's context
+action:Writing/Writing_SourceBox  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
+action:Writing/Writing_TranslateTo  no-tool: an input the translate_document tool takes as 'language'
+action:Writing/WritingView  no-tool: the page itself
 action:Wsl/Wsl_Completions  unreviewed
 action:Wsl/Wsl_Distro  unreviewed
 action:Wsl/Wsl_EnvCopy  unreviewed

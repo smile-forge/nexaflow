@@ -228,10 +228,67 @@
           }
         ]
       }
+    },
+    "writing-ai-act-show-outline": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ShowOutline_LeavesThePageAsTheOutlineButtonDoes"
+          }
+        ]
+      }
+    },
+    "writing-ai-act-reload-from-disk": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "ReloadFromDisk_PutsTheFileAsItIsOnDiskInThePage_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "writing-ai-act-save-as": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingAgentTests.cs",
+            "class": "WritingAgentTests",
+            "method": "SaveAs_WritesTheDocumentAsAnotherFile_OnceTheUserAllows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 24,
+  "changed_sets": 30,
   "touched_nodes": [
     "code-ai-act-run-editor-command",
     "code-ai-act-set-encoding",
@@ -244,6 +301,9 @@
     "text-viewer-ai-act-set-view-options",
     "text-viewer-ai-act-split-file",
     "text-viewer-ai-act-step-through-matches",
-    "text-viewer-ai-act-undo"
+    "text-viewer-ai-act-undo",
+    "writing-ai-act-reload-from-disk",
+    "writing-ai-act-save-as",
+    "writing-ai-act-show-outline"
   ]
 }
