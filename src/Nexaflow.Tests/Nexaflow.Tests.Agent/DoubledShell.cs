@@ -1,4 +1,5 @@
 using Nexaflow.Elevation.Contracts;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Common.Search;
 using NSubstitute;
 
@@ -28,6 +29,12 @@ internal sealed class DoubledShell
     /// <summary>What the person types into a prompt before pressing OK.</summary>
     public string Types { get; set; } = "";
 
+    /// <summary>The folder the person picks when a page asks for one; none, as when the picker is dismissed, unless a test says.</summary>
+    public string? PicksFolder { get; set; }
+
+    /// <summary>The file the person picks when a page asks for one to open; none unless a test says.</summary>
+    public string? PicksFile { get; set; }
+
     public List<string> Opened { get; } = [];
 
     /// <summary>The parameters each tab of <see cref="Opened"/> was opened with.</summary>
@@ -52,6 +59,9 @@ internal sealed class DoubledShell
             Elevations.Add(request);
             return Task.FromResult(Elevates(request));
         });
+
+        shell.PickFolderAsync(Arg.Any<string?>(), Arg.Any<FileReach>()).Returns(_ => Task.FromResult(PicksFolder));
+        shell.PickOpenFileAsync(Arg.Any<IReadOnlyList<string>?>(), Arg.Any<string?>(), Arg.Any<FileReach>()).Returns(_ => Task.FromResult(PicksFile));
 
         shell.When(s => s.ShowError(Arg.Any<string>())).Do(call => Errors.Add(call.Arg<string>()));
         shell.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

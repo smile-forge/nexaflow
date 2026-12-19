@@ -191,8 +191,16 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
     {
         var dest = await _shell.PickFolderAsync(Path.GetDirectoryName(ArchivePath));
         if (string.IsNullOrEmpty(dest)) return;
-        if (await RunBusyAsync(Str.Get("Compressed.Status.Extracting"), () => _archive.ExtractAllAsync(dest)))
-            StatusText = Str.Format("Compressed.Status.ExtractedFormat", dest);
+        await ExtractToAsync(dest);
+    }
+
+    /// <summary>Extracts every entry into <paramref name="dest"/> — the Extract button's pick, or the folder the assistant names — and says
+    /// where they went; false, with the failure shown in the status, when they did not.</summary>
+    public async Task<bool> ExtractToAsync(string dest)
+    {
+        if (!await RunBusyAsync(Str.Get("Compressed.Status.Extracting"), () => _archive.ExtractAllAsync(dest))) return false;
+        StatusText = Str.Format("Compressed.Status.ExtractedFormat", dest);
+        return true;
     }
 
     [RelayCommand(CanExecute = nameof(CanModify))]
@@ -219,31 +227,40 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
     }
 
     [RelayCommand(CanExecute = nameof(IsRecognised))]
-    private async Task Sign()
+    private Task Sign() => SignArchiveAsync();
+
+    /// <summary>Signs the archive with the person's key and writes its signature beside it; false, with the failure shown in the status,
+    /// when it could not.</summary>
+    public async Task<bool> SignArchiveAsync()
     {
         var path = ArchivePath;
         string fingerprint = string.Empty;
-        if (!await RunBusyAsync(Str.Get("Compressed.Status.Signing"), async () => fingerprint = await _signer.SignAsync(path))) return;
+        if (!await RunBusyAsync(Str.Get("Compressed.Status.Signing"), async () => fingerprint = await _signer.SignAsync(path))) return false;
         HasSignature = true;
         SignatureText = Str.Format("Compressed.Signature.SignedFormat", fingerprint);
         StatusText = Str.Get("Compressed.Status.Signed");
+        return true;
     }
 
     [RelayCommand(CanExecute = nameof(CanVerify))]
-    private async Task Verify()
+    private Task Verify() => VerifySignatureAsync();
+
+    /// <summary>Checks the archive against its signature and shows what it found in the signature and status; true when it matches.</summary>
+    public async Task<bool> VerifySignatureAsync()
     {
         var path = ArchivePath;
         if (!await _signer.HasSignatureAsync(path))
         {
             SignatureText = Str.Get("Compressed.Signature.Unsigned");
             StatusText = Str.Get("Compressed.Status.NoSignature");
-            return;
+            return false;
         }
 
         (bool Valid, string? Fingerprint) result = default;
-        if (!await RunBusyAsync(Str.Get("Compressed.Status.Verifying"), async () => result = await _signer.VerifyAsync(path))) return;
+        if (!await RunBusyAsync(Str.Get("Compressed.Status.Verifying"), async () => result = await _signer.VerifyAsync(path))) return false;
         SignatureText = result.Valid ? Str.Format("Compressed.Signature.VerifiedFormat", result.Fingerprint) : Str.Get("Compressed.Signature.Invalid");
         StatusText = result.Valid ? Str.Get("Compressed.Status.SignatureMatches") : Str.Get("Compressed.Status.SignatureMismatch");
+        return result.Valid;
     }
 
     // ── Recompress / Convert / Encrypt / Decrypt ──────────────────────────────────
@@ -260,33 +277,52 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
     private void Recompress()
     {
         // Each option carries its compression level as its value, so the pick is read from that id and the label is only ever shown.
-        ChoiceOption[] levels =
-        [
-            new(Str.Get("Compressed.Recompress.Store"), "0", "0"),
-            new(Str.Get("Compressed.Recompress.Fast"), "3", "3"),
-            new(Str.Get("Compressed.Recompress.Optimal"), "6", "6"),
-            new(Str.Get("Compressed.Recompress.Smallest"), "9", "9"),
-        ];
-        ShowChoice(Str.Get("Compressed.Recompress.Title"), levels, async value =>
-        {
-            var picked = levels.FirstOrDefault(o => o.Value == value);
-            if (picked is null) return;
-            var level = int.Parse(picked.Value, CultureInfo.InvariantCulture);
-            if (!await RunBusyAsync(Str.Get("Compressed.Status.Recompressing"), () => _archive.RecompressAsync(level))) return;
-            await LoadAsync();
-            StatusText = Str.Format("Compressed.Status.RecompressedFormat", picked.Label);
-        });
+        ShowChoice(Str.Get("Compressed.Recompress.Title"),
+            RecompressLevels.Select(l => new ChoiceOption(Str.Get(l.LabelKey), l.Level.ToString(CultureInfo.InvariantCulture), l.Level.ToString(CultureInfo.InvariantCulture))),
+            async value => await RecompressToAsync(int.Parse(value, CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>The compression levels Recompress offers, each with the label it is shown under.</summary>
+    public static IReadOnlyList<int> RecompressLevelNumbers => [.. RecompressLevels.Select(l => l.Level)];
+
+    private static readonly (int Level, string LabelKey)[] RecompressLevels =
+    [
+        (0, "Compressed.Recompress.Store"),
+        (3, "Compressed.Recompress.Fast"),
+        (6, "Compressed.Recompress.Optimal"),
+        (9, "Compressed.Recompress.Smallest"),
+    ];
+
+    /// <summary>Rewrites the archive at <paramref name="level"/> (one of <see cref="RecompressLevelNumbers"/>) and reads it again;
+    /// false when it is not a level there is, or the rewrite failed.</summary>
+    public async Task<bool> RecompressToAsync(int level)
+    {
+        var picked = RecompressLevels.FirstOrDefault(l => l.Level == level);
+        if (picked.LabelKey is null || !CanRecompress) return false;
+        if (!await RunBusyAsync(Str.Get("Compressed.Status.Recompressing"), () => _archive.RecompressAsync(level))) return false;
+        await LoadAsync();
+        StatusText = Str.Format("Compressed.Status.RecompressedFormat", Str.Get(picked.LabelKey));
+        return true;
     }
 
     [RelayCommand(CanExecute = nameof(CanConvert))]
     private void Convert() => ShowChoice(Str.Get("Compressed.Convert.Title"),
-        ConvertTargets().Select(f => new ChoiceOption(f, f, IconForFormat(f))), async format =>
+        ConvertTargets().Select(f => new ChoiceOption(f, f, IconForFormat(f))), ConvertToAsync, asGrid: true);
+
+    /// <summary>The formats the archive can be converted to; none when it cannot be.</summary>
+    public IReadOnlyList<string> ConvertFormats => IsRecognised ? ConvertTargets() : [];
+
+    /// <summary>Writes a copy of the archive in <paramref name="format"/> (one of <see cref="ConvertFormats"/>) beside it, and says what it
+    /// is called; false when it is not a format there is, or the conversion failed.</summary>
+    public async Task<bool> ConvertToAsync(string format)
     {
+        if (!ConvertFormats.Contains(format)) return false;
         var stem = Str.Format("Compressed.Convert.FileNameFormat", _archive.Stem, format.Replace('.', '_'));
         string dest = string.Empty;
-        if (await RunBusyAsync(Str.Format("Compressed.Status.ConvertingFormat", format), async () => dest = await _archive.ConvertAsync(format, stem)))
-            StatusText = Str.Format("Compressed.Status.ConvertedFormat", Path.GetFileName(dest));
-    }, asGrid: true);
+        if (!await RunBusyAsync(Str.Format("Compressed.Status.ConvertingFormat", format), async () => dest = await _archive.ConvertAsync(format, stem))) return false;
+        StatusText = Str.Format("Compressed.Status.ConvertedFormat", Path.GetFileName(dest));
+        return true;
+    }
 
     [RelayCommand(CanExecute = nameof(CanEncryptArchive))]
     private void Encrypt() => ShowPassword(Str.Get("Compressed.Encrypt.Title"), async password =>
@@ -369,17 +405,18 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
     }
 
     /// <summary>Adds the files among <paramref name="sources"/> to the archive — the Add file button's pick, or files dropped on the
-    /// page — and reads it again; a format that cannot be added to says so.</summary>
-    public async Task AddSourcesAsync(IReadOnlyList<string> sources)
+    /// page — and reads it again; a format that cannot be added to says so. True when something was added.</summary>
+    public async Task<bool> AddSourcesAsync(IReadOnlyList<string> sources)
     {
-        if (!CanModify) { StatusText = Str.Get("Compressed.Status.ReadOnly"); return; }
+        if (!CanModify) { StatusText = Str.Get("Compressed.Status.ReadOnly"); return false; }
         var files = await _archive.FilesToAddAsync(sources);
-        if (files.Count == 0) return;
-        if (!await RunBusyAsync(Str.Get("Compressed.Status.Adding"), () => _archive.AddAsync(files))) return;
+        if (files.Count == 0) return false;
+        if (!await RunBusyAsync(Str.Get("Compressed.Status.Adding"), () => _archive.AddAsync(files))) return false;
         await LoadAsync();
         StatusText = files.Count == 1
             ? Str.Format("Compressed.Status.AddedOne", files.Count)
             : Str.Format("Compressed.Status.AddedFormat", files.Count);
+        return true;
     }
 
     /// <summary>Runs <paramref name="work"/> off the UI thread with the page busy and <paramref name="status"/> shown. A failure is
@@ -420,7 +457,8 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
         var outline = _contents?.Outline(cap: 20) ?? string.Empty;
         if (outline.Length > 0) sb.Append($"\nTop-level entries:\n{outline}");
         sb.Append("\n(Use list_entries for the full manifest, read_entry to read one entry's text, "
-                + "or test_archive to check integrity.)");
+                + "or test_archive to check integrity; extract_archive, add_to_archive, convert_archive, recompress_archive and sign_archive change files "
+                                + "and ask first, and verify_archive_signature checks the signature. Encrypting and decrypting take a password, which only the person types.)");
         return sb.ToString();
     }
 
@@ -430,7 +468,7 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
     /// <summary>The archive this tab shows.</summary>
     public ContextGrant GetContextGrant() => ContextGrant.OfFile(ArchivePath);
 
-    public IReadOnlyList<IClientTool> GetClientTools() => CompressedTools.For(_archive, () => IsRecognised);
+    public IReadOnlyList<IClientTool> GetClientTools() => [.. CompressedTools.For(_archive, () => IsRecognised), .. CompressedActionTools.For(this)];
 }
 
 /// <summary>One option in the choice overlay: an icon badge over a label; <see cref="Value"/> is passed to the picked action.</summary>

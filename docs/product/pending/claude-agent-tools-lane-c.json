@@ -1,0 +1,129 @@
+{
+  "branch": "claude/agent-tools-lane-c",
+  "nodes": {
+    "compressed-ai-act-recompress-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "RecompressArchive_AsksFirst_AndRewritesAsTheLevelPickDoes"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-extract-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "ExtractArchive_AsksFirst_AndWritesWhatTheExtractButtonWrites"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-sign-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "SignArchive_AsksFirst_AndSignsAsTheSignButtonDoes"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-convert-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "ConvertArchive_AsksFirst_AndWritesWhatTheFormatPickWrites"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-add-to-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "AddToArchive_AsksFirst_AndAddsWhatTheAddFileButtonAdds"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-verify-archive-signature": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "VerifyArchiveSignature_ChecksWithoutAsking_AsTheVerifyButtonDoes"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 12,
+  "touched_nodes": [
+    "compressed-ai-act-add-to-archive",
+    "compressed-ai-act-convert-archive",
+    "compressed-ai-act-extract-archive",
+    "compressed-ai-act-recompress-archive",
+    "compressed-ai-act-sign-archive",
+    "compressed-ai-act-verify-archive-signature"
+  ]
+}

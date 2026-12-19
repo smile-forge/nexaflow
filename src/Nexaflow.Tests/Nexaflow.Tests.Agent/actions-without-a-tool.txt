@@ -30,19 +30,19 @@ action:Code/Code_MapToggle  unreviewed
 action:Code/Editor_LineCommands  unreviewed
 action:Code/Editor_LineNumbers  unreviewed
 action:Code/Editor_Whitespace  unreviewed
-action:Compressed/Compressed_AddFile  unreviewed
-action:Compressed/Compressed_ChoiceCancel  unreviewed
-action:Compressed/Compressed_Convert  unreviewed
-action:Compressed/Compressed_ConvertOption  unreviewed
-action:Compressed/Compressed_Decrypt  unreviewed
-action:Compressed/Compressed_Encrypt  unreviewed
-action:Compressed/Compressed_Extract  unreviewed
-action:Compressed/Compressed_PasswordCancel  unreviewed
-action:Compressed/Compressed_PasswordOk  unreviewed
-action:Compressed/Compressed_Recompress  unreviewed
-action:Compressed/Compressed_RecompressOption  unreviewed
-action:Compressed/Compressed_Sign  unreviewed
-action:Compressed/Compressed_Verify  unreviewed
+
+action:Compressed/Compressed_ChoiceCancel  no-tool: closes a picker the user opened; convert_archive and recompress_archive take the choice as 'format' and 'level'
+
+
+action:Compressed/Compressed_Decrypt  no-tool: a password is the person's to type
+action:Compressed/Compressed_Encrypt  no-tool: a password is the person's to type
+
+action:Compressed/Compressed_PasswordCancel  no-tool: a password is the person's to type
+action:Compressed/Compressed_PasswordOk  no-tool: a password is the person's to type
+
+
+
+
 action:Console/Console_AddEnvVar  unreviewed
 action:Console/Console_Configure  unreviewed
 action:Console/Console_EnvEditCancel  unreviewed
@@ -684,12 +684,12 @@ action:Code/Editor_FileSize  unreviewed
 action:Code/Editor_ReadOnlyBanner  unreviewed
 action:Code/Editor_ReadOnlyIndicator  unreviewed
 action:Code/Editor_UnsavedIndicator  unreviewed
-action:Compressed/Compressed_EntryCount  unreviewed
-action:Compressed/Compressed_EntryList  unreviewed
-action:Compressed/Compressed_PasswordEntry  unreviewed
-action:Compressed/Compressed_SignatureText  unreviewed
-action:Compressed/Compressed_Status  unreviewed
-action:Compressed/CompressedView  unreviewed
+action:Compressed/Compressed_EntryCount  no-tool: a readout; the page context states the count and list_entries lists them
+action:Compressed/Compressed_EntryList  no-tool: a readout; list_entries lists them and the context gives the top level
+action:Compressed/Compressed_PasswordEntry  no-tool: a password is the person's to type
+action:Compressed/Compressed_SignatureText  no-tool: a readout; the page context states the signature and verify_archive_signature checks it
+action:Compressed/Compressed_Status  no-tool: a readout; each tool answers with the status it leaves
+action:Compressed/CompressedView  no-tool: visual - the page itself, not an action
 action:Console/Console_EnvCopy  unreviewed
 action:Console/Console_EnvEdit  unreviewed
 action:Console/Console_EnvEditName  unreviewed

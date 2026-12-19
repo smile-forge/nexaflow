@@ -1,5 +1,6 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.FileSystems;
+using Nexaflow.Features.Compressed.ViewModels;
 using Nexaflow.Features.Console;
 using Nexaflow.Features.Console.ViewModels;
 using Nexaflow.Features.Processes.Services;
@@ -133,6 +134,24 @@ internal static class PageSamples
 
     /// <summary>The archive page over a file of the <c>archive</c> sample set.</summary>
     public static PageSample Compressed(string file = "sample.zip") => OverFile("Compressed", "archive", file);
+
+    /// <summary>The archive page over its own copy of <c>sample.zip</c>, in a folder of the test's own, with the shell's pickers the
+    /// test's: for what writes the archive or a folder beside it.</summary>
+    public static PageSample CompressedOnACopy(DoubledShell shell)
+    {
+        var original = Compressed().Params["path"];
+        var copy = System.IO.Path.Combine(TestTemp.CreateSubdirectory("agent-archive-").FullName, System.IO.Path.GetFileName(original));
+        File.Copy(original, copy);
+        return new("Compressed", new Dictionary<string, string> { ["path"] = copy })
+        {
+            OnDoubles = runtime =>
+            {
+                var doubled = Doubled(shell, runtime);
+                doubled.FileSystems.Returns(runtime.ShellServices.FileSystems);
+                return new CompressedViewModel(copy, doubled, VirtualFileSystem.Instance);
+            },
+        };
+    }
 
     /// <summary>The disk image page over an image of the <c>disk-formats</c> sample set: it is read, never mounted.</summary>
     public static PageSample VirtualDisk(string file = "floppy.vhd") => OverFile("VirtualDisk", "disk-formats", file);
