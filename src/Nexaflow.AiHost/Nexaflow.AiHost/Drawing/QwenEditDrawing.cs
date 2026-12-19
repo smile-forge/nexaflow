@@ -31,10 +31,11 @@ internal sealed class QwenEditDrawing(ModelRegistry models, GpuScheduler gpu) : 
 
     public bool Masks => true;
 
-    public async Task<SharedBytes> DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, ModelRegistry.Room room, CancellationToken ct)
+    public async Task DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, Func<long, SharedBytes, Task> drawn, ModelRegistry.Room room, CancellationToken ct)
     {
         var lane  = gpu.Open(request.Priority);
         int rows = request.Height / QwenEditSampler.PixelsPerToken, cols = request.Width / QwenEditSampler.PixelsPerToken, tokens = rows * cols;
+        var seeds = DrawingBatch.Seeds(request);
 
         // Each picture as the vision tower reads it: resized within its area as the pipeline resizes it, then again to the
         // processor's multiple as the processor does.
@@ -42,7 +43,7 @@ internal sealed class QwenEditDrawing(ModelRegistry models, GpuScheduler gpu) : 
         using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.PictureReader], resident: false, stage, ct, room))
         {
             var reader = lease.As<QwenEditPictureReader>();
-            await stepped(0, model.Steps);
+            await stepped(0, model.Steps * seeds.Count);
             foreach (var source in request.Sources)
             {
                 var (conditionWidth, conditionHeight) = QwenEditSampler.SizeWithin(QwenEditSampler.ConditionArea, source.Width, source.Height);
@@ -99,50 +100,56 @@ internal sealed class QwenEditDrawing(ModelRegistry models, GpuScheduler gpu) : 
         var promptPositions = QwenEditSampler.DenoiserPromptPositions(prompt.Length / QwenEditPictureReader.TokenWidth, grids);
         var emptyPositions = QwenEditSampler.DenoiserPromptPositions(empty.Length / QwenEditPictureReader.TokenWidth, grids);
         var sigmas  = QwenEditSampler.Sigmas(model.Steps, tokens);
-        var noise   = QwenEditSampler.Noise(request.Seed, tokens);
-        var latents = noise.ToArray();
         var mask    = request.Mask is { } covered ? QwenEditSampler.TokenMask(covered.Span, request.Width, request.Height) : null;
         var kept    = mask is null ? null : sources[0].Tokens;
-        if (kept is not null && kept.Length != latents.Length)
+        int own = tokens * QwenEditSampler.Channels;
+        if (kept is not null && kept.Length != own)
             throw new HostRequestException(HostErrorKind.Invalid, "A mask lies over a first picture read at the size of the edit.");
 
-        // The denoiser's input: the latents, then every picture's, which stay as they are from step to step.
-        int own = tokens * QwenEditSampler.Channels;
+        // The denoiser's input: the latents, then every picture's, which stay as they are from step to step and picture to picture.
         var input = new float[own + sources.Sum(s => s.Tokens.Length)];
         for (int i = 0, at = own; i < sources.Count; at += sources[i].Tokens.Length, i++) sources[i].Tokens.CopyTo(input, at);
 
-        using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Denoiser], resident: false, stage, ct, room))
+        for (int pass = 0; pass < seeds.Count; pass++)
         {
-            var denoiser = lease.As<QwenEditDenoiser>();
-            int? device = model.Parts[DrawingParts.Denoiser].Device;
-            for (int step = 0; step < model.Steps; step++)
+            var passStepped = DrawingBatch.Pass(stepped, pass, seeds.Count);
+            var noise   = QwenEditSampler.Noise(seeds[pass], tokens);
+            var latents = noise.ToArray();
+            using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Denoiser], resident: false, stage, ct, room))
             {
-                latents.CopyTo(input, 0);
-                bool last = step == model.Steps - 1;
-                float[] withPrompt, withoutPrompt;
-                using (await lane.NextAsync(device, ct))
+                var denoiser = lease.As<QwenEditDenoiser>();
+                int? device = model.Parts[DrawingParts.Denoiser].Device;
+                for (int step = 0; step < model.Steps; step++)
                 {
-                    ct.ThrowIfCancellationRequested();
-                    withPrompt = denoiser.Velocity(input, positions, tokens, prompt, promptPositions, sigmas[step], lastStep: false);
+                    latents.CopyTo(input, 0);
+                    bool last = step == model.Steps - 1;
+                    float[] withPrompt, withoutPrompt;
+                    using (await lane.NextAsync(device, ct))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        withPrompt = denoiser.Velocity(input, positions, tokens, prompt, promptPositions, sigmas[step], lastStep: false);
+                    }
+                    using (await lane.NextAsync(device, ct))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        withoutPrompt = denoiser.Velocity(input, positions, tokens, empty, emptyPositions, sigmas[step], lastStep: last);
+                    }
+                    var velocity = QwenEditSampler.Guided(withPrompt.AsSpan(0, own), withoutPrompt.AsSpan(0, own), model.Guidance);
+                    QwenEditSampler.Step(latents, velocity, sigmas[step + 1] - sigmas[step]);
+                    if (mask is not null && kept is not null)
+                        FlowInpainting.Keep(latents, last ? kept : FlowInpainting.Noised(kept, noise, sigmas[step + 1]), mask, 1);
+                    await passStepped(step + 1, model.Steps);
                 }
-                using (await lane.NextAsync(device, ct))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    withoutPrompt = denoiser.Velocity(input, positions, tokens, empty, emptyPositions, sigmas[step], lastStep: last);
-                }
-                var velocity = QwenEditSampler.Guided(withPrompt.AsSpan(0, own), withoutPrompt.AsSpan(0, own), model.Guidance);
-                QwenEditSampler.Step(latents, velocity, sigmas[step + 1] - sigmas[step]);
-                if (mask is not null && kept is not null)
-                    FlowInpainting.Keep(latents, last ? kept : FlowInpainting.Noised(kept, noise, sigmas[step + 1]), mask, 1);
-                await stepped(step + 1, model.Steps);
             }
-        }
 
-        using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Decoder], resident: false, stage, ct, room))
-        using (await lane.NextAsync(model.Parts[DrawingParts.Decoder].Device, ct))
-        {
-            ct.ThrowIfCancellationRequested();
-            return lease.As<QwenEditDecoder>().Decode(latents, rows, cols);
+            SharedBytes picture;
+            using (var lease = await models.AcquireAsync(model.Parts[DrawingParts.Decoder], resident: false, stage, ct, room))
+            using (await lane.NextAsync(model.Parts[DrawingParts.Decoder].Device, ct))
+            {
+                ct.ThrowIfCancellationRequested();
+                picture = lease.As<QwenEditDecoder>().Decode(latents, rows, cols);
+            }
+            await drawn(seeds[pass], picture);
         }
     }
 }

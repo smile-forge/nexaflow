@@ -203,6 +203,33 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>The tab holds no picture any more — the last deleted: a note says so.</summary>
     public bool IsEmpty => _all.Count == 0;
 
+    /// <summary>The History page's filters and the entry shown's actions, where the page is over the workspace's generation history.</summary>
+    public GenerationHistoryBrowser? Generations { get; internal set; }
+
+    /// <summary>The workspace has a generation history to open, and this page is not already it.</summary>
+    public bool OffersHistory { get; init; }
+
+    /// <summary>What the page says when it shows nothing.</summary>
+    public string EmptyNote => Str.Get(Generations is null ? "Images.Empty" : "Images.History.Empty");
+
+    /// <summary>
+    /// Shows <paramref name="pictures"/>, in their order and under their names, in place of the set shown — the picture shown kept
+    /// where it is still among them: a page over a set that changes while it is open, such as the generation history.
+    /// </summary>
+    internal void ShowSet(IReadOnlyList<(string Path, string Name)> pictures)
+    {
+        var known = new Dictionary<string, ImageThumbItem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in _all) known.TryAdd(item.FilePath, item);
+        _all.Clear();
+        foreach (var (path, name) in pictures)
+            _all.Add(known.Remove(path, out var item) ? item : new ImageThumbItem { FilePath = path, FileName = name });
+        ShowFiltered();
+    }
+
+    /// <summary>Opens the workspace's generation history, as an Images page of its own.</summary>
+    [RelayCommand]
+    private void OpenHistory() => GenerationHistoryBrowser.OpenPage(_shell);
+
     // ── Auto-advance ──────────────────────────────────────────────────────
 
     /// <summary>When true the slideshow advances on a timer.</summary>
@@ -1323,6 +1350,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     public string GetContext()
     {
+        if (Generations is { } history) return history.HistoryContext(TotalImages, CurrentIndex);
         if (TotalImages == 0) return "Image viewer: no images loaded.";
         var mode = ViewMode switch
         {
@@ -1490,7 +1518,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     }
 
     /// <summary>Absolute path of the current image, or null when nothing is loaded.</summary>
-    private string? CurrentPath
+    internal string? CurrentPath
         => CurrentIndex >= 0 && CurrentIndex < _paths.Count ? _paths[CurrentIndex] : null;
 
     /// <summary>On-disk size of the current image in bytes, or -1 when it can't be determined (e.g. in-archive).</summary>
@@ -1518,6 +1546,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     public void Dispose()
     {
+        Generations?.Dispose();
         _autoTimer.Dispose();
         _thumbRefresh.Dispose();
         _ratingWrites.Dispose();   // what is waiting is written now, not dropped

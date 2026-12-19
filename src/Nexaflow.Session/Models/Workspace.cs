@@ -146,6 +146,9 @@ public sealed partial class Workspace : ObservableObject
     [JsonIgnore] public string Dir => WorkspaceManager.WorkspaceDir(Configuration, Name);
     [JsonIgnore] public string ConversationsDir => Path.Combine(Dir, "Conversations");
 
+    /// <summary>Where the workspace's generation history is kept: its index and its thumbnails.</summary>
+    [JsonIgnore] public string GenerationsDir => Path.Combine(Dir, "generations");
+
     /// <summary>What the workspace keeps on this machine alone (<see cref="WorkspaceManager.WorkspaceLocalDir"/>).</summary>
     [JsonIgnore] public string LocalDir => WorkspaceManager.WorkspaceLocalDir(Configuration, Name);
 

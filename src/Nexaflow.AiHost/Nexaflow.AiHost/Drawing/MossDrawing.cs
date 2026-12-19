@@ -29,7 +29,7 @@ internal sealed class MossDrawing(ModelRegistry models, GpuScheduler gpu) : IDra
 
     public bool Masks => false;
 
-    public async Task<SharedBytes> DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, ModelRegistry.Room room, CancellationToken ct)
+    public async Task DrawAsync(Draw request, DrawingModel model, Func<string, Task> stage, Func<int, int, Task> stepped, Func<long, SharedBytes, Task> drawn, ModelRegistry.Room room, CancellationToken ct)
     {
         var lane  = gpu.Open(request.Priority);
         int h = request.Height / MossSampler.PixelsPerLatent, w = request.Width / MossSampler.PixelsPerLatent;
@@ -37,6 +37,7 @@ internal sealed class MossDrawing(ModelRegistry models, GpuScheduler gpu) : IDra
         if (distilled is not null && request.NegativePrompt is not null)
             throw new HostRequestException(HostErrorKind.Invalid, "A distillation draws with no negative prompt.");
         int steps = distilled?.StepCodes.Count ?? model.Steps;
+        var seeds = DrawingBatch.Seeds(request);
 
         (float[] Caption, int Rows, int Width) prompt;
         (float[] Caption, int Rows, int Width)? negative = null;
@@ -44,7 +45,7 @@ internal sealed class MossDrawing(ModelRegistry models, GpuScheduler gpu) : IDra
         using (var lease = await models.AcquireAsync(encoderSpec, resident: false, stage, ct, room))
         {
             var encoder = lease.As<MossPromptEncoder>();
-            await stepped(0, steps);
+            await stepped(0, steps * seeds.Count);
             using (await lane.NextAsync(encoderSpec.Device, ct))
             {
                 ct.ThrowIfCancellationRequested();
@@ -53,29 +54,34 @@ internal sealed class MossDrawing(ModelRegistry models, GpuScheduler gpu) : IDra
             }
         }
 
-        float[] latents;
         var denoiserSpec = model.Parts[DrawingParts.Denoiser];
-        using (var lease = await models.AcquireAsync(denoiserSpec, resident: false, stage, ct, room))
+        var decoderSpec  = model.Parts[DrawingParts.Decoder];
+        float strength = model.Lora?.Strength ?? 0f;
+        var rope = MossSampler.Rope(h, w, prompt.Rows);
+        for (int pass = 0; pass < seeds.Count; pass++)
         {
-            var denoiser = lease.As<MossDenoiser>();
-            using var lora = model.Lora is { } chosen ? denoiser.LoadLora(chosen.Adapter) : null;
-            float strength = model.Lora?.Strength ?? 0f;
-            var noise = MossSampler.Noise(request.Seed, h, w);
-            var rope  = MossSampler.Rope(h, w, prompt.Rows);
-            latents = distilled is null
-                ? await GuidedAsync(denoiser, denoiserSpec.Device, lane, noise, h, w, prompt, negative!.Value, rope, lora, strength, model, stepped, ct)
-                : await DistilledAsync(denoiser, denoiserSpec.Device, lane, distilled, noise, h, w, prompt, rope, lora, strength, stepped, ct);
-        }
+            var passStepped = DrawingBatch.Pass(stepped, pass, seeds.Count);
+            float[] latents;
+            // The LoRA is laid on the denoiser each time it is borrowed, since it is let go before the decoder is asked for.
+            using (var lease = await models.AcquireAsync(denoiserSpec, resident: false, stage, ct, room))
+            {
+                var denoiser = lease.As<MossDenoiser>();
+                using var lora = model.Lora is { } chosen ? denoiser.LoadLora(chosen.Adapter) : null;
+                var noise = MossSampler.Noise(seeds[pass], h, w);
+                latents = distilled is null
+                    ? await GuidedAsync(denoiser, denoiserSpec.Device, lane, noise, h, w, prompt, negative!.Value, rope, lora, strength, model, passStepped, ct)
+                    : await DistilledAsync(denoiser, denoiserSpec.Device, lane, distilled, noise, h, w, prompt, rope, lora, strength, passStepped, ct);
+            }
 
-        float[] pixels;
-        var decoderSpec = model.Parts[DrawingParts.Decoder];
-        using (var lease = await models.AcquireAsync(decoderSpec, resident: false, stage, ct, room))
-        using (await lane.NextAsync(decoderSpec.Device, ct))
-        {
-            ct.ThrowIfCancellationRequested();
-            pixels = lease.As<MossDecoder>().Decode(latents, h, w);
+            float[] pixels;
+            using (var lease = await models.AcquireAsync(decoderSpec, resident: false, stage, ct, room))
+            using (await lane.NextAsync(decoderSpec.Device, ct))
+            {
+                ct.ThrowIfCancellationRequested();
+                pixels = lease.As<MossDecoder>().Decode(latents, h, w);
+            }
+            await drawn(seeds[pass], DecodedPixels.Rgb(pixels, request.Height, request.Width));
         }
-        return DecodedPixels.Rgb(pixels, request.Height, request.Width);
     }
 
     /// <summary>MOSS-Image's own sampler: Euler over its snapped noise levels, each step asking with the prompt and,

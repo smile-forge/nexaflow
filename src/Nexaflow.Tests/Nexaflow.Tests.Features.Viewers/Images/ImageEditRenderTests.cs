@@ -364,7 +364,7 @@ public class ImageEditRenderTests
     {
         using var bitmap = Quadrants(40, 20);
         using var picture = SKImage.FromBitmap(bitmap);
-        var tiff = Services.Encoders.Encode(picture, ImageContainer.Tiff, new EncodeOptions(90), Nexaflow.Features.Images.Editing.Metadata.MetadataBlocks.None);
+        var tiff = Services.Encoders.Encode(picture, ImageContainer.Tiff, new EncodeOptions(90), Nexaflow.Media.Pictures.Metadata.MetadataBlocks.None);
 
         using var decoded = Services.Decoders.Decode(tiff, maxLongEdge: null);
         Assert.AreEqual(ImageContainer.Tiff, decoded.Container);

@@ -14,6 +14,7 @@ using Nexaflow.Features.Images.Editing.Kept;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing.SceneDepth;
 using Nexaflow.Features.Images.Model;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Features.Images.Editing;
 
@@ -44,9 +45,9 @@ public sealed class ImageEditingServices : IDisposable
         Erased     = erased ?? new ErasedPictures();
         SceneDepth  = sceneDepth;
         SceneDepths = sceneDepths ?? new SceneDepthMaps();
-        var jpeg = new JpegMetadata();
-        var png  = new PngMetadata();
-        var webp = new WebpMetadata();
+        var jpeg = new ContainerMetadata(ImageContainer.Jpeg, new JpegMetadata());
+        var png  = new ContainerMetadata(ImageContainer.Png, new PngMetadata());
+        var webp = new ContainerMetadata(ImageContainer.Webp, new WebpMetadata());
         Metadata = new MetadataTransfer([jpeg, png, webp, new TiffMetadata()], [jpeg, png, webp]);
         Ratings  = new PictureRatings(vfs, Metadata);
 

@@ -5,6 +5,7 @@ using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using NSubstitute;
+using Nexaflow.Features.Images;
 
 namespace Nexaflow.Tests.Features.Viewers.Images;
 
@@ -125,6 +126,63 @@ public class GenerateImageOptionsTests
     }
 
     [TestMethod]
+    public void StepsAndGuidance_AreOfferedWhereTheModelLetsThemBeSet_NotWithALoraOfItsOwnSampler_AndAskedForAsSet()
+    {
+        var tunable = new PictureChoices(["1:1"])
+        {
+            Model    = "Moss",
+            Steps    = new PictureRange(20, 80, 50),
+            Guidance = new PictureRange(1, 8, 3),
+            Loras    = [new("fast", "Fast", "In eight steps.", NegativePrompts: false) { OwnSampler = true },
+                        new("ink", "Ink", "Ink and wash.", NegativePrompts: true) { Strength = new PictureRange(0.2, 1.2, 1) }],
+        };
+        var ai = Ai(new(tunable, null));
+        var options = new GenerateImageOptions(ai, Folder);
+
+        Assert.IsTrue(options.Sampling.OffersSteps && options.Sampling.OffersGuidance);
+        Assert.IsFalse(options.Sampling.OffersStrength, "no LoRA is chosen");
+
+        options.Lora = options.Loras.Single(l => l.Value == "fast");
+        Assert.IsFalse(options.Sampling.OffersSteps || options.Sampling.OffersGuidance, "a distillation draws in its own steps");
+
+        options.Lora = options.Loras.Single(l => l.Value == "ink");
+        Assert.IsTrue(options.Sampling.OffersSteps && options.Sampling.OffersStrength);
+        Assert.AreEqual(1, options.Sampling.LoraStrength, "at its own to begin with");
+        options.Sampling.Steps        = 30;
+        options.Sampling.Guidance     = 4.5m;
+        options.Sampling.LoraStrength = 0.6;
+        options.Prompt = "a heron";
+        options.Create("heron.png");
+
+        ai.Received(1).MakePicture(Arg.Is<PictureAsked>(p => p.Steps == 30 && p.Guidance == 4.5 && p.Lora == "ink" && p.LoraStrength == 0.6));
+
+        options.Sampling.ResetCommand.Execute(null);
+        Assert.AreEqual((null, null, 1.0), (options.Sampling.StepsChosen, options.Sampling.GuidanceChosen, options.Sampling.LoraStrength), "back to the model's own");
+    }
+
+    [TestMethod]
+    public void WhatWasSetUpForAModel_IsRemembered_AndGenImageOpensWithIt_ButNotThePromptOrSeed()
+    {
+        var tunable = new PictureChoices(["1:1", "16:9"]) { Model = "Moss", Seeds = true, Steps = new PictureRange(20, 80, 50) };
+        var config  = new ImagesConfig();
+        var shell   = Substitute.For<IShellServices>();
+        var first   = new GenerateImageOptions(Ai(new(tunable, null)), Folder, config, shell);
+        first.Prompt = "a heron";
+        first.Seed   = "7";
+        first.Aspect = first.Aspects.Single(a => a.Value == "16:9");
+        first.Sampling.Steps = 30;
+        first.Create("heron.png");
+        shell.Received(1).SaveFeatureConfig(config);
+
+        var next = new GenerateImageOptions(Ai(new(tunable, null)), Folder, config, shell);
+        Assert.AreEqual("16:9", next.Aspect!.Value);
+        Assert.AreEqual(30m, next.Sampling.Steps);
+        Assert.AreEqual(("", ""), (next.Prompt, next.Seed), "the prompt and the seed are the picture's, not the model's");
+        Assert.IsNull(new GenerateImageOptions(Ai(new(tunable with { Model = "Other" }, null)), Folder, config, shell).Sampling.Steps,
+                      "another model has its own memory");
+    }
+
+    [TestMethod]
     public void EachAspect_IsLabelledWithTheShapeItMakes()
     {
         var options = new GenerateImageOptions(Ai(new(Standard, null)), Folder);
@@ -135,5 +193,30 @@ public class GenerateImageOptionsTests
             Str.Format("Images.Generate.AspectFormat", Str.Get("Images.Generate.Shape.Landscape"), "16:9"),
             Str.Format("Images.Generate.AspectFormat", Str.Get("Images.Generate.Shape.Portrait"), "9:16"),
         }, options.Aspects.Select(a => a.Label).ToArray());
+    }
+
+    [TestMethod]
+    [CoversNode("images-made-with")]
+    public void Recall_SetsUpWhatTheModelOffers_AsThePictureWasMade_AndNamesWhatItCouldNot()
+    {
+        var standard = Standard with { Model = "Z-Image Turbo", Steps = new PictureRange(4, 16, 8) };
+        var options = new GenerateImageOptions(Ai(new(standard, High with { Model = "HiDream" })), Folder);
+        var made = new MadeWith
+        {
+            Kind = MakingKind.Drawn, Prompt = "a heron at dawn", NegativePrompt = "fog",
+            Model = new MadeModel("Nexaflow", "z-image-turbo", "Z-Image Turbo", HighQuality: false),
+            Aspect = "16:9", Resolution = "2K", Seed = 42, Steps = 12, Lora = "ink",
+        };
+
+        options.Recall(made);
+
+        Assert.AreEqual(("standard", "a heron at dawn", "16:9", "2K", "42", (int?)12),
+                        (options.Quality?.Value, options.Prompt, options.Aspect?.Value, options.Resolution?.Value, options.Seed, options.Sampling.StepsChosen));
+        Assert.AreEqual(Str.Format("Images.Made.DroppedFormat", Str.Format("Images.Made.Dropped.LoraFormat", "ink") + ", " + Str.Get("Images.Made.Dropped.KeptOut")),
+                        options.RecallNote, "the same model, but no LoRA here and nothing kept out: each named");
+
+        options.Recall(made with { Model = new MadeModel("Nexaflow", "flux", "FLUX.2 Klein", HighQuality: false), Lora = null, NegativePrompt = null });
+        Assert.AreEqual(Str.Format("Images.Made.OtherModelFormat", "FLUX.2 Klein", "Z-Image Turbo"), options.RecallNote,
+                        "another model: the same seed draws a different picture, and the note says so");
     }
 }

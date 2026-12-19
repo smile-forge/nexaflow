@@ -5,6 +5,7 @@ using Nexaflow.Features.Images.Editing.Metadata;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
 using Nexaflow.Features.Images.Editing.SceneDepth;
+using Nexaflow.Media.Pictures.Metadata;
 using SkiaSharp;
 using System.IO;
 

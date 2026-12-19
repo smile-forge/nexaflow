@@ -23,19 +23,43 @@ internal sealed class RequestModels(HeldModels held)
     /// <summary><paramref name="model"/> as a picture is drawn with it: its parts for its method, each where it runs, its sampling, and
     /// <paramref name="lora"/> — one of its own — as its files lie in the store.</summary>
     /// <exception cref="HostRequestException">A LoRA it does not have, or whose files are not in the store; a part that is not.</exception>
-    public async Task<DrawingModel> DrawingAsync(HostedModel model, DrawingLora? lora, Func<string, Task> stage, CancellationToken ct)
+    public async Task<DrawingModel> DrawingAsync(HostedModel model, DrawingLora? lora, int? steps, float? guidance, Func<string, Task> stage, CancellationToken ct)
     {
         var (_, sampler) = Drawer(model.Id);
         LoraFiles? files = null;
+        HostedLora? hosted = null;
         if (lora is not null)
         {
-            var hosted = model.Loras.FirstOrDefault(l => l.Id == lora.Id)
-                         ?? throw new HostRequestException(HostErrorKind.NotFound, $"{model.DisplayName} has no LoRA '{lora.Id}'.");
+            hosted = model.Loras.FirstOrDefault(l => l.Id == lora.Id)
+                     ?? throw new HostRequestException(HostErrorKind.NotFound, $"{model.DisplayName} has no LoRA '{lora.Id}'.");
+            if (StrengthRefusal(hosted, lora.Strength) is { } weak) throw new HostRequestException(HostErrorKind.Invalid, weak);
             var (adapter, distilled) = held.FilesOf(hosted);
             files = new LoraFiles(adapter, lora.Strength, distilled);
         }
+        if (SamplingRefusal(model, sampler, hosted, steps, guidance) is { } refused) throw new HostRequestException(HostErrorKind.Invalid, refused);
         return new DrawingModel(sampler.Method, await held.PartsAsync(model, DrawingParts.Of(sampler.Method), stage, ct),
-                                sampler.Steps, sampler.Shift, sampler.Guidance, files);
+                                steps ?? sampler.Steps, sampler.Shift, guidance ?? sampler.Guidance, files);
+    }
+
+    /// <summary>Why <paramref name="strength"/> is not one <paramref name="lora"/> is drawn at — its own, or within its range — or null.</summary>
+    internal static string? StrengthRefusal(HostedLora lora, float strength) => lora.StrengthRange switch
+    {
+        { } range when strength < range.Min || strength > range.Max => $"{lora.DisplayName} is drawn at a strength of {range.Min} to {range.Max}.",
+        null when Math.Abs(strength - lora.Strength) > 1e-4f => $"{lora.DisplayName} is drawn at its own strength, {lora.Strength}.",
+        _ => null,
+    };
+
+    /// <summary>Why the steps and guidance asked for are not ones <paramref name="model"/> draws with, or null: each within its
+    /// catalog's range, and neither with a LoRA that brings its own sampler.</summary>
+    internal static string? SamplingRefusal(HostedModel model, HostedSampler sampler, HostedLora? lora, int? steps, float? guidance)
+    {
+        if ((steps is not null || guidance is not null) && lora?.Sampler is not null)
+            return $"{lora.DisplayName} draws in its own steps: it takes no steps or guidance.";
+        if (steps is { } s && (sampler.StepRange is not { } stepRange || s < stepRange.Min || s > stepRange.Max))
+            return sampler.StepRange is { } r ? $"{model.DisplayName} draws in {r.Min} to {r.Max} steps." : $"{model.DisplayName} draws in its own {sampler.Steps} steps.";
+        if (guidance is { } g && (sampler.GuidanceRange is not { } guidanceRange || g < guidanceRange.Min || g > guidanceRange.Max))
+            return sampler.GuidanceRange is { } r ? $"{model.DisplayName} is guided at {r.Min} to {r.Max}." : $"{model.DisplayName} is guided only as it is made to be.";
+        return null;
     }
 
     /// <summary>The video model the catalog calls <paramref name="id"/>, and how it films.</summary>

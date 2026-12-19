@@ -21,14 +21,24 @@ internal sealed class EditImageTool : IClientTool
     private readonly GeneratedFiles _files;
     private readonly IPictureCheck? _check;
 
-    /// <param name="model">The Image Editing model: one that works from pictures.</param>
-    /// <param name="check">The check every picture passes while Enhanced AI Protection Mode is on; null while it is off.</param>
-    public EditImageTool(IImageGenerationProvider model, GeneratedFiles files, IPictureCheck? check = null)
+    private readonly MakingKind _making;
+    private readonly MadeArea? _area;
+
+    private readonly Action<int, string?>? _landed;
+
+    /// <param name="making">How what it makes is recorded as made — an edit, or the canvas edit it is.</param>
+    /// <param name="area">For a canvas's edit, the part of the canvas it is drawn into.</param>
+    /// <param name="landed">Told of each picture as it lands, by its place in the batch: the file it was saved as, or null where it was withheld.</param>
+    public EditImageTool(IImageGenerationProvider model, GeneratedFiles files, IPictureCheck? check = null, MakingKind making = MakingKind.Edited,
+                         MadeArea? area = null, Action<int, string?>? landed = null)
     {
         if (model.MaxSources < 1) throw new ArgumentException("An editing model works from pictures.", nameof(model));
-        _model = model;
-        _files = files;
-        _check = check;
+        _model  = model;
+        _files  = files;
+        _check  = check;
+        _making = making;
+        _area   = area;
+        _landed = landed;
     }
 
     public string Name => "edit_image";
@@ -60,8 +70,22 @@ internal sealed class EditImageTool : IClientTool
         .. Settings.NegativePrompts
             ? [new ClientToolParameter("negative_prompt", "What to keep out of what it makes.", Required: false)]
             : Array.Empty<ClientToolParameter>(),
+        .. Settings.Steps is { } steps
+            ? [new ClientToolParameter("steps", $"How many steps it is drawn in: more is slower and can be finer, fewer is quicker. {Capitalised(steps.Described)}. The model's own when not given.",
+                                       Required: false, Type: "integer")]
+            : Array.Empty<ClientToolParameter>(),
+        .. Settings.Guidance is { } guidance
+            ? [new ClientToolParameter("guidance", $"How closely it follows the instruction: higher keeps closer to it, lower leaves the model freer. {Capitalised(guidance.Described)}. The model's own when not given.",
+                                       Required: false, Type: "number")]
+            : Array.Empty<ClientToolParameter>(),
+        .. Settings.MaxPictures > 1
+            ? [new ClientToolParameter("count", $"How many to make, as variations from seeds one after another — up to {Settings.MaxPictures}. "
+                                                + "Each is saved, numbered, and its seed given. One when not given.", Required: false, Type: "integer")]
+            : Array.Empty<ClientToolParameter>(),
         new("path", GenerationTools.SavedWhere, Required: false),
     ];
+
+    private static string Capitalised(string said) => said.Length == 0 ? said : char.ToUpperInvariant(said[0]) + said[1..];
 
     public ToolSafety Safety => ToolSafety.SafeOperation;
 
@@ -111,15 +135,20 @@ internal sealed class EditImageTool : IClientTool
         {
             Seed           = ToolArgs.IntOrNull(arguments, "seed"),
             NegativePrompt = ToolArgs.Str(arguments, "negative_prompt") is { Length: > 0 } keptOut ? keptOut.Trim() : null,
+            Steps          = ToolArgs.IntOrNull(arguments, "steps"),
+            Guidance       = ToolArgs.DoubleOrNull(arguments, "guidance"),
             Sources        = sources,
             Mask           = mask,
         };
         if (Settings.Refusal(request) is { } problem) return ToolResult.Error("not offered", problem);
+        int count = ToolArgs.IntOrNull(arguments, "count") ?? 1;
+        if (PictureKeeping.CountRefusal(count, Settings.MaxPictures, request.Seed) is { } many) return ToolResult.Error("not offered", many);
 
-        GeneratedMedia made;
+        var worked = PictureRecords.SourcesOf(sources);
         try
         {
-            made = await _model.GenerateImageAsync(request, ct);
+            return await PictureKeeping.DrawAsync(_model, request, count, made => PictureRecords.Of(_making, request, _model, highQuality: false, made, worked, _area),
+                                                  _check, _files, ToolArgs.Str(arguments, "path"), instruction, _landed, ct);
         }
         catch (LlmProviderException ex)
         {
@@ -129,6 +158,5 @@ internal sealed class EditImageTool : IClientTool
         {
             return ToolResult.Error("could not edit it", ex.Message);
         }
-        return await PictureKeeping.KeptAsync(made, _check, _files, ToolArgs.Str(arguments, "path"), instruction, ct);
     }
 }

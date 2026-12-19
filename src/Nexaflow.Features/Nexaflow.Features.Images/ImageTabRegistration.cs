@@ -95,9 +95,14 @@ public sealed class ImageTabRegistration : IPageRegistration
         _         => ImageViewMode.Carousel,
     };
 
+    /// <summary>The page parameter that opens the page over the workspace's generation history instead of files.</summary>
+    public const string HistoryParameter = "history";
+
     public Page CreatePageDefinition(Dictionary<string, string>? pageParams = null)
     {
-        var paths = pageParams?.GetValueOrDefault("paths")?
+        // The workspace's generation history: every picture its models made, newest first — an album once it shows several.
+        var history = pageParams?.ContainsKey(HistoryParameter) == true ? _ai?.History : null;
+        var paths = history is not null ? [] : pageParams?.GetValueOrDefault("paths")?
             .Split('|', StringSplitOptions.RemoveEmptyEntries)
             .ToList() ?? [];
 
@@ -110,13 +115,23 @@ public sealed class ImageTabRegistration : IPageRegistration
 
         var page = new Page
         {
-            Title = paths.Count == 1 ? _editing.FileSystem.GetDisplayName(paths[0]) : Str.Format("Images.Page.TitleFormat", paths.Count),
+            Title = history is not null ? Str.Get("Images.History.Title")
+                  : paths.Count == 1 ? _editing.FileSystem.GetDisplayName(paths[0]) : Str.Format("Images.Page.TitleFormat", paths.Count),
             Icon  = "🖼",
         };
         page.ViewModelFactory = () =>
         {
-            var viewer = new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing, _conversions, _texts, _slideshowMedia) { Host = page };
+            var viewer = new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing, _conversions, _texts, _slideshowMedia)
+            {
+                Host          = page,
+                OffersHistory = _ai is not null && history is null,
+            };
             if (around) viewer.WalkFolderAround();
+            if (history is not null)
+            {
+                viewer.Generations = new GenerationHistoryBrowser(history, viewer, _shell);
+                viewer.Generations.Refresh();
+            }
             return viewer;
         };
 
@@ -124,7 +139,8 @@ public sealed class ImageTabRegistration : IPageRegistration
         if (paths.Count > 1)
             page.SetMultiFileBreadcrumbs(paths, wholeFolder ? Str.Get("Images.Page.AllImageFiles") : Str.Format("Images.Page.SelectionFormat", paths.Count));
         else
-            page.SetFileBreadcrumbs(paths.Count == 1 ? paths[0] : string.Empty, paths.Count == 1 ? page.Title : Str.Get("Images.Page.Fallback"));
+            page.SetFileBreadcrumbs(paths.Count == 1 ? paths[0] : string.Empty,
+                                    paths.Count == 1 || history is not null ? page.Title : Str.Get("Images.Page.Fallback"));
         return page;
     }
 }

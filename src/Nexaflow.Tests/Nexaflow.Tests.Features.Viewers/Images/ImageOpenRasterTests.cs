@@ -16,6 +16,7 @@ using Nexaflow.IO.Common.OpenRaster;
 using Nexaflow.Tests.Fixtures;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
+using Nexaflow.Features.Common;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -151,6 +152,38 @@ public class ImageOpenRasterTests
             Assert.AreEqual(ChannelDepth.U16, readMask.Depth);
             CollectionAssert.AreEqual(mask.ReadValues(new SKRectI(0, 0, 3, 1)), readMask.ReadValues(new SKRectI(0, 0, 3, 1)), $"{colour}: the mask to 16 bits");
         }
+    }
+
+    [TestMethod]
+    [CoversNode("images-made-with")]
+    public async Task HowALayerWasMade_ReadsBackFromItsOwnEntry_AMaskedLayersToo()
+    {
+        var made = new MadeWith
+        {
+            Kind = MakingKind.Layer, Prompt = "a heron at dawn", Seed = 42, Width = 64, Height = 8,
+            Model = new MadeModel("Nexaflow", "z-image-turbo", "Z-Image Turbo", HighQuality: false),
+        };
+        var pixels = Painted(64, 8, SKColors.Teal, 0, 0, 1, 1);
+        var written = new LayeredPicture
+        {
+            Width = 64, Height = 8,
+            Layers =
+            [
+                new PixelLayer { Name = "Drawn", Pixels = pixels, Made = made },
+                new PixelLayer { Name = "Masked", Pixels = pixels, Made = made with { Seed = 43 }, Mask = new LayerMask(Rect(64, 8, 0, 0, 0.5, 1)) },
+                new PixelLayer { Name = "Painted", Pixels = pixels },
+            ],
+            Selection = TiledCoverage.Clear(64, 8),
+        };
+
+        var path = Path.Combine(_dir, "made.ora");
+        await Write(written, path);
+        var read = (await Format.ReadAsync(path)).Picture;
+
+        Assert.AreEqual((MakingKind.Layer, "a heron at dawn", (int?)42, "Z-Image Turbo"),
+                        (read.Layers[0].Made?.Kind, read.Layers[0].Made?.Prompt, read.Layers[0].Made?.Seed, read.Layers[0].Made?.Model.Name));
+        Assert.AreEqual((int?)43, read.Layers[1].Made?.Seed, "a masked layer's, written once for its stack and the layer in it");
+        Assert.IsNull(read.Layers[2].Made, "a layer no model made says nothing");
     }
 
     [TestMethod]

@@ -116,7 +116,7 @@ internal static class TestRuntimes
             ui, new FolderActivity(ui, Native.FolderChanges), canElevate ? new ElevatedBridgeLauncher() : null, Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
             desktop ?? Native.DesktopWindows,
             dependencies, language,
-            PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
+            PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, new GenerationHistoryConfig(), language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
     }
 
     /// <summary>

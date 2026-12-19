@@ -13,6 +13,7 @@ namespace Nexaflow.Assistant;
 /// <param name="providers">The provider pool.</param>
 /// <param name="shell">The shell's settings.</param>
 /// <param name="security">What the person allows the assistant to do.</param>
+/// <param name="generations">Whether each workspace keeps a history of the pictures its models make, and how much.</param>
 /// <param name="language">The UI language, which a spoken conversation is held in.</param>
 
 /// <param name="framing">Fits a starting picture to the frame a video model begins its clip from.</param>
@@ -20,6 +21,7 @@ namespace Nexaflow.Assistant;
 /// <param name="tasks">The session's background tasks, which a job of the assistant's runs as; null runs none.</param>
 /// <param name="notify">The session's inbox, which a job reports to.</param>
 public sealed class WorkspaceAssistants(FeatureManager features, ProviderManager providers, ShellConfig shell, SecurityConfig security,
+                                        GenerationHistoryConfig generations,
                                         LanguageManager language, IPictureFitting framing, ISpeechDevices speech, BackgroundActivityManager? tasks,
                                         Action<NotificationItem> notify)
 {
@@ -27,7 +29,7 @@ public sealed class WorkspaceAssistants(FeatureManager features, ProviderManager
     public IWorkspaceAssistant Create(WorkspaceRuntime runtime)
     {
         var jobs    = tasks is not null ? new BackgroundJobs(tasks, runtime, notify) : null;
-        var service = new AIService(runtime, features, providers, shell, security, language, runtime.Workspace.ConversationsDir, framing, speech, jobs);
+        var service = new AIService(runtime, features, providers, shell, security, language, runtime.Workspace.ConversationsDir, runtime.Workspace.GenerationsDir, generations, framing, speech, jobs);
         service.LoadAbilityConfig(runtime.Workspace.AiConfig);
         return service;
     }

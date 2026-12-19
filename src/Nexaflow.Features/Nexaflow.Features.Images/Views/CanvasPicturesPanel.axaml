@@ -4,6 +4,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
              xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              x:Class="Nexaflow.Features.Images.Views.CanvasPicturesPanel"
@@ -27,25 +28,11 @@
             </StackPanel>
         </StackPanel>
 
-        <!-- The pictures being drawn: each a layer once it arrives. -->
+        <!-- The pictures being drawn: one a layer as it arrives; a batch a strip to choose from, the one selected shown on the canvas. -->
         <ItemsControl ItemsSource="{Binding Pending}" Margin="0,6,0,0">
             <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:PendingPicture">
-                    <Border Margin="0,0,0,4" Padding="6" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding StopCommand}" VerticalAlignment="Center"
-                                    ToolTip.Tip="{loc:Str Images.Layers.PendingStopTip}" AutomationProperties.AutomationId="Image_LayersPendingStop"
-                                    AutomationProperties.Name="{loc:Str Images.Layers.PendingStopTip}">
-                                <icons:IconLabel Icon="fluent:stop"/>
-                            </Button>
-                            <StackPanel Margin="0,0,6,0">
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Job.Progress, TargetNullValue={loc:Str Images.Layers.Drawing}}" FontSize="11"
-                                           Classes="muted" TextTrimming="CharacterEllipsis"/>
-                                <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Margin="0,4,0,0"/>
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
+                <DataTemplate DataType="vm:VariationStrip">
+                    <views:VariationStripView Margin="0,0,0,4"/>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>

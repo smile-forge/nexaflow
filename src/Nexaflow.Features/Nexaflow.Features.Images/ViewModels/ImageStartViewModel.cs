@@ -53,7 +53,7 @@ public sealed partial class ImageStartViewModel : ObservableObject, IDisposable
         _shell.Clipboard.KindsChanged += OnClipboardChanged;
         if (ai is not null)
         {
-            Generation = new GenerateImageOptions(ai, DraftLocation.Root);
+            Generation = new GenerateImageOptions(ai, DraftLocation.Root, config, shell);
             Generation.PropertyChanged += OnGenerationChanged;
             PreferCanvasShape();
         }
@@ -68,6 +68,13 @@ public sealed partial class ImageStartViewModel : ObservableObject, IDisposable
     /// <summary>Whether a picture can be drawn: a model draws now, or one of Nexaflow's own waits on its download. Until then the
     /// start screen says why, and offers the workspace's AI settings.</summary>
     public bool OffersGeneration => _ai is not null && GenerateImageOptions.Offered(_ai);
+
+    /// <summary>Gen Image set up as <paramref name="made"/> says; for More like this (<paramref name="batch"/>), for as many variations as the model draws.</summary>
+    internal void Recall(MadeWith made, bool batch = false)
+    {
+        Generation?.Recall(made);
+        if (batch) Generation?.HowMany.ChooseMost();
+    }
 
     /// <summary>The canvases opened here lately that are still there, newest first.</summary>
     public ObservableCollection<RecentCanvas> Recent { get; } = [];
@@ -158,8 +165,8 @@ public sealed partial class ImageStartViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task Generate()
     {
-        if (Setup.Make(Str.Format("Images.Layers.PixelName", 1)) is not { } canvas || _viewer.Pictures.Draw(Generation!) is not var (job, name)) return;
-        if (await OpenAsync(canvas) is { } path) _viewer.Pictures.Follow(job, name, path, above: null);
+        if (Setup.Make(Str.Format("Images.Layers.PixelName", 1)) is not { } canvas || _viewer.Pictures.Draw(Generation!) is not var (job, name, asked)) return;
+        if (await OpenAsync(canvas) is { } path) _viewer.Pictures.Follow(job, name, path, above: null, again: () => _viewer.Pictures.Ask(asked with { Seed = null }));
         else job.Stop();
     }
 

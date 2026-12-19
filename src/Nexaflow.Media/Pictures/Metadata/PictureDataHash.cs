@@ -1,9 +1,8 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using Nexaflow.Features.Images.Editing.Codecs;
 
-namespace Nexaflow.Features.Images.Editing.Recipe;
+namespace Nexaflow.Media.Pictures.Metadata;
 
 /// <summary>
 /// A picture known by its picture alone: the image data its file holds — a JPEG's scan, a PNG's IDAT chunks, a WebP's bitstream,
@@ -12,9 +11,16 @@ namespace Nexaflow.Features.Images.Editing.Recipe;
 /// made of it still found. As the whole file was, the image data is sampled — its length, its first and last 64 KB — and found by
 /// seeking, so the picture is not read. A file of no format known here is known by all of it.
 /// </summary>
-internal static class PictureDataHash
+public static class PictureDataHash
 {
     private const int SampleBytes = 64 * 1024;
+
+    /// <summary>The hash of a file held in memory.</summary>
+    public static string Of(byte[] file)
+    {
+        using var stream = new MemoryStream(file, writable: false);
+        return Of(stream);
+    }
 
     public static string Of(Stream file)
     {
@@ -40,19 +46,18 @@ internal static class PictureDataHash
     /// <summary>Where the picture's data lies in the file, in order; null where the format is none this knows.</summary>
     private static List<(long Start, long Length)>? ImageData(Stream file)
     {
-        Span<byte> header = stackalloc byte[ImageContainers.HeaderLength];
+        Span<byte> header = stackalloc byte[12];
         file.Position = 0;
         int read = file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
         try
         {
-            var ranges = ImageContainers.Sniff(header[..read]) switch
-            {
-                ImageContainer.Jpeg => Jpeg(file),
-                ImageContainer.Png  => Chunks(file, 8, bigEndian: true, typeFirst: false, ["IHDR", "IDAT"]),
-                ImageContainer.Webp => Chunks(file, 12, bigEndian: false, typeFirst: true, ["VP8 ", "VP8L", "ALPH", "ANIM", "ANMF"]),
-                ImageContainer.Tiff => Tiff(file),
-                _                   => null,
-            };
+            var head = header[..read];
+            var ranges =
+                head.StartsWith(PngMetadata.Signature) ? Chunks(file, 8, bigEndian: true, typeFirst: false, ["IHDR", "IDAT"])
+              : head is [0xFF, 0xD8, 0xFF, ..] ? Jpeg(file)
+              : head.Length >= 12 && head[..4].SequenceEqual("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8) ? Chunks(file, 12, bigEndian: false, typeFirst: true, ["VP8 ", "VP8L", "ALPH", "ANIM", "ANMF"])
+              : head is [(byte)'I', (byte)'I', 42, 0, ..] or [(byte)'M', (byte)'M', 0, 42, ..] ? Tiff(file)
+              : null;
             return ranges is { Count: > 0 } ? ranges : null;
         }
         catch (EndOfStreamException)

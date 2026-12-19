@@ -1,0 +1,27 @@
+<!-- How many pictures one ask draws, as variations to choose from, one beside another: shown only where the model draws more than
+     one at once. Bound to a PictureCount. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.PictureCountView"
+             x:DataType="vm:PictureCount"
+             IsVisible="{Binding Offered}">
+    <StackPanel>
+        <TextBlock Text="{loc:Str Images.Variations.HowMany}" FontSize="11" Margin="0,8,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
+        <ListBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen, Mode=TwoWay}" HorizontalAlignment="Left"
+                 ToolTip.Tip="{loc:Str Images.Variations.HowManyTip}" AutomationProperties.AutomationId="Images_HowMany"
+                 AutomationProperties.Name="{loc:Str Images.Variations.HowMany}">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="x:Int32">
+                    <TextBlock Text="{Binding}" MinWidth="16" TextAlignment="Center"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </StackPanel>
+</UserControl>

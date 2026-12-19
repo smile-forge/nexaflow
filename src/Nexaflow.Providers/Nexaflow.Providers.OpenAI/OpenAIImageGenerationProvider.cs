@@ -42,13 +42,21 @@ public sealed class OpenAIImageGenerationProvider : IImageGenerationProvider
 
     public ImageSettings Settings => SettingsOf(_model);
 
+    public string ModelName => _model;
+
+    public string ModelId => _model;
+
     /// <summary>
-    /// What each model draws with: the gpt-image family at three levels of detail and on a transparent background when
-    /// asked; dall-e-3 at standard and hd, taken as medium and high. Each draws one size of each shape (<see cref="Size"/>).
+    /// What each model draws with: the gpt-image family at three levels of detail, on a transparent background when asked, and up
+    /// to <see cref="GptImagePictures"/> pictures in a request; dall-e-3 at standard and hd, taken as medium and high, one at a time.
+    /// Each draws one size of each shape (<see cref="Size"/>).
     /// </summary>
     internal static ImageSettings SettingsOf(string model) => DrawsOnly(model)
         ? new([new(1, 1), new(7, 4), new(4, 7)]) { Details = [ImageDetail.Medium, ImageDetail.High] }
-        : new([new(1, 1), new(3, 2), new(2, 3)]) { Details = [ImageDetail.Low, ImageDetail.Medium, ImageDetail.High], TransparentBackgrounds = true };
+        : new([new(1, 1), new(3, 2), new(2, 3)]) { Details = [ImageDetail.Low, ImageDetail.Medium, ImageDetail.High], TransparentBackgrounds = true, MaxPictures = GptImagePictures };
+
+    /// <summary>The most pictures the gpt-image family draws in one request.</summary>
+    internal const int GptImagePictures = 10;
 
     /// <summary>The quality each model is asked for at a level of detail.</summary>
     internal static GeneratedImageQuality Quality(string model, ImageDetail detail) => (DrawsOnly(model), detail) switch
@@ -92,20 +100,33 @@ public sealed class OpenAIImageGenerationProvider : IImageGenerationProvider
         (true, _)                     => new GeneratedImageSize(1024, 1792),
     };
 
-    public async Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default)
+    public async Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default) =>
+        (await BatchAsync(request, 1, ct))[0];
+
+    /// <summary><paramref name="count"/> pictures of one request in one call; the endpoint answers with them all at once.</summary>
+    public async IAsyncEnumerable<GeneratedMedia> GenerateImagesAsync(ImageGenerationRequest request, int count,
+                                                                      [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        foreach (var made in await BatchAsync(request, count, ct)) yield return made;
+    }
+
+    private async Task<IReadOnlyList<GeneratedMedia>> BatchAsync(ImageGenerationRequest request, int count, CancellationToken ct)
     {
         if (request.Sources.Count > MaxSources)
-                throw new ArgumentException($"{_model} works from at most {MaxSources} picture(s).", nameof(request));
-            if (Settings.Refusal(request) is { } refused) throw new ArgumentException($"{_model}: {refused}", nameof(request));
+            throw new ArgumentException($"{_model} works from at most {MaxSources} picture(s).", nameof(request));
+        if (Settings.Refusal(request) is { } refused) throw new ArgumentException($"{_model}: {refused}", nameof(request));
+        if (count < 1 || count > Settings.MaxPictures)
+            throw new ArgumentException($"{_model} draws 1 to {Settings.MaxPictures} pictures at once.", nameof(count));
 
         var activity = _activityManager.StartActivity($"OpenAI image ({_model})…");
         try
         {
-            var image = request.Sources.Count == 0
-                ? await DrawAsync(request, ct)
-                : await EditAsync(request, request.Sources[0], ct);
+            var images = request.Sources.Count == 0
+                ? await DrawAsync(request, count, ct)
+                : await EditAsync(request, request.Sources[0], count, ct);
+            if (images.Count == 0) throw new LlmProviderException("no picture came back");
             activity.Complete();
-            return new GeneratedMedia(new MediaBytes(image.ImageBytes.ToArray(), "image/png"), image.RevisedPrompt);
+            return [.. images.Select(image => new GeneratedMedia(new MediaBytes(image.ImageBytes.ToArray(), "image/png"), image.RevisedPrompt))];
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -119,16 +140,16 @@ public sealed class OpenAIImageGenerationProvider : IImageGenerationProvider
         }
     }
 
-    private async Task<GeneratedImage> DrawAsync(ImageGenerationRequest request, CancellationToken ct)
+    private async Task<GeneratedImageCollection> DrawAsync(ImageGenerationRequest request, int count, CancellationToken ct)
     {
         var options = new ImageGenerationOptions { Size = Size(_model, request.Aspect.Shape) };
         if (request.Detail is { } detail) options.Quality = Quality(_model, detail);
         if (request.TransparentBackground) options.Background = GeneratedImageBackground.Transparent;
         if (DrawsOnly(_model)) options.ResponseFormat = GeneratedImageFormat.Bytes;
-        return (await Client.GetImageClient(_model).GenerateImageAsync(request.Prompt, options, ct)).Value;
+        return (await Client.GetImageClient(_model).GenerateImagesAsync(request.Prompt, count, options, ct)).Value;
     }
 
-    private async Task<GeneratedImage> EditAsync(ImageGenerationRequest request, MediaBytes source, CancellationToken ct)
+    private async Task<GeneratedImageCollection> EditAsync(ImageGenerationRequest request, MediaBytes source, int count, CancellationToken ct)
     {
         var options = new ImageEditOptions { Size = Size(_model, request.Aspect.Shape) };
         if (request.Detail is { } detail) options.Quality = Quality(_model, detail);
@@ -136,11 +157,11 @@ public sealed class OpenAIImageGenerationProvider : IImageGenerationProvider
         var images  = Client.GetImageClient(_model);
         using var picture = new MemoryStream(source.Bytes, writable: false);
         if (request.Mask is not { } mask)
-            return (await images.GenerateImageEditAsync(picture, FileName("source", source), request.Prompt, options, ct)).Value;
+            return (await images.GenerateImageEditsAsync(picture, FileName("source", source), request.Prompt, count, options, ct)).Value;
 
         using var stencil = new MemoryStream(mask.Bytes, writable: false);
-        return (await images.GenerateImageEditAsync(picture, FileName("source", source), request.Prompt,
-                                                    stencil, FileName("mask", mask), options, ct)).Value;
+        return (await images.GenerateImageEditsAsync(picture, FileName("source", source), request.Prompt,
+                                                     stencil, FileName("mask", mask), count, options, ct)).Value;
     }
 
     /// <summary>The endpoint reads a picture's format from its file name.</summary>

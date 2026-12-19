@@ -44,15 +44,23 @@ public sealed class GeminiImageGenerationProvider : IImageGenerationProvider
 
     public ImageSettings Settings => SettingsOf(_model);
 
-    /// <summary>What each model draws with; the first of each shape is the one it was drawn in before any other was offered.</summary>
+    public string ModelName => _model;
+
+    public string ModelId => _model;
+
+    /// <summary>What each model draws with; the first of each shape is the one it was drawn in before any other was offered. Imagen
+    /// draws up to <see cref="ImagenPictures"/> pictures in a request, Gemini's own image models one at a time.</summary>
     internal static ImageSettings SettingsOf(string model) => IsImagen(model)
-        ? new([new(1, 1), new(16, 9), new(9, 16), new(4, 3), new(3, 4)])
+        ? new([new(1, 1), new(16, 9), new(9, 16), new(4, 3), new(3, 4)]) { MaxPictures = ImagenPictures }
         : new([new(1, 1), new(16, 9), new(9, 16), new(3, 2), new(2, 3), new(4, 3), new(3, 4), new(5, 4), new(4, 5), new(21, 9)])
         {
             Resolutions = model.StartsWith("gemini-2", StringComparison.OrdinalIgnoreCase) || model.Contains("lite", StringComparison.OrdinalIgnoreCase)
                 ? []
                 : ["1K", "2K", "4K"],
         };
+
+    /// <summary>The most pictures Imagen draws in one request.</summary>
+    internal const int ImagenPictures = 4;
 
     public async Task<IReadOnlyList<string>> GetAvailableModelsAsync(CancellationToken ct = default)
     {
@@ -74,18 +82,30 @@ public sealed class GeminiImageGenerationProvider : IImageGenerationProvider
 
     internal static bool IsImagen(string model) => model.StartsWith("imagen", StringComparison.OrdinalIgnoreCase);
 
-    public async Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default)
+    public async Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default) =>
+        (await BatchAsync(request, 1, ct))[0];
+
+    /// <summary><paramref name="count"/> pictures of one request in one call; Imagen answers with them all at once.</summary>
+    public async IAsyncEnumerable<GeneratedMedia> GenerateImagesAsync(ImageGenerationRequest request, int count,
+                                                                      [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        foreach (var made in await BatchAsync(request, count, ct)) yield return made;
+    }
+
+    private async Task<IReadOnlyList<GeneratedMedia>> BatchAsync(ImageGenerationRequest request, int count, CancellationToken ct)
     {
         if (request.Sources.Count > MaxSources)
             throw new ArgumentException($"{_model} works from at most {MaxSources} picture(s).", nameof(request));
         if (request.Mask is not null)
-                throw new ArgumentException($"{_model} takes no mask.", nameof(request));
-            if (Settings.Refusal(request) is { } refused) throw new ArgumentException($"{_model}: {refused}", nameof(request));
+            throw new ArgumentException($"{_model} takes no mask.", nameof(request));
+        if (Settings.Refusal(request) is { } refused) throw new ArgumentException($"{_model}: {refused}", nameof(request));
+        if (count < 1 || count > Settings.MaxPictures)
+            throw new ArgumentException($"{_model} draws 1 to {Settings.MaxPictures} pictures at once.", nameof(count));
 
         var activity = _activityManager.StartActivity($"Gemini image ({_model})…");
         try
         {
-            var made = IsImagen(_model) ? await DrawAsync(request, ct) : await ConverseAsync(request, ct);
+            IReadOnlyList<GeneratedMedia> made = IsImagen(_model) ? await DrawAsync(request, count, ct) : [await ConverseAsync(request, ct)];
             activity.Complete();
             return made;
         }
@@ -101,14 +121,24 @@ public sealed class GeminiImageGenerationProvider : IImageGenerationProvider
         }
     }
 
-    private async Task<GeneratedMedia> DrawAsync(ImageGenerationRequest request, CancellationToken ct)
+    private async Task<IReadOnlyList<GeneratedMedia>> DrawAsync(ImageGenerationRequest request, int count, CancellationToken ct) =>
+        ReadDrawn(await Client.Models.GenerateImagesAsync(_model, request.Prompt, DrawConfig(request, count), ct));
+
+    /// <summary>What Imagen is asked for: <paramref name="count"/> pictures in the request's proportions.</summary>
+    internal static GenerateImagesConfig DrawConfig(ImageGenerationRequest request, int count) =>
+        new() { NumberOfImages = count, AspectRatio = request.Aspect.ToString() };
+
+    /// <summary>Every picture Imagen drew, in order, leaving out any it withheld; where it withheld them all, why.</summary>
+    internal static IReadOnlyList<GeneratedMedia> ReadDrawn(GenerateImagesResponse response)
     {
-        var config   = new GenerateImagesConfig { NumberOfImages = 1, AspectRatio = request.Aspect.ToString() };
-        var response = await Client.Models.GenerateImagesAsync(_model, request.Prompt, config, ct);
-        var made     = response.GeneratedImages?.FirstOrDefault();
-        if (made?.Image?.ImageBytes is not { Length: > 0 } bytes)
-            throw new LlmProviderException(made?.RaiFilteredReason is { } reason ? $"the picture was withheld: {reason}" : "no picture came back");
-        return new GeneratedMedia(new MediaBytes(bytes, made.Image.MimeType ?? "image/png"), made.EnhancedPrompt);
+        var drawn = response.GeneratedImages ?? [];
+        var made  = drawn.Where(d => d.Image?.ImageBytes is { Length: > 0 })
+                         .Select(d => new GeneratedMedia(new MediaBytes(d.Image!.ImageBytes!, d.Image.MimeType ?? "image/png"), d.EnhancedPrompt))
+                         .ToList();
+        if (made.Count > 0) return made;
+        throw new LlmProviderException(drawn.Select(d => d.RaiFilteredReason).FirstOrDefault(reason => reason is not null) is { } withheld
+                                           ? $"the picture was withheld: {withheld}"
+                                           : "no picture came back");
     }
 
     private async Task<GeneratedMedia> ConverseAsync(ImageGenerationRequest request, CancellationToken ct)

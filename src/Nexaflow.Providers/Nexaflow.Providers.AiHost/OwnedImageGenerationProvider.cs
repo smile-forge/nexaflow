@@ -78,6 +78,10 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
     /// it takes them; one of a name it does not have draws nothing, so it offers a square alone.</summary>
     public ImageSettings Settings => _model?.Sampler is { } ? SettingsOf(_model) : new([new(1, 1)]);
 
+    public string ModelName => _model?.Catalog.DisplayName ?? "";
+
+    public string ModelId => _model?.Id ?? "";
+
     internal static ImageSettings SettingsOf(HostedModel model)
     {
         var sampler = model.Sampler!;
@@ -90,6 +94,11 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
             NegativePrompts = sampler.NegativePrompts,
             Loras           = [.. model.Loras.Select(l => l.Offer)],
             KeepsSourceProportions = sampler.Editing is not null,
+            MaxPictures            = Draw.MaxCount,
+            Steps                  = sampler.StepRange is { } steps ? new SettingRange(steps.Min, steps.Max, sampler.Steps) : null,
+            Guidance               = sampler.GuidanceRange is { } guidance
+                                         ? new SettingRange(OwnedModels.Rounded(guidance.Min), OwnedModels.Rounded(guidance.Max), OwnedModels.Rounded(sampler.Guidance))
+                                         : null,
         };
     }
 
@@ -101,6 +110,18 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
     /// <summary>Draws at the job priority: speech and replies take the GPU between its steps.</summary>
     public async Task<GeneratedMedia> GenerateImageAsync(ImageGenerationRequest request, CancellationToken ct = default)
     {
+        GeneratedMedia? made = null;
+        await foreach (var picture in GenerateImagesAsync(request, 1, ct)) made ??= picture;
+        return made!;
+    }
+
+    /// <summary>
+    /// <paramref name="count"/> pictures of one request in one drawing, from seeds one after another, each yielded as the host
+    /// decodes it — the prompt, the pictures worked from and the LoRA are read once for them all.
+    /// </summary>
+    public async IAsyncEnumerable<GeneratedMedia> GenerateImagesAsync(ImageGenerationRequest request, int count,
+                                                                      [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
         if (_model is null) throw new LlmProviderException($"{Name} has no image model of that name.");
         if (_model.Sampler is not { } sampler) throw new LlmProviderException($"{_model.Id} does not say how it samples.");
         if (request.Sources.Count > MaxSources)
@@ -111,7 +132,11 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
         if (request.Mask is not null && (!Masks || request.Sources.Count == 0))
             throw new ArgumentException(Masks ? "A mask lies over a picture to work from." : $"{_model.Catalog.DisplayName} takes no mask.", nameof(request));
 
-        if (SettingsOf(_model).Refusal(request) is { } refused) throw new ArgumentException($"{_model.Catalog.DisplayName}: {refused}", nameof(request));
+        var settings = SettingsOf(_model);
+        if (settings.Refusal(request) is { } refused) throw new ArgumentException($"{_model.Catalog.DisplayName}: {refused}", nameof(request));
+        if (count < 1 || count > settings.MaxPictures)
+            throw new ArgumentException($"{_model.Catalog.DisplayName} draws 1 to {settings.MaxPictures} pictures at once.", nameof(count));
+        if (ImageSeeds.Refusal(request.Seed, count) is { } crowded) throw new ArgumentException(crowded, nameof(request));
 
         // A picture made from sources is drawn at the size its model reads the first at, which the host decides; one from a
         // prompt alone at the size the model draws its shape at.
@@ -121,7 +146,8 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
             : sampler.Sizes.Values.First(size => new MediaAspect(size.Width, size.Height) == request.Aspect);
         byte[]? mask = request.Mask is { } stencil ? Redrawn(stencil, sources[0]) : null;
         var model = _runtime.Ready(_model);
-        long seed = request.Seed ?? Random.Shared.NextInt64();
+        // The seeds it chooses are ones a person can type back in: whole numbers of 0 or more, as the record reports them.
+        int seed = request.Seed ?? ImageSeeds.First(count);
 
         // A LoRA's files come the first time a picture asks for it; its trigger leads the prompt it is drawn with.
         var lora = _model.Loras.FirstOrDefault(l => l.Offer.Id == request.Lora);
@@ -129,17 +155,23 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
         if (lora is not null)
         {
             await _runtime.FetchAsync(_model, $"the {lora.Offer.Name} LoRA for {_model.Catalog.DisplayName}", lora.Files, ct);
-            drawingLora = new DrawingLora(lora.Id, lora.Strength);
+            drawingLora = new DrawingLora(lora.Id, request.LoraStrength is { } strength ? (float)strength : lora.Strength);
         }
         string prompt = lora?.Prompted(request.Prompt) ?? request.Prompt;
         string? negative = string.IsNullOrWhiteSpace(request.NegativePrompt) ? null : request.NegativePrompt;
+        // A LoRA that draws in its own steps is guided as it was made to be, in the host: neither is the sampler's to report.
+        bool ownSampler = lora?.Offer.OwnSampler == true;
+        int? steps = ownSampler ? null : request.Steps ?? sampler.Steps;
+        double? guidance = ownSampler ? null : request.Guidance ?? OwnedModels.Rounded(sampler.Guidance);
+        double? loraStrength = drawingLora is null ? null : OwnedModels.Rounded(drawingLora.Strength);
 
         var label    = sources.Count > 0 ? $"Editing with {_model.Catalog.DisplayName}" : $"Drawing with {_model.Catalog.DisplayName}";
         var activity = _runtime.Activities.StartActivity(label + "…");
         var host     = _runtime.Host;
         host.Environment = _runtime.Environment;
         var shared   = new List<SharedBytes>();   // the pictures and mask as the host reads them, closed once it has
-        try
+
+        async Task<IAsyncEnumerator<HostReply>> SendAsync()
         {
             var drawingSources = new List<DrawingSource>(sources.Count);
             foreach (var source in sources)
@@ -150,43 +182,64 @@ public sealed class OwnedImageGenerationProvider : IImageGenerationProvider, ILo
             }
             SharedBytes? covered = null;
             if (mask is not null) shared.Add(covered = await host.ShareAsync(mask, ct));
-            byte[]? png = null;
-            await foreach (var reply in host.SendAsync(id => new Draw(id, model, prompt, width, height, seed, RequestPriority.Job, negative, drawingLora)
-                                                             { Sources = drawingSources, Mask = covered },
-                                                       OwnedModelRuntime.StallLimit, ct))
-            {
-                switch (reply)
-                {
-                    case Progress { Total: > 0 } progress:
-                        activity.Update($"{label} — step {progress.Done} of {progress.Total}");
-                        break;
-                    case Drawn drawn:
-                        using (drawn.Rgb) png = PngEncoder.EncodeRgb(drawn.Rgb.Span, drawn.Width, drawn.Height);
-                        break;
+            return host.SendAsync(id => new Draw(id, model, prompt, width, height, seed, RequestPriority.Job, negative, drawingLora)
+                                        {
+                                            Sources = drawingSources, Mask = covered, Count = count,
+                                            Steps = request.Steps, Guidance = request.Guidance is { } guided ? (float)guided : null,
+                                        },
+                                  OwnedModelRuntime.StallLimit, ct).GetAsyncEnumerator(ct);
+        }
 
+        // The activity is settled once: failed or stopped where the drawing was, completed otherwise — however the batch is left.
+        bool settled = false;
+        int landed = 0;
+        IAsyncEnumerator<HostReply>? replies = null;
+        try
+        {
+            while (true)
+            {
+                GeneratedMedia? picture = null;
+                try
+                {
+                    replies ??= await SendAsync();
+                    if (!await replies.MoveNextAsync()) break;
+                    switch (replies.Current)
+                    {
+                        case Progress { Total: > 0 } progress:
+                            activity.Update($"{label} — step {progress.Done} of {progress.Total}");
+                            break;
+                        case Drawn drawn:
+                            using (drawn.Rgb)
+                                picture = new GeneratedMedia(new MediaBytes(PngEncoder.EncodeRgb(drawn.Rgb.Span, drawn.Width, drawn.Height), "image/png"))
+                                {
+                                    Used = new ImageUsed((int)drawn.Seed, steps, guidance, loraStrength, drawn.Width, drawn.Height),
+                                };
+                            break;
+                    }
                 }
+                catch (Exception ex) when (ex is OperationCanceledException && ct.IsCancellationRequested || ex is AiHostException or LlmProviderException)
+                {
+                    settled = true;
+                    if (ex is OperationCanceledException) activity.Complete();
+                    else activity.Fail(ex.Message);
+                    if (ex is AiHostException failed) throw new LlmProviderException($"{Name} could not draw it: {failed.Message}", failed);
+                    throw;
+                }
+                if (picture is null) continue;
+                landed++;
+                yield return picture;
             }
-            if (png is null) throw new LlmProviderException("The AI host finished without a picture.");
-            activity.Complete();
-            return new GeneratedMedia(new MediaBytes(png, "image/png"));
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            activity.Complete();
-            throw;
-        }
-        catch (AiHostException ex)
-        {
-            activity.Fail(ex.Message);
-            throw new LlmProviderException($"{Name} could not draw it: {ex.Message}", ex);
-        }
-        catch (LlmProviderException ex)
-        {
-            activity.Fail(ex.Message);
-            throw;
+            if (landed == 0)
+            {
+                settled = true;
+                activity.Fail("The AI host finished without a picture.");
+                throw new LlmProviderException("The AI host finished without a picture.");
+            }
         }
         finally
         {
+            if (!settled) activity.Complete();
+            if (replies is not null) await replies.DisposeAsync();
             foreach (var bytes in shared) bytes.Dispose();
         }
     }

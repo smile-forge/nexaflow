@@ -210,6 +210,9 @@ namespace Nexaflow.Features.Common
         /// jobs, or the file's folder is not there.</exception>
         PictureJob EditPicture(PictureEditAsked edit);
 
+        /// <summary>The workspace's generation history: every picture its models made, with how it was made.</summary>
+        IGenerationHistory History { get; }
+
         /// <summary>
         /// What the workspace makes a clip from a description with now — by the model <c>generate_video</c> makes one with; null
         /// where it makes none.

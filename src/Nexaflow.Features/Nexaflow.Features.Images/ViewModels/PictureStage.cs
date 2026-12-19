@@ -345,6 +345,7 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
         if (document is not null)
         {
             document.PictureChanged += OnDocumentChanged;
+            document.PreviewChanged += Render;
             _display.ShowDocument(document);
         }
         else if (CurrentSession is { } session) _display.Show(session);
@@ -357,6 +358,7 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
     {
         if (CurrentDocument is not { } document) return;
         document.PictureChanged -= OnDocumentChanged;
+        document.PreviewChanged -= Render;
         foreach (var tools in _layerTools.Values) tools.Dispose();
         _layerTools.Clear();
         CurrentDocument = null;
@@ -552,7 +554,11 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        if (CurrentDocument is { } document) document.PictureChanged -= OnDocumentChanged;
+        if (CurrentDocument is { } document)
+        {
+            document.PictureChanged -= OnDocumentChanged;
+            document.PreviewChanged -= Render;
+        }
         if (CurrentSession is { } session) session.RecipeChanged -= OnRecipeChanged;
         foreach (var tools in _layerTools.Values) tools.Dispose();
         _layerTools.Clear();

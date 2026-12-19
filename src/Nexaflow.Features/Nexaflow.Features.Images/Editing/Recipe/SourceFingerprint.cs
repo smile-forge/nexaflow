@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 using Nexaflow.IO.Common;
+using Nexaflow.Media.Pictures.Metadata;
 
 namespace Nexaflow.Features.Images.Editing.Recipe;
 

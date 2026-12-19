@@ -1,4 +1,5 @@
 using Nexaflow.Features.Images.Editing.Codecs;
+using Nexaflow.Media.Pictures.Metadata;
 using System.IO;
 
 namespace Nexaflow.Features.Images.Editing.Metadata;
@@ -42,4 +43,16 @@ public sealed class MetadataTransfer(IReadOnlyList<IMetadataReader> readers, IRe
         writers.FirstOrDefault(w => w.Writes(container)) is { } writer && !blocks.IsEmpty
             ? writer.Write(encoded, blocks)
             : encoded;
+}
+
+/// <summary>One container's metadata, read and written by its format's own reader and writer in Media.</summary>
+public sealed class ContainerMetadata(ImageContainer container, IPictureMetadata format) : IMetadataReader, IMetadataWriter
+{
+    public bool Reads(ImageContainer kind) => kind == container;
+
+    public bool Writes(ImageContainer kind) => kind == container;
+
+    public MetadataBlocks Read(byte[] file) => format.Read(file);
+
+    public byte[] Write(byte[] encoded, MetadataBlocks blocks) => format.Write(encoded, blocks);
 }

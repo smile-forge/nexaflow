@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
              xmlns:media="using:Nexaflow.Media"
              xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
@@ -87,6 +88,14 @@
                          AutomationProperties.AutomationId="Images_GenerateKeepOut"
                          AutomationProperties.Name="{loc:Str Images.Generate.KeepOut}"/>
             </StackPanel>
+
+            <views:SamplerSettingsView DataContext="{Binding Sampling}"/>
+            <views:PictureCountView DataContext="{Binding HowMany}"/>
+            <!-- Every picture this workspace has made, with how: the generation history -->
+            <Button Classes="tool" Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding OpenHistoryCommand}" IsVisible="{Binding OffersHistory}"
+                    Content="{loc:Str Images.History.Open}" ToolTip.Tip="{loc:Str Images.History.OpenTip}" AutomationProperties.AutomationId="Images_History"/>
+            <TextBlock Text="{Binding RecallNote}" IsVisible="{Binding RecallNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
 
             <CheckBox Content="{loc:Str Images.Generate.Transparent}" IsChecked="{Binding TransparentBackground, Mode=TwoWay}"
                       Margin="0,10,0,0"

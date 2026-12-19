@@ -1,4 +1,5 @@
 using Nexaflow.Features.Images.Editing.Metadata;
+using Nexaflow.Media.Pictures.Metadata;
 using SkiaSharp;
 
 namespace Nexaflow.Features.Images.Editing.Codecs;
