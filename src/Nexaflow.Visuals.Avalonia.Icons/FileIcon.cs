@@ -5,7 +5,6 @@ using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Nexaflow.Icons;
-using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Visuals.Avalonia.Icons;
 
@@ -13,7 +12,8 @@ namespace Nexaflow.Visuals.Avalonia.Icons;
 /// A file's or a folder's icon in a list row, as Explorer draws it. The row's glyph shows first; the shell's icon replaces
 /// it at once when that kind of file has been drawn before, otherwise as soon as the shared shell worker reaches it — which
 /// waits for a scroll to settle and draws the rows on screen first. Only a row that is drawn asks, so a virtualised list
-/// asks for what is in view; a recycled row asks again under its new path and is never handed its old path's icon.
+/// asks for what is in view; a recycled row asks again under its new path and is never handed its old path's icon. It asks
+/// where its window says (<see cref="ShellPictures"/>), and with nowhere to ask keeps its glyph.
 /// </summary>
 public sealed class FileIcon : Control
 {
@@ -37,6 +37,7 @@ public sealed class FileIcon : Control
     {
         AffectsRender<FileIcon>(PathProperty, IsFolderProperty, NameOnlyProperty, StampProperty, IconSizeProperty, FallbackProperty,
                                 ForegroundProperty, FontFamilyProperty);
+        AffectsRender<FileIcon>(ShellPictures.FileIconsProperty);
         AffectsMeasure<FileIcon>(IconSizeProperty);
     }
 
@@ -74,7 +75,7 @@ public sealed class FileIcon : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property == PathProperty || change.Property == IsFolderProperty || change.Property == NameOnlyProperty
-            || change.Property == StampProperty || change.Property == IconSizeProperty)
+            || change.Property == StampProperty || change.Property == IconSizeProperty || change.Property == ShellPictures.FileIconsProperty)
             _request.Forget();
     }
 
@@ -101,14 +102,14 @@ public sealed class FileIcon : Control
 
     private void Ask()
     {
-        if (string.IsNullOrEmpty(Path))
+        if (string.IsNullOrEmpty(Path) || ShellPictures.GetFileIcons(this) is not { } icons)
         {
             _request.Ask(null);
             return;
         }
 
-        var size  = ShellFileIcons.Shared.SizeFor(IconSize * _request.Scaling);
+        var size  = icons.SizeFor(IconSize * _request.Scaling);
         var query = new FileIconQuery(Path, IsFolder, NameOnly, Stamp.Ticks, size);
-        _request.Ask(arrived => ShellFileIcons.Shared.Request(query, DispatcherAnswerThread.For(Dispatcher), arrived));
+        _request.Ask(arrived => icons.Request(query, DispatcherAnswerThread.For(Dispatcher), arrived));
     }
 }

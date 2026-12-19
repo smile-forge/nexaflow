@@ -8,7 +8,7 @@ namespace Nexaflow.IO.Common.Shell;
 /// <see cref="ShellRequestQueue{TKey,TResult}"/>, so drawing never holds up a window's thread, and kept for good: what names
 /// these icons is the registry and the user's configured programs, a small and settled set.
 /// </summary>
-public sealed class ShellResourceIcons
+public sealed class ShellResourceIcons : IShellResourceIcons
 {
     /// <summary>The app's one set: a file's icons are the same for every window and workspace.</summary>
     public static ShellResourceIcons Shared => _shared.Value;

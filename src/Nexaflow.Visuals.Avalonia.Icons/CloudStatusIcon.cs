@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Nexaflow.IO.Common.Cloud;
+using Nexaflow.Icons;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Visuals.Avalonia.Icons;
@@ -14,6 +14,7 @@ namespace Nexaflow.Visuals.Avalonia.Icons;
 /// online, here, kept here, syncing, in error…) and a second when it is shared, named in full by its tooltip. What the
 /// folder's listing said shows at once; the sync provider's own word — which alone knows of errors, transfers and sharing —
 /// replaces it once read, for the rows on screen only. A recycled row asks afresh and is never handed its old row's answer.
+/// It asks where its window says (<see cref="ShellPictures"/>), and with nowhere to ask shows what the listing said.
 /// </summary>
 public sealed class CloudStatusIcon : Control
 {
@@ -30,6 +31,7 @@ public sealed class CloudStatusIcon : Control
     static CloudStatusIcon()
     {
         AffectsRender<CloudStatusIcon>(PathProperty, ListedProperty, RevisionProperty, GlyphSizeProperty, ForegroundProperty);
+        AffectsRender<CloudStatusIcon>(ShellPictures.CloudStatusesProperty);
         AffectsMeasure<CloudStatusIcon>(GlyphSizeProperty);
     }
 
@@ -86,7 +88,9 @@ public sealed class CloudStatusIcon : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == PathProperty || change.Property == ListedProperty || change.Property == RevisionProperty) Forget();
+        if (change.Property == PathProperty || change.Property == ListedProperty || change.Property == RevisionProperty
+            || change.Property == ShellPictures.CloudStatusesProperty)
+            Forget();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -145,9 +149,9 @@ public sealed class CloudStatusIcon : Control
     {
         _stale  = false;
         _status = null;
-        if (string.IsNullOrEmpty(Path)) return;
+        if (string.IsNullOrEmpty(Path) || ShellPictures.GetCloudStatuses(this) is not { } statuses) return;
 
-        var lookup = ShellCloudStatuses.Shared.Request(new CloudStatusQuery(Path, Listed, Revision), DispatcherAnswerThread.For(Dispatcher), Arrived);
+        var lookup = statuses.Request(new CloudStatusQuery(Path, Listed, Revision), DispatcherAnswerThread.For(Dispatcher), Arrived);
         _status  = lookup.Status;
         _pending = lookup.Pending;
     }

@@ -4,7 +4,7 @@ using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Cloud;
+using Nexaflow.Icons;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Common.Shell;
 using Nexaflow.IO.Native.Windows;

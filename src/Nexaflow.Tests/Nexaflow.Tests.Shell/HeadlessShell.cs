@@ -2,11 +2,14 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
 
+using Nexaflow.IO.Common.Cloud;
+using Nexaflow.IO.Common.Shell;
 using Nexaflow.IO.Native;
 using Nexaflow.Localization;
 using Nexaflow.Media.Audio;
 using Nexaflow.Shell;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Icons;
 
 namespace Nexaflow.Tests.Shell;
 
@@ -74,5 +77,7 @@ public static class ShellTestApp
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UseSkia()
-        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        // Every window asks the caches the app hands it, as the app's do (ShellLaunch).
+        .AfterSetup(_ => Application.Current!.Styles.Add(ShellPictures.OnEveryWindow(ShellFileIcons.Shared, ShellResourceIcons.Shared, ShellCloudStatuses.Shared)));
 }

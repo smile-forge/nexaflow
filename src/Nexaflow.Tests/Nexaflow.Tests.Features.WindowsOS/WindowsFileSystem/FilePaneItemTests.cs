@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Nexaflow.FilePane;
 using Nexaflow.Features.WindowsFileSystem.FileSystems;
-using Nexaflow.IO.Common.Cloud;
+using Nexaflow.Icons;
 using Nexaflow.Localization;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Tests.Fixtures;
