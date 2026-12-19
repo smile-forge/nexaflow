@@ -50,7 +50,7 @@ public class NexaGridThemeTests
 
         h.Window.MouseMove(h.CentreOf(h.Row(2)), RawInputModifiers.None);
         h.Settle();
-        Assert.AreSame(NexaGridHarness.Surface, Wash(h.Row(2)), "under the pointer: the surface wash");
+        Assert.AreSame(NexaGridHarness.Hover, Wash(h.Row(2)), "under the pointer: the hover wash, Row.HoverBg");
     });
 
     [TestMethod]

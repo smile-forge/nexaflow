@@ -90,7 +90,7 @@ public sealed class FileSystemModel
         Pane.Listing.Arrangement  = Browsing.Smart ? Smart : null;
         Location.PropertyChanged += OnLocationChanged;
         Creation   = new FileCreation(Location, vfs, shell);
-        Actions    = new SelectionActions(Location, ActionManager, vfs);
+        Actions    = new SelectionActions(Location, ActionManager, vfs, new DefaultFileOpener(registry));
         Assistance = new FolderAssistance(this);
 
         FileMapManager.Instance.RegisterKnownExperiences(ActionManager.AllExperiences);

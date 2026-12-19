@@ -10,6 +10,8 @@ using System.IO;
 using FlaUI.Core.Capturing;
 using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.Definitions;
+using System.Threading;
+using System.Windows;
 
 namespace Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -647,5 +649,16 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         Assert.IsNotNull(element, $"'{automationId}' is on screen to click");
         element!.Click();
         Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>The text on the clipboard, read as the app wrote it.</summary>
+    protected static string? ClipboardText()
+    {
+        string? text = null;
+        var thread = new Thread(() => text = Clipboard.ContainsText() ? Clipboard.GetText() : null);
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        return text;
     }
 }

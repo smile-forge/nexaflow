@@ -28,6 +28,9 @@ internal sealed class NexaGridHarness
 {
     public static readonly ISolidColorBrush Deep = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10));
     public static readonly ISolidColorBrush Surface = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
+
+    /// <summary>The wash under the pointer — its own token, which a theme whose lists are see-through makes see-through too.</summary>
+    public static readonly ISolidColorBrush Hover = new SolidColorBrush(Color.FromRgb(0x24, 0x7E, 0x96));
     public static readonly ISolidColorBrush Surface2 = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30));
     public static readonly ISolidColorBrush Border = new SolidColorBrush(Color.FromRgb(0x40, 0x40, 0x40));
     public static readonly ISolidColorBrush Muted = new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50));
@@ -105,6 +108,7 @@ internal sealed class NexaGridHarness
         window.Resources["DeepBgBrush"] = Deep;
         window.Resources["SurfaceBrush"] = Surface;
         window.Resources["Surface2Brush"] = Surface2;
+        window.Resources["Row.HoverBg"] = Hover;
         window.Resources["BorderBrush"] = Border;
         window.Resources["TextMutedBrush"] = Muted;
         window.Resources["TextBrush"] = Text;

@@ -88,6 +88,7 @@ a palette colour in `Tokens.axaml`; a theme overrides only the ones it wants to 
 | `Help` | `Help.Bg` | `HelpView.axaml` in `Nexaflow.Features.Help` (a *feature* consuming a shell token, `Tokens.axaml`) — the whole Help pane. Opaque by default in every theme (`SurfaceColor`): help is read beside a page, not over a scene |
 | `Locate` | `Locate.Stroke`, `Locate.BadgeText` | `Visuals.Avalonia.Common/Locate/LassoAdorner.cs` — the lasso a "show me" link throws round a control, and the badge numbering a chain. Code-drawn, so resolved at paint time; a loud red on the dark themes, deepened on the light ones |
 | `FileList` | `FileList.PanelBg` | `FileSystemView.axaml` (tree + action strip; a *feature* consuming a shell token) |
+| `Row` | `Row.HoverBg` | `Visuals.Avalonia.Common/Themes/NexaGrid.axaml` — the wash under the pointer on every list and table's rows; translucent in Ocean, whose lists are |
 | `Page` | *(none yet — passthrough)* | `PaneView.axaml` wraps the content host; relies on a translucent `BgBrush` + the window scene |
 | `Window` | *(scene only — `Window.Bg` intentionally absent)* | `NexaWindow.axaml` back layer |
 

@@ -23,12 +23,13 @@
   "WindowsFileSystem.Locations.UnreachableFormat": "{0} — unavailable: {1}",
 
   "WindowsFileSystem.ActionStrip.Modify": "Modify",
+  "WindowsFileSystem.ActionStrip.DefaultStatus": "Default — what a double-click does",
   "WindowsFileSystem.ActionStrip.AddToRibbon": "Add to Ribbon",
   "WindowsFileSystem.ActionStrip.DefineNew": "Define New…",
   "WindowsFileSystem.ActionStrip.Smart": "Smart",
-  "WindowsFileSystem.ActionStrip.SmartTip": "Arrange the list by what you are likely to want: recent first, under headings that suit the place, files named alike stacked",
+  "WindowsFileSystem.ActionStrip.SmartTip": "Smart view",
   "WindowsFileSystem.ActionStrip.HiddenFiles": "Hidden files",
-  "WindowsFileSystem.ActionStrip.HiddenFilesTip": "Show hidden and system files in the list and the tree",
+  "WindowsFileSystem.ActionStrip.HiddenFilesTip": "Show hidden files and folders",
   "WindowsFileSystem.Menu.OpenInRightPane": "Open in right pane",
   "WindowsFileSystem.Open.FailedFormat": "Couldn't open {0}: {1}",
 

@@ -58,6 +58,9 @@ public sealed class MemoryLocationHost
     /// makes is given the bits asked of it, one it replaces keeps its own.</summary>
     public bool KeepsPermissions { get; init; }
 
+    /// <summary>The room its sessions say its volume has, or null for a host that does not say.</summary>
+    public LocationSpace? Space { get; set; }
+
     /// <summary>What answers a program run on this host, or null for a host with no shell. Set before the location is mounted,
     /// it gives the provider <see cref="LocationCapabilities.Shell"/>; it may throw as a host does — a
     /// <see cref="LocationException"/> for a program that is not there.</summary>
@@ -311,6 +314,12 @@ public sealed class MemoryLocationSession : ILocationSession
             while (missing.Count > 0) nodes[missing.Pop()] = new MemoryLocationHost.Node(IsDirectory: true, [], stamp);
             return 0;
         });
+    }
+
+    public async ValueTask<LocationSpace?> GetSpaceAsync(string path, CancellationToken ct)
+    {
+        await HopAsync(ct);
+        return host.Space;
     }
 
     public ILocationWatch? Watch(string path, bool recursive) => null;

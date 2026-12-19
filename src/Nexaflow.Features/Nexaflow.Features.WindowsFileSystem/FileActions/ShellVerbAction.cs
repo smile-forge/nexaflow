@@ -52,6 +52,9 @@ public sealed class ShellVerbAction : IFileAction
     public bool   SupportsMultipleFiles => false;
     public IconRef Icon                 => IconRef.Emoji("🔗");
     public string DisplayName           { get; }
+
+    /// <summary>The verb Windows runs — <c>open</c>, <c>edit</c>, <c>print</c>.</summary>
+    internal string Verb => _verb;
     public static string? StaticExperienceId => null;
     public string ExperienceId          => _experienceId;
     public string ExperienceDescription => Str.Format("WindowsFileSystem.Experiences.ShellVerbFormat", _verb);

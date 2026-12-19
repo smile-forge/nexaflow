@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 
 using Nexaflow.Icons;
+using Nexaflow.Localization;
 
 namespace Nexaflow.Features.WindowsFileSystem.ViewModels;
 /// <summary>
@@ -61,6 +62,14 @@ public partial class FileActionViewModel : ObservableObject
     /// Bound to the button's ToolTip in the view.
     /// </summary>
     public string ButtonTooltip => _action.Tooltip ?? DisplayName;
+
+    /// <summary>What a double-click on the file selected does — the tile marked out from the rest.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReaderStatus))]
+    private bool _isDefault;
+
+    /// <summary>What a screen reader is told of the tile beyond its name: that it is the default, where it is.</summary>
+    public string ReaderStatus => IsDefault ? Str.Get("WindowsFileSystem.ActionStrip.DefaultStatus") : string.Empty;
 
     /// <summary>True while the success-tick overlay is shown on this button.</summary>
     [ObservableProperty] private bool _isFlashing;

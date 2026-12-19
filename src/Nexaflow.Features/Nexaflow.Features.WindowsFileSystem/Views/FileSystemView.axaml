@@ -28,7 +28,7 @@
 
 
         <!-- An action in the strip: a tile of the action's icon over its name. The registry's verbs wear a border of their own;
-             a destructive action a danger border, washed red while Shift forces it. -->
+             a destructive action a danger border, washed red while Shift forces it; the default, what a double-click does, the accent. -->
         <ControlTheme x:Key="ActionTile" TargetType="Button">
             <Setter Property="Width" Value="54"/>
             <Setter Property="Height" Value="58"/>
@@ -55,6 +55,11 @@
             </Style>
             <Style Selector="^.destructive.forced /template/ Border#Tile">
                 <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+            </Style>
+            <!-- What a double-click on the file does: washed and ringed in the accent, as a switch that is on is. -->
+            <Style Selector="^.default /template/ Border#Tile">
+                <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
             </Style>
             <Style Selector="^:pointerover /template/ Border#Tile">
                 <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
@@ -210,7 +215,7 @@
                             </UniformGrid>
                         </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding FileActions}" Margin="4,6" VerticalAlignment="Top">
+                        <ItemsControl ItemsSource="{Binding FileActions}" Margin="4,6" VerticalAlignment="Top" AutomationProperties.AutomationId="FileSystem_ActionTiles">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <UniformGrid Columns="2"/>
@@ -222,7 +227,8 @@
                                             ToolTip.Tip="{Binding ButtonTooltip}" AutomationProperties.AutomationId="{Binding AutomationId}"
                                             AutomationProperties.Name="{Binding DisplayName}"
                                             Classes.shell="{Binding IsShellHandler}" Classes.destructive="{Binding IsDestructive}"
-                                            Classes.forced="{Binding ShiftHeld}">
+                                            Classes.forced="{Binding ShiftHeld}" Classes.default="{Binding IsDefault}"
+                                            AutomationProperties.ItemStatus="{Binding ReaderStatus}">
                                         <Panel>
                                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                 <!-- The verb's own program icon when it has one, its glyph until then. -->

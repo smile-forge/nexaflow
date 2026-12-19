@@ -380,16 +380,17 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         IReadOnlyList<IFileAction> tiles = offered.OffersNew
             ? [_newTile ??= new FolderActionAdapter(new NewMenuAction(OpenCreateOverlay)), .. offered.Actions]
             : offered.Actions;
-        ShowTiles(tiles, offered.Targets);
+        ShowTiles(tiles, offered.Targets, offered.Default);
         _stripFor = selected;
     }
 
     /// <summary>
-    /// Brings the strip to <paramref name="actions"/> in their order. A tile already showing the same action is kept, moved to its
-    /// place and pointed at the new selection, so moving between files offered the same actions leaves the strip standing; a tile
-    /// is made only for an action not shown before, and the strip never empties on the way.
+    /// Brings the strip to <paramref name="actions"/> in their order, <paramref name="doubleClick"/> — what a double-click does — marked
+    /// as the default. A tile already showing the same action is kept, moved to its place and pointed at the new selection, so moving
+    /// between files offered the same actions leaves the strip standing; a tile is made only for an action not shown before, and the
+    /// strip never empties on the way.
     /// </summary>
-    private void ShowTiles(IReadOnlyList<IFileAction> actions, IReadOnlyList<string> targets)
+    private void ShowTiles(IReadOnlyList<IFileAction> actions, IReadOnlyList<string> targets, IFileAction? doubleClick = null)
     {
         for (var i = 0; i < actions.Count; i++)
         {
@@ -404,6 +405,8 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
             }
             else if (i < FileActions.Count) FileActions[i] = BuildActionVm(actions[i], targets);
             else FileActions.Add(BuildActionVm(actions[i], targets));
+
+            FileActions[i].IsDefault = ReferenceEquals(actions[i], doubleClick);
         }
 
         while (FileActions.Count > actions.Count) FileActions.RemoveAt(FileActions.Count - 1);

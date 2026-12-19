@@ -25,4 +25,7 @@ public sealed record LocationMount(ConnectionProfile Connection, LocationCapabil
 
     /// <summary>What the location is doing now — running, stopped, failing to connect — or null where nothing keeps track.</summary>
     public ILocationConditionSource? Condition { get; init; }
+
+    /// <summary>The room on the volume its root is on, or null where nothing can ask.</summary>
+    public ILocationSpaceSource? Space { get; init; }
 }

@@ -15,12 +15,15 @@ using System.Threading.Tasks;
 namespace Nexaflow.Features.WindowsFileSystem.Model;
 
 /// <summary>What the actions for a selection come to: the actions in the order they are offered, whether "New" goes first,
-/// and the paths they act on.</summary>
-/// <param name="Actions">The built-in actions — "Open With" last of them — then the shell's own verbs for the file's type,
-/// then the user's external apps.</param>
+/// the paths they act on, and the one a double-click does.</summary>
+/// <param name="Actions">The built-in actions by name — "Open With" last of them — then the shell's own verbs for the file's
+/// type, then the user's external apps.</param>
 /// <param name="OffersNew">Nothing is selected in a folder items can be made in, so "New" is offered before the rest.</param>
 /// <param name="Targets">The selected paths, or the open folder when nothing is selected.</param>
-public sealed record SelectionActionSet(IReadOnlyList<IFileAction> Actions, bool OffersNew, IReadOnlyList<string> Targets);
+/// <param name="Default">Of <paramref name="Actions"/>, what a double-click on the one file selected does; null for anything
+/// else, and where a double-click does none of them — browses into an archive, say.</param>
+public sealed record SelectionActionSet(IReadOnlyList<IFileAction> Actions, bool OffersNew, IReadOnlyList<string> Targets,
+                                        IFileAction? Default = null);
 
 /// <summary>
 /// Which actions apply to what is selected — files, folders, This PC's places or nothing at all (the open folder itself) —
@@ -31,12 +34,14 @@ public sealed class SelectionActions
     private readonly FilePaneLocation _location;
     private readonly FileActionManager _actions;
     private readonly IVirtualFileSystem _vfs;
+    private readonly DefaultFileOpener _opener;
 
-    public SelectionActions(FilePaneLocation location, FileActionManager actions, IVirtualFileSystem vfs)
+    public SelectionActions(FilePaneLocation location, FileActionManager actions, IVirtualFileSystem vfs, DefaultFileOpener opener)
     {
         _location = location;
         _actions  = actions;
         _vfs      = vfs;
+        _opener   = opener;
     }
 
     /// <summary>
@@ -105,17 +110,17 @@ public sealed class SelectionActions
             return (builtIn, verbs, customs);
         });
 
-        // Built-in actions first, but keep "Open With" as the last built-in — it sits just
+        // Built-in actions first, by name, but keep "Open With" as the last built-in — it sits just
         // above the shell-handler list as the gateway to "any other app".
         var ordered = new List<IFileAction>(applicable.Count + shellVerbs.Count + customActions.Count);
-        ordered.AddRange(applicable.Where(a => a is not OpenWithAction));
-        ordered.AddRange(applicable.Where(a => a is OpenWithAction));
+        ordered.AddRange(InOfferedOrder(applicable));
         ordered.AddRange(shellVerbs);
         ordered.AddRange(customActions);
 
         // "New" — the first item when an empty folder area is in focus (no file selected).
         bool offersNew = useFolderActions && selected.Count == 0 && _location.CanCreateHere;
-        return new SelectionActionSet(ordered, offersNew, TargetsOf(selected));
+        var  doubleClick = !useFolderActions && selected.Count == 1 ? TileFor(await DoubleClickOnAsync(selected[0].Path), ordered) : null;
+        return new SelectionActionSet(ordered, offersNew, TargetsOf(selected), doubleClick);
     }
 
     /// <summary>
@@ -134,8 +139,8 @@ public sealed class SelectionActions
             ? FilterForVirtual(_actions.FilterFolderActions(entries, canPerform.Folder, _location.CurrentPath), _location.InContainer)
             : _actions.FilterActions(entries, canPerform.File, includeOptional: false);
 
-        // "Open With" sorts to the end of the menu, matching the action strip.
-        return applicable.OrderBy(a => a is OpenWithAction ? 1 : 0).ToList();
+        // By name, "Open With" at the end, matching the action strip.
+        return InOfferedOrder(applicable);
     }
 
     /// <summary>The paths actions for <paramref name="entries"/> act on: theirs, or the open folder when there are none.</summary>
@@ -143,6 +148,36 @@ public sealed class SelectionActions
         => entries.Count > 0
             ? entries.Select(e => e.Path).ToList()
             : (!string.IsNullOrEmpty(_location.CurrentPath) ? [_location.CurrentPath] : new List<string>());
+
+    /// <summary>Built-in actions as they are offered: by name in the reader's language, so one is found where it is looked for,
+    /// with "Open With" — the way to any other program — after them all.</summary>
+    private static List<IFileAction> InOfferedOrder(IEnumerable<IFileAction> actions)
+        => [.. actions.OrderBy(a => a is OpenWithAction ? 1 : 0).ThenBy(a => a.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
+
+    /// <summary>
+    /// What a double-click on the file at <paramref name="path"/> does, or null where it browses into the file — an archive — or
+    /// cannot be told: a file that cannot be read to see whether it holds text.
+    /// </summary>
+    private async Task<DefaultOpening?> DoubleClickOnAsync(string path)
+    {
+        try
+        {
+            if (await DefaultFileOpener.BrowsesIntoAsync(_vfs, path)) return null;
+            return await _opener.ChooseAsync(path);
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>The tile of <paramref name="offered"/> that does what <paramref name="opening"/> says, or null where none does.</summary>
+    private static IFileAction? TileFor(DefaultOpening? opening, IReadOnlyList<IFileAction> offered) => opening switch
+    {
+        DefaultOpening.ByAction { Action: var action } => offered.FirstOrDefault(tile => ReferenceEquals(tile, action)),
+        DefaultOpening.ByExternalApp { App: var app } => offered.OfType<CustomAction>().FirstOrDefault(tile => tile.Definition.Id == app.Id),
+        DefaultOpening.ByWindowsVerb { Verb: var verb } => offered.OfType<ShellVerbAction>()
+                                                                 .FirstOrDefault(tile => string.Equals(tile.Verb, verb, StringComparison.OrdinalIgnoreCase)),
+        _ => null,
+    };
 
     /// <summary>Nothing, only folders, or any of This PC's places selected: what applies is what acts on a folder.</summary>
     private static bool UsesFolderActions(IReadOnlyList<FilePaneItem> selected)

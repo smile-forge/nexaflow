@@ -108,6 +108,7 @@ public interface ILocationSession : IAsyncDisposable          // paths are the p
         CancellationToken ct);                                // ServerSideCopy only; the default says it cannot
     ValueTask DeleteAsync(string path, bool recursive, CancellationToken ct);
     ValueTask CreateDirectoryAsync(string path, CancellationToken ct);
+    ValueTask<LocationSpace?> GetSpaceAsync(string path, CancellationToken ct);   // the volume's file system and room; null by default
     ILocationWatch? Watch(string path, bool recursive);          // null when Capabilities lacks Watch
     ILocationShell? Shell { get; }                               // a shell on the same host, if any
 }
@@ -134,7 +135,11 @@ public interface ILocationSessionSource                          // the pool, pe
   its id, and nothing found is written to a workspace.
 - **Pages see locations through `ILocationDirectory`**: the mounted locations — id, label, kind, root, capabilities,
   display form — and the connections that could not be mounted, with why, read without touching the network. This PC
-  lists them through `LocationThisPcProvider`.
+  lists them through `LocationThisPcProvider`. What a location is doing (`ConditionAsync`) and the room on its root's volume
+  (`SpaceAsync`) are asked off the UI thread and never start it: the room is asked of the live session, or of one opened to a
+  location its backend says is running (`ILocationActivity`), and the last reading stands once that session idles out, so This
+  PC never keeps a location running. A distro's row reads as a volume's — its root's file system and how full it is, which
+  the helper reads with `statvfs` and the mount table (`WslOp.Space`).
 
 - **Async first, all the way down.** Every member takes a `CancellationToken`. Listing is an `IAsyncEnumerable` so a
   50,000-entry folder paints its first rows at once, as Windows Search hits stream.
