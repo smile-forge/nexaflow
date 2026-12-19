@@ -47,9 +47,10 @@ internal static class AgentTest
     /// and picks up there is on record. On the suite's UI thread.</summary>
     /// <param name="desktop">The other windows on the desktop, for a test that says what they are.</param>
     /// <param name="tasks">Where the assistant's slow work runs, as the app's background tasks; without it such work is waited for.</param>
-    public static (WorkspaceRuntime Runtime, FakeWindowHost Window) Windowed(IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null)
+    public static (WorkspaceRuntime Runtime, FakeWindowHost Window) Windowed(IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null,
+                                                                            IFilePickers? pickers = null)
     {
-        var runtime = TestRuntimes.Unstarted(new Workspace { Name = $"agent-{Guid.NewGuid():N}" }, desktop: desktop, tasks: tasks);
+        var runtime = TestRuntimes.Unstarted(new Workspace { Name = $"agent-{Guid.NewGuid():N}" }, desktop: desktop, tasks: tasks, pickers: pickers);
         var window  = new FakeWindowHost { IsFocused = true };
         runtime.ShellServices.RegisterWindow(window);
         return (runtime, window);

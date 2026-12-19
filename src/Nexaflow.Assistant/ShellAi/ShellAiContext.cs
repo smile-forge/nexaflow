@@ -43,7 +43,7 @@ public sealed class ShellAiContext(WorkspaceRuntime workspace, FeatureManager fe
     /// access to <see cref="WindowAccessOption.No"/>; on <see cref="WindowAccessOption.Prompt"/> the
     /// tool confirms with the user at invoke time.
     /// </summary>
-    public IReadOnlyList<IClientTool> BuildTools(PathScope scope)
+    public IReadOnlyList<IClientTool> BuildTools(PathScope scope, IPageViewModel? page = null)
     {
         var shell = workspace.ShellServices;
         if (shell is null) return [];
@@ -51,7 +51,8 @@ public sealed class ShellAiContext(WorkspaceRuntime workspace, FeatureManager fe
         var tools = new List<IClientTool>
         {
             new GetRibbonButtonsTool(workspace),
-            new OpenPageTool(shell, Parameters, scope),
+        new OpenPageTool(shell, Parameters, scope),
+            new ClosePageTool(shell, page),
             new GetOpenablePagesTool(workspace, features),
         };
 

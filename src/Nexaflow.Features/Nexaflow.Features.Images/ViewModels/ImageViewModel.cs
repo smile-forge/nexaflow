@@ -1368,8 +1368,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     public string? GetSecurityContext() => CurrentPath;
 
-    /// <summary>The pictures this tab holds — never their folder.</summary>
-    public ContextGrant GetContextGrant() => ContextGrant.OfFiles(_paths);
+    /// <summary>The pictures this tab holds, and the folders they are in — the place its breadcrumb shows the person.</summary>
+    public ContextGrant GetContextGrant() => ContextGrant.OfFiles(_paths).With(ContextGrant.OfFolders(_paths.Select(Path.GetDirectoryName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)));
 
     public string? GetAiSystemPromptGuidance() =>
         "One or more images are open in the viewer. To see the picture the user is looking at, call capture_image — it "

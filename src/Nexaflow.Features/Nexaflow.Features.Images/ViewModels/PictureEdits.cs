@@ -10,6 +10,13 @@ using SkiaSharp;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
+/// <summary>An edit asked of the workspace's picture-editing model: why it could not begin, or the strip what it draws lands in.</summary>
+public sealed record EditBegun(string? Problem, VariationStrip? Strip)
+{
+    /// <summary>Why it could not begin.</summary>
+    public static implicit operator EditBegun(string problem) => new(problem, null);
+}
+
 /// <summary>
 /// Generative edits of the picture by the workspace's Image Editing model, each set up where its kind of edit lives: a fill of
 /// what is selected with Select's other ways with a selection, an expansion where the crop frame reaches past a photo's edge
@@ -180,9 +187,9 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     private bool CanGenerateChange() => OffersChange && !string.IsNullOrWhiteSpace(ChangePrompt);
 
     /// <summary>Why an edit was not begun, shown; true where it was.</summary>
-    private bool Reported(string? problem)
+    private bool Reported(EditBegun begun)
     {
-        if (problem is null) return true;
+        if (begun.Problem is not { } problem) return true;
         _shell?.ShowError(problem);
         return false;
     }
@@ -211,7 +218,15 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// masked by the selection, above the active layer. A photo is made a layered picture first, what is selected on it
     /// carried over. Returns why it was not begun; null once it is.
     /// </summary>
-    public async Task<string?> FillAsync(string prompt)
+    public Task<EditBegun> FillAsync(string prompt) => RedrawSelectedAsync(prompt, MakingKind.Filled);
+
+    /// <summary>What is selected changed as an instruction says — "turn him to face forward", "make the hat dark green" — and nothing
+    /// else: the picture round it sent with a mask of the selection, as Fill sends it, what comes back laid over it masked by it.</summary>
+    public Task<EditBegun> ChangeSelectedAsync(string instruction) => RedrawSelectedAsync(instruction, MakingKind.Changed);
+
+    /// <summary>What is selected drawn again by the picture-editing model as <paramref name="prompt"/> says, the picture round it given
+    /// for context and the selection as its mask.</summary>
+    private async Task<EditBegun> RedrawSelectedAsync(string prompt, MakingKind kind)
     {
         if (string.IsNullOrWhiteSpace(prompt)) return Str.Get("Images.Edits.NoPrompt");
         if (!OffersFill) return Str.Get("Images.Edits.NoFill");
@@ -223,7 +238,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
         int margin = Math.Max(ContextMargin, Math.Max(bounds.Width, bounds.Height) / 2);
         var area = SKRectI.Intersect(SKRectI.Inflate(bounds, margin, margin), new SKRectI(0, 0, picture.Width, picture.Height));
         if (await ShownAsync(document, picture, area) is not { } png) return Str.Get("Images.Layers.WaitForTools");
-        return Send(document, png, area, prompt.Trim(), picture.Selection, maskSent: true, MakingKind.Filled);
+        return Send(document, png, area, prompt.Trim(), picture.Selection, maskSent: true, kind);
     }
 
     /// <summary>
@@ -231,7 +246,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// <paramref name="prompt"/>, or as the picture would go on where none is given. A photo is made a layered picture first.
     /// Returns why it was not begun; null once it is.
     /// </summary>
-    public async Task<string?> ExpandAsync(int left, int top, int right, int bottom, string? prompt)
+    public async Task<EditBegun> ExpandAsync(int left, int top, int right, int bottom, string? prompt)
     {
         if (!OffersFill) return Str.Get("Images.Edits.NoFill");
         if (left < 0 || top < 0 || right < 0 || bottom < 0 || left + top + right + bottom == 0) return Str.Get("Images.Edits.NoExpansion");
@@ -245,7 +260,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// (<paramref name="dx"/>, <paramref name="dy"/>) as Canvas size's anchor places it, and what it gains generated from
     /// <paramref name="prompt"/>. Returns why it was not begun; null once it is.
     /// </summary>
-    public async Task<string?> ResizeCanvasAsync(int width, int height, int dx, int dy, string? prompt)
+    public async Task<EditBegun> ResizeCanvasAsync(int width, int height, int dx, int dy, string? prompt)
     {
         if (!OffersFill) return Str.Get("Images.Edits.NoFill");
         if (_viewer.CurrentDocument is not { } document) return Str.Get("Images.Edits.NotReady");
@@ -258,7 +273,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// comes back a new layer above the active one, shown in the new area and blended a little way over the picture where
     /// the two meet.
     /// </summary>
-    private async Task<string?> GrowAsync(LayeredSession document, int width, int height, int dx, int dy, string? prompt)
+    private async Task<EditBegun> GrowAsync(LayeredSession document, int width, int height, int dx, int dy, string? prompt)
     {
         if (width > LayeredPicture.MaxSide || height > LayeredPicture.MaxSide) return Str.Format("Images.Edits.TooLargeFormat", LayeredPicture.MaxSide);
         if (width < 1 || height < 1) return Str.Get("Images.Edits.NoExpansion");
@@ -287,7 +302,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// layer over what was sent, above the active layer — a layer's change shown only where that layer is. A photo is made a
     /// layered picture first. Returns why it was not begun; null once it is.
     /// </summary>
-    public async Task<string?> ChangeAsync(string instruction, bool wholePicture)
+    public async Task<EditBegun> ChangeAsync(string instruction, bool wholePicture)
     {
         if (string.IsNullOrWhiteSpace(instruction)) return Str.Get("Images.Edits.NoPrompt");
         if (!OffersChange) return Str.Get("Images.Edits.NoChange");
@@ -337,7 +352,7 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
     /// <paramref name="shown"/> covers, above the active layer. Returns why it was not begun; null once it is.
     /// </summary>
     [LocalDiskOnly("what an edit sends the model, written beside the picture it makes in a draft folder of the temp folder, which picture making reads from this disk")]
-    private string? Send(LayeredSession document, byte[] png, SKRectI area, string prompt, TiledCoverage? shown, bool maskSent, MakingKind kind)
+    private EditBegun Send(LayeredSession document, byte[] png, SKRectI area, string prompt, TiledCoverage? shown, bool maskSent, MakingKind kind)
     {
         if (_ai is null) return Str.Get("Images.Edits.NoChange");
         var made   = DraftLocation.NewFile(Str.Get("Images.Canvas.GeneratedName") + ".png");
@@ -366,9 +381,8 @@ public sealed partial class PictureEdits : ObservableObject, IDisposable
             return ex.Message;
         }
         var picture = document.Picture;
-        _viewer.Pictures.Follow(job, CanvasPictures.NameOf(prompt), document.Path, picture.ActiveId,
-                                new EditedPlace(picture.Width, picture.Height, area, shown), again: () => EditAgain(asked with { Seed = null }));
-        return null;
+        return new EditBegun(null, _viewer.Pictures.Follow(job, CanvasPictures.NameOf(prompt), document.Path, picture.ActiveId,
+                                                           new EditedPlace(picture.Width, picture.Height, area, shown), again: () => EditAgain(asked with { Seed = null })));
     }
 
     /// <summary>An edit asked again, for More: another batch from the same picture, area and mask; null where it could not be begun,

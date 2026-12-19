@@ -1364,14 +1364,39 @@ public partial class ImageEditorViewModel : ObservableObject
         if (!session.SaveIsUndoable
             && !await _shell.ConfirmAsync(Str.Get("Images.Edit.Save.ConfirmTitle"), Str.Format("Images.Edit.Save.ConfirmMessageFormat", name)))
             return;
+        await SaveInPlaceAsync();
+    }
 
-        Queue(new ImageSaveTask(_services, session.Path, session.Recipe, SourceContainer, session.Path, session.Made), success =>
+    /// <summary>
+    /// The edits written where the picture is kept, as Save writes them, without asking — whoever calls has asked: a photo's baked
+    /// into the original, the recipe then spent; a layered picture written where it is kept, never over the photo it was made from.
+    /// Answers why it could not be, the person told too; null once it is written.
+    /// </summary>
+    internal async Task<string?> SaveInPlaceAsync()
+    {
+        if (_viewer.IsLayered)
         {
-            if (!success) return;
+            IsSaving = true;
+            try { return await _viewer.SaveDocumentAsAsync(askWhere: false) ? null : Str.Get("Images.Edits.NotReady"); }
+            finally { IsSaving = false; }
+        }
+        if (_shell is null || Session is not { } session) return Str.Get("Images.Edits.NotReady");
+        var name = Path.GetFileName(session.Path);
+        var task = new ImageSaveTask(_services, session.Path, session.Recipe, SourceContainer, session.Path, session.Made);
+        var written = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Queue(task, success =>
+        {
+            if (!success)
+            {
+                written.TrySetResult(Str.Format("Images.Edit.Save.FailedFormat", name, task.Failure?.Message ?? string.Empty));
+                return;
+            }
             session.Baked();
             _viewer.ReloadCurrent();
             _shell.ShowNotification(Str.Format("Images.Edit.Save.DoneFormat", name));
+            written.TrySetResult(null);
         });
+        return await written.Task;
     }
 
     /// <summary>Writes the edited photo to a new file, in the format its name asks for; the original stays as it is.</summary>
@@ -1385,29 +1410,54 @@ public partial class ImageEditorViewModel : ObservableObject
             return;
         }
         if (_shell is null || Session is not { } session) return;
-        var source = SourceContainer;
-        // A photo whose background is removed is offered as a PNG unless its own format holds the transparency.
-        var defaultTarget = session.Recipe.CutOut is not null && !_services.Encoders.CarriesTransparency(source) ? ImageContainer.Png
-                          : _services.Encoders.CanEncode(source) ? source : ImageContainer.Jpeg;
+        var defaultTarget = CopyFormatOf(session);
         var suggested = Path.GetFileNameWithoutExtension(session.Path) + Str.Get("Images.Edit.Save.CopySuffix") + defaultTarget.Extension();
         var extensions = ImageExporter.CopyFormats.Select(c => c.Extension()).Prepend(defaultTarget.Extension()).Distinct().ToList();
         var folder = session.IsFileBacked ? Path.GetDirectoryName(session.Path) : null;
 
         var destination = await _shell.PickSaveFileAsync(suggested, extensions, folder);
         if (destination is null) return;
+        await SaveCopyToAsync(destination);
+    }
 
+    /// <summary>
+    /// The picture as edited written to <paramref name="destination"/>, in the format its extension names — the one Save a copy offers
+    /// first where no encoder writes that — the original left as it is; a layered picture flattened. Answers why it could not be, the
+    /// person told too; null once it is written.
+    /// </summary>
+    internal async Task<string?> SaveCopyToAsync(string destination)
+    {
+        if (_viewer.IsLayered) return await _viewer.ExportDocumentToAsync(destination);
+        if (_shell is null || Session is not { } session) return Str.Get("Images.Edits.NotReady");
         var target = ImageContainers.FromExtension(destination);
         if (!_services.Encoders.CanEncode(target))
         {
-            target = defaultTarget;
+            target = CopyFormatOf(session);
             destination = Path.ChangeExtension(destination, target.Extension());
         }
 
-        var recipe = session.Recipe;
-        Queue(new ImageSaveTask(_services, session.Path, recipe, target, destination, session.Made), success =>
+        var task = new ImageSaveTask(_services, session.Path, session.Recipe, target, destination, session.Made);
+        var written = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Queue(task, success =>
         {
-            if (success) _shell.ShowNotification(Str.Format("Images.Edit.Save.CopyDoneFormat", Path.GetFileName(destination)));
+            if (!success)
+            {
+                written.TrySetResult(Str.Format("Images.Edit.Save.FailedFormat", Path.GetFileName(destination), task.Failure?.Message ?? string.Empty));
+                return;
+            }
+            _shell.ShowNotification(Str.Format("Images.Edit.Save.CopyDoneFormat", Path.GetFileName(destination)));
+            written.TrySetResult(null);
         });
+        return await written.Task;
+    }
+
+    /// <summary>The format a copy of the photo is offered in first: its own where it can be written and holds what the edits made — a
+    /// PNG where its background is removed and its own format holds no transparency — or else a JPEG.</summary>
+    private ImageContainer CopyFormatOf(ImageEditSession session)
+    {
+        var source = SourceContainer;
+        return session.Recipe.CutOut is not null && !_services.Encoders.CarriesTransparency(source) ? ImageContainer.Png
+             : _services.Encoders.CanEncode(source) ? source : ImageContainer.Jpeg;
     }
 
     private void Queue(ImageSaveTask task, Action<bool> finished)

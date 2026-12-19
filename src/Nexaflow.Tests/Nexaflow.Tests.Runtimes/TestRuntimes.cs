@@ -101,7 +101,7 @@ internal static class TestRuntimes
     /// in a file dialog.</summary>
     public static WorkspaceRuntimeFactory FactoryWith(BackgroundActivityManager? tasks, Action<NotificationItem> notify,
                                                       WorkspaceManager? savedWorkspaces = null, ISpeechDevices? speech = null,
-                                                                                                        IDesktopWindowList? desktop = null, bool canElevate = true)
+                                                      IDesktopWindowList? desktop = null, bool canElevate = true, IFilePickers? pickers = null)
     {
         var ui        = UiTurns.Ui;
         var locations = new LocationProviderRegistry();
@@ -113,7 +113,7 @@ internal static class TestRuntimes
             Config, shell, security,
             Providers, savedWorkspaces ?? SavedListOf(), Features, tasks, notify, VirtualFileSystem.Instance, locations,
             new DiscoveredLocations(locations), Substitute.For<ICredentialSource>(), FirstDiscovery: () => Task.CompletedTask,
-            ui, new FolderActivity(ui, Native.FolderChanges), canElevate ? new ElevatedBridgeLauncher() : null, Substitute.For<IShellClipboard>(), Substitute.For<IFilePickers>(),
+            ui, new FolderActivity(ui, Native.FolderChanges), canElevate ? new ElevatedBridgeLauncher() : null, Substitute.For<IShellClipboard>(), pickers ?? Substitute.For<IFilePickers>(),
             desktop ?? Native.DesktopWindows,
             dependencies, language,
             PageViews.FromCatalog(Features.Catalog, dependencies, showComponents: () => { }, Logging), NewAssistant: new WorkspaceAssistants(Features, Providers, shell, security, new GenerationHistoryConfig(), language, new AvaloniaPictureFitting(), speech ?? Substitute.For<ISpeechDevices>(), tasks, notify).Create, Logs: Logging.Factory));
@@ -175,10 +175,10 @@ internal static class TestRuntimes
     /// of its own — kept in <paramref name="config"/>, or the suite's configuration — standing ready for a launch that has not come
     /// yet when <paramref name="standby"/>.</summary>
     public static WorkspaceRuntime Unstarted(Workspace? workspace = null, bool standby = false, ConfigManager? config = null,
-                                             IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null)
+                                             IDesktopWindowList? desktop = null, BackgroundActivityManager? tasks = null, IFilePickers? pickers = null)
     {
         var subject = workspace ?? new Workspace();
-        var runtime = FactoryWith(tasks, notify: _ => { }, SavedListIn(config ?? Config, subject), desktop: desktop).CreateUnstarted(subject);
+        var runtime = FactoryWith(tasks, notify: _ => { }, SavedListIn(config ?? Config, subject), desktop: desktop, pickers: pickers).CreateUnstarted(subject);
         runtime.IsStandby = standby;
         return runtime;
     }

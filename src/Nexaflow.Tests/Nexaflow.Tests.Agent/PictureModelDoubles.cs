@@ -45,9 +45,15 @@ internal sealed class PictureModelDoubles
     public static (WorkspaceRuntime Runtime, PictureModelDoubles Models) Runtime()
     {
         var runtime = TestRuntimes.Unstarted();
+        return (runtime, For(runtime));
+    }
+
+    /// <summary>A new set of these, which the pages of <paramref name="runtime"/> run on from now on.</summary>
+    public static PictureModelDoubles For(WorkspaceRuntime runtime)
+    {
         var doubles = new PictureModelDoubles();
         Given.Add(runtime, doubles);
-        return (runtime, doubles);
+        return doubles;
     }
 
     /// <summary>What every double says of its models: here, and nothing to fetch.</summary>
@@ -111,6 +117,14 @@ internal sealed class PictureModelDoubles
             public Task<IReadOnlyList<PictureFind>> FindAsync(string phrase, IReadOnlyList<PictureExample> examples, int maskWidth, int maskHeight, CancellationToken ct)
             {
                 if (phrase.Trim() == "nothing") return Task.FromResult<IReadOnlyList<PictureFind>>([]);
+            // People stand one on each side, the one on the left the surer; anything else lies in the middle.
+                if (phrase.Contains("person", StringComparison.OrdinalIgnoreCase) || phrase.Contains("man", StringComparison.OrdinalIgnoreCase))
+                {
+                    var left = new PictureBox(width * 0.1, height * 0.2, width * 0.35, height * 0.9);
+                    var right = new PictureBox(width * 0.65, height * 0.2, width * 0.9, height * 0.9);
+                    return Task.FromResult<IReadOnlyList<PictureFind>>([new PictureFind(0.95, left, Mask(left, maskWidth, maskHeight)),
+                                                                        new PictureFind(0.85, right, Mask(right, maskWidth, maskHeight))]);
+                }
                 var middle = new PictureBox(width / 3.0, height / 3.0, width * 2 / 3.0, height * 2 / 3.0);
                 var mask = Mask(middle, maskWidth, maskHeight);
                 return Task.FromResult<IReadOnlyList<PictureFind>>([new PictureFind(0.9, middle, mask)]);

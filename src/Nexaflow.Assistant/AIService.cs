@@ -477,9 +477,9 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// what the workspace can make — a picture, text read aloud, a clip — where it has a model for each now, or one of Nexaflow's own waiting
     /// on its download, and what it can work through as a whole — a document summarised or translated — where its Documents row has a model now.
     /// </summary>
-    internal List<IClientTool> WorkspaceTools(PathScope scope)
+    internal List<IClientTool> WorkspaceTools(PathScope scope, IPageViewModel? page = null)
     {
-        var tools = new List<IClientTool>(new ShellAi.ShellAiContext(_workspace, _features, _security).BuildTools(scope));
+        var tools = new List<IClientTool>(new ShellAi.ShellAiContext(_workspace, _features, _security).BuildTools(scope, page));
 
         if (_workspace.ShellServices is { } shell)
         {
@@ -509,7 +509,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         // Fold in shell-level context + tools (local time, workspace, open windows/tabs, and the shell tools, what the workspace
         // can make and work through) alongside the active page's.
         var shellCtx = new ShellAi.ShellAiContext(_workspace, _features, _security);
-        tools.AddRange(WorkspaceTools(scope));
+        tools.AddRange(WorkspaceTools(scope, page));
 
         // What the features offer on every page — the help the app ships among it. A model that was not trained on Nexaflow otherwise has to
         // guess at what a document can hold or what a page can do, and a guess reads exactly like knowing.

@@ -29,7 +29,7 @@ namespace Nexaflow.Features.Images.ClientTools;
 /// it the whole state at once — the edits, every layer with an id, the selection, the history — and each tool that changes the
 /// picture takes a description of what to make of it, applies it as one step the user can undo, and answers with the state it
 /// left. Coordinates are one space throughout: a photo's own pixels, upright as taken, before its crop and turns; a layered
-/// picture's canvas pixels. Nothing is written to disk — saving stays the user's.
+/// picture's canvas pixels. Nothing is written to disk here: saving is <see cref="ArtistSavingTools"/>', which asks the user first.
 /// </summary>
 /// <remarks>The tools run off the UI thread, and every touch of the editor is marshalled onto it.</remarks>
 internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell, ImageEditingServices editing)
@@ -37,7 +37,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     /// <summary>The longest side the assistant is shown, in pixels.</summary>
     private const int CaptureEdge = 2048;
 
-    private const string Coordinates =
+    internal const string Coordinates =
         "Coordinates are a photo's own pixels, upright as taken, before its crop and turns — or, in a layered picture, the canvas's pixels.";
 
     /// <summary>The JSON the assistant reads: indented, its quotes and signs (×, —) as written rather than escaped.</summary>
@@ -104,6 +104,9 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             [
                 new ClientToolParameter("whole", "all, none or invert, done first.", Required: false, Choices: ["all", "none", "invert"]),
                 new ClientToolParameter("find", "What to pick out, in a few words: a noun phrase like \"dog\" or \"red car\".", Required: false),
+    new ClientToolParameter("which", "Keep only this one of what 'find' found, by its number in the answer — surest first — so a person can be shown "
+                                               + "the one they meant: \"the man on the right\" is the find whose box lies furthest right. Every one found when not given.",
+                                        Required: false, Type: "integer"),
                 new ClientToolParameter("mode", "How what 'find' picks meets the selection: replace (the default), add, subtract or intersect.", Required: false,
                                         Choices: ["replace", "add", "subtract", "intersect"]),
                 new ClientToolParameter("colour", "What is near the colour at a point: at, tolerance, joined, every_layer and mode.", Required: false, Type: "object"),
@@ -177,19 +180,29 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
 
             new DelegateClientTool(
                 "change_picture",
-                "Change the whole picture as shown, or the active layer alone, by an instruction — \"make it night\", \"turn it into a "
-              + "watercolour\", \"give the cat a red collar\" — with the workspace's picture-editing model, a background job: what comes back "
-              + "is a new layer above the active one, the original kept beneath; a layer's change is shown only where that layer is. "
-              + "For a slider edit — brightness, crop, a turn — use edit_picture instead.",
+                "Change the whole picture as shown, the active layer alone, or what is selected alone, by an instruction — \"make it night\", "
+              + "\"turn it into a watercolour\", \"turn him to face forward\", \"make his hat dark green\" — with the workspace's "
+              + "picture-editing model, a background job: what comes back is a new layer above the active one, the original kept beneath; "
+              + "a layer's change is shown only where that layer is, and a selection's only where it was. You hear when it has landed, "
+              + "where the user still is, so ask them whether it is what they wanted. For a slider edit — brightness, crop, a turn — use "
+              + "edit_picture instead.",
                 [
                     new ClientToolParameter("instruction", "What to change, in a sentence."),
-                    new ClientToolParameter("what", "picture: the whole picture as shown; layer: the active layer alone. The whole picture when not given.",
-                                            Required: false, Choices: ["picture", "layer"]),
+                    new ClientToolParameter("what", "picture: the whole picture as shown; layer: the active layer alone; selection: what is selected alone — "
+                                                  + "select it first with select_in_picture, and show the user. The whole picture when not given.",
+                                            Required: false, Choices: ["picture", "layer", "selection"]),
                 ],
                 ToolSafety.SafeOperation,
-                async (args, _) => await EditAsync(edits => edits.ChangeAsync(ToolArgs.Str(args, "instruction") ?? "",
-                                                                              !string.Equals(ToolArgs.Str(args, "what"), "layer", StringComparison.OrdinalIgnoreCase)),
-                                                   "the change"))
+                async (args, _) =>
+                {
+                    var instruction = ToolArgs.Str(args, "instruction") ?? "";
+                    return ToolArgs.Str(args, "what")?.Trim().ToLowerInvariant() switch
+                    {
+                        "selection" => await EditAsync(edits => edits.ChangeSelectedAsync(instruction), "the change"),
+                        "layer" => await EditAsync(edits => edits.ChangeAsync(instruction, wholePicture: false), "the change"),
+                        _ => await EditAsync(edits => edits.ChangeAsync(instruction, wholePicture: true), "the change"),
+                    };
+                })
             { Needs = [AiAbility.ImageEditing] },
 
         new DelegateClientTool(
@@ -424,19 +437,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     {
         double longer = Math.Max(region.Right - region.Left, region.Bottom - region.Top);
         double scale = Math.Min(1, CaptureEdge / longer);
-        SKImage? whole;
-        if (artist.CurrentDocument is { } document)
-        {
-            using var renderer = await document.RendererForAsync(document.Picture);
-            whole = renderer?.Composite(scale);
-        }
-        else if (artist.CurrentSession is { } session)
-        {
-            var own = session.Recipe with { Geometry = RecipeGeometry.Identity, Resize = null, Markup = [] };
-            whole = session.Snapshot(own, new RenderRequest(RenderFrame.Output, scale));
-        }
-        else return null;
-        using (whole)
+    using (var whole = await ArtistPixels.DrawnAsync(artist, scale))
         {
             if (whole is null) return null;
             var part = SKRectI.Intersect(new SKRectI(0, 0, whole.Width, whole.Height),
@@ -652,7 +653,9 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     {
         var whole = ToolArgs.Str(args, "whole");
         if (whole is { Length: > 0 } && whole is not ("all" or "none" or "invert")) return ToolResult.Error("no such whole", "whole is all, none or invert.");
-        var find = ToolArgs.Str(args, "find")?.Trim();
+    var find = ToolArgs.Str(args, "find")?.Trim();
+        var which = ToolArgs.IntOrNull(args, "which");
+        if (which is not null && string.IsNullOrEmpty(find)) return ToolResult.Error("nothing found to choose from", "'which' chooses among what 'find' finds: give 'find' too.");
         if (Mode(ToolArgs.Str(args, "mode")) is not { } findMode) return ToolResult.Error("no such mode", "mode is replace, add, subtract or intersect.");
         var shapes = new List<RegionShape>();
         if (args["shapes"] is JsonArray given)
@@ -715,8 +718,18 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
             if (artist.Cutter.Failed) return ToolResult.Error("could not pick it out", artist.Cutter.Notice);
             found = finds.Count == 0
                 ? $"Found no \"{find}\". "
-                : $"Found {finds.Count} \"{find}\": " + string.Join("; ", finds.Select(f => string.Create(CultureInfo.InvariantCulture,
-                      $"{f.Score:P0} sure at {f.Box.Left:F0},{f.Box.Top:F0},{f.Box.Right:F0},{f.Box.Bottom:F0}"))) + ". ";
+                : $"Found {finds.Count} \"{find}\": " + string.Join("; ", finds.Select((f, at) => string.Create(CultureInfo.InvariantCulture,
+                      $"{at + 1}: {f.Score:P0} sure at {f.Box.Left:F0},{f.Box.Top:F0},{f.Box.Right:F0},{f.Box.Bottom:F0}"))) + ". ";
+            if (which is { } one)
+            {
+                if (one < 1 || one > finds.Count)
+                    return ToolResult.Error("no such one", finds.Count == 0 ? found + "There is none to choose." : found + $"Give 'which' from 1 to {finds.Count}.");
+                // The one chosen picked out again by the box that holds it, as a person draws a box round it.
+                var boxed = await OnUiAsync(() => artist.Cutter.BoxedAsync(finds[one - 1].Box));
+                await boxed;
+                if (artist.Cutter.Failed) return ToolResult.Error("could not pick it out", artist.Cutter.Notice);
+                found += $"Kept number {one} alone. ";
+            }
         }
         if (colour is { } near)
         {
@@ -1059,7 +1072,9 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     private async Task<ToolResult> GenerateLayerAsync(string? description, string? above, int count)
     {
         if (string.IsNullOrWhiteSpace(description)) return ToolResult.Error("nothing to draw", "Say what to draw as 'description'.");
-        return await OnUiAsync(() =>
+        VariationStrip? following = null;
+        string drawn = "";
+        var begun = await OnUiAsync(() =>
         {
             if (!artist.IsEditing) return NoPicture();
             var pictures = artist.Pictures;
@@ -1081,12 +1096,14 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 return ToolResult.Error("not offered", most == 1 ? "'count' is 1: the model draws one picture at a time." : $"'count' is 1 to {most}.");
             options.HowMany.Chosen = count;
             if (pictures.Draw(options) is not var (job, name, asked)) return ToolResult.Error("could not begin", "The picture could not be begun; the user was told why.");
-            pictures.Follow(job, name, document.Path, under, again: () => pictures.Ask(asked with { Seed = null }));
+    following = pictures.Follow(job, name, document.Path, under, again: () => pictures.Ask(asked with { Seed = null }));
+            drawn = $"\"{name}\"";
             return count == 1
                 ? ToolResult.Ok($"drawing '{name}'", $"Drawing \"{name}\" among the workspace's jobs; it shows in the layers panel while it draws and arrives as a layer.")
                 : ToolResult.Ok($"drawing {count} of '{name}'", $"Drawing {count} variations of \"{name}\" among the workspace's jobs; they wait in the layers panel "
                                                               + "for the user to choose which to keep, so say so rather than waiting for a layer.");
         });
+        return following is { } strip && begun.Success ? Following(begun.ModelText, strip, drawn) : begun;
     }
 
     // ── erase_in_picture, restore_picture, cut_out ────────────────────────
@@ -1095,13 +1112,37 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
 
     /// <summary>An AI edit begun on the editor: answered at once, the edit following among the workspace's jobs — as
     /// generate_layer is — or with why it could not begin.</summary>
-    private async Task<ToolResult> EditAsync(Func<PictureEdits, Task<string?>> begin, string what)
+    private async Task<ToolResult> EditAsync(Func<PictureEdits, Task<EditBegun>> begin, string what)
     {
         var begun = await OnUiAsync(() => artist.IsEditing ? begin(artist.Edits) : null);
         if (begun is null) return NoPicture();
-        if (await begun is { } why) return ToolResult.Error($"{what} was not begun", why);
-        return ToolResult.Ok($"{what} begun", $"Drawing {what} among the workspace's jobs; it shows in the layers panel while it is drawn and arrives as a new "
-                                             + "layer above the active one, the original kept beneath.");
+        var started = await begun;
+        if (started.Problem is { } why) return ToolResult.Error($"{what} was not begun", why);
+        var drawing = $"Drawing {what} among the workspace's jobs; it shows in the layers panel while it is drawn and arrives as a new layer above the "
+                    + "active one, the original kept beneath.";
+        return started.Strip is { } strip ? Following(drawing, strip, what) : ToolResult.Ok($"{what} begun", drawing);
+    }
+
+    /// <summary>A drawing begun, handed to the assistant's background tasks: it carries on there, listed for the user, and once what it
+    /// draws lands the assistant hears what came of it, where the user still is — to ask whether it is what they wanted.</summary>
+    private ToolResult Following(string drawing, VariationStrip strip, string what) =>
+        ToolResult.HandOff(drawing, $"Drawing {what}", ct => LandedAsync(strip, what, ct));
+
+    /// <summary>What came of a drawing, once it lands on the canvas — or stops, when its background task is stopped.</summary>
+    private async Task<ToolResult> LandedAsync(VariationStrip strip, string what, CancellationToken ct)
+    {
+        bool landed;
+        try { landed = await strip.Landing.WaitAsync(ct); }
+        catch (OperationCanceledException)
+        {
+            await OnUi(() => strip.StopCommand.Execute(null));
+            throw;
+        }
+        if (!landed) return ToolResult.Error($"nothing came of {what}", $"Nothing came of {what}: the model made no picture, or it was discarded.");
+        return strip.IsBatch
+            ? ToolResult.Ok($"{what} drawn", $"The variations of {what} are in: they wait in the layers panel for the user to choose which to keep.")
+            : ToolResult.Ok($"{what} landed", $"{what} has landed as the layer \"{strip.Name}\" and shows on the canvas now: capture_image to see it, "
+                                            + "history to undo it.");
     }
 
     /// <summary>restore_picture: the restore section of the recipe set, the tool showing it out, answered once it is made.</summary>
@@ -1351,7 +1392,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     }
 
     /// <summary>A box — [l, t, r, b] or "l,t,r,b" — read; none given is a box of null, and false is one that does not read.</summary>
-    private static bool TryBox(JsonNode? node, out PictureBox? box) => TryBox(Numbers(node), node is null, out box);
+    internal static bool TryBox(JsonNode? node, out PictureBox? box) => TryBox(Numbers(node), node is null, out box);
 
     private static bool TryBox(string? text, out PictureBox? box) =>
         TryBox(string.IsNullOrWhiteSpace(text) ? null : Numbers(JsonValue.Create(text)), string.IsNullOrWhiteSpace(text), out box);
@@ -1366,7 +1407,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
     }
 
     /// <summary>A JSON array of numbers, or a comma-separated string of them; null where it is neither.</summary>
-    private static double[]? Numbers(JsonNode? node)
+    internal static double[]? Numbers(JsonNode? node)
     {
         if (node is JsonArray array)
         {

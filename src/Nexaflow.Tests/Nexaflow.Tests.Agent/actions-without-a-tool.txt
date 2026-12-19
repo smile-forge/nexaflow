@@ -159,11 +159,10 @@ action:Images/Image_EditMarkupPen  gap â€” annotate draws arrows, boxes and
 action:Images/Image_EditMarkupSelect  gap â€” the model cannot change or remove an annotation once made
 action:Images/Image_EditPasteLayer  no-tool: the clipboard is the person's; edit_layers lifts, clears and fills what the model selects
 action:Images/Image_EditRevert  no-tool: history undoes the edits
-action:Images/Image_EditSave  no-tool: writing the file is the person's; the model's edits wait for them to save
-action:Images/Image_EditSaveCopy  no-tool: writing the file is the person's; the model's edits wait for them to save
-action:Images/Image_EditSaveOptions  no-tool: writing the file is the person's; the model's edits wait for them to save
+
+action:Images/Image_EditSaveOptions  no-tool: visual - shows the save options, which save_picture saves with
 action:Images/Image_EditShowLayers  no-tool: visual - shows the picture before its edits, or its layers' bounds
-action:Images/Image_EditStripMetadata  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_EditStripMetadata  gap — save_picture keeps or strips the metadata as the person set it: the model cannot choose
 action:Images/Image_EditTextBacking  gap â€” annotate sets no text size, backing, font, line weight or box fill
 action:Images/Image_EditToolAdjust  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
 action:Images/Image_EditToolCrop  no-tool: visual - chooses which of the panel's tools shows; the model's tools take what they change directly
@@ -206,7 +205,7 @@ action:Images/Image_MakeVideoCancel  no-tool: closes a prompt the person opened
 action:Images/Image_MapChosenClose  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_PaintBrush  gap â€” the model cannot paint brush or eraser strokes
 action:Images/Image_PaintEraser  gap â€” the model cannot paint brush or eraser strokes
-action:Images/Image_PaintEyedropper  no-tool: the tools take a colour as #RRGGBB
+action:Images/Image_PaintEyedropper  no-tool: the tools take a colour as #RRGGBB, and read_colours reads one off the picture
 action:Images/Image_PaintSampleMerged  no-tool: the tools take a colour as #RRGGBB
 action:Images/Image_PictureModelsDownload  no-tool: fetches or retries a picture model, the person's to download
 action:Images/Image_Print  no-tool: printing is the person's, on their own printer
@@ -247,7 +246,7 @@ action:Images/Image_SlideshowExport  gap â€” the model cannot make a slides
 action:Images/Image_SlideshowExportCancel  no-tool: stops a slideshow video the person is making
 action:Images/Image_SlideshowMusic  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_SlideshowMusicClear  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
-action:Images/Image_SourceGoneSaveCopy  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_SourceGoneSaveCopy  no-tool: Save a copy, offered where the picture's file is gone; save_picture's name does what it does
 action:Images/Image_TimelineMonth  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
 action:Images/Image_Variations  no-tool: visual - the pictures of a batch, which the model is told of as they are drawn
 action:Images/Image_VariationsChoose  no-tool: which variation is kept is the person's to choose - the model asks for variations and leaves the choice to them
@@ -804,7 +803,7 @@ action:Images/Image_DetailsPanel  no-tool: the panel itself, not something a use
 action:Images/Image_EditCanvas  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_EditFont  gap â€” annotate sets no text size, backing, font, line weight or box fill
 action:Images/Image_EditMarkupTextBox  gap â€” the model cannot change or remove an annotation once made
-action:Images/Image_EditQuality  no-tool: writing the file is the person's; the model's edits wait for them to save
+action:Images/Image_EditQuality  gap — save_picture saves at the quality the person set: the model cannot choose it
 action:Images/Image_EditTextSize  gap â€” annotate sets no text size, backing, font, line weight or box fill
 action:Images/Image_EditWeight  gap â€” annotate sets no text size, backing, font, line weight or box fill
 action:Images/Image_EraseBrushSize  no-tool: sizes and clears the person's own erase marks; erase_in_picture names or boxes what to erase
