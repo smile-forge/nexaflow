@@ -190,7 +190,6 @@ action:Json/Json_RowExpand  no-tool: deliberate (json-ai-act) — there is no na
 action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit tool: the model reads, the user edits and saves
 action:Logs/Log_CopySelected  no-tool: the clipboard is the person's; read_selected_lines gives the model the lines
 action:Model3D/Model3D_InspectorToggle  no-tool: visual - folds the inspector; get_model_info gives the model the materials and what is not drawn
-
 action:Network/Net_PanelTabClose  no-tool: closes the tab an device action made; the page offers the assistant no device action, so none is ever there to close
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
 action:OneDrive/OneDriveOpt_RemoveFolder  unreviewed
@@ -220,7 +219,6 @@ action:ProductManager/Graph_ResetView  no-tool: frames the canvas to fit what is
 action:ProductManager/Integrity_CodeDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_FileDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_MdDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
-
 action:ProductManager/Product_ConcernAttach  no-tool: opens the snaplink editor card; product_add_concern_snaplink writes what would be added
 action:ProductManager/Product_NodeAttach  no-tool: opens the snaplink editor card; product_add_node_snaplink writes what would be added
 action:ProductManager/Product_RestructureCloseX  no-tool: closes the restructure card; product_move_node does the re-parenting it offers
@@ -231,21 +229,13 @@ action:ProductManager/Product_SettingsConcernAdd  no-tool: a setting, which the 
 action:ProductManager/Product_SettingsConcernRemove  no-tool: a setting, which the person sets by hand
 action:ProductManager/Product_SettingsSave  no-tool: a setting, which the person sets by hand
 action:ProductManager/Product_SnaplinkAddPicked  no-tool: adds what was picked in the card's picker; product_add_node_snaplink names the target
-
-
 action:ProductManager/Product_SnaplinksClose  no-tool: closes the snaplink editor card
 action:ProductManager/Product_SnaplinksCloseX  no-tool: closes the snaplink editor card
 action:ProductManager/Product_SnapshotCancel  no-tool: closes the take-snapshot card without a change; product_take_snapshot asks before it writes
-
-
-
 action:Projects/Projects_AiSummaryOverflow  no-tool: visual - expands the summary to its full length; read_project gives the model all of it
 action:Projects/Projects_BacklogViewlet_OpenProject  no-tool: opens the project's page in a tab, as open_project does for a project of the list
 action:Projects/Projects_Detail_PlanWithAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
 action:Projects/Projects_Detail_TaskToAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
-
-
-
 action:Projects/ProjectsConfig_AddStatus  no-tool: a setting, which the person sets by hand
 action:Projects/ProjectsConfig_BrowseArchive  no-tool: a setting, which the person sets by hand
 action:Projects/ProjectsConfig_BrowseProject  no-tool: a setting, which the person sets by hand
@@ -341,14 +331,7 @@ action:Web/Web_SecurityDetails  no-tool: text, not an action - the connection's 
 action:Web/Web_Sound  no-tool: whether a page is heard is the user's to choose
 action:Web/Web_SuggestionRemove  no-tool: takes a page out of the user's own history
 action:Web/Web_Suggestions  no-tool: a list, not an action - what the address bar offers while the user types
-
-
-
-
-
-
 action:WindowsApps/WindowsApps_RowMenu  no-tool: visual - the row's menu of the actions listed beside it
-
 action:WindowsFileSystem/DefaultActions_Add  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/DefaultActions_Cancel  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/DefaultActions_Confirm  no-tool: a setting on the Options page, which the person sets by hand
@@ -393,7 +376,6 @@ action:WindowsFileSystem/TemplatedCreate_Remove  no-tool: a setting on the Optio
 action:WindowsFileSystem/Viewlet_FileView  no-tool: visual - the file preview a viewlet shows
 action:WindowsFileSystem/Viewlet_SwitchViewlet  gap: which viewlet the side panel shows is a view choice the assistant cannot make yet
 action:WindowsFileSystem/Viewlet_ViewletView  no-tool: visual - the viewlet panel itself, not an action
-
 action:WindowsRegistry/Registry_PromptCancel  no-tool: closing the prompt the person is typing into; the tools never open one
 action:WindowsSearch/DeclineNewSearch  no-tool: visual - dismisses a banner offer; the model runs any query with search
 action:WindowsSearch/OpenResult  no-tool: opens a result; open_page (the shell tool) opens its folder or file page
@@ -947,20 +929,13 @@ action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed
 action:Web/Web_FallbackPanel  no-tool: the page itself, not something a user does
 action:Web/Web_View  no-tool: the page itself, not something a user does
 action:WindowsApps/WindowsApps_AddOns  no-tool: a readout of the add-ons the pane lists; show_application_advanced_options lists them, found afresh, and remove_application_addon takes one off
-
 action:WindowsApps/WindowsApps_AdvancedPane  no-tool: the pane itself; the page context says which app its Advanced options are open for, and show_application_advanced_options reads what it shows
 action:WindowsApps/WindowsApps_AdvancedStatus  no-tool: a readout of what the last operation said; each tool returns that outcome, and show_application_advanced_options gives the last result
-
 action:WindowsApps/WindowsApps_Column_Name  no-tool: visual - sorts the list; list_installed_applications is alphabetical
 action:WindowsApps/WindowsApps_Column_Size  no-tool: visual - sorts the list; get_application_details gives a size
 action:WindowsApps/WindowsApps_List  no-tool: a readout; list_installed_applications and the context list them
-
-
 action:WindowsApps/WindowsApps_NoAddOns  no-tool: a readout, the pane saying it found no add-ons; show_application_advanced_options says there are none
 action:WindowsApps/WindowsApps_OpenLocation  no-tool: opens the app's folder in a tab; get_application_details gives the location and open_page opens it
-
-
-
 action:WindowsApps/WindowsAppsView  no-tool: visual - the page itself, not an action
 action:WindowsFileSystem/DefaultActions_Candidates  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/DefaultActions_Extension  no-tool: a setting on the Options page, which the person sets by hand
@@ -988,7 +963,6 @@ action:WindowsSearch/SearchView  no-tool: visual - the page itself, not an actio
 action:WindowsSearch/VerificationBanner  no-tool: a readout; the page context carries the banner text
 action:WindowsSearch/VerificationBannerText  no-tool: a readout; the page context carries the banner text
 action:Writing/Writing_Editor  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
-
 action:Writing/Writing_Outline  no-tool: a readout; the model is told the document's outline in the page's context
 action:Writing/Writing_OutlineEmpty  no-tool: a readout; the model is told 'No headings.' in the page's context
 action:Writing/Writing_SourceBox  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
