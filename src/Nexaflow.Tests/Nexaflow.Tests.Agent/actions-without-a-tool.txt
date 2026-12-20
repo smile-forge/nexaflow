@@ -428,8 +428,8 @@ action:Solver/Solver_Result_Remove  unreviewed
 action:Solver/Solver_Result_UseAsDefinition  unreviewed
 action:Solver/Solver_SourceToggle  unreviewed
 action:Solver/Solver_TogglePalette  unreviewed
-action:Svg/Svg_Checkerboard  unreviewed
-action:Svg/Svg_ResetView  unreviewed
+
+action:Svg/Svg_ResetView  no-tool: visual - fits the person's own pane; render_svg_image gives the model the whole drawing
 action:SystemInfo/EnvVars_AddEntry  unreviewed
 action:SystemInfo/EnvVars_EntryDown  unreviewed
 action:SystemInfo/EnvVars_EntryRemove  unreviewed
@@ -1171,8 +1171,8 @@ action:Solver/Solver_ResultBody  unreviewed
 action:Solver/Solver_Results  unreviewed
 action:Solver/Solver_TextInput  unreviewed
 action:Solver/SolverView  unreviewed
-action:Svg/Svg_Canvas  unreviewed
-action:Svg/SvgView  unreviewed
+action:Svg/Svg_Canvas  no-tool: the drawing itself; render_svg_image gives the model what it draws
+action:Svg/SvgView  no-tool: the page itself, not something a user does
 action:SystemInfo/EnvVars_Filter  unreviewed
 action:SystemInfo/EnvVars_List  unreviewed
 action:SystemInfo/EnvVars_NewEntry  unreviewed

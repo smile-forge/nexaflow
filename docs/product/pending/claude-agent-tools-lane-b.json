@@ -913,10 +913,36 @@
           }
         ]
       }
+    },
+    "svg-ai-act-set-checkerboard": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ClientTools/SvgTools.cs",
+          "class": "SvgTools",
+          "method": "For"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ClientTools/SvgTools.cs",
+          "class": "SvgTools",
+          "method": "SetCheckerboard"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SvgAgentTests.cs",
+            "class": "SvgAgentTests",
+            "method": "SetCheckerboard_LeavesThePageAsTheToggleDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 76,
+  "changed_sets": 78,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -953,6 +979,7 @@
     "pdf-ai-act-show-find",
     "pdf-ai-act-undo",
     "pdf-ai-act-view-page",
+    "svg-ai-act-set-checkerboard",
     "video-ai-act-cut-out-frame",
     "video-ai-act-go-to-scene",
     "video-ai-act-playback",

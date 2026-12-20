@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Features.Common;
@@ -32,7 +33,20 @@ internal static class SvgTools
             (_, _) => Task.FromResult(ToolResult.Ok(
                 $"{vm.FileName}: {vm.DimensionsText}, {vm.ElementCount:N0} elements.", vm.DescribeInfo())),
             parallelizable: true),
+
+      new DelegateClientTool(
+          "set_checkerboard",
+          "Show or hide the transparency checkerboard behind the art on the user's screen, as the toolbar's Checkerboard toggle does. Without 'show' it flips. render_svg_image is not affected.",
+          [new ClientToolParameter("show", "true to show the checkerboard, false for the plain canvas.", Required: false, Type: "boolean")],
+          ToolSafety.SafeOperation,
+          (args, _) => Task.FromResult(SetCheckerboard(vm, args))) { OnScreenOnly = true },
     ];
+
+    private static ToolResult SetCheckerboard(SvgViewModel vm, JsonObject args)
+    {
+        vm.ShowCheckerboard = ToolArgs.Bool(args, "show", !vm.ShowCheckerboard);
+        return ToolResult.Ok($"Checkerboard {(vm.ShowCheckerboard ? "shown" : "hidden")}.");
+    }
 
     private static async Task<ToolResult> RenderAsync(SvgViewModel vm, CancellationToken ct)
     {
