@@ -223,7 +223,8 @@ public sealed class TextFile : IDisposable
 
     /// <summary>
     /// Writes what is written in <paramref name="encoding"/>, its mark kept as it was found, and keeps the file written to as it was written for
-    /// an edit where <paramref name="keep"/> says — editing goes on. A file on this disk is held against other writers only while it is written,
+    /// an edit where <paramref name="keep"/> says — editing goes on. A file on this disk, streamed or read whole, is held against other writers
+    /// only while it is written,
     /// and written over only while it is what was read — or, where <paramref name="overChanges"/> says the reader agreed, whatever another program
     /// made of it: <see cref="FileChangedSinceReadException"/> otherwise, and <see cref="FileInUseException"/> where another program is writing it,
     /// with nothing written.
@@ -256,6 +257,22 @@ public sealed class TextFile : IDisposable
                 Document.MarkSaved();
                 _file = saved;
             }
+            }
+            else if (_vfs.ResolveOnDisk(Path) is { } whole)
+            {
+                // Read whole, so the document needs nothing of the file: written beside it and put in its place as a streamed one is, held only
+                // while it is, and only over what was read unless the reader agreed.
+                FileAsRead? asRead = overChanges ? null : _readWhole;
+                var writing = Document.Current.WriteTo;
+
+                await Task.Run(() =>
+                {
+                    using (FileHold.ForSave(whole, asRead))
+                        ContentFile.Replace(whole, encoding, marked, writing);
+                });
+
+                Document.MarkSaved();
+                _readWhole = Stamped();
         }
         else
         {
@@ -276,7 +293,6 @@ public sealed class TextFile : IDisposable
             }
 
             Document.MarkSaved();
-            _readWhole = Stamped();
         }
 
         return (await _vfs.GetEntryAsync(Path))?.Size;

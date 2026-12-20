@@ -480,6 +480,112 @@ public class TextViewModelTests
         finally { File.Delete(path); }
     });
 
+    /// <summary>Shift-JIS, whose characters cannot be told apart a block at a time, so a file in it is read whole.</summary>
+    private static Encoding ShiftJis()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var encoding = Encoding.GetEncoding(932);
+        Assert.IsFalse(ContentFile.Reads(encoding), "a file in it is read whole, not streamed");
+        return encoding;
+    }
+
+    /// <summary>A page over a file written in Shift-JIS, read whole in it and switched to editing.</summary>
+    private static async Task<(TextViewModel Page, string Path, Encoding Encoding)> EditingAFileReadWhole(IShellServices shell, string text)
+    {
+        var encoding = ShiftJis();
+        var path = Path.Combine(TestTemp.Root, $"textvm_{Guid.NewGuid():N}.txt");
+        File.WriteAllBytes(path, encoding.GetBytes(text));
+
+        var vm = new TextViewModel(path, shell, VirtualFileSystem.Instance) { IsMonitoring = false };
+        await vm.LoadAsync(CancellationToken.None);
+        vm.SelectedEncoding = new Nexaflow.Features.Text.ViewModels.EncodingOption("Shift-JIS", encoding);
+        await vm.Settled;
+        Assert.AreEqual(text, vm.Document.ToString(), "read whole in the encoding chosen");
+
+        await vm.ToggleEditingCommand.ExecuteAsync(null);
+        Assert.IsTrue(vm.IsEditing);
+        return (vm, path, encoding);
+    }
+
+    [TestMethod]
+    [CoversNode("text-viewer-save")]
+    public void AFileReadWhole_UnchangedSinceItWasRead_IsSavedAtOnce_AndHeldOnlyWhileItIs() => AsyncPump.Run(async () =>
+    {
+        var shell = Substitute.For<IShellServices>();
+        var (vm, path, encoding) = await EditingAFileReadWhole(shell, "日本語\nalpha");
+        try
+        {
+            vm.Document.Write(ContentChange.Write(0, 0, "X"));
+            await vm.SaveCommand.ExecuteAsync(null);
+
+            CollectionAssert.AreEqual(encoding.GetBytes("X日本語\nalpha"), File.ReadAllBytes(path), "written in the encoding it was read in");
+            Assert.IsFalse(vm.IsDirty);
+            await shell.DidNotReceiveWithAnyArgs().ConfirmAsync(default!, default!, default);
+            File.WriteAllText(path, "another program"); // nothing holds it once the save is done
+        }
+        finally
+        {
+            vm.Dispose();
+            File.Delete(path);
+        }
+    });
+
+    [TestMethod]
+    [CoversNode("text-viewer-save")]
+    public void AFileReadWhole_ASaveOverAChangeAnotherProgramMade_AsksFirst() => AsyncPump.Run(async () =>
+    {
+        var shell = Substitute.For<IShellServices>();
+        var (vm, path, encoding) = await EditingAFileReadWhole(shell, "日本語\nalpha");
+        try
+        {
+            vm.Document.Write(ContentChange.Write(0, 0, "mine "));
+            File.WriteAllBytes(path, encoding.GetBytes("theirs\n"));
+
+            shell.ConfirmAsync(default!, default!, default).ReturnsForAnyArgs(false);
+            await vm.SaveCommand.ExecuteAsync(null);
+            CollectionAssert.AreEqual(encoding.GetBytes("theirs\n"), File.ReadAllBytes(path), "declined, the other program's change is not written over");
+            Assert.IsTrue(vm.IsDirty);
+
+            shell.ConfirmAsync(default!, default!, default).ReturnsForAnyArgs(true);
+            await vm.SaveCommand.ExecuteAsync(null);
+            CollectionAssert.AreEqual(encoding.GetBytes("mine 日本語\nalpha"), File.ReadAllBytes(path), "agreed, the reader's version is saved");
+            Assert.IsFalse(vm.IsDirty);
+            await shell.ReceivedWithAnyArgs(2).ConfirmAsync(default!, default!, default);
+        }
+        finally
+        {
+            vm.Dispose();
+            File.Delete(path);
+        }
+    });
+
+    [TestMethod]
+    [CoversNode("text-viewer-save")]
+    public void AFileReadWhole_ASaveWhileAnotherProgramWritesIt_IsRefused_AndTheEditStaysUnsaved() => AsyncPump.Run(async () =>
+    {
+        var shell = Substitute.For<IShellServices>();
+        var (vm, path, encoding) = await EditingAFileReadWhole(shell, "日本語\nalpha");
+        try
+        {
+            vm.Document.Write(ContentChange.Write(0, 0, "X"));
+
+            using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                await vm.SaveCommand.ExecuteAsync(null);
+
+            shell.Received(1).ShowError(Arg.Is<string>(message => message.Contains(vm.FileName)));
+            CollectionAssert.AreEqual(encoding.GetBytes("日本語\nalpha"), File.ReadAllBytes(path), "nothing is written over another program's writing");
+            Assert.IsTrue(vm.IsDirty, "the edit is kept, unsaved");
+
+            await vm.SaveCommand.ExecuteAsync(null);
+            CollectionAssert.AreEqual(encoding.GetBytes("X日本語\nalpha"), File.ReadAllBytes(path), "once it stops, the save goes in");
+        }
+        finally
+        {
+            vm.Dispose();
+            File.Delete(path);
+        }
+    });
+
     [TestMethod]
     [CoversNode("text-viewer-editing-toggle")]
     public void Editing_IsRefused_WhileAnotherProgramWritesTheFile() => AsyncPump.Run(async () =>

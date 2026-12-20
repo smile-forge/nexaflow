@@ -53,6 +53,24 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
             "class": "TextViewModelTests",
             "method": "ASave_WhileAnotherProgramWritesTheFile_IsRefused_AndTheEditStaysUnsaved"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AFileReadWhole_UnchangedSinceItWasRead_IsSavedAtOnce_AndHeldOnlyWhileItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AFileReadWhole_ASaveOverAChangeAnotherProgramMade_AsksFirst"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "AFileReadWhole_ASaveWhileAnotherProgramWritesIt_IsRefused_AndTheEditStaysUnsaved"
           }
         ]
       }
