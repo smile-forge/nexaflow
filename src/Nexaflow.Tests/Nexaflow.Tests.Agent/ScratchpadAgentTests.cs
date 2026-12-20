@@ -230,20 +230,19 @@ public class ScratchpadAgentTests
     [AgentCovers("tool:Scratchpad/scratchpad_remove_note")]
     [AgentCovers("action:Scratchpad/Scratchpad_NoteRemove")]
     [CoversNode("scratchpad-ai-act-remove-note")]
-    public void RemoveNote_SendsANoteToTheBinAsItsCloseButtonDoes_OnlyOnceTheUserAllows() => UiTurns.OnUi(async () =>
+    public void RemoveNote_SendsANoteToTheBinAsItsCloseButtonDoes_WithoutAsking() => UiTurns.OnUi(async () =>
     {
         var (byHand, handNote, byAgent, agentNote) = await TwoBoardsAsync();
         using var _ = byHand;
         using var __ = byAgent;
 
         handNote.RemoveCommand.Execute(null);
-        await byAgent.CalledAsync("scratchpad_remove_note", new JsonObject { ["id"] = IdOf(agentNote) }, approver: new RecordingApprover { BatchResult = false });
-        Assert.IsTrue(ModelOf(byAgent).Notes.Contains(agentNote), "a declined removal leaves the note where it is");
+
 
         var run = await byAgent.CalledAsync("scratchpad_remove_note", new JsonObject { ["id"] = IdOf(agentNote) });
 
         run.AssertCalledOnce("scratchpad_remove_note");
-        Assert.AreEqual(1, run.Approver.BatchRequests, "a note leaving the board is put to the user first");
+        Assert.AreEqual(0, run.Approver.BatchRequests, "the note goes to the recoverable bin, so nothing is asked");
         Assert.IsFalse(ModelOf(byAgent).Notes.Contains(agentNote));
         Assert.IsFalse(ModelOf(byHand).Notes.Contains(handNote));
         Assert.IsTrue(ModelOf(byAgent).RecycleBinSnapshot().Any(note => note.Id == IdOf(agentNote)), "it is in the bin, not gone");

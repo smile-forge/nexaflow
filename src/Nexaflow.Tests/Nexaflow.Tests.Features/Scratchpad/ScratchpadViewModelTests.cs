@@ -369,7 +369,7 @@ public class ScratchpadViewModelTests
         // What leaves the board or the bin for good asks first; reading, adding and restyling do not.
         var asking = tools.Where(t => t.Safety != ToolSafety.SafeOperation).Select(t => t.Name).Order().ToList();
         CollectionAssert.AreEqual(
-            new[] { "scratchpad_delete_from_bin", "scratchpad_empty_recycle_bin", "scratchpad_remove_note" }, asking);
+            new[] { "scratchpad_delete_from_bin", "scratchpad_empty_recycle_bin" }, asking);
         StringAssert.StartsWith(((IPageViewModel)vm).GetContext(), "Scratchpad");  // context names the board
         Assert.AreEqual("scratchpad", ((IPageViewModel)vm).GetSecurityContext());  // stable scope (aspect 4)
     }
