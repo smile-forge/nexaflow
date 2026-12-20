@@ -54,24 +54,24 @@ action:Console/ConsoleEnv_BrowseInitialCommand  unreviewed
 action:Console/ConsoleEnv_LocationsToggle  unreviewed
 action:Console/ConsoleEnv_Remove  unreviewed
 action:Console/ConsoleEnv_RemoveBinding  unreviewed
-action:Dicom/Dicom_ActualSize  unreviewed
-action:Dicom/Dicom_CinePlay  unreviewed
-action:Dicom/Dicom_ClearMeasurements  unreviewed
-action:Dicom/Dicom_Fit  unreviewed
-action:Dicom/Dicom_HidePatient  unreviewed
-action:Dicom/Dicom_Invert  unreviewed
-action:Dicom/Dicom_Preset_Bone  unreviewed
-action:Dicom/Dicom_Preset_Brain  unreviewed
-action:Dicom/Dicom_Preset_Default  unreviewed
-action:Dicom/Dicom_Preset_Lung  unreviewed
-action:Dicom/Dicom_Preset_Soft  unreviewed
-action:Dicom/Dicom_TagsToggle  unreviewed
-action:Dicom/Dicom_Tool_Angle  unreviewed
-action:Dicom/Dicom_Tool_Ellipse  unreviewed
-action:Dicom/Dicom_Tool_Length  unreviewed
-action:Dicom/Dicom_Tool_Pan  unreviewed
-action:Dicom/Dicom_Tool_Probe  unreviewed
-action:Dicom/Dicom_Tool_Rect  unreviewed
+action:Dicom/Dicom_ActualSize  no-tool: visual - the zoom of the person's own pane; dicom_capture_image gives the model the whole frame
+
+
+action:Dicom/Dicom_Fit  no-tool: visual - the zoom of the person's own pane; dicom_capture_image gives the model the whole frame
+
+
+
+
+
+
+
+action:Dicom/Dicom_TagsToggle  no-tool: visual - opens the tag drawer; dicom_read_tags gives the model the tags without it
+action:Dicom/Dicom_Tool_Angle  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Ellipse  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Length  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Pan  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Probe  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Rect  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
 action:Dotnet/Dotnet_OpenTargetButton  no-tool: starts whatever program the computer opens the file with
 action:Dotnet/Dotnet_RunButton  no-tool: deliberate (dotnet-ai-act) - what it runs may never end
 action:Dotnet/Dotnet_StartupButton  no-tool: chooses only what Run starts, which is withheld
@@ -713,11 +713,11 @@ action:Console/ConsoleEnv_Name  unreviewed
 action:Console/ConsoleEnv_TabTitle  unreviewed
 action:Console/ConsoleEnv_Variables  unreviewed
 action:Console/ConsoleView  unreviewed
-action:Dicom/Dicom_ContentTree  unreviewed
-action:Dicom/Dicom_FrameSlider  unreviewed
-action:Dicom/Dicom_Surface  unreviewed
-action:Dicom/Dicom_TagFilter  unreviewed
-action:Dicom/DicomView  unreviewed
+action:Dicom/Dicom_ContentTree  no-tool: a readout; dicom_list_contents gives the model the series and dicom_view_image shows one
+
+action:Dicom/Dicom_Surface  no-tool: the image itself; dicom_capture_image gives the model the frame
+action:Dicom/Dicom_TagFilter  no-tool: an input the dicom_read_tags tool takes as 'query'
+action:Dicom/DicomView  no-tool: the page itself, not something a user does
 action:Dotnet/Dotnet_Viewlet  no-tool: the viewlet itself
 action:Email/Email_AllHeaders  unreviewed
 action:Email/Email_HeaderRow  unreviewed

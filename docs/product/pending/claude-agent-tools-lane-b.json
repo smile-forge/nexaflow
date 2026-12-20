@@ -637,10 +637,198 @@
           }
         ]
       }
+    },
+    "dicom-ai-act-set-window": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "SetWindowResultAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "SettingTheWindow_LeavesTheViewerAsItsButtonsDo"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-go-to-frame": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GoToFrameResultAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "GoingToAFrame_AndPlayingTheCine_LeaveTheViewerAsTheSliderAndPlayButtonDo"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-play-cine": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "PlayCineResultAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "GoingToAFrame_AndPlayingTheCine_LeaveTheViewerAsTheSliderAndPlayButtonDo"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-measure": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "MeasureResultAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "Measuring_DrawsOnTheFrameAsTheMouseDoes_AndClearingEmptiesIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "Probing_ReadsThePixelAsTheProbeToolDoes"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-list-measurements": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "ListMeasurementsResultAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "Measuring_DrawsOnTheFrameAsTheMouseDoes_AndClearingEmptiesIt"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-clear-measurements": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "ClearMeasurementsResultAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "Measuring_DrawsOnTheFrameAsTheMouseDoes_AndClearingEmptiesIt"
+          }
+        ]
+      }
+    },
+    "dicom-ai-act-hide-patient": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.Ai.cs",
+          "class": "DicomViewModel",
+          "method": "HidePatientResultAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/DicomAgentTests.cs",
+            "class": "DicomAgentTests",
+            "method": "HidingThePatient_LeavesTheViewerAsTheSwitchDoes_AndTheModelCannotShowThemAgain"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 57,
+  "changed_sets": 71,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -651,6 +839,13 @@
     "audio-ai-act-read-tags",
     "audio-ai-act-set-player-options",
     "audio-ai-context",
+    "dicom-ai-act-clear-measurements",
+    "dicom-ai-act-go-to-frame",
+    "dicom-ai-act-hide-patient",
+    "dicom-ai-act-list-measurements",
+    "dicom-ai-act-measure",
+    "dicom-ai-act-play-cine",
+    "dicom-ai-act-set-window",
     "executable-ai-act",
     "executable-ai-act-extract-resources",
     "executable-ai-act-read-section",
