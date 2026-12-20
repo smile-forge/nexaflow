@@ -94,7 +94,7 @@ public sealed partial class SvgViewModel : ObservableObject, IPageViewModel, ICo
 
     public string? GetAiSystemPromptGuidance() =>
         "This is a static SVG (vector image) viewer. Use render_svg_image to see the artwork and get_svg_info " +
-        "for its dimensions, viewBox and element count.";
+        "for its dimensions, viewBox and element count; set_checkerboard shows or hides the transparency checkerboard on the user's screen.";
 
     /// <summary>The page closed: the artwork goes, once no frame still drawing it holds it.</summary>
     public void Dispose() => File.Dispose();

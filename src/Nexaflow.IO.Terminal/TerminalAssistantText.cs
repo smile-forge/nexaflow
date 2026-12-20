@@ -137,4 +137,37 @@ public static class TerminalAssistantText
 
     private static string Screen(string command, string screen)
         => $"`{command}` is a full-screen / interactive program. Current terminal screen:\n\n{Fence(screen)}";
+
+    /// <summary>The tool that lists the shell's variables.</summary>
+    public const string ListVariablesTool = "list_shell_variables";
+
+    /// <summary>The tool that sets one.</summary>
+    public const string SetVariableTool = "set_shell_variable";
+
+    /// <summary>The tool that lists the commands run in the shell, newest first.</summary>
+    public const string ListHistoryTool = "list_command_history";
+
+    /// <summary>The tool that reads what the terminal shows now.</summary>
+    public const string ReadScreenTool = "read_terminal_screen";
+
+    /// <summary>The variables the Environment panel lists, as the model reads them: <c>NAME=value</c> lines, those whose name or value holds
+    /// <paramref name="filter"/> (as the panel's filter box does) when there is one.</summary>
+    public static string VariablesReport(IEnumerable<EnvVar> variables, string? filter)
+    {
+        var shown = variables.Where(variable => string.IsNullOrWhiteSpace(filter)
+                                                || variable.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                                                || variable.Value.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                             .Select(variable => $"{variable.Name}={variable.Value}").ToList();
+        return shown.Count == 0
+            ? "No variables are listed" + (string.IsNullOrWhiteSpace(filter) ? ": the shell has not said what its variables are." : $" that match '{filter}'.")
+            : $"{shown.Count} variable(s):\n{string.Join('\n', shown)}";
+    }
+
+    /// <summary>The commands run in the shell, as the History panel lists them: newest first, one to a line.</summary>
+    public static string HistoryReport(IReadOnlyList<string> history)
+        => history.Count == 0 ? "No command has been run here yet." : $"{history.Count} command(s), newest first:\n{string.Join('\n', history)}";
+
+    /// <summary>What the terminal shows now, fenced — a full-screen program's screen, or the last rows of a shell's.</summary>
+    public static string ScreenReport(string screen)
+        => string.IsNullOrWhiteSpace(screen) ? "The terminal shows nothing." : $"The terminal shows:\n\n{Fence(screen)}";
 }

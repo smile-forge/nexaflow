@@ -82,19 +82,26 @@ public partial class TagEditorViewModel : ObservableObject
     private async Task PickArtAsync()
     {
         var path = await _shell.PickOpenFileAsync([".jpg", ".jpeg", ".png", ".bmp"]);
-        if (string.IsNullOrEmpty(path)) return;
-        try
-        {
-            _newArt = await _vfs.ReadAllBytesAsync(path);
-            _replaceArt = true;
-            ArtPreview = _newArt;
-            IsDirty = true;
+        if (!string.IsNullOrEmpty(path)) await UseArtFromAsync(path);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+
+        /// <summary>Makes the picture at <paramref name="path"/> the cover, as picking it does; false, with the page's error, when it cannot be read.</summary>
+        public async Task<bool> UseArtFromAsync(string path)
         {
-            _shell.ShowError(Str.Get("Audio.Error.ReadImageFailed"));
+            try
+            {
+                _newArt = await _vfs.ReadAllBytesAsync(path);
+                _replaceArt = true;
+                ArtPreview = _newArt;
+                IsDirty = true;
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                _shell.ShowError(Str.Get("Audio.Error.ReadImageFailed"));
+                return false;
+            }
         }
-    }
 
     [RelayCommand]
     private void RemoveArt()

@@ -28,8 +28,11 @@ internal sealed class FakeWindowHost : IWindowHost
     public void ShowAtPointer() { }
     public void OpenOptionsAt(string configName) { }
     public void OpenConfigureAt(Workspace? workspace, string configName) { }
-    public void ShowOverlay(object overlayViewModel) { }
-    public void CloseOverlay() { }
+    public void ShowOverlay(object overlayViewModel) => Overlay = overlayViewModel;
+
+        /// <summary>The feature overlay the window is showing, or null.</summary>
+        public object? Overlay { get; private set; }
+    public void CloseOverlay() => Overlay = null;
 
     public WindowPlacement? IntendedPlacement { get; set; }
     public void OpenAt(WindowPlacement placement) => IntendedPlacement = placement;
@@ -52,7 +55,10 @@ internal sealed class FakeWindowHost : IWindowHost
     public void RemoveTab(Page tab) => _tabs.Remove(tab);
     public void BringToFront(Page tab) { }
     public void SetActiveTab(Page tab) { }
-    public void ShowError(string message) { }
+    public void ShowError(string message) => Errors.Add(message);
+
+        /// <summary>What the window has been told went wrong, in order.</summary>
+        public List<string> Errors { get; } = [];
     public void ShowNotification(string message) { }
     /// <summary>The titles of the questions the person was asked, in order.</summary>
     public List<string> Questions { get; } = [];
@@ -67,7 +73,9 @@ internal sealed class FakeWindowHost : IWindowHost
         if (Answers is { } answer) (answer ? onConfirm : onCancel)?.Invoke();
     }
     public void ShowPrompt(string title, string label, string initialValue, Action<string> onConfirm, Action? onCancel = null) { }
-    public void AddRibbonPin(RibbonPinRequest request) { }
+    /// <summary>What was pinned to the ribbon, in order.</summary>
+    public List<RibbonPinRequest> Pins { get; } = [];
+    public void AddRibbonPin(RibbonPinRequest request) => Pins.Add(request);
     public void InsertChatInput(string text) { }
     public IReadOnlyList<QuickOpenTarget> GetRibbonQuickOpenTargets() => [];
     public void SubmitAiQuery(string query) { }

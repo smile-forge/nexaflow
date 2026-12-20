@@ -16,15 +16,15 @@ action:AIChat/Conversation_ContextRemove  no-tool: what a conversation carries t
 action:AIChat/Conversation_Rewind  no-tool: cuts away the conversation the model is part of
 action:AIChat/Conversation_ToggleContext  no-tool: visual - folds the context panel
 action:AIChat/Conversation_ToolBatchExpand  no-tool: visual - unfolds what a call did, which the model was told
-action:Audio/Audio_BackgroundToggle  unreviewed
-action:Audio/Audio_Chrome_Next  unreviewed
-action:Audio/Audio_Chrome_PlayPause  unreviewed
-action:Audio/Audio_LyricsToggle  unreviewed
-action:Audio/Audio_PlaylistToggle  unreviewed
-action:Audio/Audio_TagChangeArt  unreviewed
-action:Audio/Audio_TagRemoveArt  unreviewed
-action:Audio/Audio_TagSave  unreviewed
-action:Audio/Audio_TagsToggle  unreviewed
+
+action:Audio/Audio_Chrome_Next  no-tool: the window chrome's copy of Audio_Next; next_track moves on
+action:Audio/Audio_Chrome_PlayPause  no-tool: the window chrome's copy of Audio_PlayPause; control_playback plays and pauses
+action:Audio/Audio_LyricsToggle  no-tool: visual - folds the lyrics panel; read_lyrics gives the model the lyrics
+action:Audio/Audio_PlaylistToggle  no-tool: visual - folds the playlist drawer; read_playlist gives the model the queue
+
+
+
+action:Audio/Audio_TagsToggle  no-tool: visual - folds the tags panel; read_tags gives the model the tags
 action:Code/Code_MapReopen  no-tool: visual - unfolds the code map
 action:Code/Code_MapToggle  no-tool: visual - folds the code map
 
@@ -39,70 +39,70 @@ action:Compressed/Compressed_PasswordOk  no-tool: a password is the person's to 
 
 
 
-action:Console/Console_AddEnvVar  unreviewed
-action:Console/Console_Configure  unreviewed
-action:Console/Console_EnvEditCancel  unreviewed
-action:Console/Console_EnvEditSave  unreviewed
-action:Console/Console_EnvPickerCancel  unreviewed
-action:Console/Console_EnvPickOption  unreviewed
-action:Console/ConsoleEnv_Add  unreviewed
-action:Console/ConsoleEnv_BrowseInitialCommand  unreviewed
-action:Console/ConsoleEnv_LocationsToggle  unreviewed
-action:Console/ConsoleEnv_Remove  unreviewed
-action:Console/ConsoleEnv_RemoveBinding  unreviewed
-action:Dicom/Dicom_ActualSize  unreviewed
-action:Dicom/Dicom_CinePlay  unreviewed
-action:Dicom/Dicom_ClearMeasurements  unreviewed
-action:Dicom/Dicom_Fit  unreviewed
-action:Dicom/Dicom_HidePatient  unreviewed
-action:Dicom/Dicom_Invert  unreviewed
-action:Dicom/Dicom_Preset_Bone  unreviewed
-action:Dicom/Dicom_Preset_Brain  unreviewed
-action:Dicom/Dicom_Preset_Default  unreviewed
-action:Dicom/Dicom_Preset_Lung  unreviewed
-action:Dicom/Dicom_Preset_Soft  unreviewed
-action:Dicom/Dicom_TagsToggle  unreviewed
-action:Dicom/Dicom_Tool_Angle  unreviewed
-action:Dicom/Dicom_Tool_Ellipse  unreviewed
-action:Dicom/Dicom_Tool_Length  unreviewed
-action:Dicom/Dicom_Tool_Pan  unreviewed
-action:Dicom/Dicom_Tool_Probe  unreviewed
-action:Dicom/Dicom_Tool_Rect  unreviewed
+
+action:Console/Console_Configure  no-tool: opens the workspace's configuration for the person; list_console_environments and save_console_environment work what it edits
+action:Console/Console_EnvEditCancel  no-tool: closes an editor the person opened; set_shell_variable never opens one
+
+action:Console/Console_EnvPickerCancel  no-tool: dismissing the question opens the first environment; pick_environment names one
+
+
+action:Console/ConsoleEnv_BrowseInitialCommand  no-tool: a picker; save_console_environment takes the command as 'initial_command'
+action:Console/ConsoleEnv_LocationsToggle  no-tool: visual - folds the remembered folders; list_console_environments lists them
+
+
+action:Dicom/Dicom_ActualSize  no-tool: visual - the zoom of the person's own pane; dicom_capture_image gives the model the whole frame
+
+
+action:Dicom/Dicom_Fit  no-tool: visual - the zoom of the person's own pane; dicom_capture_image gives the model the whole frame
+
+
+
+
+
+
+
+action:Dicom/Dicom_TagsToggle  no-tool: visual - opens the tag drawer; dicom_read_tags gives the model the tags without it
+action:Dicom/Dicom_Tool_Angle  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Ellipse  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Length  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Pan  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Probe  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
+action:Dicom/Dicom_Tool_Rect  no-tool: arms the person's mouse for their own clicks; dicom_measure places a shape by its image coordinates
 action:Dotnet/Dotnet_OpenTargetButton  no-tool: starts whatever program the computer opens the file with
 action:Dotnet/Dotnet_RunButton  no-tool: deliberate (dotnet-ai-act) - what it runs may never end
 action:Dotnet/Dotnet_StartupButton  no-tool: chooses only what Run starts, which is withheld
 action:Dotnet/Dotnet_StopButton  no-tool: stops a command the user started; one the model started stops with its reply
 action:Dotnet/Dotnet_TargetButton  no-tool: each verb takes its target ('target')
-action:Email/Email_AttachmentTile  unreviewed
-action:Email/Email_HtmlSource  unreviewed
-action:Email/Email_OpenInBrowser  unreviewed
-action:Email/Email_PlainText  unreviewed
-action:Email/Email_Rendered  unreviewed
-action:Executable/Executable_CollapseDependencies  unreviewed
-action:Executable/Executable_DependencyDetailImportsLink  unreviewed
-action:Executable/Executable_DependencyDetailInspect  unreviewed
-action:Executable/Executable_DependencyTreeToggle  unreviewed
-action:Executable/Executable_ExtractAllResources  unreviewed
-action:Executable/Executable_LocateDependency  unreviewed
-action:Executable/Executable_RawManifest  unreviewed
-action:Executable/Executable_RescanStrings  unreviewed
-action:Executable/Executable_ScanButton  unreviewed
-action:Font/FontAddButton  unreviewed
-action:Font/FontCopyName  unreviewed
-action:Font/FontCopyPath  unreviewed
-action:Font/FontFaceChip  unreviewed
-action:Font/FontGlyphCell  unreviewed
-action:Font/FontGlyphNextPage  unreviewed
-action:Font/FontGlyphPrevPage  unreviewed
-action:Font/FontPickerCancel  unreviewed
-action:Font/FontPickerLoadFile  unreviewed
-action:Font/FontPickerRow  unreviewed
-action:Font/FontRemoveButton  unreviewed
+
+
+
+
+
+
+
+action:Executable/Executable_DependencyDetailInspect  no-tool: opens that module in an inspector tab of its own; read_section dependencies gives its path for the shell's open tools
+action:Executable/Executable_DependencyTreeToggle  no-tool: visual - the same graph as a tree or a diagram
+
+action:Executable/Executable_LocateDependency  no-tool: reveals a file in the file explorer, for the person; read_section dependencies gives the path
+
+
+
+
+action:Font/FontCopyName  no-tool: the clipboard is the person's
+action:Font/FontCopyPath  no-tool: the clipboard is the person's
+
+action:Font/FontGlyphCell  no-tool: the clipboard is the person's; read_glyph_map gives the model the characters
+
+
+action:Font/FontPickerCancel  no-tool: closes the picker the model does not need; add_installed_font and add_font_file take the choice straight
+
+
+
 action:Git/Git_BranchButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
 action:Git/Git_ManagerButton  no-tool: starts another program
 action:Git/Git_PullButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
 action:Git/Git_RemoveWorktreeButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
-action:Hdf5/Hdf5_DetailsToggle  unreviewed
+
 action:Help/Help_IndexButton  unreviewed
 
 
@@ -259,37 +259,37 @@ action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit to
 action:Logs/Log_CopySelected  no-tool: the clipboard is the person's; read_selected_lines gives the model the lines
 
 
-action:Model3D/Model3D_InspectorToggle  unreviewed
-action:Model3D/Model3D_ResetView  unreviewed
+action:Model3D/Model3D_InspectorToggle  no-tool: visual - folds the inspector; get_model_info gives the model the materials and what is not drawn
+
 action:Network/Net_Discover  unreviewed
 action:Network/Net_PanelTabClose  no-tool: closes the tab an device action made; the page offers the assistant no device action, so none is ever there to close
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
 action:OneDrive/OneDriveOpt_RemoveFolder  unreviewed
-action:Pdf/Pdf_ConversionDownload  unreviewed
-action:Pdf/Pdf_ConversionOfferDismiss  unreviewed
-action:Pdf/Pdf_ConvertDocument  unreviewed
-action:Pdf/Pdf_ConvertScans  unreviewed
-action:Pdf/Pdf_ConvertTo  unreviewed
-action:Pdf/Pdf_ExtractImages  unreviewed
-action:Pdf/Pdf_FallbackOpenExternal  unreviewed
-action:Pdf/Pdf_FindNext  unreviewed
-action:Pdf/Pdf_FindPrevious  unreviewed
-action:Pdf/Pdf_FitPage  unreviewed
-action:Pdf/Pdf_FitWidth  unreviewed
-action:Pdf/Pdf_OpenExternal  unreviewed
-action:Pdf/Pdf_PreviousPage  unreviewed
-action:Pdf/Pdf_Print  unreviewed
-action:Pdf/Pdf_Redo  unreviewed
-action:Pdf/Pdf_Save  unreviewed
-action:Pdf/Pdf_SaveAs  unreviewed
-action:Pdf/Pdf_ScansNoticeDismiss  unreviewed
-action:Pdf/Pdf_Sheet_Apply  unreviewed
-action:Pdf/Pdf_Sheet_Cancel  unreviewed
-action:Pdf/Pdf_SheetEdit  unreviewed
-action:Pdf/Pdf_TogglePanel  unreviewed
-action:Pdf/Pdf_Undo  unreviewed
-action:Pdf/Pdf_ZoomIn  unreviewed
-action:Pdf/Pdf_ZoomOut  unreviewed
+action:Pdf/Pdf_ConversionDownload  no-tool: fetches a model, the person's to download
+action:Pdf/Pdf_ConversionOfferDismiss  no-tool: puts away the offer of a model download, which the pdf_convert tool never raises
+action:Pdf/Pdf_ConvertDocument  no-tool: opens Convert's list; the pdf_convert tool converts at once
+action:Pdf/Pdf_ConvertScans  no-tool: opens Convert's list; the pdf_convert tool converts at once
+action:Pdf/Pdf_ConvertTo  no-tool: an input the pdf_convert tool takes as 'to'
+
+action:Pdf/Pdf_FallbackOpenExternal  no-tool: starts another program
+
+
+
+
+action:Pdf/Pdf_OpenExternal  no-tool: starts another program
+
+action:Pdf/Pdf_Print  no-tool: printing is the person's, on their own printer
+
+
+
+action:Pdf/Pdf_ScansNoticeDismiss  no-tool: visual - puts a notice away; pdf_read_scans reads the scans whether or not it shows
+action:Pdf/Pdf_Sheet_Apply  no-tool: the pdf_split_pages, pdf_merge_pages, pdf_set_margins and pdf_set_page_size tools apply their edit at once
+action:Pdf/Pdf_Sheet_Cancel  no-tool: the sheet is never opened by the tools, which apply at once
+action:Pdf/Pdf_SheetEdit  no-tool: opens the sheet the pdf_split_pages, pdf_merge_pages, pdf_set_margins and pdf_set_page_size tools do not need
+action:Pdf/Pdf_TogglePanel  no-tool: visual - folds the side panel
+
+
+
 action:Processes/Proc_CollapseAll  no-tool: visual - folds the tree; get_process_tree answers it whole
 action:Processes/Proc_ExpandAll  no-tool: visual - folds the tree; get_process_tree answers it whole
 action:Processes/Proc_RowExpand  no-tool: visual - folds the tree; get_process_tree answers it whole
@@ -398,8 +398,8 @@ action:Solver/Solver_Result_Copy  no-tool: the clipboard is the person's; solver
 
 action:Solver/Solver_SourceToggle  no-tool: visual - shows the LaTeX characters instead of the typeset form; solver_read_state gives the model the source
 action:Solver/Solver_TogglePalette  no-tool: visual - folds the keypad, a way to type; solver_set_definition writes any definition
-action:Svg/Svg_Checkerboard  unreviewed
-action:Svg/Svg_ResetView  unreviewed
+
+action:Svg/Svg_ResetView  no-tool: visual - fits the person's own pane; render_svg_image gives the model the whole drawing
 action:SystemInfo/EnvVars_AddEntry  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
 action:SystemInfo/EnvVars_EntryDown  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
 action:SystemInfo/EnvVars_EntryRemove  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
@@ -477,50 +477,50 @@ action:UsbProbe/UsbDevice_CopyDebug  no-tool: puts the debug details on the pers
 
 action:UsbProbe/UsbDevice_TileToggle  no-tool: visual - folds a live tool's tile; usb_device_tools lists every tool whether folded or not
 action:UsbProbe/UsbOpt_CheckNow  no-tool: fetches the vendor-name database over the network - the person's own setting
-action:Video/Video_BigPlay  unreviewed
-action:Video/Video_ClickCatcher  unreviewed
-action:Video/Video_CutOutFrame  unreviewed
-action:Video/Video_Fullscreen  unreviewed
-action:Video/Video_FullscreenClickCatcher  unreviewed
-action:Video/Video_GenerateDownload  unreviewed
-action:Video/Video_InfoToggle  unreviewed
-action:Video/Video_Keyframe  unreviewed
-action:Video/Video_Mute  unreviewed
-action:Video/Video_PlayPause  unreviewed
-action:Video/Video_SceneStripToggle  unreviewed
-action:Video/Video_Speed  unreviewed
-action:Video/Video_StepBack  unreviewed
-action:Video/Video_StepForward  unreviewed
-action:Video/Video_Subtitles  unreviewed
 
-action:Web/Web_Back  unreviewed
+
+
+action:Video/Video_Fullscreen  no-tool: visual - the person's own window; the picture is the same
+action:Video/Video_FullscreenClickCatcher  no-tool: the fullscreen window's copy of Video_ClickCatcher; video_playback plays and pauses
+action:Video/Video_GenerateDownload  no-tool: fetches a model, the person's to download
+action:Video/Video_InfoToggle  no-tool: visual - folds the info panel; get_media_info gives the model what it lists
+
+
+
+action:Video/Video_SceneStripToggle  no-tool: visual - folds the strip; video_go_to_scene lists its scenes
+
+
+
+
+
+
 action:Web/Web_CertificateBack  no-tool: leaving a site whose certificate failed is the user's call on whom to trust
 action:Web/Web_CertificateContinue  no-tool: going past a certificate that failed is the user's own risk to take, never the model's
 action:Web/Web_CertificateHeading  no-tool: text, not an action - the certificate panel's heading
 action:Web/Web_ClearHistory  no-tool: empties the user's own browsing history
 action:Web/Web_CrashedHeading  no-tool: text, not an action - the stopped page's panel heading
-action:Web/Web_CrashedReload  gap - reloading a page that stopped, as Web_Reload does
-action:Web/Web_DownloadCancel  gap - the workspace's downloads, cancelled by the model
-action:Web/Web_DownloadFolder  gap - a download shown in its folder by the model
+
+
+
 action:Web/Web_DownloadList  no-tool: a list, not an action - the downloads the flyout shows
-action:Web/Web_DownloadOpen  gap - a download opened by the model
+
 action:Web/Web_Downloads  no-tool: visual - opens the list of the workspace's downloads
 action:Web/Web_DownloadsClear  no-tool: visual - tidies the user's downloads list; the files stay
-action:Web/Web_FallbackInstallRuntime  unreviewed
-action:Web/Web_FallbackOpenExternal  unreviewed
-action:Web/Web_Find  gap - finding text on the page, which the model sees only as a picture
-action:Web/Web_FindClose  gap - finding text on the page
+action:Web/Web_FallbackInstallRuntime  no-tool: installs the browser runtime, which is the person's to download
+action:Web/Web_FallbackOpenExternal  no-tool: starts another program
+
+
 action:Web/Web_FindCount  no-tool: text, not an action - how many matches the find bar found
-action:Web/Web_FindMatchCase  gap - finding text on the page
-action:Web/Web_FindNext  gap - finding text on the page
-action:Web/Web_FindPrevious  gap - finding text on the page
-action:Web/Web_FindText  gap - finding text on the page
-action:Web/Web_Forward  unreviewed
+
+
+
+
+
 action:Web/Web_FullScreen  no-tool: a window, not an action - the page over the whole display, which the page itself asks for
-action:Web/Web_OpenExternal  unreviewed
-action:Web/Web_Pin  gap - pinning the page to the ribbon
+action:Web/Web_OpenExternal  no-tool: starts another program
+
 action:Web/Web_Print  no-tool: opens the print preview, which the user drives
-action:Web/Web_Reload  unreviewed
+
 action:Web/Web_Security  no-tool: visual - opens the connection's details
 action:Web/Web_SecurityDetails  no-tool: text, not an action - the connection's details
 action:Web/Web_Sound  no-tool: whether a page is heard is the user's to choose
@@ -597,44 +597,44 @@ action:Writing/Writing_Print  no-tool: printing is the person's, on their own pr
 
 action:Writing/Writing_TranslateCancel  no-tool: visual - closes the translate panel
 
-action:Wsl/Wsl_AddEnvVar  unreviewed
-action:Wsl/Wsl_AddSync  unreviewed
-action:Wsl/Wsl_ClearRuns  unreviewed
-action:Wsl/Wsl_CopyFromWindows  unreviewed
-action:Wsl/Wsl_EnvEditCancel  unreviewed
-action:Wsl/Wsl_EnvEditSave  unreviewed
-action:Wsl/Wsl_EnvLive  unreviewed
-action:Wsl/Wsl_EnvStartup  unreviewed
-action:Wsl/Wsl_OpenInBrowser  unreviewed
-action:Wsl/Wsl_PasteFiles  unreviewed
-action:Wsl/Wsl_RemoteShow  unreviewed
-action:Wsl/Wsl_RemoteStop  unreviewed
-action:Wsl/Wsl_Run  unreviewed
-action:Wsl/Wsl_RunClose  unreviewed
-action:Wsl/Wsl_RunCopy  unreviewed
-action:Wsl/Wsl_RunStop  unreviewed
-action:Wsl/Wsl_SyncBrowse  unreviewed
-action:Wsl/Wsl_SyncCancel  unreviewed
-action:Wsl/Wsl_SyncEdit  unreviewed
-action:Wsl/Wsl_SyncPause  unreviewed
-action:Wsl/Wsl_SyncRemove  unreviewed
-action:Wsl/Wsl_SyncResume  unreviewed
-action:Wsl/Wsl_SyncSave  unreviewed
+
+
+
+action:Wsl/Wsl_CopyFromWindows  no-tool: the person's own files, picked; copy_file copies a file into the distro's folder
+action:Wsl/Wsl_EnvEditCancel  no-tool: closes an editor the person opened; set_shell_variable never opens one
+
+action:Wsl/Wsl_EnvLive  no-tool: an input list_shell_variables takes as 'environment'
+action:Wsl/Wsl_EnvStartup  no-tool: an input list_shell_variables takes as 'environment'
+action:Wsl/Wsl_OpenInBrowser  no-tool: open_page opens the shell's folder in the file browser
+action:Wsl/Wsl_PasteFiles  no-tool: the clipboard is the person's; copy_file copies a file into the distro's folder
+action:Wsl/Wsl_RemoteShow  no-tool: visual - brings the shell's tab into view, which the model's own page already is
+
+
+
+action:Wsl/Wsl_RunCopy  no-tool: the clipboard is the person's; read_background_run gives the model the output
+
+action:Wsl/Wsl_SyncBrowse  no-tool: a picker; save_folder_sync takes the folder as 'windows_folder'
+action:Wsl/Wsl_SyncCancel  no-tool: closes an editor the person opened; save_folder_sync never leaves one open
+
+
+
+
+
 action:AIChat/AiChat_Conversations  no-tool: a list; search_page finds in it and show_search_results narrows it
 action:AIChat/AiChat_DateFilter  no-tool: show_search_results narrows the list to what the model chooses
 action:AIChat/AiChatPage  no-tool: the page itself
 action:AIChat/Conversation_Thread  no-tool: a readout; the model is told the conversation
 action:AIChat/Conversation_TokenFooter  no-tool: a readout
 action:AIChat/ConversationView  no-tool: the page itself
-action:Audio/Audio_Lyrics  unreviewed
-action:Audio/Audio_LyricsEmpty  unreviewed
-action:Audio/Audio_Playlist  unreviewed
-action:Audio/Audio_Position  unreviewed
-action:Audio/Audio_QueuePosition  unreviewed
-action:Audio/Audio_Volume  unreviewed
-action:Audio/Audio_Waveform  unreviewed
-action:Audio/AudioView  unreviewed
-action:Audio/Audio_TagTitle  unreviewed
+action:Audio/Audio_Lyrics  no-tool: a readout; read_lyrics gives the model the lyrics, and seek moves to a line
+action:Audio/Audio_LyricsEmpty  no-tool: a readout; read_lyrics says when there are none
+
+action:Audio/Audio_Position  no-tool: a readout; read_now_playing gives the model the position
+action:Audio/Audio_QueuePosition  no-tool: a readout; read_now_playing and read_playlist give the model the track's place
+
+action:Audio/Audio_Waveform  no-tool: visual - the shape of the track; seek moves the playhead as clicking it does
+action:Audio/AudioView  no-tool: the page itself, not something a user does
+
 action:Code/Code_Map  no-tool: a readout of the file's structure and imports; list_declarations and get_editor_text give the model both
 action:Code/CodeView  no-tool: the page itself
 action:Code/Editor_ChangeBanner  no-tool: a readout; the model is told it in the page's context
@@ -650,91 +650,91 @@ action:Compressed/Compressed_PasswordEntry  no-tool: a password is the person's 
 action:Compressed/Compressed_SignatureText  no-tool: a readout; the page context states the signature and verify_archive_signature checks it
 action:Compressed/Compressed_Status  no-tool: a readout; each tool answers with the status it leaves
 action:Compressed/CompressedView  no-tool: visual - the page itself, not an action
-action:Console/Console_EnvCopy  unreviewed
-action:Console/Console_EnvEdit  unreviewed
-action:Console/Console_EnvEditName  unreviewed
-action:Console/Console_EnvEditScope  unreviewed
-action:Console/Console_EnvEditValue  unreviewed
-action:Console/Console_EnvFilter  unreviewed
-action:Console/Console_EnvironmentTab  unreviewed
-action:Console/Console_EnvList  unreviewed
-action:Console/Console_EnvPickerAlwaysUse  unreviewed
-action:Console/Console_FilesList  unreviewed
-action:Console/Console_FilesTab  unreviewed
-action:Console/Console_History  unreviewed
-action:Console/Console_Path  unreviewed
-action:Console/Console_Running  unreviewed
-action:Console/Console_SidePanelTabs  unreviewed
-action:Console/Console_Terminal  unreviewed
-action:Console/ConsoleEnv_BindingEnv  unreviewed
-action:Console/ConsoleEnv_InitialCommand  unreviewed
-action:Console/ConsoleEnv_List  unreviewed
-action:Console/ConsoleEnv_Name  unreviewed
-action:Console/ConsoleEnv_TabTitle  unreviewed
-action:Console/ConsoleEnv_Variables  unreviewed
-action:Console/ConsoleView  unreviewed
-action:Dicom/Dicom_ContentTree  unreviewed
-action:Dicom/Dicom_FrameSlider  unreviewed
-action:Dicom/Dicom_Surface  unreviewed
-action:Dicom/Dicom_TagFilter  unreviewed
-action:Dicom/DicomView  unreviewed
+action:Console/Console_EnvCopy  no-tool: the clipboard is the person's
+action:Console/Console_EnvEdit  no-tool: opens the editor on a variable; set_shell_variable changes it by name
+
+
+
+
+action:Console/Console_EnvironmentTab  no-tool: visual - which side panel is open; list_shell_variables gives the model the variables
+
+
+action:Console/Console_FilesList  no-tool: a readout; the page's context names the shell's folder and get_file_list lists it
+action:Console/Console_FilesTab  no-tool: visual - which side panel is open
+
+action:Console/Console_Path  no-tool: a readout; the page's context gives the model the shell's folder
+action:Console/Console_Running  no-tool: a readout; the page's context tells the model a command is running
+action:Console/Console_SidePanelTabs  no-tool: visual - which side panel is open
+action:Console/Console_Terminal  no-tool: the terminal itself; run_command types into it and read_terminal_screen gives the model its screen
+
+
+
+
+
+
+action:Console/ConsoleView  no-tool: the page itself, not something a user does
+action:Dicom/Dicom_ContentTree  no-tool: a readout; dicom_list_contents gives the model the series and dicom_view_image shows one
+
+action:Dicom/Dicom_Surface  no-tool: the image itself; dicom_capture_image gives the model the frame
+action:Dicom/Dicom_TagFilter  no-tool: an input the dicom_read_tags tool takes as 'query'
+action:Dicom/DicomView  no-tool: the page itself, not something a user does
 action:Dotnet/Dotnet_Viewlet  no-tool: the viewlet itself
-action:Email/Email_AllHeaders  unreviewed
-action:Email/Email_HeaderRow  unreviewed
-action:Email/Email_HtmlSourceBody  unreviewed
-action:Email/Email_PlainTextBody  unreviewed
-action:Email/Email_RenderedBody  unreviewed
-action:Email/EmailView  unreviewed
-action:Executable/Executable_AnalysisCards  unreviewed
-action:Executable/Executable_DependencyDetail  unreviewed
-action:Executable/Executable_DependencyDetailFunctions  unreviewed
-action:Executable/Executable_DependencyDetailName  unreviewed
-action:Executable/Executable_DependencyDetailSplitter  unreviewed
-action:Executable/Executable_DependencyTree  unreviewed
-action:Executable/Executable_DependencyViewport  unreviewed
-action:Executable/Executable_DotnetCards  unreviewed
-action:Executable/Executable_EntropyHeatmap  unreviewed
-action:Executable/Executable_ExportList  unreviewed
-action:Executable/Executable_ImportTree  unreviewed
-action:Executable/Executable_ManifestXml  unreviewed
-action:Executable/Executable_ResourceTree  unreviewed
-action:Executable/Executable_ScanResult  unreviewed
-action:Executable/Executable_SectionTree  unreviewed
-action:Executable/Executable_StringLength  unreviewed
-action:Executable/Executable_StringList  unreviewed
-action:Executable/Executable_Tab_Analysis  unreviewed
-action:Executable/Executable_Tab_Dependencies  unreviewed
-action:Executable/Executable_Tab_Dotnet  unreviewed
-action:Executable/Executable_Tab_ImportsExports  unreviewed
-action:Executable/Executable_Tab_Manifest  unreviewed
-action:Executable/Executable_Tab_Overview  unreviewed
-action:Executable/Executable_Tab_Resources  unreviewed
-action:Executable/Executable_Tab_Strings  unreviewed
-action:Executable/ExecutableView  unreviewed
-action:Font/FontDetailsPanel  unreviewed
-action:Font/FontGlyphMap  unreviewed
-action:Font/FontList  unreviewed
-action:Font/FontPickerList  unreviewed
-action:Font/FontPickerSearch  unreviewed
-action:Font/FontPreviewInput  unreviewed
-action:Font/FontSizeSlider  unreviewed
-action:Font/FontView  unreviewed
+action:Email/Email_AllHeaders  no-tool: visual - folds the details; read_email gives the model every header
+action:Email/Email_HeaderRow  no-tool: a readout; read_email gives the model every header
+action:Email/Email_HtmlSourceBody  no-tool: a readout; read_email gives the model the HTML source with 'part' html_source
+action:Email/Email_PlainTextBody  no-tool: a readout; read_email gives the model the body text
+action:Email/Email_RenderedBody  no-tool: a readout; read_email gives the model the body text
+action:Email/EmailView  no-tool: the page itself, not something a user does
+action:Executable/Executable_AnalysisCards  no-tool: a readout; read_section gives the model the analysis cards
+action:Executable/Executable_DependencyDetail  no-tool: a readout; read_section gives the model the picked module's detail - read_section dependencies with 'module'
+action:Executable/Executable_DependencyDetailFunctions  no-tool: a readout; read_section gives the model the functions the importer uses - read_section dependencies with 'module'
+action:Executable/Executable_DependencyDetailName  no-tool: a readout; read_section gives the model the picked module's name - read_section dependencies with 'module'
+action:Executable/Executable_DependencyDetailSplitter  no-tool: visual - the width of the detail pane
+action:Executable/Executable_DependencyTree  no-tool: a readout; read_section gives the model the dependency tree - read_section dependencies
+action:Executable/Executable_DependencyViewport  no-tool: visual - pans and zooms the diagram of the graph read_section dependencies gives in words
+action:Executable/Executable_DotnetCards  no-tool: a readout; read_section gives the model the .NET cards - read_section dotnet
+action:Executable/Executable_EntropyHeatmap  no-tool: visual - the entropy strip, whose figures read_section analysis gives; opening a sample in the hex page is the person's
+action:Executable/Executable_ExportList  no-tool: a readout; read_section gives the model the exports - read_section imports_exports
+action:Executable/Executable_ImportTree  no-tool: a readout; read_section gives the model the imports - read_section imports_exports
+action:Executable/Executable_ManifestXml  no-tool: a readout; read_section gives the model the manifest as written - read_section manifest
+action:Executable/Executable_ResourceTree  no-tool: a readout; read_section gives the model the resources - read_section resources
+action:Executable/Executable_ScanResult  no-tool: a readout; scan_with_antivirus answers the model with it
+action:Executable/Executable_SectionTree  no-tool: a readout; read_section gives the model the sections - read_section overview
+
+action:Executable/Executable_StringList  no-tool: a readout; read_section gives the model the strings - read_section strings
+
+
+
+
+
+
+
+
+action:Executable/ExecutableView  no-tool: the page itself, not something a user does
+action:Font/FontDetailsPanel  no-tool: a readout; get_font_details gives the model the details
+action:Font/FontGlyphMap  no-tool: a readout; read_glyph_map gives the model the glyph map
+
+action:Font/FontPickerList  no-tool: a readout; list_installed_fonts gives the model the installed families
+action:Font/FontPickerSearch  no-tool: an input list_installed_fonts takes as 'filter'
+
+
+action:Font/FontView  no-tool: the page itself, not something a user does
 action:Git/Git_ActionResult  no-tool: a readout of what the user's own action did
 action:Git/Git_LastCommitLine  no-tool: a readout; the model is told it (git-ai-context)
 action:Git/Git_StatusLine  no-tool: a readout; the model is told it (git-ai-context)
 action:Git/Git_Viewlet  no-tool: the viewlet itself
 action:Git/Git_WorktreeBadge  no-tool: a readout; git_worktrees tells the model the same
-action:Hdf5/Hdf5_AttributeFilter  unreviewed
-action:Hdf5/Hdf5_Attributes  unreviewed
-action:Hdf5/Hdf5_ColumnOffset  unreviewed
-action:Hdf5/Hdf5_GroupSummary  unreviewed
-action:Hdf5/Hdf5_ObjectDetails  unreviewed
-action:Hdf5/Hdf5_SliceColAxis  unreviewed
-action:Hdf5/Hdf5_SliceRowAxis  unreviewed
-action:Hdf5/Hdf5_StorageDetails  unreviewed
-action:Hdf5/Hdf5_Table  unreviewed
-action:Hdf5/Hdf5_TreeFilter  unreviewed
-action:Hdf5/Hdf5View  unreviewed
+
+action:Hdf5/Hdf5_Attributes  no-tool: a readout; hdf5_describe gives the model the attributes and the page context the selected object's
+
+action:Hdf5/Hdf5_GroupSummary  no-tool: a readout; the page context gives the model the group's members by kind
+action:Hdf5/Hdf5_ObjectDetails  no-tool: a readout; hdf5_describe gives the model the object's details
+
+
+action:Hdf5/Hdf5_StorageDetails  no-tool: a readout; hdf5_describe gives the model the object's storage
+action:Hdf5/Hdf5_Table  no-tool: a readout; the page context holds the rows on screen and hdf5_read gives the model any part of the dataset
+
+action:Hdf5/Hdf5View  no-tool: the page itself, not something a user does
 action:Help/Help_Document  unreviewed
 action:Help/Help_OtherResults  unreviewed
 action:Help/Help_SearchBox  unreviewed
@@ -848,9 +848,9 @@ action:Logs/Log_FilterStartTime  no-tool: an input of set_time_filter, which tak
 action:Logs/LogView  no-tool: the page itself
 action:Logs/Log_Format  no-tool: a readout of what the page shows, not something a user does
 action:Logs/Log_Lines  no-tool: a readout of what the page shows, not something a user does
-action:Model3D/Model3D_Stage  unreviewed
-action:Model3D/Model3D_ViewCube  unreviewed
-action:Model3D/Model3DView  unreviewed
+action:Model3D/Model3D_Stage  no-tool: the viewport itself; capture_viewport_image gives the model what it draws
+
+action:Model3D/Model3DView  no-tool: the page itself, not something a user does
 action:Model3D/Model3D_NotRendered  no-tool: a readout of what the page shows, not something a user does
 action:Network/Net_Column_Detail  no-tool: visual - a column of the device list; the context lists every device with these
 action:Network/Net_Column_Device  no-tool: visual - a column of the device list; the context lists every device with these
@@ -869,46 +869,46 @@ action:Notebook/Notebook_Scroller  no-tool: visual - scrolls the cells; read_cel
 action:Notebook/NotebookView  no-tool: the page itself
 action:OneDrive/OneDriveOpt_AddNotice  unreviewed
 action:OneDrive/OneDriveOpt_Shown  unreviewed
-action:Pdf/Pdf_Contents  unreviewed
-action:Pdf/Pdf_ContentsEmpty  unreviewed
-action:Pdf/Pdf_ConversionNotice  unreviewed
-action:Pdf/Pdf_Find  unreviewed
-action:Pdf/Pdf_FindStatus  unreviewed
-action:Pdf/Pdf_Margins_Across  unreviewed
-action:Pdf/Pdf_Margins_Bottom  unreviewed
-action:Pdf/Pdf_Margins_Down  unreviewed
-action:Pdf/Pdf_Margins_Left  unreviewed
-action:Pdf/Pdf_Margins_Right  unreviewed
-action:Pdf/Pdf_Margins_SameScale  unreviewed
-action:Pdf/Pdf_Margins_Top  unreviewed
-action:Pdf/Pdf_Margins_Unit  unreviewed
-action:Pdf/Pdf_Merge_Booklet  unreviewed
-action:Pdf/Pdf_Merge_BookletCut  unreviewed
-action:Pdf/Pdf_Merge_Direction  unreviewed
-action:Pdf/Pdf_Merge_Paper  unreviewed
-action:Pdf/Pdf_Merge_Parts  unreviewed
-action:Pdf/Pdf_PageCount  unreviewed
-action:Pdf/Pdf_PageNumber  unreviewed
-action:Pdf/Pdf_Pages  unreviewed
-action:Pdf/Pdf_PanelStatus  unreviewed
-action:Pdf/Pdf_Properties  unreviewed
-action:Pdf/Pdf_Sheet_Edit  unreviewed
-action:Pdf/Pdf_Size_Fit  unreviewed
-action:Pdf/Pdf_Size_Height  unreviewed
-action:Pdf/Pdf_Size_Orientation  unreviewed
-action:Pdf/Pdf_Size_Paper  unreviewed
-action:Pdf/Pdf_Size_Unit  unreviewed
-action:Pdf/Pdf_Size_Width  unreviewed
-action:Pdf/Pdf_Split_Direction  unreviewed
-action:Pdf/Pdf_Split_Order  unreviewed
-action:Pdf/Pdf_Split_Parts  unreviewed
-action:Pdf/Pdf_Splitter  unreviewed
-action:Pdf/Pdf_Tab_Contents  unreviewed
-action:Pdf/Pdf_Tab_Pages  unreviewed
-action:Pdf/Pdf_Tab_Properties  unreviewed
-action:Pdf/Pdf_Thumbnails  unreviewed
-action:Pdf/Pdf_Zoom  unreviewed
-action:Pdf/PdfView  unreviewed
+action:Pdf/Pdf_Contents  no-tool: a readout; pdf_outline gives the model the table of contents
+action:Pdf/Pdf_ContentsEmpty  no-tool: a readout; the page context says whether there is a table of contents
+action:Pdf/Pdf_ConversionNotice  no-tool: a readout of a model download the person starts and watches
+
+action:Pdf/Pdf_FindStatus  no-tool: a readout; the page context and pdf_show_find give the model what the find bar shows
+action:Pdf/Pdf_Margins_Across  no-tool: an input the pdf_set_margins tool takes as 'across'
+action:Pdf/Pdf_Margins_Bottom  no-tool: an input the pdf_set_margins tool takes as 'bottom'
+action:Pdf/Pdf_Margins_Down  no-tool: an input the pdf_set_margins tool takes as 'down'
+action:Pdf/Pdf_Margins_Left  no-tool: an input the pdf_set_margins tool takes as 'left'
+action:Pdf/Pdf_Margins_Right  no-tool: an input the pdf_set_margins tool takes as 'right'
+action:Pdf/Pdf_Margins_SameScale  no-tool: an input the pdf_set_margins tool takes as 'same_scale'
+action:Pdf/Pdf_Margins_Top  no-tool: an input the pdf_set_margins tool takes as 'top'
+action:Pdf/Pdf_Margins_Unit  no-tool: an input the pdf_set_margins tool takes as 'unit'
+action:Pdf/Pdf_Merge_Booklet  no-tool: an input the pdf_merge_pages tool takes as 'booklet'
+action:Pdf/Pdf_Merge_BookletCut  no-tool: an input the pdf_merge_pages tool takes as 'cut'
+action:Pdf/Pdf_Merge_Direction  no-tool: an input the pdf_merge_pages tool takes as 'direction'
+action:Pdf/Pdf_Merge_Paper  no-tool: an input the pdf_merge_pages tool takes as 'paper'
+action:Pdf/Pdf_Merge_Parts  no-tool: an input the pdf_merge_pages tool takes as 'per_sheet'
+action:Pdf/Pdf_PageCount  no-tool: a readout; pdf_get_info and the page context give the model the page count
+
+action:Pdf/Pdf_Pages  no-tool: visual - the page thumbnails; pdf_page_image shows the model a page
+action:Pdf/Pdf_PanelStatus  no-tool: a readout; the page context gives the model what the panel says
+action:Pdf/Pdf_Properties  no-tool: a readout; pdf_get_info gives the model the document's properties
+action:Pdf/Pdf_Sheet_Edit  no-tool: picks which sheet is open; each edit is a tool of its own
+
+action:Pdf/Pdf_Size_Height  no-tool: an input the pdf_set_page_size tool takes as 'height'
+
+
+action:Pdf/Pdf_Size_Unit  no-tool: an input the pdf_set_page_size tool takes as 'unit'
+action:Pdf/Pdf_Size_Width  no-tool: an input the pdf_set_page_size tool takes as 'width'
+action:Pdf/Pdf_Split_Direction  no-tool: an input the pdf_split_pages tool takes as 'direction'
+action:Pdf/Pdf_Split_Order  no-tool: an input the pdf_split_pages tool takes as 'order'
+action:Pdf/Pdf_Split_Parts  no-tool: an input the pdf_split_pages tool takes as 'parts'
+action:Pdf/Pdf_Splitter  no-tool: visual - the divider between the panel and the pages
+action:Pdf/Pdf_Tab_Contents  no-tool: visual - which list the side panel shows; pdf_outline gives the contents
+action:Pdf/Pdf_Tab_Pages  no-tool: visual - which list the side panel shows
+action:Pdf/Pdf_Tab_Properties  no-tool: visual - which list the side panel shows; pdf_get_info gives the properties
+action:Pdf/Pdf_Thumbnails  no-tool: visual - the page thumbnails; pdf_page_image shows the model a page
+action:Pdf/Pdf_Zoom  no-tool: a readout; the page context gives the model the zoom
+action:Pdf/PdfView  no-tool: the page itself, not something a user does
 action:Processes/Proc_ViewDetails  no-tool: opens the process page; open_page (the shell tool) opens ProcessDetail with its pid
 action:Processes/ProcessDetail_Handles  no-tool: a readout; load_handles reads and answers them, search_page looks in them
 action:Processes/ProcessDetail_Modules  no-tool: a readout; search_page looks in the modules on screen
@@ -1118,8 +1118,8 @@ action:Solver/Solver_ResultBody  no-tool: a readout of an answer; solver_read_st
 action:Solver/Solver_Results  no-tool: a readout of the answers; solver_read_state gives the model every answer
 action:Solver/Solver_TextInput  no-tool: the editor's text surface; solver_set_definition writes it
 action:Solver/SolverView  no-tool: the page itself
-action:Svg/Svg_Canvas  unreviewed
-action:Svg/SvgView  unreviewed
+action:Svg/Svg_Canvas  no-tool: the drawing itself; render_svg_image gives the model what it draws
+action:Svg/SvgView  no-tool: the page itself, not something a user does
 action:SystemInfo/EnvVars_Filter  no-tool: narrows the list on screen; search_page looks and show_search_results narrows it
 action:SystemInfo/EnvVars_List  no-tool: a readout; get_environment_variables lists them
 action:SystemInfo/EnvVars_NewEntry  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
@@ -1211,20 +1211,20 @@ action:UsbProbe/UsbDevice_Tiles  no-tool: a readout; usb_device_tools lists ever
 action:UsbProbe/UsbDeviceView  no-tool: visual - the page itself, not an action
 action:UsbProbe/UsbOpt_CheckMonthly  no-tool: the person's own setting for when the vendor-name database is fetched
 action:UsbProbe/UsbProbeView  no-tool: visual - the page itself, not an action
-action:Video/Video_GenerateKeepOut  unreviewed
-action:Video/Video_GenerateLength  unreviewed
-action:Video/Video_GenerateOptions  unreviewed
-action:Video/Video_GeneratePrompt  unreviewed
-action:Video/Video_GenerateSeed  unreviewed
-action:Video/Video_GenerateShape  unreviewed
-action:Video/Video_GenerateSize  unreviewed
-action:Video/Video_SeekBar  unreviewed
-action:Video/Video_Speed_1_25x  unreviewed
-action:Video/Video_Speed_1_5x  unreviewed
-action:Video/Video_Speed_1x  unreviewed
-action:Video/Video_Speed_2x  unreviewed
-action:Video/Video_Volume  unreviewed
-action:Video/VideoView  unreviewed
+action:Video/Video_GenerateKeepOut  no-tool: an input the generate_video tool takes as 'negative_prompt'
+action:Video/Video_GenerateLength  no-tool: an input the generate_video tool takes as 'seconds'
+action:Video/Video_GenerateOptions  no-tool: the options generate_video takes, as a group
+action:Video/Video_GeneratePrompt  no-tool: an input the generate_video tool takes as 'prompt'
+action:Video/Video_GenerateSeed  no-tool: an input the generate_video tool takes as 'seed'
+action:Video/Video_GenerateShape  no-tool: an input the generate_video tool takes as 'shape'
+action:Video/Video_GenerateSize  no-tool: an input the generate_video tool takes as 'resolution'
+
+
+
+
+
+
+action:Video/VideoView  no-tool: the page itself, not something a user does
 action:VirtualDisk/VirtualDisk_Contents  no-tool: a readout; list_files lists what is inside the image
 action:VirtualDisk/VirtualDisk_Format  no-tool: a readout; the page context names the image and its capacity
 action:VirtualDisk/VirtualDisk_Status  no-tool: a readout; each tool answers with the status it leaves
@@ -1245,9 +1245,9 @@ action:Visuals.Avalonia.FilePane/FileList_OutlineToggle  unreviewed
 action:Visuals.Avalonia.FilePane/FileListRetryButton  unreviewed
 action:Visuals.Avalonia.FilePane/FileListView  unreviewed
 action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed
-action:Web/Web_Address  unreviewed
-action:Web/Web_FallbackPanel  unreviewed
-action:Web/Web_View  unreviewed
+
+action:Web/Web_FallbackPanel  no-tool: the page itself, not something a user does
+action:Web/Web_View  no-tool: the page itself, not something a user does
 action:WindowsApps/WindowsApps_AddOns  unreviewed
 action:WindowsApps/WindowsApps_AdvancedOptions  unreviewed
 action:WindowsApps/WindowsApps_AdvancedPane  unreviewed
@@ -1306,36 +1306,36 @@ action:Writing/Writing_OutlineEmpty  no-tool: a readout; the model is told 'No h
 action:Writing/Writing_SourceBox  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
 
 action:Writing/WritingView  no-tool: the page itself
-action:Wsl/Wsl_Completions  unreviewed
-action:Wsl/Wsl_Distro  unreviewed
-action:Wsl/Wsl_EnvCopy  unreviewed
-action:Wsl/Wsl_EnvEdit  unreviewed
-action:Wsl/Wsl_EnvEditName  unreviewed
-action:Wsl/Wsl_EnvEditScope  unreviewed
-action:Wsl/Wsl_EnvEditValue  unreviewed
-action:Wsl/Wsl_EnvFilter  unreviewed
-action:Wsl/Wsl_EnvironmentTab  unreviewed
-action:Wsl/Wsl_EnvList  unreviewed
-action:Wsl/Wsl_FilesList  unreviewed
-action:Wsl/Wsl_FilesTab  unreviewed
-action:Wsl/Wsl_History  unreviewed
-action:Wsl/Wsl_HistoryRunAgain  unreviewed
-action:Wsl/Wsl_HistoryRunInBackground  unreviewed
-action:Wsl/Wsl_Path  unreviewed
-action:Wsl/Wsl_Remote  unreviewed
-action:Wsl/Wsl_RemoteSync  unreviewed
-action:Wsl/Wsl_Running  unreviewed
-action:Wsl/Wsl_RunOutput  unreviewed
-action:Wsl/Wsl_Runs  unreviewed
-action:Wsl/Wsl_SidePanelTabs  unreviewed
-action:Wsl/Wsl_SyncDirection  unreviewed
-action:Wsl/Wsl_SyncExclude  unreviewed
-action:Wsl/Wsl_SyncInclude  unreviewed
-action:Wsl/Wsl_SyncLinuxFolder  unreviewed
-action:Wsl/Wsl_SyncList  unreviewed
-action:Wsl/Wsl_SyncMirrorDeletes  unreviewed
-action:Wsl/Wsl_SyncSummary  unreviewed
-action:Wsl/Wsl_SyncTab  unreviewed
-action:Wsl/Wsl_SyncWindowsFolder  unreviewed
-action:Wsl/Wsl_Terminal  unreviewed
-action:Wsl/WslShellView  unreviewed
+action:Wsl/Wsl_Completions  no-tool: suggestions for what the person is typing; the model writes whole commands for run_command
+action:Wsl/Wsl_Distro  no-tool: a readout; the page's context names the distro
+action:Wsl/Wsl_EnvCopy  no-tool: the clipboard is the person's
+action:Wsl/Wsl_EnvEdit  no-tool: opens the editor on a variable; set_shell_variable changes it by name
+
+
+
+
+action:Wsl/Wsl_EnvironmentTab  no-tool: visual - which side panel is open; list_shell_variables gives the model the variables
+
+action:Wsl/Wsl_FilesList  no-tool: a readout; the page's context names the shell's folder and get_file_list lists it
+action:Wsl/Wsl_FilesTab  no-tool: visual - which side panel is open
+
+
+
+action:Wsl/Wsl_Path  no-tool: a readout; the page's context gives the model the shell's folder
+action:Wsl/Wsl_Remote  no-tool: visual - the shell's remote while its tab is out of sight; the page's context says what runs and list_folder_syncs what is kept in sync
+action:Wsl/Wsl_RemoteSync  no-tool: a readout; list_folder_syncs gives the model the syncs and how each stands
+action:Wsl/Wsl_Running  no-tool: a readout; the page's context says what command has run for how long
+action:Wsl/Wsl_RunOutput  no-tool: a readout; read_background_run gives the model what the run printed
+action:Wsl/Wsl_Runs  no-tool: a readout; list_background_runs gives the model the runs and how each stands
+action:Wsl/Wsl_SidePanelTabs  no-tool: visual - which side panel is open
+
+
+
+
+action:Wsl/Wsl_SyncList  no-tool: a readout; list_folder_syncs gives the model the syncs
+
+action:Wsl/Wsl_SyncSummary  no-tool: a readout; list_folder_syncs gives the model how each sync stands
+action:Wsl/Wsl_SyncTab  no-tool: visual - which side panel is open; list_folder_syncs gives the model the syncs
+
+action:Wsl/Wsl_Terminal  no-tool: the terminal itself; run_command types into it and read_terminal_screen gives the model its screen
+action:Wsl/WslShellView  no-tool: the page itself, not something a user does

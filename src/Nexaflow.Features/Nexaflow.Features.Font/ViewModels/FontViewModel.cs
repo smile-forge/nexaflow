@@ -242,7 +242,7 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
     public ContextGrant GetContextGrant() => ContextGrant.OfFiles(Fonts.Select(f => f.SourcePath).OfType<string>());
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
-        [new FontDetailsTool(this), new FontRenderTool(this)];
+        [new FontDetailsTool(this), new FontRenderTool(this), .. ListTools()];
 
     public string? GetAiSystemPromptGuidance() =>
         "This is a font viewer/comparison page. Fonts are listed in the context by a 1-based index and " +

@@ -139,7 +139,14 @@ public sealed partial class FontItemViewModel : ObservableObject, IDisposable
 
     /// <summary>The current page of the map; Prev and Next walk through them all.</summary>
     public IReadOnlyList<GlyphCell> GlyphSamples =>
-        [.. ShownCodePoints.Skip(GlyphPage * GlyphPageSize).Take(GlyphPageSize).Select(cp => new GlyphCell(cp))];
+        GlyphsOnPage(GlyphPage);
+
+            /// <summary>One page of the map, counted from 0 — what the assistant reads without turning the page.</summary>
+            public IReadOnlyList<GlyphCell> GlyphsOnPage(int page) =>
+                [.. ShownCodePoints.Skip(page * GlyphPageSize).Take(GlyphPageSize).Select(cp => new GlyphCell(cp))];
+
+            /// <summary>How many characters the chosen face maps that can be shown.</summary>
+            public int GlyphCount => ShownCodePoints.Count;
 
     public int GlyphPageCount => Math.Max(1, (ShownCodePoints.Count + GlyphPageSize - 1) / GlyphPageSize);
     public bool HasGlyphPages => ShownCodePoints.Count > GlyphPageSize;
