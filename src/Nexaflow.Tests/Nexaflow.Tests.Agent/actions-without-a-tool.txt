@@ -285,8 +285,8 @@ action:Json/Json_TreeMode  gap — the model cannot bring a node back to the tre
 action:Logs/Log_CopySelected  unreviewed
 action:Logs/Log_Follow  unreviewed
 action:Logs/Log_LineNumbers  unreviewed
-action:Model3D/Model3D_InspectorToggle  unreviewed
-action:Model3D/Model3D_ResetView  unreviewed
+action:Model3D/Model3D_InspectorToggle  no-tool: visual - folds the inspector; get_model_info gives the model the materials and what is not drawn
+
 action:Network/Net_Discover  unreviewed
 action:Network/Net_PanelTabClose  unreviewed
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
@@ -896,9 +896,9 @@ action:Logs/Log_HighlightTerm  unreviewed
 action:Logs/LogView  unreviewed
 action:Logs/Log_Format  no-tool: a readout of what the page shows, not something a user does
 action:Logs/Log_Lines  no-tool: a readout of what the page shows, not something a user does
-action:Model3D/Model3D_Stage  unreviewed
-action:Model3D/Model3D_ViewCube  unreviewed
-action:Model3D/Model3DView  unreviewed
+action:Model3D/Model3D_Stage  no-tool: the viewport itself; capture_viewport_image gives the model what it draws
+
+action:Model3D/Model3DView  no-tool: the page itself, not something a user does
 action:Model3D/Model3D_NotRendered  no-tool: a readout of what the page shows, not something a user does
 action:Network/Net_Column_Detail  unreviewed
 action:Network/Net_Column_Device  unreviewed

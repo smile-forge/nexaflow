@@ -857,10 +857,66 @@
           }
         ]
       }
+    },
+    "model3d-ai-act-view-from": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/ClientTools/Model3DTools.cs",
+          "class": "Model3DTools",
+          "method": "For"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Model3D/ClientTools/Model3DTools.cs",
+          "class": "Model3DTools",
+          "method": "ViewFrom"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "ViewFrom_LooksAtTheModelFromTheFaceTheCubeIsClickedOn"
+          }
+        ]
+      }
+    },
+    "model3d-ai-act-reset-view": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_FailGracefully_BeforeAModelIsFramed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DViewModelTests.cs",
+            "class": "Model3DViewModelTests",
+            "method": "CameraTools_MoveThePagesCamera_AndResetBringsItHome"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "TheCameraTools_MoveTheCameraThePageDrawsWith_AndResetBringsItHome"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Model3DAgentTests.cs",
+            "class": "Model3DAgentTests",
+            "method": "ResetView_LeavesTheCameraAsTheButtonDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 73,
+  "changed_sets": 76,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -885,6 +941,8 @@
     "executable-ai-act-show-dependency",
     "executable-ai-act-show-section",
     "hdf5-ai-act-set-view",
+    "model3d-ai-act-reset-view",
+    "model3d-ai-act-view-from",
     "pdf-ai-act-convert",
     "pdf-ai-act-extract-images",
     "pdf-ai-act-redo",

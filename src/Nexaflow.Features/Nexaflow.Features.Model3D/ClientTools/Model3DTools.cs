@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Model3D.Controls;
 using Nexaflow.Features.Model3D.ViewModels;
 
 namespace Nexaflow.Features.Model3D.ClientTools;
@@ -79,6 +80,13 @@ internal static class Model3DTools
             (_, _) => Task.FromResult(Reset(vm))) { OnScreenOnly = true },
 
         new DelegateClientTool(
+            "view_from",
+            "Look at the model from one of the view cube's faces: front, back, left, right, top or bottom, with the whole model framed.",
+            [new ClientToolParameter("side", "One of: front, back, left, right, top, bottom.", Choices: ["front", "back", "left", "right", "top", "bottom"])],
+            ToolSafety.SafeOperation,
+            (args, _) => Task.FromResult(ViewFrom(vm, args))) { OnScreenOnly = true },
+
+        new DelegateClientTool(
             "set_render_mode",
             "Switch between solid and wireframe rendering.",
             [new ClientToolParameter("wireframe", "true for wireframe, false for solid shaded.", Type: "boolean")],
@@ -137,6 +145,17 @@ internal static class Model3DTools
         if (!vm.Camera.HasHome) return ToolResult.Error(NotReady);
         vm.Camera.Reset();
         return ToolResult.Ok("Returned to the opening view.");
+    }
+
+    private static ToolResult ViewFrom(Model3DViewModel vm, JsonObject args)
+    {
+        if (!vm.Camera.HasHome) return ToolResult.Error(NotReady);
+        var side = ToolArgs.Str(args, "side")?.ToLowerInvariant();
+        if (side is not ("front" or "back" or "left" or "right" or "top" or "bottom"))
+            return ToolResult.Error("'side' must be front, back, left, right, top or bottom.");
+        var (direction, up) = ViewCube.LookAt($"Model3D.ViewCube.{char.ToUpperInvariant(side[0])}{side[1..]}");
+        vm.Camera.LookAtSide(direction, up);
+        return ToolResult.Ok($"Looking at the {side} of the model. Capture the viewport to see it.");
     }
 
     private static Task<ToolResult> SetRenderMode(Model3DViewModel vm, JsonObject args)

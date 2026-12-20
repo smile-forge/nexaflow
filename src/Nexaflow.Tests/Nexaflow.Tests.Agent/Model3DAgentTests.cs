@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using Nexaflow.Features.Model3D.Controls;
 using Nexaflow.Features.Model3D.ViewModels;
 
 namespace Nexaflow.Tests.Agent;
@@ -129,5 +130,48 @@ public class Model3DAgentTests
 
         Assert.IsTrue(ModelOf(byHand).ShowWireframe);
         Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Model3D/view_from")]
+    [AgentCovers("action:Model3D/Model3D_ViewCube")]
+    [CoversNode("model3d-ai-act-view-from")]
+    public void ViewFrom_LooksAtTheModelFromTheFaceTheCubeIsClickedOn() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Model3D());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Model3D());
+
+        foreach (var side in new[] { "front", "back", "left", "right", "top", "bottom" })
+        {
+            // a click on a cube's face glides the camera to that side; the glide ends where the tool lands at once
+            var (direction, up) = ViewCube.LookAt($"Model3D.ViewCube.{char.ToUpperInvariant(side[0])}{side[1..]}");
+            ModelOf(byHand).Camera.GlideToSide(direction, up);
+            await byHand.SettleUntilAsync(() => !ModelOf(byHand).Camera.Advance(), "the glide ends");
+
+            var run = await byAgent.CalledAsync("view_from", new JsonObject { ["side"] = side });
+
+            run.AssertCalledOnce("view_from");
+            Assert.AreEqual(ModelOf(byHand).Camera.Pose, ModelOf(byAgent).Camera.Pose, $"the {side} face");
+        }
+
+        StringAssert.Contains((await byAgent.CalledAsync("view_from", new JsonObject { ["side"] = "inside" })).AnswerToStep(0), "front, back, left, right, top or bottom");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Model3D/Model3D_ResetView")]
+    [CoversNode("model3d-ai-act-reset-view")]
+    public void ResetView_LeavesTheCameraAsTheButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Model3D());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Model3D());
+        ModelOf(byHand).Camera.Orbit(90, 20);
+        ModelOf(byAgent).Camera.Orbit(90, 20);
+
+        byHand.Press("Model3D_ResetView");   // the button glides home
+                await byHand.SettleUntilAsync(() => !ModelOf(byHand).Camera.Advance(), "the glide ends");
+        await byAgent.CalledAsync("reset_view");
+
+        Assert.AreEqual(ModelOf(byHand).Camera.Home, ModelOf(byHand).Camera.Pose);
+        Assert.AreEqual(ModelOf(byHand).Camera.Pose, ModelOf(byAgent).Camera.Pose);
     });
 }
