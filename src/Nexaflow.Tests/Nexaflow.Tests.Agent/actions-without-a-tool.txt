@@ -190,7 +190,7 @@ action:Json/Json_RowExpand  no-tool: deliberate (json-ai-act) — there is no na
 action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit tool: the model reads, the user edits and saves
 action:Logs/Log_CopySelected  no-tool: the clipboard is the person's; read_selected_lines gives the model the lines
 action:Model3D/Model3D_InspectorToggle  no-tool: visual - folds the inspector; get_model_info gives the model the materials and what is not drawn
-action:Network/Net_Discover  unreviewed
+
 action:Network/Net_PanelTabClose  no-tool: closes the tab an device action made; the page offers the assistant no device action, so none is ever there to close
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
 action:OneDrive/OneDriveOpt_RemoveFolder  unreviewed
@@ -350,14 +350,14 @@ action:Web/Web_SecurityDetails  no-tool: text, not an action - the connection's 
 action:Web/Web_Sound  no-tool: whether a page is heard is the user's to choose
 action:Web/Web_SuggestionRemove  no-tool: takes a page out of the user's own history
 action:Web/Web_Suggestions  no-tool: a list, not an action - what the address bar offers while the user types
-action:WindowsApps/WindowsApps_AdvancedClose  unreviewed
-action:WindowsApps/WindowsApps_Move  unreviewed
-action:WindowsApps/WindowsApps_RefreshAddOns  unreviewed
-action:WindowsApps/WindowsApps_RemoveAddOn  unreviewed
-action:WindowsApps/WindowsApps_Repair  unreviewed
-action:WindowsApps/WindowsApps_Reset  unreviewed
+
+
+
+
+
+
 action:WindowsApps/WindowsApps_RowMenu  no-tool: visual - the row's menu of the actions listed beside it
-action:WindowsApps/WindowsApps_Terminate  unreviewed
+
 action:WindowsFileSystem/DefaultActions_Add  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/DefaultActions_Cancel  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/DefaultActions_Confirm  no-tool: a setting on the Options page, which the person sets by hand
@@ -402,7 +402,7 @@ action:WindowsFileSystem/TemplatedCreate_Remove  no-tool: a setting on the Optio
 action:WindowsFileSystem/Viewlet_FileView  no-tool: visual - the file preview a viewlet shows
 action:WindowsFileSystem/Viewlet_SwitchViewlet  gap: which viewlet the side panel shows is a view choice the assistant cannot make yet
 action:WindowsFileSystem/Viewlet_ViewletView  no-tool: visual - the viewlet panel itself, not an action
-action:WindowsRegistry/Registry_Import  unreviewed
+
 action:WindowsRegistry/Registry_PromptCancel  no-tool: closing the prompt the person is typing into; the tools never open one
 action:WindowsSearch/DeclineNewSearch  no-tool: visual - dismisses a banner offer; the model runs any query with search
 action:WindowsSearch/OpenResult  no-tool: opens a result; open_page (the shell tool) opens its folder or file page
@@ -959,21 +959,21 @@ action:Visuals.Avalonia.FilePane/FileListView  unreviewed
 action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed
 action:Web/Web_FallbackPanel  no-tool: the page itself, not something a user does
 action:Web/Web_View  no-tool: the page itself, not something a user does
-action:WindowsApps/WindowsApps_AddOns  unreviewed
-action:WindowsApps/WindowsApps_AdvancedOptions  unreviewed
-action:WindowsApps/WindowsApps_AdvancedPane  unreviewed
-action:WindowsApps/WindowsApps_AdvancedStatus  unreviewed
-action:WindowsApps/WindowsApps_BackgroundMode  unreviewed
+action:WindowsApps/WindowsApps_AddOns  no-tool: a readout of the add-ons the pane lists; show_application_advanced_options lists them, found afresh, and remove_application_addon takes one off
+
+action:WindowsApps/WindowsApps_AdvancedPane  no-tool: the pane itself; the page context says which app its Advanced options are open for, and show_application_advanced_options reads what it shows
+action:WindowsApps/WindowsApps_AdvancedStatus  no-tool: a readout of what the last operation said; each tool returns that outcome, and show_application_advanced_options gives the last result
+
 action:WindowsApps/WindowsApps_Column_Name  no-tool: visual - sorts the list; list_installed_applications is alphabetical
 action:WindowsApps/WindowsApps_Column_Size  no-tool: visual - sorts the list; get_application_details gives a size
 action:WindowsApps/WindowsApps_List  no-tool: a readout; list_installed_applications and the context list them
-action:WindowsApps/WindowsApps_Modify  unreviewed
-action:WindowsApps/WindowsApps_MoveVolume  unreviewed
-action:WindowsApps/WindowsApps_NoAddOns  unreviewed
+
+
+action:WindowsApps/WindowsApps_NoAddOns  no-tool: a readout, the pane saying it found no add-ons; show_application_advanced_options says there are none
 action:WindowsApps/WindowsApps_OpenLocation  no-tool: opens the app's folder in a tab; get_application_details gives the location and open_page opens it
-action:WindowsApps/WindowsApps_RemoveFromList  unreviewed
-action:WindowsApps/WindowsApps_ShowMove  unreviewed
-action:WindowsApps/WindowsApps_Uninstall  unreviewed
+
+
+
 action:WindowsApps/WindowsAppsView  no-tool: visual - the page itself, not an action
 action:WindowsFileSystem/DefaultActions_Candidates  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/DefaultActions_Extension  no-tool: a setting on the Options page, which the person sets by hand

@@ -386,11 +386,17 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         var file = await _shell.PickOpenFileAsync([".reg"], reach: FileReach.ThisComputer);
         if (file is null) return;
 
-        if (Report(await _transfer.ImportAsync(file, _cts.Token)))
-        {
-            Refresh();
-            _shell.ShowNotification(Str.Get("WindowsRegistry.Notification.ImportComplete"));
-        }
+        await ImportFileAsync(file);
+    }
+
+    /// <summary>Merges <paramref name="file"/>, a .reg file, into the registry and shows the current key again — the Import button with
+    /// the file the person picked, or the assistant once they have approved it. False when it was not imported.</summary>
+    public async Task<bool> ImportFileAsync(string file)
+    {
+        if (!Report(await _transfer.ImportAsync(file, _cts.Token))) return false;
+        Refresh();
+        _shell.ShowNotification(Str.Get("WindowsRegistry.Notification.ImportComplete"));
+        return true;
     }
 
     // ── Tree maintenance ─────────────────────────────────────────────────────────
@@ -456,6 +462,7 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         new RegistryDeleteKeyTool(this),
         new RegistryDeleteValueTool(this),
         new RegistryExportKeyTool(this),
+        new RegistryImportFileTool(this),
     ];
 
     public string? GetSecurityContext() => CurrentKeyPath;

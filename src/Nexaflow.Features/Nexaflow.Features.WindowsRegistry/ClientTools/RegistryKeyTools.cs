@@ -2,12 +2,14 @@ using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.WindowsRegistry.Model;
 using Nexaflow.Features.WindowsRegistry.ViewModels;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Features.WindowsRegistry.ClientTools;
 
-/// <summary>What the registry page's key buttons do, for the assistant: make, rename, delete and export a key, and delete a value.
-/// Each is approved first, goes only downward from the key the page is at (as the reading tools do), and takes the page to the key
-/// it worked on, as the buttons do. Importing a .reg file is not here: it can write anywhere, and is the person's.</summary>
+/// <summary>What the registry page's key buttons do, for the assistant: make, rename, delete and export a key, delete a value, and
+/// import a .reg file. Each is approved first; those on a key go only downward from the key the page is at (as the reading tools do)
+/// and take the page to the key they worked on, as the buttons do. An import can write anywhere its file says, so the approval is
+/// what holds it.</summary>
 internal static class RegistryKeyTarget
 {
     /// <summary>Moves the page to the key at <paramref name="relative"/> below the current one (the current one when none is given),
@@ -134,5 +136,28 @@ internal sealed class RegistryExportKeyTool(RegistryViewModel vm) : IClientTool
         return await vm.ExportCurrentKeyToAsync(file)
             ? ToolResult.Ok($"Exported {vm.CurrentKeyPath}", $"Exported '{vm.CurrentKeyPath}' to {file}.")
             : ToolResult.Error($"Could not export '{vm.CurrentKeyPath}'.");
+    }
+}
+
+/// <summary>Mutating: merges a .reg file into the registry (requires approval).</summary>
+[LocalDiskOnly("a .reg file on this computer, which reg.exe reads")]
+internal sealed class RegistryImportFileTool(RegistryViewModel vm) : IClientTool
+{
+    public string Name => "registry_import_file";
+    public string Description => "Import a .reg file into the registry, as the page's Import button does: its keys and values are merged in wherever the file says, and the page shows its key again. Needs the person's approval.";
+    public IReadOnlyList<ClientToolParameter> Parameters => [new("file", "The .reg file to import, as a full path.")];
+    public ToolSafety Safety => ToolSafety.RequiresApproval;
+    public bool Parallelizable => false;
+
+    public async Task<ToolResult> InvokeAsync(JsonObject arguments, CancellationToken ct)
+    {
+        var file = ToolArgs.Str(arguments, "file", "path_to_file") ?? "";
+        if (!Path.IsPathFullyQualified(file) || !file.EndsWith(".reg", StringComparison.OrdinalIgnoreCase))
+            return ToolResult.Error("'file' must be the full path of a .reg file.");
+        if (!File.Exists(file)) return ToolResult.Error($"There is no file at '{file}'.");
+
+        return await vm.ImportFileAsync(file)
+            ? ToolResult.Ok($"Imported {Path.GetFileName(file)}", $"Imported '{file}' into the registry.")
+            : ToolResult.Error($"Could not import '{file}' (declined, access denied, or not a valid .reg file).");
     }
 }

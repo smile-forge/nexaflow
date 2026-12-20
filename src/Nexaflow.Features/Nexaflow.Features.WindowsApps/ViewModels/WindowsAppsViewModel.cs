@@ -202,14 +202,33 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
         if (!await _shell.ConfirmAsync(Str.Format("WindowsApps.Uninstall.ConfirmTitleFormat", item.Name), kind))
             return;
 
+        await UninstallNowAsync(item);
+    }
+
+    /// <summary>Uninstalls <paramref name="item"/> and lists what is installed now, as Uninstall does once the person has said yes — the
+    /// dialog's yes, or the assistant once they have approved it.</summary>
+    internal async Task<AppActionOutcome> UninstallNowAsync(InstalledAppItem item)
+    {
         var task = new UninstallAppTask(_service, item.App);
-        _shell.QueueBackgroundTask(task, onComplete: _ =>
+        await QueueAsync(task);
+
+        if (!task.Result.Success)
         {
-            if (task.Result.Success)
-                Refresh();
-            else
-                _shell.ShowError(Str.Format("WindowsApps.Uninstall.FailedFormat", item.Name, task.Result.Error));
-        });
+            var failed = Str.Format("WindowsApps.Uninstall.FailedFormat", item.Name, task.Result.Error);
+            _shell.ShowError(failed);
+            return new(false, failed);
+        }
+
+        await ReadAgainAsync();
+        return new(true, $"Uninstalled {item.Name}.");
+    }
+
+    /// <summary>Queues <paramref name="task"/> on the shell's background-activity queue and completes, on the UI thread, when it has run.</summary>
+    private Task<bool> QueueAsync(IBackgroundTask task)
+    {
+        var done = new TaskCompletionSource<bool>();
+        _shell.QueueBackgroundTask(task, onComplete: ok => done.TrySetResult(ok));
+        return done.Task;
     }
 
     // ── Modify (Win32) ────────────────────────────────────────────────────────
@@ -223,6 +242,13 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
     {
         if (item is null || !item.CanModify) return;
 
+        StartModify(item);
+    }
+
+    /// <summary>Starts the program's own installer in maintenance mode, as Modify does. It runs for as long as the person is in the
+    /// installer, so this returns once it is started; a failure to start is shown as an error, and a success lists the apps again.</summary>
+    internal void StartModify(InstalledAppItem item)
+    {
         var task = new ModifyAppTask(_service, item.App);
         _shell.QueueBackgroundTask(task, onComplete: _ =>
         {
@@ -274,12 +300,25 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
             Str.Get("WindowsApps.RemoveRecord.ConfirmMessage"));
         if (!ok) return;
 
+        await DeleteRecordNowAsync(item);
+    }
+
+    /// <summary>Takes a leftover record out of the list, as Remove from list does once the person has said yes — the dialog's yes, or the
+    /// assistant once they have approved it.</summary>
+    internal async Task<AppActionOutcome> DeleteRecordNowAsync(InstalledAppItem item)
+    {
         var task = new DeleteAppRecordTask(_service, item.App);
-        _shell.QueueBackgroundTask(task, onComplete: _ =>
+        await QueueAsync(task);
+
+        if (!task.Succeeded)
         {
-            if (task.Succeeded) Refresh();
-            else _shell.ShowError(Str.Format("WindowsApps.RemoveRecord.FailedFormat", item.Name));
-        });
+            var failed = Str.Format("WindowsApps.RemoveRecord.FailedFormat", item.Name);
+            _shell.ShowError(failed);
+            return new(false, failed);
+        }
+
+        await ReadAgainAsync();
+        return new(true, $"Removed the record of {item.Name} from the list.");
     }
 
     // ── Open install location ────────────────────────────────────────────────
@@ -341,10 +380,14 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
             .ToList();
 
     // ── IPageViewModel ───────────────────────────────────────────────────────
-    public string GetContext() =>
-        _scanFailed && _apps.Count == 0
+    public string GetContext()
+    {
+        var context = _scanFailed && _apps.Count == 0
             ? ScanFailedText
             : InstalledAppsReport.Context(SelectedApps.Select(a => a.App).ToList(), AllApps(), IsLoading);
+
+        return AdvancedOptions is { } pane ? $"{context}\nAdvanced options are open for {pane.Item.Name}." : context;
+    }
 
     /// <summary>Ready once pass 1 (the app list) has loaded; the background size pass enriches rows but
     /// isn't context-blocking. Tied to IsLoading so a failed scan still releases the send.</summary>
@@ -381,6 +424,8 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
             [],
             ToolSafety.SafeOperation,
             (_, _) => Task.FromResult(ListInstalledApplications())),
+
+        .. ActionClientTools(),
     ];
 
     private List<InstalledApp> AllApps() => _apps.Select(a => a.App).ToList();

@@ -127,7 +127,14 @@ public class WindowsAppsViewModelTests
 
         var tools = vm.GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "list_installed_applications", "get_application_details", "refresh_applications" },
+            new[]
+            {
+                "list_installed_applications", "get_application_details", "refresh_applications",
+                "uninstall_application", "modify_application", "remove_application_record",
+                "show_application_advanced_options", "close_application_advanced_options",
+                "repair_application", "reset_application", "terminate_application", "move_application",
+                "remove_application_addon", "set_application_background_mode",
+            },
             tools.Select(t => t.Name).ToArray(),
             "the WindowsApps AI act tool surface changed — update the tree's windowsapps-ai-act leaves to match");
 
