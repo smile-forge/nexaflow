@@ -71,9 +71,10 @@ public sealed partial class WritingViewModel
     /// on the UI thread and with editing started first, as the reader's own formatting starts it.
     /// </summary>
     internal Task<ToolResult> FormatFromToolAsync(Func<ContentRibbon?, ToolResult> format) => _shell.RunOnUiAsync(async () =>
-        await EnsureEditingAsync()
-            ? format(Editor.RibbonAtCaret())
-            : ToolResult.Error("Another program is writing this file, so it can't be edited now."));
+    {
+    await EnsureEditingAsync();
+    return format(Editor.RibbonAtCaret());
+    });
 
     /// <summary>Picks out the whole document, as Select all does — false where the page holds nothing to pick out.</summary>
     internal Task<bool> SelectAllFromToolAsync() => _shell.RunOnUiAsync(() =>
