@@ -18,7 +18,7 @@ public sealed partial class Hdf5ViewModel
     private const int ContextTableRows    = 60;
     private const int ContextTableColumns = 24;
 
-    public bool IsContextReady => !IsLoading && Table?.IsReading != true;
+    public bool IsContextReady => !IsLoading && _showsUnderWay == 0 && Table?.IsReading != true;
 
     /// <summary>The file this page reads — so two viewers pinned at once keep their tools apart.</summary>
     public string? GetSecurityContext() => FilePath;
