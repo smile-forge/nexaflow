@@ -46,7 +46,7 @@ public class RegistryViewModelTests
         var tools = vm.GetClientTools();
         CollectionAssert.AreEquivalent(
             new[] { "registry_list_subkeys", "registry_get_values", "registry_set_value", "registry_insert_value",
-                                "registry_create_key", "registry_rename_key", "registry_delete_key", "registry_delete_value", "registry_export_key" },
+                                "registry_create_key", "registry_rename_key", "registry_delete_key", "registry_delete_value", "registry_export_key", "registry_import_file" },
             tools.Select(t => t.Name).ToArray(),
             "the Registry AI tool surface changed — update the tree's win-registry-ai-act leaves to match");
 

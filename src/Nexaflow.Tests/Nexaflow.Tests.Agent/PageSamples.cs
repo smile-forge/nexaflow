@@ -237,6 +237,13 @@ internal static class PageSamples
         OnDoubles = runtime => new WindowsAppsViewModel(Doubled(shell, runtime), new InstalledAppsService([apps ?? new FakeApps()], new FakeBackgroundPolicy())),
     };
 
+    /// <summary>The installed-apps page over made-up sources — <see cref="FakePrograms"/> and <see cref="FakeStorePackages"/>, which write
+    /// down what is done to them and change nothing on this computer — with the background policy held in memory.</summary>
+    public static PageSample WindowsApps(IReadOnlyList<IInstalledAppSource> sources, FakeBackgroundPolicy policy, DoubledShell? shell = null) => new("WindowsApps", None())
+    {
+        OnDoubles = runtime => new WindowsAppsViewModel(Doubled(shell, runtime), new InstalledAppsService(sources, policy)),
+    };
+
     /// <summary>The registry page as the app opens it, at the top of the user's hive or rooted at a key under it: only read,
     /// unless a test writes under a key of its own.</summary>
     public static PageSample Registry(string? key = null) => new(

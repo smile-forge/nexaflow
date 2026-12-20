@@ -526,14 +526,14 @@ action:Web/Web_SecurityDetails  no-tool: text, not an action - the connection's 
 action:Web/Web_Sound  no-tool: whether a page is heard is the user's to choose
 action:Web/Web_SuggestionRemove  no-tool: takes a page out of the user's own history
 action:Web/Web_Suggestions  no-tool: a list, not an action - what the address bar offers while the user types
-action:WindowsApps/WindowsApps_AdvancedClose  unreviewed
-action:WindowsApps/WindowsApps_Move  unreviewed
-action:WindowsApps/WindowsApps_RefreshAddOns  unreviewed
-action:WindowsApps/WindowsApps_RemoveAddOn  unreviewed
-action:WindowsApps/WindowsApps_Repair  unreviewed
-action:WindowsApps/WindowsApps_Reset  unreviewed
+
+
+
+
+
+
 action:WindowsApps/WindowsApps_RowMenu  no-tool: visual - the row's menu of the actions listed beside it
-action:WindowsApps/WindowsApps_Terminate  unreviewed
+
 action:WindowsFileSystem/DefaultActions_Add  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
 action:WindowsFileSystem/DefaultActions_Cancel  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
 action:WindowsFileSystem/DefaultActions_Confirm  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
@@ -1248,21 +1248,21 @@ action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed
 
 action:Web/Web_FallbackPanel  no-tool: the page itself, not something a user does
 action:Web/Web_View  no-tool: the page itself, not something a user does
-action:WindowsApps/WindowsApps_AddOns  unreviewed
-action:WindowsApps/WindowsApps_AdvancedOptions  unreviewed
-action:WindowsApps/WindowsApps_AdvancedPane  unreviewed
-action:WindowsApps/WindowsApps_AdvancedStatus  unreviewed
-action:WindowsApps/WindowsApps_BackgroundMode  unreviewed
+action:WindowsApps/WindowsApps_AddOns  no-tool: a readout of the add-ons the pane lists; show_application_advanced_options lists them, found afresh, and remove_application_addon takes one off
+
+action:WindowsApps/WindowsApps_AdvancedPane  no-tool: the pane itself; the page context says which app its Advanced options are open for, and show_application_advanced_options reads what it shows
+action:WindowsApps/WindowsApps_AdvancedStatus  no-tool: a readout of what the last operation said; each tool returns that outcome, and show_application_advanced_options gives the last result
+
 action:WindowsApps/WindowsApps_Column_Name  no-tool: visual - sorts the list; list_installed_applications is alphabetical
 action:WindowsApps/WindowsApps_Column_Size  no-tool: visual - sorts the list; get_application_details gives a size
 action:WindowsApps/WindowsApps_List  no-tool: a readout; list_installed_applications and the context list them
-action:WindowsApps/WindowsApps_Modify  unreviewed
-action:WindowsApps/WindowsApps_MoveVolume  unreviewed
-action:WindowsApps/WindowsApps_NoAddOns  unreviewed
+
+
+action:WindowsApps/WindowsApps_NoAddOns  no-tool: a readout, the pane saying it found no add-ons; show_application_advanced_options says there are none
 action:WindowsApps/WindowsApps_OpenLocation  no-tool: opens the app's folder in a tab; get_application_details gives the location and open_page opens it
-action:WindowsApps/WindowsApps_RemoveFromList  unreviewed
-action:WindowsApps/WindowsApps_ShowMove  unreviewed
-action:WindowsApps/WindowsApps_Uninstall  unreviewed
+
+
+
 action:WindowsApps/WindowsAppsView  no-tool: visual - the page itself, not an action
 action:WindowsFileSystem/DefaultActions_Candidates  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
 action:WindowsFileSystem/DefaultActions_Extension  gap: an Options-page settings editor - the assistant has no tool that edits settings pages, so a design for one (what a model may change, and what it asks first) comes before any of these
