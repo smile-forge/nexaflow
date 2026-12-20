@@ -19,6 +19,7 @@ using Nexaflow.Features.Wsl.Services;
 using Nexaflow.Features.Wsl.ViewModels;
 using Nexaflow.FilePane;
 using Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Terminal.Shells;
 using Nexaflow.IO.Usb.Inventory;
 using Nexaflow.IO.Usb.Naming;
@@ -242,15 +243,17 @@ internal static class PageSamples
     public const string DistroHome = TerminalFiles.Distro + @"\home\contoso";
 
     /// <summary>The WSL shell over a distro that is not there, its files none.</summary>
-    public static PageSample DistroShell(FakeTerminal? terminal = null) => new("WslShell", new Dictionary<string, string> { ["path"] = DistroHome })
+    public static PageSample DistroShell(FakeTerminal? terminal = null, DoubledShell? doubled = null, WslConfig? configured = null,
+                                                    IProgramHost? programs = null) => new("WslShell", new Dictionary<string, string> { ["path"] = DistroHome })
     {
         OnDoubles = runtime =>
         {
             var files  = TerminalFiles.With(terminal ?? new FakeTerminal());
-            var shell  = Doubled(null, runtime);
+            if (programs is not null) files.GetProgramHost(Arg.Any<string>()).Returns(programs);
+            var shell  = Doubled(doubled, runtime);
             var listed = EmptyFileSystems();
             shell.FileSystems.Returns(listed);
-            var config = new WslConfig();
+            var config = configured ?? new WslConfig();
             return new WslShellViewModel(TerminalShellRoute.ForLocationShell(files, DistroHome), shell, Substitute.For<IAIService>(),
                                          config, new FolderSyncs(config, shell, files));
         },

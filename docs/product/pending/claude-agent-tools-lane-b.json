@@ -1583,10 +1583,322 @@
           }
         ]
       }
+    },
+    "wslshell-ai-act-list-shell-variables": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "ListShellVariables_ListsWhatTheFilterBoxAndTheListShow"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "ListShellVariables_ReadsTheStartupEnvironmentWithoutMovingThePanel"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-list-command-history": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "ListCommandHistory_AndReadTerminalScreen_GiveWhatThePanelAndTheTerminalShow"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-read-terminal-screen": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "ListCommandHistory_AndReadTerminalScreen_GiveWhatThePanelAndTheTerminalShow"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-set-shell-variable": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "SetShellVariable_AsksFirst_ThenSetsWhatTheEditorSets"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "SetShellVariable_RefusesAScopeItDoesNotKnow_AShellThatIsBusy_AndAStartupFileThatIsNotThere"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-interrupt-command": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "InterruptCommand_AsksFirst_ThenInterruptsAsTheRemotesStopDoes"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-run-in-background": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "RunTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "RunInBackground_AsksFirst_ThenStartsWhatTheHistoryMenuStarts_AndTheRunsAreListedAndRead"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-list-background-runs": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "RunTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "RunInBackground_AsksFirst_ThenStartsWhatTheHistoryMenuStarts_AndTheRunsAreListedAndRead"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-read-background-run": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "RunTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "RunInBackground_AsksFirst_ThenStartsWhatTheHistoryMenuStarts_AndTheRunsAreListedAndRead"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-show-background-run": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "RunTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "ShowStopAndClearRuns_LeaveThePageAsTheRunsPanelDoes"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-stop-background-run": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "RunTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "ShowStopAndClearRuns_LeaveThePageAsTheRunsPanelDoes"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-clear-finished-runs": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "RunTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "ShowStopAndClearRuns_LeaveThePageAsTheRunsPanelDoes"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-list-folder-syncs": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "SyncTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "SaveFolderSync_AsksFirst_ThenAddsAndChangesAsTheSyncEditorDoes"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-save-folder-sync": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "SyncTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "SaveFolderSync_AsksFirst_ThenAddsAndChangesAsTheSyncEditorDoes"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-set-folder-sync-paused": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "SyncTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "PauseResumeAndRemoveASync_AsksFirst_ThenDoesAsTheSyncsButtonsDo"
+          }
+        ]
+      }
+    },
+    "wslshell-ai-act-remove-folder-sync": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.AssistantTools.cs",
+          "class": "WslShellViewModel",
+          "method": "SyncTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WslShellAgentTests.cs",
+            "class": "WslShellAgentTests",
+            "method": "PauseResumeAndRemoveASync_AsksFirst_ThenDoesAsTheSyncsButtonsDo"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 136,
+  "changed_sets": 166,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -1659,6 +1971,21 @@
     "web-viewer-ai-act-pin-web-page",
     "web-viewer-ai-act-show-web-download-in-folder",
     "web-viewer-ai-act-step-web-page-find",
-    "web-viewer-ai-act-web-page-history"
+    "web-viewer-ai-act-web-page-history",
+    "wslshell-ai-act-clear-finished-runs",
+    "wslshell-ai-act-interrupt-command",
+    "wslshell-ai-act-list-background-runs",
+    "wslshell-ai-act-list-command-history",
+    "wslshell-ai-act-list-folder-syncs",
+    "wslshell-ai-act-list-shell-variables",
+    "wslshell-ai-act-read-background-run",
+    "wslshell-ai-act-read-terminal-screen",
+    "wslshell-ai-act-remove-folder-sync",
+    "wslshell-ai-act-run-in-background",
+    "wslshell-ai-act-save-folder-sync",
+    "wslshell-ai-act-set-folder-sync-paused",
+    "wslshell-ai-act-set-shell-variable",
+    "wslshell-ai-act-show-background-run",
+    "wslshell-ai-act-stop-background-run"
   ]
 }

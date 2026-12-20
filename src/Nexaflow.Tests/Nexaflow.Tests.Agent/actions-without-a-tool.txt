@@ -637,29 +637,29 @@ action:Writing/Writing_ToggleOutline  unreviewed
 action:Writing/Writing_Translate  unreviewed
 action:Writing/Writing_TranslateCancel  unreviewed
 action:Writing/Writing_TranslateGo  unreviewed
-action:Wsl/Wsl_AddEnvVar  unreviewed
-action:Wsl/Wsl_AddSync  unreviewed
-action:Wsl/Wsl_ClearRuns  unreviewed
-action:Wsl/Wsl_CopyFromWindows  unreviewed
-action:Wsl/Wsl_EnvEditCancel  unreviewed
-action:Wsl/Wsl_EnvEditSave  unreviewed
-action:Wsl/Wsl_EnvLive  unreviewed
-action:Wsl/Wsl_EnvStartup  unreviewed
-action:Wsl/Wsl_OpenInBrowser  unreviewed
-action:Wsl/Wsl_PasteFiles  unreviewed
-action:Wsl/Wsl_RemoteShow  unreviewed
-action:Wsl/Wsl_RemoteStop  unreviewed
-action:Wsl/Wsl_Run  unreviewed
-action:Wsl/Wsl_RunClose  unreviewed
-action:Wsl/Wsl_RunCopy  unreviewed
-action:Wsl/Wsl_RunStop  unreviewed
-action:Wsl/Wsl_SyncBrowse  unreviewed
-action:Wsl/Wsl_SyncCancel  unreviewed
-action:Wsl/Wsl_SyncEdit  unreviewed
-action:Wsl/Wsl_SyncPause  unreviewed
-action:Wsl/Wsl_SyncRemove  unreviewed
-action:Wsl/Wsl_SyncResume  unreviewed
-action:Wsl/Wsl_SyncSave  unreviewed
+
+
+
+action:Wsl/Wsl_CopyFromWindows  no-tool: the person's own files, picked; copy_file copies a file into the distro's folder
+action:Wsl/Wsl_EnvEditCancel  no-tool: closes an editor the person opened; set_shell_variable never opens one
+
+action:Wsl/Wsl_EnvLive  no-tool: an input list_shell_variables takes as 'environment'
+action:Wsl/Wsl_EnvStartup  no-tool: an input list_shell_variables takes as 'environment'
+action:Wsl/Wsl_OpenInBrowser  no-tool: open_page opens the shell's folder in the file browser
+action:Wsl/Wsl_PasteFiles  no-tool: the clipboard is the person's; copy_file copies a file into the distro's folder
+action:Wsl/Wsl_RemoteShow  no-tool: visual - brings the shell's tab into view, which the model's own page already is
+
+
+
+action:Wsl/Wsl_RunCopy  no-tool: the clipboard is the person's; read_background_run gives the model the output
+
+action:Wsl/Wsl_SyncBrowse  no-tool: a picker; save_folder_sync takes the folder as 'windows_folder'
+action:Wsl/Wsl_SyncCancel  no-tool: closes an editor the person opened; save_folder_sync never leaves one open
+
+
+
+
+
 action:AIChat/AiChat_Conversations  no-tool: a list; search_page finds in it and show_search_results narrows it
 action:AIChat/AiChat_DateFilter  no-tool: show_search_results narrows the list to what the model chooses
 action:AIChat/AiChatPage  no-tool: the page itself
@@ -703,6 +703,7 @@ action:Console/Console_FilesList  no-tool: a readout; the page's context names t
 action:Console/Console_FilesTab  no-tool: visual - which side panel is open
 
 action:Console/Console_Path  no-tool: a readout; the page's context gives the model the shell's folder
+action:Console/Console_Running  no-tool: a readout; the page's context tells the model a command is running
 
 action:Console/Console_SidePanelTabs  no-tool: visual - which side panel is open
 action:Console/Console_Terminal  no-tool: the terminal itself; run_command types into it and read_terminal_screen gives the model its screen
@@ -1363,36 +1364,36 @@ action:Writing/Writing_OutlineEmpty  unreviewed
 action:Writing/Writing_SourceBox  unreviewed
 action:Writing/Writing_TranslateTo  unreviewed
 action:Writing/WritingView  unreviewed
-action:Wsl/Wsl_Completions  unreviewed
-action:Wsl/Wsl_Distro  unreviewed
-action:Wsl/Wsl_EnvCopy  unreviewed
-action:Wsl/Wsl_EnvEdit  unreviewed
-action:Wsl/Wsl_EnvEditName  unreviewed
-action:Wsl/Wsl_EnvEditScope  unreviewed
-action:Wsl/Wsl_EnvEditValue  unreviewed
-action:Wsl/Wsl_EnvFilter  unreviewed
-action:Wsl/Wsl_EnvironmentTab  unreviewed
-action:Wsl/Wsl_EnvList  unreviewed
-action:Wsl/Wsl_FilesList  unreviewed
-action:Wsl/Wsl_FilesTab  unreviewed
-action:Wsl/Wsl_History  unreviewed
-action:Wsl/Wsl_HistoryRunAgain  unreviewed
-action:Wsl/Wsl_HistoryRunInBackground  unreviewed
-action:Wsl/Wsl_Path  unreviewed
-action:Wsl/Wsl_Remote  unreviewed
-action:Wsl/Wsl_RemoteSync  unreviewed
-action:Wsl/Wsl_Running  unreviewed
-action:Wsl/Wsl_RunOutput  unreviewed
-action:Wsl/Wsl_Runs  unreviewed
-action:Wsl/Wsl_SidePanelTabs  unreviewed
-action:Wsl/Wsl_SyncDirection  unreviewed
-action:Wsl/Wsl_SyncExclude  unreviewed
-action:Wsl/Wsl_SyncInclude  unreviewed
-action:Wsl/Wsl_SyncLinuxFolder  unreviewed
-action:Wsl/Wsl_SyncList  unreviewed
-action:Wsl/Wsl_SyncMirrorDeletes  unreviewed
-action:Wsl/Wsl_SyncSummary  unreviewed
-action:Wsl/Wsl_SyncTab  unreviewed
-action:Wsl/Wsl_SyncWindowsFolder  unreviewed
-action:Wsl/Wsl_Terminal  unreviewed
-action:Wsl/WslShellView  unreviewed
+action:Wsl/Wsl_Completions  no-tool: suggestions for what the person is typing; the model writes whole commands for run_command
+action:Wsl/Wsl_Distro  no-tool: a readout; the page's context names the distro
+action:Wsl/Wsl_EnvCopy  no-tool: the clipboard is the person's
+action:Wsl/Wsl_EnvEdit  no-tool: opens the editor on a variable; set_shell_variable changes it by name
+
+
+
+
+action:Wsl/Wsl_EnvironmentTab  no-tool: visual - which side panel is open; list_shell_variables gives the model the variables
+
+action:Wsl/Wsl_FilesList  no-tool: a readout; the page's context names the shell's folder and get_file_list lists it
+action:Wsl/Wsl_FilesTab  no-tool: visual - which side panel is open
+
+
+
+action:Wsl/Wsl_Path  no-tool: a readout; the page's context gives the model the shell's folder
+action:Wsl/Wsl_Remote  no-tool: visual - the shell's remote while its tab is out of sight; the page's context says what runs and list_folder_syncs what is kept in sync
+action:Wsl/Wsl_RemoteSync  no-tool: a readout; list_folder_syncs gives the model the syncs and how each stands
+action:Wsl/Wsl_Running  no-tool: a readout; the page's context says what command has run for how long
+action:Wsl/Wsl_RunOutput  no-tool: a readout; read_background_run gives the model what the run printed
+action:Wsl/Wsl_Runs  no-tool: a readout; list_background_runs gives the model the runs and how each stands
+action:Wsl/Wsl_SidePanelTabs  no-tool: visual - which side panel is open
+
+
+
+
+action:Wsl/Wsl_SyncList  no-tool: a readout; list_folder_syncs gives the model the syncs
+
+action:Wsl/Wsl_SyncSummary  no-tool: a readout; list_folder_syncs gives the model how each sync stands
+action:Wsl/Wsl_SyncTab  no-tool: visual - which side panel is open; list_folder_syncs gives the model the syncs
+
+action:Wsl/Wsl_Terminal  no-tool: the terminal itself; run_command types into it and read_terminal_screen gives the model its screen
+action:Wsl/WslShellView  no-tool: the page itself, not something a user does

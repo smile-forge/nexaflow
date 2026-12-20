@@ -1,4 +1,5 @@
 using Nexaflow.Elevation.Contracts;
+using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Search;
 using NSubstitute;
 
@@ -43,6 +44,7 @@ internal sealed class DoubledShell
         shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => session.RunOnUiAsync(call.Arg<Action>()));
         shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => session.RunOnUiAsync(call.Arg<Func<Task<bool>>>()));
         shell.RunOnUiAsync(Arg.Any<Func<Task<SearchOutcome>>>()).Returns(call => session.RunOnUiAsync(call.Arg<Func<Task<SearchOutcome>>>()));
+        shell.RunOnUiAsync(Arg.Any<Func<Task<ToolResult>>>()).Returns(call => session.RunOnUiAsync(call.Arg<Func<Task<ToolResult>>>()));
         shell.CreateUiTimer(Arg.Any<TimeSpan>(), Arg.Any<Action>(), Arg.Any<UiTimerPriority>())
              .Returns(call => session.CreateUiTimer(call.ArgAt<TimeSpan>(0), call.ArgAt<Action>(1), call.ArgAt<UiTimerPriority>(2)));
 

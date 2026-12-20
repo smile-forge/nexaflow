@@ -169,7 +169,7 @@ public class ConsoleAgentTests
 
     [TestMethod]
     [AgentCovers("tool:Console/read_terminal_screen")]
-    [AgentCovers("action:Console/Console_Running")]
+
     [CoversNode("console-ai-act-read-terminal-screen")]
     public void ReadTerminalScreen_ReadsWhatTheTerminalShows_AndTheModelIsToldWhenACommandRuns() => OnUi(async (page, terminal) =>
     {
