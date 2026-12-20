@@ -9,6 +9,8 @@ using NSubstitute;
 
 using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.Interaction;
+using Nexaflow.Tests.Runtimes;
+using Nexaflow.Session.Services;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -477,5 +479,76 @@ public class WritingAgentTests
         StringAssert.Contains(elsewhere.AnswerToStep(0), "is saved as");
         var relative = await byAgent.CalledAsync("save_as", new JsonObject { ["path"] = "notes.md" });
         StringAssert.Contains(relative.AnswerToStep(0), "full path");
+    });
+
+    /// <summary>A document of its own in a folder of its own, and a Writing page over it on a runtime whose Documents model is the scripted reader.</summary>
+    private static async Task<(OpenedPage Page, string Folder, FakeWindowHost Window)> OnADocumentAsync()
+    {
+        var folder = TestTemp.CreateSubdirectory("agent-writing-doc-").FullName;
+        var file   = Path.Combine(folder, "pets.md");
+        File.WriteAllText(file, "# Pets\n\nCats purr.\n\nDogs bark.\n");
+        var (runtime, window) = AgentTest.Windowed(null, new BackgroundActivityManager(TestRuntimes.CurrentUi()));
+        var reader = ShellToolsAgentTests.Reader();
+        AgentServices.Configured(runtime.AiService, ModelPlays.Answering("Done."), [(Nexaflow.Features.Common.AiAbility.Documents, reader)]);
+        var page = await OpenedPage.OpenAsync(new PageSample("Writing", new Dictionary<string, string> { ["path"] = file }), runtime);
+        window.AddTab(page.Page);
+        window.ActiveTab = page.Page;
+        page.Rows[Nexaflow.Features.Common.AiAbility.Documents] = reader;
+        return (page, folder, window);
+    }
+
+    /// <summary>What the one new file in a folder holds, with where it was made and the document's name left out, for comparing two made in two places.</summary>
+    private static async Task<string> MadeAsync(OpenedPage page, FakeWindowHost window, string folder)
+    {
+        await page.SettleUntilAsync(() => window.Tabs.Count == 2, "the new document opens beside the one it was made from");
+        var made = (WritingViewModel)window.Tabs.Single(tab => tab != page.Page).GetOrCreateViewModel()!;
+    await made.Loaded;
+        Assert.AreEqual(1, Directory.GetFiles(folder).Length, "it opens unsaved, for the person to save where they choose");
+        return made.Source.Replace(Path.GetFileName(folder), "<folder>");
+    }
+
+    [TestMethod]
+    [AgentCovers("action:Writing/Writing_Summarize")]
+    [CoversNode("agent-document-tools")]
+    public void Summarize_MakesTheSameSummary_AsTheButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handFolder, handWindow)   = await OnADocumentAsync();
+        var (byAgent, agentFolder, agentWindow) = await OnADocumentAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        await ModelOf(byHand).SummarizeCommand.ExecuteAsync(null);
+        await byAgent.AskedFirstAsync("summarize_document", new JsonObject { ["document"] = Path.Combine(agentFolder, "pets.md") },
+                                      () => agentWindow.Tabs.Count == 1);
+
+        var byButton = await MadeAsync(byHand, handWindow, handFolder);
+        var byTool   = await MadeAsync(byAgent, agentWindow, agentFolder);
+        Assert.AreEqual(byButton, byTool);
+        StringAssert.Contains(byTool, "Cats purr and dogs bark.");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(agentFolder, "pets.md")), "Cats purr.", "the document is left as it was");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Writing/Writing_Translate")]
+    [AgentCovers("action:Writing/Writing_TranslateGo")]
+    [AgentCovers("action:Writing/Writing_TranslateTo")]
+    [CoversNode("agent-document-tools")]
+    public void Translate_MakesTheSameTranslation_AsTheButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handFolder, handWindow)   = await OnADocumentAsync();
+        var (byAgent, agentFolder, agentWindow) = await OnADocumentAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        ModelOf(byHand).OpenTranslateCommand.Execute(null);
+        ModelOf(byHand).TranslateInto = "fr";
+        await ModelOf(byHand).TranslateCommand.ExecuteAsync(null);
+        await byAgent.AskedFirstAsync("translate_document",
+            new JsonObject { ["document"] = Path.Combine(agentFolder, "pets.md"), ["language"] = "fr" }, () => agentWindow.Tabs.Count == 1);
+
+        var byButtons = await MadeAsync(byHand, handWindow, handFolder);
+        var byTool    = await MadeAsync(byAgent, agentWindow, agentFolder);
+        Assert.AreEqual(byButtons, byTool);
+        StringAssert.Contains(byTool, "DOGS BARK.");
     });
 }
