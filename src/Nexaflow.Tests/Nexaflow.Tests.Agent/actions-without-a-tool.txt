@@ -721,6 +721,7 @@ action:Shell/DefaultTabs_Remove  unreviewed
 action:Shell/DownloadedModels_Delete  unreviewed
 action:Shell/DownloadedModels_List  unreviewed
 action:Shell/FileBrowser_Cancel  unreviewed
+action:Shell/FileBrowser_Name  no-tool: the name a save is given in the picker; a model names the file it writes in the saving tool's own path
 action:Shell/FileBrowser_Ok  unreviewed
 action:Shell/FileBrowser_SaveType  unreviewed
 action:Shell/FolderBrowser_Cancel  unreviewed

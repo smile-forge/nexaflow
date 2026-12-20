@@ -107,43 +107,45 @@ public class MarkdownModelTests
 
     [TestMethod]
     [CoversNode("markdown-package")]
-    public async Task Held_NoOtherProgramWritesTheFile_UntilItIsLetGo_AndASaveStillDoes()
+    public async Task WhileEdited_AnotherProgramMayWriteTheFile_AndASaveOverWhatItWrote_IsWrittenOnlyWhenMeant()
     {
-        var path = Path.Combine(_folder, "held.md");
-        File.WriteAllText(path, "# Held\n");
+        var path = Path.Combine(_folder, "edited.md");
+        File.WriteAllText(path, "# Edited\n");
 
         using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), path);
         await file.ReadAsync();
 
-        Assert.AreEqual(ContentFileHold.Held, file.Hold());
-        Assert.ThrowsExactly<IOException>(() => File.WriteAllText(path, "another program"), "held, nothing else writes it");
-
-        await file.WriteAsync(ContentDocument.Of("# Held\n\nSaved.\n"));
-        Assert.AreEqual("# Held\n\nSaved.\n", File.ReadAllText(path), "the page's own save is put in its place");
-        Assert.IsTrue(file.IsHeld, "and holds it again");
-        Assert.IsFalse(file.MayHaveChanged, "what it wrote is no change to hear of");
-
-        file.LetGo();
         File.WriteAllText(path, "another program");
-        Assert.IsTrue(file.MayHaveChanged);
+        Assert.IsTrue(file.ChangedSinceRead, "nothing held it, so another program wrote it");
+
+        await Assert.ThrowsExactlyAsync<WritingChangedOnDiskException>(() => file.WriteAsync(ContentDocument.Of("# Edited\n\nSaved.\n")));
+        Assert.AreEqual("another program", File.ReadAllText(path), "what it wrote is not written over unasked");
+
+        await file.WriteAsync(ContentDocument.Of("# Edited\n\nSaved.\n"), overChanges: true);
+        Assert.AreEqual("# Edited\n\nSaved.\n", File.ReadAllText(path), "asked to, the save is put in its place");
+        Assert.IsFalse(file.ChangedSinceRead, "what it wrote is no change to hear of");
+
+        File.WriteAllText(path, "another program again");
+        Assert.IsTrue(file.ChangedSinceRead, "and the save holds nothing after it");
     }
 
     [TestMethod]
     [CoversNode("markdown-package")]
-    public async Task AFileChangedSinceItWasRead_IsNotHeld_UntilItIsReadAgain()
+    public async Task AFileAnotherProgramIsWriting_IsNotSaved_SayingSo()
     {
-        var path = Path.Combine(_folder, "changed.md");
-        File.WriteAllText(path, "# First\n");
+        var path = Path.Combine(_folder, "busy.md");
+        File.WriteAllText(path, "# Busy\n");
 
         using var file = new WritingSession(VirtualFileSystem.Instance, new MarkdownWritingFormat(), path);
         await file.ReadAsync();
-        File.WriteAllText(path, "# Changed elsewhere, and longer\n");
 
-        Assert.AreEqual(ContentFileHold.Changed, file.Hold(), "what would be saved over is not what was read");
-        Assert.IsFalse(file.IsHeld);
+        using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            await Assert.ThrowsExactlyAsync<WritingInUseException>(() => file.WriteAsync(ContentDocument.Of("# Saved\n"), overChanges: true));
 
-        await file.ReadAsync();
-        Assert.AreEqual(ContentFileHold.Held, file.Hold());
+        Assert.AreEqual("# Busy\n", File.ReadAllText(path), "nothing is written over another program's writing");
+
+        await file.WriteAsync(ContentDocument.Of("# Saved\n"));
+        Assert.AreEqual("# Saved\n", File.ReadAllText(path), "once it lets go, the save goes in");
     }
 
     // ── A link into a document at a place ─────────────────────────────────

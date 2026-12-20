@@ -100,4 +100,34 @@ public class SurfaceTextPatternTests
         ?? throw new AssertFailedException("the surface is not read as text");
 
     private static void AsTyped(NexaTextSurface surface) => surface.WrittenIn = ContentLanguages.AsTyped;
+
+    [TestMethod]
+    public void AnEmptyRangePickedOut_PutsTheCaretThere() => MarkdownEditorHarness.Run(Text, surface =>
+    {
+        surface.Editor.Select(0, 5);
+        var range = Provider(surface).DocumentRange;
+        range.MoveEndpointByUnit(TextRangeEndpoint.Start, TextRangeUnit.Character, 16);
+        range.MoveEndpointByRange(TextRangeEndpoint.End, range, TextRangeEndpoint.Start);
+
+        range.Select();
+
+        Assert.AreEqual(16, surface.Editor.Caret, "where a screen reader put it");
+        Assert.IsFalse(surface.Editor.HasSelection, "and nothing is picked out any more");
+    }, AsTyped);
+
+    [TestMethod]
+    public void RenderedProseScrolledDown_SaysThePartOnTheScreen_NotTheStart() => MarkdownEditorHarness.Run(
+        string.Join("\n\n", Enumerable.Range(1, 200).Select(paragraph => $"Paragraph {paragraph} of the page.")), surface =>
+    {
+        var text = Provider(surface);
+        var top = text.GetVisibleRanges().Single().GetText(-1);
+        StringAssert.StartsWith(top, "Paragraph 1 ", "at the top, the top is on the screen");
+
+        surface.Editor.ScrollToLine(300, ShownPlace.Top);
+        MarkdownEditorHarness.Pump();
+
+        var shown = text.GetVisibleRanges().Single().GetText(-1);
+        Assert.IsFalse(shown.Contains("Paragraph 1 of"), $"scrolled down, the start is off the screen (said: {shown[..Math.Min(80, shown.Length)]})");
+        StringAssert.Contains(shown, "Paragraph 151 ", "and the paragraph the view went to is on it");
+    });
 }
