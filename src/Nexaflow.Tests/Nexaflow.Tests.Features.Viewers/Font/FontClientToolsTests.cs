@@ -35,7 +35,11 @@ public class FontClientToolsTests
     public async Task Exposes_TheTwoFontTools()
     {
         var names = (await LoadedVmAsync()).GetClientTools().Select(t => t.Name).ToList();
-        CollectionAssert.AreEquivalent(new[] { "get_font_details", "render_font_preview" }, names);
+        CollectionAssert.AreEquivalent(new[]
+                {
+                    "get_font_details", "render_font_preview", "show_font", "read_glyph_map", "set_font_preview",
+                    "list_installed_fonts", "add_installed_font", "add_font_file", "remove_font",
+                }, names);
     }
 
     [TestMethod]
