@@ -365,6 +365,22 @@ internal static class PageSamples
     public static PageSample ProductResults(string? root = null, string query = "Circle") =>
         new("ProductSearch", new Dictionary<string, string> { ["path"] = root ?? ProductFixture.Create(), ["query"] = query });
 
+    /// <summary>The Product page over the product at <paramref name="root"/>, on a shell whose prompts and opened tabs the test sees and answers.</summary>
+    public static PageSample ProductPageOver(string root, DoubledShell shell) =>
+        new("ProductManager", new Dictionary<string, string> { ["path"] = root })
+        {
+            OnDoubles = runtime => new Nexaflow.Features.ProductManager.ViewModels.ProductViewModel(
+                new Nexaflow.Services.Initiatives.Product.Services.ProductStore(root),
+                new Nexaflow.Services.Initiatives.Product.Services.ProductGit(root), root, Doubled(shell, runtime)),
+        };
+
+    /// <summary>The search results page over the product at <paramref name="root"/>, on a shell whose opened tabs the test sees.</summary>
+    public static PageSample ProductResultsOver(string root, DoubledShell shell, string query = "Circle") =>
+        new("ProductSearch", new Dictionary<string, string> { ["path"] = root, ["query"] = query })
+        {
+            OnDoubles = runtime => new Nexaflow.Features.ProductManager.ViewModels.ProductSearchViewModel(root, query, Doubled(shell, runtime)),
+        };
+
     /// <summary>The snaplink integrity page over a product folder of the test's own.</summary>
     public static PageSample ProductIntegrity(string? root = null) =>
         new("ProductIntegrity", new Dictionary<string, string> { ["path"] = root ?? ProductFixture.Create() });

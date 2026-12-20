@@ -312,7 +312,7 @@ action:ProductManager/Integrity_CodeDrop  no-tool: opens a picker; product_set_s
 action:ProductManager/Integrity_FileDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_MdDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 
-action:ProductManager/Product_AddRoot  gap - the first root of an empty product; product_add_node needs a parent
+
 
 action:ProductManager/Product_ConcernAttach  no-tool: opens the snaplink editor card; product_add_concern_snaplink writes what would be added
 action:ProductManager/Product_NodeAttach  no-tool: opens the snaplink editor card; product_add_node_snaplink writes what would be added
@@ -325,15 +325,15 @@ action:ProductManager/Product_SettingsConcernRemove  no-tool: a setting, which t
 action:ProductManager/Product_SettingsSave  no-tool: a setting, which the person sets by hand
 action:ProductManager/Product_SnaplinkAddPicked  no-tool: adds what was picked in the card's picker; product_add_node_snaplink names the target
 
-action:ProductManager/Product_SnaplinkOpen  gap - opens a snaplink's target in a tab; no tool opens one
-action:ProductManager/Product_SnaplinkRemove  unreviewed
+
+
 action:ProductManager/Product_SnaplinksClose  no-tool: closes the snaplink editor card
 action:ProductManager/Product_SnaplinksCloseX  no-tool: closes the snaplink editor card
 action:ProductManager/Product_SnapshotCancel  no-tool: closes the take-snapshot card without a change; product_take_snapshot asks before it writes
 
 
-action:ProductManager/ProductSearch_OpenRow  gap - opens a search result in a tab; no tool opens one
-action:ProductManager/ProductSearch_ShowInGraph  gap - opens the graph on a search result; no tool opens one
+
+
 action:Projects/Projects_AiSummaryOverflow  no-tool: visual - expands the summary to its full length; read_project gives the model all of it
 action:Projects/Projects_BacklogViewlet_OpenProject  no-tool: opens the project's page in a tab, as open_project does for a project of the list
 action:Projects/Projects_Detail_PlanWithAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item

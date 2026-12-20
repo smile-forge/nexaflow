@@ -394,13 +394,127 @@
           }
         ]
       }
+    },
+    "product-ai-act-product-add-root": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductTools.cs",
+          "class": "ProductTools",
+          "method": "AddRoot"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "AddRoot_MakesTheFirstNodeAsTheEmptyPagesButtonDoes_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-open-snaplink": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductPageTools.cs",
+          "class": "ProductPageTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "OpenSnaplink_OpensWhatTheLinksArrowOpens_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-open-search-result": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductSearchTools.cs",
+          "class": "ProductSearchTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "OpenSearchResult_OpensWhatTheRowsOpenButtonOpens_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-show-search-result-in-graph": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductSearchTools.cs",
+          "class": "ProductSearchTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "ShowSearchResultInGraph_OpensWhatTheRowsGraphButtonOpens_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-remove-node-snaplink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "RemoveNodeSnaplink_RemovesTheLinkNamed"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "RemovingASnaplinkFromTheCard_RemovesWhatTheRemoveSnaplinkToolRemoves_OnceTheUserAllows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 37,
+  "changed_sets": 46,
   "touched_nodes": [
     "hex-ai-act-delete-bytes",
     "hex-ai-act-insert-bytes",
+    "product-ai-act-open-search-result",
+    "product-ai-act-product-add-root",
+    "product-ai-act-product-open-snaplink",
+    "product-ai-act-product-remove-node-snaplink",
+    "product-ai-act-show-search-result-in-graph",
     "projects-ai-act-add-backlog-item",
     "projects-ai-act-add-completion-criterion",
     "projects-ai-act-archive-project",

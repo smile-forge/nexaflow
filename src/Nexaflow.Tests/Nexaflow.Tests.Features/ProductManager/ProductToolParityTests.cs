@@ -128,6 +128,9 @@ public class ProductToolParityTests
         // Overwrites fields on a link that is already there — the same shape as product_edit_node, and
         // reversible the same way. Removing a link still asks; changing what one points at does not.
         ("product_set_snaplink",            ToolSafety.SafeOperation),
+        // The first node of a product with no tree: nothing there to lose, so it is made without asking. It refuses a product
+        // that already has one, where product_add_node (which asks) is the way to grow it.
+        ("product_add_root",                ToolSafety.SafeOperation),
 
         // ── Product: removals and reshaping — must ask ────────────────────────
         ("product_add_concern",             ToolSafety.RequiresApproval),
