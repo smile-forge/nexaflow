@@ -77,11 +77,11 @@ action:Dotnet/Dotnet_RunButton  no-tool: deliberate (dotnet-ai-act) - what it ru
 action:Dotnet/Dotnet_StartupButton  no-tool: chooses only what Run starts, which is withheld
 action:Dotnet/Dotnet_StopButton  no-tool: stops a command the user started; one the model started stops with its reply
 action:Dotnet/Dotnet_TargetButton  no-tool: each verb takes its target ('target')
-action:Email/Email_AttachmentTile  unreviewed
-action:Email/Email_HtmlSource  unreviewed
-action:Email/Email_OpenInBrowser  unreviewed
-action:Email/Email_PlainText  unreviewed
-action:Email/Email_Rendered  unreviewed
+
+
+
+
+
 
 
 action:Executable/Executable_DependencyDetailInspect  no-tool: opens that module in an inspector tab of its own; read_section dependencies gives its path for the shell's open tools
@@ -719,12 +719,12 @@ action:Dicom/Dicom_Surface  no-tool: the image itself; dicom_capture_image gives
 action:Dicom/Dicom_TagFilter  no-tool: an input the dicom_read_tags tool takes as 'query'
 action:Dicom/DicomView  no-tool: the page itself, not something a user does
 action:Dotnet/Dotnet_Viewlet  no-tool: the viewlet itself
-action:Email/Email_AllHeaders  unreviewed
-action:Email/Email_HeaderRow  unreviewed
-action:Email/Email_HtmlSourceBody  unreviewed
-action:Email/Email_PlainTextBody  unreviewed
-action:Email/Email_RenderedBody  unreviewed
-action:Email/EmailView  unreviewed
+action:Email/Email_AllHeaders  no-tool: visual - folds the details; read_email gives the model every header
+action:Email/Email_HeaderRow  no-tool: a readout; read_email gives the model every header
+action:Email/Email_HtmlSourceBody  no-tool: a readout; read_email gives the model the HTML source with 'part' html_source
+action:Email/Email_PlainTextBody  no-tool: a readout; read_email gives the model the body text
+action:Email/Email_RenderedBody  no-tool: a readout; read_email gives the model the body text
+action:Email/EmailView  no-tool: the page itself, not something a user does
 action:Executable/Executable_AnalysisCards  no-tool: a readout; read_section gives the model the analysis cards
 action:Executable/Executable_DependencyDetail  no-tool: a readout; read_section gives the model the picked module's detail - read_section dependencies with 'module'
 action:Executable/Executable_DependencyDetailFunctions  no-tool: a readout; read_section gives the model the functions the importer uses - read_section dependencies with 'module'

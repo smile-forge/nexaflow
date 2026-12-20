@@ -1271,10 +1271,130 @@
           }
         ]
       }
+    },
+    "email-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheSurface_IsReadsAndTheBodyView_AndNothingThatTransmitsMail"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheGuidanceTellsTheModelItCannotSendFromHere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "SearchPage_LooksInTheBodyAndTheAttachments_AndMarksNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ShowSearchResults_TellsTheModelAMessageCannotBeNarrowed"
+          }
+        ]
+      }
+    },
+    "email-ai-act-show-email-body": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.Assistant.cs",
+          "class": "EmailViewModel",
+          "method": "ShowAndOpenTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ShowEmailBody_ShowsTheViewTheToolbarsButtonShows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ShowEmailBody_OffersOnlyTheViewsTheMessageHas"
+          }
+        ]
+      }
+    },
+    "email-ai-act-open-attachment": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.Assistant.cs",
+          "class": "EmailViewModel",
+          "method": "ShowAndOpenTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "OpenAttachment_OpensTheTileTheUserClicks_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "email-ai-act-open-email-in-browser": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.Assistant.cs",
+          "class": "EmailViewModel",
+          "method": "ShowAndOpenTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "OpenEmailInBrowser_OpensWhatTheButtonOpens_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "email-ai-act-read-email": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "ReadEmail_ReturnsTheHeadersAndTheUncappedBody"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ReadEmail_GivesTheWholeOfABodyTheContextCutsShort"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ReadEmail_GivesTheHeadersTheBodyAndTheHtmlSourceTheViewsShow"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 110,
+  "changed_sets": 118,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -1292,6 +1412,11 @@
     "dicom-ai-act-measure",
     "dicom-ai-act-play-cine",
     "dicom-ai-act-set-window",
+    "email-ai-act",
+    "email-ai-act-open-attachment",
+    "email-ai-act-open-email-in-browser",
+    "email-ai-act-read-email",
+    "email-ai-act-show-email-body",
     "executable-ai-act",
     "executable-ai-act-extract-resources",
     "executable-ai-act-read-section",

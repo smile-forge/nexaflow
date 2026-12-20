@@ -55,7 +55,10 @@ internal sealed class FakeWindowHost : IWindowHost
     public void RemoveTab(Page tab) => _tabs.Remove(tab);
     public void BringToFront(Page tab) { }
     public void SetActiveTab(Page tab) { }
-    public void ShowError(string message) { }
+    public void ShowError(string message) => Errors.Add(message);
+
+        /// <summary>What the window has been told went wrong, in order.</summary>
+        public List<string> Errors { get; } = [];
     public void ShowNotification(string message) { }
     /// <summary>The titles of the questions the person was asked, in order.</summary>
     public List<string> Questions { get; } = [];
