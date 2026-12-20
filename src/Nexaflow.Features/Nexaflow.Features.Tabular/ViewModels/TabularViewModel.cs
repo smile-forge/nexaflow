@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Tabular.ClientTools;
 using Nexaflow.Features.Tabular.Detection;
 using Nexaflow.Features.Tabular.Models;
 using Nexaflow.Features.Tabular.Streaming;
@@ -335,7 +336,27 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
                 await _shell.RunOnUiAsync(() => ScrollToPlace(_shown.Count - 1));
                 return ToolResult.Ok("scrolled to end", "Scrolled to the last row.");
                 }) { OnScreenOnly = true },
+
+        // ── Narrowing by a column and the saved templates (TabularViewTools) ──
+        .. TabularViewTools.For(this),
     ];
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page's state is changed from.</summary>
+    internal Task RunOnUiAsync(Action act) => _shell.RunOnUiAsync(act);
+
+    /// <summary>Completes when the scan for the rows the column filters let through has come to an end.</summary>
+    internal async Task FilterSettledAsync(CancellationToken ct)
+    {
+        for (var turns = 0; IsFiltering && turns < 500; turns++) await Task.Delay(20, ct);
+    }
+
+    /// <summary>Every template saved, each with whether it fits this file.</summary>
+    internal IReadOnlyList<TemplateItemViewModel> SavedTemplates()
+        => [.. _templates.Templates.Select(t => new TemplateItemViewModel(
+            t, _file is not null && TemplateMatcher.IsCompatible(t, _file.Shape.RawShape, _file.Shape.RawHeaderCells)))];
+
+    /// <summary>Shapes the table by <paramref name="template"/>, putting a template that does not fit to the person first.</summary>
+    internal Task ApplyTemplateNamedAsync(TemplateItemViewModel template) => ApplyTemplateCommand.ExecuteAsync(template);
 
     // ── Loading + shape detection ─────────────────────────────────────────
 

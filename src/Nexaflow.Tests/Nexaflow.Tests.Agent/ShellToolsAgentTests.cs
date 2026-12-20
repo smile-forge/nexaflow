@@ -288,7 +288,7 @@ public class ShellToolsAgentTests
 
     /// <summary>A model that does what the document tools ask of one: says what a document is, summarises, translates by
     /// putting each piece in capitals, and answers a question from the first part.</summary>
-    private static ScriptedLlmProvider Reader() => new([])
+    internal static ScriptedLlmProvider Reader() => new([])
     {
         Responder = messages =>
         {

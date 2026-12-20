@@ -39,6 +39,12 @@ public interface IContentEditorView
     /// <summary>Makes <paramref name="edit"/> as the content where the caret is says it is made — as it makes a key.</summary>
     void Make(ContentEditing edit);
 
+    /// <summary>Takes back the last thing written, as the key for it does.</summary>
+    void Undo();
+
+    /// <summary>Writes again what was last taken back, as the key for it does.</summary>
+    void Redo();
+
     /// <summary>What the source comes to as its language counts it, asked of the parser of the source it shows — what a footer says.</summary>
     Nexaflow.Markdown.Engine.SourceStats Stats();
 
@@ -160,6 +166,18 @@ public sealed class ContentEditor : IDisposable
 
     /// <summary>Picks out everything written.</summary>
     public void SelectAll() => this.Select(0, this.Written.LengthWritten);
+
+    /// <summary>Whether there is anything written to take back.</summary>
+    public bool CanUndo => this.Document.CanUndo;
+
+    /// <summary>Whether anything taken back could be written again.</summary>
+    public bool CanRedo => this.Document.CanRedo;
+
+    /// <summary>Takes back the last thing written, through the view that shows it — as the key for it does. Nothing where none shows it.</summary>
+    public void Undo() => _view?.Undo();
+
+    /// <summary>Writes again what was last taken back, through the view that shows it. Nothing where none shows it.</summary>
+    public void Redo() => _view?.Redo();
 
     /// <summary>Picks out lines <paramref name="first"/> to <paramref name="last"/>, counting from nought, line breaks and all.</summary>
     public void SelectLines(int first, int last)

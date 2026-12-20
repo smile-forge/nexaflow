@@ -100,4 +100,74 @@ public class ProjectsAgentTests
         StringAssert.Contains(run.AnswerToStep(0), "id=borealis");
         CollectionAssert.AreEqual(new[] { "borealis" }, Model(page).ShownProjects.Select(p => p.FolderName).ToArray());
     });
+
+    /// <summary>Two list pages over one projects folder: one the person works, one the model.</summary>
+    private static async Task<(OpenedPage Hand, OpenedPage Agent, ProjectsConfig Config)> TwoListsAsync()
+    {
+        var config = ProjectFixture.Create();
+        ProjectFixture.Add(config, "borealis", "Borealis", "Lights the northern yard.");
+        var byHand  = await OpenedPage.OpenAsync(PageSamples.ProjectList(config));
+        var byAgent = await OpenedPage.OpenAsync(PageSamples.ProjectList(config));
+        return (byHand, byAgent, config);
+    }
+
+    [TestMethod]
+    [AgentCovers("tool:Projects/refresh_projects")]
+    [AgentCovers("action:Projects/Projects_Refresh")]
+    [CoversNode("projects-ai-act-refresh-projects")]
+    public void RefreshProjects_ListsWhatIsOnDisk_AsTheRefreshButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, config) = await TwoListsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+        ProjectFixture.Add(config, "cirrus", "Cirrus", "Watches the sky.");
+        Assert.AreEqual(2, Model(byAgent).Projects.Count, "a project added on disk is not listed until the folder is read again");
+
+        byHand.Press("Projects_Refresh");
+        var run = await byAgent.CalledAsync("refresh_projects");
+
+        run.AssertCalledOnce("refresh_projects");
+        Assert.AreEqual(0, run.Approver.BatchRequests, "refresh_projects runs without asking");
+        Assert.AreEqual(3, Model(byAgent).Projects.Count);
+        Assert.AreEqual(Model(byHand).Projects.Count, Model(byAgent).Projects.Count);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+        StringAssert.Contains(byAgent.Context, "Cirrus");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Projects/open_project")]
+    [AgentCovers("tool:Projects/open_project_files")]
+    [AgentCovers("action:Projects/Projects_OpenProject")]
+    [AgentCovers("action:Projects/Projects_OpenFiles")]
+    [CoversNode("projects-ai-act-open-project")]
+    [CoversNode("projects-ai-act-open-project-files")]
+    public void OpenProjectAndItsFiles_AskTheShellAsTheListsButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, _) = await TwoListsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+        var (handOpened, agentOpened) = (new List<string>(), new List<string>());
+        Model(byHand).OpenProjectRequested += path => handOpened.Add("page " + path);
+        Model(byHand).OpenFilesRequested   += path => handOpened.Add("files " + path);
+        Model(byAgent).OpenProjectRequested += path => agentOpened.Add("page " + path);
+        Model(byAgent).OpenFilesRequested   += path => agentOpened.Add("files " + path);
+
+        byHand.Press("Projects_OpenProject");
+        byHand.Press("Projects_OpenFiles");
+        var page = await byAgent.CalledAsync("open_project");
+        var files = await byAgent.CalledAsync("open_project_files");
+
+        page.AssertCalledOnce("open_project");
+        files.AssertCalledOnce("open_project_files");
+        Assert.AreEqual(0, page.Approver.BatchRequests + files.Approver.BatchRequests, "opening runs without asking");
+        Assert.AreEqual(2, agentOpened.Count);
+        CollectionAssert.AreEqual(handOpened, agentOpened);
+
+        var named = await byAgent.CalledAsync("open_project", new JsonObject { ["project"] = "borealis" });
+        StringAssert.Contains(named.AnswerToStep(0), "Borealis");
+        StringAssert.EndsWith(agentOpened[^1], "borealis");
+        var nobody = await byAgent.CalledAsync("open_project_files", new JsonObject { ["project"] = "Cirrus" });
+        StringAssert.Contains(nobody.AnswerToStep(0), "No project named 'Cirrus'");
+        Assert.AreEqual(3, agentOpened.Count, "a project there is none of opens nothing");
+    });
 }

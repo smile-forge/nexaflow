@@ -248,7 +248,8 @@ internal sealed class OpenedPage : IDisposable
         var drawn = View.GetVisualDescendants().ToList();
         var popups = drawn.OfType<Popup>().Where(popup => popup.IsOpen && popup.Child is not null).Select(popup => (Visual)popup.Child!);
         var flyouts = drawn.OfType<Button>().Select(button => button.Flyout).OfType<Flyout>().Where(flyout => flyout.IsOpen).Select(flyout => flyout.Content).OfType<Visual>();
-        return drawn.Concat(popups.Concat(flyouts).SelectMany(open => open.GetSelfAndVisualDescendants()));
+        var attached = drawn.OfType<Control>().Select(control => FlyoutBase.GetAttachedFlyout(control)).OfType<Flyout>().Where(flyout => flyout.IsOpen).Select(flyout => flyout.Content).OfType<Visual>();
+        return drawn.Concat(popups.Concat(flyouts).Concat(attached).SelectMany(open => open.GetSelfAndVisualDescendants()));
     }
 
     /// <summary>

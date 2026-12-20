@@ -40,6 +40,16 @@ public sealed class ScrollRecorder : IContentEditorView
 
     public void Make(ContentEditing edit) => Made.Add(edit);
 
+    public void Undo()
+    {
+        if (_editor.Document.Undo() is { } state) _editor.Stood(state);
+    }
+
+    public void Redo()
+    {
+        if (_editor.Document.Redo() is { } state) _editor.Stood(state);
+    }
+
     public Nexaflow.Markdown.Engine.SourceStats Stats() => new([]);
 
     public IWrittenSource Written => Nexaflow.Markdown.Engine.SourceParser.Plain(_editor.Document.Current);

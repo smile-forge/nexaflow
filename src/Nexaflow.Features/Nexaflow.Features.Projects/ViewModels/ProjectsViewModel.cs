@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Projects.ClientTools;
 using Nexaflow.Features.Projects.Model;
 using Nexaflow.Interaction;
 using Nexaflow.Localization;
@@ -210,7 +211,18 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
                     return Task.FromResult(ToolResult.Error($"Could not read '{item.DisplayName}': {ex.Message}"));
                 }
             }),
+
+        // ── Refreshing and opening (ProjectListTools) ──
+        .. ProjectListTools.For(this),
     ];
 
     private IReadOnlyList<ProjectSummary> Summaries() => [.. Projects.Select(p => p.Summary)];
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page is changed from.</summary>
+    internal Task RunOnUiAsync(Action act)
+    {
+        if (_shell is not null) return _shell.RunOnUiAsync(act);
+        act();
+        return Task.CompletedTask;
+    }
 }

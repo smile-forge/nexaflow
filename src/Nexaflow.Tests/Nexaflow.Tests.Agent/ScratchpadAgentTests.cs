@@ -153,4 +153,187 @@ public class ScratchpadAgentTests
         StringAssert.Contains(byHand.Context, $"Scratchpad: {ModelOf(byHand).Notes.Count} note(s)");
         StringAssert.Contains(byAgent.Context, $"Scratchpad: {ModelOf(byAgent).Notes.Count} note(s)", "and each is told so");
     });
+
+    /// <summary>The id the tools name a note by.</summary>
+    private static string IdOf(PostItViewModel note) => note.Note.Id.ToString("N")[..8];
+
+    /// <summary>Two pages on the board, each with a note of its own, so that what one does to its note is not seen by the other.</summary>
+    private static async Task<(OpenedPage Hand, PostItViewModel HandNote, OpenedPage Agent, PostItViewModel AgentNote)> TwoBoardsAsync(
+        Nexaflow.Session.Models.WorkspaceRuntime? handRuntime = null, Nexaflow.Session.Models.WorkspaceRuntime? agentRuntime = null)
+    {
+        var byHand  = await OpenedPage.OpenAsync(PageSamples.Scratchpad(), handRuntime);
+        var byAgent = await OpenedPage.OpenAsync(PageSamples.Scratchpad(), agentRuntime);
+        return (byHand, Pasted(byHand, Word("hand")), byAgent, Pasted(byAgent, Word("agent")));
+    }
+
+    [TestMethod]
+    [AgentCovers("tool:Scratchpad/scratchpad_style_note")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteColorBlue")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteColorGreen")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteColorOrange")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteColorPink")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteColorPurple")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteColorWhite")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteColorYellow")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteShapeBubble")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteShapeDiagonals")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteShapeRounded")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteShapeSquare")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NotePin")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteFront")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteBack")]
+    [CoversNode("scratchpad-ai-act-style-note")]
+    public void StyleNote_LeavesANoteAsTheHeadersRibbonDoes() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handNote, byAgent, agentNote) = await TwoBoardsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        foreach (var color in new[] { "Blue", "Green", "Orange", "Pink", "Purple", "White", "Yellow" })
+        {
+            handNote.ChangeColorCommand.Execute(color);
+            var run = await byAgent.CalledAsync("scratchpad_style_note", new JsonObject { ["id"] = IdOf(agentNote), ["color"] = color.ToLowerInvariant() });
+            run.AssertCalledOnce("scratchpad_style_note");
+            Assert.AreEqual(0, run.Approver.BatchRequests, "restyling a note runs without asking");
+            Assert.AreEqual(handNote.Color, agentNote.Color, color);
+        }
+
+        foreach (var shape in new[] { "Square", "Rounded", "DiagonalsRounded", "SpeechBubble" })
+        {
+            handNote.ChangeShapeCommand.Execute(shape);
+            await byAgent.CalledAsync("scratchpad_style_note", new JsonObject { ["id"] = IdOf(agentNote), ["shape"] = shape });
+            Assert.AreEqual(handNote.Shape, agentNote.Shape, shape);
+        }
+
+        var wasPinned = handNote.IsPinned;
+        handNote.TogglePinCommand.Execute(null);
+        await byAgent.CalledAsync("scratchpad_style_note", new JsonObject { ["id"] = IdOf(agentNote), ["pinned"] = !wasPinned });
+        Assert.AreEqual(!wasPinned, agentNote.IsPinned);
+        Assert.AreEqual(handNote.IsPinned, agentNote.IsPinned);
+
+        handNote.SendToBackCommand.Execute(null);
+        await byAgent.CalledAsync("scratchpad_style_note", new JsonObject { ["id"] = IdOf(agentNote), ["layer"] = "back" });
+        Assert.AreEqual(0, agentNote.ZIndex);
+        Assert.AreEqual(handNote.ZIndex, agentNote.ZIndex);
+
+        handNote.BringToFrontCommand.Execute(null);
+        await byAgent.CalledAsync("scratchpad_style_note", new JsonObject { ["id"] = IdOf(agentNote), ["layer"] = "front" });
+        Assert.AreEqual(ModelOf(byAgent).Notes.Max(note => note.ZIndex), agentNote.ZIndex, "in front of every other note");
+
+        var unknown = await byAgent.CalledAsync("scratchpad_style_note", new JsonObject { ["id"] = IdOf(agentNote), ["color"] = "chartreuse" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "Unknown colour 'chartreuse'");
+        var nobody = await byAgent.CalledAsync("scratchpad_style_note", new JsonObject { ["id"] = "zzzzzzzz", ["color"] = "Blue" });
+        StringAssert.Contains(nobody.AnswerToStep(0), "No note on the board has the id");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Scratchpad/scratchpad_remove_note")]
+    [AgentCovers("action:Scratchpad/Scratchpad_NoteRemove")]
+    [CoversNode("scratchpad-ai-act-remove-note")]
+    public void RemoveNote_SendsANoteToTheBinAsItsCloseButtonDoes_OnlyOnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handNote, byAgent, agentNote) = await TwoBoardsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        handNote.RemoveCommand.Execute(null);
+        await byAgent.CalledAsync("scratchpad_remove_note", new JsonObject { ["id"] = IdOf(agentNote) }, approver: new RecordingApprover { BatchResult = false });
+        Assert.IsTrue(ModelOf(byAgent).Notes.Contains(agentNote), "a declined removal leaves the note where it is");
+
+        var run = await byAgent.CalledAsync("scratchpad_remove_note", new JsonObject { ["id"] = IdOf(agentNote) });
+
+        run.AssertCalledOnce("scratchpad_remove_note");
+        Assert.AreEqual(1, run.Approver.BatchRequests, "a note leaving the board is put to the user first");
+        Assert.IsFalse(ModelOf(byAgent).Notes.Contains(agentNote));
+        Assert.IsFalse(ModelOf(byHand).Notes.Contains(handNote));
+        Assert.IsTrue(ModelOf(byAgent).RecycleBinSnapshot().Any(note => note.Id == IdOf(agentNote)), "it is in the bin, not gone");
+        Assert.IsTrue(ModelOf(byHand).RecycleBinSnapshot().Any(note => note.Id == IdOf(handNote)));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Scratchpad/scratchpad_list_recycle_bin")]
+    [AgentCovers("tool:Scratchpad/scratchpad_restore_note")]
+    [AgentCovers("tool:Scratchpad/scratchpad_delete_from_bin")]
+    [AgentCovers("tool:Scratchpad/scratchpad_show_recycle_bin")]
+    [AgentCovers("action:Scratchpad/Scratchpad_RecycleBin")]
+    [AgentCovers("action:Scratchpad/Scratchpad_BinRestore")]
+    [AgentCovers("action:Scratchpad/Scratchpad_BinDelete")]
+    [CoversNode("scratchpad-ai-act-list-recycle-bin")]
+    [CoversNode("scratchpad-ai-act-restore-note")]
+    [CoversNode("scratchpad-ai-act-delete-from-bin")]
+    [CoversNode("scratchpad-ai-act-show-recycle-bin")]
+    public void TheRecycleBin_IsListedShownRestoredAndDeletedFrom_AsItsButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handNote, byAgent, agentNote) = await TwoBoardsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+        var (hand, agent) = (ModelOf(byHand), ModelOf(byAgent));
+        var keeper = Pasted(byAgent, Word("keeper"));
+        handNote.RemoveCommand.Execute(null);
+        agentNote.RemoveCommand.Execute(null);
+        keeper.RemoveCommand.Execute(null);
+
+        var listed = await byAgent.CalledAsync("scratchpad_list_recycle_bin");
+        listed.AssertCalledOnce("scratchpad_list_recycle_bin");
+        StringAssert.Contains(listed.AnswerToStep(0), $"[{IdOf(agentNote)}]");
+        StringAssert.Contains(listed.AnswerToStep(0), $"[{IdOf(keeper)}]");
+
+        byHand.Press("Scratchpad_RecycleBin");
+        await byAgent.CalledAsync("scratchpad_show_recycle_bin", new JsonObject { ["show"] = true });
+        Assert.IsTrue(agent.ShowingRecycleBin);
+        Assert.AreEqual(hand.ShowingRecycleBin, agent.ShowingRecycleBin);
+        StringAssert.Contains(byAgent.Context, "The recycle bin is showing.");
+        await byAgent.CalledAsync("scratchpad_show_recycle_bin", new JsonObject { ["show"] = false });
+        Assert.IsFalse(agent.ShowingRecycleBin);
+
+        hand.RestoreNoteCommand.Execute(hand.RecycleBinNotes.First(note => IdOf(note) == IdOf(handNote)));
+        var restored = await byAgent.CalledAsync("scratchpad_restore_note", new JsonObject { ["id"] = IdOf(agentNote) });
+        restored.AssertCalledOnce("scratchpad_restore_note");
+        Assert.AreEqual(0, restored.Approver.BatchRequests, "a note coming back asks nothing");
+        Assert.AreEqual(hand.Notes.Any(note => IdOf(note) == IdOf(handNote)), agent.Notes.Any(note => IdOf(note) == IdOf(agentNote)));
+        Assert.IsTrue(agent.Notes.Any(note => IdOf(note) == IdOf(agentNote)), "back on the board");
+        Assert.IsFalse(agent.RecycleBinSnapshot().Any(note => note.Id == IdOf(agentNote)), "and out of the bin");
+
+        await byAgent.CalledAsync("scratchpad_delete_from_bin", new JsonObject { ["id"] = IdOf(keeper) }, approver: new RecordingApprover { BatchResult = false });
+        Assert.IsTrue(agent.RecycleBinSnapshot().Any(note => note.Id == IdOf(keeper)), "a declined deletion leaves the note in the bin");
+
+        var deleted = await byAgent.CalledAsync("scratchpad_delete_from_bin", new JsonObject { ["id"] = IdOf(keeper) });
+        deleted.AssertCalledOnce("scratchpad_delete_from_bin");
+        Assert.AreEqual(1, deleted.Approver.BatchRequests, "deleting for good is put to the user first");
+        Assert.IsFalse(agent.RecycleBinSnapshot().Any(note => note.Id == IdOf(keeper)));
+        var nobody = await byAgent.CalledAsync("scratchpad_restore_note", new JsonObject { ["id"] = IdOf(keeper) });
+        StringAssert.Contains(nobody.AnswerToStep(0), "No note in the recycle bin has the id");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Scratchpad/scratchpad_empty_recycle_bin")]
+    [AgentCovers("action:Scratchpad/Scratchpad_BinOptions")]
+    [CoversNode("scratchpad-ai-act-empty-recycle-bin")]
+    public void EmptyRecycleBin_DeletesWhatIsInTheBinAsItsMenuItemDoes_OnlyOnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (handRuntime, handWindow) = AgentTest.Windowed();
+        var (agentRuntime, _) = AgentTest.Windowed();
+        handWindow.Answers = true;
+        var (byHand, handNote, byAgent, agentNote) = await TwoBoardsAsync(handRuntime, agentRuntime);
+        using var _ = byHand;
+        using var __ = byAgent;
+        handNote.RemoveCommand.Execute(null);
+        agentNote.RemoveCommand.Execute(null);
+
+        await byAgent.CalledAsync("scratchpad_empty_recycle_bin", approver: new RecordingApprover { BatchResult = false });
+        Assert.IsTrue(ModelOf(byAgent).RecycleBinSnapshot().Count > 0, "a declined emptying leaves the bin as it was");
+
+        var run = await byAgent.CalledAsync("scratchpad_empty_recycle_bin");
+
+        run.AssertCalledOnce("scratchpad_empty_recycle_bin");
+        Assert.AreEqual(1, run.Approver.BatchRequests, "deleting for good is put to the user first");
+        Assert.AreEqual(0, ModelOf(byAgent).RecycleBinSnapshot().Count);
+
+        // The bin is the workspace's, shared by both pages: the menu item empties it as the tool did.
+        Pasted(byHand, Word("again")).RemoveCommand.Execute(null);
+        Assert.IsTrue(ModelOf(byHand).RecycleBinSnapshot().Count > 0);
+        ModelOf(byHand).EmptyRecycleBinCommand.Execute(null);
+        Assert.AreEqual(0, ModelOf(byHand).RecycleBinSnapshot().Count);
+        Assert.AreEqual(0, ModelOf(byAgent).RecycleBinSnapshot().Count);
+    });
 }

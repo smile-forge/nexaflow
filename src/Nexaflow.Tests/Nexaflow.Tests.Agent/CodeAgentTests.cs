@@ -242,4 +242,119 @@ public class CodeAgentTests
                                   "the two leave the same file");
         StringAssert.StartsWith(File.ReadAllText(ModelOf(byAgent).FilePath), "// edited\n");
     });
+
+    // ── What the model is told of the editor's state ──────────────────────────
+
+    [TestMethod]
+    [AgentCovers("context:Code")]
+    [CoversNode("code-ai-context")]
+    public void TheModelIsToldHowTheFileIsRead_AndWhetherItHasUnsavedEdits() => AgentTest.OnUi(PageSamples.Code(), async page =>
+    {
+        var clean = await page.AskAsync("State?", ModelPlays.Answering("Clean."));
+        StringAssert.Contains(clean.Instructions(), "Encoding: UTF-8. Line endings: ");
+        Assert.IsFalse(clean.Instructions().Contains("Unsaved edits."));
+
+        ModelOf(page).Document.Write(ContentChange.Write(0, 0, "// written by hand\n"));
+        page.Settle();
+
+        var written = await page.AskAsync("And now?", ModelPlays.Answering("Written."));
+        StringAssert.Contains(written.Instructions(), "Unsaved edits.");
+    });
+
+    // ── How the page shows and reads the file ─────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:Code/set_view_options")]
+    [AgentCovers("action:Code/Editor_LineNumbers")]
+    [AgentCovers("action:Code/Editor_Whitespace")]
+    [CoversNode("code-ai-act-set-view-options")]
+    public void SetViewOptions_LeavesThePageAsTheToolbarTogglesDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Code());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Code());
+
+        byHand.Toggle("Editor_LineNumbers");
+        byHand.Toggle("Editor_Whitespace");
+        var run = await byAgent.CalledAsync("set_view_options", new JsonObject { ["line_numbers"] = false, ["whitespace"] = true });
+
+        run.AssertCalledOnce("set_view_options");
+        Assert.IsFalse(ModelOf(byAgent).ShowLineNumbers);
+        Assert.IsTrue(ModelOf(byAgent).ShowWhitespace);
+        Assert.AreEqual(ModelOf(byHand).ShowLineNumbers, ModelOf(byAgent).ShowLineNumbers);
+        Assert.AreEqual(ModelOf(byHand).ShowWhitespace, ModelOf(byAgent).ShowWhitespace);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Code/set_encoding")]
+    [AgentCovers("action:Code/Editor_Encoding")]
+    [CoversNode("code-ai-act-set-encoding")]
+    public void SetEncoding_LeavesThePageAsTheSelectorDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Code());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Code());
+
+        byHand.Pick("Editor_Encoding", ModelOf(byHand).AvailableEncodings.Single(option => option.Name == "Latin-1"));
+        await ModelOf(byHand).Settled;
+        var run = await byAgent.CalledAsync("set_encoding", new JsonObject { ["encoding"] = "latin1" });
+
+        run.AssertCalledOnce("set_encoding");
+        Assert.AreEqual("Latin-1", ModelOf(byAgent).SelectedEncoding.Name);
+        Assert.AreEqual(ModelOf(byHand).SelectedEncoding.Name, ModelOf(byAgent).SelectedEncoding.Name);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        var unknown = await byAgent.CalledAsync("set_encoding", new JsonObject { ["encoding"] = "klingon" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "Unknown encoding");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Code/set_line_endings")]
+    [AgentCovers("action:Code/Editor_Eol")]
+    [CoversNode("code-ai-act-set-line-endings")]
+    public void SetLineEndings_LeavesThePageAsTheSelectorDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Code());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Code());
+
+        byHand.Pick("Editor_Eol", ModelOf(byHand).AvailableEols.Single(option => option.Name == "CRLF"));
+        var run = await byAgent.CalledAsync("set_line_endings", new JsonObject { ["line_endings"] = "crlf" });
+
+        run.AssertCalledOnce("set_line_endings");
+        Assert.AreEqual("CRLF", ModelOf(byAgent).SelectedEol.Name);
+        Assert.AreEqual(ModelOf(byHand).SelectedEol.Name, ModelOf(byAgent).SelectedEol.Name);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Code/run_editor_command")]
+    [AgentCovers("action:Code/Editor_LineCommands")]
+    [CoversNode("code-ai-act-run-editor-command")]
+    public void RunEditorCommand_LeavesTheDocumentAsTheLinesMenuDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Code());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Code());
+        var before = Text(byAgent);
+        var convert = new JsonObject { ["command"] = "Convert to CRLF" };
+
+        await byAgent.CalledAsync("run_editor_command", convert, approver: new RecordingApprover { BatchResult = false });
+        Assert.AreEqual(before, Text(byAgent), "a declined command changes nothing");
+
+        ModelOf(byHand).LineCommands.Single(command => command.Name == "Convert to CRLF").Run.Execute(null);
+        byHand.Settle();
+        var run = await byAgent.CalledAsync("run_editor_command", (JsonObject)convert.DeepClone());
+
+        run.AssertCalledOnce("run_editor_command");
+        Assert.AreEqual(1, run.Approver.BatchRequests, "a command that rewrites the document is put to the user first");
+        Assert.AreNotEqual(before, Text(byAgent));
+        Assert.AreEqual(Text(byHand), Text(byAgent));
+        Assert.AreEqual(ModelOf(byHand).LineEndingLabel, ModelOf(byAgent).LineEndingLabel);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        var sum = await byAgent.CalledAsync("run_editor_command", new JsonObject { ["command"] = "MD5 of document" });
+        Assert.AreEqual(0, sum.Approver.BatchRequests, "a checksum only reads");
+        StringAssert.Contains(sum.AnswerToStep(0), "MD5: ");
+
+        var unknown = await byAgent.CalledAsync("run_editor_command", new JsonObject { ["command"] = "Explode" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "Unknown command");
+    });
 }

@@ -305,6 +305,16 @@ public class ContentEditorTests
 
         public void Make(ContentEditing edit) => this.Made.Add(edit);
 
+        public void Undo()
+        {
+            if (this.Editor?.Document.Undo() is { } state) this.Take(state);
+        }
+
+        public void Redo()
+        {
+            if (this.Editor?.Document.Redo() is { } state) this.Take(state);
+        }
+
         public Nexaflow.Markdown.Engine.SourceStats Stats() => new([]);
 
         public IWrittenSource Written => Nexaflow.Markdown.Engine.SourceParser.Plain(this.Editor?.Document.Current ?? ContentDocument.Of(string.Empty));

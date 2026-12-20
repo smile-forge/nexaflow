@@ -25,11 +25,11 @@ action:Audio/Audio_TagChangeArt  unreviewed
 action:Audio/Audio_TagRemoveArt  unreviewed
 action:Audio/Audio_TagSave  unreviewed
 action:Audio/Audio_TagsToggle  unreviewed
-action:Code/Code_MapReopen  unreviewed
-action:Code/Code_MapToggle  unreviewed
-action:Code/Editor_LineCommands  unreviewed
-action:Code/Editor_LineNumbers  unreviewed
-action:Code/Editor_Whitespace  unreviewed
+action:Code/Code_MapReopen  no-tool: visual - unfolds the code map
+action:Code/Code_MapToggle  no-tool: visual - folds the code map
+
+
+
 action:Compressed/Compressed_ChoiceCancel  no-tool: closes a picker the user opened; convert_archive and recompress_archive take the choice as 'format' and 'level'
 
 action:Compressed/Compressed_Decrypt  no-tool: a password is the person's to type
@@ -104,12 +104,12 @@ action:Git/Git_PullButton  no-tool: deliberate (git-ai-act) - changing the repos
 action:Git/Git_RemoveWorktreeButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
 action:Hdf5/Hdf5_DetailsToggle  unreviewed
 action:Help/Help_IndexButton  unreviewed
-action:Hex/Hex_EditMode  unreviewed
-action:Hex/Hex_EvalPane  unreviewed
-action:Hex/Hex_ModeReadOnly  unreviewed
-action:Hex/Hex_Redo  unreviewed
-action:Hex/Hex_SaveOptions  unreviewed
-action:Hex/Hex_Undo  unreviewed
+
+
+
+
+action:Hex/Hex_SaveOptions  no-tool: visual - opens the save menu
+
 action:Images/Image_ArrangeCancel  no-tool: lays back what the person lifted and is moving; edit_layers' lift and transform apply at once
 action:Images/Image_ArrangeDrop  no-tool: lays back what the person lifted and is moving; edit_layers' lift and transform apply at once
 action:Images/Image_AutoAdvance  no-tool: visual - how the person looks through the pictures; the model reads them with get_image_info, next_image and previous_image
@@ -253,12 +253,12 @@ action:Images/Images_StartRecent  no-tool: open_page opens a picture
 action:Json/Json_Breadcrumb  no-tool: deliberate (json-ai-act) — there is no navigate tool: the model reads, the user moves
 action:Json/Json_RowExpand  no-tool: deliberate (json-ai-act) — there is no navigate tool: the model reads, the user opens and closes rows
 action:Json/Json_Save  no-tool: deliberate (json-ai-act) — there is no edit tool: the model reads, the user edits and saves
-action:Json/Json_TableMode  gap — the model cannot show the user a node as a table
-action:Json/Json_TextMode  gap — the model cannot show the user a node as text
-action:Json/Json_TreeMode  gap — the model cannot bring a node back to the tree
-action:Logs/Log_CopySelected  unreviewed
-action:Logs/Log_Follow  unreviewed
-action:Logs/Log_LineNumbers  unreviewed
+
+
+
+action:Logs/Log_CopySelected  no-tool: the clipboard is the person's; read_selected_lines gives the model the lines
+
+
 action:Model3D/Model3D_InspectorToggle  unreviewed
 action:Model3D/Model3D_ResetView  unreviewed
 action:Network/Net_Discover  unreviewed
@@ -302,102 +302,102 @@ action:Processes/ProcessDetail_CopyPath  no-tool: the clipboard is the person's;
 action:Processes/ProcessDetail_OpenLocation  no-tool: opens the process folder; open_page (the shell tool) opens it, the page context states the path
 
 action:Processes/ProcessDetail_ToggleLive  no-tool: pauses the page reading; refresh_process reads on demand
-action:ProductManager/Graph_Back  unreviewed
-action:ProductManager/Graph_OpenInCode  unreviewed
-action:ProductManager/Graph_ResetFocus  unreviewed
-action:ProductManager/Graph_ResetView  unreviewed
-action:ProductManager/Graph_SegmentsToggle  unreviewed
-action:ProductManager/Graph_ShowAllSegments  unreviewed
+
+
+
+action:ProductManager/Graph_ResetView  no-tool: frames the canvas to fit what is drawn; nothing the model reads or writes
+
+
 action:ProductManager/Integrity_CodeDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_FileDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_MdDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
-action:ProductManager/Product_AddConcern  unreviewed
-action:ProductManager/Product_AddRoot  unreviewed
-action:ProductManager/Product_AttentionRow  unreviewed
-action:ProductManager/Product_ConcernAttach  unreviewed
-action:ProductManager/Product_NodeAttach  unreviewed
-action:ProductManager/Product_RestructureCloseX  unreviewed
-action:ProductManager/Product_RestructureDone  unreviewed
-action:ProductManager/Product_RootWidget  unreviewed
-action:ProductManager/Product_SettingsCancel  unreviewed
-action:ProductManager/Product_SettingsConcernAdd  unreviewed
-action:ProductManager/Product_SettingsConcernRemove  unreviewed
-action:ProductManager/Product_SettingsSave  unreviewed
-action:ProductManager/Product_SnaplinkAddPicked  unreviewed
-action:ProductManager/Product_SnaplinkAddUrl  unreviewed
-action:ProductManager/Product_SnaplinkOpen  unreviewed
+
+action:ProductManager/Product_AddRoot  gap - the first root of an empty product; product_add_node needs a parent
+
+action:ProductManager/Product_ConcernAttach  no-tool: opens the snaplink editor card; product_add_concern_snaplink writes what would be added
+action:ProductManager/Product_NodeAttach  no-tool: opens the snaplink editor card; product_add_node_snaplink writes what would be added
+action:ProductManager/Product_RestructureCloseX  no-tool: closes the restructure card; product_move_node does the re-parenting it offers
+action:ProductManager/Product_RestructureDone  no-tool: closes the restructure card; product_move_node does the re-parenting it offers
+action:ProductManager/Product_RootWidget  no-tool: opens the integrity page; product_validate runs the same scan
+action:ProductManager/Product_SettingsCancel  no-tool: closes the settings card without a change
+action:ProductManager/Product_SettingsConcernAdd  gap - the product's concern vocabulary has no tool; a settings tool is wanted across features
+action:ProductManager/Product_SettingsConcernRemove  gap - the product's concern vocabulary has no tool; a settings tool is wanted across features
+action:ProductManager/Product_SettingsSave  gap - the product's export folder and concern vocabulary have no tool; a settings tool is wanted across features
+action:ProductManager/Product_SnaplinkAddPicked  no-tool: adds what was picked in the card's picker; product_add_node_snaplink names the target
+
+action:ProductManager/Product_SnaplinkOpen  gap - opens a snaplink's target in a tab; no tool opens one
 action:ProductManager/Product_SnaplinkRemove  unreviewed
-action:ProductManager/Product_SnaplinksClose  unreviewed
-action:ProductManager/Product_SnaplinksCloseX  unreviewed
-action:ProductManager/Product_SnapshotCancel  unreviewed
-action:ProductManager/Product_SnapshotTake  unreviewed
-action:ProductManager/Product_VersionMenu  unreviewed
-action:ProductManager/ProductSearch_OpenRow  unreviewed
-action:ProductManager/ProductSearch_ShowInGraph  unreviewed
-action:Projects/Projects_AiSummaryEdit  unreviewed
-action:Projects/Projects_AiSummaryOverflow  unreviewed
-action:Projects/Projects_AiSummarySave  unreviewed
-action:Projects/Projects_Archive  unreviewed
-action:Projects/Projects_BacklogViewlet_OpenProject  unreviewed
-action:Projects/Projects_Detail_AddCriterion  unreviewed
-action:Projects/Projects_Detail_AddTodo  unreviewed
-action:Projects/Projects_Detail_DeleteTodo  unreviewed
-action:Projects/Projects_Detail_PlanWithAi  unreviewed
-action:Projects/Projects_Detail_Progress  unreviewed
-action:Projects/Projects_Detail_RemoveCriterion  unreviewed
-action:Projects/Projects_Detail_RowProgress  unreviewed
-action:Projects/Projects_Detail_SaveItem  unreviewed
-action:Projects/Projects_Detail_TaskToAi  unreviewed
-action:Projects/Projects_Detail_Upgrade  unreviewed
-action:Projects/Projects_OpenFiles  unreviewed
-action:Projects/Projects_OpenProject  unreviewed
-action:Projects/Projects_Reactivate  unreviewed
-action:Projects/Projects_Refresh  unreviewed
-action:Projects/Projects_Shelf  unreviewed
-action:Projects/ProjectsConfig_AddStatus  unreviewed
-action:Projects/ProjectsConfig_BrowseArchive  unreviewed
-action:Projects/ProjectsConfig_BrowseProject  unreviewed
-action:Projects/ProjectsConfig_BrowseShelf  unreviewed
-action:Projects/ProjectsConfig_MoveDown  unreviewed
-action:Projects/ProjectsConfig_MoveUp  unreviewed
-action:Projects/ProjectsConfig_RemoveStatus  unreviewed
-action:Scratchpad/Scratchpad_BinDelete  unreviewed
-action:Scratchpad/Scratchpad_BinOptions  unreviewed
-action:Scratchpad/Scratchpad_BinRestore  unreviewed
-action:Scratchpad/Scratchpad_NoteBack  unreviewed
-action:Scratchpad/Scratchpad_NoteColorBlue  unreviewed
-action:Scratchpad/Scratchpad_NoteColorGreen  unreviewed
-action:Scratchpad/Scratchpad_NoteColorOrange  unreviewed
-action:Scratchpad/Scratchpad_NoteColorPink  unreviewed
-action:Scratchpad/Scratchpad_NoteColorPurple  unreviewed
-action:Scratchpad/Scratchpad_NoteColorWhite  unreviewed
-action:Scratchpad/Scratchpad_NoteColorYellow  unreviewed
-action:Scratchpad/Scratchpad_NoteFront  unreviewed
-action:Scratchpad/Scratchpad_NotePin  unreviewed
-action:Scratchpad/Scratchpad_NoteRemove  unreviewed
-action:Scratchpad/Scratchpad_NoteShapeBubble  unreviewed
-action:Scratchpad/Scratchpad_NoteShapeDiagonals  unreviewed
-action:Scratchpad/Scratchpad_NoteShapeRounded  unreviewed
-action:Scratchpad/Scratchpad_NoteShapeSquare  unreviewed
-action:Scratchpad/Scratchpad_RecycleBin  unreviewed
-action:Scratchpad/Scratchpad_Zoom100  unreviewed
-action:Scratchpad/Scratchpad_Zoom125  unreviewed
-action:Scratchpad/Scratchpad_Zoom150  unreviewed
-action:Scratchpad/Scratchpad_Zoom50  unreviewed
-action:Scratchpad/Scratchpad_Zoom75  unreviewed
-action:Scratchpad/Scratchpad_ZoomLabel  unreviewed
-action:Scratchpad/Scratchpad_ZoomToFit  unreviewed
+action:ProductManager/Product_SnaplinksClose  no-tool: closes the snaplink editor card
+action:ProductManager/Product_SnaplinksCloseX  no-tool: closes the snaplink editor card
+action:ProductManager/Product_SnapshotCancel  no-tool: closes the take-snapshot card without a change; product_take_snapshot asks before it writes
+
+
+action:ProductManager/ProductSearch_OpenRow  gap - opens a search result in a tab; no tool opens one
+action:ProductManager/ProductSearch_ShowInGraph  gap - opens the graph on a search result; no tool opens one
+action:Projects/Projects_AiSummaryEdit  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_AiSummaryOverflow  no-tool: visual - expands the summary to its full length; read_project gives the model all of it
+action:Projects/Projects_AiSummarySave  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Archive  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_BacklogViewlet_OpenProject  no-tool: opens the project's page in a tab, as open_project does for a project of the list
+action:Projects/Projects_Detail_AddCriterion  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_AddTodo  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_DeleteTodo  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_PlanWithAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
+action:Projects/Projects_Detail_Progress  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_RemoveCriterion  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_RowProgress  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_SaveItem  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_TaskToAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
+action:Projects/Projects_Detail_Upgrade  gap - deliberate in projects-ai-act (the project's files are edited by the person; the model reads); a decision for the maintainer
+
+
+action:Projects/Projects_Reactivate  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+
+action:Projects/Projects_Shelf  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/ProjectsConfig_AddStatus  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
+action:Projects/ProjectsConfig_BrowseArchive  gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
+action:Projects/ProjectsConfig_BrowseProject  gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
+action:Projects/ProjectsConfig_BrowseShelf  gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
+action:Projects/ProjectsConfig_MoveDown  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
+action:Projects/ProjectsConfig_MoveUp  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
+action:Projects/ProjectsConfig_RemoveStatus  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
 
 
 
 
 
-action:Solver/Solver_ClearDefinition  unreviewed
-action:Solver/Solver_Result_Copy  unreviewed
-action:Solver/Solver_Result_Remove  unreviewed
-action:Solver/Solver_Result_UseAsDefinition  unreviewed
-action:Solver/Solver_SourceToggle  unreviewed
-action:Solver/Solver_TogglePalette  unreviewed
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+action:Scratchpad/Scratchpad_Zoom100  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
+action:Scratchpad/Scratchpad_Zoom125  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
+action:Scratchpad/Scratchpad_Zoom150  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
+action:Scratchpad/Scratchpad_Zoom50  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
+action:Scratchpad/Scratchpad_Zoom75  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
+action:Scratchpad/Scratchpad_ZoomLabel  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
+action:Scratchpad/Scratchpad_ZoomToFit  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
+
+
+
+
+
+
+action:Solver/Solver_Result_Copy  no-tool: the clipboard is the person's; solver_read_state gives the model every answer
+
+
+action:Solver/Solver_SourceToggle  no-tool: visual - shows the LaTeX characters instead of the typeset form; solver_read_state gives the model the source
+action:Solver/Solver_TogglePalette  no-tool: visual - folds the keypad, a way to type; solver_set_definition writes any definition
 action:Svg/Svg_Checkerboard  unreviewed
 action:Svg/Svg_ResetView  unreviewed
 action:SystemInfo/EnvVars_AddEntry  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
@@ -409,40 +409,40 @@ action:SystemInfo/EnvVars_EntryUp  no-tool: edits the list a PATH-like value is 
 
 
 action:SystemInfo/SysInfo_SectionAction  gap - the Local AI card's Check button runs the machine check against the workspace models and opens its report; no tool runs it yet
-action:Tabular/Tabular_ApplyTemplate  unreviewed
-action:Tabular/Tabular_ScopeFolder  unreviewed
-action:Tabular/Tabular_ScopeGlob  unreviewed
-action:Tabular/Tabular_ScopeManual  unreviewed
-action:Tabular/Tabular_TemplateApply  unreviewed
-action:Tabular/Tabular_TemplateCancel  unreviewed
-action:Tabular/Tabular_TemplateDelete  unreviewed
-action:Tabular/Tabular_TemplatePanelClose  unreviewed
-action:Tabular/Tabular_TemplateSave  unreviewed
-action:Tabular/Tabular_TemplateThis  unreviewed
-action:Tabular/TabularTemplates_Remove  unreviewed
-action:Text/Text_CloseFind  unreviewed
-action:Text/Text_Copy  unreviewed
-action:Text/Text_Cut  unreviewed
-action:Text/Text_EditToggle  unreviewed
-action:Text/Text_Find  unreviewed
-action:Text/Text_FindMenu  unreviewed
-action:Text/Text_FindNext  unreviewed
-action:Text/Text_FindPrevious  unreviewed
-action:Text/Text_GoToLine  unreviewed
-action:Text/Text_GoToLineGo  unreviewed
-action:Text/Text_LineNumbers  unreviewed
-action:Text/Text_MatchCase  unreviewed
-action:Text/Text_Monitor  unreviewed
-action:Text/Text_Paste  unreviewed
-action:Text/Text_Redo  unreviewed
-action:Text/Text_Replace  unreviewed
-action:Text/Text_SplitClose  unreviewed
-action:Text/Text_SplitNow  unreviewed
-action:Text/Text_SplitToggle  unreviewed
-action:Text/Text_Undo  unreviewed
-action:Text/Text_UseRegex  unreviewed
-action:Text/Text_UseWildcards  unreviewed
-action:Text/Text_WordWrap  unreviewed
+action:Tabular/Tabular_ApplyTemplate  no-tool: visual - opens the Apply Template panel; apply_template applies a template by name and list_templates says which fit
+
+
+
+
+action:Tabular/Tabular_TemplateCancel  no-tool: visual - closes the Template This popup, which save_template does not need
+
+action:Tabular/Tabular_TemplatePanelClose  no-tool: visual - closes the Apply Template panel
+
+action:Tabular/Tabular_TemplateThis  no-tool: visual - opens the Template This popup; save_template fills it and saves
+action:Tabular/TabularTemplates_Remove  no-tool: the settings page's row for a template; delete_template deletes the same saved template
+action:Text/Text_CloseFind  no-tool: visual - closes the find bar
+action:Text/Text_Copy  no-tool: the clipboard is the person's; copy_visible_text puts what is on screen on it
+action:Text/Text_Cut  no-tool: the clipboard is the person's
+
+action:Text/Text_Find  no-tool: visual - opens the find bar; find_text shows its search there
+action:Text/Text_FindMenu  no-tool: visual - opens the find menu
+
+
+
+
+
+action:Text/Text_MatchCase  no-tool: an input the find_text tool takes as 'case_sensitive'
+
+action:Text/Text_Paste  no-tool: the clipboard is the person's
+
+action:Text/Text_Replace  no-tool: replaces the one match the reader is at; replace_in_range and replace_all replace by the lines the model names
+action:Text/Text_SplitClose  no-tool: visual - closes the split panel
+
+action:Text/Text_SplitToggle  no-tool: visual - opens the split panel; split_file takes the mode and the value
+
+action:Text/Text_UseRegex  no-tool: an input the find_text tool takes as 'regex'
+action:Text/Text_UseWildcards  no-tool: a way of writing a search; find_text's regex says everything it does
+
 action:UsbProbe.AudioTools/UsbAudio_Identify  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_PickFile  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_Play  unreviewed
@@ -589,14 +589,14 @@ action:WindowsSearch/RescanFolder  no-tool: the scan scan_folder runs, offered a
 action:WindowsSearch/RunAsNewSearch  no-tool: runs the refinement as a fresh search; search runs a query fresh
 
 action:WindowsSearch/StopScan  no-tool: the command stop_scan runs, shown while a scan is running
-action:Writing/Writing_Print  unreviewed
-action:Writing/Writing_Reload  unreviewed
-action:Writing/Writing_SaveAs  unreviewed
-action:Writing/Writing_Summarize  unreviewed
-action:Writing/Writing_ToggleOutline  unreviewed
-action:Writing/Writing_Translate  unreviewed
-action:Writing/Writing_TranslateCancel  unreviewed
-action:Writing/Writing_TranslateGo  unreviewed
+action:Writing/Writing_Print  no-tool: printing is the person's, on their own printer
+
+
+
+
+
+action:Writing/Writing_TranslateCancel  no-tool: visual - closes the translate panel
+
 action:Wsl/Wsl_AddEnvVar  unreviewed
 action:Wsl/Wsl_AddSync  unreviewed
 action:Wsl/Wsl_ClearRuns  unreviewed
@@ -635,15 +635,15 @@ action:Audio/Audio_Volume  unreviewed
 action:Audio/Audio_Waveform  unreviewed
 action:Audio/AudioView  unreviewed
 action:Audio/Audio_TagTitle  unreviewed
-action:Code/Code_Map  unreviewed
-action:Code/CodeView  unreviewed
-action:Code/Editor_ChangeBanner  unreviewed
-action:Code/Editor_Encoding  unreviewed
-action:Code/Editor_Eol  unreviewed
-action:Code/Editor_FileSize  unreviewed
-action:Code/Editor_ReadOnlyBanner  unreviewed
-action:Code/Editor_ReadOnlyIndicator  unreviewed
-action:Code/Editor_UnsavedIndicator  unreviewed
+action:Code/Code_Map  no-tool: a readout of the file's structure and imports; list_declarations and get_editor_text give the model both
+action:Code/CodeView  no-tool: the page itself
+action:Code/Editor_ChangeBanner  no-tool: a readout; the model is told it in the page's context
+
+
+action:Code/Editor_FileSize  no-tool: a readout; the model is told it in the page's context
+action:Code/Editor_ReadOnlyBanner  no-tool: a readout; the model is told it in the page's context
+action:Code/Editor_ReadOnlyIndicator  no-tool: a readout; the model is told it in the page's context
+action:Code/Editor_UnsavedIndicator  no-tool: a readout; the model is told it in the page's context
 action:Compressed/Compressed_EntryCount  no-tool: a readout; the page context states the count and list_entries lists them
 action:Compressed/Compressed_EntryList  no-tool: a readout; list_entries lists them and the context gives the top level
 action:Compressed/Compressed_PasswordEntry  no-tool: a password is the person's to type
@@ -738,17 +738,17 @@ action:Hdf5/Hdf5View  unreviewed
 action:Help/Help_Document  unreviewed
 action:Help/Help_OtherResults  unreviewed
 action:Help/Help_SearchBox  unreviewed
-action:Hex/Hex_Bytes  unreviewed
-action:Hex/Hex_CopyHex  unreviewed
-action:Hex/Hex_CopyOffset  unreviewed
-action:Hex/Hex_CopyText  unreviewed
-action:Hex/Hex_EncodingStatus  unreviewed
-action:Hex/Hex_SaveMenuSave  unreviewed
-action:Hex/Hex_SaveMenuSaveAs  unreviewed
-action:Hex/Hex_Scroll  unreviewed
-action:Hex/Hex_SelectAll  unreviewed
-action:Hex/Hex_Text  unreviewed
-action:Hex/HexView  unreviewed
+action:Hex/Hex_Bytes  no-tool: a readout of the bytes on screen; read_bytes gives the model any bytes, and the page's context says which rows are on screen
+action:Hex/Hex_CopyHex  no-tool: the clipboard is the person's
+action:Hex/Hex_CopyOffset  no-tool: the clipboard is the person's
+action:Hex/Hex_CopyText  no-tool: the clipboard is the person's
+action:Hex/Hex_EncodingStatus  no-tool: a readout; the model is told the encoding in the page's context
+action:Hex/Hex_SaveMenuSave  no-tool: the same Save as Hex_Save; the save tool does it
+
+action:Hex/Hex_Scroll  no-tool: moves the rows on screen; goto_offset brings an offset into view and read_bytes reads beyond it
+
+action:Hex/Hex_Text  no-tool: a readout of the bytes on screen as text; read_bytes gives the model any bytes as hex and text
+action:Hex/HexView  no-tool: the page itself
 action:Images/ArtistView  no-tool: the view itself, not something a user does
 action:Images/Image_Album  no-tool: visual - the surface the pictures are drawn on, which the model reads through its tools
 action:Images/Image_ArrangeMoving  no-tool: a readout of what the page shows, not something a user does
@@ -831,21 +831,21 @@ action:Images/Images_Start  no-tool: the panel itself, not something a user does
 action:Images/Images_StartRecentList  no-tool: open_page opens a picture
 action:Images/ImageView  no-tool: the view itself, not something a user does
 action:Images/Image_ThumbPending  no-tool: a readout of what the page shows, not something a user does
-action:Json/Json_DisplayList  unreviewed
-action:Json/Json_InlineEditor  unreviewed
-action:Json/Json_InlineTable  unreviewed
-action:Json/Json_Modified  unreviewed
-action:Json/Json_RootTable  unreviewed
-action:Json/JsonView  unreviewed
-action:Logs/Log_Document  unreviewed
-action:Logs/Log_Encoding  unreviewed
-action:Logs/Log_FilterEndDate  unreviewed
-action:Logs/Log_FilterEndTime  unreviewed
-action:Logs/Log_FilterRegex  unreviewed
-action:Logs/Log_FilterStartDate  unreviewed
-action:Logs/Log_FilterStartTime  unreviewed
-action:Logs/Log_HighlightTerm  unreviewed
-action:Logs/LogView  unreviewed
+action:Json/Json_DisplayList  no-tool: a readout; read_json and query_json_path read what it lists, and the page's context names the selected node and the top level
+action:Json/Json_InlineEditor  no-tool: deliberate (json-ai-act) — there is no edit tool: the model reads, the user edits
+action:Json/Json_InlineTable  no-tool: a readout of a node shown as a table; query_json_path reads it
+action:Json/Json_Modified  no-tool: a readout; the model is told '(unsaved changes)' in the page's context
+action:Json/Json_RootTable  no-tool: a readout of the document shown as a table; read_json reads it
+action:Json/JsonView  no-tool: the page itself
+action:Logs/Log_Document  no-tool: a readout of the lines on screen; read_tail and read_lines give the model any lines
+
+action:Logs/Log_FilterEndDate  no-tool: an input of set_time_filter, which takes the whole range
+action:Logs/Log_FilterEndTime  no-tool: an input of set_time_filter, which takes the whole range
+
+action:Logs/Log_FilterStartDate  no-tool: an input of set_time_filter, which takes the whole range
+action:Logs/Log_FilterStartTime  no-tool: an input of set_time_filter, which takes the whole range
+
+action:Logs/LogView  no-tool: the page itself
 action:Logs/Log_Format  no-tool: a readout of what the page shows, not something a user does
 action:Logs/Log_Lines  no-tool: a readout of what the page shows, not something a user does
 action:Model3D/Model3D_Stage  unreviewed
@@ -862,11 +862,11 @@ action:Network/NetOpt_Enabled  no-tool: the network kill switch and its limits a
 action:Network/NetOpt_MaxPackets  no-tool: the network kill switch and its limits are the person's, deliberately - the model must not be able to loosen what stops the page sending
 action:Network/NetOpt_MaxSeconds  no-tool: the network kill switch and its limits are the person's, deliberately - the model must not be able to loosen what stops the page sending
 action:Network/NetworkView  no-tool: visual - the page itself, not an action
-action:Notebook/Notebook_Cells  unreviewed
-action:Notebook/Notebook_Outline  unreviewed
-action:Notebook/Notebook_Outputs  unreviewed
-action:Notebook/Notebook_Scroller  unreviewed
-action:Notebook/NotebookView  unreviewed
+action:Notebook/Notebook_Cells  no-tool: a readout of the cells; read_notebook and read_cell give the model every cell and its outputs
+action:Notebook/Notebook_Outline  no-tool: a readout of the headings, which read_notebook gives; pressing one scrolls the view, and read_cell reads any cell
+action:Notebook/Notebook_Outputs  no-tool: a readout of a cell's outputs; read_cell gives the model them
+action:Notebook/Notebook_Scroller  no-tool: visual - scrolls the cells; read_cell reads any cell
+action:Notebook/NotebookView  no-tool: the page itself
 action:OneDrive/OneDriveOpt_AddNotice  unreviewed
 action:OneDrive/OneDriveOpt_Shown  unreviewed
 action:Pdf/Pdf_Contents  unreviewed
@@ -917,40 +917,40 @@ action:Processes/ProcessDetail_Threads  no-tool: a readout; search_page looks in
 action:Processes/ProcessDetailView  no-tool: visual - the page itself, not an action
 action:Processes/ProcessesView  no-tool: visual - the page itself, not an action
 action:Processes/ProcList  no-tool: a readout; list_processes lists the rows and the context counts them
-action:ProductManager/Graph_CapNote  unreviewed
-action:ProductManager/Graph_Depth  unreviewed
-action:ProductManager/Graph_MinConfidence  unreviewed
-action:ProductManager/Graph_SegmentsRail  unreviewed
-action:ProductManager/Graph_ToggleHyperEdges  unreviewed
-action:ProductManager/GraphView  unreviewed
+action:ProductManager/Graph_CapNote  no-tool: a readout, that the graph is capped; read_graph says what it drew
+
+
+action:ProductManager/Graph_SegmentsRail  no-tool: the rail's panel; set_graph_view works its toggles
+
+action:ProductManager/GraphView  no-tool: the page itself
 action:ProductManager/Integrity_Filter  no-tool: narrows what the user looks at; the model is told the issues
 action:ProductManager/Integrity_IssueList  no-tool: a readout; the model is told the issues
-action:ProductManager/Product_SettingsNewConcern  unreviewed
-action:ProductManager/Product_SnaplinkUrl  unreviewed
-action:ProductManager/Product_Sunburst  unreviewed
-action:ProductManager/ProductSearch_Query  unreviewed
-action:ProductManager/ProductSearch_Results  unreviewed
-action:ProductManager/ProductSearch_Status  unreviewed
-action:ProductManager/ProductSearchView  unreviewed
-action:Projects/ProjectDetailView  unreviewed
+action:ProductManager/Product_SettingsNewConcern  no-tool: the name box of Product_SettingsConcernAdd; product_add_concern adds a concern
+action:ProductManager/Product_SnaplinkUrl  no-tool: the address box of Product_SnaplinkAddUrl; product_add_node_snaplink writes a snaplink
+action:ProductManager/Product_Sunburst  no-tool: a chart of the tree; product_survey, product_tree and product_zoom give the model the same, as text
+action:ProductManager/ProductSearch_Query  no-tool: the search box; product_find searches the tree
+action:ProductManager/ProductSearch_Results  no-tool: a readout; product_find gives the model the results
+action:ProductManager/ProductSearch_Status  no-tool: a readout; product_find says how many it found
+action:ProductManager/ProductSearchView  no-tool: the page itself
+action:Projects/ProjectDetailView  no-tool: the page itself
 action:Projects/ProjectDirectoryBox  unreviewed
-action:Projects/Projects_AiSummaryText  unreviewed
-action:Projects/Projects_AiSummaryViewlet  unreviewed
-action:Projects/Projects_BacklogViewlet  unreviewed
-action:Projects/Projects_BucketArchive  unreviewed
-action:Projects/Projects_BucketProjects  unreviewed
-action:Projects/Projects_BucketShelf  unreviewed
-action:Projects/Projects_Detail_Backlog  unreviewed
-action:Projects/Projects_Detail_NewTodoTitle  unreviewed
-action:Projects/Projects_Detail_StatusCombo  unreviewed
-action:Projects/Projects_DisabledPlaceholder  unreviewed
-action:Projects/Projects_List  unreviewed
-action:Projects/Projects_Tab_Backlog  unreviewed
-action:Projects/Projects_Tab_Details  unreviewed
-action:Projects/ProjectsConfig_Enable  unreviewed
-action:Projects/ProjectsView  unreviewed
-action:Scratchpad/Scratchpad_Canvas  unreviewed
-action:Scratchpad/ScratchpadView  unreviewed
+action:Projects/Projects_AiSummaryText  no-tool: a readout; read_project gives the summary
+action:Projects/Projects_AiSummaryViewlet  no-tool: a readout of the AI summary; read_project gives it
+action:Projects/Projects_BacklogViewlet  no-tool: a readout of the backlog beside the files; read_project and read_backlog_item give every item
+action:Projects/Projects_BucketArchive  gap - the model cannot choose which bucket list_projects lists: it lists the tab the person is on
+action:Projects/Projects_BucketProjects  gap - the model cannot choose which bucket list_projects lists: it lists the tab the person is on
+action:Projects/Projects_BucketShelf  gap - the model cannot choose which bucket list_projects lists: it lists the tab the person is on
+action:Projects/Projects_Detail_Backlog  no-tool: a readout of the backlog; read_project and read_backlog_item give every item
+action:Projects/Projects_Detail_NewTodoTitle  no-tool: the title box of Projects_Detail_AddTodo, which is withheld the same way
+action:Projects/Projects_Detail_StatusCombo  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_DisabledPlaceholder  no-tool: a readout; the model is told when the Projects feature is off
+action:Projects/Projects_List  no-tool: a readout of the projects in the bucket shown; list_projects gives them
+action:Projects/Projects_Tab_Backlog  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both
+action:Projects/Projects_Tab_Details  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both
+action:Projects/ProjectsConfig_Enable  gap - a setting of the feature; the model has no tool for options
+action:Projects/ProjectsView  no-tool: the page itself
+action:Scratchpad/Scratchpad_Canvas  no-tool: the board's surface, panned and zoomed by the person; the tools list, read and add notes by id, wherever the view is
+action:Scratchpad/ScratchpadView  no-tool: the page itself
 action:Serial/Serial_ByteCounts  no-tool: a readout; the context states the bytes in and out
 
 
@@ -1112,12 +1112,12 @@ action:Shell/Workspaces_Clone  unreviewed
 action:Shell/Workspaces_Configure  unreviewed
 action:Shell/Workspaces_Remove  unreviewed
 action:Shell/Workspaces_Swatch  unreviewed
-action:Solver/Solver_LatexInput  unreviewed
-action:Solver/Solver_Navigator  unreviewed
-action:Solver/Solver_ResultBody  unreviewed
-action:Solver/Solver_Results  unreviewed
-action:Solver/Solver_TextInput  unreviewed
-action:Solver/SolverView  unreviewed
+action:Solver/Solver_LatexInput  no-tool: the editor's text surface; solver_set_definition writes it
+action:Solver/Solver_Navigator  no-tool: a keyboard of symbols for typing a definition; solver_set_definition writes any
+action:Solver/Solver_ResultBody  no-tool: a readout of an answer; solver_read_state gives the model every answer
+action:Solver/Solver_Results  no-tool: a readout of the answers; solver_read_state gives the model every answer
+action:Solver/Solver_TextInput  no-tool: the editor's text surface; solver_set_definition writes it
+action:Solver/SolverView  no-tool: the page itself
 action:Svg/Svg_Canvas  unreviewed
 action:Svg/SvgView  unreviewed
 action:SystemInfo/EnvVars_Filter  no-tool: narrows the list on screen; search_page looks and show_search_results narrows it
@@ -1132,30 +1132,30 @@ action:SystemInfo/Services_Column_Status  no-tool: visual - sorts the list; get_
 action:SystemInfo/Services_List  no-tool: a readout; get_services lists them and the context counts them
 action:SystemInfo/ServicesView  no-tool: visual - the page itself, not an action
 action:SystemInfo/SystemInfoView  no-tool: visual - the page itself, not an action
-action:Tabular/Tabular_FilterFalse  unreviewed
-action:Tabular/Tabular_FilterFrom  unreviewed
-action:Tabular/Tabular_FilterFromTime  unreviewed
-action:Tabular/Tabular_FilterMax  unreviewed
-action:Tabular/Tabular_FilterMin  unreviewed
-action:Tabular/Tabular_FilterText  unreviewed
-action:Tabular/Tabular_FilterTo  unreviewed
-action:Tabular/Tabular_FilterToTime  unreviewed
-action:Tabular/Tabular_FilterTrue  unreviewed
-action:Tabular/Tabular_GlobPattern  unreviewed
-action:Tabular/Tabular_Grid  unreviewed
-action:Tabular/Tabular_RowCount  unreviewed
-action:Tabular/Tabular_ShapeLabel  unreviewed
-action:Tabular/Tabular_ShownRows  unreviewed
-action:Tabular/Tabular_ShowOnlyCompatible  unreviewed
-action:Tabular/Tabular_TemplateName  unreviewed
-action:Tabular/TabularView  unreviewed
-action:Text/Text_Encoding  unreviewed
-action:Text/Text_FindMenu_Find  unreviewed
-action:Text/Text_FindMenu_Replace  unreviewed
-action:Text/Text_GoToLineBox  unreviewed
-action:Text/Text_SplitMode  unreviewed
-action:Text/Text_SplitValue  unreviewed
-action:Text/TextView  unreviewed
+
+
+
+
+
+
+
+
+
+
+action:Tabular/Tabular_Grid  no-tool: a readout of the rows on screen; read_rows gives the model any rows, and the page's context the rows in view
+action:Tabular/Tabular_RowCount  no-tool: a readout; the page's context says how many rows there are
+action:Tabular/Tabular_ShapeLabel  no-tool: a readout; the page's context says the detected shape
+action:Tabular/Tabular_ShownRows  no-tool: a readout; the page's context says how many rows pass the filters
+action:Tabular/Tabular_ShowOnlyCompatible  no-tool: narrows the panel's list; list_templates names every template and whether it fits
+
+action:Tabular/TabularView  no-tool: the page itself
+
+action:Text/Text_FindMenu_Find  no-tool: visual - opens the find bar; find_text shows its search there
+action:Text/Text_FindMenu_Replace  no-tool: visual - opens the replace row; replace_in_range and replace_all do the replacing
+
+
+
+action:Text/TextView  no-tool: the page itself
 action:UsbProbe.AudioTools/UsbAudio_Channel  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_Duration  unreviewed
 action:UsbProbe.AudioTools/UsbAudio_Frequency  unreviewed
@@ -1299,13 +1299,13 @@ action:WindowsSearch/SearchStatus  no-tool: a readout; the page context gives th
 action:WindowsSearch/SearchView  no-tool: visual - the page itself, not an action
 action:WindowsSearch/VerificationBanner  no-tool: a readout; the page context carries the banner text
 action:WindowsSearch/VerificationBannerText  no-tool: a readout; the page context carries the banner text
-action:Writing/Writing_Editor  unreviewed
-action:Writing/Writing_Formatting  unreviewed
-action:Writing/Writing_Outline  unreviewed
-action:Writing/Writing_OutlineEmpty  unreviewed
-action:Writing/Writing_SourceBox  unreviewed
-action:Writing/Writing_TranslateTo  unreviewed
-action:Writing/WritingView  unreviewed
+action:Writing/Writing_Editor  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
+action:Writing/Writing_Formatting  gap - the model cannot set a Word document's fonts, sizes, colours, alignment or styles where the caret stands
+action:Writing/Writing_Outline  no-tool: a readout; the model is told the document's outline in the page's context
+action:Writing/Writing_OutlineEmpty  no-tool: a readout; the model is told 'No headings.' in the page's context
+action:Writing/Writing_SourceBox  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
+
+action:Writing/WritingView  no-tool: the page itself
 action:Wsl/Wsl_Completions  unreviewed
 action:Wsl/Wsl_Distro  unreviewed
 action:Wsl/Wsl_EnvCopy  unreviewed

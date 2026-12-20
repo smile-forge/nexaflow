@@ -515,7 +515,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// starts with.</summary>
     public bool IsContextReady => _read || string.IsNullOrEmpty(FilePath);
 
-    public IReadOnlyList<IClientTool> GetClientTools() => TextEditorTools.For(this);
+    public IReadOnlyList<IClientTool> GetClientTools() => [.. TextEditorTools.For(this), .. TextViewTools.For(this)];
 
     public IContext? GetContextObject()
     {
@@ -589,5 +589,24 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     {
         await SaveFromToolAsync();
         return !IsDirty;
+    }
+
+    /// <summary>Goes to <paramref name="line"/> as a line written in the go-to-line box is gone to; false where it names no line there is.</summary>
+    internal bool TryGoToLine(long line)
+    {
+        GoToLineText = line.ToString(CultureInfo.CurrentCulture);
+        if (!GoToLineCommand.CanExecute(null)) return false;
+        GoToLineCommand.Execute(null);
+        return true;
+    }
+
+    /// <summary>Splits the file as the split panel does with <paramref name="mode"/> and <paramref name="value"/> written in it; false where the file is not there.</summary>
+    internal async Task<bool> StartSplitAsync(SplitMode mode, string value)
+    {
+        if (string.IsNullOrEmpty(FilePath) || !await _vfs.ExistsAsync(FilePath)) return false;
+        SelectedSplitMode = SplitModes.First(option => option.Mode == mode);
+        SplitValue = value;
+        await SplitCommand.ExecuteAsync(null);
+        return true;
     }
 }

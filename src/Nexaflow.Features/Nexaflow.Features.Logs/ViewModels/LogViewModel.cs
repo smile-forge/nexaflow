@@ -84,6 +84,15 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable, IPageV
     /// <summary>Whether the selector is being set to what the file was found in, which reads nothing again.</summary>
     private bool _applyingEncoding;
 
+    /// <summary>The log read again in the encoding last chosen.</summary>
+    private Task _reading = Task.CompletedTask;
+
+    /// <summary>Completes when the log has been read again in the encoding last chosen.</summary>
+    internal Task Settled => _reading;
+
+    /// <summary>Runs <paramref name="change"/> on the UI thread, where the page's state is changed from.</summary>
+    internal Task RunOnUiAsync(Action change) => _shell.RunOnUiAsync(change);
+
     // ── Parser ────────────────────────────────────────────────────────────────
 
     [ObservableProperty] private ILogParser _activeParser = new RawTextLogParser();
@@ -258,7 +267,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable, IPageV
         if (_applyingEncoding) return;
 
         _encodingChosen = true;
-        _ = LoadAsync(CancellationToken.None);
+        _reading = LoadAsync(CancellationToken.None);
     }
 
     // ── Parser selection ──────────────────────────────────────────────────────

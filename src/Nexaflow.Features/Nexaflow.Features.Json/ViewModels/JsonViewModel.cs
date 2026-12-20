@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Json.ClientTools;
 using Nexaflow.Features.Json.Models;
 using Nexaflow.Features.Json.Services;
 using Nexaflow.Interaction;
@@ -1282,7 +1283,10 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             {
                 FormatJsonCommand.Execute(null);
                 return Task.FromResult(ToolResult.Ok("formatted", "Re-indented the JSON document."));
-            })
+            }),
+
+        // ── How the selected node is drawn (JsonViewTools) ──
+        .. JsonViewTools.For(this)
     ];
 
     public IContext? GetContextObject()
