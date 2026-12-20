@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.ProductManager.ClientTools;
+using Nexaflow.Features.ProductManager.Graph.ClientTools;
 using Nexaflow.Features.ProductManager.Graph.Layout;
 using Nexaflow.Features.ProductManager.Graph.Loaders;
 using Nexaflow.Features.ProductManager.Graph.Model;
@@ -420,7 +421,7 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
     /// <c>focus_node</c> re-centres it — a camera move, nothing written. Focusing changes the drawn collections, so it is
     /// marshalled to the UI thread through <see cref="IShellServices.RunOnUiAsync(Action)"/>.
     /// </summary>
-    public IReadOnlyList<IClientTool> GetClientTools() => [.. ProductTools.ForRoot(ProductRoot), .. ViewTools()];
+    public IReadOnlyList<IClientTool> GetClientTools() => [.. ProductTools.ForRoot(ProductRoot), .. ViewTools(), .. GraphViewTools.For(this)];
 
     private IReadOnlyList<IClientTool> ViewTools() =>
     [
@@ -443,6 +444,14 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
             ToolSafety.SafeOperation,
             async (arguments, ct) => await FocusNodeAsync(ToolArgs.Str(arguments, "node"))),
     ];
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page is changed from.</summary>
+    internal Task RunOnUiAsync(Action act)
+    {
+        if (_shell is not null) return _shell.RunOnUiAsync(act);
+        act();
+        return Task.CompletedTask;
+    }
 
     private ToolResult ReadGraph()
     {

@@ -331,38 +331,38 @@ action:Processes/ProcessDetail_OpenLocation  unreviewed
 action:Processes/ProcessDetail_Refresh  unreviewed
 action:Processes/ProcessDetail_ReloadHandles  unreviewed
 action:Processes/ProcessDetail_ToggleLive  unreviewed
-action:ProductManager/Graph_Back  unreviewed
-action:ProductManager/Graph_OpenInCode  unreviewed
-action:ProductManager/Graph_ResetFocus  unreviewed
-action:ProductManager/Graph_ResetView  unreviewed
-action:ProductManager/Graph_SegmentsToggle  unreviewed
-action:ProductManager/Graph_ShowAllSegments  unreviewed
+
+
+
+action:ProductManager/Graph_ResetView  no-tool: no-tool: frames the canvas to fit what is drawn; nothing the model reads or writes
+
+
 action:ProductManager/Integrity_CodeDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_FileDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_MdDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
-action:ProductManager/Product_AddConcern  unreviewed
-action:ProductManager/Product_AddRoot  unreviewed
-action:ProductManager/Product_AttentionRow  unreviewed
-action:ProductManager/Product_ConcernAttach  unreviewed
-action:ProductManager/Product_NodeAttach  unreviewed
-action:ProductManager/Product_RestructureCloseX  unreviewed
-action:ProductManager/Product_RestructureDone  unreviewed
-action:ProductManager/Product_RootWidget  unreviewed
-action:ProductManager/Product_SettingsCancel  unreviewed
-action:ProductManager/Product_SettingsConcernAdd  unreviewed
-action:ProductManager/Product_SettingsConcernRemove  unreviewed
-action:ProductManager/Product_SettingsSave  unreviewed
-action:ProductManager/Product_SnaplinkAddPicked  unreviewed
-action:ProductManager/Product_SnaplinkAddUrl  unreviewed
-action:ProductManager/Product_SnaplinkOpen  unreviewed
+
+action:ProductManager/Product_AddRoot  no-tool: gap - the first root of an empty product; product_add_node needs a parent
+
+action:ProductManager/Product_ConcernAttach  no-tool: no-tool: opens the snaplink editor card; product_add_concern_snaplink writes what would be added
+action:ProductManager/Product_NodeAttach  no-tool: no-tool: opens the snaplink editor card; product_add_node_snaplink writes what would be added
+action:ProductManager/Product_RestructureCloseX  no-tool: no-tool: closes the restructure card; product_move_node does the re-parenting it offers
+action:ProductManager/Product_RestructureDone  no-tool: no-tool: closes the restructure card; product_move_node does the re-parenting it offers
+action:ProductManager/Product_RootWidget  no-tool: no-tool: opens the integrity page; product_validate runs the same scan
+action:ProductManager/Product_SettingsCancel  no-tool: no-tool: closes the settings card without a change
+action:ProductManager/Product_SettingsConcernAdd  no-tool: gap - the product's concern vocabulary has no tool; a settings tool is wanted across features
+action:ProductManager/Product_SettingsConcernRemove  no-tool: gap - the product's concern vocabulary has no tool; a settings tool is wanted across features
+action:ProductManager/Product_SettingsSave  no-tool: gap - the product's export folder and concern vocabulary have no tool; a settings tool is wanted across features
+action:ProductManager/Product_SnaplinkAddPicked  no-tool: no-tool: adds what was picked in the card's picker; product_add_node_snaplink names the target
+
+action:ProductManager/Product_SnaplinkOpen  no-tool: gap - opens a snaplink's target in a tab; no tool opens one
 action:ProductManager/Product_SnaplinkRemove  unreviewed
-action:ProductManager/Product_SnaplinksClose  unreviewed
-action:ProductManager/Product_SnaplinksCloseX  unreviewed
-action:ProductManager/Product_SnapshotCancel  unreviewed
-action:ProductManager/Product_SnapshotTake  unreviewed
-action:ProductManager/Product_VersionMenu  unreviewed
-action:ProductManager/ProductSearch_OpenRow  unreviewed
-action:ProductManager/ProductSearch_ShowInGraph  unreviewed
+action:ProductManager/Product_SnaplinksClose  no-tool: no-tool: closes the snaplink editor card
+action:ProductManager/Product_SnaplinksCloseX  no-tool: no-tool: closes the snaplink editor card
+action:ProductManager/Product_SnapshotCancel  no-tool: no-tool: closes the take-snapshot card without a change; product_take_snapshot asks before it writes
+
+
+action:ProductManager/ProductSearch_OpenRow  no-tool: gap - opens a search result in a tab; no tool opens one
+action:ProductManager/ProductSearch_ShowInGraph  no-tool: gap - opens the graph on a search result; no tool opens one
 action:Projects/Projects_AiSummaryEdit  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_AiSummaryOverflow  no-tool: visual - expands the summary to its full length; read_project gives the model all of it
 action:Projects/Projects_AiSummarySave  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
@@ -965,10 +965,10 @@ action:Processes/ProcessDetailView  unreviewed
 action:Processes/ProcessesView  unreviewed
 action:Processes/ProcList  unreviewed
 action:ProductManager/Graph_CapNote  no-tool: a readout, that the graph is capped; read_graph says what it drew
-action:ProductManager/Graph_Depth  unreviewed
-action:ProductManager/Graph_MinConfidence  unreviewed
-action:ProductManager/Graph_SegmentsRail  unreviewed
-action:ProductManager/Graph_ToggleHyperEdges  unreviewed
+
+
+action:ProductManager/Graph_SegmentsRail  no-tool: no-tool: the rail's panel; set_graph_view works its toggles
+
 action:ProductManager/GraphView  no-tool: the page itself
 action:ProductManager/Integrity_Filter  no-tool: narrows what the user looks at; the model is told the issues
 action:ProductManager/Integrity_IssueList  no-tool: a readout; the model is told the issues
