@@ -50,31 +50,29 @@ public class WritingEditingTests
 
     [TestMethod]
     [CoversNode("writing-edit-toggle")]
-    public void AFile_OpensReadOnly_AndEditingHoldsItAgainstOtherWriters_UntilEditingStops() => AsyncPump.Run(async () =>
+    public void AFile_OpensReadOnly_AndEditingIt_HoldsItAgainstNoOtherProgram() => AsyncPump.Run(async () =>
     {
-        var path = Written("held.md", "# Held\n");
+        var path = Written("edited.md", "# Edited\n");
         var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Shell(), VirtualFileSystem.Instance);
         try
         {
             await vm.Loaded;
             Assert.IsTrue(vm.IsReadOnly, "a file opens read-only");
-            File.WriteAllText(path, "# Held\n"); // nothing is held while it is read
 
             await vm.ToggleEditingCommand.ExecuteAsync(null);
             Assert.IsTrue(vm.IsEditing);
             Assert.IsFalse(vm.IsReadOnly);
-            Assert.ThrowsExactly<IOException>(() => File.WriteAllText(path, "another program"), "while it is edited, nothing else writes it");
+            File.WriteAllText(path, "another program"); // read whole, the document needs nothing of the file while it is edited
 
             await vm.ToggleEditingCommand.ExecuteAsync(null);
             Assert.IsFalse(vm.IsEditing);
-            File.WriteAllText(path, "another program"); // let go once editing stops
         }
         finally { vm.Release(); }
     });
 
     [TestMethod]
     [CoversNode("writing-editing")]
-    public void Editing_IsRefused_WhileAnotherProgramWritesTheFile() => AsyncPump.Run(async () =>
+    public void Editing_Starts_WhileAnotherProgramWritesTheFile_AndASave_IsRefusedUntilItStops() => AsyncPump.Run(async () =>
     {
         var path = Written("busy.md", "# Busy\n");
         var shell = Shell();
@@ -83,11 +81,20 @@ public class WritingEditingTests
         {
             await vm.Loaded;
             using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
                 await vm.ToggleEditingCommand.ExecuteAsync(null);
+                Assert.IsTrue(vm.IsEditing, "editing writes nothing, so another program writing the file stops none");
 
-            Assert.IsFalse(vm.IsEditing, "a file another program is writing is not edited over it");
-            Assert.IsTrue(vm.IsReadOnly);
+                vm.Document.Write(ContentChange.Write(vm.Document.Current.Length, 0, "Kept.\n"));
+                await vm.SaveCommand.ExecuteAsync(null);
+            }
+
             shell.Received(1).ShowError(Arg.Any<string>());
+            Assert.AreEqual("# Busy\n", File.ReadAllText(path), "nothing is written over another program's writing");
+            Assert.IsTrue(vm.IsDirty, "the edit is kept, unsaved");
+
+            await vm.SaveCommand.ExecuteAsync(null);
+            Assert.AreEqual("# Busy\nKept.\n", File.ReadAllText(path), "once it stops, the save goes in");
         }
         finally { vm.Release(); }
     });
@@ -120,7 +127,7 @@ public class WritingEditingTests
 
     [TestMethod]
     [CoversNode("writing-file-watch")]
-    public void ASave_IsWrittenOverTheHeldFile_StillHeld_AndIsNoChangeToHearOf() => AsyncPump.Run(async () =>
+    public void ASave_IsPutInPlace_HoldsNothingAfter_AndIsNoChangeToHearOf() => AsyncPump.Run(async () =>
     {
         var path = Written("saved.md", "# Saved\n");
         Action? changed = null;
@@ -133,10 +140,45 @@ public class WritingEditingTests
 
             await vm.SaveCommand.ExecuteAsync(null);
             Assert.AreEqual("# Saved\nKept.\n", File.ReadAllText(path));
-            Assert.ThrowsExactly<IOException>(() => File.WriteAllText(path, "another program"), "held again after the save");
 
             changed!(); // the watcher heard the page's own save
             Assert.IsFalse(vm.IsChangedOnDisk, "the page's own save is no change made elsewhere");
+
+            File.WriteAllText(path, "another program"); // and the save let go of it
+        }
+        finally { vm.Release(); }
+    });
+
+    [TestMethod]
+    [CoversNode("writing-changed-banner")]
+    public void AChangeOnDisk_WhileWritten_IsSaid_AndASaveOverIt_AsksFirst() => AsyncPump.Run(async () =>
+    {
+        var path = Written("both.md", "# Both\n");
+        Action? changed = null;
+        var shell = Shell(watched: action => changed = action);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, shell, VirtualFileSystem.Instance);
+        try
+        {
+            await vm.Loaded;
+            await vm.ToggleEditingCommand.ExecuteAsync(null);
+            vm.Document.Write(ContentChange.Write(vm.Document.Current.Length, 0, "Mine.\n"));
+
+            File.WriteAllText(path, "# Theirs\n");
+            changed!();
+            Assert.IsTrue(vm.IsChangedOnDisk, "another program's change is said while the reader writes");
+            Assert.IsTrue(vm.CanReloadFromDisk, "with Reload offered");
+            Assert.AreEqual("# Both\nMine.\n", vm.Document.ToString(), "and what the reader wrote stays");
+
+            shell.ConfirmAsync(default!, default!, default).ReturnsForAnyArgs(false);
+            await vm.SaveCommand.ExecuteAsync(null);
+            Assert.AreEqual("# Theirs\n", File.ReadAllText(path), "declined, the other program's change is not written over");
+            Assert.IsTrue(vm.IsDirty);
+
+            shell.ConfirmAsync(default!, default!, default).ReturnsForAnyArgs(true);
+            await vm.SaveCommand.ExecuteAsync(null);
+            Assert.AreEqual("# Both\nMine.\n", File.ReadAllText(path), "agreed, the reader's version is saved");
+            Assert.IsFalse(vm.IsDirty);
+            Assert.IsFalse(vm.IsChangedOnDisk);
         }
         finally { vm.Release(); }
     });

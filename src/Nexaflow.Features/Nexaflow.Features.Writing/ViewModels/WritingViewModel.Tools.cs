@@ -12,9 +12,6 @@ internal enum ToolWriting
 
     /// <summary>Nothing written: what was asked for changes nothing, or cannot be written where it was asked.</summary>
     Unchanged,
-
-    /// <summary>Nothing written: another program is writing the file, so editing could not start.</summary>
-    NotEditing,
 }
 
 /// <summary>
@@ -59,7 +56,7 @@ public sealed partial class WritingViewModel
     /// </summary>
     internal Task<ToolWriting> WriteFromToolAsync(Func<IDocumentUnits, ContentChange?> edit) => _shell.RunOnUiAsync(async () =>
     {
-        if (!await EnsureEditingAsync()) return ToolWriting.NotEditing;
+        await EnsureEditingAsync();
         if (edit(Units) is not { Writes.Count: > 0 } change) return ToolWriting.Unchanged;
 
         Document.Write(change);
