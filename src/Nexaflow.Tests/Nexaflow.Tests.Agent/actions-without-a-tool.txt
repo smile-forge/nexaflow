@@ -43,17 +43,17 @@ action:Compressed/Compressed_Recompress  unreviewed
 action:Compressed/Compressed_RecompressOption  unreviewed
 action:Compressed/Compressed_Sign  unreviewed
 action:Compressed/Compressed_Verify  unreviewed
-action:Console/Console_AddEnvVar  unreviewed
-action:Console/Console_Configure  unreviewed
-action:Console/Console_EnvEditCancel  unreviewed
-action:Console/Console_EnvEditSave  unreviewed
-action:Console/Console_EnvPickerCancel  unreviewed
-action:Console/Console_EnvPickOption  unreviewed
-action:Console/ConsoleEnv_Add  unreviewed
-action:Console/ConsoleEnv_BrowseInitialCommand  unreviewed
-action:Console/ConsoleEnv_LocationsToggle  unreviewed
-action:Console/ConsoleEnv_Remove  unreviewed
-action:Console/ConsoleEnv_RemoveBinding  unreviewed
+
+action:Console/Console_Configure  no-tool: opens the workspace's configuration for the person; list_console_environments and save_console_environment work what it edits
+action:Console/Console_EnvEditCancel  no-tool: closes an editor the person opened; set_shell_variable never opens one
+
+action:Console/Console_EnvPickerCancel  no-tool: dismissing the question opens the first environment; pick_environment names one
+
+
+action:Console/ConsoleEnv_BrowseInitialCommand  no-tool: a picker; save_console_environment takes the command as 'initial_command'
+action:Console/ConsoleEnv_LocationsToggle  no-tool: visual - folds the remembered folders; list_console_environments lists them
+
+
 action:Dicom/Dicom_ActualSize  no-tool: visual - the zoom of the person's own pane; dicom_capture_image gives the model the whole frame
 
 
@@ -690,29 +690,29 @@ action:Compressed/Compressed_PasswordEntry  unreviewed
 action:Compressed/Compressed_SignatureText  unreviewed
 action:Compressed/Compressed_Status  unreviewed
 action:Compressed/CompressedView  unreviewed
-action:Console/Console_EnvCopy  unreviewed
-action:Console/Console_EnvEdit  unreviewed
-action:Console/Console_EnvEditName  unreviewed
-action:Console/Console_EnvEditScope  unreviewed
-action:Console/Console_EnvEditValue  unreviewed
-action:Console/Console_EnvFilter  unreviewed
-action:Console/Console_EnvironmentTab  unreviewed
-action:Console/Console_EnvList  unreviewed
-action:Console/Console_EnvPickerAlwaysUse  unreviewed
-action:Console/Console_FilesList  unreviewed
-action:Console/Console_FilesTab  unreviewed
-action:Console/Console_History  unreviewed
-action:Console/Console_Path  unreviewed
-action:Console/Console_Running  unreviewed
-action:Console/Console_SidePanelTabs  unreviewed
-action:Console/Console_Terminal  unreviewed
-action:Console/ConsoleEnv_BindingEnv  unreviewed
-action:Console/ConsoleEnv_InitialCommand  unreviewed
-action:Console/ConsoleEnv_List  unreviewed
-action:Console/ConsoleEnv_Name  unreviewed
-action:Console/ConsoleEnv_TabTitle  unreviewed
-action:Console/ConsoleEnv_Variables  unreviewed
-action:Console/ConsoleView  unreviewed
+action:Console/Console_EnvCopy  no-tool: the clipboard is the person's
+action:Console/Console_EnvEdit  no-tool: opens the editor on a variable; set_shell_variable changes it by name
+
+
+
+
+action:Console/Console_EnvironmentTab  no-tool: visual - which side panel is open; list_shell_variables gives the model the variables
+
+
+action:Console/Console_FilesList  no-tool: a readout; the page's context names the shell's folder and get_file_list lists it
+action:Console/Console_FilesTab  no-tool: visual - which side panel is open
+
+action:Console/Console_Path  no-tool: a readout; the page's context gives the model the shell's folder
+
+action:Console/Console_SidePanelTabs  no-tool: visual - which side panel is open
+action:Console/Console_Terminal  no-tool: the terminal itself; run_command types into it and read_terminal_screen gives the model its screen
+
+
+
+
+
+
+action:Console/ConsoleView  no-tool: the page itself, not something a user does
 action:Dicom/Dicom_ContentTree  no-tool: a readout; dicom_list_contents gives the model the series and dicom_view_image shows one
 
 action:Dicom/Dicom_Surface  no-tool: the image itself; dicom_capture_image gives the model the frame

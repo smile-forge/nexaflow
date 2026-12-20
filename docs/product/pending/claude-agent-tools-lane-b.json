@@ -1391,10 +1391,202 @@
           }
         ]
       }
+    },
+    "console-ai-act-list-shell-variables": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "ListShellVariables_ListsWhatTheFilterBoxAndTheListShow"
+          }
+        ]
+      }
+    },
+    "console-ai-act-list-command-history": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "ListCommandHistory_ListsWhatTheHistoryPanelShows"
+          }
+        ]
+      }
+    },
+    "console-ai-act-read-terminal-screen": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "ReadTerminalScreen_ReadsWhatTheTerminalShows_AndTheModelIsToldWhenACommandRuns"
+          }
+        ]
+      }
+    },
+    "console-ai-act-set-shell-variable": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "SetShellVariable_AsksFirst_ThenSetsWhatTheEditorSets"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "SetShellVariable_RefusesAScopeItDoesNotKnow_AndAShellThatIsBusy"
+          }
+        ]
+      }
+    },
+    "console-ai-act-pick-environment": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "ShellTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "PickEnvironment_AsksFirst_ThenAppliesWhatTheOptionApplies"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "PickEnvironment_NamesTheOptions_WhenTheNameIsNotOne_AndSaysWhenNothingIsAsked"
+          }
+        ]
+      }
+    },
+    "console-ai-act-list-console-environments": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "EnvironmentConfigTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "ListConsoleEnvironments_ListsWhatThePanelsListHolds"
+          }
+        ]
+      }
+    },
+    "console-ai-act-save-console-environment": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "EnvironmentConfigTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "SaveConsoleEnvironment_AsksFirst_ThenSavesWhatThePanelsEditorSaves"
+          }
+        ]
+      }
+    },
+    "console-ai-act-remove-console-environment": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "EnvironmentConfigTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "RemoveConsoleEnvironment_AsksFirst_ThenRemovesAsThePanelDoes_AndKeepsTheLastOne"
+          }
+        ]
+      }
+    },
+    "console-ai-act-set-console-folder-environment": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.AssistantTools.cs",
+          "class": "ConsoleViewModel",
+          "method": "EnvironmentConfigTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ConsoleAgentTests.cs",
+            "class": "ConsoleAgentTests",
+            "method": "SetConsoleFolderEnvironment_AsksFirst_ThenChangesAndForgetsAsThePanelDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 118,
+  "changed_sets": 136,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -1405,6 +1597,15 @@
     "audio-ai-act-read-tags",
     "audio-ai-act-set-player-options",
     "audio-ai-context",
+    "console-ai-act-list-command-history",
+    "console-ai-act-list-console-environments",
+    "console-ai-act-list-shell-variables",
+    "console-ai-act-pick-environment",
+    "console-ai-act-read-terminal-screen",
+    "console-ai-act-remove-console-environment",
+    "console-ai-act-save-console-environment",
+    "console-ai-act-set-console-folder-environment",
+    "console-ai-act-set-shell-variable",
     "dicom-ai-act-clear-measurements",
     "dicom-ai-act-go-to-frame",
     "dicom-ai-act-hide-patient",

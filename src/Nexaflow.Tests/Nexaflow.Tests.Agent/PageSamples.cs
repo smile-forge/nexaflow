@@ -231,9 +231,9 @@ internal static class PageSamples
     private static UsbIdsStore NoUsbNames() => new(TestTemp.CreateSubdirectory("agent-usb-").FullName, () => null);
 
     /// <summary>The Console over a shell that is not there: what it is sent, and what a test says it writes.</summary>
-    public static PageSample CommandPrompt(FakeTerminal? terminal = null, string? folder = null) => new("Console", None())
+    public static PageSample CommandPrompt(FakeTerminal? terminal = null, string? folder = null, ConsoleConfig? config = null) => new("Console", None())
     {
-        OnDoubles = runtime => new ConsoleViewModel(new ConsoleConfig(),
+        OnDoubles = runtime => new ConsoleViewModel(config ?? new ConsoleConfig(),
                                                     (terminal ?? new FakeTerminal()).AsCmd(folder ?? TestTemp.CreateSubdirectory("agent-cmd-").FullName),
                                                     VirtualFileSystem.Instance, runtime.ShellServices, Substitute.For<IAIService>(), null),
     };
