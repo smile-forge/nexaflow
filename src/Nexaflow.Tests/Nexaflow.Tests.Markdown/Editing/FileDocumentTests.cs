@@ -120,7 +120,7 @@ public class FileDocumentTests
         opened.Scan();
 
         var document = new EditedDocument(ContentDocument.Of(opened));
-        Assert.AreEqual(ContentFileHold.Held, opened.HoldForEdit());
+        Assert.AreEqual(ContentFileHold.Copied, opened.KeepForEdit());
 
         var start = new WrittenState(document.Current, new EditState(0));
         var typed = start.OnceWritten(ContentChange.Write(0, 0, "saved "));
@@ -129,12 +129,12 @@ public class FileDocumentTests
         var told = new List<ContentChangeKind>();
         document.Changed += (_, change) => told.Add(change.Kind);
 
-        using var saved = ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false);
+        using var saved = ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, opened.AsScanned);
 
         Assert.AreEqual("saved " + text, File.ReadAllText(path));
         Assert.IsFalse(document.IsDirty);
         Assert.IsTrue(document.CanUndo);
-        Assert.IsTrue(saved.IsHeld);
+        Assert.IsTrue(saved.IsCopied, "kept for the edit that goes on");
         CollectionAssert.AreEqual(new[] { ContentChangeKind.Rebased }, told);
         Assert.IsTrue(document.Current.HeldCharacters < 20000, "it stands over the file it was saved to");
 
@@ -151,10 +151,10 @@ public class FileDocumentTests
         var path = Path.Combine(_folder, "marked.txt");
         var document = new EditedDocument("é\n");
 
-        using (ContentFile.Save(document, path, Encoding.UTF8, preamble: true, hold: false))
+        using (ContentFile.Save(document, path, Encoding.UTF8, preamble: true, asRead: null, keep: false))
             CollectionAssert.AreEqual(new byte[] { 0xEF, 0xBB, 0xBF, 0xC3, 0xA9, 0x0A }, File.ReadAllBytes(path));
 
-        using (ContentFile.Save(document, path, Encoding.UTF8, preamble: false, hold: false))
+        using (ContentFile.Save(document, path, Encoding.UTF8, preamble: false, asRead: null, keep: false))
             CollectionAssert.AreEqual(new byte[] { 0xC3, 0xA9, 0x0A }, File.ReadAllBytes(path));
     }
 

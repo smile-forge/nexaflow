@@ -11,8 +11,10 @@ namespace Nexaflow.Features.Text.Model;
 /// <summary>
 /// The file a Text page shows, apart from how it is shown: a document read over its blocks on disk (<see cref="ContentFile"/>) — held through
 /// a window onto it that moves as the reader does, where it is too long for one document (<see cref="ContentFileWindow"/>) — or read whole, in
-/// an encoding whose characters cannot be told apart a block at a time; held against other writers while it is edited; written back; and read,
-/// found in and written a line of the whole file at a time, for replacing and for the assistant's tools.
+/// an encoding whose characters cannot be told apart a block at a time; kept as it was read while it is edited — copied, or held against
+/// other writers where it is too long to copy (<see cref="ContentFile.KeepForEdit()"/>) — so other programs may go on writing it; written back,
+/// only over what was read unless the reader agrees; and read, found in and written a line of the whole file at a time, for replacing and for
+/// the assistant's tools.
 /// <para>
 /// A file in an archive or on a location is read from a copy of it on this disk, and saved back through the file system. A file on this disk
 /// is written beside itself and put in its place, so a save that fails leaves it as it was, and the document then stands over the file it
@@ -27,6 +29,9 @@ public sealed class TextFile : IDisposable
     /// <summary>How many characters a window onto a file too long for one document holds.</summary>
     private readonly int _windowSize;
 
+    /// <summary>How many bytes a copy kept for an edit may take, where it is not what memory allows now — less, for a test.</summary>
+    private readonly long? _copyRoom;
+
     /// <summary>The file the document is read over — the one last saved to, once it has been — or null for a file read whole.</summary>
     private ContentFile? _file;
 
@@ -36,14 +41,19 @@ public sealed class TextFile : IDisposable
     /// <summary>Whether the file starts with its encoding's mark, which a save keeps as it was found.</summary>
     private bool _marked;
 
+    /// <summary>A file on this disk read whole, as it was when it was read or last saved; null for any other.</summary>
+    private FileAsRead? _readWhole;
+
     /// <param name="path">The file, as the file system names it.</param>
     /// <param name="vfs">The file system it is read and written through.</param>
     /// <param name="windowSize">How many characters a window onto a file too long for one document holds.</param>
-    public TextFile(string path, IVirtualFileSystem vfs, int windowSize)
+    /// <param name="copyRoom">How many bytes a copy kept for an edit may take; null for what memory allows when it is taken (<see cref="ContentFile.CopyRoom"/>).</param>
+    public TextFile(string path, IVirtualFileSystem vfs, int windowSize, long? copyRoom = null)
     {
         Path = path;
         _vfs = vfs;
         _windowSize = windowSize;
+        _copyRoom = copyRoom;
         Editor = new ContentEditor(Document);
         Shown = new ShownFile(Editor);
     }
@@ -83,6 +93,7 @@ public sealed class TextFile : IDisposable
         var (file, whole, encoding, marked) = await Task.Run(() => Opened(onDisk, chosen, ct), ct);
 
         _marked = marked;
+        _readWhole = file is null ? Stamped() : null;
         Show(file, keep, whole);
         return (entry.Size, encoding);
     }
@@ -169,42 +180,99 @@ public sealed class TextFile : IDisposable
     // ── Editing and saving ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// Holds the file against other writers, so it can be edited: <see cref="ContentFileHold.Changed"/> where it changed since it was read, and
-    /// should be read again first; <see cref="ContentFileHold.WrittenElsewhere"/> where another program is writing it. A file read whole, or
-    /// not on this disk, has nothing to hold, and is held.
+    /// Keeps the file as it was read, so it can be edited while other programs go on writing it (<see cref="ContentFile.KeepForEdit()"/>), away
+    /// from the page — it may copy the whole file: <see cref="ContentFileHold.Changed"/> where it changed since it was read, and should be read
+    /// again first; <see cref="ContentFileHold.WrittenElsewhere"/> where another program is writing it, so no copy of it as one moment has it can
+    /// be taken. A file read whole, or read from a copy of its own on this disk, is a copy already.
     /// </summary>
-    public ContentFileHold HoldForEdit() =>
-        _file is not null && _vfs.ResolveOnDisk(Path) is not null ? _file.HoldForEdit() : ContentFileHold.Held;
+    public Task<ContentFileHold> KeepForEditAsync()
+    {
+        if (_file is not { } file || _vfs.ResolveOnDisk(Path) is null) return Task.FromResult(ContentFileHold.Copied);
+
+        return Task.Run(() => file.KeepForEdit(CopyRoom()));
+    }
+
+    /// <summary>How many bytes a copy kept for an edit may take now.</summary>
+    private long CopyRoom() => _copyRoom ?? ContentFile.CopyRoom();
 
     /// <summary>
-    /// Writes what is written in <paramref name="encoding"/>, its mark kept as it was found, and holds the file written to against other writers
-    /// where <paramref name="hold"/> says — editing goes on.
+    /// Whether the file on this disk may no longer be what the document was read from or last saved as: longer, shorter or written since — what
+    /// a save of the page's own leaves as it is. Any file kept somewhere else may have, which cannot be told.
+    /// </summary>
+    [LocalDiskOnly("the file as it is on this disk, which only a file on this disk has - one elsewhere is never told as unchanged")]
+    public bool DiffersOnDisk
+    {
+        get
+        {
+            if ((_file?.AsScanned ?? _readWhole) is not { } read || _vfs.ResolveOnDisk(Path) is not { } path) return true;
+
+            try { return FileAsRead.Of(path) != read; }
+            catch (IOException) { return true; }
+        }
+    }
+
+    /// <summary>The file on this disk as it is now; null for one somewhere else, or gone.</summary>
+    [LocalDiskOnly("the file as it is on this disk, which only a file on this disk has")]
+    private FileAsRead? Stamped()
+    {
+        if (_vfs.ResolveOnDisk(Path) is not { } path) return null;
+
+        try { return FileAsRead.Of(path); }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>
+    /// Writes what is written in <paramref name="encoding"/>, its mark kept as it was found, and keeps the file written to as it was written for
+    /// an edit where <paramref name="keep"/> says — editing goes on. A file on this disk, streamed or read whole, is held against other writers
+    /// only while it is written,
+    /// and written over only while it is what was read — or, where <paramref name="overChanges"/> says the reader agreed, whatever another program
+    /// made of it: <see cref="FileChangedSinceReadException"/> otherwise, and <see cref="FileInUseException"/> where another program is writing it,
+    /// with nothing written.
     /// </summary>
     /// <returns>How large the file is now, where the file system says.</returns>
-    public async Task<long?> SaveAsync(Encoding encoding, bool hold)
+    public async Task<long?> SaveAsync(Encoding encoding, bool keep, bool overChanges = false)
     {
         var marked = _marked;
 
         if (_vfs.ResolveOnDisk(Path) is { } path && _file is not null)
         {
+            // What the file was when it was read — or last saved — which it has to still be for the save to write over it without asking.
+            FileAsRead? asRead = overChanges ? null : _file.AsScanned;
+
             // Written beside the file, away from the page, and put in its place, then the document held over the file it was written to. The
             // file it stood over before is let go of once nothing reads it: a step taken back may still.
             if (_window is { } window)
             {
                 // The whole of what is written taken here, as it stands, and written away from the page.
                 var (writing, access) = (window.Writing(), window.File.Access);
-                var saved = await Task.Run(() => ContentFile.WriteOut(writing, path, encoding, marked, access, hold));
+                var saved = await Task.Run(() => Kept(ContentFile.WriteOut(writing, path, encoding, marked, asRead, access, keep: false), keep));
                 window.StandOver(saved);
                 _file = saved;
             }
             else
             {
                 var version = Document.Current;
-                var saved = await Task.Run(() => ContentFile.WriteOut(version, path, encoding, marked, ContentFileAccess.Editable, hold));
+                var saved = await Task.Run(() => Kept(ContentFile.WriteOut(version, path, encoding, marked, asRead, ContentFileAccess.Editable, keep: false), keep));
                 Document.Rebase(ContentDocument.Of(saved));
                 Document.MarkSaved();
                 _file = saved;
             }
+            }
+            else if (_vfs.ResolveOnDisk(Path) is { } whole)
+            {
+                // Read whole, so the document needs nothing of the file: written beside it and put in its place as a streamed one is, held only
+                // while it is, and only over what was read unless the reader agreed.
+                FileAsRead? asRead = overChanges ? null : _readWhole;
+                var writing = Document.Current.WriteTo;
+
+                await Task.Run(() =>
+                {
+                    using (FileHold.ForSave(whole, asRead))
+                        ContentFile.Replace(whole, encoding, marked, writing);
+                });
+
+                Document.MarkSaved();
+                _readWhole = Stamped();
         }
         else
         {
@@ -228,6 +296,13 @@ public sealed class TextFile : IDisposable
         }
 
         return (await _vfs.GetEntryAsync(Path))?.Size;
+    }
+
+    /// <summary><paramref name="saved"/>, kept for the edit that goes on where <paramref name="keep"/> says, in the room a copy may take.</summary>
+    private ContentFile Kept(ContentFile saved, bool keep)
+    {
+        if (keep) saved.KeepForEdit(CopyRoom());
+        return saved;
     }
 
     // ── Lines of the whole file ─────────────────────────────────────────────────

@@ -73,12 +73,16 @@
   "Text.Viewer.Status.Streaming": "Chargement progressif",
   "Text.Viewer.Status.LoadFailedFormat": "Erreur lors du chargement du fichier : {0}",
   "Text.Viewer.Status.ChangedOnDisk": "Fichier modifié sur le disque — rechargement…",
+  "Text.Viewer.Status.ChangedWhileEditing": "Le fichier a changé sur le disque pendant que vous le modifiiez. Votre version reste jusqu'à ce que vous arrêtiez la modification ou enregistriez.",
 
   "Text.Viewer.Edit.DiscardTitle": "Abandonner les modifications ?",
   "Text.Viewer.Edit.DiscardAsk": "Vous avez des modifications non enregistrées. Les abandonner et arrêter la modification ?",
   "Text.Viewer.Edit.WrittenElsewhere": "Un autre programme écrit dans « {0} », il ne peut donc pas être modifié pour l'instant.",
   "Text.Viewer.Save.SavedFormat": "{0} enregistré.",
   "Text.Viewer.Save.FailedFormat": "Impossible d'enregistrer « {0} » : {1}",
+  "Text.Viewer.Save.InUseFormat": "« {0} » ne peut pas être enregistré pendant qu'un autre programme l'écrit.",
+  "Text.Viewer.Save.ChangedTitle": "Enregistrer par-dessus les changements d'un autre programme ?",
+  "Text.Viewer.Save.ChangedAskFormat": "Un autre programme a modifié « {0} » pendant que vous le modifiiez. Enregistrer votre version par-dessus, en perdant ce que ce programme a écrit ?",
 
   "Text.Viewer.GoToLine.Title": "Atteindre la ligne",
   "Text.Viewer.GoToLine.PromptFormat": "Numéro de ligne (1–{0})",

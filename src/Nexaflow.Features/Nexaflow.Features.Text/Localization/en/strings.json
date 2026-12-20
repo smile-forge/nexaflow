@@ -73,12 +73,16 @@
   "Text.Viewer.Status.Streaming": "Streaming",
   "Text.Viewer.Status.LoadFailedFormat": "Error loading file: {0}",
   "Text.Viewer.Status.ChangedOnDisk": "File changed on disk — reloading…",
+  "Text.Viewer.Status.ChangedWhileEditing": "The file changed on disk while you were editing it. Your version stays until you stop editing or save.",
 
   "Text.Viewer.Edit.DiscardTitle": "Discard changes?",
   "Text.Viewer.Edit.DiscardAsk": "You have unsaved edits. Discard them and stop editing?",
   "Text.Viewer.Edit.WrittenElsewhere": "Another program is writing '{0}', so it can't be edited now.",
   "Text.Viewer.Save.SavedFormat": "Saved {0}.",
   "Text.Viewer.Save.FailedFormat": "Could not save '{0}': {1}",
+  "Text.Viewer.Save.InUseFormat": "'{0}' can't be saved while another program is writing it.",
+  "Text.Viewer.Save.ChangedTitle": "Save over another program's changes?",
+  "Text.Viewer.Save.ChangedAskFormat": "Another program changed '{0}' while you were editing it. Save your version over it, losing what that program wrote?",
 
   "Text.Viewer.GoToLine.Title": "Go to line",
   "Text.Viewer.GoToLine.PromptFormat": "Line number (1–{0})",
