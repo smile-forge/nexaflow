@@ -13,7 +13,10 @@ namespace Nexaflow.Features.Console.ViewModels;
 // (TerminalAssistantText); what the person reads of a run is the console's own.
 public sealed partial class ConsoleViewModel
 {
-    public string GetContext() => TerminalAssistantText.Context(_session, _runner);
+    public string GetContext() => TerminalAssistantText.Context(_session, _runner) + RunningContext() + PickerContext();
+
+    /// <summary>A command the person is running that the assistant did not start, which keeps the shell from taking another.</summary>
+    private string RunningContext() => IsBusy && _runner.Watching is null && !_session.HasEnded ? " A command is running in it." : string.Empty;
 
     /// <summary>The live folder these tools act in, so two pinned consoles in different folders stay apart.</summary>
     public string? GetSecurityContext() => string.IsNullOrEmpty(CurrentPath) ? null : CurrentPath;
@@ -38,6 +41,8 @@ public sealed partial class ConsoleViewModel
                 if (string.IsNullOrWhiteSpace(command)) return ToolResult.Error("No command provided.");
                 return await RunCommandCaptureAsync(command, ct);
             }),
+        .. ShellTools(),
+        .. EnvironmentConfigTools(),
     ];
 
     public IContext? GetContextObject()

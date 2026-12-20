@@ -9,6 +9,8 @@ using NSubstitute;
 
 using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.Interaction;
+using Nexaflow.Tests.Runtimes;
+using Nexaflow.Session.Services;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -382,5 +384,171 @@ public class WritingAgentTests
                                   "the two leave the same file");
         Assert.AreEqual(ModelOf(byHand).ViewMode, ModelOf(byAgent).ViewMode);
         Assert.AreEqual(ModelOf(byHand).IsEditing, ModelOf(byAgent).IsEditing);
+    });
+
+    // ── The outline, the file changed on disk, and saving as another ─────────
+
+    [TestMethod]
+    [AgentCovers("tool:Writing/show_outline")]
+    [AgentCovers("action:Writing/Writing_ToggleOutline")]
+    [CoversNode("writing-ai-act-show-outline")]
+    public void ShowOutline_LeavesThePageAsTheOutlineButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Writing());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Writing());
+
+        byHand.Press("Writing_ToggleOutline");
+        var opened = await byAgent.CalledAsync("show_outline", new JsonObject { ["show"] = true });
+
+        opened.AssertCalledOnce("show_outline");
+        Assert.IsTrue(ModelOf(byAgent).ShowOutline);
+        Assert.AreEqual(ModelOf(byHand).ShowOutline, ModelOf(byAgent).ShowOutline);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        byHand.Press("Writing_ToggleOutline");
+        await byAgent.CalledAsync("show_outline", new JsonObject { ["show"] = false });
+
+        Assert.IsFalse(ModelOf(byAgent).ShowOutline);
+        Assert.AreEqual(ModelOf(byHand).ShowOutline, ModelOf(byAgent).ShowOutline);
+
+        await byAgent.CalledAsync("set_view_mode", new JsonObject { ["mode"] = "source" });
+        var source = await byAgent.CalledAsync("show_outline", new JsonObject { ["show"] = true });
+        StringAssert.Contains(source.AnswerToStep(0), "rendered or split view");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Writing/reload_from_disk")]
+    [AgentCovers("action:Writing/Writing_Reload")]
+    [CoversNode("writing-ai-act-reload-from-disk")]
+    public void ReloadFromDisk_PutsTheFileAsItIsOnDiskInThePage_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (handRuntime, handWindow) = AgentTest.Windowed();
+        var (agentRuntime, _) = AgentTest.Windowed();
+        handWindow.Answers = true;
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), handRuntime);
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), agentRuntime);
+        var edit = new JsonObject { ["start_line"] = 1, ["end_line"] = 1, ["new_text"] = "# A day of my own" };
+        await byHand.CalledAsync("edit_lines", (JsonObject)edit.DeepClone());
+        await byAgent.CalledAsync("edit_lines", (JsonObject)edit.DeepClone());
+        Assert.IsTrue(ModelOf(byAgent).IsDirty);
+
+        byHand.Press("Writing_Reload");
+        await ModelOf(byHand).Settled;
+        await byAgent.CalledAsync("reload_from_disk", approver: new RecordingApprover { BatchResult = false });
+        Assert.IsTrue(ModelOf(byAgent).IsDirty, "a declined reload drops nothing");
+
+        var run = await byAgent.CalledAsync("reload_from_disk");
+
+        run.AssertCalledOnce("reload_from_disk");
+        Assert.AreEqual(1, run.Approver.BatchRequests, "dropping edits is put to the user first");
+        Assert.IsFalse(ModelOf(byAgent).IsDirty);
+        Assert.AreEqual(ModelOf(byHand).IsDirty, ModelOf(byAgent).IsDirty);
+        Assert.AreEqual(Source(byHand), Source(byAgent));
+        Assert.AreEqual(File.ReadAllText(ModelOf(byAgent).FilePath).Replace("\r\n", "\n"), Source(byAgent));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Writing/save_as")]
+    [AgentCovers("action:Writing/Writing_SaveAs")]
+    [CoversNode("writing-ai-act-save-as")]
+    public void SaveAs_WritesTheDocumentAsAnotherFile_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var pickers = Substitute.For<Nexaflow.Session.Services.IFilePickers>();
+        pickers.PickSaveFileAsync(default, default!, default!, default!, default, default, default)
+               .ReturnsForAnyArgs(call => Task.FromResult<string?>(Path.Combine((string)call[4]!, "by-hand.md")));
+        var (handRuntime, _)  = AgentTest.Windowed(pickers: pickers);
+        var (agentRuntime, _) = AgentTest.Windowed();
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), handRuntime);
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Writing().OnACopy(), agentRuntime);
+        var target = Path.Combine(Path.GetDirectoryName(ModelOf(byAgent).FilePath)!, "by-agent.md");
+        var write = new JsonObject { ["path"] = target };
+
+        await byAgent.CalledAsync("save_as", (JsonObject)write.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(File.Exists(target), "a declined save writes nothing");
+
+        byHand.Press("Writing_SaveAs");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).FileName == "by-hand.md", "the page follows the file");
+        var run = await byAgent.CalledAsync("save_as", write);
+
+        run.AssertCalledOnce("save_as");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual("by-agent.md", ModelOf(byAgent).FileName, "the page follows the file");
+        Assert.AreEqual(File.ReadAllText(ModelOf(byHand).FilePath), File.ReadAllText(target), "the two write the same document");
+
+        var elsewhere = await byAgent.CalledAsync("save_as", new JsonObject { ["path"] = Path.Combine(Path.GetDirectoryName(target)!, "notes.exe") });
+        StringAssert.Contains(elsewhere.AnswerToStep(0), "is saved as");
+        var relative = await byAgent.CalledAsync("save_as", new JsonObject { ["path"] = "notes.md" });
+        StringAssert.Contains(relative.AnswerToStep(0), "full path");
+    });
+
+    /// <summary>A document of its own in a folder of its own, and a Writing page over it on a runtime whose Documents model is the scripted reader.</summary>
+    private static async Task<(OpenedPage Page, string Folder, FakeWindowHost Window)> OnADocumentAsync()
+    {
+        var folder = TestTemp.CreateSubdirectory("agent-writing-doc-").FullName;
+        var file   = Path.Combine(folder, "pets.md");
+        File.WriteAllText(file, "# Pets\n\nCats purr.\n\nDogs bark.\n");
+        var (runtime, window) = AgentTest.Windowed(null, new BackgroundActivityManager(TestRuntimes.CurrentUi()));
+        var reader = ShellToolsAgentTests.Reader();
+        AgentServices.Configured(runtime.AiService, ModelPlays.Answering("Done."), [(Nexaflow.Features.Common.AiAbility.Documents, reader)]);
+        var page = await OpenedPage.OpenAsync(new PageSample("Writing", new Dictionary<string, string> { ["path"] = file }), runtime);
+        window.AddTab(page.Page);
+        window.ActiveTab = page.Page;
+        page.Rows[Nexaflow.Features.Common.AiAbility.Documents] = reader;
+        return (page, folder, window);
+    }
+
+    /// <summary>What the one new file in a folder holds, with where it was made and the document's name left out, for comparing two made in two places.</summary>
+    private static async Task<string> MadeAsync(OpenedPage page, FakeWindowHost window, string folder)
+    {
+        await page.SettleUntilAsync(() => window.Tabs.Count == 2, "the new document opens beside the one it was made from");
+        var made = (WritingViewModel)window.Tabs.Single(tab => tab != page.Page).GetOrCreateViewModel()!;
+    await made.Loaded;
+        Assert.AreEqual(1, Directory.GetFiles(folder).Length, "it opens unsaved, for the person to save where they choose");
+        return made.Source.Replace(Path.GetFileName(folder), "<folder>");
+    }
+
+    [TestMethod]
+    [AgentCovers("action:Writing/Writing_Summarize")]
+    [CoversNode("agent-document-tools")]
+    public void Summarize_MakesTheSameSummary_AsTheButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handFolder, handWindow)   = await OnADocumentAsync();
+        var (byAgent, agentFolder, agentWindow) = await OnADocumentAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        await ModelOf(byHand).SummarizeCommand.ExecuteAsync(null);
+        await byAgent.AskedFirstAsync("summarize_document", new JsonObject { ["document"] = Path.Combine(agentFolder, "pets.md") },
+                                      () => agentWindow.Tabs.Count == 1);
+
+        var byButton = await MadeAsync(byHand, handWindow, handFolder);
+        var byTool   = await MadeAsync(byAgent, agentWindow, agentFolder);
+        Assert.AreEqual(byButton, byTool);
+        StringAssert.Contains(byTool, "Cats purr and dogs bark.");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(agentFolder, "pets.md")), "Cats purr.", "the document is left as it was");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Writing/Writing_Translate")]
+    [AgentCovers("action:Writing/Writing_TranslateGo")]
+    [AgentCovers("action:Writing/Writing_TranslateTo")]
+    [CoversNode("agent-document-tools")]
+    public void Translate_MakesTheSameTranslation_AsTheButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handFolder, handWindow)   = await OnADocumentAsync();
+        var (byAgent, agentFolder, agentWindow) = await OnADocumentAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        ModelOf(byHand).OpenTranslateCommand.Execute(null);
+        ModelOf(byHand).TranslateInto = "fr";
+        await ModelOf(byHand).TranslateCommand.ExecuteAsync(null);
+        await byAgent.AskedFirstAsync("translate_document",
+            new JsonObject { ["document"] = Path.Combine(agentFolder, "pets.md"), ["language"] = "fr" }, () => agentWindow.Tabs.Count == 1);
+
+        var byButtons = await MadeAsync(byHand, handWindow, handFolder);
+        var byTool    = await MadeAsync(byAgent, agentWindow, agentFolder);
+        Assert.AreEqual(byButtons, byTool);
+        StringAssert.Contains(byTool, "DOGS BARK.");
     });
 }

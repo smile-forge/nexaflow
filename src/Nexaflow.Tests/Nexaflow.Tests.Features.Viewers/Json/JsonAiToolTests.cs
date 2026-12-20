@@ -56,7 +56,7 @@ public class JsonAiToolTests
         var vm = await LoadedAsync();
 
         CollectionAssert.AreEquivalent(
-            new[] { "query_json_path", "read_json", "format_json" },
+            new[] { "query_json_path", "read_json", "format_json", "show_selected_node_as" },
             vm.GetClientTools().Select(t => t.Name).ToArray(),
             "the Json AI act tool surface changed — update the tree's json-ai-act leaves to match");
     }

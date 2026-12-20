@@ -1,0 +1,773 @@
+{
+  "branch": "claude/agent-tools-lane-c",
+  "nodes": {
+    "compressed-ai-act-recompress-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "RecompressArchive_AsksFirst_AndRewritesAsTheLevelPickDoes"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-extract-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "ExtractArchive_AsksFirst_AndWritesWhatTheExtractButtonWrites"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-sign-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "SignArchive_AsksFirst_AndSignsAsTheSignButtonDoes"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-convert-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "ConvertArchive_AsksFirst_AndWritesWhatTheFormatPickWrites"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-add-to-archive": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "AddToArchive_AsksFirst_AndAddsWhatTheAddFileButtonAdds"
+          }
+        ]
+      }
+    },
+    "compressed-ai-act-verify-archive-signature": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ClientTools/CompressedActionTools.cs",
+          "class": "CompressedActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/CompressedAgentTests.cs",
+            "class": "CompressedAgentTests",
+            "method": "VerifyArchiveSignature_ChecksWithoutAsking_AsTheVerifyButtonDoes"
+          }
+        ]
+      }
+    },
+    "virtual-disk-viewer-ai-act-extract-disk-image": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ClientTools/DiskActionTools.cs",
+          "class": "DiskActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "ExtractDiskImage_AsksFirst_AndWritesWhatTheExtractButtonWrites"
+          }
+        ]
+      }
+    },
+    "virtual-disk-viewer-ai-act-mount-disk-image": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ClientTools/DiskActionTools.cs",
+          "class": "DiskActionTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/VirtualDiskAgentTests.cs",
+            "class": "VirtualDiskAgentTests",
+            "method": "MountDiskImage_AsksFirst_AndMakesTheElevatedRunTheMountButtonMakes"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-scan-folder": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "ScanFolder_AsksFirst_AndListsWhatTheScanButtonFinds"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-stop-scan": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "StopScan_TurnsDownTheOffer_AsTheNoThanksButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-verify-remaining": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "VerifyRemaining_ReadsTheRest_AsTheCheckThemButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-search-ai-act-skip-verification": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SearchAgentTests.cs",
+            "class": "SearchAgentTests",
+            "method": "SkipVerification_LeavesTheRestUnread_AsTheSkipButtonDoes"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-refresh-processes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessTools.cs",
+          "class": "ProcessTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessesAgentTests.cs",
+            "class": "ProcessesAgentTests",
+            "method": "RefreshProcesses_SamplesAtOnce_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-refresh-process": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "RefreshProcess_ReadsAtOnce_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-kill-this-process": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "KillThisProcess_AsksFirst_AndEndsWhatTheKillButtonEnds"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-set-this-process-priority": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "SetThisProcessPriority_AsksFirst_AndSetsWhatThePriorityListSets"
+          }
+        ]
+      }
+    },
+    "processes-ai-act-load-handles": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ClientTools/ProcessDetailTools.cs",
+          "class": "ProcessDetailTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProcessDetailAgentTests.cs",
+            "class": "ProcessDetailAgentTests",
+            "method": "LoadHandles_AsksFirst_AndMakesTheElevatedRunTheHandlesButtonMakes"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-pause-service": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ClientTools/ServiceTools.cs",
+          "class": "ServiceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "PauseService_AsksFirst_AndRefusesAServiceThatCannotBePaused"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-resume-service": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ClientTools/ServiceTools.cs",
+          "class": "ServiceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "ResumeService_AsksFirst_AndMakesTheRunTheResumeButtonMakes"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-refresh-services": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServicesViewModel.cs",
+          "class": "ServicesViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemServicesAgentTests.cs",
+            "class": "SystemServicesAgentTests",
+            "method": "RefreshServices_ReadsThemAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-refresh-environment-variables": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/EnvironmentVariablesViewModel.cs",
+          "class": "EnvironmentVariablesViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemEnvVarsAgentTests.cs",
+            "class": "SystemEnvVarsAgentTests",
+            "method": "RefreshEnvironmentVariables_ReadsThemAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "sysinfo-ai-act-refresh-system-information": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/SystemInfoViewModel.cs",
+          "class": "SystemInfoViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SystemInfoAgentTests.cs",
+            "class": "SystemInfoAgentTests",
+            "method": "RefreshSystemInformation_GathersAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-create-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryCreateKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "CreateKey_AsksFirst_AndMakesWhatTheNewKeyPromptMakes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-rename-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryRenameKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "RenameKey_AsksFirst_AndRenamesAsTheRenamePromptDoes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-delete-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryDeleteKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "DeleteKey_AsksFirst_AndDeletesAsTheDeleteButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-delete-value": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryDeleteValueTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "DeleteValue_AsksFirst_AndDeletesAsTheDeleteButtonDoes"
+          }
+        ]
+      }
+    },
+    "win-registry-ai-act-registry-export-key": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryExportKeyTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ExportKey_AsksFirst_AndWritesWhatTheExportButtonWrites"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-refresh-applications": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs",
+          "class": "WindowsAppsViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "RefreshApplications_ScansAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "network-ai-act-show-device": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/NetworkViewModel.cs",
+          "class": "NetworkViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "ShowDevice_OpensTheRowAsClickingItDoes_AndSaysWhatIsKnown"
+          }
+        ]
+      }
+    },
+    "serial-ai-act-serial-set-lines": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialSetLines_AsksFirst_AndRaisesTheLinesTheButtonsRaise"
+          }
+        ]
+      }
+    },
+    "serial-ai-act-serial-set-view": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialSetView_ShowsTheTranscriptAsTheTogglesDo"
+          }
+        ]
+      }
+    },
+    "serial-ai-act-serial-clear": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialClear_AsksFirst_AndEmptiesWhatTheClearButtonEmpties"
+          }
+        ]
+      }
+    },
+    "serial-ai-act-serial-save-transcript": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Serial/ClientTools/SerialTools.cs",
+          "class": "SerialTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/SerialAgentTests.cs",
+            "class": "SerialAgentTests",
+            "method": "SerialSaveTranscript_AsksFirst_AndWritesWhatTheSaveButtonWrites"
+          }
+        ]
+      }
+    },
+    "usbprobe-ai-act-usb-refresh": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbProbeTools.cs",
+          "class": "UsbProbeTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheRefreshButton_ReadsTheTreeAgainAsUsbRefreshDoes"
+          }
+        ]
+      }
+    },
+    "usbprobe-ai-act-usb-open-device": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbProbeTools.cs",
+          "class": "UsbProbeTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbProbeAgentTests.cs",
+            "class": "UsbProbeAgentTests",
+            "method": "TheOpenDeviceButton_OpensTheDevicePageUsbOpenDeviceOpens"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-ai-act-usb-device-reread": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbDeviceTools.cs",
+          "class": "UsbDeviceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheReReadButton_AsksTheDeviceAgainAsTheToolDoes"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-ai-act-usb-device-show-in-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbDeviceTools.cs",
+          "class": "UsbDeviceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheShowInTreeButton_OpensTheTreeWhereTheToolDoes"
+          }
+        ]
+      }
+    },
+    "usbprobe-device-ai-act-usb-device-save-debug": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ClientTools/UsbDeviceTools.cs",
+          "class": "UsbDeviceTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/UsbDeviceAgentTests.cs",
+            "class": "UsbDeviceAgentTests",
+            "method": "TheSaveDebugButton_WritesWhatTheToolWrites_AndTheToolAsksFirst"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 76,
+  "touched_nodes": [
+    "compressed-ai-act-add-to-archive",
+    "compressed-ai-act-convert-archive",
+    "compressed-ai-act-extract-archive",
+    "compressed-ai-act-recompress-archive",
+    "compressed-ai-act-sign-archive",
+    "compressed-ai-act-verify-archive-signature",
+    "network-ai-act-show-device",
+    "processes-ai-act-kill-this-process",
+    "processes-ai-act-load-handles",
+    "processes-ai-act-refresh-process",
+    "processes-ai-act-refresh-processes",
+    "processes-ai-act-set-this-process-priority",
+    "serial-ai-act-serial-clear",
+    "serial-ai-act-serial-save-transcript",
+    "serial-ai-act-serial-set-lines",
+    "serial-ai-act-serial-set-view",
+    "sysinfo-ai-act-pause-service",
+    "sysinfo-ai-act-refresh-environment-variables",
+    "sysinfo-ai-act-refresh-services",
+    "sysinfo-ai-act-refresh-system-information",
+    "sysinfo-ai-act-resume-service",
+    "usbprobe-ai-act-usb-open-device",
+    "usbprobe-ai-act-usb-refresh",
+    "usbprobe-device-ai-act-usb-device-reread",
+    "usbprobe-device-ai-act-usb-device-save-debug",
+    "usbprobe-device-ai-act-usb-device-show-in-tree",
+    "virtual-disk-viewer-ai-act-extract-disk-image",
+    "virtual-disk-viewer-ai-act-mount-disk-image",
+    "win-registry-ai-act-registry-create-key",
+    "win-registry-ai-act-registry-delete-key",
+    "win-registry-ai-act-registry-delete-value",
+    "win-registry-ai-act-registry-export-key",
+    "win-registry-ai-act-registry-rename-key",
+    "win-search-ai-act-scan-folder",
+    "win-search-ai-act-skip-verification",
+    "win-search-ai-act-stop-scan",
+    "win-search-ai-act-verify-remaining",
+    "windowsapps-ai-act-refresh-applications"
+  ]
+}

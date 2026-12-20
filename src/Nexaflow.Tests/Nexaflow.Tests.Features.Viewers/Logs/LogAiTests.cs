@@ -70,6 +70,7 @@ public class LogAiTests
                 {
                     "read_tail", "read_lines", "read_selected_lines",
                     "set_regex_filter", "set_time_filter", "highlight_levels", "set_tail_paused",
+                    "set_view_options", "highlight_term", "set_encoding",
                 },
                 tools.Select(t => t.Name).ToArray(),
                 "the Logs AI act tool surface changed — update the tree's log-viewer-ai-act leaves to match");

@@ -366,7 +366,10 @@ public class ScratchpadViewModelTests
         var names = tools.Select(t => t.Name).ToList();
         CollectionAssert.Contains(names, "scratchpad_list_notes");
         CollectionAssert.Contains(names, "scratchpad_read_notes");
-        Assert.IsTrue(tools.All(t => t.Safety == ToolSafety.SafeOperation));
+        // What leaves the board or the bin for good asks first; reading, adding and restyling do not.
+        var asking = tools.Where(t => t.Safety != ToolSafety.SafeOperation).Select(t => t.Name).Order().ToList();
+        CollectionAssert.AreEqual(
+            new[] { "scratchpad_delete_from_bin", "scratchpad_empty_recycle_bin" }, asking);
         StringAssert.StartsWith(((IPageViewModel)vm).GetContext(), "Scratchpad");  // context names the board
         Assert.AreEqual("scratchpad", ((IPageViewModel)vm).GetSecurityContext());  // stable scope (aspect 4)
     }

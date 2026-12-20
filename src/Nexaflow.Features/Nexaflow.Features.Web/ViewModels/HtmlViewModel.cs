@@ -552,6 +552,8 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
             ScrollWebPageToolAsync,
             parallelizable: false,
             exemptFromRepeatGuard: true) { OnScreenOnly = true },   // repeated "scroll down" is real progress, not spinning
+
+        .. BrowsingTools(),
     ];
 
     private async Task<ToolResult> ScrollWebPageToolAsync(JsonObject args, CancellationToken ct)

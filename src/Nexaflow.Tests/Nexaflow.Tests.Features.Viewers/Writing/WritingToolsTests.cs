@@ -75,7 +75,7 @@ public class WritingToolsTests
             await vm.Loaded;
 
             CollectionAssert.AreEquivalent(
-                new[] { "read_document", "read_lines", "find_text", "copy_visible_text", "edit_lines", "replace_in_range", "replace_all", "save_file", "set_document", "set_view_mode" },
+                new[] { "read_document", "read_lines", "find_text", "copy_visible_text", "edit_lines", "replace_in_range", "replace_all", "save_file", "set_document", "set_view_mode", "reload_from_disk", "save_as", "show_outline" },
                 vm.GetClientTools().Select(tool => tool.Name).ToArray(),
                 "the tools changed — update the tree's writing-ai-act leaves to match");
         }
@@ -91,7 +91,7 @@ public class WritingToolsTests
             await vm.Loaded;
 
             CollectionAssert.AreEquivalent(
-                new[] { "read_document", "read_paragraphs", "find_text", "copy_visible_text", "edit_paragraphs", "replace_in_range", "replace_all", "save_file" },
+                new[] { "read_document", "read_paragraphs", "find_text", "copy_visible_text", "edit_paragraphs", "replace_in_range", "replace_all", "save_file", "reload_from_disk", "save_as", "list_formatting", "apply_formatting", "select_text" },
                 vm.GetClientTools().Select(tool => tool.Name).ToArray());
         }
         finally { vm.Release(); }

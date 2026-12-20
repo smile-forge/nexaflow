@@ -1,0 +1,623 @@
+{
+  "branch": "claude/agent-tools-fix-1",
+  "nodes": {
+    "hex-ai-act-insert-bytes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hex/ViewModels/HexViewModel.cs",
+          "class": "HexViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "InsertBytes_LengthensTheBufferAsTypingInInsertModeDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "hex-ai-act-delete-bytes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hex/ViewModels/HexViewModel.cs",
+          "class": "HexViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HexAgentTests.cs",
+            "class": "HexAgentTests",
+            "method": "DeleteBytes_ShortensTheBufferAsTheDeleteKeyDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-buckets": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.cs",
+          "class": "ProjectsViewModel",
+          "method": "MoveProjectAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.cs",
+          "class": "ProjectsViewModel",
+          "method": "Archive"
+        }
+      ]
+    },
+    "projects-ai-act-set-project-bucket": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectListTools.cs",
+          "class": "ProjectListTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "SetProjectBucket_ListsTheBucketAsTheTabsDo"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-archive-project": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectListTools.cs",
+          "class": "ProjectListTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "ArchiveProject_PutsTheProjectAwayAsTheArchiveButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-shelve-project": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectListTools.cs",
+          "class": "ProjectListTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "ShelveAndReactivate_MoveTheProjectAsTheShelfAndReactivateButtonsDo_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-reactivate-project": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectListTools.cs",
+          "class": "ProjectListTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "ShelveAndReactivate_MoveTheProjectAsTheShelfAndReactivateButtonsDo_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-add-backlog-item": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "AddBacklogItem_AddsTheItemAsTheNewItemBoxDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-edit-backlog-item": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "EditBacklogItem_SavesTheItemAsItsSaveButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-set-backlog-item-status": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "SetBacklogItemStatus_SetsTheStatusAsTheStatusBoxDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-progress-backlog-item": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "ProgressBacklogItem_StepsTheItemOnAsItsProgressButtonsDo_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-delete-backlog-item": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "DeleteBacklogItem_DeletesTheItemAsItsDeleteButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-add-completion-criterion": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "TheCompletionCriteria_AreAddedEditedAndRemovedAsTheirListDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-edit-completion-criterion": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "TheCompletionCriteria_AreAddedEditedAndRemovedAsTheirListDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-remove-completion-criterion": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "TheCompletionCriteria_AreAddedEditedAndRemovedAsTheirListDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-edit-project-details": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "EditProjectDetails_WritesTheHeaderAsTheDetailsBoxesDo_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-upgrade-project": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectDetailTools.cs",
+          "class": "ProjectDetailTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "UpgradeProject_BringsTheFileUpToDateAsTheUpgradeButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-edit-ai-summary": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/AiSummaryViewletViewModel.cs",
+          "class": "AiSummaryViewletViewModel",
+          "method": "GetClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectSummaryAgentTests.cs",
+            "class": "ProjectSummaryAgentTests",
+            "method": "EditAiSummary_WritesTheSummaryAsTheEditAndSaveButtonsDo_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-context-summary": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/AiSummaryViewletViewModel.cs",
+          "class": "AiSummaryViewletViewModel",
+          "method": "GetContext"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectSummaryAgentTests.cs",
+            "class": "ProjectSummaryAgentTests",
+            "method": "TheModelIsToldWhatTheFoldersSummarySays"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-add-root": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductTools.cs",
+          "class": "ProductTools",
+          "method": "AddRoot"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "AddRoot_MakesTheFirstNodeAsTheEmptyPagesButtonDoes_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-open-snaplink": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductPageTools.cs",
+          "class": "ProductPageTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "OpenSnaplink_OpensWhatTheLinksArrowOpens_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-open-search-result": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductSearchTools.cs",
+          "class": "ProductSearchTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "OpenSearchResult_OpensWhatTheRowsOpenButtonOpens_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-show-search-result-in-graph": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ClientTools/ProductSearchTools.cs",
+          "class": "ProductSearchTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductSearchAgentTests.cs",
+            "class": "ProductSearchAgentTests",
+            "method": "ShowSearchResultInGraph_OpensWhatTheRowsGraphButtonOpens_WithoutAsking"
+          }
+        ]
+      }
+    },
+    "product-ai-act-product-remove-node-snaplink": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/ProductManager/ProductToolsTests.cs",
+            "class": "ProductToolsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/GraphViewerAgentTests.cs",
+            "class": "GraphViewerAgentTests",
+            "method": "RemoveNodeSnaplink_RemovesTheLinkNamed"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProductManagerAgentTests.cs",
+            "class": "ProductManagerAgentTests",
+            "method": "RemovingASnaplinkFromTheCard_RemovesWhatTheRemoveSnaplinkToolRemoves_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "writing-ai-act-list-formatting": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingFormattingTools.cs",
+          "class": "WritingFormattingTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "SelectText_PicksOutWhatDraggingAcrossItDoes_AndListFormattingNamesWhatThePageOffersThere"
+          }
+        ]
+      }
+    },
+    "writing-ai-act-select-text": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingFormattingTools.cs",
+          "class": "WritingFormattingTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "SelectText_PicksOutWhatDraggingAcrossItDoes_AndListFormattingNamesWhatThePageOffersThere"
+          }
+        ]
+      }
+    },
+    "writing-ai-act-apply-formatting": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingFormattingTools.cs",
+          "class": "WritingFormattingTools",
+          "method": "Apply"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "Bold_AndItalic_AreSetAsTheirToolbarButtonsSetThem_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "FontAndSize_AreEnteredAsTheToolbarsBoxesTakeThem_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "ColourAndUnderline_AreChosenAsTheirToolbarListsChooseThem_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "ParagraphStyleAndAlignment_AreSetAsTheToolbarSetsThem_OnceTheUserAllows"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 52,
+  "touched_nodes": [
+    "hex-ai-act-delete-bytes",
+    "hex-ai-act-insert-bytes",
+    "product-ai-act-open-search-result",
+    "product-ai-act-product-add-root",
+    "product-ai-act-product-open-snaplink",
+    "product-ai-act-product-remove-node-snaplink",
+    "product-ai-act-show-search-result-in-graph",
+    "projects-ai-act-add-backlog-item",
+    "projects-ai-act-add-completion-criterion",
+    "projects-ai-act-archive-project",
+    "projects-ai-act-delete-backlog-item",
+    "projects-ai-act-edit-ai-summary",
+    "projects-ai-act-edit-backlog-item",
+    "projects-ai-act-edit-completion-criterion",
+    "projects-ai-act-edit-project-details",
+    "projects-ai-act-progress-backlog-item",
+    "projects-ai-act-reactivate-project",
+    "projects-ai-act-remove-completion-criterion",
+    "projects-ai-act-set-backlog-item-status",
+    "projects-ai-act-set-project-bucket",
+    "projects-ai-act-shelve-project",
+    "projects-ai-act-upgrade-project",
+    "projects-ai-context-summary",
+    "projects-buckets",
+    "writing-ai-act-apply-formatting",
+    "writing-ai-act-list-formatting",
+    "writing-ai-act-select-text"
+  ]
+}

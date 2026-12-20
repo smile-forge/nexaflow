@@ -240,4 +240,230 @@ public class HexAgentTests
         CollectionAssert.AreEqual(new byte[] { 0x00, 0x11 }, user.Take(2).ToArray(), "the digits typed are the bytes saved");
         CollectionAssert.AreEqual(user, File.ReadAllBytes(ModelOf(byAgent).FilePath), "the two leave the same file");
     });
+
+    /// <summary>What the model is told of the page, with the file's own place in it left out — two copies of one sample sit in places of their own.</summary>
+    private static string Anonymous(OpenedPage page) => page.Context.Replace(ModelOf(page).FilePath, "<file>");
+
+    // ── The toolbar beside the bytes ──────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/set_edit_mode")]
+    [AgentCovers("action:Hex/Hex_EditMode")]
+    [AgentCovers("action:Hex/Hex_ModeReadOnly")]
+    [CoversNode("hex-ai-act-set-edit-mode")]
+    public void SetEditMode_LeavesThePageAsTheModeButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex());
+
+    var insert = byHand.Named<RadioButton>("Hex_EditMode");
+        insert.Command!.Execute(insert.CommandParameter);
+        byHand.Settle();
+        var run = await byAgent.CalledAsync("set_edit_mode", new JsonObject { ["mode"] = "insert" });
+
+        run.AssertCalledOnce("set_edit_mode");
+        Assert.IsTrue(ModelOf(byAgent).IsInsert);
+        Assert.AreEqual(ModelOf(byHand).EditMode, ModelOf(byAgent).EditMode);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+        StringAssert.Contains(byAgent.Context, "Edit mode: Insert");
+
+    var readOnly = byHand.Named<RadioButton>("Hex_ModeReadOnly");
+        readOnly.Command!.Execute(readOnly.CommandParameter);
+        byHand.Settle();
+        await byAgent.CalledAsync("set_edit_mode", new JsonObject { ["mode"] = "readonly" });
+
+        Assert.IsTrue(ModelOf(byAgent).IsReadOnly);
+        Assert.AreEqual(ModelOf(byHand).EditMode, ModelOf(byAgent).EditMode);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        var unknown = await byAgent.CalledAsync("set_edit_mode", new JsonObject { ["mode"] = "wild" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "readonly, overwrite or insert");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/undo")]
+    [AgentCovers("tool:Hex/redo")]
+    [AgentCovers("action:Hex/Hex_Undo")]
+    [AgentCovers("action:Hex/Hex_Redo")]
+    [CoversNode("hex-ai-act-undo")]
+    [CoversNode("hex-ai-act-redo")]
+    public void UndoAndRedo_LeaveTheBytesAsTheButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        var write = new JsonObject { ["offset"] = "0", ["bytes"] = "00 11" };
+
+        var nothing = await byAgent.CalledAsync("undo");
+        StringAssert.Contains(nothing.AnswerToStep(0), "nothing to take back");
+
+        await byHand.CalledAsync("overwrite_bytes", (JsonObject)write.DeepClone());
+        await byAgent.CalledAsync("overwrite_bytes", (JsonObject)write.DeepClone());
+        byHand.Settle();
+
+        byHand.Press("Hex_Undo");
+        var undone = await byAgent.CalledAsync("undo");
+
+        undone.AssertCalledOnce("undo");
+        CollectionAssert.AreEqual(Bytes(byHand, 0, 2), Bytes(byAgent, 0, 2));
+        Assert.AreEqual(0x50, Bytes(byAgent, 1, 1)[0], "the last byte written is the file's again: an edit is taken back a byte at a time");
+        Assert.AreEqual(ModelOf(byHand).IsModified, ModelOf(byAgent).IsModified);
+        Assert.AreEqual(Anonymous(byHand), Anonymous(byAgent));
+
+        byHand.Press("Hex_Redo");
+        var redone = await byAgent.CalledAsync("redo");
+
+        redone.AssertCalledOnce("redo");
+        CollectionAssert.AreEqual(new byte[] { 0x00, 0x11 }, Bytes(byAgent, 0, 2));
+        CollectionAssert.AreEqual(Bytes(byHand, 0, 2), Bytes(byAgent, 0, 2));
+        Assert.AreEqual(Anonymous(byHand), Anonymous(byAgent));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/show_decoded_pane")]
+    [AgentCovers("action:Hex/Hex_EvalPane")]
+    [CoversNode("hex-ai-act-show-decoded-pane")]
+    public void ShowDecodedPane_LeavesThePageAsTheToolbarToggleDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex());
+
+        byHand.Toggle("Hex_EvalPane");
+        var run = await byAgent.CalledAsync("show_decoded_pane", new JsonObject { ["show"] = false });
+
+        run.AssertCalledOnce("show_decoded_pane");
+        Assert.IsFalse(ModelOf(byAgent).ShowEvaluatePane);
+        Assert.AreEqual(ModelOf(byHand).ShowEvaluatePane, ModelOf(byAgent).ShowEvaluatePane);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/select_range")]
+    [AgentCovers("action:Hex/Hex_SelectAll")]
+    [CoversNode("hex-ai-act-select-range")]
+    public void SelectRange_LeavesThePageAsSelectAllDoes_OverTheWholeFile() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex());
+
+        ModelOf(byHand).SelectAllCommand.Execute(null);
+        byHand.Settle();
+        await byAgent.CalledAsync("select_range", new JsonObject { ["offset"] = "0", ["length"] = (int)ModelOf(byAgent).Buffer.VirtualLength });
+
+        Assert.AreEqual(ModelOf(byHand).SelectionStart, ModelOf(byAgent).SelectionStart);
+        Assert.AreEqual(ModelOf(byHand).SelectionLength, ModelOf(byAgent).SelectionLength);
+        Assert.AreEqual(33, ModelOf(byAgent).SelectionLength);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/save_as")]
+    [AgentCovers("action:Hex/Hex_SaveMenuSaveAs")]
+    [CoversNode("hex-ai-act-save-as")]
+    public void SaveAs_WritesTheEditedBytesAsAnotherFile_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var pickers = NSubstitute.Substitute.For<Nexaflow.Session.Services.IFilePickers>();
+        NSubstitute.SubstituteExtensions.ReturnsForAnyArgs(
+            pickers.PickSaveFileAsync(default, default!, default!, default!, default, default, default),
+            call => Task.FromResult<string?>(Path.Combine((string)call[4]!, "by-hand.bin")));
+        var (handRuntime, _)  = AgentTest.Windowed(pickers: pickers);
+        var (agentRuntime, _) = AgentTest.Windowed();
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy(), handRuntime);
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy(), agentRuntime);
+        var write = new JsonObject { ["offset"] = "0", ["bytes"] = "00 11" };
+        await byHand.CalledAsync("overwrite_bytes", (JsonObject)write.DeepClone());
+        await byAgent.CalledAsync("overwrite_bytes", (JsonObject)write.DeepClone());
+        var target = Path.Combine(Path.GetDirectoryName(ModelOf(byAgent).FilePath)!, "by-agent.bin");
+        var saveAs = new JsonObject { ["path"] = target };
+
+        await byAgent.CalledAsync("save_as", (JsonObject)saveAs.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(File.Exists(target), "a declined save writes nothing");
+
+        await ModelOf(byHand).SaveAsCommand.ExecuteAsync(null);
+        var run = await byAgent.CalledAsync("save_as", saveAs);
+
+        run.AssertCalledOnce("save_as");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual(target, ModelOf(byAgent).FilePath, "the page follows the file");
+        Assert.IsFalse(ModelOf(byAgent).IsModified);
+        Assert.AreEqual(ModelOf(byHand).IsModified, ModelOf(byAgent).IsModified);
+        CollectionAssert.AreEqual(File.ReadAllBytes(ModelOf(byHand).FilePath), File.ReadAllBytes(target), "the two write the same bytes");
+
+        var clean = await byAgent.CalledAsync("save_as", new JsonObject { ["path"] = Path.Combine(Path.GetDirectoryName(target)!, "again.bin") });
+        StringAssert.Contains(clean.AnswerToStep(0), "no unsaved edits");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/insert_bytes")]
+    [CoversNode("hex-ai-act-insert-bytes")]
+    public void InsertBytes_LengthensTheBufferAsTypingInInsertModeDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        var before = File.ReadAllBytes(ModelOf(byAgent).FilePath);
+        var insert = new JsonObject { ["offset"] = "0", ["bytes"] = "00 11" };
+
+        await byAgent.CalledAsync("insert_bytes", (JsonObject)insert.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(ModelOf(byAgent).IsModified, "a declined edit is not made");
+
+        var insertMode = byHand.Named<RadioButton>("Hex_EditMode");
+        insertMode.Command!.Execute(insertMode.CommandParameter);
+        GoToByHand(byHand, "0x0");
+        var grid = byHand.Named<Control>("Hex_Bytes");
+        foreach (var digit in "0011") grid.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = digit.ToString() });
+        byHand.Settle();
+        var run = await byAgent.CalledAsync("insert_bytes", insert);
+
+        run.AssertCalledOnce("insert_bytes");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual(before.Length + 2, (int)ModelOf(byAgent).Buffer.VirtualLength, "inserting lengthens the file");
+        CollectionAssert.AreEqual(new byte[] { 0x00, 0x11, 0x89 }, Bytes(byAgent, 0, 3), "what was at the offset moves along");
+        CollectionAssert.AreEqual(Bytes(byHand, 0, 4), Bytes(byAgent, 0, 4));
+        Assert.AreEqual(ModelOf(byHand).Buffer.VirtualLength, ModelOf(byAgent).Buffer.VirtualLength);
+        Assert.AreEqual(ModelOf(byHand).IsModified, ModelOf(byAgent).IsModified);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(ModelOf(byAgent).FilePath), "the file is the user's to save");
+
+        await byAgent.CalledAsync("insert_bytes", new JsonObject { ["offset"] = (before.Length + 2).ToString(), ["bytes"] = "FF" });
+        Assert.AreEqual(0xFF, Bytes(byAgent, before.Length + 2, 1)[0], "an offset at the end appends");
+        var beyond = await byAgent.CalledAsync("insert_bytes", new JsonObject { ["offset"] = "0x1000", ["bytes"] = "FF" });
+        StringAssert.Contains(beyond.AnswerToStep(0), "outside the file");
+
+        await byAgent.CalledAsync("save");
+        Assert.AreEqual(before.Length + 3, File.ReadAllBytes(ModelOf(byAgent).FilePath).Length, "the saved file has the new length");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/delete_bytes")]
+    [CoversNode("hex-ai-act-delete-bytes")]
+    public void DeleteBytes_ShortensTheBufferAsTheDeleteKeyDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        var before = File.ReadAllBytes(ModelOf(byAgent).FilePath);
+        var delete = new JsonObject { ["offset"] = "0", ["length"] = 2 };
+
+        await byAgent.CalledAsync("delete_bytes", (JsonObject)delete.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(ModelOf(byAgent).IsModified, "a declined edit is not made");
+
+        // The grid's Delete key calls DeleteAtCursor; the key is not routed here, the command it runs is.
+        ModelOf(byHand).SetModeInsertCommand.Execute(null);
+        ModelOf(byHand).SetCursor(0);
+        ModelOf(byHand).DeleteAtCursor();
+        ModelOf(byHand).DeleteAtCursor();
+        byHand.Settle();
+        var run = await byAgent.CalledAsync("delete_bytes", delete);
+
+        run.AssertCalledOnce("delete_bytes");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual(before.Length - 2, (int)ModelOf(byAgent).Buffer.VirtualLength, "deleting shortens the file");
+        CollectionAssert.AreEqual(Bytes(byHand, 0, 8), Bytes(byAgent, 0, 8));
+        Assert.AreEqual(ModelOf(byHand).Buffer.VirtualLength, ModelOf(byAgent).Buffer.VirtualLength);
+        Assert.AreEqual(ModelOf(byHand).IsModified, ModelOf(byAgent).IsModified);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(ModelOf(byAgent).FilePath), "the file is the user's to save");
+
+        var beyond = await byAgent.CalledAsync("delete_bytes", new JsonObject { ["offset"] = "30", ["length"] = 10 });
+        StringAssert.Contains(beyond.AnswerToStep(0), "outside the file");
+
+        await byAgent.CalledAsync("save");
+        CollectionAssert.AreEqual(before.Skip(2).ToArray(), File.ReadAllBytes(ModelOf(byAgent).FilePath), "the saved file is the shorter one");
+    });
 }

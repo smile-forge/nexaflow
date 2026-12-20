@@ -513,6 +513,25 @@ public class GraphViewerAgentTests
     });
 
     [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_add_root")]
+    [AgentCovers("tool:ProductIntegrity/product_add_root")]
+    [AgentCovers("tool:viewlet:ProductViewletViewModel/product_add_root")]
+    [CoversNode("product-ai-act-product-add-root")]
+    [DataRow("GraphViewer")]
+    [DataRow("ProductIntegrity")]
+    [DataRow("ProductViewlet")]
+    public void AddRoot_LeavesAProductThatHasATreeAlone_WithoutAsking(string kind) => On(kind, async page =>
+    {
+        // The first node of an empty product is made on the Product page (ProductManagerAgentTests); here the product has its tree.
+        var before = File.ReadAllText(TreeFile(page));
+
+        var answer = await AnswerAsync(page, "product_add_root", new JsonObject { ["title"] = "Another" });
+
+        StringAssert.Contains(answer, "already has a tree");
+        Assert.AreEqual(before, File.ReadAllText(TreeFile(page)));
+    });
+
+    [TestMethod]
     [AgentCovers("tool:GraphViewer/product_move_node")]
     [AgentCovers("tool:ProductManager/product_move_node")]
     [AgentCovers("tool:ProductIntegrity/product_move_node")]
@@ -811,5 +830,152 @@ public class GraphViewerAgentTests
 
         StringAssert.Contains(File.ReadAllText(SourceFileOf(page)), "public class Remembered");
         Assert.IsFalse(File.ReadAllText(SourceFileOf(page)).Contains("Forgotten"));
+    });
+
+    /// <summary>Two graph pages over the product of one folder, each focused where the product starts: one the person works, one the model.</summary>
+    private static async Task<(OpenedPage Hand, OpenedPage Agent)> TwoGraphsAsync(
+        Nexaflow.Session.Models.WorkspaceRuntime? handRuntime = null, Nexaflow.Session.Models.WorkspaceRuntime? agentRuntime = null)
+    {
+        var sample = PageSamples.GraphViewer();
+        var byHand  = await OpenedPage.OpenAsync(sample, handRuntime);
+        var byAgent = await OpenedPage.OpenAsync(sample, agentRuntime);
+        return (byHand, byAgent);
+    }
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/set_graph_view")]
+    [AgentCovers("action:ProductManager/Graph_Depth")]
+    [AgentCovers("action:ProductManager/Graph_MinConfidence")]
+    [CoversNode("product-ai-act-set-graph-view")]
+    public void SetGraphView_LeavesTheGraphAsTheDepthAndConfidenceSlidersDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await TwoGraphsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.Slide("Graph_Depth", 1);
+        byHand.Slide("Graph_MinConfidence", 0.9);
+        var run = await byAgent.CalledAsync("set_graph_view", new JsonObject { ["hops"] = 1, ["min_confidence"] = 0.9 });
+
+        run.AssertCalledOnce("set_graph_view");
+        Assert.AreEqual(0, run.Approver.BatchRequests, "changing what is drawn runs without asking");
+        Assert.AreEqual(1, ModelOf(byAgent).HopRadius);
+        Assert.AreEqual(ModelOf(byHand).HopRadius, ModelOf(byAgent).HopRadius);
+        Assert.AreEqual(ModelOf(byHand).MinConfidence, ModelOf(byAgent).MinConfidence, 1e-9);
+        Assert.AreEqual(ModelOf(byHand).Nodes.Count, ModelOf(byAgent).Nodes.Count);
+        Assert.AreEqual(ModelOf(byHand).Edges.Count, ModelOf(byAgent).Edges.Count);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        var tooFar = await byAgent.CalledAsync("set_graph_view", new JsonObject { ["hops"] = 11 });
+        StringAssert.Contains(tooFar.AnswerToStep(0), "hops is from 1 to 10");
+        Assert.AreEqual(1, ModelOf(byAgent).HopRadius, "an out-of-range value changes nothing");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/set_graph_view")]
+    [AgentCovers("action:ProductManager/Graph_SegmentsToggle")]
+    [AgentCovers("action:ProductManager/Graph_ShowAllSegments")]
+    [AgentCovers("action:ProductManager/Graph_ToggleHyperEdges")]
+    [CoversNode("product-ai-act-set-graph-view")]
+    public void SetGraphView_LeavesTheSegmentsRailAsItsControlsDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await TwoGraphsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+        var (hand, agent) = (ModelOf(byHand), ModelOf(byAgent));
+        await byHand.SettleUntilAsync(() => hand.Communities.Count > 0, "the focus's neighbourhood is split into segments");
+        Assert.AreEqual(hand.Communities.Select(c => c.Label).Order().ToArray().Length, agent.Communities.Count);
+
+        byHand.Toggle("Graph_SegmentsToggle");
+        await byAgent.CalledAsync("set_graph_view", new JsonObject { ["segments_expanded"] = false });
+        Assert.IsFalse(agent.IsSegmentsRailExpanded);
+        Assert.AreEqual(hand.IsSegmentsRailExpanded, agent.IsSegmentsRailExpanded);
+
+        hand.Communities[0].IsVisible = false;
+        await byAgent.CalledAsync("set_graph_view", new JsonObject { ["segment"] = agent.Communities[0].Label, ["segment_visible"] = false });
+        Assert.IsFalse(agent.Communities[0].IsVisible);
+        Assert.AreEqual(hand.Nodes.Count, agent.Nodes.Count, "the segment's nodes leave the drawing");
+
+        byHand.Press("Graph_ShowAllSegments");
+        await byAgent.CalledAsync("set_graph_view", new JsonObject { ["show_all_segments"] = true });
+        Assert.IsTrue(agent.Communities.All(c => c.IsVisible));
+        Assert.AreEqual(hand.Nodes.Count, agent.Nodes.Count);
+
+        var unknown = await byAgent.CalledAsync("set_graph_view", new JsonObject { ["segment"] = "no such segment", ["segment_visible"] = true });
+        StringAssert.Contains(unknown.AnswerToStep(0), "No segment 'no such segment'");
+
+    // The hyperedge checkbox shows only over a graph with hyperedges, which the fixture's has none of: what it binds is set.
+        hand.ShowHyperEdges = false;
+        await byAgent.CalledAsync("set_graph_view", new JsonObject { ["show_hyperedges"] = false });
+        Assert.IsFalse(agent.ShowHyperEdges);
+        Assert.AreEqual(hand.ShowHyperEdges, agent.ShowHyperEdges);
+        Assert.AreEqual(hand.HyperEdges.Count, agent.HyperEdges.Count);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/graph_back")]
+    [AgentCovers("tool:GraphViewer/reset_graph_focus")]
+    [AgentCovers("action:ProductManager/Graph_Back")]
+    [AgentCovers("action:ProductManager/Graph_ResetFocus")]
+    [CoversNode("product-ai-act-graph-back")]
+    [CoversNode("product-ai-act-reset-graph-focus")]
+    public void GraphBackAndResetFocus_LeaveTheGraphAsTheBackAndRootButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await TwoGraphsAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+        var (hand, agent) = (ModelOf(byHand), ModelOf(byAgent));
+        var root = hand.FocusNodeId;
+        Assert.IsTrue(hand.SelectById(Circle));
+        await byAgent.CalledAsync("focus_node", new JsonObject { ["node"] = Circle });
+        var none = await byAgent.CalledAsync("graph_back");
+        Assert.IsTrue(agent.FocusNodeId == Circle || none.AnswerToStep(0).Length > 0);
+
+        byHand.Press("Graph_Back");
+        var back = await byAgent.CalledAsync("graph_back");
+        back.AssertCalledOnce("graph_back");
+        Assert.AreEqual(root, agent.FocusNodeId);
+        Assert.AreEqual(hand.FocusNodeId, agent.FocusNodeId);
+        var nowhere = await byAgent.CalledAsync("graph_back");
+        StringAssert.Contains(nowhere.AnswerToStep(0), "no earlier focus");
+
+        hand.SelectById(CircleArea);
+        await byAgent.CalledAsync("focus_node", new JsonObject { ["node"] = CircleArea });
+        byHand.Press("Graph_ResetFocus");
+        var reset = await byAgent.CalledAsync("reset_graph_focus");
+        reset.AssertCalledOnce("reset_graph_focus");
+        Assert.AreEqual(root, agent.FocusNodeId);
+        Assert.AreEqual(hand.FocusNodeId, agent.FocusNodeId);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:GraphViewer/open_node_in_code")]
+    [AgentCovers("action:ProductManager/Graph_OpenInCode")]
+    [CoversNode("product-ai-act-open-node-in-code")]
+    public void OpenNodeInCode_OpensTheSourceAsTheDrawersButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var (handRuntime, handWindow) = AgentTest.Windowed();
+        var (agentRuntime, agentWindow) = AgentTest.Windowed();
+        var (byHand, byAgent) = await TwoGraphsAsync(handRuntime, agentRuntime);
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        Assert.IsTrue(ModelOf(byHand).SelectById(Circle));
+        await byAgent.CalledAsync("focus_node", new JsonObject { ["node"] = Circle });
+        byHand.Press("Graph_OpenInCode");
+        var run = await byAgent.CalledAsync("open_node_in_code");
+
+        run.AssertCalledOnce("open_node_in_code");
+        var (opened, byTool) = (handWindow.Tabs.Single(), agentWindow.Tabs.Single());
+        Assert.AreEqual(opened.PageKind, byTool.PageKind);
+        Assert.AreEqual(Path.GetFileName(opened.PageParams!["path"]), Path.GetFileName(byTool.PageParams!["path"]));
+        Assert.AreEqual(opened.PageParams.GetValueOrDefault("ast"), byTool.PageParams.GetValueOrDefault("ast"));
+        Assert.AreEqual("Code", byTool.PageKind);
+
+        await byAgent.CalledAsync("focus_node", new JsonObject { ["node"] = "product:demo" });
+        var none = await byAgent.CalledAsync("open_node_in_code");
+        StringAssert.Contains(none.AnswerToStep(0), "no source file");
+        Assert.AreEqual(1, agentWindow.Tabs.Count, "a node with no source opens nothing");
     });
 }

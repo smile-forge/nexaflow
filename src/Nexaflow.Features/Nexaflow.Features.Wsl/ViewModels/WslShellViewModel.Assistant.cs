@@ -12,7 +12,7 @@ namespace Nexaflow.Features.Wsl.ViewModels;
 // its end. The words are the terminal's (TerminalAssistantText), in the distro's own terms; what the person reads of a run is this page's.
 public sealed partial class WslShellViewModel
 {
-    public string GetContext() => TerminalAssistantText.Context(_session, _runner);
+    public string GetContext() => TerminalAssistantText.Context(_session, _runner) + ShellContext();
 
     /// <summary>The live folder these tools act in, so two shells in different folders stay apart.</summary>
     public string? GetSecurityContext() => string.IsNullOrEmpty(CurrentPath) ? null : CurrentPath;
@@ -36,6 +36,9 @@ public sealed partial class WslShellViewModel
                 if (string.IsNullOrWhiteSpace(command)) return ToolResult.Error("No command provided.");
                 return await RunCommandCaptureAsync(command, ct);
             }),
+        .. ShellTools(),
+        .. RunTools(),
+        .. SyncTools(),
     ];
 
     public IContext? GetContextObject()

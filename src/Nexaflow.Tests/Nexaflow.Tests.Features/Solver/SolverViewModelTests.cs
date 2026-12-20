@@ -786,20 +786,24 @@ public class SolverViewModelTests
 
     [TestMethod]
     [CoversNode("solver-ai-act")]
-    public void TheToolsAreNamespacedAndOnlyTheDestructiveOneNeedsApproval()
+    public void TheToolsAreNamespaced_AndOnlyThoseReplacingTheDefinitionNeedApproval()
     {
-        var tools = Build().GetClientTools();
+    var tools = Build().GetClientTools();
 
-        CollectionAssert.AreEquivalent(
-            new[] { "solver_read_state", "solver_set_definition", "solver_run_chip" },
-            tools.Select(t => t.Name).ToArray());
+    CollectionAssert.AreEquivalent(
+    new[] { "solver_read_state", "solver_set_definition", "solver_run_chip", "solver_remove_result", "solver_use_result_as_definition" },
+    tools.Select(t => t.Name).ToArray());
 
-        Assert.IsTrue(tools.All(t => t.Name.StartsWith("solver_", StringComparison.Ordinal)),
-            "a bare verb would collide with every other page's tools");
+    Assert.IsTrue(tools.All(t => t.Name.StartsWith("solver_", StringComparison.Ordinal)),
+    "a bare verb would collide with every other page's tools");
 
-        Assert.AreEqual(ToolSafety.RequiresApproval, Tool(tools, "solver_set_definition").Safety,
-            "it overwrites what the user typed, which cannot be recovered from here");
-        Assert.AreEqual(ToolSafety.SafeOperation, Tool(tools, "solver_read_state").Safety);
+    Assert.AreEqual(ToolSafety.RequiresApproval, Tool(tools, "solver_set_definition").Safety,
+    "it overwrites what the user typed, which cannot be recovered from here");
+    Assert.AreEqual(ToolSafety.RequiresApproval, Tool(tools, "solver_use_result_as_definition").Safety,
+    "it overwrites what the user typed, as solver_set_definition does");
+    Assert.AreEqual(ToolSafety.SafeOperation, Tool(tools, "solver_read_state").Safety);
+    Assert.AreEqual(ToolSafety.SafeOperation, Tool(tools, "solver_remove_result").Safety,
+    "a removed answer comes back by running its chip again");
     }
 
     [TestMethod]

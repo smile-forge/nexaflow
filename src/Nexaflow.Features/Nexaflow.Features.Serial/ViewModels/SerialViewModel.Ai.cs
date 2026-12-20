@@ -20,7 +20,7 @@ public sealed partial class SerialViewModel
         sb.AppendLine($"Ports on this machine: {string.Join(", ", Ports.Select(p => p.DisplayName))}.");
         sb.AppendLine($"{BytesIn} byte(s) in, {BytesOut} out. Last {Math.Min(ContextLines, Transcript.Count)} transcript line(s) (← in, → out, · note):");
         sb.Append(TranscriptText(ContextLines, withHex: false));
-        sb.AppendLine("Tools: serial_ports, serial_read, serial_connect, serial_send, serial_disconnect.");
+        sb.AppendLine("Tools: serial_ports, serial_read, serial_connect, serial_send, serial_disconnect, serial_set_lines, serial_set_view, serial_clear, serial_save_transcript.");
         return sb.ToString();
     }
 

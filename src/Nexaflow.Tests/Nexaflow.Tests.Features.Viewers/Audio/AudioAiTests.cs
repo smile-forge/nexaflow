@@ -94,15 +94,17 @@ public class AudioAiTests
 
     [TestMethod]
     [CoversNode("audio-ai-act")]
-    public void ToolSurface_IsSixSafeOperations()
+    public void ToolSurface_IsTheTransportTheReadsAndTagEditing()
     {
         var tools = NewPlayer([]).GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "read_now_playing", "listen_to_track", "control_playback", "seek", "next_track", "previous_track" },
+            new[] { "read_now_playing", "listen_to_track", "control_playback", "seek", "next_track", "previous_track",
+                    "read_playlist", "read_lyrics", "read_tags", "play_track", "set_player_options", "edit_tags" },
             tools.Select(t => t.Name).ToArray(),
             "the Audio AI act tool surface changed — update the tree's audio-ai-act leaves to match");
-        Assert.IsTrue(tools.All(t => t.Safety == ToolSafety.SafeOperation),
+        Assert.IsTrue(tools.Where(t => t.Name != "edit_tags").All(t => t.Safety == ToolSafety.SafeOperation),
             "player tools are reversible view-state changes / reads — no approval prompt");
+        Assert.AreEqual(ToolSafety.RequiresApproval, tools.Single(t => t.Name == "edit_tags").Safety, "writing tags into the file is put to the user");
     }
 
     [TestMethod]

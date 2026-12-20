@@ -257,7 +257,7 @@ public class UsbProbeViewModelTests
         StringAssert.Contains(context, "- 1-2.4 | LG Monitor Controls |");
 
         var tools = vm.GetClientTools().ToDictionary(t => t.Name);
-        CollectionAssert.AreEquivalent(new[] { "usb_list", "usb_describe", "usb_find", "usb_open", "usb_reread" }, tools.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "usb_list", "usb_describe", "usb_find", "usb_open", "usb_reread", "usb_refresh", "usb_open_device" }, tools.Keys.ToArray());
         Assert.IsTrue(tools.Values.All(t => t.Safety == ToolSafety.SafeOperation));
 
         var list = Run(tools["usb_list"], new JsonObject { ["location"] = "1-2.4/config1" });

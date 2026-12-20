@@ -45,6 +45,12 @@ public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IC
 
     private IFileWatch? _watch;
     private Task? _loading;
+
+    /// <summary>The file read again in the encoding last chosen: what a choice of encoding comes to once it is done.</summary>
+    private Task _reading = Task.CompletedTask;
+
+    /// <summary>Completes when the file has been read again in the encoding last chosen.</summary>
+    internal Task Settled => _reading;
     private bool _disposed;
 
     /// <summary>True while the encoding selector is being synced to the encoding the file was found in, rather than chosen.</summary>
@@ -275,7 +281,7 @@ public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IC
         if (_applyingEncoding) return; // selector being synced to the detected encoding, not a user re-decode
 
         _encodingChosen = true;
-        _ = ReloadForEncodingAsync();
+        _reading = ReloadForEncodingAsync();
     }
 
     private async Task ReloadForEncodingAsync()

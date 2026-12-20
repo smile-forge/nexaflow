@@ -69,7 +69,8 @@ public class HexAiToolTests
 
         CollectionAssert.AreEquivalent(
             new[] { "read_bytes", "find_bytes", "get_selection", "goto_offset",
-                    "select_range", "set_encoding", "overwrite_bytes", "save" },
+                    "select_range", "set_encoding", "overwrite_bytes", "insert_bytes", "delete_bytes", "save",
+                    "set_edit_mode", "undo", "redo", "show_decoded_pane", "save_as" },
             vm.GetClientTools().Select(t => t.Name).ToArray(),
             "the Hex AI act tool surface changed — update the tree's hex-ai-act leaves to match");
     }

@@ -1,4 +1,6 @@
 using Nexaflow.Elevation.Contracts;
+using Nexaflow.Features.Common.FileSystems;
+using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Search;
 using NSubstitute;
 
@@ -28,6 +30,15 @@ internal sealed class DoubledShell
     /// <summary>What the person types into a prompt before pressing OK.</summary>
     public string Types { get; set; } = "";
 
+    /// <summary>The folder the person picks when a page asks for one; none, as when the picker is dismissed, unless a test says.</summary>
+    public string? PicksFolder { get; set; }
+
+    /// <summary>The file the person picks when a page asks for one to open; none unless a test says.</summary>
+    public string? PicksFile { get; set; }
+
+    /// <summary>The file the person names when a page asks where to save; none unless a test says.</summary>
+    public string? PicksSave { get; set; }
+
     public List<string> Opened { get; } = [];
 
     /// <summary>The parameters each tab of <see cref="Opened"/> was opened with.</summary>
@@ -43,6 +54,7 @@ internal sealed class DoubledShell
         shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => session.RunOnUiAsync(call.Arg<Action>()));
         shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => session.RunOnUiAsync(call.Arg<Func<Task<bool>>>()));
         shell.RunOnUiAsync(Arg.Any<Func<Task<SearchOutcome>>>()).Returns(call => session.RunOnUiAsync(call.Arg<Func<Task<SearchOutcome>>>()));
+        shell.RunOnUiAsync(Arg.Any<Func<Task<ToolResult>>>()).Returns(call => session.RunOnUiAsync(call.Arg<Func<Task<ToolResult>>>()));
         shell.CreateUiTimer(Arg.Any<TimeSpan>(), Arg.Any<Action>(), Arg.Any<UiTimerPriority>())
              .Returns(call => session.CreateUiTimer(call.ArgAt<TimeSpan>(0), call.ArgAt<Action>(1), call.ArgAt<UiTimerPriority>(2)));
 
@@ -52,6 +64,12 @@ internal sealed class DoubledShell
             Elevations.Add(request);
             return Task.FromResult(Elevates(request));
         });
+
+        shell.PickFolderAsync(Arg.Any<string?>(), Arg.Any<FileReach>()).Returns(_ => Task.FromResult(PicksFolder));
+        shell.PickOpenFileAsync(Arg.Any<IReadOnlyList<string>?>(), Arg.Any<string?>(), Arg.Any<FileReach>()).Returns(_ => Task.FromResult(PicksFile));
+
+        shell.PickSaveFileAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<string?>(), Arg.Any<long>(), Arg.Any<FileReach>())
+             .Returns(_ => Task.FromResult(PicksSave));
 
         shell.When(s => s.ShowError(Arg.Any<string>())).Do(call => Errors.Add(call.Arg<string>()));
         shell.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

@@ -38,6 +38,60 @@ public sealed partial class WebFindBar(Func<ILiveWebPage?> live) : ObservableObj
 
     private bool HasMatches => Matches > 0;
 
+    private bool _quiet;
+
+    /// <summary>Raised each time the browser reports what it found.</summary>
+    public event Action? Reported;
+
+    /// <summary>
+    /// Opens the bar on <paramref name="text"/> as the person typing it would, and waits up to <paramref name="wait"/> for the browser to say
+    /// how many matches it found. False when there is no browser to search, or it said nothing in time.
+    /// </summary>
+    public async Task<bool> FindAsync(string text, bool matchCase, TimeSpan wait)
+    {
+        IsOpen = true;
+        var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Heard() => reported.TrySetResult();
+        Reported += Heard;
+        try
+        {
+            _quiet = true;
+            try { Text = text; MatchCase = matchCase; }
+            finally { _quiet = false; }
+
+            if (live() is not { } page) return false;
+            if (text.Length == 0)
+            {
+                page.StopFinding();
+                Matches = Active = 0;
+                return true;
+            }
+            await page.FindAsync(text, matchCase);
+            return await HeardWithin(reported.Task, wait);
+        }
+        finally { Reported -= Heard; }
+    }
+
+    /// <summary>Chooses the next or the previous match, and waits as <see cref="FindAsync"/> does for the browser to say which. False
+    /// when there is nothing to step through, or the browser said nothing in time.</summary>
+    public async Task<bool> StepAsync(bool forward, TimeSpan wait)
+    {
+        if (!HasMatches || live() is not { } page) return false;
+        var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Heard() => reported.TrySetResult();
+        Reported += Heard;
+        try
+        {
+            if (forward) page.FindNext();
+            else page.FindPrevious();
+            return await HeardWithin(reported.Task, wait);
+        }
+        finally { Reported -= Heard; }
+    }
+
+    private static async Task<bool> HeardWithin(Task reported, TimeSpan wait)
+        => await Task.WhenAny(reported, Task.Delay(wait)) == reported;
+
     /// <summary>Opens the bar — or, open, leaves it as it is for the view to put the caret back in.</summary>
     [RelayCommand]
     private void Open() => IsOpen = true;
@@ -62,6 +116,7 @@ public sealed partial class WebFindBar(Func<ILiveWebPage?> live) : ObservableObj
     {
         Matches = Math.Max(matches, 0);
         Active  = Math.Clamp(active, 0, Matches);
+        Reported?.Invoke();
     }
 
     /// <summary>Another page is shown: what was found was the last page's.</summary>
@@ -73,7 +128,7 @@ public sealed partial class WebFindBar(Func<ILiveWebPage?> live) : ObservableObj
 
     private void Search()
     {
-        if (live() is not { } page) return;
+        if (_quiet || live() is not { } page) return;
         if (Text.Length == 0)
         {
             page.StopFinding();

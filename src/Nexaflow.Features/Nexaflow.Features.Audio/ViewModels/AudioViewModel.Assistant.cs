@@ -31,7 +31,9 @@ public sealed partial class AudioViewModel
         "An audio player tab is open. Call read_now_playing to read the current track, play state, position and "
       + "queue, and control_playback / seek / next_track / previous_track to drive playback. listen_to_track hands "
       + "you up to 30 seconds of the track: the recording itself when you can hear audio, otherwise a transcript of "
-      + "the words in it. Describe only what that gave you; never claim to have heard more of the track than it did.";
+      + "the words in it. Describe only what that gave you; never claim to have heard more of the track than it did. "
+      + "read_playlist, read_lyrics and read_tags give the queue, the lyrics and the tags; play_track jumps to a queue "
+      + "entry; set_player_options sets the volume and background play; edit_tags writes tags and cover art into the file.";
 
     /// <summary>
     /// Client tools for the player. All are reversible view-state changes (play/pause/seek/skip) or pure
@@ -90,6 +92,8 @@ public sealed partial class AudioViewModel
             [],
             ToolSafety.SafeOperation,
             (_, _) => NavigateAsync(forward: false)),
+
+        .. DetailTools(),
     ];
 
     /// <summary>Resolved display name for the current track — the tag title, else the loaded file name,

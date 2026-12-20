@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.WindowsSearch.ViewModels;
 using Nexaflow.Localization;
 using Nexaflow.Tests.Features.WindowsSearch;
@@ -130,4 +131,106 @@ public class SearchAgentTests
 
         StringAssert.Contains(answer, Str.Get("WindowsSearch.Status.ServiceUnavailable"));
     }, down: true);
+
+    // ── The page's offers: the scan and the check of the rest ───────────────────
+
+    /// <summary>Two tabs over one folder holding files whose text says <c>needle</c>, so a thing done by hand on one and by tool on the
+    /// other can be held side by side. The index of each is down (so the scan is offered) or holds <paramref name="candidates"/> files
+    /// that only might match.</summary>
+    private static void OnTwoTabs(string query, int files, bool indexDown, Func<OpenedPage, OpenedPage, string, Task> body) => UiTurns.OnUi(async () =>
+    {
+        var root = TestTemp.CreateSubdirectory("agent-scan-").FullName;
+        var paths = Enumerable.Range(0, files).Select(n => Path.Combine(root, $"note-{n:00}.txt")).ToList();
+        for (var n = 0; n < paths.Count; n++) File.WriteAllText(paths[n], n % 2 == 0 ? "a needle in the text" : "plain hay");
+
+        FakeSearchIndex Index() { var index = new FakeSearchIndex { Down = indexDown }; index.Holds.AddRange(paths); return index; }
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.SearchTab(Index(), root, query));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.SearchTab(Index(), root, query));
+        await body(byHand, byTool, root);
+    });
+
+    private static string ListedBy(OpenedPage page) =>
+        string.Join("|", Model(page).Results.Where(row => row.State != SearchHitState.Rejected)
+                                            .Select(row => Path.GetFileName(row.FilePath) + ":" + row.State).Order(StringComparer.Ordinal));
+
+    [TestMethod]
+    [AgentCovers("tool:Search/scan_folder")]
+    [AgentCovers("action:WindowsSearch/ScanFolder")]
+    [CoversNode("win-search-ai-act-scan-folder")]
+    public void ScanFolder_AsksFirst_AndListsWhatTheScanButtonFinds() => OnTwoTabs("needle", 4, indexDown: true, async (byHand, byTool, _) =>
+    {
+        Assert.IsTrue(Model(byHand).IsOfferingScan, "an index that is down offers the scan");
+        StringAssert.Contains(byTool.Context, "scan_folder");
+
+        byHand.Press("ScanFolder");
+        await byHand.SettleUntilAsync(() => !Model(byHand).IsScanning && Model(byHand).ResultCount > 0, "the button's scan finishes");
+
+        var answer = await byTool.AskedFirstAsync("scan_folder", null, () => Model(byTool).IsOfferingScan && Model(byTool).ResultCount == 0);
+
+        StringAssert.Contains(answer, "note-00.txt");
+        Assert.AreEqual(ListedBy(byHand), ListedBy(byTool));
+        Assert.AreEqual(Model(byHand).VerificationBanner, Model(byTool).VerificationBanner);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Search/stop_scan")]
+    [AgentCovers("action:WindowsSearch/DeclineScan")]
+    [CoversNode("win-search-ai-act-stop-scan")]
+    public void StopScan_TurnsDownTheOffer_AsTheNoThanksButtonDoes() => OnTwoTabs("needle", 4, indexDown: true, async (byHand, byTool, _) =>
+    {
+        byHand.Press("DeclineScan");
+        byHand.Settle();
+
+        var run = await byTool.CalledAsync("stop_scan");
+
+        run.AssertCalledOnce("stop_scan");
+        Assert.AreEqual(0, run.Approver.BatchRequests, "turning a scan down asks nobody");
+        Assert.AreEqual(Model(byHand).VerificationPhase, Model(byTool).VerificationPhase);
+        Assert.AreEqual(Model(byHand).VerificationBanner, Model(byTool).VerificationBanner);
+        Assert.AreEqual(0, Model(byTool).ResultCount, "nothing was scanned");
+
+        var again = await byTool.CalledAsync("stop_scan");
+        StringAssert.Contains(again.AnswerToStep(0), "No folder scan is running or on offer");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Search/verify_remaining")]
+    [AgentCovers("action:WindowsSearch/VerifyRemaining")]
+    [CoversNode("win-search-ai-act-verify-remaining")]
+    public void VerifyRemaining_ReadsTheRest_AsTheCheckThemButtonDoes() => OnTwoTabs("/needle/", 60, indexDown: false, async (byHand, byTool, _) =>
+    {
+        await byHand.SettleUntilAsync(() => Model(byHand).IsAskingToVerify && Model(byTool).IsAskingToVerify, "more than the first slice is unchecked, so the page asks");
+
+        byHand.Press("VerifyRemaining");
+        await byHand.SettleUntilAsync(() => Model(byHand).PendingCount == 0 && !Model(byHand).IsAskingToVerify, "the button reads the rest");
+
+        var run = await byTool.CalledAsync("verify_remaining");
+
+        run.AssertCalledOnce("verify_remaining");
+        Assert.AreEqual(0, run.Approver.BatchRequests, "reading what the index suggested is what the search tool does already");
+        byTool.Settle();
+        Assert.AreEqual(ListedBy(byHand), ListedBy(byTool));
+        Assert.AreEqual(Model(byHand).VerificationBanner, Model(byTool).VerificationBanner);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Search/skip_verification")]
+    [AgentCovers("action:WindowsSearch/SkipVerification")]
+    [CoversNode("win-search-ai-act-skip-verification")]
+    public void SkipVerification_LeavesTheRestUnread_AsTheSkipButtonDoes() => OnTwoTabs("/needle/", 60, indexDown: false, async (byHand, byTool, _) =>
+    {
+        await byHand.SettleUntilAsync(() => Model(byHand).IsAskingToVerify && Model(byTool).IsAskingToVerify, "more than the first slice is unchecked, so the page asks");
+        await byHand.SettleUntilAsync(() => Model(byHand).PendingCount > 0, "the first slice has been read");
+        await byTool.SettleUntilAsync(() => Model(byTool).PendingCount > 0, "the first slice has been read");
+
+        byHand.Press("SkipVerification");
+        byHand.Settle();
+
+        var run = await byTool.CalledAsync("skip_verification");
+
+        run.AssertCalledOnce("skip_verification");
+        Assert.AreEqual(Model(byHand).VerificationPhase, Model(byTool).VerificationPhase);
+        Assert.AreEqual(Model(byHand).VerificationBanner, Model(byTool).VerificationBanner);
+        Assert.AreEqual(ListedBy(byHand), ListedBy(byTool));
+    });
 }

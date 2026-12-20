@@ -1,0 +1,290 @@
+using System.Text.Json.Nodes;
+
+using Avalonia.Controls;
+
+using Nexaflow.Features.Common;
+using Nexaflow.Features.Projects;
+using Nexaflow.Features.Projects.Model;
+using Nexaflow.Features.Projects.ViewModels;
+
+namespace Nexaflow.Tests.Agent;
+
+/// <summary>
+/// The agent writing a project from its page - its header, completion criteria and backlog - beside the person doing the same with the
+/// page's own controls. Each test opens the page twice, over two projects folders of the test's own that start the same: the person
+/// works one by hand, the assistant the other by tool, and the two pages, and the two projects as saved, end up the same. Each tool
+/// changes the project's files, so each is put to the person first, and a declined call changes nothing.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+[CoversNode("projects-ai-act")]
+public class ProjectDetailEditsAgentTests
+{
+    private static ProjectDetailViewModel Model(OpenedPage page) => (ProjectDetailViewModel)page.ViewModel;
+
+    private static async Task<(OpenedPage Hand, OpenedPage Agent, ProjectsConfig HandConfig, ProjectsConfig AgentConfig)> TwoPagesAsync(
+        DoubledShell? handShell = null, DoubledShell? agentShell = null, Action<ProjectsConfig>? prepare = null, string folder = ProjectFixture.Folder)
+    {
+        var (handConfig, agentConfig) = (ProjectFixture.Create(), ProjectFixture.Create());
+        prepare?.Invoke(handConfig);
+        prepare?.Invoke(agentConfig);
+        var byHand  = await OpenedPage.OpenAsync(PageSamples.ProjectPageOver(handConfig, handShell, folder));
+        var byAgent = await OpenedPage.OpenAsync(PageSamples.ProjectPageOver(agentConfig, agentShell, folder));
+        return (byHand, byAgent, handConfig, agentConfig);
+    }
+
+    /// <summary>What the page shows of the project: its header, criteria and backlog, with nothing of the ids that tell two projects apart.</summary>
+    private static string Shown(ProjectDetailViewModel model) => string.Join("\n", new[] { model.ProjectName, model.Description }
+        .Concat(model.CompletionCriteria.Select(c => $"[{c.Status}] {c.Text}"))
+        .Concat(model.Backlog.Select(b => $"{b.Title}|{b.StatusKey}|{b.Description}")));
+
+    /// <summary>What the project's file says, in the same form.</summary>
+    private static string Saved(ProjectsConfig config, string folder = ProjectFixture.Folder)
+    {
+        var info = new ProjectOperations(config).GetProjectInfo(folder);
+        return string.Join("\n", new[] { info.Name, info.Description }
+            .Concat(info.CompletionCriteria.Select(c => $"[{c.Status}] {c.Text}"))
+            .Concat(info.Backlog.Select(b => $"{b.Title}|{b.StatusKey}|{b.Description}")));
+    }
+
+    private static void SameProject(OpenedPage byHand, ProjectsConfig handConfig, OpenedPage byAgent, ProjectsConfig agentConfig, string folder = ProjectFixture.Folder)
+    {
+        Assert.AreEqual(Shown(Model(byHand)), Shown(Model(byAgent)), "the two pages show the same project");
+        Assert.AreEqual(Saved(handConfig, folder), Saved(agentConfig, folder), "and the two files say the same");
+        Assert.AreEqual(Shown(Model(byAgent)), Saved(agentConfig, folder), "what the page shows is what was saved");
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    }
+
+    private static BacklogItemViewModel Item(OpenedPage page, string title) => Model(page).Backlog.Single(item => item.Title == title);
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/add_backlog_item")]
+    [AgentCovers("action:Projects/Projects_Detail_AddTodo")]
+    [CoversNode("projects-ai-act-add-backlog-item")]
+    public void AddBacklogItem_AddsTheItemAsTheNewItemBoxDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.TypeInto("Projects_Detail_NewTodoTitle", "Paint the gate");
+        byHand.Press("Projects_Detail_AddTodo");
+        await byAgent.AskedFirstAsync("add_backlog_item", new JsonObject { ["title"] = "Paint the gate" }, () => Model(byAgent).Backlog.Count == 2);
+
+        Assert.AreEqual(3, Model(byAgent).Backlog.Count);
+        Assert.AreEqual("Paint the gate", Model(byAgent).SelectedItem?.Title, "the new item is the one selected, as when it is added by hand");
+        Assert.AreEqual(Model(byHand).SelectedItem?.Title, Model(byAgent).SelectedItem?.Title);
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+
+        var detailed = await byAgent.CalledAsync("add_backlog_item", new JsonObject { ["title"] = "Mend the fence", ["description"] = "The north side." });
+        StringAssert.Contains(detailed.AnswerToStep(0), "Mend the fence");
+        Assert.AreEqual("The north side.", Item(byAgent, "Mend the fence").Description);
+        Assert.AreEqual(Shown(Model(byAgent)), Saved(agentConfig), "the detail is saved with the item");
+
+        var nameless = await byAgent.CalledAsync("add_backlog_item", new JsonObject { ["title"] = " " });
+        StringAssert.Contains(nameless.AnswerToStep(0), "No 'title'");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/edit_backlog_item")]
+    [AgentCovers("action:Projects/Projects_Detail_SaveItem")]
+    [CoversNode("projects-ai-act-edit-backlog-item")]
+    public void EditBacklogItem_SavesTheItemAsItsSaveButtonDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        var legend = Item(byHand, "Draw the legend");
+        byHand.Pick("Projects_Detail_Backlog", legend);
+        // The title and detail boxes carry no id of their own; what they bind to is what is written, and the Save button saves it.
+        legend.Title = "Draw the key";
+        legend.Description = "Colours and shapes.";
+        byHand.Settle();
+        byHand.Press("Projects_Detail_SaveItem");
+        var arguments = new JsonObject { ["item"] = "Draw the legend", ["title"] = "Draw the key", ["description"] = "Colours and shapes." };
+        await byAgent.AskedFirstAsync("edit_backlog_item", arguments, () => Saved(agentConfig).Contains("Draw the legend"));
+
+        Assert.IsFalse(Item(byAgent, "Draw the key").HasUnsavedChanges);
+        Assert.AreEqual("Draw the key", Model(byAgent).SelectedItem?.Title, "the item edited is the one shown");
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+
+        var nothing = await byAgent.CalledAsync("edit_backlog_item", new JsonObject { ["item"] = "Draw the key" });
+        StringAssert.Contains(nothing.AnswerToStep(0), "Nothing to change");
+        var nobody = await byAgent.CalledAsync("edit_backlog_item", new JsonObject { ["item"] = "Paint the gate", ["title"] = "x" });
+        StringAssert.Contains(nobody.AnswerToStep(0), "No backlog item matching 'Paint the gate'");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/set_backlog_item_status")]
+    [AgentCovers("action:Projects/Projects_Detail_StatusCombo")]
+    [CoversNode("projects-ai-act-set-backlog-item-status")]
+    public void SetBacklogItemStatus_SetsTheStatusAsTheStatusBoxDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.Pick("Projects_Detail_Backlog", Item(byHand, "Draw the legend"));
+        byHand.Named<ComboBox>("Projects_Detail_StatusCombo").SelectedValue = "AwaitingImplementation";
+        byHand.Settle();
+        var arguments = new JsonObject { ["item"] = "Draw the legend", ["status"] = "Awaiting Implementation" };
+        await byAgent.AskedFirstAsync("set_backlog_item_status", arguments, () => Item(byAgent, "Draw the legend").StatusKey == "NotStarted");
+
+        Assert.AreEqual("AwaitingImplementation", Item(byAgent, "Draw the legend").StatusKey);
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+
+        var byKey = await byAgent.CalledAsync("set_backlog_item_status", new JsonObject { ["item"] = "Survey the sites", ["status"] = "cancelled" });
+        Assert.AreEqual("Cancelled", Item(byAgent, "Survey the sites").StatusKey, "a status is named by its key or its label, in any case");
+        StringAssert.Contains(byKey.AnswerToStep(0), "Cancelled");
+
+        var wrong = await byAgent.CalledAsync("set_backlog_item_status", new JsonObject { ["item"] = "Survey the sites", ["status"] = "Sideways" });
+        StringAssert.Contains(wrong.AnswerToStep(0), "No status 'Sideways'");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/progress_backlog_item")]
+    [AgentCovers("action:Projects/Projects_Detail_Progress")]
+    [AgentCovers("action:Projects/Projects_Detail_RowProgress")]
+    [CoversNode("projects-ai-act-progress-backlog-item")]
+    public void ProgressBacklogItem_StepsTheItemOnAsItsProgressButtonsDo_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.Pick("Projects_Detail_Backlog", Item(byHand, "Draw the legend"));
+        byHand.Press("Projects_Detail_Progress");
+        byHand.PressOnRow("Projects_Detail_RowProgress", row => row is BacklogItemViewModel item && item.Title == "Survey the sites");
+        await byAgent.AskedFirstAsync("progress_backlog_item", new JsonObject { ["item"] = "Draw the legend" }, () => Item(byAgent, "Draw the legend").StatusKey == "NotStarted");
+        var second = await byAgent.CalledAsync("progress_backlog_item", new JsonObject { ["item"] = "Survey the sites" });
+
+        second.AssertCalledOnce("progress_backlog_item");
+        Assert.AreEqual(1, second.Approver.BatchRequests);
+        Assert.AreEqual("AwaitingDesign", Item(byAgent, "Draw the legend").StatusKey);
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+
+        var end = await byAgent.CalledAsync("set_backlog_item_status", new JsonObject { ["item"] = "Draw the legend", ["status"] = "Cancelled" });
+        var stuck = await byAgent.CalledAsync("progress_backlog_item", new JsonObject { ["item"] = "Draw the legend" });
+        StringAssert.Contains(stuck.AnswerToStep(0), "has no next status");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/delete_backlog_item")]
+    [AgentCovers("action:Projects/Projects_Detail_DeleteTodo")]
+    [CoversNode("projects-ai-act-delete-backlog-item")]
+    public void DeleteBacklogItem_DeletesTheItemAsItsDeleteButtonDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        DoubledShell handShell = new(), agentShell = new();
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync(handShell, agentShell);
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.Pick("Projects_Detail_Backlog", Item(byHand, "Draw the legend"));
+        byHand.Press("Projects_Detail_DeleteTodo");
+        await byHand.SettleUntilAsync(() => Model(byHand).Backlog.Count == 1, "the item is deleted");
+        await byAgent.AskedFirstAsync("delete_backlog_item", new JsonObject { ["item"] = "Draw the legend" }, () => Model(byAgent).Backlog.Count == 2);
+
+        Assert.AreEqual(1, Model(byAgent).Backlog.Count);
+        Assert.AreEqual(1, handShell.Questions.Count, "the button asks the person");
+        Assert.AreEqual(0, agentShell.Questions.Count, "the tool has already asked, as every tool of the page does");
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/add_completion_criterion")]
+    [AgentCovers("tool:ProjectDetail/edit_completion_criterion")]
+    [AgentCovers("tool:ProjectDetail/remove_completion_criterion")]
+    [AgentCovers("action:Projects/Projects_Detail_AddCriterion")]
+    [AgentCovers("action:Projects/Projects_Detail_RemoveCriterion")]
+    [CoversNode("projects-ai-act-add-completion-criterion")]
+    [CoversNode("projects-ai-act-edit-completion-criterion")]
+    [CoversNode("projects-ai-act-remove-completion-criterion")]
+    public void TheCompletionCriteria_AreAddedEditedAndRemovedAsTheirListDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+        Model(byHand).SelectedTabIndex = 0;
+        byHand.Settle();
+
+        byHand.Press("Projects_Detail_AddCriterion");
+        // A criterion's boxes carry no id of their own; what they bind to is what is written.
+        Model(byHand).CompletionCriteria[^1].Text = "Gates are labelled";
+        await byAgent.AskedFirstAsync("add_completion_criterion", new JsonObject { ["text"] = "Gates are labelled" }, () => Model(byAgent).CompletionCriteria.Count == 1);
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+
+        Model(byHand).CompletionCriteria[1].Status = CompletionStatus.Done;
+        Model(byHand).CompletionCriteria[1].Text = "Every gate is labelled";
+        var edit = new JsonObject { ["criterion"] = "2", ["text"] = "Every gate is labelled", ["status"] = "done" };
+        await byAgent.AskedFirstAsync("edit_completion_criterion", edit, () => Model(byAgent).CompletionCriteria[1].Status == CompletionStatus.Should);
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+        Assert.AreEqual(CompletionStatus.Done, Model(byAgent).CompletionCriteria[1].Status);
+
+        byHand.PressOnRow("Projects_Detail_RemoveCriterion", row => row is CompletionCriterionViewModel c && c.Text == "Every gate is labelled");
+        await byAgent.AskedFirstAsync("remove_completion_criterion", new JsonObject { ["criterion"] = "Every gate" }, () => Model(byAgent).CompletionCriteria.Count == 2);
+        Assert.AreEqual(1, Model(byAgent).CompletionCriteria.Count);
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+
+        var nobody = await byAgent.CalledAsync("remove_completion_criterion", new JsonObject { ["criterion"] = "9" });
+        StringAssert.Contains(nobody.AnswerToStep(0), "No completion criterion matching '9'");
+        var wrong = await byAgent.CalledAsync("add_completion_criterion", new JsonObject { ["text"] = "x", ["status"] = "maybe" });
+        StringAssert.Contains(wrong.AnswerToStep(0), "should, shouldnt, done or faulted");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/edit_project_details")]
+    [CoversNode("projects-ai-act-edit-project-details")]
+    public void EditProjectDetails_WritesTheHeaderAsTheDetailsBoxesDo_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        // The name and description boxes carry no id of their own; what they bind to is what is written, and is saved with the project.
+        Model(byHand).ProjectName = "Atlas II";
+        Model(byHand).Description = "Maps the whole estate.";
+        byHand.Settle();
+        var arguments = new JsonObject { ["name"] = "Atlas II", ["description"] = "Maps the whole estate." };
+        await byAgent.AskedFirstAsync("edit_project_details", arguments, () => Model(byAgent).ProjectName == "Atlas");
+
+        Assert.AreEqual("Atlas II", Model(byAgent).ProjectName);
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/upgrade_project")]
+    [AgentCovers("action:Projects/Projects_Detail_Upgrade")]
+    [CoversNode("projects-ai-act-upgrade-project")]
+    public void UpgradeProject_BringsTheFileUpToDateAsTheUpgradeButtonDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        // The person who leaves an old project as it is when the page offers to upgrade it.
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync(
+            new DoubledShell { Confirms = false }, new DoubledShell { Confirms = false }, Legacy, "legacy");
+        using var _ = byHand;
+        using var __ = byAgent;
+        Assert.IsTrue(Model(byAgent).NeedsUpgrade);
+        Assert.IsTrue(Model(byAgent).IsReadOnly);
+
+        var locked = await byAgent.CalledAsync("add_backlog_item", new JsonObject { ["title"] = "Paint the gate" });
+        StringAssert.Contains(locked.AnswerToStep(0), "read-only until it is upgraded");
+
+        byHand.Press("Projects_Detail_Upgrade");
+        await byAgent.AskedFirstAsync("upgrade_project", null, () => Model(byAgent).NeedsUpgrade);
+
+        Assert.IsFalse(Model(byAgent).NeedsUpgrade);
+        Assert.IsFalse(Model(byAgent).IsReadOnly);
+        Assert.AreEqual(Model(byHand).NeedsUpgrade, Model(byAgent).NeedsUpgrade);
+        SameProject(byHand, handConfig, byAgent, agentConfig, "legacy");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(agentConfig.ProjectDirectory, "legacy", ".project")), "\"SchemaVersion\": 2");
+
+        var again = await byAgent.CalledAsync("upgrade_project");
+        StringAssert.Contains(again.AnswerToStep(0), "already in the current format");
+
+        static void Legacy(ProjectsConfig config)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(config.ProjectDirectory, "legacy")).FullName;
+            File.WriteAllText(Path.Combine(folder, ".project"), """{ "name": "Legacy", "description": "Saved long ago.", "objectives": ["Ship it"] }""");
+        }
+    });
+}

@@ -133,7 +133,10 @@ public sealed partial class ProcessesViewModel : ObservableObject, IPageViewMode
         Relay();
     }
 
-    private async void TriggerRefresh()
+    private void TriggerRefresh() => _ = ReadAgainAsync();
+
+    /// <summary>Samples the processes now and shows them, unless a sample is already being taken; completes when it has.</summary>
+    internal async Task ReadAgainAsync()
     {
         if (_refreshing) return;
         _refreshing = true;

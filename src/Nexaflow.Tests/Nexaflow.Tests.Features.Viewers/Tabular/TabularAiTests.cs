@@ -71,7 +71,8 @@ public class TabularAiTests
             // ── the exact tool surface (a change here should force a tree reconcile) ──
             var tools = vm.GetClientTools();
             CollectionAssert.AreEquivalent(
-                new[] { "read_rows", "open_filter", "scroll_to_top", "scroll_to_end" },
+                new[] { "read_rows", "open_filter", "scroll_to_top", "scroll_to_end",
+                "set_column_filter", "list_templates", "apply_template", "save_template", "delete_template" },
                 tools.Select(t => t.Name).ToArray(),
                 "the Tabular AI act tool surface changed — update the tree's tabular-ai-act leaves to match");
 

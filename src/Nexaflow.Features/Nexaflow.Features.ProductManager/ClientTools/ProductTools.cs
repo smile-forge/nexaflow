@@ -66,6 +66,16 @@ public static class ProductTools
                 ToolSafety.SafeOperation,
                 (a, _) => Task.FromResult(EditNode(productRoot, a))),
 
+            new DelegateClientTool("product_add_root",
+                "Add the first node of an empty product, as the page's Add the first component button does. Runs without asking, " +
+                "since there is nothing yet to change; a product that has a root grows by product_add_node, which asks. Default " +
+                "concerns are attached.",
+                [new ClientToolParameter("title", "Title for the root node."),
+                 new ClientToolParameter("node_id", "Explicit id (defaults to a slug of the title).", Required: false),
+                 new ClientToolParameter("description", "What the product covers.", Required: false)],
+                ToolSafety.SafeOperation,
+                (a, _) => Task.FromResult(AddRoot(productRoot, a))),
+
             new DelegateClientTool("product_add_node_snaplink",
                 "Attach a snaplink to a node. type=markdown|code|url. target is the file path (relative to the product "
                 + "folder) for markdown/code, or the URL for url. detail is optional: for markdown a heading path "
@@ -366,6 +376,52 @@ public static class ProductTools
         parent.Children.Add(id);
         store.SaveTree(state.Nodes);
         return ToolResult.Ok($"added {id}", $"Added node '{id}' under '{parentId}': {title}.");
+    }
+
+    /// <summary>The first node of a product with none: the one write a product that has no tree to lose is given without asking.</summary>
+    private static ToolResult AddRoot(string root, JsonObject a)
+    {
+        var title = Str(a, "title");
+        if (string.IsNullOrWhiteSpace(title)) return ToolResult.Error("Provide a 'title'.");
+
+        var store = new ProductStore(root);
+        var state = store.Load();
+        if (state.Nodes.Count > 0)
+            return ToolResult.Error("The product already has a tree, so there is no first node to add. product_add_node adds one under a parent.");
+
+        var id = Blank(Str(a, "node_id") ?? string.Empty) is { } explicitId ? Slug(explicitId) : UniqueId(state, Slug(title));
+        var defaults = state.Product.Concerns.Where(c => c.IsDefault).Select(c => c.Name).ToList();
+        state.Nodes[id] = new ProductNode
+        {
+            Title = title.Trim(),
+            Description = Blank(Str(a, "description") ?? string.Empty),
+            Status = Status.Should,
+            Parent = null,
+            Children = [],
+            Concerns = defaults.Count > 0 ? [.. defaults.Select(n => new ConcernLink { Tag = n, Status = Status.Should })] : null,
+        };
+        store.SaveTree(state.Nodes);
+        return ToolResult.Ok($"added {id}", $"Added the first node '{id}': {title.Trim()}.");
+    }
+
+    /// <summary>The snaplink a call names, on a node or one of its concerns, for a tool that acts on the link itself (opens it) rather than on the tree.</summary>
+    internal static (Snaplink? Link, ToolResult? Refused) SnaplinkNamed(string root, JsonObject a)
+    {
+        var state = new ProductStore(root).Load();
+        var id = Str(a, "node_id");
+        if (string.IsNullOrWhiteSpace(id) || !state.Nodes.TryGetValue(id, out var node)) return (null, NoNode(id));
+
+        string? tag = null;
+        if (!string.IsNullOrWhiteSpace(Str(a, "concern")))
+        {
+            if (FindConcern(node, Str(a, "concern")) is not { } concern) return (null, NoConcern(a));
+            tag = concern.Tag;
+        }
+
+        if (ProductTreeOps.SnaplinksOf(state, id, tag) is not { Count: > 0 } links) return (null, ToolResult.Error($"{Where(a, tag)} has no snaplinks."));
+
+        var chosen = Chosen(a, links);
+        return chosen.Error is { } why ? (null, ToolResult.Error(why)) : (chosen.Hit!.Value.Link, null);
     }
 
     private static ToolResult MoveNode(string root, JsonObject a)

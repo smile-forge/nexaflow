@@ -22,6 +22,36 @@ public static class UsbDeviceTools
             (_, _) => Task.FromResult(ToolResult.Ok($"{page.Tiles.OfType<UsbToolTile>().Count()} tool(s) on {page.Title}", DescribeTools(page))),
             parallelizable: true),
         new UsbToolRunTool(page),
+        new DelegateClientTool("usb_device_reread",
+            "Asks this device for its descriptors and strings again, waking it if it is asleep, as the page's Re-read button does. Sends only standard GET_DESCRIPTOR requests.",
+            [],
+            ToolSafety.SafeOperation,
+            async (_, _) =>
+            {
+                if (!page.IsPresent) return ToolResult.Error($"{page.Title} is unplugged, so there is nothing to read.");
+                await page.ReReadNowAsync();
+                return ToolResult.Ok(page.Status, page.GetContext());
+            }),
+        new DelegateClientTool("usb_device_show_in_tree",
+            "Opens the USB page's tree at this device, as the page's Show in tree button does.",
+            [],
+            ToolSafety.SafeOperation,
+            (_, _) =>
+            {
+                page.OpenInExplorerCommand.Execute(null);
+                return Task.FromResult(ToolResult.Ok($"Showing {page.Path} in the USB tree", $"Opened the USB tree at '{page.Path}'."));
+            }),
+        new DelegateClientTool("usb_device_save_debug",
+            "Writes this device's debug details — what a developer needs to see how it reads, with what each live tool sees and did — to a .json file, as the page's Save button does. Holds the device's serial number, so the user approves where it goes.",
+            [new ClientToolParameter("file", "The .json file to write, as a full path.")],
+            ToolSafety.RequiresApproval,
+            async (args, _) =>
+            {
+                var file = ToolArgs.Str(args, "file") ?? "";
+                if (!Path.IsPathFullyQualified(file)) return ToolResult.Error("'file' must be a full path.");
+                if (page.Device is null) return ToolResult.Error($"No device is at '{page.Path}' right now.");
+                return await page.SaveDebugDetailsToAsync(file) ? ToolResult.Ok(page.Status, $"Saved the debug details of {page.Title} to {file}.") : ToolResult.Error(page.Status);
+            }),
     ];
 
     /// <summary>Every tile: its key and id, what it works on, its state, its operations; then what no tool covers.</summary>

@@ -174,7 +174,7 @@ public sealed partial class Model3DViewModel : ObservableObject, IPageViewModel,
 
     public string? GetAiSystemPromptGuidance() =>
         "This is a 3D model viewer. Use capture_viewport_image to see the model, orbit_model / roll_model / " +
-        "zoom_model / pan_model / reset_view to change the camera, set_render_mode to toggle wireframe, and " +
+        "zoom_model / pan_model / reset_view / view_from (front, top...) to change the camera, set_render_mode to toggle wireframe, and " +
         "get_model_info for exact counts, size and materials. After moving the camera, capture the viewport again to " +
         "see the result.";
 }

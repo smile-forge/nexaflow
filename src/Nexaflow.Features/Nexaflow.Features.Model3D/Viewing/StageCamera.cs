@@ -90,6 +90,9 @@ public sealed class StageCamera
 
     public void Reset() => MoveTo(Home);
 
+    /// <summary>Lands at once on the model seen along <paramref name="direction"/> (from the camera toward the model), standing on <paramref name="up"/> - where <see cref="GlideToSide"/> ends.</summary>
+    public void LookAtSide(Vector3 direction, Vector3 up) => MoveTo(CameraMath.FrameBounds(_bounds, direction, up, FieldOfView, Aspect));
+
     public void Orbit(double yawDegrees, double pitchDegrees) => MoveTo(CameraMath.Orbit(Pose, yawDegrees, pitchDegrees));
 
     public void Turntable(double yawDegrees, double pitchDegrees) => MoveTo(CameraMath.Turntable(Pose, yawDegrees, pitchDegrees));

@@ -1,0 +1,293 @@
+{
+  "branch": "claude/agent-tools-fix-2",
+  "nodes": {
+    "win-registry-ai-act-registry-import-file": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryImportFileTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ImportFile_AsksFirst_AndMergesWhatTheImportButtonMerges"
+          }
+        ]
+      }
+    },
+    "network-ai-act-network-discover": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/NetworkViewModel.cs",
+          "class": "NetworkViewModel",
+          "method": "DiscoverForAssistantAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "NetworkDiscover_AsksFirst_AndSweepsAsTheDiscoverButtonDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "NetworkDiscover_SendsNothingWhileSendingIsSwitchedOff_AndNeverMoreThanTheLimitAllows"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-uninstall-application": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "UninstallApplication_AsksFirst_AndUninstallsAsTheRowMenuDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-modify-application": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "ModifyApplication_AsksFirst_AndStartsTheInstallerAsTheRowMenuDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-remove-application-record": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "RemoveApplicationRecord_AsksFirst_AndTakesALeftoverOffTheListAsTheRowMenuDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-show-application-advanced-options": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "ShowApplicationAdvancedOptions_OpensAndClosesThePaneAsTheRowMenuAndItsCloseDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "ShowApplicationAdvancedOptions_ReadsTheAddOnsAgain_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-close-application-advanced-options": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "ShowApplicationAdvancedOptions_OpensAndClosesThePaneAsTheRowMenuAndItsCloseDo"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-repair-application": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "RepairApplication_AsksFirst_AndRepairsAsTheRepairButtonDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-reset-application": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "ResetApplication_AsksFirst_AndResetsAsTheResetButtonDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-terminate-application": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "TerminateApplication_AsksFirst_AndStopsAsTheTerminateButtonDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-move-application": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "MoveApplication_AsksFirst_AndMovesAsTheDriveAndMoveButtonDo"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-remove-application-addon": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "RemoveApplicationAddon_AsksFirst_AndRemovesAsTheAddOnRemoveDoes"
+          }
+        ]
+      }
+    },
+    "windowsapps-ai-act-set-application-background-mode": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.Ai.cs",
+          "class": "WindowsAppsViewModel",
+          "method": "ActionClientTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsAppsAgentTests.cs",
+            "class": "WindowsAppsAgentTests",
+            "method": "SetApplicationBackgroundMode_AsksFirst_AndSetsAsTheDropdownDoes"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 26,
+  "touched_nodes": [
+    "network-ai-act-network-discover",
+    "win-registry-ai-act-registry-import-file",
+    "windowsapps-ai-act-close-application-advanced-options",
+    "windowsapps-ai-act-modify-application",
+    "windowsapps-ai-act-move-application",
+    "windowsapps-ai-act-remove-application-addon",
+    "windowsapps-ai-act-remove-application-record",
+    "windowsapps-ai-act-repair-application",
+    "windowsapps-ai-act-reset-application",
+    "windowsapps-ai-act-set-application-background-mode",
+    "windowsapps-ai-act-show-application-advanced-options",
+    "windowsapps-ai-act-terminate-application",
+    "windowsapps-ai-act-uninstall-application"
+  ]
+}

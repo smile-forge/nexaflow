@@ -470,6 +470,8 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
             (_, _) => Task.FromResult(ToolResult.Ok("read media info", BuildMediaInfoReport()))),
 
         // ── Steer (approval) — move the playhead to a timestamp ──
+        .. TransportTools(),
+
         new DelegateClientTool(
             "seek",
             "Move the playback position to a timestamp in the open video, given in seconds from the start.",
@@ -489,7 +491,9 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
     public string? GetAiSystemPromptGuidance() =>
         "A video is open. Call get_media_info for its container / codec / duration and the current playback " +
         "position; call video_capture_frame to see the frame at that position as an image; call seek to move " +
-        "the playback position to a timestamp.";
+        "the playback position to a timestamp. video_playback plays, pauses and steps; video_set_sound, video_set_speed " +
+        "and video_set_subtitles set the sound, the speed and the captions; video_go_to_scene jumps to a scene of the " +
+        "strip; video_cut_out_frame cuts the frame at the playhead out into the picture editor.";
 
     /// <summary>
     /// A reminder of the video for the conversation context panel: its first frame and how long it runs — what the conversation is

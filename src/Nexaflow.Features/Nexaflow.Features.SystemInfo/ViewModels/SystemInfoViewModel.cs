@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.SystemInfo.Models;
 using Nexaflow.Features.SystemInfo.Services;
 using Nexaflow.Localization;
@@ -41,11 +42,15 @@ public sealed partial class SystemInfoViewModel : ObservableObject, IPageViewMod
     }
 
     [RelayCommand]
-    private void Refresh()
+    private void Refresh() => _ = ReadAgainAsync();
+
+    /// <summary>Gathers the device summary again in the background and shows it; completes when it is shown (at once, if a gather is already under way).</summary>
+    internal Task ReadAgainAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading) return Task.CompletedTask;
         IsLoading = true;
 
+        var done = new TaskCompletionSource();
         var task = new LoadSystemInfoTask(_collector, _ai);
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
@@ -53,8 +58,27 @@ public sealed partial class SystemInfoViewModel : ObservableObject, IPageViewMod
             if (ok && task.Result is { } snapshot) Populate(snapshot, task.LocalAi);
             else if (Sections.Count == 0) _contextText = "System information: it could not be read.";
             IsLoading = false;
+            done.TrySetResult();
         });
+        return done.Task;
     }
+
+    public IReadOnlyList<IClientTool> GetClientTools() =>
+    [
+        new DelegateClientTool(
+            "refresh_system_information",
+            "Gather the device summary again now, as the page's refresh button does, and answer what it says.",
+            [],
+            ToolSafety.SafeOperation,
+            async (_, _) =>
+            {
+                await ReadAgainAsync();
+                return ToolResult.Ok("gathered again", GetContext());
+            }),
+    ];
+
+    /// <summary>This machine's system information — one per machine, as the services and environment pages beside it are.</summary>
+    public string? GetSecurityContext() => "system-information";
 
     private void Populate(SystemInfoSnapshot snapshot, LocalAiSetup? localAi)
     {

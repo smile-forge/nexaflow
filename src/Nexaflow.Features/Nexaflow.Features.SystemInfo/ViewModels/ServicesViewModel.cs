@@ -60,18 +60,24 @@ public sealed partial class ServicesViewModel : ObservableObject, IPageViewModel
     }
 
     [RelayCommand]
-    private void Refresh()
+    private void Refresh() => _ = ReadAgainAsync();
+
+    /// <summary>Reads the services again in the background and shows them; completes when they are shown (at once, if a read is already under way).</summary>
+    internal Task ReadAgainAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading) return Task.CompletedTask;
         IsLoading = true;
 
+        var done = new TaskCompletionSource();
         var task = new LoadServicesTask(_collector);
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
             if (ok && task.Result is { } rows) Load(rows);
             else if (_list.All.Count == 0) _contextText = "Windows services: they could not be read.";
             IsLoading = false;
+            done.TrySetResult();
         }, _cts.Token);
+        return done.Task;
     }
 
     /// <summary>Shows the services a gather read in place of the last ones.</summary>
@@ -136,6 +142,18 @@ public sealed partial class ServicesViewModel : ObservableObject, IPageViewModel
         new ServiceTools.StopService(this),
         new ServiceTools.RestartService(this),
         new ServiceTools.SetServiceStartMode(this),
+        new ServiceTools.PauseService(this),
+        new ServiceTools.ResumeService(this),
+        new DelegateClientTool(
+            "refresh_services",
+            "Read the services again now, as the page's refresh button does, and answer how they stand.",
+            [],
+            ToolSafety.SafeOperation,
+            async (_, _) =>
+            {
+                await ReadAgainAsync();
+                return ToolResult.Ok("read again", GetContext());
+            }),
     ];
 
     public string? GetSecurityContext() => "system-services";

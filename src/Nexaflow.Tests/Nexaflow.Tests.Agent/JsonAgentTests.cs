@@ -171,4 +171,50 @@ public class JsonAgentTests
         Assert.AreEqual(user.DisplayItems.Count, tool.DisplayItems.Count, "and the rows the user sees are the same rows");
         Assert.AreEqual(byHand.Context, byAgent.Context, "and so is what the model is told of it");
     });
+
+    // ── How the selected node is drawn ────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:Json/show_selected_node_as")]
+    [AgentCovers("action:Json/Json_TableMode")]
+    [AgentCovers("action:Json/Json_TextMode")]
+    [AgentCovers("action:Json/Json_TreeMode")]
+    [CoversNode("json-ai-act-show-selected-node-as")]
+    public void ShowSelectedNodeAs_LeavesThePageAsTheModeTogglesDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Json("array.json"));
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Json("array.json"));
+        foreach (var page in new[] { byHand, byAgent })
+        {
+            ModelOf(page).SelectedDisplayItem = ModelOf(page).DisplayItems.OfType<JsonTreeDisplayItem>().First();
+            page.Settle();
+        }
+        Assert.IsTrue(ModelOf(byAgent).IsTableModeAvailable, "the root of the sample is an array of objects");
+
+        byHand.Toggle("Json_TableMode");
+        var table = await byAgent.CalledAsync("show_selected_node_as", new JsonObject { ["mode"] = "table" });
+
+        table.AssertCalledOnce("show_selected_node_as");
+        Assert.IsTrue(ModelOf(byAgent).IsTableModeActive);
+        Assert.AreEqual(ModelOf(byHand).IsRootTableShown, ModelOf(byAgent).IsRootTableShown);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+        StringAssert.Contains(byAgent.Context, "Showing the table view");
+
+        byHand.Toggle("Json_TextMode");
+        await byAgent.CalledAsync("show_selected_node_as", new JsonObject { ["mode"] = "text" });
+
+        Assert.IsTrue(ModelOf(byAgent).IsTextModeActive);
+        Assert.AreEqual(ModelOf(byHand).IsTextModeActive, ModelOf(byAgent).IsTextModeActive);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        byHand.Toggle("Json_TreeMode");
+        await byAgent.CalledAsync("show_selected_node_as", new JsonObject { ["mode"] = "tree" });
+
+        Assert.IsTrue(ModelOf(byAgent).IsTreeModeActive);
+        Assert.AreEqual(ModelOf(byHand).IsTreeModeActive, ModelOf(byAgent).IsTreeModeActive);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        var unknown = await byAgent.CalledAsync("show_selected_node_as", new JsonObject { ["mode"] = "pie" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "tree, table or text");
+    });
 }

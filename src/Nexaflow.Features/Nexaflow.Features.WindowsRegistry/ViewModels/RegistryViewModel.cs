@@ -249,7 +249,7 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
             {
                 name = name.Trim();
                 if (name.Length == 0) { _shell.ShowError(Str.Get("WindowsRegistry.Error.EmptyValueName")); return; }
-                var wire = RegistryValueCodec.ParseUserInput("", kind);
+                var wire = RegistryValueCodec.ParseUserInput(kind is RegistryValueKind.DWord or RegistryValueKind.QWord ? "0" : "", kind);   // a number starts at zero: nothing is not one
                 if (await WriteValueAsync(name, kind, wire)) Refresh();
             },
             () => { });
@@ -260,15 +260,22 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
     {
         value ??= SelectedValue;
         if (value is null || value.IsDefault) return;   // the default value can't be deleted, only cleared
-        var key = Current;
 
         if (!await _shell.ConfirmAsync(Str.Get("WindowsRegistry.Confirm.DeleteValueTitle"),
                 Str.Format("WindowsRegistry.Confirm.DeleteValueFormat", value.DisplayName),
                 Str.Get("WindowsRegistry.Confirm.Delete"), Str.Get("WindowsRegistry.Confirm.Cancel"), _cts.Token))
             return;
 
-        if (Report(await _editor.DeleteValueAsync(key, value.RawName, _cts.Token)))
-            Refresh();
+        await DeleteValueNamedAsync(value.RawName);
+    }
+
+    /// <summary>Deletes the value <paramref name="rawName"/> of the current key and shows the key again — the Delete button once the
+    /// person has said yes, or the assistant once they have approved it. False when it was not deleted.</summary>
+    public async Task<bool> DeleteValueNamedAsync(string rawName)
+    {
+        if (!Report(await _editor.DeleteValueAsync(Current, rawName, _cts.Token))) return false;
+        Refresh();
+        return true;
     }
 
     // ── Key commands ─────────────────────────────────────────────────────────────
@@ -278,19 +285,22 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
     {
         ShowInputPrompt(Str.Get("WindowsRegistry.Prompt.NewKeyTitle"), Str.Get("WindowsRegistry.Prompt.KeyName"),
             Str.Get("WindowsRegistry.Prompt.NewKeyDefaultName"),
-            async name =>
-            {
-                name = name.Trim();
-                if (!RegistryKeyPath.IsValidName(name)) { _shell.ShowError(Str.Get("WindowsRegistry.Error.InvalidKeyName")); return; }
-                var parent = Current;
-                var child  = parent.Child(name);
-                if (Report(await _editor.CreateKeyAsync(child, _cts.Token)))
-                {
-                    ReloadTreeAt(parent);
-                    GoTo(child);
-                }
-            },
+            async name => await CreateKeyNamedAsync(name),
             () => { });
+    }
+
+    /// <summary>Makes a key called <paramref name="name"/> under the current one and goes into it, as the New key prompt's OK does. False
+    /// when the name is not one a key can have, or it was not made.</summary>
+    public async Task<bool> CreateKeyNamedAsync(string name)
+    {
+        name = name.Trim();
+        if (!RegistryKeyPath.IsValidName(name)) { _shell.ShowError(Str.Get("WindowsRegistry.Error.InvalidKeyName")); return false; }
+        var parent = Current;
+        var child  = parent.Child(name);
+        if (!Report(await _editor.CreateKeyAsync(child, _cts.Token))) return false;
+        ReloadTreeAt(parent);
+        GoTo(child);
+        return true;
     }
 
     [RelayCommand]
@@ -301,18 +311,24 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         var key = Current;
 
         ShowInputPrompt(Str.Get("WindowsRegistry.Prompt.RenameKeyTitle"), Str.Get("WindowsRegistry.Prompt.NewName"), key.Leaf,
-            async name =>
-            {
-                name = name.Trim();
-                if (!RegistryKeyPath.IsValidName(name)) { _shell.ShowError(Str.Get("WindowsRegistry.Error.InvalidKeyName")); return; }
-                if (string.Equals(name, key.Leaf, StringComparison.Ordinal)) return;
-                if (Report(await _editor.RenameKeyAsync(key, name, _cts.Token)))
-                {
-                    ReloadTreeAt(key.Parent);
-                    GoTo(key.Sibling(name));
-                }
-            },
+            async name => await RenameKeyAsync(key, name),
             () => { });
+    }
+
+    /// <summary>Renames the current key to <paramref name="name"/> and stays on it, as the Rename prompt's OK does. False when the name
+    /// is not one a key can have, the key is a hive, or it was not renamed.</summary>
+    public Task<bool> RenameCurrentKeyAsync(string name) => RenameKeyAsync(Current, name);
+
+    private async Task<bool> RenameKeyAsync(RegistryKeyPath key, string name)
+    {
+        if (key.IsHive) return false;
+        name = name.Trim();
+        if (!RegistryKeyPath.IsValidName(name)) { _shell.ShowError(Str.Get("WindowsRegistry.Error.InvalidKeyName")); return false; }
+        if (string.Equals(name, key.Leaf, StringComparison.Ordinal)) return false;
+        if (!Report(await _editor.RenameKeyAsync(key, name, _cts.Token))) return false;
+        ReloadTreeAt(key.Parent);
+        GoTo(key.Sibling(name));
+        return true;
     }
 
     [RelayCommand]
@@ -327,11 +343,19 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
                 Str.Get("WindowsRegistry.Confirm.Delete"), Str.Get("WindowsRegistry.Confirm.Cancel"), _cts.Token))
             return;
 
-        if (Report(await _editor.DeleteKeyAsync(key, _cts.Token)))
-        {
-            ReloadTreeAt(key.Parent);
-            GoTo(key.Parent);
-        }
+        await DeleteCurrentKeyAsync();
+    }
+
+    /// <summary>Deletes the current key with everything under it and goes to its parent — the Delete button once the person has said
+    /// yes, or the assistant once they have approved it. False for a hive root, or when it was not deleted.</summary>
+    public async Task<bool> DeleteCurrentKeyAsync()
+    {
+        var key = Current;
+        if (key.IsHive) return false;
+        if (!Report(await _editor.DeleteKeyAsync(key, _cts.Token))) return false;
+        ReloadTreeAt(key.Parent);
+        GoTo(key.Parent);
+        return true;
     }
 
     // ── Export / Import ──────────────────────────────────────────────────────────
@@ -343,9 +367,17 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         var file = await _shell.PickSaveFileAsync(key.Label + ".reg", [".reg"], reach: FileReach.ThisComputer);
         if (file is null) return;
 
-        var exitCode = await _transfer.ExportAsync(key, file, _cts.Token);
-        if (exitCode != 0) _shell.ShowError(Str.Format("WindowsRegistry.Error.ExportFailedFormat", exitCode));
-        else _shell.ShowNotification(Str.Format("WindowsRegistry.Notification.ExportedFormat", file));
+        await ExportCurrentKeyToAsync(file);
+    }
+
+    /// <summary>Writes the current key and everything under it to <paramref name="file"/> as a .reg file, and says so — as the Export
+    /// button does with the file the person picked. False when the export failed.</summary>
+    public async Task<bool> ExportCurrentKeyToAsync(string file)
+    {
+        var exitCode = await _transfer.ExportAsync(Current, file, _cts.Token);
+        if (exitCode != 0) { _shell.ShowError(Str.Format("WindowsRegistry.Error.ExportFailedFormat", exitCode)); return false; }
+        _shell.ShowNotification(Str.Format("WindowsRegistry.Notification.ExportedFormat", file));
+        return true;
     }
 
     [RelayCommand]
@@ -354,11 +386,17 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         var file = await _shell.PickOpenFileAsync([".reg"], reach: FileReach.ThisComputer);
         if (file is null) return;
 
-        if (Report(await _transfer.ImportAsync(file, _cts.Token)))
-        {
-            Refresh();
-            _shell.ShowNotification(Str.Get("WindowsRegistry.Notification.ImportComplete"));
-        }
+        await ImportFileAsync(file);
+    }
+
+    /// <summary>Merges <paramref name="file"/>, a .reg file, into the registry and shows the current key again — the Import button with
+    /// the file the person picked, or the assistant once they have approved it. False when it was not imported.</summary>
+    public async Task<bool> ImportFileAsync(string file)
+    {
+        if (!Report(await _transfer.ImportAsync(file, _cts.Token))) return false;
+        Refresh();
+        _shell.ShowNotification(Str.Get("WindowsRegistry.Notification.ImportComplete"));
+        return true;
     }
 
     // ── Tree maintenance ─────────────────────────────────────────────────────────
@@ -419,6 +457,12 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         new RegistryGetValuesTool(this),
         new RegistrySetValueTool(this),
         new RegistryInsertValueTool(this),
+        new RegistryCreateKeyTool(this),
+        new RegistryRenameKeyTool(this),
+        new RegistryDeleteKeyTool(this),
+        new RegistryDeleteValueTool(this),
+        new RegistryExportKeyTool(this),
+        new RegistryImportFileTool(this),
     ];
 
     public string? GetSecurityContext() => CurrentKeyPath;

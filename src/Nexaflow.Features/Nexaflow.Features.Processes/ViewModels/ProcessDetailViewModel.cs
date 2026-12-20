@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Processes.ClientTools;
 using Nexaflow.Features.Processes.Models;
 using Nexaflow.Features.Processes.Services;
 using Nexaflow.Interaction;
@@ -147,7 +149,10 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
     [RelayCommand]
     private void RefreshNow() => TriggerRefresh();
 
-    private async void TriggerRefresh()
+    private void TriggerRefresh() => _ = ReadAgainAsync();
+
+    /// <summary>Reads the process now and shows it, unless a read is already under way; completes when it has.</summary>
+    internal async Task ReadAgainAsync()
     {
         if (_refreshing) return;
         _refreshing = true;
@@ -220,7 +225,11 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
     /// <summary>Loads the process's open handles (and, for a protected process, its modules and command line) through one
     /// elevated <c>process.inspect</c>. Driven by the Handles tab's button, never the refresh tick.</summary>
     [RelayCommand]
-    private async Task LoadHandles()
+    private Task LoadHandles() => LoadHandlesAsync();
+
+    /// <summary>Loads the process's open handles (and, for a protected process, its modules and command line) through one elevated
+    /// <c>process.inspect</c> — the person is asked to elevate. Whatever went wrong is left in <see cref="HandlesError"/>.</summary>
+    internal async Task LoadHandlesAsync()
     {
         if (HandlesLoading) return;
         HandlesLoading = true;
@@ -232,6 +241,26 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
         }
         finally { HandlesLoading = false; }
     }
+
+    /// <summary>Ends this process, with its children when asked, as the Kill button does once the person has said yes.</summary>
+    internal async Task<ProcessActionOutcome> KillByToolAsync(bool tree)
+    {
+        var outcome = await ProcessActions.KillAsync(_shell, _pid, Detail?.Name ?? Str.Format("Processes.PidFormat", _pid), tree);
+        TriggerRefresh();
+        return outcome;
+    }
+
+    /// <summary>Changes this process's priority, as the priority list does when a class is picked.</summary>
+    internal async Task<ProcessActionOutcome> SetPriorityByToolAsync(string priority)
+    {
+        var outcome = await ProcessActions.SetPriorityAsync(_shell, _pid, Detail?.Name ?? Str.Format("Processes.PidFormat", _pid), priority);
+        TriggerRefresh();
+        return outcome;
+    }
+
+
+
+    public IReadOnlyList<IClientTool> GetClientTools() => ProcessDetailTools.For(this);
 
     internal void ApplyInspect(ProcessInspect.InspectResult r)
     {
