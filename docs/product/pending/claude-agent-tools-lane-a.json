@@ -716,10 +716,112 @@
           }
         ]
       }
+    },
+    "tabular-ai-act-set-column-filter": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ClientTools/TabularViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "SetColumnFilter_LeavesThePageAsTheFilterPanelsBoxesDo"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "SetColumnFilter_OnADateColumn_LeavesThePageAsTheDateBoxesDo"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-list-templates": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ClientTools/TabularViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "Templates_AreSavedListedAppliedAndDeleted_AsTheTemplateControlsDo"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-apply-template": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ClientTools/TabularViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "Templates_AreSavedListedAppliedAndDeleted_AsTheTemplateControlsDo"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-save-template": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ClientTools/TabularViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "Templates_AreSavedListedAppliedAndDeleted_AsTheTemplateControlsDo"
+          }
+        ]
+      }
+    },
+    "tabular-ai-act-delete-template": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ClientTools/TabularViewTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/TabularAgentTests.cs",
+            "class": "TabularAgentTests",
+            "method": "Templates_AreSavedListedAppliedAndDeleted_AsTheTemplateControlsDo"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 69,
+  "changed_sets": 79,
   "touched_nodes": [
     "code-ai-act-run-editor-command",
     "code-ai-act-set-encoding",
@@ -746,6 +848,11 @@
     "solver-ai-act-remove-result",
     "solver-ai-act-set-definition",
     "solver-ai-act-use-result-as-definition",
+    "tabular-ai-act-apply-template",
+    "tabular-ai-act-delete-template",
+    "tabular-ai-act-list-templates",
+    "tabular-ai-act-save-template",
+    "tabular-ai-act-set-column-filter",
     "text-viewer-ai-act-go-to-line",
     "text-viewer-ai-act-redo",
     "text-viewer-ai-act-set-editing",

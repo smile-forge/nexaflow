@@ -440,17 +440,17 @@ action:SystemInfo/Services_Refresh  unreviewed
 action:SystemInfo/Services_Resume  unreviewed
 action:SystemInfo/SysInfo_Refresh  unreviewed
 action:SystemInfo/SysInfo_SectionAction  unreviewed
-action:Tabular/Tabular_ApplyTemplate  unreviewed
-action:Tabular/Tabular_ScopeFolder  unreviewed
-action:Tabular/Tabular_ScopeGlob  unreviewed
-action:Tabular/Tabular_ScopeManual  unreviewed
-action:Tabular/Tabular_TemplateApply  unreviewed
-action:Tabular/Tabular_TemplateCancel  unreviewed
-action:Tabular/Tabular_TemplateDelete  unreviewed
-action:Tabular/Tabular_TemplatePanelClose  unreviewed
-action:Tabular/Tabular_TemplateSave  unreviewed
-action:Tabular/Tabular_TemplateThis  unreviewed
-action:Tabular/TabularTemplates_Remove  unreviewed
+action:Tabular/Tabular_ApplyTemplate  no-tool: visual - opens the Apply Template panel; apply_template applies a template by name and list_templates says which fit
+
+
+
+
+action:Tabular/Tabular_TemplateCancel  no-tool: visual - closes the Template This popup, which save_template does not need
+
+action:Tabular/Tabular_TemplatePanelClose  no-tool: visual - closes the Apply Template panel
+
+action:Tabular/Tabular_TemplateThis  no-tool: visual - opens the Template This popup; save_template fills it and saves
+action:Tabular/TabularTemplates_Remove  no-tool: the settings page's row for a template; delete_template deletes the same saved template
 action:Text/Text_CloseFind  no-tool: visual - closes the find bar
 action:Text/Text_Copy  no-tool: the clipboard is the person's; copy_visible_text puts what is on screen on it
 action:Text/Text_Cut  no-tool: the clipboard is the person's
@@ -1185,23 +1185,23 @@ action:SystemInfo/Services_Column_Status  unreviewed
 action:SystemInfo/Services_List  unreviewed
 action:SystemInfo/ServicesView  unreviewed
 action:SystemInfo/SystemInfoView  unreviewed
-action:Tabular/Tabular_FilterFalse  unreviewed
-action:Tabular/Tabular_FilterFrom  unreviewed
-action:Tabular/Tabular_FilterFromTime  unreviewed
-action:Tabular/Tabular_FilterMax  unreviewed
-action:Tabular/Tabular_FilterMin  unreviewed
-action:Tabular/Tabular_FilterText  unreviewed
-action:Tabular/Tabular_FilterTo  unreviewed
-action:Tabular/Tabular_FilterToTime  unreviewed
-action:Tabular/Tabular_FilterTrue  unreviewed
-action:Tabular/Tabular_GlobPattern  unreviewed
-action:Tabular/Tabular_Grid  unreviewed
-action:Tabular/Tabular_RowCount  unreviewed
-action:Tabular/Tabular_ShapeLabel  unreviewed
-action:Tabular/Tabular_ShownRows  unreviewed
-action:Tabular/Tabular_ShowOnlyCompatible  unreviewed
-action:Tabular/Tabular_TemplateName  unreviewed
-action:Tabular/TabularView  unreviewed
+
+
+
+
+
+
+
+
+
+
+action:Tabular/Tabular_Grid  no-tool: a readout of the rows on screen; read_rows gives the model any rows, and the page's context the rows in view
+action:Tabular/Tabular_RowCount  no-tool: a readout; the page's context says how many rows there are
+action:Tabular/Tabular_ShapeLabel  no-tool: a readout; the page's context says the detected shape
+action:Tabular/Tabular_ShownRows  no-tool: a readout; the page's context says how many rows pass the filters
+action:Tabular/Tabular_ShowOnlyCompatible  no-tool: narrows the panel's list; list_templates names every template and whether it fits
+
+action:Tabular/TabularView  no-tool: the page itself
 
 action:Text/Text_FindMenu_Find  no-tool: visual - opens the find bar; find_text shows its search there
 action:Text/Text_FindMenu_Replace  no-tool: visual - opens the replace row; replace_in_range and replace_all do the replacing
