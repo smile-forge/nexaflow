@@ -632,11 +632,8 @@ action:WindowsSearch/VerifyRemaining  unreviewed
 action:Writing/Writing_Print  no-tool: printing is the person's, on their own printer
 
 
-action:Writing/Writing_Summarize  no-tool: summarize_document, offered to the model for any markdown document, summarises it in the background
 
-action:Writing/Writing_Translate  no-tool: translate_document, offered to the model for any markdown document, translates it in the background; this opens its panel
 action:Writing/Writing_TranslateCancel  no-tool: visual - closes the translate panel
-action:Writing/Writing_TranslateGo  no-tool: translate_document, offered to the model for any markdown document, translates it in the background
 action:Wsl/Wsl_AddEnvVar  unreviewed
 action:Wsl/Wsl_AddSync  unreviewed
 action:Wsl/Wsl_ClearRuns  unreviewed
@@ -1361,7 +1358,6 @@ action:Writing/Writing_Formatting  gap - the model cannot set a Word document's 
 action:Writing/Writing_Outline  no-tool: a readout; the model is told the document's outline in the page's context
 action:Writing/Writing_OutlineEmpty  no-tool: a readout; the model is told 'No headings.' in the page's context
 action:Writing/Writing_SourceBox  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
-action:Writing/Writing_TranslateTo  no-tool: an input the translate_document tool takes as 'language'
 action:Writing/WritingView  no-tool: the page itself
 action:Wsl/Wsl_Completions  unreviewed
 action:Wsl/Wsl_Distro  unreviewed
