@@ -59,13 +59,59 @@
           "method": "Archive"
         }
       ]
+    },
+    "solver-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Solver/SolverViewModelTests.cs",
+            "class": "SolverViewModelTests",
+            "method": "TheToolsAreNamespaced_AndOnlyThoseReplacingTheDefinitionNeedApproval"
+          }
+        ]
+      }
+    },
+    "text-viewer-editing-toggle": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelCommandTests.cs",
+            "class": "TextViewModelCommandTests",
+            "method": "ToggleEditing_EntersThenExitsEditMode"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "Editing_KeepsTheFileAsItWasRead_SoAnotherProgramMayWriteIt_AndItsChangeIsSaid"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "Editing_IsRefused_WhileAnotherProgramWritesTheFile"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "Editing_AFileChangedSinceItWasRead_ReadsItAgainFirst"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 3,
+  "changed_sets": 5,
   "touched_nodes": [
     "audio-ai-act",
     "email-ai-act",
-    "projects-buckets"
+    "projects-buckets",
+    "solver-ai-act",
+    "text-viewer-editing-toggle"
   ]
 }

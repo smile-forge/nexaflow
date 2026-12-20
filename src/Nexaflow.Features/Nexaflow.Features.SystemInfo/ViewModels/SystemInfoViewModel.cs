@@ -77,6 +77,9 @@ public sealed partial class SystemInfoViewModel : ObservableObject, IPageViewMod
             }),
     ];
 
+    /// <summary>This machine's system information — one per machine, as the services and environment pages beside it are.</summary>
+    public string? GetSecurityContext() => "system-information";
+
     private void Populate(SystemInfoSnapshot snapshot, LocalAiSetup? localAi)
     {
         // A re-gather replaces every fact object, so the marks a "?" search left behind belong to rows

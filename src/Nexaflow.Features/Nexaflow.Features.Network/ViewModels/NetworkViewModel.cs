@@ -207,6 +207,9 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
             (_, ct) => DiscoverForAssistantAsync(ct)),
     ];
 
+    /// <summary>The local network the page discovers on — one per machine, so a second Network tab pinned beside it is the same scope.</summary>
+    public string? GetSecurityContext() => "local-network";
+
     /// <summary>Runs a sweep as the Discover button does, once the person has approved it, and says what was found. The kill switch and
     /// the limits are the ones the page was opened with: they are the person's, and the sweep is bounded by them.</summary>
     private async Task<ToolResult> DiscoverForAssistantAsync(CancellationToken ct)

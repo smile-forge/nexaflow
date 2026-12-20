@@ -111,7 +111,8 @@ public class TextViewModelTests
             // tools' argument parsing and wiring are covered too.
             var tools = vm.GetClientTools();
             CollectionAssert.AreEquivalent(
-                new[] { "copy_visible_text", "read_lines", "find_text", "edit_lines", "replace_in_range", "replace_all", "save_file" },
+                new[] { "copy_visible_text", "read_lines", "find_text", "edit_lines", "replace_in_range", "replace_all", "save_file",
+                "go_to_line", "step_through_matches", "set_view_options", "set_encoding", "undo", "redo", "set_editing", "split_file" },
                 tools.Select(t => t.Name).ToArray(),
                 "the Text AI act tool surface changed — update the tree's text-viewer-ai-act leaves to match");
 
