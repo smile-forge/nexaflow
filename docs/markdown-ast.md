@@ -714,8 +714,13 @@ are when what draws them does not.
 keeping for each where it lies and how many characters and line breaks it decodes to — so the document's rope is made of leaves
 that name blocks, and nothing is read to make it. Reading decodes only the blocks read and keeps the last few dozen; an edit
 cuts a leaf into a stretch of the same block, and what is written is held beside it. The file is opened to be read and shared
-with writers — a log goes on growing under it, and `Scan` takes up what was added — and an `Editable` one is held against
-other writers on its first edit (`HoldForEdit`), once it is known to be what was scanned; a `ReadOnly` one, a log, never is.
+with writers — a log goes on growing under it, and `Scan` takes up what was added. An `Editable` one is kept as it was
+scanned on its first edit (`KeepForEdit`), once it is known to still be that: its bytes copied into memory where memory
+allows, at most 256 MB, so other programs may go on writing the file and the document reads none of what they write, and
+held against other writers otherwise. Where a `ContentFile` reads its bytes is a `ContentFileBytes` — the file through a
+handle, or the copy — with the same bytes at the same offsets, so the block table serves either. A save holds the file only
+while it writes it (`FileHold.ForSave`), refusing to write over another program's change unless told to, and over a file
+another program is writing at all. A `ReadOnly` one, a log, is never kept.
 Encodings whose characters can be found the start of from their bytes alone — UTF-8, UTF-16, UTF-32 and the single-byte ones
 (`ContentFile.Reads`) — are read this way; a file in any other is read whole.
 

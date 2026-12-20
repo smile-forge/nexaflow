@@ -3,14 +3,6 @@ using Nexaflow.Icons;
 
 namespace Nexaflow.IO.Common.Cloud;
 
-/// <summary>What a row asks its sync provider about.</summary>
-/// <param name="Listed">What the folder's listing already said of it; a different listing is a different question.</param>
-/// <param name="Revision">Moved on by the row's list whenever the shell says the file changed in ways a listing cannot show.</param>
-public readonly record struct CloudStatusQuery(string Path, CloudFileState Listed, long Revision);
-
-/// <summary>What a request gives back at once: the provider's word if it was already read, and the ticket while it is being read.</summary>
-public readonly record struct CloudStatusLookup(CloudFileStatus? Status, IDisposable? Pending);
-
 /// <summary>
 /// Where <see cref="ShellCloudStatuses"/> reads a file's sync status from — its provider, as the OS reaches it
 /// (<c>Nexaflow.IO.Native</c>, bound through <see cref="NativeBinding"/>), or a test's stand-in.
@@ -26,7 +18,7 @@ public interface ICloudStatusSource
 /// on screen first, and kept against the question that was asked — the same row scrolled past and back is not read again
 /// until its listing or its revision says something changed.
 /// </summary>
-public sealed class ShellCloudStatuses
+public sealed class ShellCloudStatuses : IShellCloudStatuses
 {
     /// <summary>The app's one set: a provider's word on a file is the same for every window.</summary>
     public static ShellCloudStatuses Shared => _shared.Value;
