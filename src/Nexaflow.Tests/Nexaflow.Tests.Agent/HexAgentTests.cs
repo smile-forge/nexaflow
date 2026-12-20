@@ -391,4 +391,79 @@ public class HexAgentTests
         var clean = await byAgent.CalledAsync("save_as", new JsonObject { ["path"] = Path.Combine(Path.GetDirectoryName(target)!, "again.bin") });
         StringAssert.Contains(clean.AnswerToStep(0), "no unsaved edits");
     });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/insert_bytes")]
+    [CoversNode("hex-ai-act-insert-bytes")]
+    public void InsertBytes_LengthensTheBufferAsTypingInInsertModeDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        var before = File.ReadAllBytes(ModelOf(byAgent).FilePath);
+        var insert = new JsonObject { ["offset"] = "0", ["bytes"] = "00 11" };
+
+        await byAgent.CalledAsync("insert_bytes", (JsonObject)insert.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(ModelOf(byAgent).IsModified, "a declined edit is not made");
+
+        var insertMode = byHand.Named<RadioButton>("Hex_EditMode");
+        insertMode.Command!.Execute(insertMode.CommandParameter);
+        GoToByHand(byHand, "0x0");
+        var grid = byHand.Named<Control>("Hex_Bytes");
+        foreach (var digit in "0011") grid.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = digit.ToString() });
+        byHand.Settle();
+        var run = await byAgent.CalledAsync("insert_bytes", insert);
+
+        run.AssertCalledOnce("insert_bytes");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual(before.Length + 2, (int)ModelOf(byAgent).Buffer.VirtualLength, "inserting lengthens the file");
+        CollectionAssert.AreEqual(new byte[] { 0x00, 0x11, 0x89 }, Bytes(byAgent, 0, 3), "what was at the offset moves along");
+        CollectionAssert.AreEqual(Bytes(byHand, 0, 4), Bytes(byAgent, 0, 4));
+        Assert.AreEqual(ModelOf(byHand).Buffer.VirtualLength, ModelOf(byAgent).Buffer.VirtualLength);
+        Assert.AreEqual(ModelOf(byHand).IsModified, ModelOf(byAgent).IsModified);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(ModelOf(byAgent).FilePath), "the file is the user's to save");
+
+        await byAgent.CalledAsync("insert_bytes", new JsonObject { ["offset"] = (before.Length + 2).ToString(), ["bytes"] = "FF" });
+        Assert.AreEqual(0xFF, Bytes(byAgent, before.Length + 2, 1)[0], "an offset at the end appends");
+        var beyond = await byAgent.CalledAsync("insert_bytes", new JsonObject { ["offset"] = "0x1000", ["bytes"] = "FF" });
+        StringAssert.Contains(beyond.AnswerToStep(0), "outside the file");
+
+        await byAgent.CalledAsync("save");
+        Assert.AreEqual(before.Length + 3, File.ReadAllBytes(ModelOf(byAgent).FilePath).Length, "the saved file has the new length");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hex/delete_bytes")]
+    [CoversNode("hex-ai-act-delete-bytes")]
+    public void DeleteBytes_ShortensTheBufferAsTheDeleteKeyDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hex().OnACopy());
+        var before = File.ReadAllBytes(ModelOf(byAgent).FilePath);
+        var delete = new JsonObject { ["offset"] = "0", ["length"] = 2 };
+
+        await byAgent.CalledAsync("delete_bytes", (JsonObject)delete.DeepClone(), approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(ModelOf(byAgent).IsModified, "a declined edit is not made");
+
+        // The grid's Delete key calls DeleteAtCursor; the key is not routed here, the command it runs is.
+        ModelOf(byHand).SetModeInsertCommand.Execute(null);
+        ModelOf(byHand).SetCursor(0);
+        ModelOf(byHand).DeleteAtCursor();
+        ModelOf(byHand).DeleteAtCursor();
+        byHand.Settle();
+        var run = await byAgent.CalledAsync("delete_bytes", delete);
+
+        run.AssertCalledOnce("delete_bytes");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual(before.Length - 2, (int)ModelOf(byAgent).Buffer.VirtualLength, "deleting shortens the file");
+        CollectionAssert.AreEqual(Bytes(byHand, 0, 8), Bytes(byAgent, 0, 8));
+        Assert.AreEqual(ModelOf(byHand).Buffer.VirtualLength, ModelOf(byAgent).Buffer.VirtualLength);
+        Assert.AreEqual(ModelOf(byHand).IsModified, ModelOf(byAgent).IsModified);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(ModelOf(byAgent).FilePath), "the file is the user's to save");
+
+        var beyond = await byAgent.CalledAsync("delete_bytes", new JsonObject { ["offset"] = "30", ["length"] = 10 });
+        StringAssert.Contains(beyond.AnswerToStep(0), "outside the file");
+
+        await byAgent.CalledAsync("save");
+        CollectionAssert.AreEqual(before.Skip(2).ToArray(), File.ReadAllBytes(ModelOf(byAgent).FilePath), "the saved file is the shorter one");
+    });
 }
