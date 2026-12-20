@@ -1,4 +1,4 @@
-namespace Nexaflow.IO.Common.Cloud;
+namespace Nexaflow.Icons;
 
 /// <summary>
 /// Where a file in a cloud-synced folder stands, as Explorer's Status column shows it. <see cref="None"/> for a file no sync

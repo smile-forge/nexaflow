@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using Nexaflow.IO.Common.Cloud;
+using Nexaflow.Icons;
 using Nexaflow.IO.Common.Listing;
 using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;

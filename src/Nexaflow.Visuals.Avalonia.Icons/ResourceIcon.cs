@@ -5,7 +5,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Nexaflow.Icons;
-using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Visuals.Avalonia.Icons;
 
@@ -13,7 +12,8 @@ namespace Nexaflow.Visuals.Avalonia.Icons;
 /// Draws an icon that may be a picture in a Windows file's resources: <see cref="Resource"/> when it names one the shell
 /// can draw, otherwise <see cref="Icon"/>'s glyph. The glyph shows at once and until the picture arrives — at once when
 /// that picture has been drawn before, else when the shared shell worker reaches it — so nothing waits on the disk, and
-/// a control that is never drawn never asks.
+/// a control that is never drawn never asks. It asks where its window says (<see cref="ShellPictures"/>), and with nowhere
+/// to ask keeps its glyph.
 /// <para>
 /// Sized and tinted like <see cref="IconGlyph"/>, by <c>FontSize</c> and <c>Foreground</c>: the picture is
 /// <c>FontSize</c> wide, and the control takes the glyph's room whichever it shows, so a picture arriving never moves
@@ -37,6 +37,7 @@ public sealed class ResourceIcon : Control
     static ResourceIcon()
     {
         AffectsRender<ResourceIcon>(IconProperty, ResourceProperty, FontSizeProperty, FontFamilyProperty, ForegroundProperty, InkProperty);
+        AffectsRender<ResourceIcon>(ShellPictures.ResourceIconsProperty);
         AffectsMeasure<ResourceIcon>(IconProperty, FontSizeProperty, FontFamilyProperty);
     }
 
@@ -72,7 +73,8 @@ public sealed class ResourceIcon : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ResourceProperty || change.Property == FontSizeProperty) _request.Forget();
+        if (change.Property == ResourceProperty || change.Property == FontSizeProperty || change.Property == ShellPictures.ResourceIconsProperty)
+            _request.Forget();
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -101,14 +103,14 @@ public sealed class ResourceIcon : Control
 
     private void Ask()
     {
-        if (Resource is not { } resource)
+        if (Resource is not { } resource || ShellPictures.GetResourceIcons(this) is not { } icons)
         {
             _request.Ask(null);
             return;
         }
 
         int pixels = (int)Math.Ceiling(FontSize * _request.Scaling);
-        _request.Ask(arrived => ShellResourceIcons.Shared.Request(resource, pixels, DispatcherAnswerThread.For(Dispatcher), arrived));
+        _request.Ask(arrived => icons.Request(resource, pixels, DispatcherAnswerThread.For(Dispatcher), arrived));
     }
 
     private TextLayout Glyph() => _painter.Layout(IconCatalog.GlyphFor(Icon), IconFonts.FamilyFor(Icon, FontFamily), FontSize, FlowDirection);
