@@ -72,7 +72,7 @@ public class PdfPaperTests
 
     /// <summary><paramref name="text"/>, a PDF as its reader writes it out, laid for sheets of <see cref="Area"/>.</summary>
     private static IPrintedSheets Printed(string text, ContentInputs? inputs) =>
-        new ContentPrint("Pages", ContentDocument.Of(text), AvaloniaStyles.Light, inputs, PdfParser.Language).Lay(Area, AvaloniaMedium.OnThisThread);
+        new ContentPrint("Pages", ContentDocument.Of(text), AvaloniaStyles.Light, PdfParser.Language, inputs).Lay(Area, AvaloniaMedium.OnThisThread);
 
     /// <summary>The page set on sheet <paramref name="index"/>, and where it stands on it.</summary>
     private static (LayoutPiece Piece, LayoutRect Where) Page(IPrintedSheets sheets, int index) =>

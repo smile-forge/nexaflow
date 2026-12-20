@@ -33,10 +33,10 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 internal sealed class ShownEngine
 {
     /// <summary>
-    /// <paramref name="source"/> shown in <paramref name="language"/> — a document where that is null — drawn in <paramref name="style"/>,
+    /// <paramref name="source"/> shown in <paramref name="language"/> — a markdown document unless that names another — drawn in <paramref name="style"/>,
     /// answered by <paramref name="host"/>, reading what is bound in it from <paramref name="data"/>, and laid in <paramref name="room"/>.
     /// </summary>
-    public ShownEngine(string source, string? language = null, LayoutStyle? style = null, ILayoutActions? host = null, bool readOnly = false,
+    public ShownEngine(string source, string language = ContentLanguages.MarkdownLanguage, LayoutStyle? style = null, ILayoutActions? host = null, bool readOnly = false,
                        double room = 600, IDataContext? data = null, Size? view = null, bool wraps = false)
         : this(new EditedDocument(source), language, style, host, readOnly, room, data, view, wraps)
     {
@@ -46,13 +46,12 @@ internal sealed class ShownEngine
     /// <paramref name="document"/> shown the same way — with a view of its own <paramref name="view"/> large where that is said, as content that
     /// scrolls itself has, and its lines wrapped where <paramref name="wraps"/> says.
     /// </summary>
-    public ShownEngine(EditedDocument document, string? language = null, LayoutStyle? style = null, ILayoutActions? host = null, bool readOnly = false,
+    public ShownEngine(EditedDocument document, string language = ContentLanguages.MarkdownLanguage, LayoutStyle? style = null, ILayoutActions? host = null, bool readOnly = false,
                        double room = 600, IDataContext? data = null, Size? view = null, bool wraps = false)
     {
-        Engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ThreadTurns.ForThisThread()) { PaperStyle = AvaloniaStyles.Light };
+        Engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language, ThreadTurns.ForThisThread()) { PaperStyle = AvaloniaStyles.Light };
         Engine.Show(new ShownAs(style ?? AvaloniaStyles.Dark)
         {
-            Language = language,
             IsReadOnly = readOnly,
             WrapsLines = wraps,
             Actions = host,
@@ -178,8 +177,8 @@ internal sealed class ShownEngine
         public event System.Action<ContentSelectionChange>? Said;
     }
 
-    /// <summary>The language the content is written in, where it is one language rather than a document.</summary>
-    public string? WrittenIn => Engine.ShownAs?.Language;
+    /// <summary>The language the content is written in — <see cref="ContentLanguages.MarkdownLanguage"/> for a document.</summary>
+    public string WrittenIn => Engine.WrittenIn;
 
     /// <summary>Whether nobody may write in it — said again, the engine shows it so.</summary>
     public bool IsReadOnly

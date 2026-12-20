@@ -10,10 +10,10 @@ namespace Nexaflow.Tests.Features;
 public static class PageEngines
 {
     /// <summary>An engine showing <paramref name="editor"/>'s document written in <paramref name="language"/>, as the page's surface shows it.</summary>
-    public static ContentEngine Show(ContentEditor editor, string? language)
+    public static ContentEngine Show(ContentEditor editor, string language)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new SynchronizationContext());
-        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = language });
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, language, new SynchronizationContext());
+        engine.Show(new ShownAs(AvaloniaStyles.Light));
         engine.Editor = editor;
         return engine;
     }

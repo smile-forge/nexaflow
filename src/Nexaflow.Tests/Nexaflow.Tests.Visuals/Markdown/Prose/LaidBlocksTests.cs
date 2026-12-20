@@ -39,7 +39,7 @@ public class LaidBlocksTests
         foreach (var path in documents)
         {
             var text = File.ReadAllText(path);
-            var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+            var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
             Settled(content, text, style);
 
             // Typed in the middle, typed before everything so every block moves, taken back near the end, and undone.
@@ -58,7 +58,7 @@ public class LaidBlocksTests
                 // found in its own syntax, so each side lets its own land — the one laid again laying only what landed, and
                 // keeping the blocks whose reuse is the point of the test.
                 var again = Settled(content, edited, style);
-                var fresh = Settled(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark), edited, style);
+                var fresh = Settled(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage), edited, style);
 
                 Same(fresh, again, Path.GetFileName(path));
             }
@@ -83,7 +83,7 @@ public class LaidBlocksTests
     /// </summary>
     private static Laid Settled(ContentEngine engine, string text, LayoutStyle style)
     {
-        var laid = engine.Lay(null, ContentDocument.Of(text), style, Room, false);
+        var laid = engine.Lay(ContentDocument.Of(text), style, Room, false);
 
         for (var settling = 0; settling < Readings; settling++)
         {
@@ -91,7 +91,7 @@ public class LaidBlocksTests
 
             // What landed is laid again, and nothing else: every block that reads as it did is still set down as it was laid.
             if (!engine.MarkLanded()) break;
-            laid = engine.Lay(null, ContentDocument.Of(text), style, Room, false);
+            laid = engine.Lay(ContentDocument.Of(text), style, Room, false);
         }
 
         return laid;
@@ -110,23 +110,23 @@ public class LaidBlocksTests
         var path = TestSampleData.Files("markdown").First(file => Path.GetFileName(file) == "mixed-content.md");
         var text = File.ReadAllText(path);
 
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
         var settled = Settled(engine, text, AvaloniaStyles.Dark);
 
         Assert.IsFalse(engine.Rereading, "nothing of it is still being read a second time");
 
         // And nothing left to land is what makes the two sides of the test above comparable at all: the same characters laid
         // afresh, every reading of theirs landed too, come out piece for piece the same.
-        Same(settled, Settled(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark), text, AvaloniaStyles.Dark), "mixed-content.md");
+        Same(settled, Settled(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage), text, AvaloniaStyles.Dark), "mixed-content.md");
     }
 
     [TestMethod]
     public void ABlockThatReadsAsItDidKeepsItsPicture()
     {
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
 
-        var before = Wholes(content.Lay(null, ContentDocument.Of("First words.\n\nSecond words.\n"), AvaloniaStyles.Dark, Room, false));
-        var after = Wholes(content.Lay(null, ContentDocument.Of("First words.\n\nSecond words, and more.\n"), AvaloniaStyles.Dark, Room, false));
+        var before = Wholes(content.Lay(ContentDocument.Of("First words.\n\nSecond words.\n"), AvaloniaStyles.Dark, Room, false));
+        var after = Wholes(content.Lay(ContentDocument.Of("First words.\n\nSecond words, and more.\n"), AvaloniaStyles.Dark, Room, false));
 
         Assert.AreSame(before[0].Painting?.Kept, after[0].Painting?.Kept, "the paragraph nobody touched is set down as it was");
         Assert.AreNotSame(before[1].Painting?.Kept, after[1].Painting?.Kept, "the one typed in is laid again");
@@ -135,11 +135,11 @@ public class LaidBlocksTests
     [TestMethod]
     public void ABlockSetDownAgainStandsForWhereItsCharactersNowAre()
     {
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
-        content.Lay(null, ContentDocument.Of("alpha\n\nbeta\n"), AvaloniaStyles.Dark, Room, false);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
+        content.Lay(ContentDocument.Of("alpha\n\nbeta\n"), AvaloniaStyles.Dark, Room, false);
 
         const string source = "an alpha\n\nbeta\n";
-        var laid = content.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false);
+        var laid = content.Lay(ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false);
 
         var beta = laid.Root.SelfAndDescendants().First(piece => piece.Words is not null && Written(source, piece) == "beta");
 
@@ -150,10 +150,10 @@ public class LaidBlocksTests
     public void ABlockWhoseLinkWasDefinedAgainElsewhereIsLaidAgain()
     {
         // The paragraph's characters are the same either side of the edit; where its link goes is not.
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
 
-        var before = Wholes(content.Lay(null, ContentDocument.Of("Go [there][a].\n\n[a]: https://one.example\n"), AvaloniaStyles.Dark, Room, false));
-        var after = Wholes(content.Lay(null, ContentDocument.Of("Go [there][a].\n\n[a]: https://two.example\n"), AvaloniaStyles.Dark, Room, false));
+        var before = Wholes(content.Lay(ContentDocument.Of("Go [there][a].\n\n[a]: https://one.example\n"), AvaloniaStyles.Dark, Room, false));
+        var after = Wholes(content.Lay(ContentDocument.Of("Go [there][a].\n\n[a]: https://two.example\n"), AvaloniaStyles.Dark, Room, false));
 
         Assert.AreNotSame(before[0].Painting?.Kept, after[0].Painting?.Kept);
     }
@@ -162,12 +162,12 @@ public class LaidBlocksTests
     public void AfterBeingToldToForgetNothingIsSetDownAsItWas()
     {
         // Which nodes of a diagram are opened is not in the characters, so a host changing it says so.
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
         const string source = "First words.\n\nSecond words.\n";
 
-        var before = Wholes(content.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false));
+        var before = Wholes(content.Lay(ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false));
         content.Forget();
-        var after = Wholes(content.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false));
+        var after = Wholes(content.Lay(ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false));
 
         Assert.AreNotSame(before[0].Painting?.Kept, after[0].Painting?.Kept);
     }
@@ -175,12 +175,12 @@ public class LaidBlocksTests
     [TestMethod]
     public void ABlockShownAsItWasWrittenIsNotKeptAsIfItWereRead()
     {
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
         const string source = "# Title\n\nwords\n";
 
-        content.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false, new EditState(7, null, new RawZone(0, 7)));
-        var read = content.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false);
-        var fresh = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false);
+        content.Lay(ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false, new EditState(7, null, new RawZone(0, 7)));
+        var read = content.Lay(ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false);
+        var fresh = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage).Lay(ContentDocument.Of(source), AvaloniaStyles.Dark, Room, false);
 
         Same(fresh, read, "a title shown as written, then read");
     }
@@ -260,10 +260,10 @@ public class LaidBlocksTests
     {
         // A Gantt chart's today is part of what its block means, read with it — so a block that reads as it did is set down as it was.
         const string chart = "```mermaid\ngantt\n    dateFormat YYYY-MM-DD\n    Task :2024-01-01, 3d\n```\n";
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
 
-        var before = Wholes(content.Lay(null, ContentDocument.Of(chart + "\nWords.\n"), AvaloniaStyles.Dark, Room, false));
-        var after = Wholes(content.Lay(null, ContentDocument.Of(chart + "\nMore words.\n"), AvaloniaStyles.Dark, Room, false));
+        var before = Wholes(content.Lay(ContentDocument.Of(chart + "\nWords.\n"), AvaloniaStyles.Dark, Room, false));
+        var after = Wholes(content.Lay(ContentDocument.Of(chart + "\nMore words.\n"), AvaloniaStyles.Dark, Room, false));
 
         Assert.AreSame(before[0].Painting?.Kept, after[0].Painting?.Kept);
     }

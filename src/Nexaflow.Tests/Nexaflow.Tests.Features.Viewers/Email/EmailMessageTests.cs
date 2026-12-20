@@ -4,6 +4,7 @@ using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Email.Model;
 using Nexaflow.Features.Email.Reading;
 using Nexaflow.IO.Common;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
@@ -34,7 +35,7 @@ public class EmailMessageTests
         using var message = await ReadAsync("simple.eml");
 
         Assert.IsTrue(message.HasHtmlBody);
-        Assert.IsNull(message.RenderedLanguage, "HTML is drawn as the markdown made of it");
+        Assert.AreEqual(ContentLanguages.MarkdownLanguage, message.RenderedLanguage, "HTML is drawn as the markdown made of it");
         StringAssert.Contains(message.RenderedText, "quarterly report");
         Assert.IsFalse(message.RenderedText.Contains("<p>"), "and not as its markup");
         Assert.AreEqual(message.RenderedText, message.RenderedWords);

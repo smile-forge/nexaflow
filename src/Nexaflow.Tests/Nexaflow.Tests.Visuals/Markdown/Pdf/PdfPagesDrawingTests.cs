@@ -254,7 +254,7 @@ public class PdfPagesDrawingTests
         var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100]", "0 0 1 rg 10 10 50 20 re f");
         var area = new LayoutSize(300 * PdfPageMeasure.DipsPerPoint, 100 * PdfPageMeasure.DipsPerPoint);
 
-        using var sheets = new ContentPrint("Pages", ContentDocument.Of(source), AvaloniaStyles.Light, new ContentInputs(PdfResources: new SquareResources()), PdfParser.Language)
+        using var sheets = new ContentPrint("Pages", ContentDocument.Of(source), AvaloniaStyles.Light, PdfParser.Language, new ContentInputs(PdfResources: new SquareResources()))
                                .Lay(area, AvaloniaMedium.OnThisThread);
         var sheet = sheets.SheetAsync(1, CancellationToken.None).AsTask().GetAwaiter().GetResult();
         var (page, where) = sheet.Placed().Single(static placed => placed.Piece.Kind == PdfPieceKinds.Page);
@@ -269,9 +269,9 @@ public class PdfPagesDrawingTests
     [TestMethod]
     public void PagesAreMagnifiedWhereTheyAreDrawn_NeverLaidAgain_AndStandInTheMiddleOfTheScreen()
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, PdfParser.Language);
         engine.EditedDocument = new EditedDocument(Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 200]", ""));
-        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = PdfParser.Language, IsReadOnly = true, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
+        engine.Show(new ShownAs(AvaloniaStyles.Light) { IsReadOnly = true, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
         engine.View.Scrolls = true;
         engine.View.Slides = true;
         engine.View.Centres = true;
@@ -315,9 +315,9 @@ public class PdfPagesDrawingTests
     /// <summary>The pages shown as a PDF's tab shows them, on a screen 1000 wide and <paramref name="height"/> tall — written in, where not <paramref name="readOnly"/>.</summary>
     private static ContentEngine Shown(string source, double height, bool readOnly = true)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, PdfParser.Language);
         engine.EditedDocument = new EditedDocument(source);
-        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = PdfParser.Language, IsReadOnly = readOnly, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
+        engine.Show(new ShownAs(AvaloniaStyles.Light) { IsReadOnly = readOnly, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
         engine.View.Scrolls = true;
         engine.Fit(1000);
         engine.View.Sized(1000, height);

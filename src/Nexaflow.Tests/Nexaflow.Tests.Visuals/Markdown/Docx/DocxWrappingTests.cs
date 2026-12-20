@@ -62,7 +62,7 @@ public class DocxWrappingTests
     /// <summary>The document laid, with the box each drawing placed on a page stands in — not the shapes it draws inside itself — and every stretch of words drawn.</summary>
     private static (List<LayoutRect> Drawings, List<(string Words, LayoutRect Box)> Words) LaidAll(string package)
     {
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 900, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 900, true);
         var pieces = laid.Tree.Root.SelfAndDescendants().ToList();
         var drawings = pieces.Where(piece => piece.Kind == DocxPieceKinds.Drawing && piece.Ancestors().All(up => up.Kind != DocxPieceKinds.Drawing)).Select(piece => piece.Bounds).ToList();
         var words = pieces.Where(piece => piece.Words is { } words && words.Glyphs.Text.Trim().Length > 0)

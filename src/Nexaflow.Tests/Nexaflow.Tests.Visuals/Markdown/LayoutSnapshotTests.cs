@@ -99,7 +99,7 @@ public class LayoutSnapshotTests
     private static Laid Lay(string text, bool readOnly)
     {
         var style = AvaloniaStyles.Dark;
-        return new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, ContentDocument.Of(text), style, Room, readOnly);
+        return new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage).Lay(ContentDocument.Of(text), style, Room, readOnly);
     }
 
     private static string Dump(Laid laid)

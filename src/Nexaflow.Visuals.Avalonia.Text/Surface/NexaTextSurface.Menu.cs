@@ -33,7 +33,7 @@ public sealed partial class NexaTextSurface
     /// What the language written where the caret stands offers there, each control saying what the content says there now — what a toolbar
     /// beside the surface shows (<see cref="ContentToolbar"/>) — or null where it offers nothing.
     /// </summary>
-    public ContentRibbon? CaretRibbon() => _engine.RibbonAtCaret();
+    public ContentRibbon? CaretRibbon() => Engine.RibbonAtCaret();
 
     /// <summary>
     /// Shows what may be done at <paramref name="at"/> — a point on the document as drawn — and says whether there was anything, the caret first
@@ -43,7 +43,7 @@ public sealed partial class NexaTextSurface
     {
         Focus();
 
-        _engine.MeantAt(_shown.InContent(at));
+        Engine.MeantAt(_shown.InContent(at));
 
         if (_shown.BuildRibbon(at) is not { } ribbon) return false;
 

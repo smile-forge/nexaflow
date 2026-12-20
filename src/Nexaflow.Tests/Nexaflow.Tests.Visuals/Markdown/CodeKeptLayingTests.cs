@@ -24,14 +24,14 @@ public class CodeKeptLayingTests
     [TestMethod]
     public void LettersTyped_LinesPutIn_AndLinesTakenOut_AreLaidAsTheCodeLaidFromNothing() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "plaintext");
         var state = WrittenState.AtEnd(Sample);
-        engine.Lay("plaintext", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         // Plain text, which a highlighter colours later in neither laying, so the two are laid from the same runs.
         void Laid(string what) =>
-            DocxKeptLayingTests.Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("plaintext", state.Document, AvaloniaStyles.Light, 1000, false),
-                                     engine.Lay("plaintext", state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
+            DocxKeptLayingTests.Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "plaintext").Lay(state.Document, AvaloniaStyles.Light, 1000, false),
+                                     engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
 
         for (var letter = 0; letter < 3; letter++)
         {
@@ -56,18 +56,18 @@ public class CodeKeptLayingTests
     [TestMethod]
     public void ALetterTypedInOneLine_LaysTheGroupOfLinesItIsIn_AndEveryOtherGroupIsTheGroupItWasLaidAs() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "javascript");
         var state = WrittenState.AtEnd(Sample);
-        engine.Lay("javascript", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         // The first laying after one from nothing keeps each line as it was laid; from the next, the groups are kept whole.
         state = state.MoveCaretTo(state.Document.ToString().IndexOf("value100") + "value100".Length).OnceWritten(w => w.Writing("x"));
-        var before = Groups(engine.Lay("javascript", state.Document, AvaloniaStyles.Light, 1000, false, state.State));
+        var before = Groups(engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State));
 
         for (var letter = 0; letter < 3; letter++)
         {
             state = state.MoveCaretTo(state.Document.ToString().IndexOf("value100") + "value100".Length).OnceWritten(w => w.Writing("x"));
-            var after = Groups(engine.Lay("javascript", state.Document, AvaloniaStyles.Light, 1000, false, state.State));
+            var after = Groups(engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State));
 
             Assert.AreEqual(before.Count, after.Count, "as many groups as before");
             Assert.AreEqual(1, Enumerable.Range(0, after.Count).Count(group => !ReferenceEquals(before[group], after[group])), "only the group written in is laid again");

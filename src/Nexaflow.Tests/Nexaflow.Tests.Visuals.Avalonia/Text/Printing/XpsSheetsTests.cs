@@ -3,6 +3,7 @@ using System.IO.Compression;
 
 using System.Xml.Linq;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Printing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
@@ -28,7 +29,7 @@ public class XpsSheetsTests
     public void EverySheetLaid_IsAPageOfTheDocument_WrittenInVectors() => AvaloniaSession.Run(async () =>
     {
         var paragraphs = string.Join("\n\n", Enumerable.Range(1, 120).Select(at => $"Paragraph {at} has words enough to fill a line or two of a sheet."));
-        var surface = new NexaTextSurface { Document = new EditedDocument(paragraphs) };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Document = new EditedDocument(paragraphs) };
         var window = Themed.Window(surface);
         window.Show();
         Themed.Settle(window);

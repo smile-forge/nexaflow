@@ -29,7 +29,7 @@ public class DocxLetterSpacingTests
     /// <summary>The words pieces of the first page, top to bottom and left to right, each where it stands and the run it draws.</summary>
     private static List<LayoutPiece> Words(string package)
     {
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
         return [.. page.SelfAndDescendants().Where(piece => piece.Words is { } words && words.Glyphs.Text.Trim().Length > 0)
                    .OrderBy(piece => Math.Round(piece.Bounds.Y)).ThenBy(piece => piece.Bounds.X)];

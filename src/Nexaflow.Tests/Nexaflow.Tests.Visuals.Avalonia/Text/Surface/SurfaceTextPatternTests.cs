@@ -1,5 +1,6 @@
 using Avalonia.Automation.Peers;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Automation.Text;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
@@ -15,7 +16,7 @@ public class SurfaceTextPatternTests
     [TestMethod]
     public void TheDocument_IsReadAsItsText_AWordAtATime() => AvaloniaSession.Run(() =>
     {
-        var surface = new NexaTextSurface { Document = new EditedDocument("Read these words") };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Document = new EditedDocument("Read these words") };
 
         Themed.Showing(surface, window =>
         {
@@ -37,7 +38,7 @@ public class SurfaceTextPatternTests
     [TestMethod]
     public void WhatIsPickedOut_IsTheSelectionRead() => AvaloniaSession.Run(() =>
     {
-        var surface = new NexaTextSurface { Document = new EditedDocument("Pick me out") };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Document = new EditedDocument("Pick me out") };
 
         Themed.Showing(surface, window =>
         {

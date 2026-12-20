@@ -10,10 +10,10 @@ namespace Nexaflow.Markdown.Engine.Printing;
 /// sheet holds it, each laid by the engine only when the printer asks for its sheet — so printing a long document holds one page at a time.
 /// Each is cut from what was laid as every sheet is (<see cref="PaperPages"/>) and drawn as every sheet is (<see cref="ContentSheets"/>).
 /// </summary>
-internal sealed class PagedSheets(ContentEngine engine, string? language, ContentDocument document, LayoutStyle style, LayoutSize area,
+internal sealed class PagedSheets(ContentEngine engine, ContentDocument document, LayoutStyle style, LayoutSize area,
                                   ILayoutMedium medium) : IPrintedSheets
 {
-    public int Count { get; } = engine.PageCount(language, document);
+    public int Count { get; } = engine.PageCount(document);
 
     public LayoutInk Ink => style.Text;
 
@@ -26,7 +26,7 @@ internal sealed class PagedSheets(ContentEngine engine, string? language, Conten
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
 
-        var laid = engine.PageLaid(language, document, index, style, area.Width, ct);
+        var laid = engine.PageLaid(document, index, style, area.Width, ct);
         var sheets = new ContentSheets(laid, PaperPages.Cut(laid, ContentPrint.Room(area)), area, style, medium);
 
         return new(sheets.Sheet(Enumerable.Range(0, sheets.Count).First(at => sheets.Pages[at].Page is not null)));

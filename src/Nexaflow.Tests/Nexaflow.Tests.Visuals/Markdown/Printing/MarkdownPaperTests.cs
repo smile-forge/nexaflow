@@ -242,7 +242,7 @@ public class MarkdownPaperTests
     [TestMethod]
     public void ASurfacePrintsOnWhitePaper_WhateverItIsDrawnIn() => VisualsSession.OnUi(() =>
     {
-        var surface = new NexaTextSurface { Palette = AvaloniaStyles.Dark, Document = new EditedDocument(Prose(3)) };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Palette = AvaloniaStyles.Dark, Document = new EditedDocument(Prose(3)) };
         var sheet = new LayoutSize(Room.Width + (2 * ContentPrint.Margin), Room.Height + (2 * ContentPrint.Margin));
         using var sheets = surface.Printable("Notes").Lay(sheet, AvaloniaMedium.OnThisThread);
         using var printed = Painted(sheets, 0, sheet);
@@ -260,7 +260,7 @@ public class MarkdownPaperTests
     private static string Prose(int paragraphs) => string.Concat(Enumerable.Range(0, paragraphs).Select(n => $"Paragraph {n}: {Paragraph}\n\n"));
 
     private static Laid Laid(string markdown) =>
-        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, ContentDocument.Of(markdown), AvaloniaStyles.Light, Room.Width, readOnly: true);
+        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage).Lay(ContentDocument.Of(markdown), AvaloniaStyles.Light, Room.Width, readOnly: true);
 
     /// <summary>A line of words laid <paramref name="down"/> from the top of what is open in <paramref name="build"/>.</summary>
     private static void Line(LayoutBuilder build, double down)
@@ -297,7 +297,7 @@ public class MarkdownPaperTests
 
     /// <summary><paramref name="markdown"/> on sheets whose printable area is <paramref name="sheet"/>.</summary>
     private static IPrintedSheets Paper(string markdown, LayoutSize sheet) =>
-        new ContentPrint("Notes", ContentDocument.Of(markdown), AvaloniaStyles.Light).Lay(sheet, AvaloniaMedium.OnThisThread);
+        new ContentPrint("Notes", ContentDocument.Of(markdown), AvaloniaStyles.Light, ContentLanguages.MarkdownLanguage).Lay(sheet, AvaloniaMedium.OnThisThread);
 
     /// <summary>Sheet <paramref name="at"/> of <paramref name="sheets"/>, laid — waited for here, as the printer waits for each.</summary>
     private static LayoutPiece Sheet(IPrintedSheets sheets, int at) => sheets.SheetAsync(at, CancellationToken.None).AsTask().GetAwaiter().GetResult();

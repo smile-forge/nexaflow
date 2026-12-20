@@ -23,7 +23,7 @@ public class SurfaceCaretDrawnTests
     [DataRow(null, "words")]
     public void ContentHoldingTheCaret_DrawsOne(string? language, string latex) => AvaloniaSession.Run(() =>
     {
-        var surface = new NexaTextSurface { WrittenIn = language, IsReadOnly = false, Palette = AvaloniaStyles.Dark with { TextSize = 16 }, Document = new EditedDocument(latex) };
+        var surface = new NexaTextSurface { WrittenIn = language ?? ContentLanguages.MarkdownLanguage, IsReadOnly = false, Palette = AvaloniaStyles.Dark with { TextSize = 16 }, Document = new EditedDocument(latex) };
 
         Themed.Showing(surface, _ =>
         {

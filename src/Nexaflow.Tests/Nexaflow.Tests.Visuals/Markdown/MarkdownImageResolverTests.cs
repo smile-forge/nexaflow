@@ -24,7 +24,7 @@ public class MarkdownImageResolverTests
     [TestMethod]
     public void TheSurfaceDrawsThePicturesItIsHanded() => VisualsSession.OnUi(() =>
     {
-        var view = new NexaTextSurface { Pictures = new Later(Png()) { Here = true } };
+        var view = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Pictures = new Later(Png()) { Here = true } };
         view.Document.Load(Doc);
 
         Lay(view);
@@ -36,7 +36,7 @@ public class MarkdownImageResolverTests
     public void APictureOnItsWay_IsDrawnOnceItArrives() => VisualsSession.OnUi(() =>
     {
         var later = new Later(Png());
-        var view = VisualsSession.Staged(new NexaTextSurface { Pictures = later });
+        var view = VisualsSession.Staged(new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Pictures = later });
         view.Document.Load(Doc);
 
         Lay(view);

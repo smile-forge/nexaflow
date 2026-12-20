@@ -146,9 +146,9 @@ public class SkippedReadingTests
 
     private static ContentEngine Opened(string text)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = NoGrammar });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(600);
         engine.View.OnScreen = new LayoutRect(0, 0, 600, 800);
         for (var pass = 0; pass < 5; pass++) engine.Relay();

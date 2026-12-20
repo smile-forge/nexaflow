@@ -52,7 +52,7 @@ public class MarkdownHeadingPathTests
     public void ClosedAtxHeading_IsMatchedOnItsText() => UiThread.Run(() =>
         Assert.AreEqual("## Closed ##", Found("## Closed ##\n\nbody\n", ["Closed"])));
 
-    private static ContentEngine Laid(string source) => Laying.LaidBy(null, source, 480).Engine;
+    private static ContentEngine Laid(string source) => Laying.LaidBy(ContentLanguages.MarkdownLanguage, source, 480).Engine;
 
     private static string? Found(string source, IReadOnlyList<string> titles) =>
         Laid(source).Titled(titles) is { } at ? source.Substring(at.Start, at.Length).TrimEnd('\r', '\n') : null;

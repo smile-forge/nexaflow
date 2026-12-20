@@ -71,7 +71,7 @@ public class AbcKeyTests
     private static string Pressed(int caret, EditKind kind, string text)
     {
         var state = WrittenState.Of(Tune, caret);
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay("abc", state.Document, AvaloniaStyles.Dark, 700, readOnly: false, state.State);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "abc").Lay(state.Document, AvaloniaStyles.Dark, 700, readOnly: false, state.State);
         var made = ContentEngine.Edited(kind, text, new Landing(state.State, laid, null));
 
         Assert.IsNotNull(made, $"{kind} '{text}' at {caret} was not answered at all");

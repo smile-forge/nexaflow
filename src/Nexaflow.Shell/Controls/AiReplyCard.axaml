@@ -31,7 +31,8 @@
                         <ScrollViewer Grid.Row="1" beh:ScrollFollowsEnd.IsEnabled="True"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <md:NexaTextSurface Document="{Binding AiResponseText, Converter={x:Static md:AsEditedDocument.Instance}}"
-                                                Margin="14,6,14,12"/>
+                                                Margin="14,6,14,12"
+                                                WrittenIn="markdown"/>
                         </ScrollViewer>
                     </Grid>
                 </DataTemplate>

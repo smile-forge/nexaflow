@@ -32,7 +32,7 @@ public class MarkdownZoomFocusTests
     [TestMethod]
     public void BaseFontSize_AppliesEvenWhileTheEditorHasFocus() => VisualsSession.OnUi(() =>
     {
-        var editor = new NexaTextSurface { IsReadOnly = false, Document = new EditedDocument("Body text.\n"), BaseFontSize = 15 };
+        var editor = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, IsReadOnly = false, Document = new EditedDocument("Body text.\n"), BaseFontSize = 15 };
         var window = new Window
         {
             Content = editor, Width = 600, Height = 400,

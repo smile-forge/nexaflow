@@ -256,8 +256,8 @@ public class DocxCorpusRoundTripTests
     {
         var random = new Random(StableSeed(trip.Id));
         var turns = new Turns();
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, turns);
-        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = "docx" });
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx", turns);
+        engine.Show(new ShownAs(AvaloniaStyles.Light));
         engine.EditedDocument = new EditedDocument(text);
         engine.View.Fit(engine.View.RoomOffered(900, unlimited: false));
         if (!turns.Settled(engine)) throw new TimeoutException("the document was not read in time");

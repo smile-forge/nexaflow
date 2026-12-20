@@ -56,10 +56,10 @@ public class DocxPageFigures
                     var floorPrivate = Process.GetCurrentProcess().PrivateMemorySize64;
 
                     var pictures = SurfacePictures.Finding(new DocumentPictures(VirtualFileSystem.Instance, opened.Folder));
-                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(Pictures: pictures));
+                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx", new ContentInputs(Pictures: pictures));
                     var watch = Stopwatch.StartNew();
                     var state = WrittenState.AtEnd(text);
-                    var laid = engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, true, state.State);
+                    var laid = engine.Lay(state.Document, AvaloniaStyles.Light, 1000, true, state.State);
                     var first = watch.ElapsedMilliseconds;
 
                     // A word typed a third of the way in, a letter at a time as a reader types it — each an edit of the document as it
@@ -74,7 +74,7 @@ public class DocxPageFigures
                     {
                         state = state.MoveCaretTo(middle + 5 + letter).OnceWritten(w => w.Writing("x"));
                         watch.Restart();
-                        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, true, state.State);
+                        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, true, state.State);
                         keystrokes.Add(watch.ElapsedMilliseconds);
                     }
 
@@ -154,8 +154,8 @@ public class DocxPageFigures
                     (read, kept) = (null!, null!);
 
                     var before = GC.GetTotalMemory(forceFullCollection: true);
-                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
-                    var laid = engine.Lay("docx", ContentDocument.Of(text), AvaloniaStyles.Light, 1000, false);
+                    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx");
+                    var laid = engine.Lay(ContentDocument.Of(text), AvaloniaStyles.Light, 1000, false);
                     var all = GC.GetTotalMemory(forceFullCollection: true) - before;
                     GC.KeepAlive(laid);
                     GC.KeepAlive(engine);

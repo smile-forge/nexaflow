@@ -29,9 +29,9 @@ public class CodeLineGroupsTests
     [TestMethod]
     public void OnceTheGrammarLands_TheLinesAreItsBlocks_AndALetterTypedInOneLaysOnlyTheBlocksHoldingIt() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "csharp");
         engine.EditedDocument = new EditedDocument(Source);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = "csharp" });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(480);
 
         for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++) Landed(engine);

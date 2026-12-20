@@ -85,7 +85,7 @@ public sealed partial class NexaTextSurface
     /// came to anything — so a page that must act on the content as it finally reads, rather than as it first appeared, waits for
     /// <see cref="Reread"/> to leave this false instead of counting events.
     /// </summary>
-    public bool Rereading => _engine.Rereading;
+    public bool Rereading => Engine.Rereading;
 
     /// <summary>
     /// Raised when the page has moved under the reader — scrolled, or laid out taller or shorter than it was. <see cref="ShownFrom"/> says where

@@ -60,7 +60,8 @@
                                          Palette="{x:Static paint:AvaloniaStyles.Light}"
                                          Placeholder="{loc:Str Scratchpad.Note.Placeholder}"
                                          Pictures="{Binding Pictures}"
-                                         Document="{Binding Document}"/>
+                                         Document="{Binding Document}"
+                                         WrittenIn="markdown"/>
 
                 <Border Grid.Row="2" Classes="noteGrip"
                         PointerPressed="Move_PointerPressed" PointerMoved="Move_PointerMoved"

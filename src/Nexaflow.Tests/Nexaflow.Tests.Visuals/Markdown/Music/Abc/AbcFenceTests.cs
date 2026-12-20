@@ -45,7 +45,7 @@ public class AbcFenceTests
     [TestMethod]
     public void AndItEngravesInADocument() => UiThread.Run(() =>
     {
-        var laid = Laying.Lay(null, Document, 700, AvaloniaStyles.Dark);
+        var laid = Laying.Lay(ContentLanguages.MarkdownLanguage, Document, 700, AvaloniaStyles.Dark);
 
         Assert.IsTrue(laid.Root.SelfAndDescendants().Any(piece => piece.Kind == MusicBuilder.Page), "no score came out of the fence");
         Assert.IsFalse(laid.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutPieces.Verbatim),
@@ -57,7 +57,7 @@ public class AbcFenceTests
     {
         // The engraver reads the fence's body, and every piece it draws has to name the characters in the whole
         // document: laid at the offset the body starts at, not at the top of it.
-        var laid = Laying.Lay(null, Document, 700, AvaloniaStyles.Dark);
+        var laid = Laying.Lay(ContentLanguages.MarkdownLanguage, Document, 700, AvaloniaStyles.Dark);
         var notes = laid.Root.SelfAndDescendants().Where(piece => piece.Kind == "note").ToList();
 
         Assert.AreEqual(4, notes.Count);

@@ -31,7 +31,7 @@ public sealed partial class NexaTextSurface : IDropTarget
     public bool FocusFirstBlock()
     {
         Focus();
-        return _engine.TakeFirstBlock();
+        return Engine.TakeFirstBlock();
     }
 
     /// <summary>
@@ -100,12 +100,12 @@ public sealed partial class NexaTextSurface : IDropTarget
 
         if (string.IsNullOrEmpty(words) && string.IsNullOrEmpty(markdown)) return;
 
-        _engine.Brought(words ?? string.Empty, markdown ?? string.Empty, InContent(pointInEditor));
+        Engine.Brought(words ?? string.Empty, markdown ?? string.Empty, InContent(pointInEditor));
     }
 
     /// <summary>
     /// Lays the document again, because something it reads and nothing watches has moved on — the data its bindings read (<see cref="DataSource"/>)
     /// — so it draws what that now says.
     /// </summary>
-    public void Refresh() => _engine.Refresh();
+    public void Refresh() => Engine.Refresh();
 }

@@ -196,9 +196,9 @@ public class SourceHalfTests
     {
         bool Offered(bool page)
         {
-            var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+            var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.AsTyped);
             engine.EditedDocument = new EditedDocument("one\ntwo\n");
-            engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = ContentLanguages.AsTyped, WrapsLines = page });
+            engine.Show(new ShownAs(AvaloniaStyles.Dark) { WrapsLines = page });
             engine.Fit(400);
 
             var box = engine.Where(engine.Blocked(1)!);
@@ -218,7 +218,7 @@ public class SourceHalfTests
     private static void Halves(string text, Action<NexaTextSurface, NexaTextSurface> test)
     {
         var document = new EditedDocument(text);
-        var rendered = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        var rendered = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, IsReadOnly = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var source = new NexaTextSurface
         {
             IsReadOnly = false,

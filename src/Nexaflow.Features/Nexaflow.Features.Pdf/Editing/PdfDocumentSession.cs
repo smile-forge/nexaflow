@@ -144,7 +144,7 @@ internal sealed class PdfDocumentSession : IDisposable
         {
             if (_printable is { } kept && ReferenceEquals(kept.Version, version)) return kept.Print;
 
-            var print = new ContentPrint(System.IO.Path.GetFileName(Path), version, AvaloniaStyles.Light, new ContentInputs(PdfResources: Resources), PdfParser.Language)
+            var print = new ContentPrint(System.IO.Path.GetFileName(Path), version, AvaloniaStyles.Light, PdfParser.Language, new ContentInputs(PdfResources: Resources))
             {
                 PagesKept = PagesKept,
             };

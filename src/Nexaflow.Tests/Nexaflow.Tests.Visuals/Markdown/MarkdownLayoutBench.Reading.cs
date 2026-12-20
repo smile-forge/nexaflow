@@ -56,6 +56,7 @@ public partial class MarkdownLayoutBench
     {
         var surface = new NexaTextSurface
         {
+        WrittenIn = ContentLanguages.MarkdownLanguage,
             IsReadOnly = false,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Palette = AvaloniaStyles.Dark,
@@ -243,7 +244,7 @@ public partial class MarkdownLayoutBench
     /// <paramref name="text"/> shown by an engine of the bench's own, as the surface in the bench's window shows it — in its language, with a
     /// view of its own the window's size — for what the engine alone answers: what is under the pointer, a drag, a carry.
     /// </summary>
-    private static ShownEngine OnItsOwn(string text, string? writtenIn = null) =>
+    private static ShownEngine OnItsOwn(string text, string writtenIn = ContentLanguages.MarkdownLanguage) =>
         new(text, writtenIn, AvaloniaStyles.Dark, room: Room, view: new Size(Room, Screen.Height));
 
     /// <summary>

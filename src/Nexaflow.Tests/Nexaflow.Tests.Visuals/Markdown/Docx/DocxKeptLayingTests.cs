@@ -56,9 +56,9 @@ public class DocxKeptLayingTests
     [TestMethod]
     public void EveryLetterTyped_IsLaidAsTheDocumentLaidFromNothing() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx");
         var state = WrittenState.AtEnd(Sample);
-        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         foreach (var (what, after) in new[] { ("a cell", "Cell one"), ("a cell of the last row, the row above it kept", "Cell four"), ("a cell beside another", "Cell two"), ("the first paragraph", "First"), ("the noted paragraph", "Noted"), ("the second page", "Second") })
         {
@@ -67,8 +67,8 @@ public class DocxKeptLayingTests
                 var at = state.Document.IndexOf(after) + after.Length;
                 state = state.MoveCaretTo(at).OnceWritten(w => w.Writing("x"));
 
-                var typed = engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
-                var fresh = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false);
+                var typed = engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+                var fresh = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false);
 
                 Same(fresh, typed, $"letter {letter + 1} typed in {what}");
             }
@@ -84,15 +84,15 @@ public class DocxKeptLayingTests
                        + "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\"/></w:sectPr>"
                        + "</w:body></w:document>";
 
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx");
         var state = WrittenState.AtEnd(document);
-        var before = Rows(engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State));
+        var before = Rows(engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State));
 
         for (var letter = 0; letter < 3; letter++)
         {
             state = state.MoveCaretTo(state.Document.IndexOf("Row 30") + "Row 30".Length).OnceWritten(w => w.Writing("x"));
-            var typed = engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
-            var fresh = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false);
+            var typed = engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+            var fresh = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false);
             Same(fresh, typed, $"letter {letter + 1} typed in the row");
 
             var after = Rows(typed);
@@ -112,32 +112,32 @@ public class DocxKeptLayingTests
     [TestMethod]
     public void ARowPutIn_OrTakenOut_IsLaidAsTheDocumentLaidFromNothing() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx");
         var state = WrittenState.AtEnd(Sample);
-        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         var row = "<w:tr><w:tc><w:p><w:r><w:t>Put in</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Beside it</w:t></w:r></w:p></w:tc></w:tr>";
         var at = state.Document.IndexOf("<w:tr><w:tc><w:p><w:r><w:t>Cell three");
 
         state = state.MoveCaretTo(at).OnceWritten(w => w.Writing(row));
-        Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false),
-             engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State), "a row put in");
+        Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false),
+             engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State), "a row put in");
 
         state = state.Select(at, row.Length).OnceWritten(w => w.Writing(string.Empty));
-        Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false),
-             engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State), "the row taken out again");
+        Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false),
+             engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State), "the row taken out again");
     });
 
     [TestMethod]
     public void AParagraphPutIn_ALetterTypedAfterIt_AndTheParagraphTakenOut_AreLaidAsTheDocumentLaidFromNothing() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx");
         var state = WrittenState.AtEnd(Sample);
-        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         void Laid(string what) =>
-            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false),
-                 engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
+            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false),
+                 engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
 
         // A paragraph put in before every other block moves each of them a place along among the document's parts.
         var paragraph = "<w:p><w:r><w:t>Put in</w:t></w:r></w:p>";
@@ -182,9 +182,9 @@ public class DocxKeptLayingTests
                        + "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\"/></w:sectPr>"
                        + "</w:body></w:document>";
 
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx");
         var state = WrittenState.AtEnd(document);
-        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         var typings = new (string What, string After, string Typed)[]
         {
@@ -198,8 +198,8 @@ public class DocxKeptLayingTests
         foreach (var (what, after, typed) in typings)
         {
             state = state.MoveCaretTo(state.Document.IndexOf(after) + after.Length).OnceWritten(w => w.Writing(typed));
-            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false),
-                 engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
+            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false),
+                 engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
         }
 
         // And taken back again, a letter at a time, so what grew shrinks.
@@ -207,8 +207,8 @@ public class DocxKeptLayingTests
         for (var letter = 0; letter < 30; letter++)
         {
             state = state.Select(grown, 1).OnceWritten(w => w.Writing(string.Empty));
-            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false),
-                 engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State), $"letter {letter + 1} taken back from the grown paragraph");
+            Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false),
+                 engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State), $"letter {letter + 1} taken back from the grown paragraph");
         }
     });
 

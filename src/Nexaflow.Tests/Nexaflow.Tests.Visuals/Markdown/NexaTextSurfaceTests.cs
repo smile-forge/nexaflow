@@ -348,7 +348,7 @@ public class NexaTextSurfaceTests
 
     private static NexaTextSurface Shown(string markdown, ILayoutActions? host = null)
     {
-        var surface = new NexaTextSurface { Host = host, Document = new EditedDocument(markdown) };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Host = host, Document = new EditedDocument(markdown) };
 
         surface.Measure(new Size(640, 2000));
         surface.Arrange(new Rect(0, 0, 640, 2000));

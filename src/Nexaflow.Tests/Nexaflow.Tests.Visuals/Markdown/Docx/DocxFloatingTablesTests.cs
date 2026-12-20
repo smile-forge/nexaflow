@@ -56,7 +56,7 @@ public class DocxFloatingTablesTests
     /// <summary>The document laid: each page, each table cell, each drawing placed on a page, and every stretch of words — each where it stands.</summary>
     private static (List<LayoutRect> Pages, List<LayoutRect> Cells, List<LayoutRect> Drawings, List<(string Words, LayoutRect Box)> Words) Laid(string package)
     {
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 900, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 900, true);
         var pieces = laid.Tree.Root.SelfAndDescendants().ToList();
         var pages = pieces.Where(piece => piece.Kind == DocxPieceKinds.Page).Select(piece => piece.Bounds).OrderBy(page => page.Y).ToList();
         var cells = pieces.Where(piece => piece.Kind == DocxPieceKinds.Cell).Select(piece => piece.Bounds).ToList();

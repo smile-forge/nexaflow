@@ -23,6 +23,7 @@ using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 using NSubstitute;
 using Nexaflow.Session;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -169,7 +170,7 @@ public class NotebookViewTests
         var (view, _) = await Open(page);
 
         var prose = CellSurface(view, 0)!;
-        Assert.IsNull(prose.WrittenIn, "markdown is rendered as a document");
+        Assert.AreEqual(ContentLanguages.MarkdownLanguage, prose.WrittenIn, "markdown is rendered as a document");
         StringAssert.Contains(prose.Document.ToString(), "# Circles");
 
         var code = CellSurface(view, 1)!;

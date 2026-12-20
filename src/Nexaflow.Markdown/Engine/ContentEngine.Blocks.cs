@@ -158,7 +158,7 @@ public sealed partial class ContentEngine
         if (piece.Exists && Blocked(piece.Sits().Start) is { } nearest && Holds(Where(nearest))) return nearest;
 
         // Content in one language is one block of it, and the whole of what was laid is that block.
-        if (_named is not null) return Holds(new LayoutRect(_laid.Size)) ? Readings.FirstOrDefault() : null;
+        if (!WrittenInMarkdown) return Holds(new LayoutRect(_laid.Size)) ? Readings.FirstOrDefault() : null;
 
         foreach (var whole in LayoutQuery.ChildrenWhere(_laid.Root, (reach, _) => Holds(reach)))
         {
@@ -175,7 +175,7 @@ public sealed partial class ContentEngine
     /// The written block <paramref name="offset"/> is in — the content itself, where it is content in one language — or null where it
     /// is in none.
     /// </summary>
-    internal ContentPart? Blocked(int offset) => _named is not null ? UnitHolding(offset) : WrittenAt(offset);
+    internal ContentPart? Blocked(int offset) => !WrittenInMarkdown ? UnitHolding(offset) : WrittenAt(offset);
 
     /// <summary>
     /// The block after the one holding <paramref name="offset"/>, or null where none follows it. What a second
@@ -183,7 +183,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal ContentPart? BlockedAfter(int offset)
     {
-        if (_named is not null || WrittenAt(offset) is not { } holding) return null;
+        if (!WrittenInMarkdown || WrittenAt(offset) is not { } holding) return null;
 
         var seen = false;
 

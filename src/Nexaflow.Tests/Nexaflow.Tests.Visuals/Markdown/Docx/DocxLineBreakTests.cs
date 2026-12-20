@@ -27,7 +27,7 @@ public class DocxLineBreakTests
             + string.Concat(runs.Select(run => $"<w:r><w:t xml:space=\"preserve\">{run}</w:t></w:r>"))
             + "<w:r><w:t xml:space=\"preserve\"> end</w:t></w:r></w:p></w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
         return [.. page.SelfAndDescendants().Where(piece => piece.Words is { } words && words.Glyphs.Text.Trim().Length > 0)];
     }
@@ -64,7 +64,7 @@ public class DocxLineBreakTests
                 + string.Concat(runs.Select(run => $"<w:r><w:rPr><w:sz w:val=\"144\"/></w:rPr><w:t>{run}</w:t></w:r>"))
                 + "</w:p></w:body></w:document>";
 
-            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
             var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
             return [.. page.SelfAndDescendants().Where(piece => piece.Words is { } words && words.Glyphs.Text.Length > 0)
                            .GroupBy(piece => Math.Round(piece.Bounds.Y)).OrderBy(line => line.Key)
@@ -92,7 +92,7 @@ public class DocxLineBreakTests
             + string.Concat(runs.Select(run => $"<w:r><w:rPr><w:lang w:val=\"en-US\"/></w:rPr>{run}</w:r>"))
             + "</w:p></w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
         return [.. page.SelfAndDescendants().Where(piece => piece.Kind == DocxPieceKinds.Words)
                        .GroupBy(piece => Math.Round(piece.Bounds.Bottom)).OrderBy(line => line.Key)

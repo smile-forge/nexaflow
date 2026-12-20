@@ -224,7 +224,7 @@
                 <DataTemplate x:DataType="vm:ShownBlockViewModel">
                     <Border Classes="popup" Padding="10" Margin="0,8,0,0">
                         <ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <md:NexaTextSurface Document="{Binding Markdown, Converter={x:Static md:AsEditedDocument.Instance}}"/>
+                            <md:NexaTextSurface Document="{Binding Markdown, Converter={x:Static md:AsEditedDocument.Instance}}" WrittenIn="markdown"/>
                         </ScrollViewer>
                     </Border>
                 </DataTemplate>

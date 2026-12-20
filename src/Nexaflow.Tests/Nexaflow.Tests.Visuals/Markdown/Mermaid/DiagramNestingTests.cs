@@ -160,7 +160,7 @@ public class DiagramNestingTests
     /// <summary>A whole document on a surface, measured and arranged as a reader is shown it.</summary>
     private static NexaTextSurface Settled(string markdown)
     {
-        var surface = new NexaTextSurface { Document = new EditedDocument(markdown) };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Document = new EditedDocument(markdown) };
 
         surface.Measure(new Size(900, 2000));
         surface.Arrange(new Rect(0, 0, 900, 2000));

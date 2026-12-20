@@ -111,7 +111,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     /// document is written in where nothing names a language. A file of one notation, a tune, is handed straight to the editor, which then owns
     /// the fence: <see cref="Source"/> holds the tune exactly as the file does, so a save writes what was read.
     /// </summary>
-    public string? WrittenIn { get; }
+    public string WrittenIn { get; }
 
     private readonly IShellServices _shell;
 
@@ -502,7 +502,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
 
     /// <summary>Why the document cannot be worked through as a whole, as the buttons' tooltips say it; null where it can.</summary>
     private string? DocumentRefusal =>
-        WrittenIn is not null || !MarkdownDocuments.Names(FilePath) ? Str.Format("Writing.DocumentWork.NotADocumentFormat", FileName)
+        WrittenIn != ContentLanguages.MarkdownLanguage || !MarkdownDocuments.Names(FilePath) ? Str.Format("Writing.DocumentWork.NotADocumentFormat", FileName)
       : DraftFolder is not null                                     ? Str.Get("Writing.DocumentWork.SaveFirst")
       : null;
 

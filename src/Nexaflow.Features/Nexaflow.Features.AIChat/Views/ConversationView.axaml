@@ -555,7 +555,8 @@
                             <StackPanel HorizontalAlignment="Right" MaxWidth="720">
                                 <Border Classes="bubble user" Classes.hit="{Binding IsSearchHit}">
                                     <surface:NexaTextSurface Document="{Binding Text, Converter={x:Static surface:AsEditedDocument.Instance}}"
-                                                             Background="Transparent"/>
+                                                             Background="Transparent"
+                                                             WrittenIn="markdown"/>
                                 </Border>
                                 <!-- Its time, and on the newest message the rewind. -->
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,3,4,6">
@@ -575,14 +576,15 @@
                         <DataTemplate x:DataType="tl:TimelineAssistantMessage">
                             <Border Classes="bubble assistant" Classes.hit="{Binding IsSearchHit}">
                                 <surface:NexaTextSurface Document="{Binding Text, Converter={x:Static surface:AsEditedDocument.Instance}}"
-                                                         Background="Transparent"/>
+                                                         Background="Transparent"
+                                                         WrittenIn="markdown"/>
                             </Border>
                         </DataTemplate>
 
                         <!-- The reply being written, and the narration a step leaves above the tools it ran: one document, grown. -->
                         <DataTemplate x:DataType="tl:TimelineReplyDraft">
                             <Border Classes="bubble assistant">
-                                <surface:NexaTextSurface Document="{Binding Document}" Background="Transparent"/>
+                                <surface:NexaTextSurface Document="{Binding Document}" Background="Transparent" WrittenIn="markdown"/>
                             </Border>
                         </DataTemplate>
 
@@ -631,7 +633,8 @@
                                     <!-- The model's reason for wanting the tools; folded away when it gave none. -->
                                     <surface:NexaTextSurface Document="{Binding Explanation, Converter={x:Static surface:AsEditedDocument.Instance}}"
                                                              Margin="0,0,0,8" Background="Transparent"
-                                                             IsVisible="{Binding HasExplanation}"/>
+                                                             IsVisible="{Binding HasExplanation}"
+                                                             WrittenIn="markdown"/>
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap"
                                                    VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>

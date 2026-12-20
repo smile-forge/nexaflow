@@ -67,41 +67,15 @@ public sealed class XamlAutomationIdAnalyzer : DiagnosticAnalyzer
 
     private static void Analyze(AdditionalFileAnalysisContext ctx)
     {
-        var file = ctx.AdditionalFile;
-        if (!IsView(file.Path)) return;
+        if (XamlViews.Read(ctx) is not var (view, text)) return;
 
-        var text = file.GetText(ctx.CancellationToken);
-        if (text is null) return;
-
-        XDocument doc;
-        try
-        {
-            doc = XDocument.Parse(text.ToString(), LoadOptions.SetLineInfo);
-        }
-        catch (XmlException)
-        {
-            // A view that does not parse is the XAML compiler's complaint to make, not ours. Reporting it
-            // twice, in a rule about automation ids, would only bury the real message.
-            return;
-        }
-
-        foreach (var element in doc.Descendants())
+        foreach (var element in view.Descendants())
         {
             if (!IsButton(element) || HasAutomationId(element) || IsControlChrome(element)) continue;
             ctx.ReportDiagnostic(Diagnostic.Create(
-                MissingAutomationId, LocationOf(file.Path, text, element), element.Name.LocalName));
+                MissingAutomationId, XamlViews.LocationOf(ctx.AdditionalFile.Path, text, element), element.Name.LocalName));
         }
     }
-
-    /// <summary>
-    /// A hand-authored view: a WPF <c>.xaml</c> or an Avalonia <c>.axaml</c>. The obj/ filter matters: the WPF targets
-    /// generate a copy of every page under obj\ during compilation, and flagging both would double every diagnostic and
-    /// point half of them at a file nobody can edit.
-    /// </summary>
-    private static bool IsView(string path) =>
-        (path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
-        && !path.Replace('\\', '/').Contains("/obj/")
-        && !path.Replace('\\', '/').Contains("/bin/");
 
     /// <summary>
     /// Button, ToggleButton, RepeatButton, RadioButton — and any control the repo names <c>…Button</c>, which
@@ -125,26 +99,4 @@ public sealed class XamlAutomationIdAnalyzer : DiagnosticAnalyzer
     /// </summary>
     private static bool IsControlChrome(XElement element) =>
         element.Ancestors().Any(a => a.Name.LocalName is "ControlTemplate" or "ControlTheme");
-
-    /// <summary>
-    /// The element's opening tag name, as a location in a file the compilation only carries — an external
-    /// location, which is what an AdditionalFile diagnostic gets. Falls back to the whole file if the parser
-    /// gave no line info, because a diagnostic in the wrong place is worse than one without a precise caret.
-    /// </summary>
-    private static Location LocationOf(string path, SourceText text, XElement element)
-    {
-        var info = (IXmlLineInfo)element;
-        if (!info.HasLineInfo() || info.LineNumber <= 0 || info.LineNumber > text.Lines.Count)
-            return Location.Create(path, new TextSpan(0, 0), new LinePositionSpan());
-
-        var line = text.Lines[info.LineNumber - 1];
-        var column = Math.Max(0, info.LinePosition - 1);
-        var start = Math.Min(line.Start + column, line.End);
-        var length = Math.Min(element.Name.LocalName.Length, line.End - start);
-        var startPosition = new LinePosition(info.LineNumber - 1, column);
-        return Location.Create(
-            path,
-            new TextSpan(start, length),
-            new LinePositionSpan(startPosition, new LinePosition(info.LineNumber - 1, column + length)));
-    }
 }
