@@ -31,7 +31,8 @@
             <StackPanel>
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <TextBlock Text="{loc:Str Shell.Picker.Name}" Margin="0,0,12,0" Classes="muted" FontSize="12.5" VerticalAlignment="Center"/>
-                    <TextBox x:Name="NameBox" Grid.Column="1" FontSize="13.5" TextChanged="OnNameChanged"/>
+                    <TextBox x:Name="NameBox" Grid.Column="1" FontSize="13.5" TextChanged="OnNameChanged"
+                             AutomationProperties.AutomationId="FileBrowser_Name" AutomationProperties.Name="{loc:Str Shell.Picker.Name}"/>
                     <TextBlock x:Name="ExtText" Grid.Column="2" Margin="10,0,0,0" Classes="muted" FontSize="13" VerticalAlignment="Center"/>
                     <!-- What to save it as, where the caller offers more than one kind of file. -->
                     <ComboBox x:Name="TypeChoice" Grid.Column="2" Margin="10,0,0,0" MinWidth="220" IsVisible="False"

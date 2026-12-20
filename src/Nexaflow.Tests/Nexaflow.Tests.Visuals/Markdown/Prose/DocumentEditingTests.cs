@@ -105,14 +105,29 @@ public class DocumentEditingTests
     });
 
     [TestMethod]
-    public void EnterOnAnItemWithNothingInItEndsTheList() => UiThread.Run(() =>
+    public void EnterOnAnItemWithNothingInItEndsTheList_AndWhatIsWrittenNextIsAParagraph() => UiThread.Run(() =>
     {
         var element = Element("- one\n", caret: 5);
 
         Settle(element, "\n");
         Settle(element, "\n");
+        foreach (var character in "after") element.Type(character);
 
-        Assert.AreEqual("- one\n\n", element.Document.ToString());
+        Assert.AreEqual("- one\n\nafter\n", element.Document.ToString(), "a blank line ends the list, so the words after it are not the item's");
+    });
+
+    [TestMethod]
+    public void AndSoItDoesAtTheEndOfTheDocument() => UiThread.Run(() =>
+    {
+        var element = Element("- one", caret: 5);
+
+        Settle(element, "\n");
+        foreach (var character in "two") element.Type(character);
+        Settle(element, "\n");
+        Settle(element, "\n");
+        foreach (var character in "after") element.Type(character);
+
+        Assert.AreEqual("- one\n- two\n\nafter", element.Document.ToString());
     });
 
     [TestMethod]

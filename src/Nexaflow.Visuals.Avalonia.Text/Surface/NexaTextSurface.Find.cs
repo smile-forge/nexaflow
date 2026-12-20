@@ -92,8 +92,8 @@ public sealed partial class NexaTextSurface
     public ContentPath Reference() => _engine.Places.Reference(Seen);
 
     /// <summary>
-    /// Scrolls the heading whose headings above it say <paramref name="titlePath"/> to the top (<see cref="ContentPlaces.Titled"/>). Nothing,
-    /// where there is none. Done once the page is laid out, since the headings are the outline of what was laid.
+    /// Brings the heading whose headings above it say <paramref name="titlePath"/> to the middle of the page (<see cref="ContentPlaces.Titled"/>),
+    /// as a place gone to is brought. Nothing, where there is none. Done once the page is laid out, since the headings are the outline of what was laid.
     /// </summary>
     public void ScrollToHeading(IReadOnlyList<string>? titlePath)
     {
