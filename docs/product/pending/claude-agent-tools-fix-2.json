@@ -1,0 +1,56 @@
+{
+  "branch": "claude/agent-tools-fix-2",
+  "nodes": {
+    "win-registry-ai-act-registry-import-file": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ClientTools/RegistryKeyTools.cs",
+          "class": "RegistryImportFileTool"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WindowsRegistryAgentTests.cs",
+            "class": "WindowsRegistryAgentTests",
+            "method": "ImportFile_AsksFirst_AndMergesWhatTheImportButtonMerges"
+          }
+        ]
+      }
+    },
+    "network-ai-act-network-discover": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/NetworkViewModel.cs",
+          "class": "NetworkViewModel",
+          "method": "DiscoverForAssistantAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "NetworkDiscover_AsksFirst_AndSweepsAsTheDiscoverButtonDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/NetworkAgentTests.cs",
+            "class": "NetworkAgentTests",
+            "method": "NetworkDiscover_SendsNothingWhileSendingIsSwitchedOff_AndNeverMoreThanTheLimitAllows"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 4,
+  "touched_nodes": [
+    "network-ai-act-network-discover",
+    "win-registry-ai-act-registry-import-file"
+  ]
+}

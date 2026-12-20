@@ -3,6 +3,8 @@ using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Compressed.ViewModels;
 using Nexaflow.Features.Console;
 using Nexaflow.Features.Console.ViewModels;
+using Nexaflow.Features.Network;
+using Nexaflow.Features.Network.ViewModels;
 using Nexaflow.Features.Processes.Services;
 using Nexaflow.Features.Processes.ViewModels;
 using Nexaflow.Features.Projects;
@@ -255,8 +257,20 @@ internal static class PageSamples
         },
     };
 
-    /// <summary>The network page as the app opens it: it sends nothing until Discover is pressed, which no test does.</summary>
+    /// <summary>The network page as the app opens it, over this computer's own adapters: it sends nothing until Discover is pressed, which
+    /// no test does here — a sweep is run over <see cref="Network(FakeNetwork, NetworkConfig?, DoubledShell?)"/>.</summary>
     public static PageSample Network() => new("Network", None());
+
+    /// <summary>The network page over a made-up network: one adapter, one layer, and a wire that records what the guard lets through and
+    /// sends none of it. Held to <paramref name="config"/> — its kill switch and limits — as the app's own page is.</summary>
+    public static PageSample Network(FakeNetwork network, NetworkConfig? config = null, DoubledShell? shell = null) => new("Network", None())
+    {
+        OnDoubles = runtime =>
+        {
+            var held = config ?? new NetworkConfig();
+            return new NetworkViewModel(network.Layers, [], held, Doubled(shell, runtime), network.Discovery(held));
+        },
+    };
 
     /// <summary>The USB page over a made-up bus: nothing of this computer's is read.</summary>
     public static PageSample UsbProbe(IUsbDeviceInventory? inventory = null, DoubledShell? shell = null, string location = "1-2") => new("UsbProbe", None())

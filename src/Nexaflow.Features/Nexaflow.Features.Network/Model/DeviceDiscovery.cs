@@ -26,11 +26,16 @@ public sealed record DeviceSweep(IReadOnlyList<DeviceNode> Devices, int Observat
 public sealed class DeviceDiscovery
 {
     private readonly NetworkGuard _guard;
+    private readonly Func<NetworkGuard, RunBudget, IGuardedTransport> _wire;
     private readonly DeviceGraph _graph = new();
     private readonly IReadOnlyList<(string AdapterId, string Segment)> _sweptNetworks;
 
-    public DeviceDiscovery(NetworkConfig config, IReadOnlyList<NetworkAdapterInfo> adapters)
+    /// <param name="wire">Makes the transport a run sends through, from the guard that judges every send and the budget the run spends.
+    /// Null is the machine's own sockets; whatever is given is still handed the guard, so the kill switch and the limits hold over it.</param>
+    public DeviceDiscovery(NetworkConfig config, IReadOnlyList<NetworkAdapterInfo> adapters,
+                           Func<NetworkGuard, RunBudget, IGuardedTransport>? wire = null)
     {
+        _wire = wire ?? ((guard, budget) => new UdpTransport(guard, budget));
         Adapters = adapters;
         _sweptNetworks = config.SweptNetworks();
 
@@ -53,7 +58,7 @@ public sealed class DeviceDiscovery
     /// A transport through the guard with a budget of its own. Each sweep and each action gets a fresh one: a user gesture
     /// is not part of a sweep's allowance, and must not be refused because a discovery earlier spent it.
     /// </summary>
-    public IGuardedTransport NewTransport() => new UdpTransport(_guard, new RunBudget());
+    public IGuardedTransport NewTransport() => _wire(_guard, new RunBudget());
 
     /// <summary>Runs <paramref name="probes"/> once over every adapter, into the graph, and lists what is now known.</summary>
     public async Task<DeviceSweep> SweepAsync(IReadOnlyList<INetworkProbe> probes, CancellationToken ct)

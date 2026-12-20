@@ -261,7 +261,7 @@ action:Logs/Log_CopySelected  no-tool: the clipboard is the person's; read_selec
 
 action:Model3D/Model3D_InspectorToggle  no-tool: visual - folds the inspector; get_model_info gives the model the materials and what is not drawn
 
-action:Network/Net_Discover  unreviewed
+
 action:Network/Net_PanelTabClose  no-tool: closes the tab an device action made; the page offers the assistant no device action, so none is ever there to close
 action:OneDrive/OneDriveOpt_AddFolder  unreviewed
 action:OneDrive/OneDriveOpt_RemoveFolder  unreviewed
@@ -580,7 +580,7 @@ action:WindowsFileSystem/TemplatedCreate_Remove  gap: an Options-page settings e
 action:WindowsFileSystem/Viewlet_FileView  no-tool: visual - the file preview a viewlet shows
 action:WindowsFileSystem/Viewlet_SwitchViewlet  gap: which viewlet the side panel shows is a view choice the assistant cannot make yet
 action:WindowsFileSystem/Viewlet_ViewletView  no-tool: visual - the viewlet panel itself, not an action
-action:WindowsRegistry/Registry_Import  unreviewed
+
 action:WindowsRegistry/Registry_PromptCancel  no-tool: closing the prompt the person is typing into; the tools never open one
 action:WindowsSearch/DeclineNewSearch  no-tool: visual - dismisses a banner offer; the model runs any query with search
 action:WindowsSearch/OpenResult  no-tool: opens a result; open_page (the shell tool) opens its folder or file page

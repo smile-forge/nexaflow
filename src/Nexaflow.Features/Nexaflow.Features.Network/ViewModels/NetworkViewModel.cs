@@ -51,6 +51,15 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
                             IReadOnlyList<ISubfeatureHandle<IDeviceAction>> actions,
                             NetworkConfig config,
                             IShellServices shell)
+        : this(layers, actions, config, shell, DeviceDiscovery.OnThisMachine(config)) { }
+
+    /// <param name="discovery">What the page sends through: its guard, its adapters and its wire. The app gives it the machine's own;
+    /// a test gives it a wire that sends nothing.</param>
+    public NetworkViewModel(IReadOnlyList<ISubfeatureHandle<INetworkProbe>> layers,
+                            IReadOnlyList<ISubfeatureHandle<IDeviceAction>> actions,
+                            NetworkConfig config,
+                            IShellServices shell,
+                            DeviceDiscovery discovery)
     {
         _layers = layers;
         _actions = actions;
@@ -65,7 +74,7 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
             Layers.Add(row);
         }
 
-        _discovery = DeviceDiscovery.OnThisMachine(config);
+        _discovery = discovery;
 
         Status = Adapters.Count == 0
             ? Str.Get("Network.Status.NoAdapter")
@@ -168,8 +177,8 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
         return found.Count == 1 ? found[0] : null;
     }
 
-    /// <summary>What the page offers the assistant: looking at a device the page has found. Nothing here reaches the wire — no sweep, no
-    /// device action — and none changes anything on a device.</summary>
+    /// <summary>What the page offers the assistant: looking at a device the page has found, and running discovery, which asks first and is
+    /// held to the kill switch and limits of Options → Network. There is no device action: nothing here changes anything on a device.</summary>
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
         new DelegateClientTool(
@@ -189,7 +198,31 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
                 Selected = device;
                 return Task.FromResult(ToolResult.Ok($"Opened {device.Name}", GetContext()));
             }),
+
+        new DelegateClientTool(
+            "network_discover",
+            "Run discovery as the page's Discover button does: the switched-on layers look over this computer's network segments, and the devices found are listed. It sends only what the person's Options → Network settings allow — it does nothing while sending is switched off there, and stays within the packet and time limits set there, which it cannot change. Needs the person's approval.",
+            [],
+            ToolSafety.RequiresApproval,
+            (_, ct) => DiscoverForAssistantAsync(ct)),
     ];
+
+    /// <summary>Runs a sweep as the Discover button does, once the person has approved it, and says what was found. The kill switch and
+    /// the limits are the ones the page was opened with: they are the person's, and the sweep is bounded by them.</summary>
+    private async Task<ToolResult> DiscoverForAssistantAsync(CancellationToken ct)
+    {
+        if (!_config.Enabled)
+            return ToolResult.Error("Sending is switched off in Options → Network, so nothing was sent. Only the person can switch it on.");
+        if (Adapters.Count == 0) return ToolResult.Error(Str.Get("Network.Status.NoAdapter"));
+        if (IsSweeping) return ToolResult.Error("A discovery sweep is already running.");
+        if (!DiscoverCommand.CanExecute(null))
+            return ToolResult.Error("Every discovery layer is switched off on the page, so there is nothing to run.");
+
+        try { await DiscoverCommand.ExecuteAsync(null).WaitAsync(ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return ToolResult.Error($"Discovery failed: {ex.Message}"); }
+
+        return ToolResult.Ok(Status, GetContext());
+    }
 
     /// <summary>Remembers a layer switch, so the page opens the way it was left.</summary>
     private void OnLayerSwitched(object? sender, PropertyChangedEventArgs e)
