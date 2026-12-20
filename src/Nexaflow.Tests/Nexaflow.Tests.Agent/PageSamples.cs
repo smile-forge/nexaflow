@@ -6,6 +6,7 @@ using Nexaflow.Features.Console.ViewModels;
 using Nexaflow.Features.Processes.Services;
 using Nexaflow.Features.Processes.ViewModels;
 using Nexaflow.Features.Projects;
+using Nexaflow.Features.Projects.Model;
 using Nexaflow.Features.Projects.ViewModels;
 using Nexaflow.Features.Serial.ViewModels;
 using Nexaflow.Features.SystemInfo.Services;
@@ -348,6 +349,14 @@ internal static class PageSamples
     public static PageSample ProjectPage(string? folder = null) =>
         new("ProjectDetail", new Dictionary<string, string> { ["path"] = folder ?? ProjectFixture.FolderOf(ProjectFixture.Create()) });
 
+    /// <summary>One project's page over a projects folder of the test's own, in the shell <paramref name="shell"/> answers for: the questions the
+    /// page puts to the person are answered by the test.</summary>
+    public static PageSample ProjectPageOver(ProjectsConfig config, DoubledShell? shell = null, string folder = ProjectFixture.Folder) =>
+        new("ProjectDetail", None())
+        {
+            OnDoubles = runtime => new ProjectDetailViewModel(new ProjectOperations(config, config.ProjectDirectory), config, folder, Doubled(shell, runtime)),
+        };
+
     /// <summary>The Product page over a product folder of the test's own.</summary>
     public static PageSample ProductPage(string? root = null) =>
         new("ProductManager", new Dictionary<string, string> { ["path"] = root ?? ProductFixture.Create() });
@@ -380,8 +389,18 @@ internal static class PageSamples
     /// <summary>The file pane over a product folder (<see cref="ProductFixture"/>), which the Product viewlet shows over.</summary>
     public static PageSample ProductFolder(string? root = null) => Folder(root ?? ProductFixture.Create()) with { Viewlet = "ProductViewletViewModel" };
 
+    /// <summary>The file pane over a folder with an AI summary written for it, which the AI summary viewlet shows over.</summary>
+    public static PageSample SummarisedFolder(string? folder = null) => Folder(folder ?? Summarised()) with { Viewlet = "AiSummaryViewletViewModel" };
+
+    private static string Summarised()
+    {
+        var folder = TestTemp.CreateSubdirectory("agent-summary-").FullName;
+        new ProjectOperations(new ProjectsConfig()).WriteDirectorySummary(folder, "Ships the drop router.");
+        return folder;
+    }
+
     /// <summary>One sample for each viewlet that gives the assistant a surface of its own: the file pane over a folder it shows over.</summary>
-    public static IReadOnlyList<PageSample> Viewlets => _viewlets ??= [GitRepository(), DotnetProject(), ProductFolder()];
+    public static IReadOnlyList<PageSample> Viewlets => _viewlets ??= [GitRepository(), DotnetProject(), ProductFolder(), SummarisedFolder()];
 
     private static IReadOnlyList<PageSample>? _viewlets;
 

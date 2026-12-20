@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Projects.ClientTools;
 using Nexaflow.Features.Projects.Model;
 using Nexaflow.Interaction;
 using Nexaflow.Localization;
@@ -316,10 +317,18 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
                 Str.Get("Projects.Detail.Delete"), Str.Get("Projects.Detail.Cancel")))
             return;
 
-        if (!TrySave(() => _svc.RemoveToDo(FolderName, item.Id))) return;
+        DeleteBacklogItem(item);
+    }
+
+    /// <summary>Takes <paramref name="item"/> out of the project and the board, without asking: what the Delete button does once confirmed.
+    /// False when the project's file could not be written, and the item stays.</summary>
+    internal bool DeleteBacklogItem(BacklogItemViewModel item)
+    {
+        if (IsReadOnly || !TrySave(() => _svc.RemoveToDo(FolderName, item.Id))) return false;
         Backlog.Remove(item);
         ShownBacklog.Remove(item);
         if (SelectedItem == item) SelectedItem = null;
+        return true;
     }
 
     /// <summary>
@@ -432,5 +441,12 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
                 return Task.FromResult(ToolResult.Ok($"read '{vm.Title}'",
                     ProjectReadouts.BacklogItem(vm.Id, vm.Title, vm.StatusLabel, vm.Description)));
             }),
+
+        // ── Writing the project (ProjectDetailTools) ──
+        .. ProjectDetailTools.For(this),
     ];
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page is changed from, and gives what it says.</summary>
+    internal Task<ToolResult> RunOnUiAsync(Func<ToolResult> act) =>
+        _shell is null ? Task.FromResult(act()) : _shell.RunOnUiAsync(() => Task.FromResult(act()));
 }
