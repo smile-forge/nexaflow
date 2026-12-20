@@ -373,4 +373,40 @@ public class WindowsRegistryAgentTests
         Assert.AreEqual(File.ReadAllText(byHand), File.ReadAllText(byTool), "the same key, the same file");
         StringAssert.Contains(File.ReadAllText(byTool), "Greeting");
     });
+
+    [TestMethod]
+    [AgentCovers("tool:WindowsRegistry/registry_import_file")]
+    [AgentCovers("action:WindowsRegistry/Registry_Import")]
+    [CoversNode("win-registry-ai-act-registry-import-file")]
+    public void ImportFile_AsksFirst_AndMergesWhatTheImportButtonMerges() => OnUiDoubled(new DoubledShell(), async (page, key, path) =>
+    {
+        var folder = TestTemp.CreateSubdirectory("agent-reg-").FullName;
+        string RegFile(string name, string value)
+        {
+            var file = Path.Combine(folder, name + ".reg");
+            File.WriteAllText(file, $"Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\{path}]\r\n\"{name}\"=\"{value}\"\r\n", System.Text.Encoding.Unicode);
+            return file;
+        }
+
+        var byHand = RegFile("FromHand", "merged");
+        var byTool = RegFile("FromTool", "merged");
+        var shell = new DoubledShell { PicksFile = byHand };
+        using var opened = await OpenedPage.OpenAsync(PageSamples.RegistryDoubled(path, shell));
+
+        await Model(opened).ImportCommand.ExecuteAsync(null);
+        Assert.AreEqual("merged", key.GetValue("FromHand"), "the button merges the file picked");
+        Assert.IsTrue(Model(opened).Values.Any(v => v.RawName == "FromHand"), "and shows the key again");
+
+        var notReg = await opened.CalledAsync("registry_import_file", Named(Path.Combine(folder, "x.txt"), "file"));
+        StringAssert.Contains(notReg.AnswerToStep(0), "full path of a .reg file");
+        var absent = await opened.CalledAsync("registry_import_file", Named(Path.Combine(folder, "absent.reg"), "file"));
+        StringAssert.Contains(absent.AnswerToStep(0), "There is no file");
+
+        var answer = await opened.AskedFirstAsync("registry_import_file", Named(byTool, "file"), () => key.GetValue("FromTool") is null);
+
+        StringAssert.Contains(answer, "Imported");
+        Assert.AreEqual("merged", key.GetValue("FromTool"), "the tool merges the same way");
+        Assert.IsTrue(Model(opened).Values.Any(v => v.RawName == "FromTool"), "and shows the key again, as the button does");
+        Assert.AreEqual("hello", key.GetValue("Greeting"), "nothing the files do not name was touched");
+    });
 }
