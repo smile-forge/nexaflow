@@ -67,7 +67,9 @@ internal sealed class FakeWindowHost : IWindowHost
         if (Answers is { } answer) (answer ? onConfirm : onCancel)?.Invoke();
     }
     public void ShowPrompt(string title, string label, string initialValue, Action<string> onConfirm, Action? onCancel = null) { }
-    public void AddRibbonPin(RibbonPinRequest request) { }
+    /// <summary>What was pinned to the ribbon, in order.</summary>
+    public List<RibbonPinRequest> Pins { get; } = [];
+    public void AddRibbonPin(RibbonPinRequest request) => Pins.Add(request);
     public void InsertChatInput(string text) { }
     public IReadOnlyList<QuickOpenTarget> GetRibbonQuickOpenTargets() => [];
     public void SubmitAiQuery(string query) { }

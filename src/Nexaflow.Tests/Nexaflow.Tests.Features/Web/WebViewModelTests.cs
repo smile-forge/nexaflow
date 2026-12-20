@@ -134,7 +134,7 @@ public class WebViewModelTests
         await vm.Loaded;
         var names = vm.GetClientTools().Select(t => t.Name).ToArray();
 
-        CollectionAssert.AreEquivalent(new[] { "capture_web_page", "scroll_web_page" }, names);
+        CollectionAssert.IsSubsetOf(new[] { "capture_web_page", "scroll_web_page" }, names);
     }
 
     [TestMethod]

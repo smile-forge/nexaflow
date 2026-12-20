@@ -527,34 +527,34 @@ action:Video/Video_SceneStripToggle  no-tool: visual - folds the strip; video_go
 
 action:VirtualDisk/VirtualDisk_Extract  unreviewed
 action:VirtualDisk/VirtualDisk_Mount  unreviewed
-action:Web/Web_Back  unreviewed
+
 action:Web/Web_CertificateBack  no-tool: leaving a site whose certificate failed is the user's call on whom to trust
 action:Web/Web_CertificateContinue  no-tool: going past a certificate that failed is the user's own risk to take, never the model's
 action:Web/Web_CertificateHeading  no-tool: text, not an action - the certificate panel's heading
 action:Web/Web_ClearHistory  no-tool: empties the user's own browsing history
 action:Web/Web_CrashedHeading  no-tool: text, not an action - the stopped page's panel heading
-action:Web/Web_CrashedReload  gap - reloading a page that stopped, as Web_Reload does
-action:Web/Web_DownloadCancel  gap - the workspace's downloads, cancelled by the model
-action:Web/Web_DownloadFolder  gap - a download shown in its folder by the model
+
+
+
 action:Web/Web_DownloadList  no-tool: a list, not an action - the downloads the flyout shows
-action:Web/Web_DownloadOpen  gap - a download opened by the model
+
 action:Web/Web_Downloads  no-tool: visual - opens the list of the workspace's downloads
 action:Web/Web_DownloadsClear  no-tool: visual - tidies the user's downloads list; the files stay
-action:Web/Web_FallbackInstallRuntime  unreviewed
-action:Web/Web_FallbackOpenExternal  unreviewed
-action:Web/Web_Find  gap - finding text on the page, which the model sees only as a picture
-action:Web/Web_FindClose  gap - finding text on the page
+action:Web/Web_FallbackInstallRuntime  no-tool: installs the browser runtime, which is the person's to download
+action:Web/Web_FallbackOpenExternal  no-tool: starts another program
+
+
 action:Web/Web_FindCount  no-tool: text, not an action - how many matches the find bar found
-action:Web/Web_FindMatchCase  gap - finding text on the page
-action:Web/Web_FindNext  gap - finding text on the page
-action:Web/Web_FindPrevious  gap - finding text on the page
-action:Web/Web_FindText  gap - finding text on the page
-action:Web/Web_Forward  unreviewed
+
+
+
+
+
 action:Web/Web_FullScreen  no-tool: a window, not an action - the page over the whole display, which the page itself asks for
-action:Web/Web_OpenExternal  unreviewed
-action:Web/Web_Pin  gap - pinning the page to the ribbon
+action:Web/Web_OpenExternal  no-tool: starts another program
+
 action:Web/Web_Print  no-tool: opens the print preview, which the user drives
-action:Web/Web_Reload  unreviewed
+
 action:Web/Web_Security  no-tool: visual - opens the connection's details
 action:Web/Web_SecurityDetails  no-tool: text, not an action - the connection's details
 action:Web/Web_Sound  no-tool: whether a page is heard is the user's to choose
@@ -1299,9 +1299,9 @@ action:Visuals.Avalonia.FilePane/FileList_OutlineToggle  unreviewed
 action:Visuals.Avalonia.FilePane/FileListRetryButton  unreviewed
 action:Visuals.Avalonia.FilePane/FileListView  unreviewed
 action:Visuals.Avalonia.FilePane/FileSystem_SelectionSummary  unreviewed
-action:Web/Web_Address  unreviewed
-action:Web/Web_FallbackPanel  unreviewed
-action:Web/Web_View  unreviewed
+
+action:Web/Web_FallbackPanel  no-tool: the page itself, not something a user does
+action:Web/Web_View  no-tool: the page itself, not something a user does
 action:WindowsApps/WindowsApps_AddOns  unreviewed
 action:WindowsApps/WindowsApps_AdvancedOptions  unreviewed
 action:WindowsApps/WindowsApps_AdvancedPane  unreviewed

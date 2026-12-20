@@ -939,10 +939,190 @@
           }
         ]
       }
+    },
+    "web-viewer-ai-act-navigate-web-page": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "Navigate_GoesWhereTheAddressBarGoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-web-page-history": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "History_StepsAndReloadsAsTheToolbarButtonsDo_AndAStoppedPageComesBack"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-find-in-web-page": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "Find_UsesTheFindBarTheUserSees_AndSaysWhatItFound"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-step-web-page-find": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "Find_UsesTheFindBarTheUserSees_AndSaysWhatItFound"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-pin-web-page": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "Pin_PutsThePageOnTheRibbonAsTheStarDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-list-web-downloads": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "ListDownloads_SaysWhatTheFlyoutListsAndHowEachStands"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-cancel-web-download": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "CancelDownload_StopsItAsTheButtonDoes_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-open-web-download": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "OpenAndShowInFolder_HandThePathToTheShellAsTheButtonsDo"
+          }
+        ]
+      }
+    },
+    "web-viewer-ai-act-show-web-download-in-folder": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.Assistant.cs",
+          "class": "HtmlViewModel",
+          "method": "BrowsingTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/HtmlAgentTests.cs",
+            "class": "HtmlAgentTests",
+            "method": "OpenAndShowInFolder_HandThePathToTheShellAsTheButtonsDo"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 78,
+  "changed_sets": 96,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -985,6 +1165,15 @@
     "video-ai-act-playback",
     "video-ai-act-set-sound",
     "video-ai-act-set-speed",
-    "video-ai-act-set-subtitles"
+    "video-ai-act-set-subtitles",
+    "web-viewer-ai-act-cancel-web-download",
+    "web-viewer-ai-act-find-in-web-page",
+    "web-viewer-ai-act-list-web-downloads",
+    "web-viewer-ai-act-navigate-web-page",
+    "web-viewer-ai-act-open-web-download",
+    "web-viewer-ai-act-pin-web-page",
+    "web-viewer-ai-act-show-web-download-in-folder",
+    "web-viewer-ai-act-step-web-page-find",
+    "web-viewer-ai-act-web-page-history"
   ]
 }
