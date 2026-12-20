@@ -275,4 +275,92 @@ public class ProductManagerAgentTests
         Assert.AreEqual(1, agent.Snaplinks?.Count ?? 0);
         CollectionAssert.AreEqual(hand.Snaplinks!.Select(l => (l.Type, l.Target, l.Status)).ToArray(), agent.Snaplinks!.Select(l => (l.Type, l.Target, l.Status)).ToArray());
     });
+
+    [TestMethod]
+    [AgentCovers("tool:ProductManager/product_add_root")]
+    [AgentCovers("action:ProductManager/Product_AddRoot")]
+    [CoversNode("product-ai-act-product-add-root")]
+    public void AddRoot_MakesTheFirstNodeAsTheEmptyPagesButtonDoes_WithoutAsking() => UiTurns.OnUi(async () =>
+    {
+        static string Empty()
+        {
+            var root = TestTemp.CreateSubdirectory("product-empty-").FullName;
+            new Nexaflow.Services.Initiatives.Product.Services.ProductStore(root).Initialize("Empty");
+            return root;
+        }
+
+        var (handRoot, agentRoot) = (Empty(), Empty());
+        var shell = new DoubledShell { Types = "Demo root" };
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.ProductPageOver(handRoot, shell));
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.ProductPage(agentRoot));
+
+        byHand.Press("Product_AddRoot");
+        var run = await byAgent.CalledAsync("product_add_root", new JsonObject { ["title"] = "Demo root" });
+
+        Assert.AreEqual(0, run.Approver.BatchRequests, "the first node of an empty product is made without asking");
+        var (hand, agent) = (new Nexaflow.Services.Initiatives.Product.Services.ProductStore(handRoot).Load().Nodes,
+                             new Nexaflow.Services.Initiatives.Product.Services.ProductStore(agentRoot).Load().Nodes);
+        Assert.AreEqual(1, agent.Count);
+        CollectionAssert.AreEqual(hand.Keys.ToArray(), agent.Keys.ToArray(), "the same id");
+        var (h, a) = (hand.Values.Single(), agent.Values.Single());
+        Assert.AreEqual(h.Title, a.Title);
+        Assert.AreEqual(h.Status, a.Status);
+        Assert.IsNull(a.Parent);
+        CollectionAssert.AreEqual(h.Concerns?.Select(c => c.Tag).ToArray() ?? [], a.Concerns?.Select(c => c.Tag).ToArray() ?? [], "the same default concerns");
+
+        var refused = await byAgent.CalledAsync("product_add_root", new JsonObject { ["title"] = "Another" });
+        StringAssert.Contains(refused.AnswerToStep(0), "already has a tree");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProductManager/product_open_snaplink")]
+    [AgentCovers("action:ProductManager/Product_SnaplinkOpen")]
+    [CoversNode("product-ai-act-product-open-snaplink")]
+    public void OpenSnaplink_OpensWhatTheLinksArrowOpens_WithoutAsking() => UiTurns.OnUi(async () =>
+    {
+        var root = ProductFixture.Create();
+        var (handShell, agentShell) = (new DoubledShell(), new DoubledShell());
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.ProductPageOver(root, handShell));
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.ProductPageOver(root, agentShell));
+        Model(byHand).NavigateTo("shapes-area");
+        Model(byAgent).NavigateTo("shapes-area");
+
+        Model(byHand).EditNodeSnaplinksCommand.Execute(null);
+        byHand.Settle();
+        byHand.PressOnRow("Product_SnaplinkOpen", row => row is SnaplinkRow);
+        var run = await byAgent.CalledAsync("product_open_snaplink", new JsonObject { ["node_id"] = "shapes-area", ["index"] = 0 });
+
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        Assert.AreEqual(1, handShell.Opened.Count, "the arrow opened the link's target");
+        CollectionAssert.AreEqual(handShell.Opened, agentShell.Opened);
+        CollectionAssert.AreEqual(handShell.OpenedWith.Single()!.OrderBy(p => p.Key).ToArray(), agentShell.OpenedWith.Single()!.OrderBy(p => p.Key).ToArray());
+
+        var missing = await byAgent.CalledAsync("product_open_snaplink", new JsonObject { ["node_id"] = "shapes-area", ["index"] = 5 });
+        StringAssert.Contains(missing.AnswerToStep(0), "No snaplink #5");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:ProductManager/Product_SnaplinkRemove")]
+    [CoversNode("product-ai-act-product-remove-node-snaplink")]
+    public void RemovingASnaplinkFromTheCard_RemovesWhatTheRemoveSnaplinkToolRemoves_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, handRoot, byAgent, agentRoot) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+        Model(byHand).NavigateTo("shapes-area");
+        Model(byAgent).NavigateTo("shapes-area");
+
+        // The card's rows are in a scroll viewer that is not laid out in the headless window, so the row's own command is
+        // pressed through the view-model: it is what the button is bound to.
+        Model(byHand).EditNodeSnaplinksCommand.Execute(null);
+        var row = Model(byHand).ConcernSnaplinkRows.Single();
+        row.RemoveCommand.Execute(null);
+        await byAgent.AskedFirstAsync("product_remove_node_snaplink", new JsonObject { ["node_id"] = "shapes-area", ["index"] = 0 },
+            () => ProductFixture.Node(agentRoot, "shapes-area").Snaplinks?.Count == 1);
+
+        var (hand, agent) = (ProductFixture.Node(handRoot, "shapes-area"), ProductFixture.Node(agentRoot, "shapes-area"));
+        Assert.AreEqual(0, hand.Snaplinks?.Count ?? 0);
+        Assert.AreEqual(hand.Snaplinks?.Count ?? 0, agent.Snaplinks?.Count ?? 0);
+        Assert.AreEqual(hand.Concerns?.Count, agent.Concerns?.Count, "the node's concerns are left as they were");
+    });
 }

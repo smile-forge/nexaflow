@@ -3,7 +3,9 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Search;
+using Nexaflow.Features.ProductManager.ClientTools;
 using Nexaflow.Features.ProductManager.Model;
 using Nexaflow.Localization;
 using Nexaflow.Search;
@@ -216,4 +218,10 @@ public sealed partial class ProductSearchViewModel : ObservableObject, IPageView
 
     /// <summary>The product's folder, with everything under it.</summary>
     public ContextGrant GetContextGrant() => ContextGrant.OfFolder(ProductRoot);
+
+    /// <summary>The assistant's way into the results: open one, or show it in the graph (<see cref="ProductSearchTools"/>).</summary>
+    public IReadOnlyList<IClientTool> GetClientTools() => ProductSearchTools.For(this);
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page is acted on from, and gives what it says.</summary>
+    internal Task<ToolResult> RunOnUiAsync(Func<ToolResult> act) => _shell.RunOnUiAsync(() => Task.FromResult(act()));
 }

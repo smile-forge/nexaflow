@@ -120,32 +120,36 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
     // ── Move (archive / shelf / reactivate) ──
 
     [RelayCommand]
-    private void Archive(ProjectSummaryItem? item) => Move(item, ProjectBucket.Archive);
+    private void Archive(ProjectSummaryItem? item) => _ = MoveProjectAsync(item, ProjectBucket.Archive);
 
     [RelayCommand]
-    private void Shelf(ProjectSummaryItem? item) => Move(item, ProjectBucket.Shelf);
+    private void Shelf(ProjectSummaryItem? item) => _ = MoveProjectAsync(item, ProjectBucket.Shelf);
 
     [RelayCommand]
-    private void Reactivate(ProjectSummaryItem? item) => Move(item, ProjectBucket.Projects);
+    private void Reactivate(ProjectSummaryItem? item) => _ = MoveProjectAsync(item, ProjectBucket.Projects);
 
     /// <summary>Moves the project's folder into <paramref name="bucket"/>'s with the shell's safe background copy-then-delete,
-    /// then lists the bucket on screen again.</summary>
-    private void Move(ProjectSummaryItem? item, ProjectBucket bucket)
+    /// then lists the bucket on screen again. Says whether the folder arrived; false at once when nothing can be moved (no project,
+    /// no shell, one move already under way, or no folder set for the bucket).</summary>
+    internal Task<bool> MoveProjectAsync(ProjectSummaryItem? item, ProjectBucket bucket)
     {
         item ??= SelectedProject;
-        if (item is null || _shell is null || IsMoving) return;
+        if (item is null || _shell is null || IsMoving) return Task.FromResult(false);
 
         var targetRoot = _config.RootOf(bucket);
-        if (string.IsNullOrWhiteSpace(targetRoot)) { _shell.ShowError(Str.Get("Projects.Move.TargetNotConfigured")); return; }
+        if (string.IsNullOrWhiteSpace(targetRoot)) { _shell.ShowError(Str.Get("Projects.Move.TargetNotConfigured")); return Task.FromResult(false); }
 
         MovingMessage = Str.Get("Projects.Move.InProgress");
         IsMoving      = true;
+        var landed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _shell.MoveFolderInBackground(item.FolderPath, Path.Combine(targetRoot, item.FolderName), MovingMessage, ok =>
         {
             IsMoving = false;
             if (!ok) _shell.ShowError(Str.Format("Projects.Move.FailedFormat", item.DisplayName));
             Load();
+            landed.SetResult(ok);
         });
+        return landed.Task;
     }
 
     // ── IPageViewModel ──
@@ -225,4 +229,7 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
         act();
         return Task.CompletedTask;
     }
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page is changed from, and gives what it comes to.</summary>
+    internal Task<T> RunOnUiAsync<T>(Func<Task<T>> act) => _shell is not null ? _shell.RunOnUiAsync(act) : act();
 }

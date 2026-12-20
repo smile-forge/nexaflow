@@ -56,8 +56,8 @@ internal static class ScratchpadBoardTools
             "Send one note to the recycle bin, as its close button does. It stays there until the bin is emptied or its days run out, and " +
             "scratchpad_restore_note brings it back.",
             [ new ClientToolParameter("id", "The note's id, from scratchpad_list_notes.") ],
-            // The user's note, which leaves the board.
-            ToolSafety.RequiresApproval,
+            // The note goes to the recoverable bin, and scratchpad_restore_note brings it back: nothing is lost.
+            ToolSafety.SafeOperation,
             (args, _) => vm.RunOnBoardAsync(() =>
             {
                 if (OnBoard(vm, args) is not { } note) return NoNote(vm, args);

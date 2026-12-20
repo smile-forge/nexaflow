@@ -513,6 +513,25 @@ public class GraphViewerAgentTests
     });
 
     [TestMethod]
+    [AgentCovers("tool:GraphViewer/product_add_root")]
+    [AgentCovers("tool:ProductIntegrity/product_add_root")]
+    [AgentCovers("tool:viewlet:ProductViewletViewModel/product_add_root")]
+    [CoversNode("product-ai-act-product-add-root")]
+    [DataRow("GraphViewer")]
+    [DataRow("ProductIntegrity")]
+    [DataRow("ProductViewlet")]
+    public void AddRoot_LeavesAProductThatHasATreeAlone_WithoutAsking(string kind) => On(kind, async page =>
+    {
+        // The first node of an empty product is made on the Product page (ProductManagerAgentTests); here the product has its tree.
+        var before = File.ReadAllText(TreeFile(page));
+
+        var answer = await AnswerAsync(page, "product_add_root", new JsonObject { ["title"] = "Another" });
+
+        StringAssert.Contains(answer, "already has a tree");
+        Assert.AreEqual(before, File.ReadAllText(TreeFile(page)));
+    });
+
+    [TestMethod]
     [AgentCovers("tool:GraphViewer/product_move_node")]
     [AgentCovers("tool:ProductManager/product_move_node")]
     [AgentCovers("tool:ProductIntegrity/product_move_node")]

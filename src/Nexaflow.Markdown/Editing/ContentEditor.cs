@@ -48,6 +48,12 @@ public interface IContentEditorView
     /// <summary>What the source comes to as its language counts it, asked of the parser of the source it shows — what a footer says.</summary>
     Nexaflow.Markdown.Engine.SourceStats Stats();
 
+    /// <summary>
+    /// What the content offers to set where the caret stands — over what is picked out, where something is: the controls of the toolbar beside
+    /// it, each saying what the content says there now. Null where it offers nothing, and for a view that offers no ribbon.
+    /// </summary>
+    Nexaflow.Markdown.Engine.ContentRibbon? RibbonAtCaret() => null;
+
     /// <summary>What is written, asked of the parser of the source it shows.</summary>
     IWrittenSource Written { get; }
 }
@@ -397,4 +403,10 @@ public sealed class ContentEditor : IDisposable
 
         this.Stood(new EditState(through.Carried(_state.Caret, leansAfter: true), picked));
     }
+
+    /// <summary>
+    /// What the content offers to set where the caret stands, or over what is picked out (<see cref="IContentEditorView.RibbonAtCaret"/>) — the
+    /// controls a page's toolbar draws, for whoever sets them without drawing them. Null before the content is shown, and where it offers nothing.
+    /// </summary>
+    public Nexaflow.Markdown.Engine.ContentRibbon? RibbonAtCaret() => _view?.RibbonAtCaret();
 }

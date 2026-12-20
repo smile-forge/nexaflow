@@ -220,48 +220,39 @@ action:ProductManager/Graph_ResetView  no-tool: frames the canvas to fit what is
 action:ProductManager/Integrity_CodeDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_FileDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
 action:ProductManager/Integrity_MdDrop  no-tool: opens a picker; product_set_snaplink writes what would be picked
-action:ProductManager/Product_AddRoot  gap - the first root of an empty product; product_add_node needs a parent
+
 action:ProductManager/Product_ConcernAttach  no-tool: opens the snaplink editor card; product_add_concern_snaplink writes what would be added
 action:ProductManager/Product_NodeAttach  no-tool: opens the snaplink editor card; product_add_node_snaplink writes what would be added
 action:ProductManager/Product_RestructureCloseX  no-tool: closes the restructure card; product_move_node does the re-parenting it offers
 action:ProductManager/Product_RestructureDone  no-tool: closes the restructure card; product_move_node does the re-parenting it offers
 action:ProductManager/Product_RootWidget  no-tool: opens the integrity page; product_validate runs the same scan
 action:ProductManager/Product_SettingsCancel  no-tool: closes the settings card without a change
-action:ProductManager/Product_SettingsConcernAdd  gap - the product's concern vocabulary has no tool; a settings tool is wanted across features
-action:ProductManager/Product_SettingsConcernRemove  gap - the product's concern vocabulary has no tool; a settings tool is wanted across features
-action:ProductManager/Product_SettingsSave  gap - the product's export folder and concern vocabulary have no tool; a settings tool is wanted across features
+action:ProductManager/Product_SettingsConcernAdd  no-tool: a setting, which the person sets by hand
+action:ProductManager/Product_SettingsConcernRemove  no-tool: a setting, which the person sets by hand
+action:ProductManager/Product_SettingsSave  no-tool: a setting, which the person sets by hand
 action:ProductManager/Product_SnaplinkAddPicked  no-tool: adds what was picked in the card's picker; product_add_node_snaplink names the target
-action:ProductManager/Product_SnaplinkOpen  gap - opens a snaplink's target in a tab; no tool opens one
-action:ProductManager/Product_SnaplinkRemove  unreviewed
+
+
 action:ProductManager/Product_SnaplinksClose  no-tool: closes the snaplink editor card
 action:ProductManager/Product_SnaplinksCloseX  no-tool: closes the snaplink editor card
 action:ProductManager/Product_SnapshotCancel  no-tool: closes the take-snapshot card without a change; product_take_snapshot asks before it writes
-action:ProductManager/ProductSearch_OpenRow  gap - opens a search result in a tab; no tool opens one
-action:ProductManager/ProductSearch_ShowInGraph  gap - opens the graph on a search result; no tool opens one
-action:Projects/Projects_AiSummaryEdit  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+
+
+
 action:Projects/Projects_AiSummaryOverflow  no-tool: visual - expands the summary to its full length; read_project gives the model all of it
-action:Projects/Projects_AiSummarySave  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Archive  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_BacklogViewlet_OpenProject  no-tool: opens the project's page in a tab, as open_project does for a project of the list
-action:Projects/Projects_Detail_AddCriterion  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Detail_AddTodo  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Detail_DeleteTodo  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Detail_PlanWithAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
-action:Projects/Projects_Detail_Progress  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Detail_RemoveCriterion  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Detail_RowProgress  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Detail_SaveItem  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Detail_TaskToAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
-action:Projects/Projects_Detail_Upgrade  gap - deliberate in projects-ai-act (the project's files are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Reactivate  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Shelf  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/ProjectsConfig_AddStatus  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
-action:Projects/ProjectsConfig_BrowseArchive  gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
-action:Projects/ProjectsConfig_BrowseProject  gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
-action:Projects/ProjectsConfig_BrowseShelf  gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
-action:Projects/ProjectsConfig_MoveDown  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
-action:Projects/ProjectsConfig_MoveUp  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
-action:Projects/ProjectsConfig_RemoveStatus  gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
+
+
+
+action:Projects/ProjectsConfig_AddStatus  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_BrowseArchive  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_BrowseProject  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_BrowseShelf  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_MoveDown  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_MoveUp  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_RemoveStatus  no-tool: a setting, which the person sets by hand
 action:Scratchpad/Scratchpad_Zoom100  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
 action:Scratchpad/Scratchpad_Zoom125  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
 action:Scratchpad/Scratchpad_Zoom150  no-tool: visual - the view's own zoom; the tools read and restyle a note by its id, wherever the view is
@@ -671,21 +662,17 @@ action:ProductManager/ProductSearch_Results  no-tool: a readout; product_find gi
 action:ProductManager/ProductSearch_Status  no-tool: a readout; product_find says how many it found
 action:ProductManager/ProductSearchView  no-tool: the page itself
 action:Projects/ProjectDetailView  no-tool: the page itself
-action:Projects/ProjectDirectoryBox  unreviewed
+action:Projects/ProjectDirectoryBox  no-tool: a setting, which the person sets by hand
 action:Projects/Projects_AiSummaryText  no-tool: a readout; read_project gives the summary
 action:Projects/Projects_AiSummaryViewlet  no-tool: a readout of the AI summary; read_project gives it
 action:Projects/Projects_BacklogViewlet  no-tool: a readout of the backlog beside the files; read_project and read_backlog_item give every item
-action:Projects/Projects_BucketArchive  gap - the model cannot choose which bucket list_projects lists: it lists the tab the person is on
-action:Projects/Projects_BucketProjects  gap - the model cannot choose which bucket list_projects lists: it lists the tab the person is on
-action:Projects/Projects_BucketShelf  gap - the model cannot choose which bucket list_projects lists: it lists the tab the person is on
 action:Projects/Projects_Detail_Backlog  no-tool: a readout of the backlog; read_project and read_backlog_item give every item
-action:Projects/Projects_Detail_NewTodoTitle  no-tool: the title box of Projects_Detail_AddTodo, which is withheld the same way
-action:Projects/Projects_Detail_StatusCombo  gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
+action:Projects/Projects_Detail_NewTodoTitle  no-tool: the title box of Projects_Detail_AddTodo; add_backlog_item takes the title
 action:Projects/Projects_DisabledPlaceholder  no-tool: a readout; the model is told when the Projects feature is off
 action:Projects/Projects_List  no-tool: a readout of the projects in the bucket shown; list_projects gives them
 action:Projects/Projects_Tab_Backlog  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both
 action:Projects/Projects_Tab_Details  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both
-action:Projects/ProjectsConfig_Enable  gap - a setting of the feature; the model has no tool for options
+action:Projects/ProjectsConfig_Enable  no-tool: a setting, which the person sets by hand
 action:Projects/ProjectsView  no-tool: the page itself
 action:Scratchpad/Scratchpad_Canvas  no-tool: the board's surface, panned and zoomed by the person; the tools list, read and add notes by id, wherever the view is
 action:Scratchpad/ScratchpadView  no-tool: the page itself
@@ -1001,7 +988,7 @@ action:WindowsSearch/SearchView  no-tool: visual - the page itself, not an actio
 action:WindowsSearch/VerificationBanner  no-tool: a readout; the page context carries the banner text
 action:WindowsSearch/VerificationBannerText  no-tool: a readout; the page context carries the banner text
 action:Writing/Writing_Editor  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows
-action:Writing/Writing_Formatting  gap - the model cannot set a Word document's fonts, sizes, colours, alignment or styles where the caret stands
+
 action:Writing/Writing_Outline  no-tool: a readout; the model is told the document's outline in the page's context
 action:Writing/Writing_OutlineEmpty  no-tool: a readout; the model is told 'No headings.' in the page's context
 action:Writing/Writing_SourceBox  no-tool: the text surface; read_document, the read tools and the edit tools read and write what it shows

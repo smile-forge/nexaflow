@@ -96,7 +96,7 @@ public class MarkdownAiTests
 
         var tools = vm.GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "read_document", "read_lines", "find_text", "copy_visible_text", "edit_lines", "replace_in_range", "replace_all", "save_file", "set_document", "set_view_mode" },
+            new[] { "read_document", "read_lines", "find_text", "copy_visible_text", "edit_lines", "replace_in_range", "replace_all", "save_file", "set_document", "set_view_mode", "reload_from_disk", "save_as", "show_outline" },
             tools.Select(t => t.Name).ToArray(),
             "the Markdown AI act tool surface changed — update the tree's markdown-ai-act leaves to match");
 

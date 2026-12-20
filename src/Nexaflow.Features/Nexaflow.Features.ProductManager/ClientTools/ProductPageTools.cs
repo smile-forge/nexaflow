@@ -50,6 +50,25 @@ internal static class ProductPageTools
             }) { OnScreenOnly = true },
 
         new DelegateClientTool(
+            "product_open_snaplink",
+            "Open what a snaplink points at - the code, the document or the web address - in a tab, as the arrow beside the link does. Name the node, " +
+            "the concern for a link on a concern rather than on the node, and the link by index (product_zoom numbers them) or match.",
+            [
+                new ClientToolParameter("node_id", "The node id."),
+                new ClientToolParameter("concern", "The concern tag, for a link on a concern rather than the node.", Required: false),
+                new ClientToolParameter("index", "Which snaplink, as numbered by product_zoom.", Required: false),
+                new ClientToolParameter("match", "...or a substring of its display; it must match exactly one.", Required: false),
+            ],
+            ToolSafety.SafeOperation,
+            async (args, _) =>
+            {
+                var (link, refused) = ProductTools.SnaplinkNamed(vm.ProductRoot, args);
+                if (link is null) return refused!;
+                await vm.RunOnUiAsync(() => vm.OpenSnaplink(link));
+                return ToolResult.Ok($"opened {link.Display}", $"Opened [{link.Type}] {link.Display}.");
+            }),
+
+        new DelegateClientTool(
             "product_take_snapshot",
             "Commit the product's current tree as a new read-only snapshot under a version name, as the take-snapshot card does, and show it. " +
             "Writes the snapshot into the product's export folder, so the user is asked first.",

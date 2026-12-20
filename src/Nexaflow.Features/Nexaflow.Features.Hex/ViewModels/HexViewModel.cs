@@ -854,6 +854,63 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             }),
 
         new DelegateClientTool(
+            "insert_bytes",
+            "Insert bytes at an offset, moving the bytes from there on further along and making the file longer (an offset at the "
+          + "end of the file appends). Provide the new bytes as a hex string. The edit is uncommitted until save.",
+            [
+                new ClientToolParameter("offset", "Byte offset to insert at - decimal or 0x-hex; the file's length appends."),
+                new ClientToolParameter("bytes", "Bytes to insert as hex (e.g. \"DE AD BE EF\")."),
+            ],
+            ToolSafety.RequiresApproval,
+            async (args, _) =>
+            {
+                long vlen = Buffer.VirtualLength;
+                if (!ByteOffsets.TryParseArgument(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
+                    return ToolResult.Error("Missing or invalid 'offset'.");
+                var data = BytePattern.Parse(ToolArgs.Str(args, "bytes", "hex", "value") ?? string.Empty, "hex");
+                if (data is null || data.Length == 0)
+                    return ToolResult.Error("'bytes' must be a non-empty hex string with an even number of digits.");
+                if (offset < 0 || offset > vlen)
+                    return ToolResult.Error($"Offset 0x{offset:X} is outside the file (0..0x{vlen:X}; the file's length appends).");
+                await _shell.RunOnUiAsync(() =>
+                {
+                    for (int i = 0; i < data.Length; i++) Buffer.Insert(offset + i, data[i]);
+                    SyncBufferState();
+                });
+                return ToolResult.Ok(
+                    $"inserted {data.Length} byte(s) at 0x{offset:X}",
+                    $"Inserted {data.Length} byte(s) at 0x{offset:X}; the file is now {Buffer.VirtualLength:N0} bytes. Unsaved - call save to persist.");
+            }),
+
+        new DelegateClientTool(
+            "delete_bytes",
+            "Delete a run of bytes at an offset, closing the gap and making the file shorter. The edit is uncommitted until save.",
+            [
+                new ClientToolParameter("offset", "Start byte offset - decimal or 0x-hex."),
+                new ClientToolParameter("length", "How many bytes to delete.", Type: "number"),
+            ],
+            ToolSafety.RequiresApproval,
+            async (args, _) =>
+            {
+                long vlen = Buffer.VirtualLength;
+                if (vlen == 0) return ToolResult.Error("The file is empty.");
+                if (!ByteOffsets.TryParseArgument(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
+                    return ToolResult.Error("Missing or invalid 'offset'.");
+                int length = ToolArgs.Int(args, "length", 0);
+                if (length <= 0) return ToolResult.Error("'length' must be a positive number of bytes.");
+                if (offset < 0 || offset + length > vlen)
+                    return ToolResult.Error($"Delete [0x{offset:X}..0x{offset + length - 1:X}] is outside the file (0..0x{vlen - 1:X}).");
+                await _shell.RunOnUiAsync(() =>
+                {
+                    for (int i = 0; i < length; i++) Buffer.Delete(offset);
+                    SyncBufferState();
+                });
+                return ToolResult.Ok(
+                    $"deleted {length} byte(s) at 0x{offset:X}",
+                    $"Deleted {length} byte(s) at 0x{offset:X}; the file is now {Buffer.VirtualLength:N0} bytes. Unsaved - call save to persist.");
+            }),
+
+        new DelegateClientTool(
             "save",
             "Save all edits to the file on disk.",
             [],
