@@ -825,10 +825,42 @@
           }
         ]
       }
+    },
+    "hdf5-ai-act-set-view": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hdf5/ViewModels/Hdf5ViewModel.Ai.cs",
+          "class": "Hdf5ViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hdf5/ViewModels/Hdf5ViewModel.Ai.cs",
+          "class": "Hdf5ViewModel",
+          "method": "SetViewToolAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "SettingTheFilters_AndTheDetails_LeavesThePageAsTypingAndTheToggleDo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/Hdf5AgentTests.cs",
+            "class": "Hdf5AgentTests",
+            "method": "SettingTheAxes_AndTheColumnWindow_LeavesThePageAsTheSliceBarDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 71,
+  "changed_sets": 73,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -852,6 +884,7 @@
     "executable-ai-act-scan-with-antivirus",
     "executable-ai-act-show-dependency",
     "executable-ai-act-show-section",
+    "hdf5-ai-act-set-view",
     "pdf-ai-act-convert",
     "pdf-ai-act-extract-images",
     "pdf-ai-act-redo",

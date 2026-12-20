@@ -145,7 +145,7 @@ public sealed class Hdf5ViewModelAiTests
     {
         using var vm = await OpenAsync();
         Assert.IsTrue(vm.GetClientTools().All(t => t.Safety == ToolSafety.SafeOperation));
-        CollectionAssert.AreEquivalent(new[] { "hdf5_list", "hdf5_describe", "hdf5_read", "hdf5_select" },
+        CollectionAssert.AreEquivalent(new[] { "hdf5_list", "hdf5_describe", "hdf5_read", "hdf5_select", "hdf5_set_view" },
             vm.GetClientTools().Select(t => t.Name).ToArray());
     }
 }

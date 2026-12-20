@@ -106,7 +106,7 @@ action:Git/Git_BranchButton  no-tool: deliberate (git-ai-act) - changing the rep
 action:Git/Git_ManagerButton  no-tool: starts another program
 action:Git/Git_PullButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
 action:Git/Git_RemoveWorktreeButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
-action:Hdf5/Hdf5_DetailsToggle  unreviewed
+
 action:Help/Help_IndexButton  unreviewed
 action:Hex/Hex_EditMode  unreviewed
 action:Hex/Hex_EvalPane  unreviewed
@@ -764,17 +764,17 @@ action:Git/Git_LastCommitLine  no-tool: a readout; the model is told it (git-ai-
 action:Git/Git_StatusLine  no-tool: a readout; the model is told it (git-ai-context)
 action:Git/Git_Viewlet  no-tool: the viewlet itself
 action:Git/Git_WorktreeBadge  no-tool: a readout; git_worktrees tells the model the same
-action:Hdf5/Hdf5_AttributeFilter  unreviewed
-action:Hdf5/Hdf5_Attributes  unreviewed
-action:Hdf5/Hdf5_ColumnOffset  unreviewed
-action:Hdf5/Hdf5_GroupSummary  unreviewed
-action:Hdf5/Hdf5_ObjectDetails  unreviewed
-action:Hdf5/Hdf5_SliceColAxis  unreviewed
-action:Hdf5/Hdf5_SliceRowAxis  unreviewed
-action:Hdf5/Hdf5_StorageDetails  unreviewed
-action:Hdf5/Hdf5_Table  unreviewed
-action:Hdf5/Hdf5_TreeFilter  unreviewed
-action:Hdf5/Hdf5View  unreviewed
+
+action:Hdf5/Hdf5_Attributes  no-tool: a readout; hdf5_describe gives the model the attributes and the page context the selected object's
+
+action:Hdf5/Hdf5_GroupSummary  no-tool: a readout; the page context gives the model the group's members by kind
+action:Hdf5/Hdf5_ObjectDetails  no-tool: a readout; hdf5_describe gives the model the object's details
+
+
+action:Hdf5/Hdf5_StorageDetails  no-tool: a readout; hdf5_describe gives the model the object's storage
+action:Hdf5/Hdf5_Table  no-tool: a readout; the page context holds the rows on screen and hdf5_read gives the model any part of the dataset
+
+action:Hdf5/Hdf5View  no-tool: the page itself, not something a user does
 action:Help/Help_Document  unreviewed
 action:Help/Help_OtherResults  unreviewed
 action:Help/Help_SearchBox  unreviewed

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using Avalonia.Controls;
 using Nexaflow.Features.Hdf5.ViewModels;
 using Nexaflow.Visuals.Avalonia.Common.Trees;
 
@@ -123,5 +124,90 @@ public class Hdf5AgentTests
 
         run.AssertCalledOnce("hdf5_select");
         Assert.AreEqual(byHand.Context, byAgent.Context, "the same tree open, the same object and rows shown");
+    });
+
+    private static async Task SelectedAsync(OpenedPage page, string path)
+    {
+        await page.CalledAsync("hdf5_select", new JsonObject { ["path"] = path });
+        await ShownAsync(page, path);
+    }
+
+    private static Task ReadyAsync(OpenedPage page) =>
+        page.SettleUntilAsync(() => ModelOf(page).IsContextReady && ModelOf(page).Table is { Window.Count: > 0 }, "the rows are read");
+
+    [TestMethod]
+    [AgentCovers("tool:Hdf5/hdf5_set_view")]
+    [AgentCovers("action:Hdf5/Hdf5_DetailsToggle")]
+    [AgentCovers("action:Hdf5/Hdf5_TreeFilter")]
+    [AgentCovers("action:Hdf5/Hdf5_AttributeFilter")]
+    [CoversNode("hdf5-ai-act-set-view")]
+    public void SettingTheFilters_AndTheDetails_LeavesThePageAsTypingAndTheToggleDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hdf5());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hdf5());
+        await SelectedAsync(byHand, "/measurements/temperature");
+        await SelectedAsync(byAgent, "/measurements/temperature");
+
+        var closed = ModelOf(byHand).DetailsOpen;
+        byHand.Toggle("Hdf5_DetailsToggle");
+        await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["details"] = !closed });
+        Assert.AreEqual(!closed, ModelOf(byHand).DetailsOpen);
+        Assert.AreEqual(ModelOf(byHand).DetailsOpen, ModelOf(byAgent).DetailsOpen);
+
+        byHand.TypeInto("Hdf5_TreeFilter", "temp");
+        await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["tree_filter"] = "temp" });
+        Assert.AreEqual("temp", ModelOf(byAgent).TreeFilter);
+        Assert.AreEqual(byHand.Context, byAgent.Context, "the same tree shown, and so the same told");
+
+        byHand.TypeInto("Hdf5_AttributeFilter", "zzz");
+        await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["attribute_filter"] = "zzz" });
+        Assert.AreEqual("zzz", ModelOf(byAgent).AttributeFilter);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        byHand.TypeInto("Hdf5_TreeFilter", "");
+        await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["tree_filter"] = "" });
+        Assert.AreEqual(string.Empty, ModelOf(byAgent).TreeFilter, "empty text clears the filter");
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        StringAssert.Contains((await byAgent.CalledAsync("hdf5_set_view")).AnswerToStep(0), "Give at least one");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Hdf5/hdf5_set_view")]
+    [AgentCovers("action:Hdf5/Hdf5_SliceRowAxis")]
+    [AgentCovers("action:Hdf5/Hdf5_SliceColAxis")]
+    [AgentCovers("action:Hdf5/Hdf5_ColumnOffset")]
+    [CoversNode("hdf5-ai-act-set-view")]
+    public void SettingTheAxes_AndTheColumnWindow_LeavesThePageAsTheSliceBarDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Hdf5());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Hdf5());
+        await SelectedAsync(byHand, "/measurements/frames");
+        await SelectedAsync(byAgent, "/measurements/frames");
+
+        byHand.Pick("Hdf5_SliceRowAxis", ModelOf(byHand).Table!.Slice.Axes[0]);
+        await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["row_axis"] = 0 });
+        await ReadyAsync(byHand); await ReadyAsync(byAgent);
+        Assert.AreEqual(0, ModelOf(byAgent).Table!.Slice.RowAxis!.Dimension);
+        Assert.AreEqual(ModelOf(byHand).Table!.Slice.ColumnAxis!.Dimension, ModelOf(byAgent).Table!.Slice.ColumnAxis!.Dimension);
+        Assert.AreEqual(byHand.Context, byAgent.Context, "the same rows shown, and so the same told");
+
+        byHand.Pick("Hdf5_SliceColAxis", ModelOf(byHand).Table!.Slice.Axes[1]);
+        await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["column_axis"] = 1 });
+        await ReadyAsync(byHand); await ReadyAsync(byAgent);
+        Assert.AreEqual(1, ModelOf(byAgent).Table!.Slice.ColumnAxis!.Dimension);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        StringAssert.Contains((await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["row_axis"] = 9 })).AnswerToStep(0), "A dimension is 0 to 2");
+
+        await SelectedAsync(byHand, "/measurements/matrix");
+        await SelectedAsync(byAgent, "/measurements/matrix");
+        byHand.Named<Slider>("Hdf5_ColumnOffset").Value = 20;
+        byHand.Settle();
+        await byAgent.CalledAsync("hdf5_set_view", new JsonObject { ["column_offset"] = 20 });
+        await ReadyAsync(byHand); await ReadyAsync(byAgent);
+        Assert.AreEqual(20, ModelOf(byAgent).Table!.Slice.ColumnOffset);
+        Assert.AreEqual(ModelOf(byHand).Table!.Slice.ColumnOffset, ModelOf(byAgent).Table!.Slice.ColumnOffset);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
     });
 }
