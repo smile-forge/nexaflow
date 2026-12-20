@@ -364,32 +364,32 @@ action:ProductManager/Product_VersionMenu  unreviewed
 action:ProductManager/ProductSearch_OpenRow  unreviewed
 action:ProductManager/ProductSearch_ShowInGraph  unreviewed
 action:Projects/Projects_AiSummaryEdit  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_AiSummaryOverflow  unreviewed
+action:Projects/Projects_AiSummaryOverflow  no-tool: visual - expands the summary to its full length; read_project gives the model all of it
 action:Projects/Projects_AiSummarySave  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Archive  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_BacklogViewlet_OpenProject  unreviewed
+action:Projects/Projects_BacklogViewlet_OpenProject  no-tool: opens the project's page in a tab, as open_project does for a project of the list
 action:Projects/Projects_Detail_AddCriterion  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Detail_AddTodo  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Detail_DeleteTodo  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Detail_PlanWithAi  unreviewed
+action:Projects/Projects_Detail_PlanWithAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
 action:Projects/Projects_Detail_Progress  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Detail_RemoveCriterion  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Detail_RowProgress  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
 action:Projects/Projects_Detail_SaveItem  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Detail_TaskToAi  unreviewed
-action:Projects/Projects_Detail_Upgrade  unreviewed
-action:Projects/Projects_OpenFiles  unreviewed
-action:Projects/Projects_OpenProject  unreviewed
+action:Projects/Projects_Detail_TaskToAi  no-tool: starts a conversation about the item; the assistant is the one being asked, and read_backlog_item gives it the item
+action:Projects/Projects_Detail_Upgrade  no-tool: gap - deliberate in projects-ai-act (the project's files are edited by the person; the model reads); a decision for the maintainer
+
+
 action:Projects/Projects_Reactivate  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/Projects_Refresh  unreviewed
+
 action:Projects/Projects_Shelf  no-tool: gap - deliberate in projects-ai-act (the project's state and backlog are edited by the person; the model reads); a decision for the maintainer
-action:Projects/ProjectsConfig_AddStatus  unreviewed
-action:Projects/ProjectsConfig_BrowseArchive  unreviewed
-action:Projects/ProjectsConfig_BrowseProject  unreviewed
-action:Projects/ProjectsConfig_BrowseShelf  unreviewed
-action:Projects/ProjectsConfig_MoveDown  unreviewed
-action:Projects/ProjectsConfig_MoveUp  unreviewed
-action:Projects/ProjectsConfig_RemoveStatus  unreviewed
+action:Projects/ProjectsConfig_AddStatus  no-tool: gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
+action:Projects/ProjectsConfig_BrowseArchive  no-tool: gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
+action:Projects/ProjectsConfig_BrowseProject  no-tool: gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
+action:Projects/ProjectsConfig_BrowseShelf  no-tool: gap - opens a folder picker for a setting; the model has no tool for a feature's settings to write what would be picked
+action:Projects/ProjectsConfig_MoveDown  no-tool: gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
+action:Projects/ProjectsConfig_MoveUp  no-tool: gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
+action:Projects/ProjectsConfig_RemoveStatus  no-tool: gap - the model has no tool for a feature's settings (the Options pages); the backlog statuses are one
 
 
 

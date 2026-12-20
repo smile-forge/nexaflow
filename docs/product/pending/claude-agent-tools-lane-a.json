@@ -818,10 +818,67 @@
           }
         ]
       }
+    },
+    "projects-ai-act-refresh-projects": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectListTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "RefreshProjects_ListsWhatIsOnDisk_AsTheRefreshButtonDoes"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-open-project": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectListTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "OpenProjectAndItsFiles_AskTheShellAsTheListsButtonsDo"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-open-project-files": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectListTools.cs"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectsAgentTests.cs",
+            "class": "ProjectsAgentTests",
+            "method": "OpenProjectAndItsFiles_AskTheShellAsTheListsButtonsDo"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 79,
+  "changed_sets": 85,
   "touched_nodes": [
     "code-ai-act-run-editor-command",
     "code-ai-act-set-encoding",
@@ -838,6 +895,9 @@
     "log-viewer-ai-act-set-encoding",
     "log-viewer-ai-act-set-regex-filter",
     "log-viewer-ai-act-set-view-options",
+    "projects-ai-act-open-project",
+    "projects-ai-act-open-project-files",
+    "projects-ai-act-refresh-projects",
     "scratchpad-ai-act-delete-from-bin",
     "scratchpad-ai-act-empty-recycle-bin",
     "scratchpad-ai-act-list-recycle-bin",
