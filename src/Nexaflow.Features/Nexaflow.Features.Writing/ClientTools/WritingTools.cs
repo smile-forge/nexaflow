@@ -47,6 +47,7 @@ internal static class WritingTools
 
         if (vm.Format.WritesAsTyped) tools.Add(SetDocument(vm));
         if (vm.HasViewChoice) tools.Add(SetViewMode(vm));
+        if (vm.Format.Unit == WritingUnit.Paragraphs) tools.AddRange(WritingFormattingTools.For(vm));
         tools.AddRange(WritingViewTools.For(vm));
         return tools;
     }

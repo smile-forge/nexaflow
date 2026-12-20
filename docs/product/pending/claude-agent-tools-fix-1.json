@@ -503,10 +503,94 @@
           }
         ]
       }
+    },
+    "writing-ai-act-list-formatting": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingFormattingTools.cs",
+          "class": "WritingFormattingTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "SelectText_PicksOutWhatDraggingAcrossItDoes_AndListFormattingNamesWhatThePageOffersThere"
+          }
+        ]
+      }
+    },
+    "writing-ai-act-select-text": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingFormattingTools.cs",
+          "class": "WritingFormattingTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "SelectText_PicksOutWhatDraggingAcrossItDoes_AndListFormattingNamesWhatThePageOffersThere"
+          }
+        ]
+      }
+    },
+    "writing-ai-act-apply-formatting": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ClientTools/WritingFormattingTools.cs",
+          "class": "WritingFormattingTools",
+          "method": "Apply"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "Bold_AndItalic_AreSetAsTheirToolbarButtonsSetThem_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "FontAndSize_AreEnteredAsTheToolbarsBoxesTakeThem_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "ColourAndUnderline_AreChosenAsTheirToolbarListsChooseThem_OnceTheUserAllows"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/WritingFormattingAgentTests.cs",
+            "class": "WritingFormattingAgentTests",
+            "method": "ParagraphStyleAndAlignment_AreSetAsTheToolbarSetsThem_OnceTheUserAllows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 46,
+  "changed_sets": 52,
   "touched_nodes": [
     "hex-ai-act-delete-bytes",
     "hex-ai-act-insert-bytes",
@@ -531,6 +615,9 @@
     "projects-ai-act-shelve-project",
     "projects-ai-act-upgrade-project",
     "projects-ai-context-summary",
-    "projects-buckets"
+    "projects-buckets",
+    "writing-ai-act-apply-formatting",
+    "writing-ai-act-list-formatting",
+    "writing-ai-act-select-text"
   ]
 }
