@@ -349,6 +349,33 @@ public class CodeViewTests
         second.Close();
     });
 
+    /// <summary>
+    /// A code file of five megabytes — a hundred thousand lines, every one a comment — opens to be edited, mapped and shown in seconds: its
+    /// map reads the file's top-level nodes in one pass, and the page lays it once, as code, rather than first as one long paragraph of prose
+    /// for being handed its document before its language.
+    /// </summary>
+    [TestMethod]
+    public void AFileOfFiveMegabytes_OpensToBeEdited_InSeconds() => HeadlessShell.RunAsync(async () =>
+    {
+        var lines = new System.Text.StringBuilder();
+        for (var line = 0; lines.Length < 5_400_000; line++) lines.Append("// line ").Append(line).AppendLine(" of a file of five megabytes");
+        var path = Sample("big.cs", lines.ToString());
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var page = Page(path);
+        await page.EnsureLoadedAsync();
+        var view = new CodeView(page);
+        var window = Show(view);
+        clock.Stop();
+
+        Assert.IsFalse(page.IsReadOnlyMode, "under the limit, it is there to be edited");
+        Assert.IsTrue(page.LineCount > 100_000, "the whole file is held");
+        Assert.IsTrue(clock.Elapsed.TotalSeconds < 20, $"opening it took {clock.Elapsed.TotalSeconds:0.0}s");
+
+        view.Dispose();
+        window.Close();
+    });
+
     [TestMethod]
     [CoversNode("code-reload")]
     public void ClosingThePage_LetsGoOfTheFilesWatch() => HeadlessShell.RunAsync(async () =>

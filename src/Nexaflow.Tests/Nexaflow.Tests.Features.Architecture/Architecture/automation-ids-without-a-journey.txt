@@ -123,8 +123,7 @@ WindowsApps_RemoveFromList
 
 
 # src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml
-Editor_ReadOnlyBanner
-Editor_ReadOnlyIndicator
+
 Editor_UnsavedIndicator
 
 # src/Nexaflow.Shell/Windows/NexaWindow.axaml

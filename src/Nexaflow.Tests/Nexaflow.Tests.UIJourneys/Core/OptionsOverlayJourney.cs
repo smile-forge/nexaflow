@@ -39,6 +39,22 @@ public abstract class OptionsOverlayJourney : UiJourneyTestBase
     /// </summary>
     protected void CloseOptions() => CheckInvoke("Options button (close)", "Chrome_OptionsButton");
 
+    /// <summary>
+    /// Picks <paramref name="display"/> in a setting's list (<c>cfg_&lt;Property&gt;</c>), and says whether it is what the closed list now shows: the
+    /// words it draws, as a reader sees them.
+    /// </summary>
+    protected bool ChooseSetting(string automationId, string display)
+    {
+        if (WaitForId(automationId, 5)?.AsComboBox() is not { } choice) return false;
+        try
+        {
+            choice.Select(display);
+            choice.Collapse();
+        }
+        catch { return false; }
+        return WaitForFs(() => choice.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Name == display), 3);
+    }
+
     /// <summary>Cancel, then the chrome toggle if Cancel did not close it — the panel's own dismissal is what
     /// gets exercised, and a modal left open still cannot survive the test.</summary>
     protected void CancelOptions()
