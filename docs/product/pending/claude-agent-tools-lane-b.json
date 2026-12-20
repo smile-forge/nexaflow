@@ -1119,10 +1119,162 @@
           }
         ]
       }
+    },
+    "font-ai-act-show-font": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Assistant.cs",
+          "class": "FontViewModel",
+          "method": "ListTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "ShowFont_SelectsTheFontAsAClickOnItsRowDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "ShowFont_ChoosesTheFaceAsItsChipDoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "ShowFont_TurnsTheGlyphMapAsPrevAndNextDo"
+          }
+        ]
+      }
+    },
+    "font-ai-act-read-glyph-map": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Assistant.cs",
+          "class": "FontViewModel",
+          "method": "ListTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "ReadGlyphMap_ReadsAPageOfCharacters_WithoutTurningTheMap"
+          }
+        ]
+      }
+    },
+    "font-ai-act-set-font-preview": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Assistant.cs",
+          "class": "FontViewModel",
+          "method": "ListTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "SetFontPreview_SetsTheTextAndSizeAsTheBoxAndSliderDo"
+          }
+        ]
+      }
+    },
+    "font-ai-act-list-installed-fonts": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Assistant.cs",
+          "class": "FontViewModel",
+          "method": "ListTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "ListInstalledFonts_NamesTheFamiliesTheNameFilterKeeps_AndChangesNothing"
+          }
+        ]
+      }
+    },
+    "font-ai-act-add-installed-font": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Assistant.cs",
+          "class": "FontViewModel",
+          "method": "ListTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "AddInstalledFont_PutsTheFamilyOnTheListAsPickingItsRowDoes"
+          }
+        ]
+      }
+    },
+    "font-ai-act-add-font-file": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Assistant.cs",
+          "class": "FontViewModel",
+          "method": "ListTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "AddFontFile_ReadsTheFileOntoTheList_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "font-ai-act-remove-font": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Assistant.cs",
+          "class": "FontViewModel",
+          "method": "ListTools"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/FontAgentTests.cs",
+            "class": "FontAgentTests",
+            "method": "RemoveFont_TakesTheFontOffTheListAsItsCrossDoes"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 96,
+  "changed_sets": 110,
   "touched_nodes": [
     "audio-ai-act",
     "audio-ai-act-edit-tags",
@@ -1146,6 +1298,13 @@
     "executable-ai-act-scan-with-antivirus",
     "executable-ai-act-show-dependency",
     "executable-ai-act-show-section",
+    "font-ai-act-add-font-file",
+    "font-ai-act-add-installed-font",
+    "font-ai-act-list-installed-fonts",
+    "font-ai-act-read-glyph-map",
+    "font-ai-act-remove-font",
+    "font-ai-act-set-font-preview",
+    "font-ai-act-show-font",
     "hdf5-ai-act-set-view",
     "model3d-ai-act-reset-view",
     "model3d-ai-act-view-from",

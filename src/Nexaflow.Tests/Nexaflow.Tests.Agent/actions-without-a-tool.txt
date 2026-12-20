@@ -91,17 +91,17 @@ action:Executable/Executable_LocateDependency  no-tool: reveals a file in the fi
 
 
 
-action:Font/FontAddButton  unreviewed
-action:Font/FontCopyName  unreviewed
-action:Font/FontCopyPath  unreviewed
-action:Font/FontFaceChip  unreviewed
-action:Font/FontGlyphCell  unreviewed
-action:Font/FontGlyphNextPage  unreviewed
-action:Font/FontGlyphPrevPage  unreviewed
-action:Font/FontPickerCancel  unreviewed
-action:Font/FontPickerLoadFile  unreviewed
-action:Font/FontPickerRow  unreviewed
-action:Font/FontRemoveButton  unreviewed
+
+action:Font/FontCopyName  no-tool: the clipboard is the person's
+action:Font/FontCopyPath  no-tool: the clipboard is the person's
+
+action:Font/FontGlyphCell  no-tool: the clipboard is the person's; read_glyph_map gives the model the characters
+
+
+action:Font/FontPickerCancel  no-tool: closes the picker the model does not need; add_installed_font and add_font_file take the choice straight
+
+
+
 action:Git/Git_BranchButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
 action:Git/Git_ManagerButton  no-tool: starts another program
 action:Git/Git_PullButton  no-tool: deliberate (git-ai-act) - changing the repository is the user's
@@ -751,14 +751,14 @@ action:Executable/Executable_StringList  no-tool: a readout; read_section gives 
 
 
 action:Executable/ExecutableView  no-tool: the page itself, not something a user does
-action:Font/FontDetailsPanel  unreviewed
-action:Font/FontGlyphMap  unreviewed
-action:Font/FontList  unreviewed
-action:Font/FontPickerList  unreviewed
-action:Font/FontPickerSearch  unreviewed
-action:Font/FontPreviewInput  unreviewed
-action:Font/FontSizeSlider  unreviewed
-action:Font/FontView  unreviewed
+action:Font/FontDetailsPanel  no-tool: a readout; get_font_details gives the model the details
+action:Font/FontGlyphMap  no-tool: a readout; read_glyph_map gives the model the glyph map
+
+action:Font/FontPickerList  no-tool: a readout; list_installed_fonts gives the model the installed families
+action:Font/FontPickerSearch  no-tool: an input list_installed_fonts takes as 'filter'
+
+
+action:Font/FontView  no-tool: the page itself, not something a user does
 action:Git/Git_ActionResult  no-tool: a readout of what the user's own action did
 action:Git/Git_LastCommitLine  no-tool: a readout; the model is told it (git-ai-context)
 action:Git/Git_StatusLine  no-tool: a readout; the model is told it (git-ai-context)

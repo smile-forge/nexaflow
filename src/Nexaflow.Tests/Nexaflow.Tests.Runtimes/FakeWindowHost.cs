@@ -28,8 +28,11 @@ internal sealed class FakeWindowHost : IWindowHost
     public void ShowAtPointer() { }
     public void OpenOptionsAt(string configName) { }
     public void OpenConfigureAt(Workspace? workspace, string configName) { }
-    public void ShowOverlay(object overlayViewModel) { }
-    public void CloseOverlay() { }
+    public void ShowOverlay(object overlayViewModel) => Overlay = overlayViewModel;
+
+        /// <summary>The feature overlay the window is showing, or null.</summary>
+        public object? Overlay { get; private set; }
+    public void CloseOverlay() => Overlay = null;
 
     public WindowPlacement? IntendedPlacement { get; set; }
     public void OpenAt(WindowPlacement placement) => IntendedPlacement = placement;
