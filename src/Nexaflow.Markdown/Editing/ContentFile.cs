@@ -11,26 +11,29 @@ namespace Nexaflow.Markdown.Editing;
 /// <summary>What a <see cref="ContentFile"/> is opened to do: be read, or be read and later written.</summary>
 public enum ContentFileAccess
 {
-    /// <summary>Read only, for as long as it is open: never held against other writers, never written — what a log is.</summary>
+    /// <summary>Read only, for as long as it is open: never kept for an edit, never written — what a log is.</summary>
     ReadOnly,
 
-    /// <summary>Read, while other programs may go on writing it, until it is held for an edit (<see cref="ContentFile.HoldForEdit"/>).</summary>
+    /// <summary>Read, while other programs may go on writing it, until it is kept for an edit (<see cref="ContentFile.KeepForEdit()"/>).</summary>
     Editable,
 }
 
-/// <summary>What came of asking to hold a file for an edit (<see cref="ContentFile.HoldForEdit"/>).</summary>
+/// <summary>What came of asking to keep a file for an edit (<see cref="ContentFile.KeepForEdit()"/>), or of holding one (<see cref="FileHold.Take"/>).</summary>
 public enum ContentFileHold
 {
     /// <summary>Held: no other program can write it until it is let go.</summary>
     Held,
 
+    /// <summary>Copied as it was read, into memory: other programs may go on writing the file, and an edit reads none of what they write.</summary>
+    Copied,
+
     /// <summary>It changed on disk since it was read, so it has to be read again before anything is written over what it said.</summary>
     Changed,
 
-    /// <summary>Another program has it open to write, so it cannot be held.</summary>
+    /// <summary>Another program has it open to write, so it can be neither held nor copied as one moment has it.</summary>
     WrittenElsewhere,
 
-    /// <summary>It was opened read only, so it is never held.</summary>
+    /// <summary>It was opened read only, so it is never kept for an edit.</summary>
     ReadOnly,
 }
 
@@ -51,8 +54,14 @@ public enum ContentFileHold
 /// </para>
 /// <para>
 /// <strong>Opened to be read, shared with writers.</strong> Another program may go on writing the file while it is shown; a log grows
-/// (<see cref="Scan"/> takes up what was added), and a file changed under an unedited view is read again by whoever shows it. Only an
-/// <see cref="ContentFileAccess.Editable"/> file, at its first edit, is held against other writers (<see cref="HoldForEdit"/>).
+/// (<see cref="Scan"/> takes up what was added), and a file changed under an unedited view is read again by whoever shows it.
+/// </para>
+/// <para>
+/// <strong>Kept as it was read while it is edited.</strong> A document over the file names its blocks and reads them when they are asked for,
+/// so what was not edited has to stay as it was read for as long as the edit does. At its first edit an
+/// <see cref="ContentFileAccess.Editable"/> file is kept (<see cref="KeepForEdit()"/>): its bytes copied into memory, where they fit in what
+/// memory allows (<see cref="CopyRoom"/>), and the file let go, so other programs may go on writing it; held against other writers otherwise.
+/// A save holds the file only while it writes (<see cref="FileHold.ForSave"/>), writing the blocks it was kept as with the edits woven in.
 /// </para>
 /// </summary>
 public sealed class ContentFile : IDisposable
@@ -64,6 +73,9 @@ public sealed class ContentFile : IDisposable
     public const int CachedBlocks = 64;
 
     private readonly object _gate = new();
+
+    /// <summary>Taken while the file is kept for an edit, which reads the whole of it, so <see cref="_gate"/> is not.</summary>
+    private readonly object _keeping = new();
     private readonly List<ContentFileBlock> _blocks = [];
     private readonly int _blockBytes;
 
@@ -73,30 +85,32 @@ public sealed class ContentFile : IDisposable
     /// <summary>The blocks decoded, the last read first.</summary>
     private readonly LinkedList<(int Block, string Text)> _recent = new();
 
-    private SafeFileHandle _handle;
+    /// <summary>What the file's bytes are read from: the file as it was opened, or what it was kept as for an edit.</summary>
+    private ContentFileBytes _bytes;
     private long _scanned;
     private long _characters;
     private DateTime _written;
     private bool _held;
+    private bool _copied;
     private bool _disposed;
 
-    /// <summary>How many reads are under way on the handle each took, which closing or swapping the handle waits for.</summary>
+    /// <summary>How many reads are under way on the bytes each took, which letting them go or swapping them waits for.</summary>
     private int _reading;
 
-    /// <summary>Handles let go of while a read was under way, closed once none is.</summary>
-    private readonly List<SafeFileHandle> _retired = [];
+    /// <summary>What bytes were read from, let go of while a read was under way, closed once none is.</summary>
+    private readonly List<ContentFileBytes> _retired = [];
 
     /// <summary>Where each block's characters start, counted from the file's first — and, one past the last, where the last ends — kept as blocks are scanned.</summary>
     private readonly List<long> _charStarts = [0];
 
-    private ContentFile(string path, SafeFileHandle handle, Encoding encoding, int preamble, long from, ContentFileAccess access, int blockBytes)
+    private ContentFile(string path, ContentFileBytes bytes, Encoding encoding, int preamble, long from, ContentFileAccess access, int blockBytes)
     {
         this.Path = path;
         this.Encoding = encoding;
         this.Preamble = preamble;
         this.From = from;
         this.Access = access;
-        _handle = handle;
+        _bytes = bytes;
         _blockBytes = blockBytes;
         _scanned = from;
         _written = File.GetLastWriteTimeUtc(path);
@@ -120,8 +134,33 @@ public sealed class ContentFile : IDisposable
     /// <summary>What it was opened to do.</summary>
     public ContentFileAccess Access { get; }
 
-    /// <summary>Whether it is held against other writers, after <see cref="HoldForEdit"/>.</summary>
+    /// <summary>Whether it is held against other writers, kept for an edit (<see cref="KeepForEdit()"/>) where no copy of it could be.</summary>
     public bool IsHeld => _held;
+
+    /// <summary>Whether its bytes are a copy in memory, kept for an edit (<see cref="KeepForEdit()"/>): the file itself is not read again.</summary>
+    public bool IsCopied => _copied;
+
+    /// <summary>
+    /// The file as it was scanned — how long, and when it was last written as it was opened — which it has to still be for it to be kept for an
+    /// edit, and for a save to write over it without asking (<see cref="FileHold.ForSave"/>).
+    /// </summary>
+    public FileAsRead AsScanned
+    {
+        get { lock (_gate) return new FileAsRead(_scanned, _written); }
+    }
+
+    /// <summary>The most bytes a copy kept for an edit takes (<see cref="KeepForEdit()"/>): a file longer is held against other writers instead.</summary>
+    public const long MostCopied = 256L * 1024 * 1024;
+
+    /// <summary>
+    /// How many bytes a copy kept for an edit may take now: a quarter of the memory the machine had free when it was last measured, and no more
+    /// than <see cref="MostCopied"/> — so a copy never crowds out what else is running.
+    /// </summary>
+    public static long CopyRoom()
+    {
+        var memory = GC.GetGCMemoryInfo();
+        return Math.Clamp((memory.TotalAvailableMemoryBytes - memory.MemoryLoadBytes) / 4, 0, MostCopied);
+    }
 
     /// <summary>How many blocks have been scanned.</summary>
     public int BlockCount { get { lock (_gate) return _blocks.Count; } }
@@ -148,7 +187,7 @@ public sealed class ContentFile : IDisposable
     {
         if (!Reads(encoding)) throw new ArgumentException($"{encoding.WebName} cannot be read a block at a time", nameof(encoding));
 
-        return new ContentFile(path, Shared(path), encoding, preamble, preamble, access, Math.Max(blockBytes, 16));
+        return new ContentFile(path, new HandleBytes(Shared(path)), encoding, preamble, preamble, access, Math.Max(blockBytes, 16));
     }
 
     /// <summary>
@@ -161,7 +200,7 @@ public sealed class ContentFile : IDisposable
     {
         if (!Reads(encoding)) throw new ArgumentException($"{encoding.WebName} cannot be read a block at a time", nameof(encoding));
 
-        return new ContentFile(path, Shared(path), encoding, 0, Math.Max(0, from), access, Math.Max(blockBytes, 16));
+        return new ContentFile(path, new HandleBytes(Shared(path)), encoding, 0, Math.Max(0, from), access, Math.Max(blockBytes, 16));
     }
 
     /// <summary>
@@ -171,23 +210,24 @@ public sealed class ContentFile : IDisposable
     /// written is taken up once it is whole.
     /// </summary>
     public int Scan(int most = int.MaxValue, CancellationToken cancel = default, long until = long.MaxValue) =>
-        this.Lent(handle => this.Scan(handle, most, cancel, until));
+        this.Lent(source => this.Scan(source, most, cancel, until));
 
     /// <summary>
-    /// Writes every byte of the file — its mark too — to <paramref name="into"/> as it stands on disk, through the handle it was opened with, so a
-    /// file whose name has since been taken away is written as it was read: what a part of a package nothing changed is saved as.
+    /// Writes every byte of the file — its mark too — to <paramref name="into"/> as it was read: through the handle it was opened with, so a file
+    /// whose name has since been taken away is written as it was read, or from the copy it was kept as for an edit — what a part of a package
+    /// nothing changed is saved as.
     /// </summary>
     public void WriteBytesTo(Stream into, CancellationToken cancel = default) =>
-        this.Lent(handle =>
+        this.Lent(source =>
         {
             var bytes = new byte[BlockBytes];
-            var (at, end) = (0L, RandomAccess.GetLength(handle));
+            var (at, end) = (0L, source.Length);
 
             while (at < end)
             {
                 cancel.ThrowIfCancellationRequested();
 
-                var read = RandomAccess.Read(handle, bytes, at);
+                var read = source.Read(bytes, at);
                 if (read <= 0) break;
 
                 into.Write(bytes, 0, read);
@@ -198,9 +238,10 @@ public sealed class ContentFile : IDisposable
         });
 
     /// <summary>What <see cref="Scan(int, CancellationToken, long)"/> does, reading through <paramref name="handle"/>.</summary>
-    private int Scan(SafeFileHandle handle, int most, CancellationToken cancel, long until)
+    /// <summary>What <see cref="Scan(int, CancellationToken, long)"/> does, reading from <paramref name="source"/>.</summary>
+    private int Scan(ContentFileBytes source, int most, CancellationToken cancel, long until)
     {
-        var end = Math.Min(RandomAccess.GetLength(handle), until);
+        var end = Math.Min(source.Length, until);
         var bytes = new byte[_blockBytes + 4];
         var chars = new char[this.Encoding.GetMaxCharCount(bytes.Length)];
         var added = 0;
@@ -213,7 +254,7 @@ public sealed class ContentFile : IDisposable
             cancel.ThrowIfCancellationRequested();
 
             var wanted = (int)Math.Min(bytes.Length, end - from);
-            var read = RandomAccess.Read(handle, bytes.AsSpan(0, wanted), from);
+            var read = source.Read(bytes.AsSpan(0, wanted), from);
             if (read <= 0) break;
 
             // The last block of what is there takes all of it; any other ends where a character starts, so it decodes alone.
@@ -250,12 +291,13 @@ public sealed class ContentFile : IDisposable
     /// feed follows, read in the file's encoding — looked for no further than a megabyte along; a line longer than that is stood in the middle
     /// of, where a character starts. Never before <see cref="From"/>, which a line is taken to start at, nor past the end of the file.
     /// </summary>
-    public long LineStartByte(long at) => this.Lent(handle => this.LineStartByte(handle, at));
+    public long LineStartByte(long at) => this.Lent(source => this.LineStartByte(source, at));
 
     /// <summary>What <see cref="LineStartByte(long)"/> says, reading through <paramref name="handle"/>.</summary>
-    private long LineStartByte(SafeFileHandle handle, long at)
+    /// <summary>What <see cref="LineStartByte(long)"/> says, reading from <paramref name="source"/>.</summary>
+    private long LineStartByte(ContentFileBytes source, long at)
     {
-        var end = RandomAccess.GetLength(handle);
+        var end = source.Length;
         var (feed, back) = (this.Encoding.GetBytes("\n"), this.Encoding.GetBytes("\r"));
         var unit = feed.Length;
 
@@ -266,7 +308,7 @@ public sealed class ContentFile : IDisposable
 
         // From the unit before it, which says whether a line starts at it.
         var bytes = new byte[(int)Math.Min(LineSearchBytes + (2 * unit), end - (at - unit))];
-        var read = RandomAccess.Read(handle, bytes, at - unit);
+        var read = source.Read(bytes, at - unit);
 
         for (var index = 0; index + unit <= read; index += unit)
         {
@@ -318,41 +360,67 @@ public sealed class ContentFile : IDisposable
     }
 
     /// <summary>
-    /// Holds it against other writers for an edit to be written to it — what an <see cref="ContentFileAccess.Editable"/> file does on its first
-    /// edit — after making sure it is still what was scanned: no longer and no newer. Holding a held file again holds it.
+    /// Keeps what was read for an edit to be written over it — what an <see cref="ContentFileAccess.Editable"/> file does on its first edit — once
+    /// the file is known to still be what was scanned: no longer and no newer. Copied into memory where it fits in <see cref="CopyRoom"/>, and the
+    /// file let go, so other programs may go on writing it and the edit reads nothing they write; held against other writers otherwise. Keeping a
+    /// kept file again keeps it.
     /// </summary>
-    public ContentFileHold HoldForEdit()
+    public ContentFileHold KeepForEdit() => this.KeepForEdit(CopyRoom());
+
+    /// <summary>What <see cref="KeepForEdit()"/> does, copying a file no longer than <paramref name="copyRoom"/> bytes and holding a longer one.</summary>
+    public ContentFileHold KeepForEdit(long copyRoom)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (this.Access == ContentFileAccess.ReadOnly) return ContentFileHold.ReadOnly;
-        if (_held) return ContentFileHold.Held;
 
-        lock (_gate)
+        lock (_keeping)
         {
-            var taken = FileHold.Take(this.Path, new FileAsRead(_scanned, _written), out var hold);
+            if (_copied) return ContentFileHold.Copied;
+            if (_held) return ContentFileHold.Held;
+
+            // Held while it is compared and copied, so nothing is written between the two, nor while it is copied.
+            var taken = FileHold.Take(this.Path, this.AsScanned, out var hold);
             if (hold is null) return taken;
 
-            // What reads the one it held is under way on keeps it until it is done.
-            this.Retire(_handle);
-            _handle = hold.Handle;
-            _held = true;
-        }
+            ContentFileBytes kept;
+            if (RandomAccess.GetLength(hold.Handle) <= copyRoom)
+            {
+                using (hold) kept = CopiedBytes.Of(hold.Handle);
+            }
+            else kept = new HandleBytes(hold.Handle);
 
-        return ContentFileHold.Held;
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    kept.Dispose();
+                    throw new ObjectDisposedException(nameof(ContentFile));
+                }
+
+                // What reads the bytes it read is under way on keeps them until it is done.
+                this.Retire(_bytes);
+                _bytes = kept;
+                (_copied, _held) = (kept is CopiedBytes, kept is HandleBytes);
+            }
+
+            return _copied ? ContentFileHold.Copied : ContentFileHold.Held;
+        }
     }
 
     /// <summary>
     /// Saves <paramref name="document"/> to <paramref name="path"/> in <paramref name="encoding"/>, with its mark where <paramref name="preamble"/>
-    /// says: written whole to a file beside it and put in its place, so a save that fails leaves the file as it was. The document is then held
-    /// over the file it was saved to (<see cref="EditedDocument.Rebase"/>), with everything that could be taken back kept, and that file —
-    /// opened with <paramref name="access"/>, and held against other writers where <paramref name="hold"/> says — is what comes back.
-    /// Whatever stood over the file before keeps reading the version it had until nothing holds it.
+    /// says: written whole to a file beside it and put in its place, so a save that fails leaves the file as it was — the file at
+    /// <paramref name="path"/> held against other writers while it is, once it is known to still be as <paramref name="asRead"/> says
+    /// (<see cref="FileHold.ForSave"/>). The document is then held over the file it was saved to (<see cref="EditedDocument.Rebase"/>), with
+    /// everything that could be taken back kept, and that file — opened with <paramref name="access"/>, and kept for an edit where
+    /// <paramref name="keep"/> says (<see cref="KeepForEdit()"/>) — is what comes back. Whatever stood over the file before keeps reading the
+    /// version it had until nothing holds it.
     /// </summary>
-    public static ContentFile Save(EditedDocument document, string path, Encoding encoding, bool preamble,
-                                   ContentFileAccess access = ContentFileAccess.Editable, bool hold = true)
+    public static ContentFile Save(EditedDocument document, string path, Encoding encoding, bool preamble, FileAsRead? asRead,
+                                   ContentFileAccess access = ContentFileAccess.Editable, bool keep = true)
     {
-        var saved = WriteOut(document.Current, path, encoding, preamble, access, hold);
+        var saved = WriteOut(document.Current, path, encoding, preamble, asRead, access, keep);
 
         document.Rebase(ContentDocument.Of(saved));
         document.MarkSaved();
@@ -362,25 +430,31 @@ public sealed class ContentFile : IDisposable
 
     /// <summary>
     /// The writing half of <see cref="Save"/>: <paramref name="version"/> written to <paramref name="path"/> beside it and put in its place, and the
-    /// file it now is, opened, scanned and held as <see cref="Save"/> says — touching no document, so it can be done away from whatever shows
+    /// file it now is, opened, scanned and kept as <see cref="Save"/> says — touching no document, so it can be done away from whatever shows
     /// one, which then stands its document over the file this returns (<see cref="EditedDocument.Rebase"/>, <see cref="EditedDocument.MarkSaved"/>).
     /// </summary>
-    public static ContentFile WriteOut(ContentDocument version, string path, Encoding encoding, bool preamble,
-                                       ContentFileAccess access = ContentFileAccess.Editable, bool hold = true) =>
-        WriteOut(version.WriteTo, path, encoding, preamble, access, hold);
+    public static ContentFile WriteOut(ContentDocument version, string path, Encoding encoding, bool preamble, FileAsRead? asRead,
+                                       ContentFileAccess access = ContentFileAccess.Editable, bool keep = true) =>
+        WriteOut(version.WriteTo, path, encoding, preamble, asRead, access, keep);
 
     /// <summary>
-    /// What <see cref="WriteOut(ContentDocument, string, Encoding, bool, ContentFileAccess, bool)"/> does, for what <paramref name="write"/> writes
-    /// — the whole of a window onto a file as it stood when it was asked (<see cref="ContentFileWindow.Writing"/>), say.
+    /// What <see cref="WriteOut(ContentDocument, string, Encoding, bool, FileAsRead?, ContentFileAccess, bool)"/> does, for what
+    /// <paramref name="write"/> writes — the whole of a window onto a file as it stood when it was asked (<see cref="ContentFileWindow.Writing"/>),
+    /// say. Throws <see cref="FileChangedSinceReadException"/> where the file is no longer as <paramref name="asRead"/> says, and
+    /// <see cref="FileInUseException"/> where another program is writing it, writing nothing.
     /// </summary>
-    public static ContentFile WriteOut(Action<TextWriter> write, string path, Encoding encoding, bool preamble,
-                                       ContentFileAccess access = ContentFileAccess.Editable, bool hold = true)
+    public static ContentFile WriteOut(Action<TextWriter> write, string path, Encoding encoding, bool preamble, FileAsRead? asRead,
+                                       ContentFileAccess access = ContentFileAccess.Editable, bool keep = true)
     {
-        var full = Replace(path, encoding, preamble, write);
+        string full;
+
+        // Held only for as long as it is written over: what stood there is let go once another file stands in its place.
+        using (FileHold.ForSave(path, asRead))
+            full = Replace(path, encoding, preamble, write);
 
         var saved = Open(full, encoding, preamble ? encoding.GetPreamble().Length : 0, access);
         saved.Scan();
-        if (hold) saved.HoldForEdit();
+        if (keep) saved.KeepForEdit();
 
         return saved;
     }
@@ -463,12 +537,12 @@ public sealed class ContentFile : IDisposable
             said = _blocks[block];
         }
 
-        var bytes = this.Lent(handle =>
+        var bytes = this.Lent(source =>
         {
             var read = new byte[said.ByteLength];
             for (var at = 0; at < read.Length;)
             {
-                var got = RandomAccess.Read(handle, read.AsSpan(at), said.ByteStart + at);
+                var got = source.Read(read.AsSpan(at), said.ByteStart + at);
                 if (got <= 0) throw new IOException($"{this.Path} is shorter than when it was read: block {block} is gone");
                 at += got;
             }
@@ -507,7 +581,7 @@ public sealed class ContentFile : IDisposable
         get { lock (_gate) return _recent.Count; }
     }
 
-    /// <summary>Lets go of the file: its handle closed once no read is under way on it, so a read already started finishes.</summary>
+    /// <summary>Lets go of the file, or the copy it was kept as: closed once no read is under way on it, so a read already started finishes.</summary>
     public void Dispose()
     {
         lock (_gate)
@@ -515,30 +589,30 @@ public sealed class ContentFile : IDisposable
             if (_disposed) return;
 
             _disposed = true;
-            this.Retire(_handle);
+            this.Retire(_bytes);
             _cached.Clear();
             _recent.Clear();
         }
     }
 
     /// <summary>
-    /// What <paramref name="read"/> makes of the file's handle, lent it for the read: kept open until the read is done, however the file is let
-    /// go of or held against writers meanwhile — and refused, once it has been let go of, before the read starts.
+    /// What <paramref name="read"/> makes of what the file's bytes are read from, lent it for the read: kept until the read is done, however the
+    /// file is let go of or kept for an edit meanwhile — and refused, once it has been let go of, before the read starts.
     /// </summary>
-    private T Lent<T>(Func<SafeFileHandle, T> read)
+    private T Lent<T>(Func<ContentFileBytes, T> read)
     {
-        SafeFileHandle handle;
+        ContentFileBytes source;
 
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _reading++;
-            handle = _handle;
+            source = _bytes;
         }
 
         try
         {
-            return read(handle);
+            return read(source);
         }
         finally
         {
@@ -553,11 +627,11 @@ public sealed class ContentFile : IDisposable
         }
     }
 
-    /// <summary>Closes <paramref name="handle"/>, the file's no longer — at once where no read is under way, and otherwise when the last is done. Under the gate.</summary>
-    private void Retire(SafeFileHandle handle)
+    /// <summary>Lets go of <paramref name="bytes"/>, the file's no longer — at once where no read is under way, and otherwise when the last is done. Under the gate.</summary>
+    private void Retire(ContentFileBytes bytes)
     {
-        if (_reading == 0) handle.Dispose();
-        else _retired.Add(handle);
+        if (_reading == 0) bytes.Dispose();
+        else _retired.Add(bytes);
     }
 
     /// <summary>The file opened to be read, sharing it with other readers, other writers, and a save that replaces it.</summary>

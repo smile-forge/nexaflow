@@ -129,47 +129,142 @@ public class ContentFileTests
     }
 
     [TestMethod]
-    public void AReadOnlyFile_IsNeverHeld()
+    public void AReadOnlyFile_IsNeverKept()
     {
         using var file = ContentFile.Open(Written("log\n", Encoding.UTF8), Encoding.UTF8, 3, ContentFileAccess.ReadOnly);
         file.Scan();
 
-        Assert.AreEqual(ContentFileHold.ReadOnly, file.HoldForEdit());
+        Assert.AreEqual(ContentFileHold.ReadOnly, file.KeepForEdit());
+        Assert.IsFalse(file.IsCopied || file.IsHeld);
     }
 
     [TestMethod]
-    public void AnEditableFile_HeldForAnEdit_KeepsOtherWritersOut_ButNotReaders()
+    public void AnEditableFile_KeptForAnEdit_IsCopied_SoAnotherProgramMayRewriteIt_AndWhatWasReadStays()
+    {
+        var text = Lines(3000);
+        var path = Written(text, new UTF8Encoding(false));
+        using var file = ContentFile.Open(path, new UTF8Encoding(false), 0, ContentFileAccess.Editable, blockBytes: 999);
+        file.Scan();
+        var document = ContentDocument.Of(file);
+
+        Assert.AreEqual(ContentFileHold.Copied, file.KeepForEdit());
+        Assert.IsTrue(file.IsCopied);
+        Assert.IsFalse(file.IsHeld);
+
+        File.WriteAllText(path, "another program wrote this instead\n"); // nothing holds the file
+        Assert.AreEqual(text, document.ToString(), "every block is read from the copy, as it was read");
+        Assert.AreEqual(ContentFileHold.Copied, file.KeepForEdit(), "keeping a kept file keeps it");
+    }
+
+    [TestMethod]
+    public void AnEditableFile_TooLongToCopy_IsHeldForAnEdit_KeepingOtherWritersOut_ButNotReaders_NorItsOwnSave()
     {
         var path = Written("text\n", new UTF8Encoding(false));
         using var file = ContentFile.Open(path, new UTF8Encoding(false), 0, ContentFileAccess.Editable);
         file.Scan();
 
-        // Shared with writers until it is held.
+        // Shared with writers until it is kept.
         using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { }
 
-        Assert.AreEqual(ContentFileHold.Held, file.HoldForEdit());
+        Assert.AreEqual(ContentFileHold.Held, file.KeepForEdit(copyRoom: 4));
+        Assert.IsTrue(file.IsHeld);
+        Assert.IsFalse(file.IsCopied);
         Assert.ThrowsExactly<IOException>(() => new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete).Dispose());
 
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { }
         Assert.AreEqual("text\n", ContentDocument.Of(file).ToString());
+
+        var document = new EditedDocument(ContentDocument.Of(file));
+        document.Write(ContentChange.Write(0, 0, "held "));
+
+        using (ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, file.AsScanned, keep: false))
+            Assert.AreEqual("held text\n", File.ReadAllText(path), "a save writes over the file it holds");
     }
 
     [TestMethod]
-    public void AFileChangedSinceItWasRead_IsNotHeld_AndOneAnotherProgramWrites_IsNot_Either()
+    public void AFileChangedSinceItWasRead_IsNotKept_AndOneAnotherProgramWrites_IsNot_Either()
     {
         var path = Written("text\n", new UTF8Encoding(false));
         using var file = ContentFile.Open(path, new UTF8Encoding(false), 0, ContentFileAccess.Editable);
         file.Scan();
 
         File.AppendAllText(path, "more\n");
-        Assert.AreEqual(ContentFileHold.Changed, file.HoldForEdit());
+        Assert.AreEqual(ContentFileHold.Changed, file.KeepForEdit());
+        Assert.IsFalse(file.IsCopied || file.IsHeld);
 
         var other = Written("text\n", new UTF8Encoding(false));
         using var again = ContentFile.Open(other, new UTF8Encoding(false), 0, ContentFileAccess.Editable);
         again.Scan();
 
         using (new FileStream(other, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
-            Assert.AreEqual(ContentFileHold.WrittenElsewhere, again.HoldForEdit());
+            Assert.AreEqual(ContentFileHold.WrittenElsewhere, again.KeepForEdit(), "no copy of a file being written is the file as one moment has it");
+    }
+
+    [TestMethod]
+    public void ASave_OverAFileUnchangedSinceItWasRead_WritesWhatWasKeptWithTheEdits_AndHoldsItOnlyWhileItDoes()
+    {
+        var text = Lines(3000);
+        var path = Written(text, new UTF8Encoding(false));
+        using var file = ContentFile.Open(path, new UTF8Encoding(false), 0, ContentFileAccess.Editable, blockBytes: 999);
+        file.Scan();
+        file.KeepForEdit();
+
+        var document = new EditedDocument(ContentDocument.Of(file));
+        document.Write(ContentChange.Write(0, 0, "edited "));
+
+        using var saved = ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, file.AsScanned);
+
+        Assert.AreEqual("edited " + text, File.ReadAllText(path));
+        Assert.IsTrue(saved.IsCopied, "the file saved is kept for the edit that goes on");
+        File.WriteAllText(path, "another program\n"); // and nothing holds it
+        Assert.AreEqual("edited " + text, document.Current.ToString());
+    }
+
+    [TestMethod]
+    public void ASave_OverAFileAnotherProgramChanged_IsRefused_UntilTheReaderAgrees_ThenWritesTheirWholeVersion()
+    {
+        var text = Lines(3000);
+        var path = Written(text, new UTF8Encoding(false));
+        using var file = ContentFile.Open(path, new UTF8Encoding(false), 0, ContentFileAccess.Editable, blockBytes: 999);
+        file.Scan();
+        file.KeepForEdit();
+
+        var document = new EditedDocument(ContentDocument.Of(file));
+        document.Write(ContentChange.Write(0, 0, "mine "));
+        File.WriteAllText(path, "theirs\n");
+
+        Assert.ThrowsExactly<FileChangedSinceReadException>(() => ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, file.AsScanned));
+        Assert.AreEqual("theirs\n", File.ReadAllText(path), "nothing is written over another program's change unasked");
+        Assert.IsTrue(document.IsDirty);
+
+        using var saved = ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, asRead: null);
+        Assert.AreEqual("mine " + text, File.ReadAllText(path), "agreed, the whole of the reader's version is written, what they did not edit from the copy");
+        Assert.IsFalse(document.IsDirty);
+    }
+
+    [TestMethod]
+    public void ASave_WhileAnotherProgramWritesTheFile_IsRefused_WritingNothing()
+    {
+        var path = Written("text\n", new UTF8Encoding(false));
+        using var file = ContentFile.Open(path, new UTF8Encoding(false), 0, ContentFileAccess.Editable);
+        file.Scan();
+        file.KeepForEdit();
+
+        var document = new EditedDocument(ContentDocument.Of(file));
+        document.Write(ContentChange.Write(0, 0, "more "));
+
+        using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            Assert.ThrowsExactly<FileInUseException>(() => ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, file.AsScanned));
+            Assert.ThrowsExactly<FileInUseException>(() => ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, asRead: null),
+                "not even once the reader agreed to write over another program's change");
+        }
+
+        Assert.AreEqual("text\n", File.ReadAllText(path));
+        Assert.IsTrue(document.IsDirty);
+
+        using var saved = ContentFile.Save(document, path, new UTF8Encoding(false), preamble: false, file.AsScanned);
+        Assert.AreEqual("more text\n", File.ReadAllText(path), "once it stops, the save goes in");
     }
 
     [TestMethod]
