@@ -745,6 +745,18 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         foreach (var atom in drawn.Count > 0 ? drawn : [new Atom { Item = new DocxTabInline(paragraph, node.Mark), Type = types.Type(node.Mark, DocxScript.Ascii, behind) }])
         {
             var (above, below) = Metrics(atom.Type);
+
+            // A list's label raises its line by how far its characters reach above it, but how far they hang below is never counted:
+            // Word's lines are as deep as their text's. A label drawing nothing — none, or the room after it — raises nothing.
+            if (atom.Label)
+            {
+                if (atom.Text.Trim().Length == 0) continue;
+
+                ascent = Math.Max(ascent, above + Math.Max(0, atom.Type.Lift));
+                text = Math.Max(text, above);
+                continue;
+            }
+
             text = Math.Max(text, above + below);
             if (atom.Item is DocxObjectInline drawnObject)
             {
@@ -761,6 +773,15 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 foreach (var (_, type, _) in RubySet(ruby.Over, behind).Set)
                     ascent = Math.Max(ascent, DocxUnits.Dip(ruby.Raise) + Metrics(type).Above);
             }
+
+        // A line holding only a label — or nothing — is as deep as the paragraph's mark, or the break it ends at.
+        if (drawn.All(static atom => atom.Label) && drawn.Count > 0)
+        {
+            var (above, below) = Metrics(types.Type(node.Mark, DocxScript.Ascii, behind));
+            ascent = Math.Max(ascent, above);
+            descent = Math.Max(descent, below);
+            text = Math.Max(text, above + below);
+        }
 
         if (atoms.Count > 0 && atoms[^1].Break is not null && drawn.Count == 0)
         {
@@ -1188,6 +1209,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         };
 
         build.Open(DocxPieceKinds.Label, null, new LayoutPoint(x, baseline - glyphs.Baseline - atom.Type.Lift), LayoutStops.None);
+
+        // Highlighted or shaded as its paragraph's mark is, behind the label alone: the room after it is not.
+        if (atom.Type.Wash is { } wash) build.Draw(new WashMark(new LayoutRect(0, 0, glyphs.WidthWithSpace, glyphs.Height), types.Ink(wash)));
         build.Draw(new TextMark(glyphs, default, atom.Type.Ink));
         build.Close();
     }

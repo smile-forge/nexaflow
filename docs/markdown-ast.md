@@ -1447,7 +1447,8 @@ settings laid over their style's one by one (`DocxFrame.Over`) — what it names
 text has come to. It is as wide and as tall as it says, or as its words come to, placed against the page, its margins or the text,
 and keeps the text round it off as a float does — one set in line with the text (`yAlign="inline"`) standing where the text has
 come to and taking its height among it, as a paragraph does; a header's or footer's frames keep the body's text off from the start of every
-page. A drop cap is a frame set beside the first lines of the paragraph after it, or in the margin before them. A block that cannot
+page. A frame with no width of its own is as wide as its widest line set in the column's width, whatever it is placed against. A drop
+cap is a frame set beside the first lines of the paragraph after it, or in the margin before them. A block that cannot
 be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
 
@@ -1461,6 +1462,11 @@ advances put it, and a symbol font's bytes are drawn from where it keeps them. R
 together, bit by bit, as GDI's truth tables say (`GdiRaster`), so a mask and its picture leave the page showing where they leave it.
 EMF+ (`EmfPlusPlayer`) draws instead of the GDI records standing for it, until it hands the device back, as GDI+ plays it. The
 surface paints the tree when a document holds such a picture (`PictureDecoding`), twice as fine as the page; no system plays one.
+
+A list's label looks as its paragraph's mark does, with its level's own look laid over it, and is highlighted or shaded as the mark is. It
+raises its line by how far it reaches above the baseline, never by how far it hangs below — Word's lines are as deep as their text — and a
+label drawing nothing raises nothing. Small capitals draw a letter written in lower case as a capital four fifths as large, to the half
+point (`DocxTypesetting.SmallCapital`). Both were measured from Word's own pages.
 
 A document is written in its body or in its pages' headers and footers, as Word's is (`DocxModes`): the pages put whichever is not written in
 down half as strong and fenced off (`DocxPieceKinds.Faint`) — its headers, footers and what floats in them, or its body with its notes, line
