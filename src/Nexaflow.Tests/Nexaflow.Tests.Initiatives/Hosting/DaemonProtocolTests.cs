@@ -48,9 +48,9 @@ public class DaemonProtocolTests
     }
 
     /// <summary>
-    /// The shape of a command exchange: the request out, the acknowledgement straight back, and the answer when
-    /// there is one. The client reads them in that order and nothing labels them, so the order is the contract —
-    /// a daemon that skipped the middle frame would have its output read as an acknowledgement.
+    /// The shape of a command exchange: the request out, the acknowledgement straight back, then replies — where the
+    /// work has got to, as often as it takes, and the answer last. The acknowledgement is not labelled, so its place
+    /// is the contract; a reply says which of the two it is.
     /// </summary>
     [TestMethod]
     public void ACommandExchange_ReadsBackInTheOrderItWasWritten()
@@ -59,28 +59,32 @@ public class DaemonProtocolTests
 
         DaemonProtocol.Write(stream, DaemonRequest.Command("tkt", ["graph", "build"], null, @"D:\repo", null));
         DaemonProtocol.Write(stream, new DaemonAck("tkt", true, null));
-        DaemonProtocol.Write(stream, new DaemonResponse(0, "built", ""));
+    DaemonProtocol.Write(stream, new DaemonReply(new DaemonWorkStatus("tkt", WorkState.Running, "graph build", 0, 1, null), null));
+        DaemonProtocol.Write(stream, new DaemonReply(null, new DaemonResponse(0, "built", "")));
         stream.Position = 0;
 
         Assert.AreEqual("tkt", DaemonProtocol.Read<DaemonRequest>(stream)?.Ticket);
         Assert.IsTrue(DaemonProtocol.Read<DaemonAck>(stream)?.Accepted);
-        Assert.AreEqual("built", DaemonProtocol.Read<DaemonResponse>(stream)?.Out);
+
+        var working = DaemonProtocol.Read<DaemonReply>(stream);
+        Assert.AreEqual(WorkState.Running, working?.Working?.State);
+        Assert.IsNull(working?.Answer, "still working is not an answer");
+        Assert.AreEqual("built", DaemonProtocol.Read<DaemonReply>(stream)?.Answer?.Out);
     }
 
-    /// <summary>A status query is a request like any other, distinguished only by what it asks for — so the
-    /// daemon can answer it on any connection without a second listener or a second frame format.</summary>
+    /// <summary>Asking what the daemon is doing is a request like any other, distinguished only by what it asks for — so it
+    /// is answered on any connection without a second listener or a second frame format.</summary>
     [TestMethod]
-    public void AStatusQuery_IsARequest_CarryingOnlyTheTicket()
+    public void AskingWhatIsRunning_IsARequest_CarryingNoCommand()
     {
         using var stream = new MemoryStream();
-        DaemonProtocol.Write(stream, DaemonRequest.Status("tkt"));
+        DaemonProtocol.Write(stream, new DaemonRequest { Ask = DaemonAsk.Working });
         stream.Position = 0;
 
         var back = DaemonProtocol.Read<DaemonRequest>(stream);
 
         Assert.IsNotNull(back);
-        Assert.AreEqual(DaemonAsk.Status, back!.Ask);
-        Assert.AreEqual("tkt", back.Ticket);
+        Assert.AreEqual(DaemonAsk.Working, back!.Ask);
         Assert.AreEqual(0, back.Args.Length);
     }
 

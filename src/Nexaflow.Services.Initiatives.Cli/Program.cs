@@ -1393,7 +1393,9 @@ internal static class Program
         var gone   = RequestScope.Cancellation;
         var ticket = RequestScope.Ticket ?? "-";
         DaemonLog.Say(ticket, "build", $"{Path.GetFileNameWithoutExtension(project)} ahead of the tests chosen for it");
-        _ = Task.Run(() => pool.Build(order, gone));
+
+        // It blocks for as long as the build takes, which is no use to make of a pool thread.
+        _ = Task.Factory.StartNew(() => pool.Build(order, gone), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     private static int BuildVerb(string[] args)

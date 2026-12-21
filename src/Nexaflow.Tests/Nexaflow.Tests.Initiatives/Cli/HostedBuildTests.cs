@@ -61,11 +61,31 @@ public class HostedBuildTests
         Assert.IsTrue(pool.Build(new BuildOrder(_root, [fine], ["Restore"], new Dictionary<string, string>(), Restore: false),
                                  CancellationToken.None).Succeeded, "restored first, as a loaded project is");
 
-        var (args, error) = new PooledDesignTimeBuilder(pool, _root).CommandLineOf(fine, CancellationToken.None);
+        var (args, error) = new PooledDesignTimeBuilder(pool, _root).CommandLinesOf([fine], CancellationToken.None)[0];
 
         Assert.IsNull(error, error);
         Assert.IsTrue(args!.Any(a => a.EndsWith("Fine.cs", StringComparison.OrdinalIgnoreCase)), "the command line names the source it compiles");
         Assert.IsFalse(File.Exists(Path.Combine(_root, "Fine", "bin", "Debug", "net10.0", "Fine.dll")), "and nothing was compiled");
+    }
+
+    /// <summary>Projects asked for together are one build, and one of them that cannot be read must not cost the others theirs.</summary>
+    [TestMethod]
+    public void DesignTimeBuildsAskedForTogether_FailEachForItself()
+    {
+        using var pool = new BuildPool(new HostedMSBuild("nfi tests", nodes: 2, reuseNodes: false), BuildPool.Linger);
+        var fine   = Path.Combine(_root, "Fine", "Fine.csproj");
+        var broken = Path.Combine(_root, "Broken", "Broken.csproj");
+        Write("Unreadable/Unreadable.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><Import Project=\"nowhere.props\" /></Project>");
+        var unreadable = Path.Combine(_root, "Unreadable", "Unreadable.csproj");
+        Assert.IsTrue(pool.Build(new BuildOrder(_root, [fine, broken], ["Restore"], new Dictionary<string, string>(), Restore: false),
+                                 CancellationToken.None).Succeeded, "restored first, as a loaded project is");
+
+        var answers = new PooledDesignTimeBuilder(pool, _root).CommandLinesOf([fine, unreadable, broken], CancellationToken.None);
+
+        Assert.IsTrue(answers[0].Args!.Any(a => a.EndsWith("Fine.cs", StringComparison.OrdinalIgnoreCase)), answers[0].Error);
+        Assert.IsNull(answers[1].Args);
+        StringAssert.Contains(answers[1].Error, "nowhere.props", "the one that failed says why");
+        Assert.IsTrue(answers[2].Args!.Any(a => a.EndsWith("Broken.cs", StringComparison.OrdinalIgnoreCase)), answers[2].Error);
     }
 
     private const string Project = """

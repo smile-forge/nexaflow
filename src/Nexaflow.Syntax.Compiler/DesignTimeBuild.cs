@@ -11,8 +11,7 @@ namespace Nexaflow.Syntax.Compiler;
 /// <para>
 /// Asked for with <c>-getItem:CscCommandLineArgs</c> on the <c>Compile</c> target with compiler execution skipped,
 /// which is the same request an IDE makes to populate IntelliSense — so it writes nothing a build would not. Who runs it
-/// is the caller's <see cref="IDesignTimeBuilder"/>: on warm workers it takes a quarter of a second, in an MSBuild of its
-/// own about a second. The answer is kept on disk against the files that decide it (the project, its restore output,
+/// is the caller's <see cref="IDesignTimeBuilder"/>. The answer is kept on disk against the files that decide it (the project, its restore output,
 /// the <c>Directory.Build.*</c> files above it), so a fresh process does not pay for it again.
 /// </para>
 /// </summary>
@@ -20,33 +19,59 @@ internal static class DesignTimeBuild
 {
     internal sealed record Arguments(IReadOnlyList<string> Args, string Stamp);
 
-    /// <summary>The project's compiler arguments, from the cache when nothing that decides them has changed.</summary>
-    public static (Arguments? Arguments, string? Error) For(string csproj, IDesignTimeBuilder builder, CancellationToken cancellation)
-    {
-        var stamp = StampOf(csproj);
-        var cache = CacheFileFor(csproj);
+    /// <summary>What a project's design-time build came to: its compiler arguments, or why there are none.</summary>
+    internal readonly record struct Answer(Arguments? Arguments, string? Error);
 
+    /// <summary>Each project's compiler arguments, from the cache where nothing that decides them has changed and from one
+    /// build of all the rest: a build's cost is mostly its own, so asking for a dozen together costs little more than one.</summary>
+    public static IReadOnlyDictionary<string, Answer> For(IReadOnlyList<string> csprojs, IDesignTimeBuilder builder, CancellationToken cancellation)
+    {
+        var answers = new Dictionary<string, Answer>(StringComparer.OrdinalIgnoreCase);
+        var missing = new List<(string Project, string Stamp)>();
+        foreach (var csproj in csprojs.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var stamp = StampOf(csproj);
+            if (Kept(csproj, stamp) is { } kept) answers[csproj] = new(kept, null);
+            else missing.Add((csproj, stamp));
+        }
+        if (missing.Count == 0) return answers;
+
+        var built = builder.CommandLinesOf([.. missing.Select(m => m.Project)], cancellation);
+        for (var i = 0; i < missing.Count; i++)
+        {
+            var (csproj, stamp) = missing[i];
+            if (built[i].Args is not { } args)
+            {
+                answers[csproj] = new(null, built[i].Error);
+                continue;
+            }
+            var arguments = new Arguments(args, stamp);
+            Keep(csproj, arguments);
+            answers[csproj] = new(arguments, null);
+        }
+        return answers;
+    }
+
+    private static Arguments? Kept(string csproj, string stamp)
+    {
+        var cache = CacheFileFor(csproj);
         try
         {
-            if (File.Exists(cache)
-                && JsonSerializer.Deserialize<Arguments>(File.ReadAllText(cache)) is { } kept
-                && kept.Stamp == stamp && kept.Args.Count > 0)
-                return (kept, null);
+            return File.Exists(cache) && JsonSerializer.Deserialize<Arguments>(File.ReadAllText(cache)) is { } kept
+                && kept.Stamp == stamp && kept.Args.Count > 0 ? kept : null;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
+    }
 
-        var (args, error) = builder.CommandLineOf(csproj, cancellation);
-        if (args is null) return (null, error);
-
-        var answer = new Arguments(args, stamp);
+    private static void Keep(string csproj, Arguments arguments)
+    {
+        var cache = CacheFileFor(csproj);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
-            File.WriteAllText(cache, JsonSerializer.Serialize(answer));
+            File.WriteAllText(cache, JsonSerializer.Serialize(arguments));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* next time pays again */ }
-
-        return (answer, null);
     }
 
     /// <summary>
