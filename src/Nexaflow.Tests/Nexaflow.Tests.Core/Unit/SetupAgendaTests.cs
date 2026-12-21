@@ -78,4 +78,53 @@ public class SetupAgendaTests
         Assert.IsTrue(agenda.SetsUpWorkspace);
         Assert.AreEqual(0, agenda.AwaitedDownloads.Count, "models are offered after an update, not on a first run");
     }
+
+    [TestMethod]
+    public void TheStamp_HoldsOnlyWhileEveryFileItRecordedIsAsItWas()
+    {
+        var dir    = TestTemp.CreateSubdirectory("nexaflow-stamp-").FullName;
+        var kept   = Path.Combine(dir, "kept.json");
+        var absent = Path.Combine(dir, "absent.json");
+        File.WriteAllText(kept, "{}");
+
+        Assert.IsFalse(SetupStamp.Holds(dir), "nothing recorded yet");
+        SetupStamp.Record(dir, [kept, absent]);
+        Assert.IsTrue(SetupStamp.Holds(dir));
+
+        File.WriteAllText(absent, "{}");
+        Assert.IsFalse(SetupStamp.Holds(dir), "a file the check could not see has appeared");
+
+        SetupStamp.Record(dir, [kept, absent]);
+        File.AppendAllText(kept, " ");
+        Assert.IsFalse(SetupStamp.Holds(dir), "a file it read has changed");
+    }
+
+    [TestMethod]
+    public void ARelaunch_WhoseLastCheckFoundNothingToAsk_IsAnsweredFromItsStamp_UntilAFileItReadChanges()
+    {
+        var first = TestRuntimes.ConfigIn(_root);
+        var kept  = new Mandatory { Key = "sk-1" };
+        first.Register(kept, kept.ConfigName);
+        first.Save(kept, kept.ConfigName);
+        var config = TestRuntimes.ConfigIn(_root);
+        config.Register(new Mandatory(), kept.ConfigName);   // read from disk: the app has run here before
+        var startup = new Workspace { Name = "W" };
+        var saved   = TestRuntimes.SavedListIn(config, startup);
+        var runs    = new AppRuns(new ShellConfig { LastRunVersion = "1.0" }, config, "1.0");
+        Assert.IsFalse(runs.IsFirstRun || runs.IsUpdate);
+
+        // Loaded first: loading a grid brings it up to date, which writes it — as it does on the launch that records the stamp.
+        startup.EnsureSharedServicesLoaded();
+        var grid = config.PathOf(startup.Dir, startup.AiConfig, startup.AiConfig.ConfigName);
+        config.SaveTo(startup.Dir, startup.AiConfig, startup.AiConfig.ConfigName);
+        SetupStamp.Record(startup.Dir, [grid]);
+
+        Assert.IsFalse(SetupAgenda.Of(startup, config, runs, TestRuntimes.Providers, saved).SetsUpWorkspace,
+            "answered from what the last check read, with no provider loaded");
+
+        File.SetLastWriteTimeUtc(grid, DateTime.UtcNow.AddMinutes(1));
+
+        Assert.IsTrue(SetupAgenda.Of(startup, config, runs, TestRuntimes.Providers, saved).SetsUpWorkspace,
+            "the grid has changed, so it is looked at again — and it has no model to answer with");
+    }
 }

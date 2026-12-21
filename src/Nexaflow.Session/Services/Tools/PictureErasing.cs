@@ -12,10 +12,9 @@ namespace Nexaflow.Session.Services.Tools;
 /// </summary>
 public sealed class PictureErasing : LocalToolModels, IPictureErasing
 {
-    private readonly OwnedPictureErasing _erasing;
+    public PictureErasing(Func<OwnedPictureErasing> erasing, IModelAssetStore store, IBackgroundActivityManager? activities) : base(erasing, store, activities) { }
 
-    public PictureErasing(OwnedPictureErasing erasing, IModelAssetStore store, IBackgroundActivityManager? activities) : base(erasing, store, activities)
-        => _erasing = erasing;
+    private OwnedPictureErasing Erasing => (OwnedPictureErasing)Front;
 
     public override string Name => Str.Get("Shell.Tools.Erasing.Name");
 
@@ -26,7 +25,7 @@ public sealed class PictureErasing : LocalToolModels, IPictureErasing
         if (request.Width <= 0 || request.Height <= 0)
             throw new InvalidOperationException("A picture to erase from has a size.");
         var regions = progress is null ? null : new Inline<(int Done, int Total)>(step => progress.Report((double)step.Done / step.Total));
-        var erased = await AskedAsync(() => _erasing.EraseAsync(request.Pixels, request.Mask, request.Width, request.Height, regions, ct), ct);
+        var erased = await AskedAsync(() => Erasing.EraseAsync(request.Pixels, request.Mask, request.Width, request.Height, regions, ct), ct);
         return new PictureErasure(erased.Regions, erased.Pixels);
     }
 }

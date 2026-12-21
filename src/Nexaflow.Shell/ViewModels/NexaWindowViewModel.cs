@@ -269,6 +269,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     /// the mic and the AI's line follow it.</summary>
     private void OnAssistantReadinessChanged(object? sender, EventArgs e) => _ui.InvokeAsync(() =>
     {
+        RecomputeAiStarting();
         RecomputeVoiceAvailable();
         RecomputeLocalAiNotice();
     });
@@ -282,8 +283,26 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ToggleVoiceCommand))]
-    [NotifyPropertyChangedFor(nameof(SendGlyph), nameof(SendTooltip))]
+    [NotifyPropertyChangedFor(nameof(SendGlyph), nameof(SendTooltip), nameof(AiTakesInput))]
     private bool _aiIsBusy;
+
+    /// <summary>Whether the window's workspace is still connecting its AI — the window drew first — so the bar takes nothing yet.</summary>
+    public bool AiStarting => CurrentRuntime.AwaitsProviders;
+
+    /// <summary>Whether the bar takes what is typed: not while a request runs, nor while the AI is starting.</summary>
+    public bool AiTakesInput => !AiIsBusy && !AiStarting;
+
+    /// <summary>What the empty bar says: what can be asked, or that the AI is starting.</summary>
+    public string AiPlaceholder => Str.Get(AiStarting ? "Shell.AiBar.Status.Starting" : "Shell.AiBar.Placeholder");
+
+    /// <summary>The AI has started, or another workspace's shows: what the bar takes and says follows.</summary>
+    private void RecomputeAiStarting()
+    {
+        OnPropertyChanged(nameof(AiStarting));
+        OnPropertyChanged(nameof(AiTakesInput));
+        OnPropertyChanged(nameof(AiPlaceholder));
+        ToggleVoiceCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>What the send button shows: send, or stop while a request is in flight.</summary>
     public string SendGlyph => AiIsBusy ? "■" : "➤";
@@ -552,6 +571,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
         from.AiService.ReadinessChanged -= OnAssistantReadinessChanged;
         CurrentRuntime = to;
         to.AiService.ReadinessChanged += OnAssistantReadinessChanged;
+        RecomputeAiStarting();
         RecomputeVoiceAvailable();
         RecomputeLocalAiNotice();
     }
@@ -1475,7 +1495,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
 
     // Mic is usable when Speech In has a model — one still to download counts, the first press offering it — and no AI
     // request is processing. While recording, AiIsBusy stays false so this remains true (to allow stop).
-    private bool CanToggleVoice => Voice.IsActive || (VoiceAvailable && !AiIsBusy);
+    private bool CanToggleVoice => Voice.IsActive || (VoiceAvailable && !AiIsBusy && !AiStarting);
 
     /// <summary>
     /// The mic: a spoken conversation where the workspace's models can hold one — something listening for turns, a voice

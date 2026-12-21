@@ -18,7 +18,7 @@ namespace Nexaflow.Session.Services.Tools;
 /// </summary>
 public abstract class LocalToolModels : ILocalTool
 {
-    private readonly OwnedToolFront _front;
+    private readonly Lazy<OwnedToolFront> _front;
     private readonly IModelAssetStore _store;
     private readonly IBackgroundActivityManager? _activities;
     private readonly Lock _gate = new();
@@ -28,28 +28,37 @@ public abstract class LocalToolModels : ILocalTool
 
     private string? _failure;
 
-    protected LocalToolModels(OwnedToolFront front, IModelAssetStore store, IBackgroundActivityManager? activities)
+    /// <param name="front">Makes what runs the tool's models — called the first time the tool is asked anything, since making it reads the
+    /// catalog of what the tool runs and what this machine's cards are, which waits for the tool to be used.</param>
+    protected LocalToolModels(Func<OwnedToolFront> front, IModelAssetStore store, IBackgroundActivityManager? activities)
     {
-        _front = front;
+        _front = new(() =>
+        {
+            var made = front();
+            made.AvailabilityChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+            return made;
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
         _store = store;
         _activities = activities;
-        front.AvailabilityChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>What runs the tool's models, made the first time it is needed.</summary>
+    protected OwnedToolFront Front => _front.Value;
 
     public abstract string Name { get; }
 
     public abstract string About { get; }
 
     public ToolModelsState State
-        => !_front.RunsHere ? ToolModelsState.Unavailable
-         : _front.IsReady ? ToolModelsState.Ready
+        => !Front.RunsHere ? ToolModelsState.Unavailable
+         : Front.IsReady ? ToolModelsState.Ready
          : _downloading ? ToolModelsState.Downloading
          : ToolModelsState.NotDownloaded;
 
     /// <summary>Every file the tool needs here: its models, and the CUDA pack where it suits the machine.</summary>
-    public IReadOnlyList<ModelAsset> Files => [.. _front.Catalog?.Files ?? [], .. _front.Runtime?.Files ?? []];
+    public IReadOnlyList<ModelAsset> Files => [.. Front.Catalog?.Files ?? [], .. Front.Runtime?.Files ?? []];
 
-    public IReadOnlyList<ModelAsset> OwnFiles => _front.Catalog?.Files ?? [];
+    public IReadOnlyList<ModelAsset> OwnFiles => Front.Catalog?.Files ?? [];
 
     public bool OwnFilesHere => OwnFiles.All(f => _store.Has(f));
 

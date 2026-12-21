@@ -60,8 +60,21 @@ public sealed class SetupAgenda
             .Where(c => defaulted.Contains(c.ConfigName) || (migrated.Contains(c.ConfigName) && !ConfigRequirements.IsComplete(c)))
             .ToList();
 
-        startup.EnsureSharedServicesLoaded(providers);
-        var setsUp = unreadable.Count > 0 || !WorkspaceManager.HasAnsweringModel(startup, providers);
+        startup.EnsureSharedServicesLoaded();
+
+        // A launch like the last, whose check found nothing to ask, answers from what that check read: while none of those files
+        // has changed, no provider is loaded and none of them is opened. A first run and an update always look again.
+        bool setsUp;
+        if (unreadable.Count > 0) setsUp = true;
+        else if (!runs.IsFirstRun && !runs.IsUpdate && SetupStamp.Holds(startup.Dir)) setsUp = false;
+        else
+        {
+            startup.EnsureProvidersLoaded(providers);
+            setsUp = !WorkspaceManager.HasAnsweringModel(startup, providers);
+            if (!setsUp)
+                SetupStamp.Record(startup.Dir, [config.PathOf(startup.Dir, startup.AiConfig, startup.AiConfig.ConfigName),
+                                                .. startup.ProviderConfigs.Select(c => config.PathOf(startup.Dir, c, c.ConfigName))]);
+        }
 
         var awaited = runs.IsUpdate
             ? Awaited(saved.Workspaces.Where(w => !setsUp || !ReferenceEquals(w, startup)), providers)
@@ -82,7 +95,7 @@ public sealed class SetupAgenda
         var awaited = new List<LocalModelOption>();
         foreach (var workspace in workspaces.ToList())
         {
-            workspace.EnsureSharedServicesLoaded(pool);
+            workspace.EnsureProvidersLoaded(pool);
             var providers = pool.AcquireProviderSet(workspace.ProviderConfigs, WorkspaceManager.AssignedColumns(workspace.AiConfig));
             try
             {

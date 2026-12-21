@@ -423,6 +423,7 @@
   "Shell.AiBar.Status.HandlerFormat": "Gestionnaire : {0}",
   "Shell.AiBar.Status.Listening": "Écoute…",
   "Shell.AiBar.Status.Ready": "IA prête",
+  "Shell.AiBar.Status.Starting": "Démarrage de l'assistant…",
   "Shell.AiBar.Spell.NoSuggestions": "Aucune suggestion",
   "Shell.AiBar.Spell.IgnoreAll": "Tout ignorer",
   "Shell.Text.Cut": "Couper",

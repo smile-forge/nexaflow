@@ -25,6 +25,23 @@ public sealed class WorkspaceRuntimeFactory(RuntimeSessionServices session)
 
     internal ProviderManager Providers => Session.Providers;
 
+    /// <summary>Whether a runtime connects its providers as it starts: off only between a launch's start and its first window's first
+    /// frame (<see cref="DeferConnecting"/>, <see cref="ConnectEveryRuntime"/>), so loading and building them waits for that frame.</summary>
+    internal bool ConnectsAtStart { get; private set; } = true;
+
+    /// <summary>Runtimes started from now wait with their providers until <see cref="ConnectEveryRuntime"/>: the first window draws
+    /// first, its AI bar saying the AI is starting meanwhile.</summary>
+    public void DeferConnecting() => ConnectsAtStart = false;
+
+    /// <summary>Connects the providers of every live runtime still waiting for them, and of every runtime started from now as it
+    /// starts. Call it on the UI thread.</summary>
+    public void ConnectEveryRuntime()
+    {
+        if (ConnectsAtStart) return;
+        ConnectsAtStart = true;
+        foreach (var runtime in Live) runtime.ConnectIfWaiting();
+    }
+
     /// <summary>A started runtime for <paramref name="workspace"/>: its providers acquired, its connections mounted, its models
     /// weighed for loading ahead.</summary>
     public WorkspaceRuntime Create(Workspace workspace) => Started(workspace, standby: false);
@@ -52,7 +69,7 @@ public sealed class WorkspaceRuntimeFactory(RuntimeSessionServices session)
 
     private WorkspaceRuntime Started(Workspace workspace, bool standby)
     {
-        workspace.EnsureSharedServicesLoaded(Providers);
+        workspace.EnsureSharedServicesLoaded();
         var runtime = Built(workspace, standby);
         runtime.Start();
         return runtime;

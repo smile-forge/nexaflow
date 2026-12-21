@@ -257,7 +257,7 @@
                             </Grid>
                             <ctrl:AiStatusDot DockPanel.Dock="Left" AutomationProperties.AutomationId="AiBar_StatusDot"
                                               IsBusy="{Binding AiIsBusy}" HandlerSymbol="{Binding AiHandlerSymbol}"
-                                              Warning="{Binding LocalAiNotice}" IsListening="{Binding AiIsListening}"
+                                              Warning="{Binding LocalAiNotice}" IsListening="{Binding AiIsListening}" IsStarting="{Binding AiStarting}"
                                               Width="22" Height="22"/>
                             <!-- The workspace's background tasks, while it has any; the pill opens their list. -->
                             <Button x:Name="TasksPill" DockPanel.Dock="Right" Classes="pill" AutomationProperties.AutomationId="AiBar_BackgroundTasks"
@@ -355,10 +355,10 @@
                                            AutomationProperties.AutomationId="AiBar_VoiceTurn" Text="{Binding Voice.TurnText}"
                                            FontSize="11" Margin="8,3,28,0" TextTrimming="CharacterEllipsis"/>
                                 <ctrl:PlaceholderTextBox x:Name="AiInput" AutomationProperties.AutomationId="AiInputBox" beh:KeyboardRegion.IsRegion="True"
-                                                         PlaceholderText="{loc:Str Shell.AiBar.Placeholder}"
+                                                         PlaceholderText="{Binding AiPlaceholder}"
                                                          Text="{Binding AiInputText}"
                                                          Classes="aiInput" Classes.aiTyping="{Binding AiInputIsAiTyping}"
-                                                         IsEnabled="{Binding !AiIsBusy}"
+                                                         IsEnabled="{Binding AiTakesInput}"
                                                          FontSize="13" Padding="8,3,28,3" TextWrapping="Wrap" AcceptsReturn="True"
                                                          SendCommand="{Binding SendAiMessageCommand}"
                                                                                   CompletionText="{Binding AiCompletionSuggestion}">
@@ -377,7 +377,7 @@
                             </DockPanel>
                             <!-- Clear: a red ✕ at the box's right, shown while the pointer is over the box. -->
                             <Button Classes="icon clear" AutomationProperties.AutomationId="AiBar_Clear" ToolTip.Tip="{loc:Str Shell.AiBar.Clear}"
-                                    Command="{Binding ClearAiInputCommand}" IsEnabled="{Binding !AiIsBusy}"
+                                    Command="{Binding ClearAiInputCommand}" IsEnabled="{Binding AiTakesInput}"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0">
                                 <TextBlock Text="✕" FontSize="12"/>
                             </Button>
@@ -387,7 +387,8 @@
                     <!-- Send, or Cancel while a run is in flight. -->
                     <Button Grid.Row="1" Grid.Column="2" Classes="send" Classes.cancel="{Binding AiIsBusy}"
                             AutomationProperties.AutomationId="AiBar_Send" Margin="8,0,0,0" MinWidth="48" FontSize="16"
-                            Content="{Binding SendGlyph}" ToolTip.Tip="{Binding SendTooltip}" Command="{Binding SendOrCancelCommand}"/>
+                            Content="{Binding SendGlyph}" ToolTip.Tip="{Binding SendTooltip}" Command="{Binding SendOrCancelCommand}"
+                            IsEnabled="{Binding !AiStarting}"/>
                 </Grid>
             </Border>
         </vcc:ThemedRegion>

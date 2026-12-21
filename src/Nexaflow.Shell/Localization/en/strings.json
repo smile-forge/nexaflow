@@ -428,6 +428,7 @@
   "Shell.AiBar.Status.HandlerFormat": "Handler: {0}",
   "Shell.AiBar.Status.Listening": "Listening…",
   "Shell.AiBar.Status.Ready": "AI ready",
+  "Shell.AiBar.Status.Starting": "Starting the assistant…",
   "Shell.AiBar.Spell.NoSuggestions": "No suggestions",
   "Shell.AiBar.Spell.IgnoreAll": "Ignore All",
   "Shell.Text.Cut": "Cut",

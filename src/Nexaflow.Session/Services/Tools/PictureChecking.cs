@@ -17,10 +17,9 @@ public sealed class PictureChecking : LocalToolModels, IPictureCheck
     /// <summary>The chance of gore and of sexual content together from which a picture is withheld.</summary>
     public const float UnfitFrom = 0.5f;
 
-    private readonly OwnedPictureChecking _checking;
+    public PictureChecking(Func<OwnedPictureChecking> checking, IModelAssetStore store, IBackgroundActivityManager? activities) : base(checking, store, activities) { }
 
-    public PictureChecking(OwnedPictureChecking checking, IModelAssetStore store, IBackgroundActivityManager? activities) : base(checking, store, activities)
-        => _checking = checking;
+    private OwnedPictureChecking Checking => (OwnedPictureChecking)Front;
 
     public override string Name => Str.Get("Shell.Tools.Checking.Name");
 
@@ -29,7 +28,7 @@ public sealed class PictureChecking : LocalToolModels, IPictureCheck
     async Task<bool> IPictureCheck.FitForGeneralAudienceAsync(MediaBytes picture, CancellationToken ct)
     {
         await ReadyAsync(ct);
-        return IsFit(await AskedAsync(() => _checking.CheckAsync(picture.Bytes, ct), ct));
+        return IsFit(await AskedAsync(() => Checking.CheckAsync(picture.Bytes, ct), ct));
     }
 
     /// <summary>Whether a verdict leaves a picture fit for a general audience.</summary>

@@ -1362,7 +1362,8 @@ per-machine choice users change later. The installer carries the host alone.
   after five passes in a row gain nothing (`VerifiedDownload`) — and a file is handed out only once verified. A file an earlier CUDA pack kept is moved in
   when it is the same file, before anything is weighed against the drive or downloaded.
 - **Hardware probe**: what decides where local models run is the SDK's `MachineCards`, read through NVIDIA's management
-  library (NVML, with the driver on Windows and Linux) before any host runs: each NVIDIA card with its memory, in PCI
+  library (NVML, with the driver on Windows and Linux) before any host runs — the first time a model or tool that runs here
+  needs it, never for a session whose models all run elsewhere: each NVIDIA card with its memory, in PCI
   bus order — the order the host numbers them in, since it sets `CUDA_DEVICE_ORDER=PCI_BUS_ID` — and the CUDA version
   the driver runs. The CUDA pack applies (`CudaRuntimePack.Applies`), the GPUs a host would find are expected
   (`ModelPlacement.Expected`) and an owned model is offered from it. The host reads the same library through the same

@@ -89,10 +89,17 @@ public sealed class ProviderManager
     public IBackgroundActivityManager? ActivityManager => _activityManager;
 
     /// <summary>An app-wide service the pool was made with, or null.</summary>
-    public T? Service<T>() where T : class => _services.OfType<T>().FirstOrDefault();
+    public T? Service<T>() where T : class =>
+        _services.OfType<T>().FirstOrDefault() ?? MadeService(typeof(T)) as T;
 
     /// <summary>Every app-wide service of <typeparamref name="T"/> — each tool on this machine, say.</summary>
-    public IReadOnlyList<T> Services<T>() where T : class => [.. _services.OfType<T>()];
+    public IReadOnlyList<T> Services<T>() where T : class =>
+        [.. _services.OfType<T>(), .. _services.OfType<IMadeOnRequest>().Where(m => typeof(T).IsAssignableFrom(m.Made)).Select(m => (T)m.Value)];
+
+    /// <summary>The service of <paramref name="type"/> among those made on request (<see cref="MadeOnRequest{T}"/>), made now if it was
+    /// not yet; null where none makes one.</summary>
+    private object? MadeService(Type type) =>
+        _services.OfType<IMadeOnRequest>().FirstOrDefault(m => type.IsAssignableFrom(m.Made))?.Value;
 
     /// <summary>Whether the loaded provider assembly <paramref name="assemblyFileName"/> defines no config — its providers
     /// need nothing set to be used. False for an assembly not loaded.</summary>
@@ -179,7 +186,7 @@ public sealed class ProviderManager
                 {
                     var cfgKey = ConfigKey(ctor, workspaceConfigs);
                     var key    = $"{type.FullName}|cap|{cfgKey}";
-                    var entry  = Acquire(key, ctor, workspaceConfigs, model: "", desc.FileName);
+                    if (TryAcquire(key, ctor, workspaceConfigs, model: "", desc.FileName) is not { } entry) continue;
 
                     capability.Add(entry.Provider);
                     assemblyMap[entry.Provider.Name] = desc.FileName;
@@ -195,7 +202,7 @@ public sealed class ProviderManager
                 if (!byName.TryGetValue(NameKind(col.ProviderName, col.Kind), out var t)) continue;   // provider not available
 
                 var key   = $"{t.Ctor.DeclaringType!.FullName}|exec|{col.Model}|{t.ConfigKey}";
-                var entry = Acquire(key, t.Ctor, workspaceConfigs, col.Model, t.AssemblyFile);
+                if (TryAcquire(key, t.Ctor, workspaceConfigs, col.Model, t.AssemblyFile) is not { } entry) continue;
 
                 execution[col.Id] = entry.Provider;
                 poolKeys.Add(key);
@@ -203,6 +210,20 @@ public sealed class ProviderManager
         }
 
         return new ProviderSet(capability, execution, workspaceConfigs, assemblyMap, poolKeys);
+    }
+
+    /// <summary>
+    /// <see cref="Acquire"/>, or null when the provider cannot be built — what it is given is not what it needs, or it throws:
+    /// recorded, and passed over, so one provider that cannot be built does not keep a workspace from its others.
+    /// </summary>
+    private PoolEntry? TryAcquire(string key, ConstructorInfo ctor, IReadOnlyList<IProviderConfig> configs, string model, string assemblyFile)
+    {
+        try { return Acquire(key, ctor, configs, model, assemblyFile); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.LogWarning(ex, "building the provider {Provider} from {Assembly}", ctor.DeclaringType?.FullName, assemblyFile);
+            return null;
+        }
     }
 
     /// <summary>Gets or creates a pooled instance for <paramref name="key"/>, incrementing its ref-count.
@@ -235,6 +256,7 @@ public sealed class ProviderManager
             : typeof(IModelAssetStore).IsAssignableFrom(p.ParameterType)           ? _assets
             : p.ParameterType == typeof(ProviderModel)                           ? new ProviderModel(model)
             : _services.FirstOrDefault(p.ParameterType.IsInstanceOfType)
+              ?? MadeService(p.ParameterType)
               ?? configs.FirstOrDefault(c => c.GetType() == p.ParameterType))
             .ToArray();
         return (IAiProvider)ctor.Invoke(args);

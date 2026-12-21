@@ -9,15 +9,17 @@ using Nexaflow.Localization;
 namespace Nexaflow.Shell.Controls;
 
 /// <summary>
-/// The AI bar's status. One state shows, the first of: busy (<c>:busy</c> — the AI is working, the dot pulses in size); a handler
+/// The AI bar's status. One state shows, the first of: starting (<c>:starting</c> — the workspace is still connecting its AI, a
+/// warning ring around a turning ⏳); busy (<c>:busy</c> — the AI is working, the dot pulses in size); a handler
 /// of the page's own takes what is typed (<c>:handler</c> — its symbol in a disc); a warning (<c>:warning</c> — what is typed for the
 /// AI will not reach it, a ring around ⚠, the warning its tooltip and its item status); listening (<c>:listening</c> — no single
 /// handler, the dot breathes); else ready. How each looks is the control theme's, from the <c>AiStatus.*</c> tokens, so a theme
 /// can art-direct the dot.
 /// </summary>
-[PseudoClasses(Busy, Handler, Warned, Listening)]
+[PseudoClasses(Starting, Busy, Handler, Warned, Listening)]
 public sealed class AiStatusDot : TemplatedControl
 {
+    private const string Starting  = ":starting";
     private const string Busy      = ":busy";
     private const string Handler   = ":handler";
     private const string Warned    = ":warning";
@@ -35,7 +37,17 @@ public sealed class AiStatusDot : TemplatedControl
     public static readonly StyledProperty<string?> WarningProperty =
         AvaloniaProperty.Register<AiStatusDot, string?>(nameof(Warning));
 
+    public static readonly StyledProperty<bool> IsStartingProperty =
+        AvaloniaProperty.Register<AiStatusDot, bool>(nameof(IsStarting));
+
     public AiStatusDot() => ShowState();
+
+    /// <summary>Whether the workspace is still connecting its AI, so nothing typed can reach it yet.</summary>
+    public bool IsStarting
+    {
+        get => GetValue(IsStartingProperty);
+        set => SetValue(IsStartingProperty, value);
+    }
 
     public bool IsBusy
     {
@@ -65,29 +77,32 @@ public sealed class AiStatusDot : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsBusyProperty || change.Property == HandlerSymbolProperty
+        if (change.Property == IsStartingProperty || change.Property == IsBusyProperty || change.Property == HandlerSymbolProperty
             || change.Property == IsListeningProperty || change.Property == WarningProperty)
             ShowState();
     }
 
     private void ShowState()
     {
-        var busy     = IsBusy;
-        var handler  = !busy && HandlerSymbol is { Length: > 0 };
-        var warned   = !busy && !handler && Warning is { Length: > 0 };
-        var listened = !busy && !handler && !warned && IsListening;
+        var starting = IsStarting;
+        var busy     = !starting && IsBusy;
+        var handler  = !starting && !busy && HandlerSymbol is { Length: > 0 };
+        var warned   = !starting && !busy && !handler && Warning is { Length: > 0 };
+        var listened = !starting && !busy && !handler && !warned && IsListening;
 
+        PseudoClasses.Set(Starting, starting);
         PseudoClasses.Set(Busy, busy);
         PseudoClasses.Set(Handler, handler);
         PseudoClasses.Set(Warned, warned);
         PseudoClasses.Set(Listening, listened);
 
         ToolTip.SetTip(this,
+            starting ? Str.Get("Shell.AiBar.Status.Starting") :
             busy     ? Str.Get("Shell.AiBar.Status.Busy") :
             handler  ? Str.Format("Shell.AiBar.Status.HandlerFormat", HandlerSymbol!) :
             warned   ? Warning :
             listened ? Str.Get("Shell.AiBar.Status.Listening") :
                        Str.Get("Shell.AiBar.Status.Ready"));
-        AutomationProperties.SetItemStatus(this, warned ? Warning : "");
+        AutomationProperties.SetItemStatus(this, starting ? Str.Get("Shell.AiBar.Status.Starting") : warned ? Warning : "");
     }
 }

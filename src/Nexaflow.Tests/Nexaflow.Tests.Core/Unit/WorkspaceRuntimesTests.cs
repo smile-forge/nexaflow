@@ -56,6 +56,27 @@ public class WorkspaceRuntimesTests
     }
 
     [TestMethod]
+    public async Task ARuntimeStartedBeforeTheFirstWindowDraws_WaitsWithItsProviders_UntilTheyAreConnected()
+    {
+        var factory = TestRuntimes.FactoryWith(tasks: null, notify: _ => { });
+        factory.DeferConnecting();
+        var early = factory.Create(TestRuntimes.Saved(new Workspace { Name = "Early" }));
+
+        Assert.IsTrue(early.AwaitsProviders);
+        Assert.IsNull(early.Providers, "nothing is loaded or built before the first window has drawn");
+
+        factory.ConnectEveryRuntime();
+        Assert.IsFalse(early.AwaitsProviders);
+        Assert.IsNotNull(early.Providers);
+
+        var later = factory.Create(TestRuntimes.Saved(new Workspace { Name = "Later" }));
+        Assert.IsFalse(later.AwaitsProviders, "a runtime started once the first window has drawn connects as it starts");
+
+        await early.DisposeAsync();
+        await later.DisposeAsync();
+    }
+
+    [TestMethod]
     public void ADormantWorkspace_EndsWhenItsTimeRunsOut()
     {
         var runtimes  = Runtimes();

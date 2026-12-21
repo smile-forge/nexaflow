@@ -42,7 +42,7 @@ public class AppUpdatesTests
         }
     }
 
-    private static AppUpdates Create(FakeSource source) => new(source, action => action(), (_, _) => { });
+    private static AppUpdates Create(FakeSource source) => new(() => source, action => action(), (_, _) => { });
 
     private static async Task<AppUpdates> Offering(FakeSource source)
     {
@@ -61,6 +61,22 @@ public class AppUpdatesTests
         Assert.IsTrue(status.CanCheck);
         Assert.IsFalse(status.IsOffered);
         Assert.IsFalse(status.CanInstall);
+    }
+
+    [TestMethod]
+    public async Task TheReleaseSource_IsMadeByTheFirstCheck_AndOnlyOnce()
+    {
+        var made    = 0;
+        var source  = new FakeSource();
+        var updates = new AppUpdates(() => { made++; return source; }, action => action(), (_, _) => { });
+
+        _ = updates.Status;
+        Assert.AreEqual(0, made, "nothing is made before a check or an install is asked for");
+
+        await updates.CheckAsync();
+        await updates.CheckAsync();
+        Assert.AreEqual(1, made);
+        Assert.AreEqual(2, source.Finds);
     }
 
     [TestMethod]
@@ -196,7 +212,7 @@ public class AppUpdatesTests
     {
         var reported = new List<string>();
         var source   = new FakeSource { Find = () => throw new HttpRequestFailed() };
-        var updates  = new AppUpdates(source, action => action(), (what, ex) => reported.Add($"{what}: {ex.Message}"));
+        var updates  = new AppUpdates(() => source, action => action(), (what, ex) => reported.Add($"{what}: {ex.Message}"));
 
         await updates.CheckAsync();
 
@@ -218,7 +234,7 @@ public class AppUpdatesTests
     {
         var hops    = 0;
         var raised  = 0;
-        var updates = new AppUpdates(new FakeSource { Find = () => Task.FromResult<AppUpdateOffer?>(Newer) },
+        var updates = new AppUpdates(() => new FakeSource { Find = () => Task.FromResult<AppUpdateOffer?>(Newer) },
                                      action => { Interlocked.Increment(ref hops); action(); },
                                      (_, _) => { });
         updates.Changed += (_, _) => Interlocked.Increment(ref raised);

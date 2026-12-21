@@ -42,7 +42,7 @@ public sealed class WorkspaceSettingsDraft
         _runtimes  = runtimes;
 
         providers.DiscoverAll();
-        workspace.EnsureSharedServicesLoaded(providers);
+        workspace.EnsureSharedServicesLoaded();
 
         var dir = workspace.Dir;
         AiConfig = new AiConfig();

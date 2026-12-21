@@ -38,7 +38,7 @@ public sealed class WorkspaceAiSetup : IDisposable
         _providers = providers;
         _saved     = saved;
 
-        workspace.EnsureSharedServicesLoaded(providers);
+        workspace.EnsureSharedServicesLoaded();
         providers.DiscoverAll();
         workspace.ReloadProviderConfigs(providers);
         // Every workspace-scoped config made now, so one that says [MandatorySetup] is asked for: the workspace otherwise holds

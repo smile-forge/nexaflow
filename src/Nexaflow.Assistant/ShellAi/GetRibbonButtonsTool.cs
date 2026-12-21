@@ -15,7 +15,7 @@ public sealed class GetRibbonButtonsTool(WorkspaceRuntime workspace) : IClientTo
 
     public Task<ToolResult> InvokeAsync(JsonObject arguments, CancellationToken ct)
     {
-        workspace.Workspace.EnsureSharedServicesLoaded(workspace.ProviderPool);
+        workspace.Workspace.EnsureSharedServicesLoaded();
         var items = workspace.Workspace.Ribbon?.Entries ?? RibbonLayoutService.LoadDefaults();
 
         var sb    = new StringBuilder("Ribbon buttons:\n");
