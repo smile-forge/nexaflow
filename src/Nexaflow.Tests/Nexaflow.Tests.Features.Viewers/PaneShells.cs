@@ -35,7 +35,7 @@ internal static class PaneShells
         var configs    = new Dictionary<Type, IFeatureConfig>();
         var companions = new FileCompanions(shell);
         var operations = new FileOperationQueue(shell, vfs, companions);
-        var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions);
+        var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions, new ShellDiscoveredTypes(shell));
         var thisPc     = new ThisPcFileSystemProvider(shell, vfs, registry);
         var disks      = new WindowsFileSystemProvider(shell, vfs, registry, companions);
         var routed     = new RuntimeFileSystems(() => [thisPc, disks], new ShellFilePaneHost(shell), new VfsPlaces(vfs, shell));

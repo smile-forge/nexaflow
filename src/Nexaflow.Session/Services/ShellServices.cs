@@ -1162,8 +1162,8 @@ public sealed class ShellServices : IShellServices, IDisposable
     }
 
     // Index-backed (FeatureCatalog): returns every implementation regardless of whether the owning feature
-    // assembly has been warmed up yet — resolving each one loads + activates its assembly on demand. This is
-    // what keeps the first FileSystem page's action set complete before the background warm-up finishes.
+    // assembly has been warmed up yet — resolving each one loads + activates its assembly on demand. A feature that
+    // only needs some of them at a time takes IDiscoveredTypes instead, which loads nothing until a type is resolved.
     public IEnumerable<Type> DiscoverImplementations<TInterface>()
         => _features.Catalog.TypesImplementing<TInterface>();
 

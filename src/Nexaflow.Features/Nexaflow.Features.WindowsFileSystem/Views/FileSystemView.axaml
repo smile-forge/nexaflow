@@ -170,19 +170,28 @@
                                            AutomationProperties.AutomationId="FileOps_Panel"/>
             </fpv:FilePaneView.TreeHeader>
             <fpv:FilePaneView.ListHeader>
-                <!-- The viewlets in a bar mode, stacked above the list. -->
-                <ItemsControl x:Name="StackedViewlets" x:DataType="vm:FileSystemViewModel" ItemsSource="{Binding Viewlets.Stacked}" Margin="2,2,2,0">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="3"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ViewletHostViewModel">
-                            <controls:ViewletHost/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <StackPanel x:Name="OverTheList" x:DataType="vm:FileSystemViewModel">
+                    <!-- This PC while places a feature offers are still to come: a thin line running along the top of the list, gone
+                         once they have come. -->
+                    <ProgressBar x:Name="LookingForPlaces" IsIndeterminate="True" Height="2" MinHeight="2" Opacity="0.6"
+                                 Background="Transparent" Foreground="{DynamicResource AccentBrush}"
+                                 IsVisible="{Binding IsLookingForPlaces}"
+                                 ToolTip.Tip="{loc:Str WindowsFileSystem.ThisPc.LookingForPlaces}"
+                                 AutomationProperties.Name="{loc:Str WindowsFileSystem.ThisPc.LookingForPlaces}"/>
+                    <!-- The viewlets in a bar mode, stacked above the list. -->
+                    <ItemsControl x:Name="StackedViewlets" ItemsSource="{Binding Viewlets.Stacked}" Margin="2,2,2,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="3"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ViewletHostViewModel">
+                                <controls:ViewletHost/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </fpv:FilePaneView.ListHeader>
             <fpv:FilePaneView.ListCover>
                 <!-- A full viewlet, in the list's place. -->

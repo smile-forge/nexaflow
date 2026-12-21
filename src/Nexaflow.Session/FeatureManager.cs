@@ -129,6 +129,10 @@ public sealed class FeatureManager
                     // Activation is what registers a global config, so reaching here means the owning assembly didn't ship one,
                     // its ConfigName is missing, or its construction threw.
                     : Supplied.Refused($"the global config '{asked.Name}' is not registered, even after activating the assembly that owns it"));
+        // The types the features implement a contract with, read from the index and each loaded only when resolved: what a feature
+        // that takes extensions from the others names them all with, loading those a moment needs.
+        var discovered = new CatalogTypes(Catalog);
+        injectables.Add<IDiscoveredTypes>(nameof(IDiscoveredTypes), _ => discovered);
         // The lazy form of a subfeature set, and the one a feature should ask for: every discovered plugin implementing T as a
         // descriptor, with no assembly loaded.
         injectables.Add("subfeature sets as IReadOnlyList<ISubfeatureHandle<T>>",

@@ -467,6 +467,23 @@ public sealed class FeatureCatalog
     }
 
     /// <summary>
+    /// Every indexed type implementing <paramref name="contract"/>, as the index records it — its file, name, experience id and
+    /// contracts — with no assembly loaded: what <see cref="TypesImplementing(Type)"/> resolves, before it resolves anything.
+    /// </summary>
+    public IReadOnlyList<(string File, TypeEntry Entry)> EntriesImplementing(Type contract)
+    {
+        var key = contract.FullName;
+        if (key is null) return [];
+
+        List<(string File, TypeEntry Entry)> found = [];
+        lock (_lock)
+            foreach (var a in _index.Assemblies)
+                foreach (var t in a.Types)
+                    if (t.Contracts.Contains(key)) found.Add((a.File, t));
+        return found;
+    }
+
+    /// <summary>
     /// Every indexed <c>[Subfeature]</c> implementing <paramref name="contract"/>, as
     /// <c>(assembly file, type name, metadata)</c> — <b>index-only, loads nothing</b>. Ordered by
     /// <see cref="SubfeatureEntry.Order"/> then <see cref="SubfeatureEntry.Id"/> so the order is total and

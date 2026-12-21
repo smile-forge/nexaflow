@@ -59,6 +59,38 @@ public class FeatureCatalogTests
             "file actions must be discoverable so the action bar can populate");
     }
 
+    // ── The index is what the file system builds a selection's actions from, before it loads any ──
+    [TestMethod]
+    public void EveryFileAction_IsIndexedWithTheExperienceItDeclares()
+    {
+        var catalog = TestRuntimes.NewCatalog();
+        catalog.Initialize((_, _) => { });
+
+        var indexed = catalog.EntriesImplementing(typeof(IFileAction));
+        Assert.IsTrue(indexed.Count > 0);
+        foreach (var (file, entry) in indexed)
+        {
+            var type     = catalog.ResolveType(file, entry.Name);
+            var declared = type?.GetProperty("StaticExperienceId", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+                               ?.GetValue(null) as string;
+            Assert.AreEqual(declared, entry.ExperienceId, $"{entry.Name}'s experience, as the index read it");
+        }
+    }
+
+    [TestMethod]
+    public void TheLazyDiscovery_NamesWhatTheEagerOneResolves()
+    {
+        var catalog = TestRuntimes.NewCatalog();
+        catalog.Initialize((_, _) => { });
+
+        var named = new CatalogTypes(catalog).Implementing<IFolderViewlet>();
+
+        CollectionAssert.AreEquivalent(catalog.TypesImplementing<IFolderViewlet>().Select(type => type.FullName).ToList(),
+                                       named.Select(type => type.TypeName).ToList());
+        Assert.IsTrue(named.All(type => type.Implements(typeof(IFolderViewlet)) && type.Resolve() is { } resolved
+                                        && typeof(IFolderViewlet).IsAssignableFrom(resolved)));
+    }
+
     // ── The shell's own assemblies are catalogued beside the features ──
     // The app, the session and the assistant are named like no feature, yet each carries what the catalogue must find: the app
     // its page kinds and the views of the session's configs, the session its configs. Missed, Options draws no Shell or About

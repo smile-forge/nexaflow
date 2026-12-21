@@ -293,7 +293,11 @@ add it to the first-run wizard. Implement `IConfigMigration` to fix shape change
 ## File browser actions — `IFileAction` / `IFolderAction` / `IFileCreateAction` / `IFileCreateWithOptions`
 
 Context actions discovered by `FileSystemFeatureRegistry` (in `Nexaflow.Features.WindowsFileSystem`, **not**
-`FeatureManager`) across every feature. Viewer-opener actions live in the owning feature; system actions
+`FeatureManager`) across every feature. The registry names every one from the discovery index (`IDiscoveredTypes`) without
+loading its feature, and builds one when it is first needed: a selection builds the file actions its files' experiences take, a
+folder selection the folder actions, the New picker the kinds of new item, and what is left — the folder viewlets and This PC's
+rows among it — loads off the UI thread once the page has drawn (`FileSystemFeatureRegistry.Arrived`). So the first File System
+page loads no other feature. Viewer-opener actions live in the owning feature; system actions
 (copy/rename…) live in the WindowsFileSystem feature. The constructor receives `IShellServices` by injection, and the runtime's
 `IVirtualFileSystem` when it asks for one. `PerformActionAsync` and `CreateItemAsync` are awaitable: an action that
 touches files does so through that file system, so it works on a mount, in an archive and on a location alike, and
@@ -301,6 +305,8 @@ one that only opens a tab answers at once.
 
 - `IFileAction` is matched to a file by hierarchical `ExperienceId` (e.g. `/binary/installer`) via
   `FileMapManager`; parent ids satisfy child experiences, and the user maps experiences→file-types in Options.
+  Its static `StaticExperienceId` is what the index records and a selection finds the action by before loading it, so it
+  must say the same as `ExperienceId` (`FeatureCatalogTests` checks every action).
   Implement `ICacheable` unless the action's identity depends on constructor args (then provide
   `GetReinitParams` + a static `Rehydrate`).
 - `IFolderAction` is matched **structurally** (folder-name / contained-file / contained-folder globs, with an

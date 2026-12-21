@@ -47,7 +47,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
         // The pane's slots sit inside the pane, whose data is the pane: what the browser puts there speaks to the browser — given its
         // own before the page's is set, so it never takes the pane's for a moment, which its bindings were never written for.
         OperationsPanel.DataContext = model.FileOperations;
-        StackedViewlets.DataContext = model;
+        OverTheList.DataContext     = model;   // the hint while places are to come, and the viewlets in a bar mode
         FullViewlet.DataContext     = model;
         ActionStrip.DataContext     = model;
 

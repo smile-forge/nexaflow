@@ -165,17 +165,41 @@ public sealed class ThisPcFileSystemProvider(IShellServices shell, IVirtualFileS
     {
         void Changed() => _ = shell.RunOnUiAsync(() => changed(FilePaneChange.All));
 
-        var contributors = registry.ThisPcItemProviders;
-        var details = contributors.Select(contributor => (Contributor: contributor, Told: (Action<string>)(id => _ = shell.RunOnUiAsync(() =>
+        var contributors = new List<IThisPcItemProvider>();
+        var details      = new List<(IThisPcItemProvider Contributor, Action<string> Told)>();
+        var watching     = true;
+
+        void Follow(IEnumerable<IThisPcItemProvider> those)
         {
-            _restless.Add((contributor.ProviderId, id));
-            changed(FilePaneChange.All);
-        })))).ToList();
-        foreach (var contributor in contributors) contributor.Changed += Changed;
-        foreach (var (contributor, told) in details) contributor.DetailChanged += told;
+            foreach (var contributor in those.Where(c => !contributors.Contains(c)))
+            {
+                Action<string> told = id => _ = shell.RunOnUiAsync(() =>
+                {
+                    _restless.Add((contributor.ProviderId, id));
+                    changed(FilePaneChange.All);
+                });
+                contributors.Add(contributor);
+                details.Add((contributor, told));
+                contributor.Changed       += Changed;
+                contributor.DetailChanged += told;
+            }
+        }
+
+        Follow(registry.ThisPcItemProviders);
         vfs.MountsChanged += Changed;
+
+        // The places a feature offers that come after the page: followed as they arrive, and the list read again with them.
+        if (!registry.Arrived.IsCompleted)
+            _ = registry.Arrived.ContinueWith(_ => shell.RunOnUiAsync(() =>
+            {
+                if (!watching) return;
+                Follow(registry.ThisPcItemProviders);
+                changed(FilePaneChange.All);
+            }), TaskScheduler.Default);
+
         return new Unwatch(() =>
         {
+            watching = false;
             foreach (var contributor in contributors) contributor.Changed -= Changed;
             foreach (var (contributor, told) in details) contributor.DetailChanged -= told;
             vfs.MountsChanged -= Changed;

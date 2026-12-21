@@ -1,6 +1,7 @@
 {
   "WindowsFileSystem.ThisPc.HoldsNoFiles": "This PC holds places, not files.",
   "WindowsFileSystem.ThisPc.Title": "This PC",
+  "WindowsFileSystem.ThisPc.LookingForPlaces": "Looking for more places…",
   "WindowsFileSystem.Folders.Desktop": "Desktop",
   "WindowsFileSystem.Folders.Documents": "Documents",
   "WindowsFileSystem.Folders.Downloads": "Downloads",

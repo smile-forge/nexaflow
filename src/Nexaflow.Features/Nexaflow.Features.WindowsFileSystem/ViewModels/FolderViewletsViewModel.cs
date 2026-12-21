@@ -71,6 +71,15 @@ public sealed partial class FolderViewletsViewModel : ObservableObject
         Arrange();
     }
 
+    /// <summary>Shows the folder's viewlets again when one that has arrived since — its feature loaded after the page — matches it,
+    /// and leaves those shown alone otherwise: arrivals only ever add, so the same count is the same viewlets.</summary>
+    public void ShowArrivedFor(string folderPath, bool isThisPc)
+    {
+        if (isThisPc || string.IsNullOrEmpty(folderPath)) return;
+        if (FolderViewletRegistry.GetMatchingViewlets(folderPath, _registry).Count == _active.Count) return;
+        ShowFor(folderPath, isThisPc);
+    }
+
     /// <summary>
     /// Lets go of the folder before something changes it — a viewlet removing a worktree: the browser's own read is
     /// stopped, then each viewlet holding a handle or running a process against the folder is asked to release it.
