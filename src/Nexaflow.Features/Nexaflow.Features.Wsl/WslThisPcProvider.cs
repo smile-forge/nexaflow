@@ -45,21 +45,30 @@ public sealed class WslThisPcProvider : IThisPcItemProvider
         })];
 
     /// <summary>A mounted distro is there and opens as a folder — stopped when WSL is not running it, which opening it starts, and
-    /// out of reach, saying why, when Nexaflow's last connect to it failed. Nothing here starts it.</summary>
+    /// out of reach, saying why, when Nexaflow's last connect to it failed. A running one says what its root's file system is and how
+    /// full, as a volume's row does. Nothing here starts it.</summary>
     public async Task<ThisPcItemDetail> GetDetailAsync(ThisPcItem item, CancellationToken ct = default)
     {
         if (!_locations.Mounted.Any(m => string.Equals(m.Id, item.Id, StringComparison.OrdinalIgnoreCase)))
             return new ThisPcItemDetail { Available = false };
 
         var condition = await _locations.ConditionAsync(item.Id, ct).ConfigureAwait(false);
-        return condition.Readiness switch
+        switch (condition.Readiness)
         {
-            LocationReadiness.Failed  => new ThisPcItemDetail { Available = false, Note = condition.Reason },
-            LocationReadiness.Stopped => new ThisPcItemDetail
-            {
-                Available = true, HasChildren = true, Stopped = true, Note = Str.Get("Wsl.ThisPc.Stopped"),
-            },
-            _ => new ThisPcItemDetail { Available = true, HasChildren = true },
+            case LocationReadiness.Failed:
+                return new ThisPcItemDetail { Available = false, Note = condition.Reason };
+            case LocationReadiness.Stopped:
+                return new ThisPcItemDetail { Available = true, HasChildren = true, Stopped = true, Note = Str.Get("Wsl.ThisPc.Stopped") };
+        }
+
+        var space = await _locations.SpaceAsync(item.Id, ct).ConfigureAwait(false);
+        return new ThisPcItemDetail
+        {
+            Available   = true,
+            HasChildren = true,
+            FileSystem  = space?.FileSystem is { Length: > 0 } fileSystem ? fileSystem : null,
+            UsedBytes   = space?.UsedBytes ?? 0,
+            TotalBytes  = space?.TotalBytes ?? 0,
         };
     }
 }

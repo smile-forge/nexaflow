@@ -85,29 +85,17 @@ public sealed partial class WritingViewModel
     private bool CanToggleEditing => !IsBusy;
 
     /// <summary>
-    /// Starts editing, where it has not started: the file held against other writers — read again first, where it changed since it was read —
-    /// and false, with the reader told why, where another program is writing it.
+    /// Starts editing, from the file as it now is: one changed since it was read is read again first. Nothing is held while it is edited, so
+    /// another program may go on writing it — which the page says — and a save over what it wrote asks first.
     /// </summary>
-    internal async Task<bool> EnsureEditingAsync()
+    internal async Task EnsureEditingAsync()
     {
-        if (IsEditing) return true;
+        if (IsEditing) return;
 
-        var held = _session.Hold();
-        if (held == ContentFileHold.Changed)
-        {
-            await ReloadAsync();
-            held = _session.Hold();
-        }
-
-        if (held == ContentFileHold.WrittenElsewhere)
-        {
-            _shell.ShowError(Str.Format("Writing.Edit.WrittenElsewhereFormat", FileName));
-            return false;
-        }
+        if (_session.ChangedSinceRead) await ReloadAsync();
 
         IsEditing = true;
         Watching();
-        return true;
     }
 
     /// <summary>Stops editing: what was written and not saved goes, once the reader says so, and so does the hold against other writers.</summary>
@@ -116,7 +104,6 @@ public sealed partial class WritingViewModel
         if (IsDirty && !await _shell.ConfirmAsync(Str.Get("Writing.Edit.DiscardTitle"), Str.Get("Writing.Edit.DiscardAsk"))) return;
 
         IsEditing = false;
-        _session.LetGo();
         if (IsDirty) await ReloadAsync();
         Watching();
     }
@@ -141,7 +128,18 @@ public sealed partial class WritingViewModel
         {
             IsBusy = true;
             Watching();
-            missing = await _session.WriteAsync(Document.Current);
+            try { missing = await _session.WriteAsync(Document.Current); }
+            catch (WritingChangedOnDiskException)
+            {
+                // Another program wrote the file while it was edited: what it wrote is lost to this save, so the reader says so first.
+                if (!await _shell.ConfirmAsync(Str.Get("Writing.Save.ChangedTitle"), Str.Format("Writing.Save.ChangedAskFormat", FileName))) return;
+                missing = await _session.WriteAsync(Document.Current, overChanges: true);
+            }
+        }
+        catch (WritingInUseException)
+        {
+            _shell.ShowError(Str.Format("Writing.Save.InUseFormat", FileName));
+            return;
         }
         catch (Exception ex) when (Unwritable(ex))
         {
@@ -173,6 +171,15 @@ public sealed partial class WritingViewModel
         if (await _shell.PickSaveFileAsync(Path.GetFileNameWithoutExtension(FilePath), types,
                                            string.IsNullOrEmpty(offered) ? null : offered) is not { } target) return;
 
+        await SaveToAsync(target);
+    }
+
+    /// <summary>
+    /// Writes the document to <paramref name="target"/> and makes it that file: the tab follows it, and so does the watch. False, with the
+    /// reader told, where it could not be written.
+    /// </summary>
+    internal async Task<bool> SaveToAsync(string target)
+    {
         var folder = DocumentFolder;
         WritingSavedAs saved;
         try
@@ -184,7 +191,7 @@ public sealed partial class WritingViewModel
         catch (Exception ex) when (Unwritable(ex))
         {
             _shell.ShowError(Str.Format("Writing.Error.SaveFailedFormat", ex.Message));
-            return;
+            return false;
         }
         finally
         {
@@ -208,6 +215,7 @@ public sealed partial class WritingViewModel
         _reading = WatchAsync();
         Moved?.Invoke(target);
         NotFound(saved.Missing);
+        return true;
     }
 
     private bool CanSaveAs => !IsBusy;
@@ -265,6 +273,20 @@ public sealed partial class WritingViewModel
         await ReloadAsync();
     }
 
+    /// <summary>Reads the file as it now is, in place of what the page holds, as the Reload button does once the reader agrees — here the approval is the agreement.</summary>
+    internal Task ReloadFromToolAsync() => _shell.RunOnUiAsync(async () =>
+    {
+        IsChangedOnDisk = CanReloadFromDisk = false;
+        await ReloadAsync();
+        return true;
+    });
+
+    /// <summary>The types the document can be saved as, by their extensions, with the dot.</summary>
+    internal IReadOnlyList<string> SaveExtensions => [.. Format.SaveTypesFor(FilePath).Select(type => type.Extension)];
+
+    /// <summary>Writes the document to <paramref name="target"/> on the UI thread, as Save as does once the reader has picked it.</summary>
+    internal Task<bool> SaveToFromToolAsync(string target) => _shell.RunOnUiAsync(() => SaveToAsync(target));
+
     // ── Watching ────────────────────────────────────────────────────────────
 
     /// <summary>Starts watching the file, where there is one: once it is read, and again once it is saved as another.</summary>
@@ -284,7 +306,7 @@ public sealed partial class WritingViewModel
     /// </summary>
     private void Watching()
     {
-        if (_watch is not null) _watch.Enabled = _onScreen && !IsBusy && !(IsEditing && _session.IsHeld);
+        if (_watch is not null) _watch.Enabled = _onScreen && !IsBusy;
     }
 
     /// <summary>The page came on screen or went from it: changes made while it was away are heard as one when it is back.</summary>

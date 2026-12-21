@@ -60,6 +60,11 @@ public sealed partial class LocationFileSystem : IVirtualFileSystem, ILocationPu
 
     public event Action<string>? ConditionChanged;
 
+    public ValueTask<LocationSpace?> SpaceAsync(string id, CancellationToken ct)
+        => Volatile.Read(ref _locations).FirstOrDefault(l => IdEquals(l.Id, id))?.Space is { } space
+            ? space.GetSpaceAsync(ct)
+            : new((LocationSpace?)null);
+
     /// <summary>Says a mount's condition changes as this file system's, with its id.</summary>
     private void Follow(LocationMount location)
     {

@@ -44,7 +44,7 @@ public class MarkdownLinkTests
     [TestMethod]
     public void AHeadingAnswersToTheNameALinkCanPointAt() => VisualsSession.OnUi(() =>
     {
-        var (engine, laid) = Laying.LaidBy(null, "## Getting Started\n\nwords\n", 480);
+        var (engine, laid) = Laying.LaidBy(ContentLanguages.MarkdownLanguage, "## Getting Started\n\nwords\n", 480);
 
         Assert.IsTrue(engine.Sought(laid, "getting-started").Exists);
         Assert.IsTrue(engine.Sought(laid, "Getting-Started").Exists, "a name is not case a reader has to match");
@@ -57,7 +57,7 @@ public class MarkdownLinkTests
     {
         // Which one a name means is settled by reading the whole document, and nothing looking at one
         // heading's characters could see it.
-        var (engine, laid) = Laying.LaidBy(null, "## Notes\n\none\n\n## Notes\n\ntwo\n", 480);
+        var (engine, laid) = Laying.LaidBy(ContentLanguages.MarkdownLanguage, "## Notes\n\none\n\n## Notes\n\ntwo\n", 480);
 
         var first = engine.Sought(laid, "notes");
         var second = engine.Sought(laid, "notes-1");
@@ -170,6 +170,7 @@ public class MarkdownLinkTests
 
         var view = new NexaTextSurface
         {
+        WrittenIn = ContentLanguages.MarkdownLanguage,
             LinkDecorator = (where, _) =>
             {
                 offered.Add(where);
@@ -192,7 +193,7 @@ public class MarkdownLinkTests
     // ── Reading the answers ─────────────────────────────────────────────────
 
     private static Laid Lay(string source, System.Func<string, string, LinkLook?>? asked = null) =>
-        Laying.Lay(null, source, 480, inputs: new ContentInputs(Links: asked));
+        Laying.Lay(ContentLanguages.MarkdownLanguage, source, 480, inputs: new ContentInputs(Links: asked));
 
     private static List<LayoutPiece> Words(Laid laid) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Words is not null)];

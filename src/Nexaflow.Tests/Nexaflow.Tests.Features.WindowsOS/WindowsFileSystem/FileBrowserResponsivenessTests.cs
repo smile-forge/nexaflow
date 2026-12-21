@@ -175,24 +175,25 @@ public class FileBrowserResponsivenessTests
     public void ASelection_IsAnsweredAtOnce_AndAChangeInsideTheRun_OnceItSettles() => AsyncPump.Run(async () =>
     {
         var left = Path.Combine(_scratch, "left");
-        // Copy path is offered for a folder selected, never for the open folder itself (an empty selection).
         var vm = Browse(left, typeof(CopyPaths));
         await LoadedAsync(vm, left);
         var settle = Timer(Settle);
         if (settle.IsRunning) settle.Elapse();   // the arrival's own empty selection
-        bool OffersCopyPath() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: CopyPaths });
+        // "New" is offered for the open folder itself (an empty selection), never for a folder selected in it.
+        bool OffersNew() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: NewMenuAction });
+        await Until(OffersNew, "the open folder's actions");
 
         vm.OnSelectionChanged([vm.Model.Listing.Entries.First(e => e.Name == "one")]);
-        await Until(OffersCopyPath, "the folder's actions");
+        await Until(() => !OffersNew(), "the folder's actions");
         Assert.IsTrue(settle.IsRunning, "answering opened the settle window");
 
         // Inside the window the strip waits; it is answered once the run settles.
         vm.OnSelectionChanged([]);
         await Task.Delay(100);
-        Assert.IsTrue(OffersCopyPath(), "a change inside the run is not answered yet");
+        Assert.IsFalse(OffersNew(), "a change inside the run is not answered yet");
 
         settle.Elapse();
-        await Until(() => !OffersCopyPath(), "the strip for where the run ended");
+        await Until(OffersNew, "the strip for where the run ended");
     });
 
     [TestMethod]
@@ -205,8 +206,9 @@ public class FileBrowserResponsivenessTests
         var settle = Timer(Settle);
         if (settle.IsRunning) settle.Elapse();
 
+        // One's actions are Copy path alone: the open folder's "New" has gone.
         vm.OnSelectionChanged([vm.Model.Listing.Entries.First(e => e.Name == "one")]);
-        await Until(() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: CopyPaths }), "one's actions");
+        await Until(() => vm.FileActions.Count == 1 && vm.FileActions[0].Action is FolderActionAdapter { Inner: CopyPaths }, "one's actions");
         var tiles = vm.FileActions.ToList();
         settle.Elapse();
 

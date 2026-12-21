@@ -56,6 +56,13 @@ internal sealed class FileRequests(EntryReader entries, ReplyChannel replies)
         await replies.SendAsync(new WslWriter(WslReply.Entry, id).Entry(entry), ct).ConfigureAwait(false);
     }
 
+    /// <summary>Sends the room on the volume the path is on, as <c>df</c> reads it (<see cref="Volumes"/>).</summary>
+    public async Task SpaceAsync(int id, string path, CancellationToken ct)
+    {
+        var (fileSystem, totalBytes, freeBytes) = Volumes.Of(path);
+        await replies.SendAsync(new WslWriter(WslReply.Space, id).String(fileSystem).Int64(totalBytes).Int64(freeBytes), ct).ConfigureAwait(false);
+    }
+
     /// <summary>Makes the folder and any missing parents; one already there is fine, a file in the way is a conflict.</summary>
     public static void CreateDirectory(string path)
     {

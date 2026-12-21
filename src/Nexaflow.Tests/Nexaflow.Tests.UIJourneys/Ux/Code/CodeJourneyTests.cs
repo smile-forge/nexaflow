@@ -6,6 +6,7 @@ using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.WindowsAPI;
+using Nexaflow.Tests.Features.UI;
 
 namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
@@ -15,7 +16,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// interactive surface in a single pass: the editor toolbar (encoding / EOL selectors, line-number and whitespace
 /// toggles, Save), the floating command panel and the menu its group drops, the status bar's line-operations menu
 /// and zoom, and the code-map collapse / reopen pair; a "?" search from the AI bar finds a name and steps through it. A file changed on disk
-/// while it is open is taken up, with the banner saying so. Each check is soft, so one gap doesn't hide the rest.
+/// while it is open is taken up, with the banner saying so. A file a little over five megabytes opens to be edited under the limit as it
+/// comes, and read-only, saying why, once Options lowers the limit to five. Each check is soft, so one gap doesn't hide the rest.
 ///
 /// Individual controls are asserted by view-model unit tests at their own leaf nodes; this proves the
 /// wiring holds end-to-end. Nothing here mutates the sample: the toggles are view-only and Save is
@@ -26,7 +28,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 [TestClass]
 [TestCategory("UI")]
 [CoversNode("code")]
-public class CodeJourneyTests : UiJourneyTestBase
+public class CodeJourneyTests : OptionsOverlayJourney
 {
     /// <summary>One sample of each supported language: each opens as code with its structure panel (the code map's class view).</summary>
     private static readonly string[] Languages =
@@ -46,6 +48,8 @@ public class CodeJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:code-open-action")]
     [JourneyCovers("node:code-find")]
     [JourneyCovers("node:code-reload")]
+    [JourneyCovers("node:code-config")]
+    [JourneyCovers("config:CodeEditorConfig.MaxEditableFileSize")]
     public void Code_is_edited_searched_mapped_and_taken_up_when_changed_on_disk()
     {
         RunStep("the editor toolbar, status bar, command panel and code map", EditorControls);
@@ -53,6 +57,7 @@ public class CodeJourneyTests : UiJourneyTestBase
             RunStep($"{file} opens as code, with its structure panel", () => OpensAsCodeWithStructurePanel(file));
         RunStep("the wheel over the code map's diagram scrolls its panel", WheelOverDiagramScrollsThePanel);
         RunStep("a file changed on disk while open is taken up", ChangedOnDiskIsTakenUp);
+        RunStep("the editable size set in Options decides what opens to be edited", TheEditableSizeSetInOptionsDecides);
         AssertJourney();
     }
 
@@ -149,6 +154,41 @@ public class CodeJourneyTests : UiJourneyTestBase
 
         File.AppendAllText(path, "\n// written by another program\n");
         Assert.IsNotNull(WaitForId("Editor_ChangeBanner", 10), "A change on disk raised no banner.");
+    }
+
+    /// <summary>
+    /// A file a little over five megabytes: under the limit as it comes (fifty) it opens to be edited; with Options lowering the limit to
+    /// five, it opens read-only, the banner saying it is too large to edit here.
+    /// </summary>
+    private void TheEditableSizeSetInOptionsDecides()
+    {
+        var folder = TestTemp.CreateSubdirectory("ux-code-size-").FullName;
+        var lines = new System.Text.StringBuilder();
+        for (var line = 0; lines.Length < 5_400_000; line++) lines.Append("// line ").Append(line).AppendLine(" of a file too long for the smallest limit");
+        File.WriteAllText(Path.Combine(folder, "big.cs"), lines.ToString());
+
+        Check("Under the limit as it comes, the file opens to be edited", () =>
+        {
+            var opened = OpenFileVia(folder, "big.cs", "ShowCodeAction", "CodeView") is not null;
+            return opened && WaitForId("Editor_ReadOnlyIndicator", 2) is null;
+        });
+        Check("and its tab closes", () =>
+        {
+            PressChord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+            return WaitForFs(() => !Tabs().Any(tab => tab.Name.Contains("big.cs")), 5);
+        });
+
+        var list = OpenOptions();
+        SelectSection(list, "Code Editor", "cfg_MaxEditableFileSize");
+        Check("Max editable file size: 5 MB", () => ChooseSetting("cfg_MaxEditableFileSize", "5 MB"));
+        Check("Save keeps it and closes Options", () =>
+            PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5));
+        if (WaitForId("Chrome_OptionsPanel", 1) is not null) CloseOptions();
+
+        Check("Over the limit now, the same file opens read-only", () =>
+            OpenFileVia(folder, "big.cs", "ShowCodeAction", "CodeView") is not null && WaitForId("Editor_ReadOnlyIndicator", 5) is not null);
+        Check("the banner saying it is too large to edit here", () =>
+            WaitForId("Editor_ReadOnlyBanner", 3)?.Name.Contains("too large to edit") == true);
     }
 
     private void WheelOverDiagramScrollsThePanel()

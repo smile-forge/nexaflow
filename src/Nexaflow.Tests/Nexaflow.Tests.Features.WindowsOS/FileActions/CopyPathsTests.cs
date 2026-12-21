@@ -59,13 +59,13 @@ public class CopyPathsTests
         => Assert.AreEqual(@"C:\a.txt", CopyPaths.ClipboardText([@"C:\a.txt", "  "]));
 
     [TestMethod]
-    public void ItIsOfferedForDrivesButNotForAnEmptySelection()
+    public void ItIsOfferedForDrives_AndForTheOpenFolderWithNothingChosen()
     {
-        // Drives so the This PC list and the tree's drive nodes both carry it; not the open folder, whose
-        // path the breadcrumb bar already offers — the action stands for the item you clicked.
+        // Drives so the This PC list and the tree's drive nodes both carry it; the open folder, so its path is a tile away with
+        // nothing chosen, as it is in the breadcrumb bar's menu.
         var action = (IFolderAction)new CopyPaths(Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
         Assert.IsTrue(action.AppliesToDrives);
-        Assert.IsFalse(action.AppliesToRoot);
+        Assert.IsTrue(action.AppliesToRoot);
     }
 
     [TestMethod]

@@ -39,7 +39,7 @@ public class EmailViewModelTests
 
     [TestMethod]
     [CoversNode("email-ai-act")]
-    public async Task TheSurfaceIsThreeReads_AndNothingThatTransmitsMail()
+    public async Task TheSurface_IsReadsAndTheBodyView_AndNothingThatTransmitsMail()
     {
         var vm = await OpenAsync();
         try
@@ -47,11 +47,13 @@ public class EmailViewModelTests
             var tools = vm.GetClientTools();
 
             CollectionAssert.AreEquivalent(
-                new[] { "read_email", "list_attachments", "read_attachment" },
+                new[] { "read_email", "list_attachments", "read_attachment", "show_email_body", "open_attachment", "open_email_in_browser" },
                 tools.Select(t => t.Name).ToArray(),
                 "the Email AI act tool surface changed — update the tree's email-ai-act leaves to match");
-            Assert.IsTrue(tools.All(t => t.Safety == ToolSafety.SafeOperation),
-                          "every tool is a pure read, so none of them needs an approval prompt");
+            CollectionAssert.AreEquivalent(
+                new[] { "open_attachment", "open_email_in_browser" },
+                tools.Where(t => t.Safety != ToolSafety.SafeOperation).Select(t => t.Name).ToArray(),
+                "the reads and the choice of body view need no approval prompt; what starts something in the shell does");
         }
         finally { vm.Dispose(); }
     }

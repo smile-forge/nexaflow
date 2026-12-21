@@ -124,18 +124,24 @@ public sealed partial class EnvironmentVariablesViewModel : ObservableObject, IP
     partial void OnEditValueChanged(string value) => EditEntries.SyncTo(EnvValueEntries.Split(value));
 
     [RelayCommand]
-    private void Refresh()
+    private void Refresh() => _ = ReadAgainAsync();
+
+    /// <summary>Reads the variables again in the background and shows them; completes when they are shown (at once, if a read is already under way).</summary>
+    internal Task ReadAgainAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading) return Task.CompletedTask;
         IsLoading = true;
 
+        var done = new TaskCompletionSource();
         var task = new LoadEnvVarsTask(_collector);
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
             if (ok && task.Result is { } bundle) Load(bundle);
             else if (_bundle is null) _contextText = "Environment variables: they could not be read.";
             IsLoading = false;
+            done.TrySetResult();
         }, _cts.Token);
+        return done.Task;
     }
 
     /// <summary>Shows the variables a gather read in place of the last ones.</summary>
@@ -262,6 +268,16 @@ public sealed partial class EnvironmentVariablesViewModel : ObservableObject, IP
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
         new EnvVarTools.GetEnvironmentVariables(this),
+        new DelegateClientTool(
+            "refresh_environment_variables",
+            "Read the environment variables again now, as the page's refresh button does, and answer how they stand.",
+            [],
+            ToolSafety.SafeOperation,
+            async (_, _) =>
+            {
+                await ReadAgainAsync();
+                return ToolResult.Ok("read again", GetContext());
+            }),
         new EnvVarTools.GetEnvironmentVariable(this),
         new EnvVarTools.SetEnvironmentVariable(this),
         new EnvVarTools.DeleteEnvironmentVariable(this),

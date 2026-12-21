@@ -23,20 +23,20 @@ public sealed partial class ContentEngine
     /// <summary>The content paper lays a page at a time, and the page it read last — null before a page is asked for.</summary>
     private PagedReading? _paged;
 
-    /// <summary>How many pages <paramref name="document"/>, written in the paged language called <paramref name="named"/>, has.</summary>
-    internal int PageCount(string? named, ContentDocument document) => this.Paged(Language(named), named, document).Count;
+    /// <summary>How many pages <paramref name="document"/>, written in the paged language the engine reads, has.</summary>
+    internal int PageCount(ContentDocument document) => this.Paged(Language(_named), _named, document).Count;
 
     /// <summary>
     /// Page <paramref name="page"/> of <paramref name="document"/>, counted from nought, read alone, worked over and laid at <paramref name="room"/>
     /// in <paramref name="style"/> as nobody writes in it — laid once, when whatever it draws that its host was still bringing has arrived
     /// (<see cref="SettledPage"/>).
     /// </summary>
-    internal Laid PageLaid(string? named, ContentDocument document, int page, LayoutStyle style, double room, CancellationToken ct)
+    internal Laid PageLaid(ContentDocument document, int page, LayoutStyle style, double room, CancellationToken ct)
     {
-        var language = Language(named);
-        var (window, unit) = this.SettledPage(language, named, document, page, style, ct);
+        var language = Language(_named);
+        var (window, unit) = this.SettledPage(language, _named, document, page, style, ct);
 
-        this.LaidFrom(language, named, window, new EditState(document.Length), style, room, readOnly: true, new KeptInContent(window), _ => [unit]);
+        this.LaidFrom(language, _named, window, new EditState(document.Length), style, room, readOnly: true, new KeptInContent(window), _ => [unit]);
 
         return window.Staged[window.Units[unit].Unit.Tree].Laid?.Laid ?? throw new InvalidOperationException("A page asked for is laid.");
     }
@@ -46,9 +46,9 @@ public sealed partial class ContentEngine
     /// it draws that its host was still bringing arrived first (<see cref="SettledPage"/>), and laid nowhere — for what wants what a page draws
     /// rather than a picture of it.
     /// </summary>
-    internal ContentReading PageWorkedOver(string? named, ContentDocument document, int page, CancellationToken ct)
+    internal ContentReading PageWorkedOver(ContentDocument document, int page, CancellationToken ct)
     {
-        var (window, unit) = this.SettledPage(Language(named), named, document, page, _style, ct);
+        var (window, unit) = this.SettledPage(Language(_named), _named, document, page, _style, ct);
 
         return PlacedIn(window, window.Staged[window.Units[unit].Unit.Tree], window.Listed[unit].Start);
     }

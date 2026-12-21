@@ -57,7 +57,7 @@ public class WindowedLayoutTests
             var text = File.ReadAllText(path);
 
             foreach (var length in Lengths(text))
-                Same(Whole(text, null), Stretched(text, null, length), $"{Path.GetFileName(path)} at {length}");
+                Same(Whole(text, ContentLanguages.MarkdownLanguage), Stretched(text, ContentLanguages.MarkdownLanguage, length), $"{Path.GetFileName(path)} at {length}");
         }
     }
 
@@ -117,7 +117,7 @@ public class WindowedLayoutTests
     public void CodeWrittenIn_IsLaidAsTheCodeItBecameLaidWhole()
     {
         var text = MarkdownLayoutBench.GeneratedCode(24 * 1024);
-        var engine = Shown(text, NoGrammar, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { WindowedFrom = 0, StretchLength = 1024 });
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar) { WindowedFrom = 0, StretchLength = 1024 });
         ToTheEnd(engine);
 
         var lines = Enumerable.Range(0, text.Length).Where(at => at == 0 || text[at - 1] == '\n').ToList();
@@ -138,7 +138,7 @@ public class WindowedLayoutTests
     public void AKeystrokeInCode_LaysTheLineItWasTypedOn_AndSetsDownEveryOtherAsItWasLaid()
     {
         var text = MarkdownLayoutBench.GeneratedCode(8 * 1024);
-        var engine = Shown(text, NoGrammar, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar));
         var before = Lines(engine.Laid);
 
         var at = text.IndexOf('\n', text.Length / 2) + 1;
@@ -162,7 +162,7 @@ public class WindowedLayoutTests
         // A comment opened, a string opened and each closed again, far from most of what they colour: every unit the change reaches
         // in the syntax is coloured again, not only the one written in.
         var text = MarkdownLayoutBench.GeneratedCode(16 * 1024);
-        var engine = Shown(text, "csharp", new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { WindowedFrom = 0, StretchLength = 1024 });
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "csharp") { WindowedFrom = 0, StretchLength = 1024 });
         ToTheEnd(engine);
 
         var middle = text.IndexOf('\n', text.Length / 3) + 1;
@@ -182,7 +182,7 @@ public class WindowedLayoutTests
     public void LongCodeWrittenIn_KeepsItsColours_UntilTypingPauses()
     {
         var text = MarkdownLayoutBench.GeneratedCode(200 * 1024);
-        var engine = Shown(text, "csharp", new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "csharp"));
         Settled(engine);
 
         var at = text.IndexOf('\n', 2000) + 1;
@@ -213,7 +213,7 @@ public class WindowedLayoutTests
     public void LongCode_StandsAsTallAsItIs_BeforeAnyMoreOfItIsLaid()
     {
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
-        var engine = Shown(text, NoGrammar, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar));
 
         Assert.IsTrue(engine.ReadingRest.Wait(Patience), "The rest was never read.");
         engine.Relay();
@@ -227,7 +227,7 @@ public class WindowedLayoutTests
     public void LongCode_LaysOnlyTheLinesTheScreenReaches_OfAUnitThousandsOfLinesLong()
     {
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
-        var engine = Shown(text, NoGrammar, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar));
 
         Assert.IsTrue(engine.ReadingRest.Wait(Patience), "The rest was never read.");
         engine.Relay();
@@ -265,7 +265,7 @@ public class WindowedLayoutTests
     public void ScrollingWithinAUnitOfCode_LaysWhatComesOnScreen_AndSetsDownEveryLineLaidAsItWas()
     {
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
-    var engine = Shown(text, NoGrammar, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+    var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar));
 
         // Further down the first unit, past every line laid for the first screen.
         var line = text.IndexOf('\n', 24 * 1024) + 1;
@@ -293,7 +293,7 @@ public class WindowedLayoutTests
     public void ACaretSentToALineOfAUnitNotLaidThere_IsLaidThere_AndThenBroughtOntoThePage()
     {
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
-        var engine = Shown(text, NoGrammar, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar));
         var brought = new List<LayoutRect>();
         engine.Changed += (_, told) =>
         {
@@ -315,20 +315,20 @@ public class WindowedLayoutTests
     [CoversNode("windowed-reading")]
     public void ControlEnd_InALongDocument_PutsTheCaretAtItsEnd_LayingItThere()
     {
-        foreach (var (text, named) in new[] { (Paragraphs(4000), (string?)null), (MarkdownLayoutBench.GeneratedCode(400 * 1024), NoGrammar) })
+        foreach (var (text, named) in new[] { (Paragraphs(4000), ContentLanguages.MarkdownLanguage), (MarkdownLayoutBench.GeneratedCode(400 * 1024), NoGrammar) })
         {
-            var engine = Shown(text, named, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+            var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, named));
             engine.View.OnScreen = new LayoutRect(0, 0, Room, 400);
             engine.Relay();
 
             engine.Input(new ContentKey(EditingKey.End, HeldKeys.Control));
 
-            Assert.IsTrue(text.Length - engine.State.Caret < 3, $"{named ?? "markdown"}: the caret stopped at {engine.State.Caret} of {text.Length}, at the end of what was laid");
+            Assert.IsTrue(text.Length - engine.State.Caret < 3, $"{named}: the caret stopped at {engine.State.Caret} of {text.Length}, at the end of what was laid");
 
             // Laid there as the reading reaches it, a laying out at a time — what whatever shows the content does when told there is more.
             for (var pass = 0; pass < 100 && engine.UnlaidTop(engine.State.Caret) is not null; pass++) engine.Relay();
 
-            Assert.IsNull(engine.UnlaidTop(engine.State.Caret), $"{named ?? "markdown"}: where the caret went was never laid");
+            Assert.IsNull(engine.UnlaidTop(engine.State.Caret), $"{named}: where the caret went was never laid");
         }
     }
 
@@ -338,7 +338,7 @@ public class WindowedLayoutTests
     {
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
         var home = new EngineHome();
-        var engine = Shown(text, NoGrammar, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, home));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, NoGrammar, home));
         engine.View.OnScreen = new LayoutRect(0, 0, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
@@ -392,8 +392,8 @@ public class WindowedLayoutTests
     public void ALongDocument_IsLaidOnlyAsFarAsTheReaderHasLooked_OnAPageAsLongAsAllOfIt()
     {
         var text = Paragraphs(4000);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
-        var whole = Whole(text, null);
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
+        var whole = Whole(text, ContentLanguages.MarkdownLanguage);
 
         Assert.IsTrue(engine.Unlaid, "All of it was laid.");
         Assert.IsTrue(engine.Laid.Tree.Count < whole.Tree.Count / 10,
@@ -408,7 +408,7 @@ public class WindowedLayoutTests
     public void TheReaderComingNearWhatIsNotLaid_AsksForMore_AndMoreIsLaid()
     {
         var home = new EngineHome();
-        var engine = Shown(Paragraphs(4000), null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, home));
+        var engine = Shown(Paragraphs(4000), new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage, home));
         QuietAtHome(engine, home);
 
         var laid = engine.Laid.Root.SelfAndDescendants().Count();
@@ -427,7 +427,7 @@ public class WindowedLayoutTests
     public void ACaretSentToTheEnd_IsLaidThere_AndNothingBetween()
     {
         var text = Paragraphs(4000);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
 
         engine.Apply(engine.State.MoveCaretTo(text.Length), notify: false);
         for (var pass = 0; pass < 10_000 && engine.UnlaidTop(text.Length) is not null; pass++) engine.Relay();
@@ -435,7 +435,7 @@ public class WindowedLayoutTests
         Assert.IsNull(engine.UnlaidTop(text.Length), "The end was never laid.");
         Assert.IsFalse(engine.Laid.Root.CaretRect(text.Length).IsEmpty, "The end has nowhere to put the caret.");
         Assert.IsTrue(engine.Unlaid, "Everything before the end was laid too.");
-        Assert.IsTrue(engine.Laid.Tree.Count < Whole(text, null).Tree.Count / 2, $"Laid {engine.Laid.Tree.Count} pieces for the first screen and the end.");
+        Assert.IsTrue(engine.Laid.Tree.Count < Whole(text, ContentLanguages.MarkdownLanguage).Tree.Count / 2, $"Laid {engine.Laid.Tree.Count} pieces for the first screen and the end.");
     }
 
     [TestMethod]
@@ -443,7 +443,7 @@ public class WindowedLayoutTests
     public void WhatTheReaderIsLookingAt_StaysStill_AsWhatStandsAboveItIsLaid()
     {
         var text = Paragraphs(4000);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { StretchLength = 1024 });
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage) { StretchLength = 1024 });
         var far = text.IndexOf("Paragraph 3501 ", StringComparison.Ordinal);
 
         Assert.IsTrue(engine.Uncover(far), "It was laid already.");
@@ -474,7 +474,7 @@ public class WindowedLayoutTests
     public void TheOutlineOfALongDocument_HoldsEveryHeading_WithOnlyTheFirstScreenLaid()
     {
         var text = Paragraphs(4000);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
 
         for (var round = 0; round < 3; round++)
         {
@@ -490,8 +490,8 @@ public class WindowedLayoutTests
     [CoversNode("windowed-reading")]
     public void ASlowerReadingLanding_LaysAgainOnlyTheUnitThatAskedForIt()
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { WindowedFrom = 0, StretchLength = 512 };
-        Shown(Paragraphs(60), null, engine);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage) { WindowedFrom = 0, StretchLength = 512 };
+        Shown(Paragraphs(60), engine);
         engine.View.OnScreen = new LayoutRect(0, 0, Room, 1e12);
         Settled(engine);
 
@@ -536,7 +536,7 @@ public class WindowedLayoutTests
     public void ALongRtfDocument_OpensAStretchAtATime_AndLaidToItsEndIsItLaidWhole()
     {
         var text = RtfParagraphs(3000);
-        var engine = Shown(text, RtfParser.Language, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, RtfParser.Language));
 
         Assert.IsTrue(engine.Unlaid, "All of it was laid.");
 
@@ -551,8 +551,8 @@ public class WindowedLayoutTests
     {
         var path = Path.GetFullPath(Path.Combine(TestSampleData.Root, "..", "docs", "MarkdownSupport.md"));
         var text = File.ReadAllText(path);
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { WindowedFrom = 0, StretchLength = 1024 };
-        Shown(text, null, engine);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage) { WindowedFrom = 0, StretchLength = 1024 };
+        Shown(text, engine);
         ToTheEnd(engine);
 
         var middle = text.IndexOf("\n\n", text.Length / 2, StringComparison.Ordinal) + 2;
@@ -563,7 +563,7 @@ public class WindowedLayoutTests
         {
             RewrittenTo(engine, edit, Math.Min(engine.State.Caret, edit.Length));
 
-            Same(Whole(edit, null), ToTheEnd(engine), $"written in, {edit.Length} characters");
+            Same(Whole(edit, ContentLanguages.MarkdownLanguage), ToTheEnd(engine), $"written in, {edit.Length} characters");
         }
     }
 
@@ -578,7 +578,7 @@ public class WindowedLayoutTests
 
             // Every reading at every depth read a few dozen characters at a time: a unit only ever stops where a line starts, so writing
             // at every line, and a character into it, writes at every unit boundary of every level.
-            var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { WindowedFrom = 0, StretchLength = 64 });
+            var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage) { WindowedFrom = 0, StretchLength = 64 });
             ToTheEnd(engine);
 
             var lines = Enumerable.Range(0, text.Length).Where(at => at == 0 || text[at - 1] == '\n').ToList();
@@ -594,12 +594,12 @@ public class WindowedLayoutTests
 
                     engine.Rewrite(ContentChange.Write(start, length, written, caret: caret), notify: false);
                     var after = engine.WrittenSource;
-                    Same(Whole(after.ToString(), null), ToTheEnd(engine), said);
+                    Same(Whole(after.ToString(), ContentLanguages.MarkdownLanguage), ToTheEnd(engine), said);
 
                     engine.Rewrite(after.Inverse! with { Caret = 0 }, notify: false);
                 }
 
-            Same(Whole(text, null), ToTheEnd(engine), $"{name}, every edit taken back");
+            Same(Whole(text, ContentLanguages.MarkdownLanguage), ToTheEnd(engine), $"{name}, every edit taken back");
         }
     }
 
@@ -608,7 +608,7 @@ public class WindowedLayoutTests
     public void ALongRtfDocumentWrittenIn_IsLaidAsTheDocumentItBecameLaidWhole()
     {
         var text = RtfParagraphs(1500);
-        var engine = Shown(text, RtfParser.Language, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { StretchLength = 4096 });
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, RtfParser.Language) { StretchLength = 4096 });
         ToTheEnd(engine);
 
         var middle = text.IndexOf("Paragraph 700 ", StringComparison.Ordinal);
@@ -624,7 +624,7 @@ public class WindowedLayoutTests
     public void AWordInTheLastParagraphOfALongRtfDocument_IsFound_WithOnlyTheFirstScreenLaid()
     {
         var text = RtfParagraphs(3000);
-        var engine = Shown(text, RtfParser.Language, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, RtfParser.Language));
 
         var found = MarkdownFind.Drawn(engine.DrawnWords, "Paragraph 2999");
         var whole = MarkdownFind.Drawn(DrawnText.Of(RtfParser.Parse(text)), "Paragraph 2999");
@@ -639,7 +639,7 @@ public class WindowedLayoutTests
     public void ACaretSentPastWhatIsLaid_IsLaidTo_AndThenBroughtOntoThePage()
     {
         var text = Paragraphs(4000);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
         var brought = new List<LayoutRect>();
         engine.Changed += (_, told) =>
         {
@@ -662,7 +662,7 @@ public class WindowedLayoutTests
     public void ALinkDefinedAtTheEndOfALongDocument_IsALinkAtItsTop_BeforeTheEndIsLaid()
     {
         var text = "See [the site][site] first.\n\n" + Paragraphs(4000) + "[site]: https://example.com/site\n";
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
 
         Assert.IsTrue(engine.ReadingRest.Wait(Patience), "The rest was never read.");
         engine.Relay();
@@ -679,8 +679,8 @@ public class WindowedLayoutTests
     public void ALongFence_IsLaidOnlyWhereTheReaderIs_StandingAsTallAsAllOfIt()
     {
         var text = Fence(512 * 1024);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
-        var whole = Whole(text, null);
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
+        var whole = Whole(text, ContentLanguages.MarkdownLanguage);
 
         var (laid, all) = (Lines(engine.Laid), Lines(whole));
         Assert.IsTrue(laid > 0 && laid < all / 4, $"Laid {laid} of the fence's {all} lines for one screen.");
@@ -692,7 +692,7 @@ public class WindowedLayoutTests
     public void AKeystrokeInALongFence_LaysTheUnitOfItTypedIn_AndSetsDownEveryOtherAsItWasLaid()
     {
         var text = Fence(512 * 1024);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
         var at = text.IndexOf('\n', 2000) + 1;
 
         // The caret in the fence first, so what it wants laid round it is laid before the keystroke as after.
@@ -713,7 +713,7 @@ public class WindowedLayoutTests
     public void ACaretSentIntoTheMiddleOfALongFence_IsLaidThere_AndThenBroughtOntoThePage()
     {
         var text = Fence(512 * 1024);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
         var brought = new List<LayoutRect>();
         engine.Changed += (_, told) =>
         {
@@ -726,7 +726,7 @@ public class WindowedLayoutTests
 
         Assert.AreEqual(1, brought.Count, "It was never brought onto the page.");
         Assert.AreEqual(engine.Laid.Root.CaretRect(far), brought[0]);
-        Assert.IsTrue(Lines(engine.Laid) < Lines(Whole(text, null)) / 2, "The fence was laid from its start to there.");
+        Assert.IsTrue(Lines(engine.Laid) < Lines(Whole(text, ContentLanguages.MarkdownLanguage)) / 2, "The fence was laid from its start to there.");
     }
 
     [TestMethod]
@@ -734,7 +734,7 @@ public class WindowedLayoutTests
     public void TheReaderScrollingIntoALongFence_LaysWhatComesOnScreen_AndNothingBetween()
     {
         var text = Fence(512 * 1024);
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark));
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage));
         var middle = text.IndexOf('\n', text.Length / 2) + 1;
 
         // Where the middle of the fence stands, going by the lines above it, which say how tall they are laid or not.
@@ -743,7 +743,7 @@ public class WindowedLayoutTests
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
         Assert.IsFalse(engine.Laid.Root.CaretRect(middle).IsEmpty, "What came on screen was never laid.");
-        Assert.IsTrue(Lines(engine.Laid) < Lines(Whole(text, null)) / 2, "The fence was laid from its start to there.");
+        Assert.IsTrue(Lines(engine.Laid) < Lines(Whole(text, ContentLanguages.MarkdownLanguage)) / 2, "The fence was laid from its start to there.");
     }
 
     [TestMethod]
@@ -751,7 +751,7 @@ public class WindowedLayoutTests
     public void WhatTheReaderIsLookingAt_InsideALongFence_StaysStill_AsWhatStandsAboveItInTheFenceIsLaid()
     {
         var text = $"# Top\n\nSome words first.\n\n````{WindowedProse}\n" + Paragraphs(4000) + "````\n";
-        var engine = Shown(text, null, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { StretchLength = 1024 });
+        var engine = Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage) { StretchLength = 1024 });
         var far = text.IndexOf("Paragraph 3501 ", StringComparison.Ordinal);
 
         Assert.IsTrue(engine.Uncover(far), "It was laid already.");
@@ -830,33 +830,33 @@ public class WindowedLayoutTests
     }
 
     /// <summary><paramref name="text"/> laid whole, with every slower reading of it landed.</summary>
-    private static Laid Whole(string text, string? named)
+    private static Laid Whole(string text, string named)
     {
         // One document laid again as its slower readings land: a document handed over anew is read from nothing.
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, named);
         var state = ContentDocument.Of(text);
-        var laid = engine.Lay(named, state, Style, Room, false);
+        var laid = engine.Lay(state, Style, Room, false);
 
         for (var settling = 0; settling < 8; settling++)
         {
             SpinWait.SpinUntil(() => !engine.Rereading, Patience);
 
             if (!engine.MarkLanded()) break;
-            laid = engine.Lay(named, state, Style, Room, false);
+            laid = engine.Lay(state, Style, Room, false);
         }
 
         return laid;
     }
 
     /// <summary><paramref name="text"/> shown a stretch at a time, however short — stretches about <paramref name="length"/> long — and laid to its end.</summary>
-    private static Laid Stretched(string text, string? named, int length) =>
-        ToTheEnd(Shown(text, named, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { WindowedFrom = 0, StretchLength = length }));
+    private static Laid Stretched(string text, string named, int length) =>
+        ToTheEnd(Shown(text, new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, named) { WindowedFrom = 0, StretchLength = length }));
 
     /// <summary><paramref name="engine"/> showing <paramref name="text"/> at the room, as an element showing it does.</summary>
-    private static ContentEngine Shown(string text, string? named, ContentEngine engine)
+    private static ContentEngine Shown(string text, ContentEngine engine)
     {
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(Style) { Language = named });
+        engine.Show(new ShownAs(Style));
         engine.Fit(Room);
 
         return engine;

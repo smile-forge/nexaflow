@@ -23,12 +23,13 @@
   "WindowsFileSystem.Locations.UnreachableFormat": "{0} — unavailable: {1}",
 
   "WindowsFileSystem.ActionStrip.Modify": "Modify",
+  "WindowsFileSystem.ActionStrip.DefaultStatus": "Default — what a double-click does",
   "WindowsFileSystem.ActionStrip.AddToRibbon": "Add to Ribbon",
   "WindowsFileSystem.ActionStrip.DefineNew": "Define New…",
   "WindowsFileSystem.ActionStrip.Smart": "Smart",
-  "WindowsFileSystem.ActionStrip.SmartTip": "Arrange the list by what you are likely to want: recent first, under headings that suit the place, files named alike stacked",
+  "WindowsFileSystem.ActionStrip.SmartTip": "Smart view",
   "WindowsFileSystem.ActionStrip.HiddenFiles": "Hidden files",
-  "WindowsFileSystem.ActionStrip.HiddenFilesTip": "Show hidden and system files in the list and the tree",
+  "WindowsFileSystem.ActionStrip.HiddenFilesTip": "Show hidden files and folders",
   "WindowsFileSystem.Menu.OpenInRightPane": "Open in right pane",
   "WindowsFileSystem.Open.FailedFormat": "Couldn't open {0}: {1}",
 
@@ -281,5 +282,9 @@
   "WindowsFileSystem.Announce.FileDeleted": "File deleted.",
   "WindowsFileSystem.Announce.FolderDeleted": "Folder deleted.",
   "WindowsFileSystem.Announce.FileUnchanged": "The file is unchanged.",
-  "WindowsFileSystem.Announce.FolderUnchanged": "The folder is unchanged."
+  "WindowsFileSystem.Announce.FolderUnchanged": "The folder is unchanged.",
+  "WindowsFileSystem.Announce.OpenFolderTarget": "this folder",
+  "WindowsFileSystem.Announce.RunningFormat": "Running {0}",
+  "WindowsFileSystem.Announce.RanFormat": "{0} is done.",
+  "WindowsFileSystem.Announce.NothingChanged": "Nothing was changed."
 }

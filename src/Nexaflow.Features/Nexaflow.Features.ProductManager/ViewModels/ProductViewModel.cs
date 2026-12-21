@@ -259,14 +259,24 @@ public partial class ProductViewModel : ObservableObject, IPageViewModel, IDispo
     [RelayCommand]
     private void ConfirmTakeSnapshot()
     {
-        var outcome = _product.TakeSnapshot(NewSnapshotVersion, DateTime.Now);
-        if (outcome.Error is { } error) { _shell.ShowError(error); return; }
+        if (TakeSnapshotAs(NewSnapshotVersion) is { } error) _shell.ShowError(error);
+    }
+
+    /// <summary>Takes the snapshot and opens it; the reason it could not be taken, or null once it is.</summary>
+    internal string? TakeSnapshotAs(string version)
+    {
+        var outcome = _product.TakeSnapshot(version, DateTime.Now);
+        if (outcome.Error is { } error) return error;
 
         TakeSnapshotVisible = false;
         _shell.ShowNotification(outcome.Notice!);
         SyncVersions();
-        SelectedVersion = NewSnapshotVersion.Trim();   // open the new (read-only) snapshot
+        SelectedVersion = version.Trim();   // open the new (read-only) snapshot
+        return null;
     }
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page is changed from.</summary>
+    internal Task RunOnUiAsync(Action act) => _shell.RunOnUiAsync(act);
 
     [RelayCommand]
     private void ShowSettings()
@@ -354,6 +364,14 @@ public partial class ProductViewModel : ObservableObject, IPageViewModel, IDispo
     {
         FocusedNodeId = nodeId;
         RebuildAll();
+    }
+
+    /// <summary>Moves the page to the node when there is one with that id, as a click on an arc or an attention row does.</summary>
+    internal bool TryShowNode(string? nodeId)
+    {
+        if (nodeId is null || !_product.Contains(nodeId)) return false;
+        NavigateTo(nodeId);
+        return true;
     }
 
     [RelayCommand] private void NavigateToNode(string? id) { if (id is not null) NavigateTo(id); }
@@ -700,7 +718,7 @@ public partial class ProductViewModel : ObservableObject, IPageViewModel, IDispo
     /// <summary>The product's folder, with everything under it.</summary>
     public ContextGrant GetContextGrant() => ContextGrant.OfFolder(ProductRoot);
 
-    public IReadOnlyList<IClientTool> GetClientTools() => _tools ??= ProductTools.ForRoot(ProductRoot);
+    public IReadOnlyList<IClientTool> GetClientTools() => _tools ??= [.. ProductTools.ForRoot(ProductRoot), .. ProductPageTools.For(this)];
 
     public string? GetAiSystemPromptGuidance() =>
         "A product tracker: a tree of component nodes, each with a status (should/shouldn't/done/faulted), " +

@@ -236,7 +236,8 @@
                                                      Document="{Binding TextDocument}"
                                                      EditAsSource="{Binding ShowsSource}"
                                                      ContentPadding="10,8"
-                                                     Placeholder="{loc:Str Solver.Definition.TextPlaceholder}"/>
+                                                     Placeholder="{loc:Str Solver.Definition.TextPlaceholder}"
+                                                     WrittenIn="markdown"/>
 
                             <!-- Source toggle, then Clear. The calculator has a C key; the Latex and Text tabs are driven from
                                  the keyboard and need a way to empty the editor of their own. -->
@@ -445,7 +446,8 @@
                                     <!-- The answer, as markdown with its maths typeset. -->
                                     <surface:NexaTextSurface Grid.Row="1" IsVisible="{Binding !IsBusy}"
                                                              Document="{Binding Markdown, Converter={x:Static surface:AsEditedDocument.Instance}}"
-                                                             AutomationProperties.AutomationId="Solver_ResultBody"/>
+                                                             AutomationProperties.AutomationId="Solver_ResultBody"
+                                                             WrittenIn="markdown"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>

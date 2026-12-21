@@ -111,6 +111,9 @@ public static class ServiceTools
         public override IReadOnlyList<ClientToolParameter> Parameters => [new("name", "Service name or display name.")];
         public override ToolSafety Safety => ToolSafety.RequiresApproval;
 
+        /// <summary>Why the service cannot be asked to do this, said before the person is asked to elevate; null when it can.</summary>
+        protected virtual string? Refusal(ServiceRow row) => null;
+
         public override async Task<ToolResult> InvokeAsync(JsonObject arguments, CancellationToken ct)
         {
             var name = ToolArgs.Str(arguments, "name", "service");
@@ -118,6 +121,8 @@ public static class ServiceTools
                 return ToolResult.Error("No service name provided.");
             if (Vm.Find(name) is not { } row)
                 return ToolResult.Error($"Service '{name}' not found.");
+            if (Refusal(row) is { } refusal)
+                return ToolResult.Error(refusal);
             return FromElevated(await Vm.ControlAsync(row, op));
         }
     }
@@ -138,6 +143,22 @@ public static class ServiceTools
     {
         public override string Name => "restart_service";
         public override string Description => "Restart a Windows service (requires admin approval).";
+    }
+
+    public sealed class PauseService(ServicesViewModel vm) : ControlToolBase(vm, ElevatedOps.ServicePause)
+    {
+        public override string Name => "pause_service";
+        public override string Description => "Pause a running Windows service that can be paused (requires admin approval).";
+        protected override string? Refusal(ServiceRow row) =>
+            !row.CanPauseAndContinue ? $"'{row.DisplayName}' cannot be paused." : row.Status != "Running" ? $"'{row.DisplayName}' is not running, so it cannot be paused." : null;
+    }
+
+    public sealed class ResumeService(ServicesViewModel vm) : ControlToolBase(vm, ElevatedOps.ServiceContinue)
+    {
+        public override string Name => "resume_service";
+        public override string Description => "Resume a paused Windows service (requires admin approval).";
+        protected override string? Refusal(ServiceRow row) =>
+            row.Status != "Paused" ? $"'{row.DisplayName}' is not paused." : null;
     }
 
     public sealed class SetServiceStartMode(ServicesViewModel vm) : ClientToolBase

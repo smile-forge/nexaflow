@@ -11,6 +11,7 @@ using Nexaflow.IO.Network.Model;
 using Nexaflow.IO.Network.Probes;
 using Nexaflow.Plugins;
 using Nexaflow.Localization;
+using Nexaflow.Features.Common.ClientTools;
 
 namespace Nexaflow.Features.Network.ViewModels;
 
@@ -50,6 +51,15 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
                             IReadOnlyList<ISubfeatureHandle<IDeviceAction>> actions,
                             NetworkConfig config,
                             IShellServices shell)
+        : this(layers, actions, config, shell, DeviceDiscovery.OnThisMachine(config)) { }
+
+    /// <param name="discovery">What the page sends through: its guard, its adapters and its wire. The app gives it the machine's own;
+    /// a test gives it a wire that sends nothing.</param>
+    public NetworkViewModel(IReadOnlyList<ISubfeatureHandle<INetworkProbe>> layers,
+                            IReadOnlyList<ISubfeatureHandle<IDeviceAction>> actions,
+                            NetworkConfig config,
+                            IShellServices shell,
+                            DeviceDiscovery discovery)
     {
         _layers = layers;
         _actions = actions;
@@ -64,7 +74,7 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
             Layers.Add(row);
         }
 
-        _discovery = DeviceDiscovery.OnThisMachine(config);
+        _discovery = discovery;
 
         Status = Adapters.Count == 0
             ? Str.Get("Network.Status.NoAdapter")
@@ -146,6 +156,75 @@ public sealed partial class NetworkViewModel : ObservableObject, IPageViewModel
             _                => "absent",
         } + (device.IsNew ? ", new" : ""));
         return string.Join("; ", parts);
+    }
+
+    /// <summary>The device whose name, address or MAC is <paramref name="words"/>: exactly, or failing that the one device it is part of.
+    /// Null when none, or when several, are.</summary>
+    internal DeviceRow? FindDevice(string words, out int matches)
+    {
+        var wanted = words.Trim();
+        bool Is(DeviceRow device) =>
+            device.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)
+            || device.Mac.Equals(wanted, StringComparison.OrdinalIgnoreCase)
+            || device.IPv4.Concat(device.IPv6).Any(address => address.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+        bool Has(DeviceRow device) =>
+            device.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase)
+            || device.IPv4.Concat(device.IPv6).Any(address => address.Contains(wanted, StringComparison.OrdinalIgnoreCase));
+
+        var found = wanted.Length == 0 ? [] : Devices.Where(Is).ToList();
+        if (found.Count == 0 && wanted.Length > 0) found = [.. Devices.Where(Has)];
+        matches = found.Count;
+        return found.Count == 1 ? found[0] : null;
+    }
+
+    /// <summary>What the page offers the assistant: looking at a device the page has found, and running discovery, which asks first and is
+    /// held to the kill switch and limits of Options → Network. There is no device action: nothing here changes anything on a device.</summary>
+    public IReadOnlyList<IClientTool> GetClientTools() =>
+    [
+        new DelegateClientTool(
+            "show_device",
+            "Open one of the devices already found in the panel, as clicking its row does, and answer what is known of it and how each fact was learned. Names, IPv4 or IPv6 addresses or a MAC identify it.",
+            [new ClientToolParameter("device", "The device's name, address or MAC, exactly or in part.")],
+            ToolSafety.SafeOperation,
+            (args, _) =>
+            {
+                var words = ToolArgs.Str(args, "device", "name") ?? "";
+                if (words.Trim().Length == 0) return Task.FromResult(ToolResult.Error("No device named."));
+                if (Devices.Count == 0) return Task.FromResult(ToolResult.Error("No devices have been found yet."));
+                if (FindDevice(words, out var matches) is not { } device)
+                    return Task.FromResult(ToolResult.Error(matches == 0
+                        ? $"No device found matching '{words}'."
+                        : $"{matches} devices match '{words}': name one of them more exactly."));
+                Selected = device;
+                return Task.FromResult(ToolResult.Ok($"Opened {device.Name}", GetContext()));
+            }),
+
+        new DelegateClientTool(
+            "network_discover",
+            "Run discovery as the page's Discover button does: the switched-on layers look over this computer's network segments, and the devices found are listed. It sends only what the person's Options → Network settings allow — it does nothing while sending is switched off there, and stays within the packet and time limits set there, which it cannot change. Needs the person's approval.",
+            [],
+            ToolSafety.RequiresApproval,
+            (_, ct) => DiscoverForAssistantAsync(ct)),
+    ];
+
+    /// <summary>The local network the page discovers on — one per machine, so a second Network tab pinned beside it is the same scope.</summary>
+    public string? GetSecurityContext() => "local-network";
+
+    /// <summary>Runs a sweep as the Discover button does, once the person has approved it, and says what was found. The kill switch and
+    /// the limits are the ones the page was opened with: they are the person's, and the sweep is bounded by them.</summary>
+    private async Task<ToolResult> DiscoverForAssistantAsync(CancellationToken ct)
+    {
+        if (!_config.Enabled)
+            return ToolResult.Error("Sending is switched off in Options → Network, so nothing was sent. Only the person can switch it on.");
+        if (Adapters.Count == 0) return ToolResult.Error(Str.Get("Network.Status.NoAdapter"));
+        if (IsSweeping) return ToolResult.Error("A discovery sweep is already running.");
+        if (!DiscoverCommand.CanExecute(null))
+            return ToolResult.Error("Every discovery layer is switched off on the page, so there is nothing to run.");
+
+        try { await DiscoverCommand.ExecuteAsync(null).WaitAsync(ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return ToolResult.Error($"Discovery failed: {ex.Message}"); }
+
+        return ToolResult.Ok(Status, GetContext());
     }
 
     /// <summary>Remembers a layer switch, so the page opens the way it was left.</summary>

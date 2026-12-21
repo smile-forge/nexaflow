@@ -122,6 +122,50 @@ public class UsbProbeAgentTests
     }, Monitor);
 
     [TestMethod]
+    [AgentCovers("tool:UsbProbe/usb_refresh")]
+    [AgentCovers("action:UsbProbe/Usb_Refresh")]
+    [CoversNode("usbprobe-ai-act-usb-refresh")]
+    public void TheRefreshButton_ReadsTheTreeAgainAsUsbRefreshDoes() => UiTurns.OnUi(async () =>
+    {
+        var handBus = new FakeUsbInventory(UsbProbeSamples.Machine());
+        var toolBus = new FakeUsbInventory(UsbProbeSamples.Machine());
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.UsbProbe(handBus));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.UsbProbe(toolBus));
+        var (handBefore, toolBefore) = (handBus.Refreshed, toolBus.Refreshed);
+
+        byHand.Press("Usb_Refresh");
+        await byHand.SettleUntilAsync(() => handBus.Refreshed > handBefore && Model(byHand).IsContextReady, "the button reads the tree again");
+        var run = await byTool.CalledAsync("usb_refresh");
+
+        run.AssertCalledOnce("usb_refresh");
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        Assert.AreEqual(handBus.Refreshed - handBefore, toolBus.Refreshed - toolBefore);
+        Assert.AreEqual(byHand.Context, byTool.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:UsbProbe/usb_open_device")]
+    [AgentCovers("action:UsbProbe/Usb_OpenDevice")]
+    [CoversNode("usbprobe-ai-act-usb-open-device")]
+    public void TheOpenDeviceButton_OpensTheDevicePageUsbOpenDeviceOpens() => UiTurns.OnUi(async () =>
+    {
+        var handShell = new DoubledShell();
+        var toolShell = new DoubledShell();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.UsbProbe(shell: handShell, location: Monitor));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.UsbProbe(shell: toolShell));
+
+        byHand.Press("Usb_OpenDevice");
+        var notDevice = await byTool.CalledAsync("usb_open_device", At("1"));
+        StringAssert.Contains(notDevice.AnswerToStep(0), "is not a device");
+        Assert.AreEqual(0, toolShell.Opened.Count);
+        var run = await byTool.CalledAsync("usb_open_device", At(Monitor));
+
+        run.AssertCalledOnce("usb_open_device");
+        Assert.AreEqual(1, handShell.Opened.Count);
+        CollectionAssert.AreEqual(handShell.Opened, toolShell.Opened);
+    });
+
+    [TestMethod]
     [AgentCovers("action:UsbProbe/Usb_Up")]
     public void TheUpButton_GoesWhereOpeningTheHolderDoes() => OnUi(async (page, _) =>
     {

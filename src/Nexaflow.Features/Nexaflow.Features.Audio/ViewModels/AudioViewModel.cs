@@ -656,9 +656,17 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
         Lyrics.UpdatePosition(Position);
     }
 
+    /// <summary>Whether the volume was moved in this player, so the settings it went into are saved as it closes.</summary>
+    private bool _volumeMoved;
+
     partial void OnVolumeChanged(double value)
     {
         if (_engine is not null) _engine.Volume = (float)value;
+
+        // Where the next player starts, as soon as it is moved: so a player closing later has no volume of its own to put back over one
+        // Options set since.
+        _config.Volume = value;
+        _volumeMoved   = true;
     }
 
     partial void OnBackgroundPlayChanged(bool value)
@@ -701,8 +709,8 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
         _engine?.Dispose();
         _engine = null;
 
-        _config.Volume = Volume;
-        try { _shell.SaveFeatureConfig(_config); } catch { /* best-effort persistence */ }
+        if (_volumeMoved)
+            try { _shell.SaveFeatureConfig(_config); } catch { /* best-effort persistence */ }
     }
 
     /// <summary>The Save as of a recording made for the user and not saved yet — the tab's draft — or null for tracks opened where they live.</summary>

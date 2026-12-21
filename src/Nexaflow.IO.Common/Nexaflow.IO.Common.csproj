@@ -14,8 +14,9 @@
     <!-- The query language defines the recogniser contract; the glob one lives here, next to Glob itself,
          so Nexaflow.Search needs no glob implementation and no reference back to this library. -->
     <ProjectReference Include="..\Nexaflow.Search\Nexaflow.Search.csproj" />
-    <!-- Nexaflow.Icons names a picture in a file's resources (ShellIconRef) and says how a drawn icon is handed back
-         (ShellIconPixels, ShellIconLookup, IAnswerThread); Shell/ draws them. -->
+    <!-- Nexaflow.Icons names a picture in a file's resources (ShellIconRef), says how a drawn icon is handed back
+         (ShellIconPixels, ShellIconLookup, IAnswerThread) and what a cloud file's sync state is (CloudFileState), and holds the
+         contracts the caches here answer (IShellFileIcons, IShellResourceIcons, IShellCloudStatuses); Shell/ and Cloud/ fill them. -->
     <ProjectReference Include="..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
     
   </ItemGroup>

@@ -143,7 +143,7 @@ public class SlidingBoxTests
     [TestMethod]
     public void OnPaper_NothingSlides_AndTheLinesWrapInsideTheBox() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { Slides = false };
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage) { Slides = false };
         engine.EditedDocument = new EditedDocument(Document);
         engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(Room);
@@ -156,7 +156,7 @@ public class SlidingBoxTests
     /// <summary><paramref name="document"/> laid to be written in at <see cref="Room"/>.</summary>
     private static ContentEngine Written(string document)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
         engine.EditedDocument = new EditedDocument(document);
         engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(Room);

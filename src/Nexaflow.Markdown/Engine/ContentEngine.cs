@@ -51,22 +51,28 @@ public sealed partial class ContentEngine
     /// <summary>An engine for content something shows, made by whatever shows it.</summary>
     /// <param name="medium">What the content is shaped, measured, inked and pictured in — whatever shows it says, so nothing here names a toolkit.</param>
     /// <param name="style">The look content is laid out in until it is shown in another (<see cref="Show"/>), and what it is read in.</param>
+    /// <param name="language">
+    /// The name of the language the content is written in (<see cref="WrittenIn"/>) — <see cref="ContentLanguages.MarkdownLanguage"/> for a
+    /// markdown document. Nothing is read without one: a null or blank name throws.
+    /// </param>
     /// <param name="uiThread">
     /// The thread whatever shows the content runs on, as its toolkit posts work there: what a slower reading, a longer document or bound
     /// content says on a thread of its own is followed up there, never in the middle of what runs there now.
     /// </param>
-    public ContentEngine(ILayoutMedium medium, LayoutStyle style, SynchronizationContext uiThread)
-        : this(medium, style)
+    public ContentEngine(ILayoutMedium medium, LayoutStyle style, string language, SynchronizationContext uiThread)
+        : this(medium, style, language)
     {
         _home = uiThread ?? throw new ArgumentNullException(nameof(uiThread));
     }
 
     /// <summary>
     /// An engine for content read or laid once where nothing shows it (<see cref="OffScreen"/>): with no thread to follow anything up on, what
-    /// a slower reading or a longer document says after the fact waits until it is asked for.
+    /// a slower reading or a longer document says after the fact waits until it is asked for. <paramref name="language"/> is as for the engine
+    /// something shows: a null or blank name throws.
     /// </summary>
-    internal ContentEngine(ILayoutMedium medium, LayoutStyle style, ContentInputs? inputs = null)
+    internal ContentEngine(ILayoutMedium medium, LayoutStyle style, string language, ContentInputs? inputs = null)
     {
+        _named = PipelineName(language);
         _medium = medium;
         _style = style;
         _inputs = inputs ?? ContentInputs.None;
@@ -111,12 +117,12 @@ public sealed partial class ContentEngine
     private ContentInputs _inputs;
 
     /// <summary>
-    /// <paramref name="source"/> laid out once, as <paramref name="named"/> reads it, the reader standing at <paramref name="state"/> — at its end
+    /// <paramref name="source"/> laid out once, in the language the engine reads, the reader standing at <paramref name="state"/> — at its end
     /// where nothing says — for a picture or a printed page: nothing written and nothing kept for a next time.
     /// </summary>
-    public Laid Lay(string? named, ContentDocument source, LayoutStyle style, double room, bool readOnly, EditState? state = null)
+    public Laid Lay(ContentDocument source, LayoutStyle style, double room, bool readOnly, EditState? state = null)
     {
-        return this.LayWhole(named, state ?? new EditState(source.Length), style, room, readOnly, this.Rooted(Language(named), named, source));
+        return this.LayWhole(_named, state ?? new EditState(source.Length), style, room, readOnly, this.Rooted(Language(_named), _named, source));
     }
 
     /// <summary>What <paramref name="parser"/> reads, laid whole as <paramref name="state"/> stands in it.</summary>
@@ -180,10 +186,13 @@ public sealed partial class ContentEngine
     internal bool ReadsAsDrawn => Language(_named).Editing.ReadsAsDrawn;
 
     /// <summary>
-    /// <paramref name="source"/> read and worked over as the language called <paramref name="named"/> works it over — with
-    /// nothing laid out, for whatever wants to know what content says rather than to draw it.
+    /// <paramref name="source"/> read and worked over as the language the engine reads works it over — with nothing laid out, for whatever
+    /// wants to know what content says rather than to draw it.
     /// </summary>
-    public ContentReading Read(string? named, string source, bool writing = false)
+    public ContentReading Read(string source, bool writing = false) => ReadAs(_named, source, writing);
+
+    /// <summary><paramref name="source"/> read and worked over as the language the pipeline calls <paramref name="named"/> works it over.</summary>
+    private ContentReading ReadAs(string? named, string source, bool writing = false)
     {
         var top = Parse(Language(named), named, ContentDocument.Of(source));
 
@@ -191,15 +200,18 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>
-    /// What is wrong with <paramref name="source"/> written in the language <paramref name="named"/> names, read and worked over
-    /// as <see cref="Read"/> reads it — and what is written inside it in another language read the same way by that language, all
-    /// the way down. Every trouble is said; a word no language reads is wrong in itself.
+    /// What is wrong with <paramref name="source"/>, written in the language the engine reads, read and worked over as <see cref="Read"/>
+    /// reads it — and what is written inside it in another language read the same way by that language, all the way down. Every trouble is
+    /// said; a word no language reads is wrong in itself.
     /// </summary>
-    public IReadOnlyList<string> Troubles(string named, string source)
-    {
-        if (!ContentLanguages.Reads(named)) return [$"'{named}' is not a language Nexaflow reads."];
+    public IReadOnlyList<string> Troubles(string source) => TroublesIn(_named, source);
 
-        var read = Read(named, source).Root;
+    /// <summary>What is wrong with <paramref name="source"/> written in the language the pipeline calls <paramref name="named"/>, as <see cref="Troubles"/> says it.</summary>
+    private IReadOnlyList<string> TroublesIn(string? named, string source)
+    {
+        if (named is not null && !ContentLanguages.Reads(named)) return [$"'{named}' is not a language Nexaflow reads."];
+
+        var read = ReadAs(named, source).Root;
 
         return
         [
@@ -207,7 +219,7 @@ public sealed partial class ContentEngine
             .. read.SelfAndDescendants()
                    .Where(part => ContentNested.Language(part) is not null)
                    .SelectMany(part => part.Children.Where(child => child.Kind == Kinds.Nested)
-                                                    .SelectMany(nested => Troubles(ContentNested.Language(part)!, nested.Text))),
+                                                    .SelectMany(nested => TroublesIn(ContentNested.Language(part)!, nested.Text))),
         ];
     }
 
@@ -245,6 +257,29 @@ public sealed partial class ContentEngine
     /// <summary>What language content called <paramref name="named"/> is written in: markdown where nothing names one, and plain code where nothing reads what does.</summary>
     internal static ContentLanguage Language(string? named) =>
         named is null ? ContentLanguages.Markdown : ContentLanguages.For(named) ?? ContentLanguages.Code;
+
+    /// <summary>
+    /// What the pipeline calls the language named <paramref name="language"/>: markdown is no name at all there — a document, whose blocks each
+    /// name their own language — and every other language its own name. A null or blank name throws: content is never read in a language
+    /// nobody named.
+    /// </summary>
+    private static string? PipelineName(string language)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(language);
+
+        var named = language.Trim();
+        return string.Equals(named, ContentLanguages.MarkdownLanguage, StringComparison.OrdinalIgnoreCase) ? null : named;
+    }
+
+    /// <summary>The language the content is written in, as the engine reads it.</summary>
+    internal ContentLanguage LanguageRead => Language(_named);
+
+    /// <summary>
+    /// Whether the content is a markdown document: read as its blocks, each in the language it names — so a press finds the block it lands in, a
+    /// copy carries a block's body in that block's language, reading starts at the top, and an edit's language is the block's. Content in any
+    /// other language is read by that language, a unit at a time, and what it holds in other languages is read by each of those where it is nested.
+    /// </summary>
+    private bool WrittenInMarkdown => _named is null;
 
     /// <summary>
     /// The content asked for, parsed whole by its language — and nothing written in another language in it, which is read when a

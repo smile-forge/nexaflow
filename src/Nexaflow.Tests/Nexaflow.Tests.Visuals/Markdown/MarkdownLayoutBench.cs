@@ -95,7 +95,7 @@ public partial class MarkdownLayoutBench
         foreach (var path in docs)
         {
             var text = File.ReadAllText(path);
-        rows.Add(Document(Path.GetFileName(path), text, null, style, inputs, languages, stages, kinds));
+        rows.Add(Document(Path.GetFileName(path), text, ContentLanguages.MarkdownLanguage, style, inputs, languages, stages, kinds));
         }
 
         // Rich text, through the same steps: the samples, and one long document written as a word processor writes one. Kept
@@ -149,12 +149,12 @@ public partial class MarkdownLayoutBench
     });
 
     /// <summary>One document, step by step.</summary>
-    private static Dictionary<string, object> Document(string name, string text, string? language, LayoutStyle style, ContentInputs inputs,
+    private static Dictionary<string, object> Document(string name, string text, string language, LayoutStyle style, ContentInputs inputs,
                                                        Dictionary<string, (int Count, double Ms, double Kb)> languages,
                                                        Dictionary<string, (int Count, double Ms, double Kb)> stages,
                                                        Dictionary<string, (int Count, double Ms, double Kb)> kinds)
     {
-        var (open, openKb) = Cost(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(language, ContentDocument.Of(text), style, Room, false));
+        var (open, openKb) = Cost(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language, inputs).Lay(ContentDocument.Of(text), style, Room, false));
 
         // Opening it as a page does: shown at the room with a screen of it on screen, which for a document long enough to be
         // shown a stretch at a time lays only as far as that — and what the page holds once the rest has been read behind it.
@@ -164,20 +164,20 @@ public partial class MarkdownLayoutBench
 
         // A keystroke: the same content, laid again with one more character in the middle — a different one each time,
         // so nothing laid before is the answer.
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-        content.Lay(language, ContentDocument.Of(text), style, Room, false);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language, inputs);
+        content.Lay(ContentDocument.Of(text), style, Room, false);
         var middle = Middle(text, language);
         var typed = 0;
-        var (edit, editKb) = Cost(() => content.Lay(language, ContentDocument.Of(text.Insert(middle, new string('x', ++typed))), style, Room, false));
+        var (edit, editKb) = Cost(() => content.Lay(ContentDocument.Of(text.Insert(middle, new string('x', ++typed))), style, Room, false));
 
         // A language other than markdown is read by its own parser and stages, as the engine reads it.
-        var spoken = language is null ? null : ContentLanguages.For(language) ?? throw new InvalidOperationException($"no language {language}");
+        var spoken = language == ContentLanguages.MarkdownLanguage ? null : ContentLanguages.For(language) ?? throw new InvalidOperationException($"no language {language}");
 
         ContentNode read = null!;
         var tRead = Median(() => read = spoken is null ? MarkdownParser.Parsing()(text).Tree : spoken.Parser()(text).Tree);
 
         IAstStage[] pipeline = spoken is not null
-            ? [.. spoken.Stages(read, new ContentShowing(language!, style, false, null, 0, inputs) { Reads = ContentLanguages.Reads }).OfType<IAstStage>()]
+            ? [.. spoken.Stages(read, new ContentShowing(language, style, false, null, 0, inputs) { Reads = ContentLanguages.Reads }).OfType<IAstStage>()]
             :
         [
             new Nexaflow.Markdown.Engine.Stages.WithImages(inputs.Pictures),
@@ -211,7 +211,7 @@ public partial class MarkdownLayoutBench
         var nested = 0.0;
         var count = 0;
 
-        foreach (var part in language is null ? reading.Root.SelfAndDescendants() : [])
+        foreach (var part in language == ContentLanguages.MarkdownLanguage ? reading.Root.SelfAndDescendants() : [])
         {
             if (ContentLanguages.Held(part) is null || part.Part(Roles.Body) is not { } body) continue;
 
@@ -227,10 +227,10 @@ public partial class MarkdownLayoutBench
             Language(named, own, style, inputs, stages);
         }
 
-        foreach (var block in language is null ? reading.Root.Children.Where(part => part.Role != Roles.Trivia && !part.Derived) : [])
+        foreach (var block in language == ContentLanguages.MarkdownLanguage ? reading.Root.Children.Where(part => part.Role != Roles.Trivia && !part.Derived) : [])
         {
             var source = block.Print();
-            var (blockMs, blockKb) = Cost(() => Laying.Lay(null, source, Room, style, writing: true));
+            var (blockMs, blockKb) = Cost(() => Laying.Lay(ContentLanguages.MarkdownLanguage, source, Room, style, writing: true));
             Add(kinds, block.Kind, blockMs, blockKb);
         }
 
@@ -246,18 +246,18 @@ public partial class MarkdownLayoutBench
 
         // Painting what a keystroke laid, where the page was painted before it: what was kept of the blocks nobody typed in
         // is drawn as it was, and only the block typed in is painted.
-        var painter = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-        Painted(painter.Lay(language, ContentDocument.Of(text), style, Room, false), style);
+        var painter = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language, inputs);
+        Painted(painter.Lay(ContentDocument.Of(text), style, Room, false), style);
         var retyped = 0;
-        var (editPaint, editPaintKb) = Timed(() => painter.Lay(language, ContentDocument.Of(text.Insert(middle, new string('x', ++retyped))), style, Room, false),
+        var (editPaint, editPaintKb) = Timed(() => painter.Lay(ContentDocument.Of(text.Insert(middle, new string('x', ++retyped))), style, Room, false),
                                              typedIn => Painted(typedIn, style));
 
         // What a document open for writing holds on to once it is on the page: its tree, the pictures its blocks keep,
         // and the reading kept so the next keystroke knows which blocks it has not touched.
         var retained = Retained(() =>
         {
-            var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-            var shown = held.Lay(language, ContentDocument.Of(text), style, Room, false);
+            var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language, inputs);
+            var shown = held.Lay(ContentDocument.Of(text), style, Room, false);
             Painted(shown, style);
 
             return (held, shown);
@@ -265,8 +265,8 @@ public partial class MarkdownLayoutBench
 
         var retainedShown = Retained(() =>
         {
-            var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-            var shown = held.Lay(language, ContentDocument.Of(text), style, Room, false);
+            var held = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language, inputs);
+            var shown = held.Lay(ContentDocument.Of(text), style, Room, false);
             Painted(shown, style, Screen);
 
             return (held, shown);
@@ -275,7 +275,7 @@ public partial class MarkdownLayoutBench
         return new Dictionary<string, object>
         {
             ["name"] = name,
-            ["language"] = language ?? "markdown",
+            ["language"] = language,
             ["kb"] = Math.Round(text.Length / 1024.0, 1),
             ["lines"] = text.Count(c => c == '\n'),
             ["blocks"] = read.Children.Count(child => child.Role != Roles.Trivia && !child.IsDerived),
@@ -345,7 +345,7 @@ public partial class MarkdownLayoutBench
     /// Where a character typed into the middle of <paramref name="text"/> goes: the start of the word nearest before its middle — in a document
     /// written as XML, a word of its text, never a place inside a tag.
     /// </summary>
-    private static int Middle(string text, string? language = null)
+    private static int Middle(string text, string language = ContentLanguages.MarkdownLanguage)
     {
         var xml = language == OdtParser.Language;
         var at = text.Length / 2;
@@ -358,7 +358,7 @@ public partial class MarkdownLayoutBench
     /// <paramref name="text"/> opened as a page opens it: an engine showing it, a screen of it on screen, laid at the room — with
     /// whatever it reads in the background read, so what it holds is what an open page holds once that is done.
     /// </summary>
-    private static ContentEngine Opened(string text, string? language, LayoutStyle style, ContentInputs inputs)
+    private static ContentEngine Opened(string text, string language, LayoutStyle style, ContentInputs inputs)
     {
         var engine = Shown(text, language, style, inputs);
         engine.ReadingRest.Wait();
@@ -366,12 +366,12 @@ public partial class MarkdownLayoutBench
         return engine;
     }
 
-    private static ContentEngine Shown(string text, string? language, LayoutStyle style, ContentInputs inputs)
+    private static ContentEngine Shown(string text, string language, LayoutStyle style, ContentInputs inputs)
     {
         // In the order a surface does it: told how to show it, given its room as the window lays it out, and then handed the document.
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language);
         engine.View.OnScreen = Screen.ToLayout();
-        engine.Show(new ShownAs(style) { Language = language, Inputs = inputs });
+        engine.Show(new ShownAs(style) { Inputs = inputs });
         engine.Fit(Room);
         engine.EditedDocument = new EditedDocument(text);
 
@@ -383,7 +383,7 @@ public partial class MarkdownLayoutBench
     /// allocated — the reading of the rest behind it waited for between runs, untimed, and each run from a collected heap
     /// (<see cref="FromACollectedHeap"/>), so no run is slowed by the last.
     /// </summary>
-    private static (double Ms, double Kb) Opening(string text, string? language, LayoutStyle style, ContentInputs inputs)
+    private static (double Ms, double Kb) Opening(string text, string language, LayoutStyle style, ContentInputs inputs)
     {
         Opened(text, language, style, inputs);
 
@@ -656,16 +656,16 @@ public partial class MarkdownLayoutBench
         }
 
         // Every cache warmed first, so what is held is what the document holds.
-        Paint(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, ContentDocument.Of(text), style, Room, false));
+        Paint(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage, inputs).Lay(ContentDocument.Of(text), style, Room, false));
 
         static long Heap() => GC.GetTotalMemory(forceFullCollection: true);
 
         var nothing = Heap();
-        var tree = Laying.Read(null, text).Root.Node;
+        var tree = Laying.Read(ContentLanguages.MarkdownLanguage, text).Root.Node;
         var read = Heap();
         var reading = ContentReading.Of(tree, 0, ContentDocument.Of(text));
         var positioned = Heap();
-        var laid = Laying.Lay(null, text, Room, style, writing: true, inputs: inputs);
+        var laid = Laying.Lay(ContentLanguages.MarkdownLanguage, text, Room, style, writing: true, inputs: inputs);
         var built = Heap();
         Paint(laid);
         var painted = Heap();
@@ -686,15 +686,15 @@ public partial class MarkdownLayoutBench
         Thread.Sleep(500);
 
         var middle = Middle(text);
-        var typing = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs);
-        typing.Lay(null, ContentDocument.Of(text), style, Room, false);
+        var typing = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage, inputs);
+        typing.Lay(ContentDocument.Of(text), style, Room, false);
         var typed = 0;
 
         return new Dictionary<string, object>
         {
             ["held"] = held,
-            ["openByType"] = allocations.Sampled(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, inputs).Lay(null, ContentDocument.Of(text), style, Room, false), 5),
-            ["editByType"] = allocations.Sampled(() => typing.Lay(null, ContentDocument.Of(text.Insert(middle, new string('x', ++typed))), style, Room, false), 10),
+            ["openByType"] = allocations.Sampled(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage, inputs).Lay(ContentDocument.Of(text), style, Room, false), 5),
+            ["editByType"] = allocations.Sampled(() => typing.Lay(ContentDocument.Of(text.Insert(middle, new string('x', ++typed))), style, Room, false), 10),
         };
     }
 

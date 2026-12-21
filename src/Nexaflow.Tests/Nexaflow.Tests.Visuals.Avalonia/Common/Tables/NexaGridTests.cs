@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -379,6 +380,34 @@ public class NexaGridTests
             h.Grid.SelectAll();
             Assert.AreEqual(3, h.Grid.SelectedItems.Count, "nor does a sweep of them all");
             Assert.IsFalse(h.Grid.SelectedItems.OfType<GridHeading>().Any());
+        }, grid => grid.SectionTemplate = new FuncDataTemplate<GridHeading>((heading, _) => new TextBlock { Text = heading.Heading }));
+    }
+
+    [TestMethod]
+    public void ARowReusedForAHeading_HandsItsCellsNoItem_SoACellsBindingNeverReadsTheHeading_AndBackForAnItem_HandsThemIt()
+    {
+        var rows = new ObservableCollection<object> { new GridItem("a", 1), new GridItem("b", 2), new GridItem("c", 3) };
+        NexaGridHarness.Run(rows, h =>
+        {
+            Assert.IsTrue(h.Row(0).Cells.Any(), "an item's row has its cells");
+            Assert.IsTrue(h.Row(0).Cells.All(cell => ReferenceEquals(cell.DataContext, rows[0])), "each handed its item");
+            var reader = ControlAutomationPeer.CreatePeerForElement(h.Row(0));
+            Assert.IsTrue(reader.GetChildren().Count > 0, "a reader is handed an item's cells");
+
+            // Smart arranges a folder under headings by replacing rows in place, so a row made for an item is reused for a heading.
+            var today = new GridHeading("Today");
+            rows[0] = today;
+            h.Settle();
+            Assert.IsTrue(h.Row(0).Classes.Contains(":section"));
+            Assert.IsTrue(h.Row(0).Cells.Any(), "the reused row keeps the cells it had, put away");
+            Assert.IsTrue(h.Row(0).Cells.All(cell => cell.DataContext is null), "and hands them nothing, never the heading");
+            Assert.AreEqual(("Today", 0), (reader.GetName(), reader.GetChildren().Count), "a reader is handed the heading alone, none of the cells put away");
+
+            var d = new GridItem("d", 4);
+            rows[0] = d;
+            h.Settle();
+            Assert.IsTrue(h.Row(0).Cells.All(cell => ReferenceEquals(cell.DataContext, d)), "reused for an item again, it hands its cells the item");
+            Assert.IsTrue(reader.GetChildren().Count > 0, "and a reader its cells");
         }, grid => grid.SectionTemplate = new FuncDataTemplate<GridHeading>((heading, _) => new TextBlock { Text = heading.Heading }));
     }
 

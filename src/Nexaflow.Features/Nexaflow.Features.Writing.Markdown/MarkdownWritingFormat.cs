@@ -3,6 +3,7 @@ using System.Text;
 using Nexaflow.IO.Documents;
 using Nexaflow.IO.Documents.Writing;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Plugins;
 
 namespace Nexaflow.Features.Writing.Markdown;
@@ -38,7 +39,7 @@ public sealed class MarkdownWritingFormat : IWritingFormat
     }
 
     /// <summary>A tune's own notation for a file of one; null — Markdown — for a document.</summary>
-    public string? WrittenIn(string path) => SingleBlockFiles.LanguageOf(path);
+    public string WrittenIn(string path) => SingleBlockFiles.LanguageOf(path) ?? ContentLanguages.MarkdownLanguage;
 
     /// <summary>Found from the file, as any text file's is.</summary>
     public Encoding? Encoding => null;

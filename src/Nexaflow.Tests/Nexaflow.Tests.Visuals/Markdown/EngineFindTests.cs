@@ -22,7 +22,7 @@ public class EngineFindTests
     [TestMethod]
     public void AWordIsFoundEverywhereItIsWritten_QuotedByItsLine_AndMarkedDownThePage() => UiThread.Run(() =>
     {
-        var engine = Laid("# Title\n\nalpha beta\n\ngamma alpha\n", language: null);
+        var engine = Laid("# Title\n\nalpha beta\n\ngamma alpha\n", language: ContentLanguages.MarkdownLanguage);
 
         engine.Find.Word("alpha");
 
@@ -126,11 +126,11 @@ public class EngineFindTests
         Assert.AreEqual(far, engine.State.SelectionStart, "what was shown is picked out");
     });
 
-    private static ContentEngine Laid(string text, string? language)
+    private static ContentEngine Laid(string text, string language)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(400);
 
         return engine;

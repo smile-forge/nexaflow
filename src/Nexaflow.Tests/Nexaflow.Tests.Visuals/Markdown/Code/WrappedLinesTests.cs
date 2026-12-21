@@ -129,9 +129,9 @@ public class WrappedLinesTests
     /// <summary><paramref name="text"/> shown on a screen <see cref="Room"/> wide, read and laid — as typed unless a language is named.</summary>
     private static ContentEngine Shown(string text, bool wraps, string? language = ContentLanguages.AsTyped)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language ?? ContentLanguages.MarkdownLanguage);
         engine.View.OnScreen = Screen.ToLayout();
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language, WrapsLines = wraps });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { WrapsLines = wraps });
         engine.EditedDocument = new EditedDocument(text);
         // The caret at the end, where writing goes on: the end is laid from the first, and what stands between is what is said.
         engine.Apply(engine.State.MoveCaretTo(text.Length), notify: false);

@@ -23,7 +23,7 @@
         <!-- What's New. -->
         <DataTemplate DataType="vm:WizardMarkdownContent">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <md:NexaTextSurface Document="{Binding Markdown, Converter={x:Static md:AsEditedDocument.Instance}}"/>
+                <md:NexaTextSurface Document="{Binding Markdown, Converter={x:Static md:AsEditedDocument.Instance}}" WrittenIn="markdown"/>
             </ScrollViewer>
         </DataTemplate>
 

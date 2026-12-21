@@ -3,8 +3,9 @@
   <!--
     The controls that draw an icon (IconGlyph, IconLabel, ResourceIcon), a file's or a folder's shell icon (FileIcon) and a cloud
     file's sync state (CloudStatusIcon), and the faces the app ships with the shelf every one is opened from (AvaloniaFonts). What an
-    icon is, and how the shell's pictures are asked for and handed back, are toolkit-free words (Nexaflow.Icons, IO.Common's shell
-    caches); only the drawing is Avalonia's.
+    icon is, and how the shell's pictures and a cloud file's sync state are asked for and handed back, are toolkit-free words
+    (Nexaflow.Icons); what they are asked of is the app's to hand in, on every window (ShellPictures), so nothing here reaches IO.
+    Only the drawing is Avalonia's.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -24,9 +25,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
-    <!-- The shell's pictures and a cloud file's sync state, asked of IO's caches (ShellFileIcons, ShellResourceIcons,
-         ShellCloudStatuses) by the controls that draw them: FileIcon, ResourceIcon, CloudStatusIcon. -->
-    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <!-- Str: what a cloud status mark's tooltip says, in the user's language - words Nexaflow.Icons ships. -->
     <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
     <!-- What a face's tables say - its tags, and a colour face's monochrome outline, read from its glyf or CFF table (FontProgramOutlines). -->

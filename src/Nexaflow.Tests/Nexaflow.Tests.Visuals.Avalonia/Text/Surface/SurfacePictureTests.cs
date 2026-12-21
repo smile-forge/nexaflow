@@ -63,6 +63,7 @@ public class SurfacePictureTests
     {
         var surface = new NexaTextSurface
         {
+            WrittenIn = ContentLanguages.MarkdownLanguage,
             Document = new EditedDocument("![dot](dot.png)"),
             Pictures = new OnePicture("dot.png", RedSquare(40)),
         };

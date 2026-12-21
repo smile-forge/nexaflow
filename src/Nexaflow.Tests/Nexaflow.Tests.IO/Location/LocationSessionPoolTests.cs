@@ -204,8 +204,36 @@ public sealed class LocationSessionPoolTests
         Assert.AreEqual(LocationCondition.Ready, await mount.Condition.GetConditionAsync(default), "a live session is a running location, without asking");
     }
 
-    /// <summary>A backend whose locations run apart from Nexaflow, saying none is running.</summary>
-    private sealed class SaysWhetherRunning(ILocationProvider inner) : ILocationProvider, ILocationActivity
+    [TestMethod]
+    public async Task ALocationsRoom_IsAskedOnlyOfOneRunning_AndOnceReadStands_WithoutConnectingAgain()
+    {
+        _host.Space = new LocationSpace("ext4", 1000, 400);
+        var registry = new LocationProviderRegistry();
+        registry.Register(new SaysWhetherRunning(new MemoryLocationProvider(_host)));
+        await using (var stopped = new LocationSessionPool(registry, new StoredCredentials(null), Idle, _clock))
+        {
+            Assert.IsNull(await stopped.Acquire([Nas()]).Mounts.Single().Space!.GetSpaceAsync(default), "a stopped location is not started to ask");
+            Assert.AreEqual(0, _host.Connects);
+        }
+
+        var running = new LocationProviderRegistry();
+        running.Register(new SaysWhetherRunning(new MemoryLocationProvider(_host), running: true));
+        await using var pool = new LocationSessionPool(running, new StoredCredentials(null), Idle, _clock);
+        var space = pool.Acquire([Nas()]).Mounts.Single().Space!;
+
+        Assert.AreEqual(new LocationSpace("ext4", 1000, 400), await space.GetSpaceAsync(default), "a running location is asked");
+        Assert.AreEqual(600, (await space.GetSpaceAsync(default))!.UsedBytes);
+        Assert.AreEqual(1, _host.Connects, "the session asked once serves the next ask");
+
+        _clock.Advance(Idle);
+        Assert.AreEqual(1, _host.Disconnects, "the session opened to ask idles out like any other");
+        _host.Space = new LocationSpace("ext4", 1000, 100);
+        Assert.AreEqual(400, (await space.GetSpaceAsync(default))!.FreeBytes, "with no session, the last reading stands");
+        Assert.AreEqual(1, _host.Connects, "and nothing connects again, so the location can stop");
+    }
+
+    /// <summary>A backend whose locations run apart from Nexaflow, saying whether they are running — by default, that none is.</summary>
+    private sealed class SaysWhetherRunning(ILocationProvider inner, bool running = false) : ILocationProvider, ILocationActivity
     {
         public string Kind => inner.Kind;
 
@@ -214,7 +242,7 @@ public sealed class LocationSessionPoolTests
         public ValueTask<ILocationSession> ConnectAsync(ConnectionProfile profile, ICredentialSource credentials, CancellationToken ct)
             => inner.ConnectAsync(profile, credentials, ct);
 
-        public ValueTask<bool?> IsRunningAsync(ConnectionProfile connection, CancellationToken ct) => new(false);
+        public ValueTask<bool?> IsRunningAsync(ConnectionProfile connection, CancellationToken ct) => new(running);
     }
 
     [TestMethod]

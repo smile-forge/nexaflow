@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using Avalonia.Media.Imaging;
+
 
 using Nexaflow.Tests.Fixtures;
 
@@ -69,5 +71,32 @@ public class SvgAgentTests
         using var picture = new Bitmap(new MemoryStream(attached.Bytes));
         Assert.AreEqual(picture.PixelSize.Width, picture.PixelSize.Height, "the drawing is square");
         Assert.IsTrue(picture.PixelSize.Width is >= 120 and <= 1024, $"rendered {picture.PixelSize.Width} across");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Svg/set_checkerboard")]
+    [AgentCovers("action:Svg/Svg_Checkerboard")]
+    [CoversNode("svg-ai-act-set-checkerboard")]
+    public void SetCheckerboard_LeavesThePageAsTheToggleDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Svg());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Svg());
+        bool? Shown(OpenedPage page) => page.Named<Avalonia.Controls.Primitives.ToggleButton>("Svg_Checkerboard").IsChecked;   // what the page's toggle shows
+        Assert.AreEqual(true, Shown(byHand), "the checkerboard opens on");
+
+        byHand.Toggle("Svg_Checkerboard");
+        var run = await byAgent.CalledAsync("set_checkerboard", new JsonObject { ["show"] = false });
+        byAgent.Settle();
+
+        run.AssertCalledOnce("set_checkerboard");
+        Assert.AreEqual(false, Shown(byHand));
+        Assert.AreEqual(Shown(byHand), Shown(byAgent));
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        byHand.Toggle("Svg_Checkerboard");
+        await byAgent.CalledAsync("set_checkerboard");   // without 'show' it flips, as the toggle does
+        byAgent.Settle();
+        Assert.AreEqual(true, Shown(byAgent));
+        Assert.AreEqual(Shown(byHand), Shown(byAgent));
     });
 }

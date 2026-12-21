@@ -26,30 +26,39 @@ public sealed partial class NexaTextSurface
     public void Wrap(string before, string after) => Editor.Wrap(before, after);
 
     /// <summary>How large what is laid out comes to, in the content's own units — for a host that fits a view to it.</summary>
-    public LayoutSize LaidSize => _engine.Frame.Laid.Size;
+    public LayoutSize LaidSize => Engine.Frame.Laid.Size;
 
     // ── What is laid ────────────────────────────────────────────────────────
 
     /// <summary>What is laid out. Always something: a builder always makes a layout.</summary>
-    internal Laid LaidOut => _engine.Frame.Laid;
+    internal Laid LaidOut => Engine.Frame.Laid;
 
     /// <summary>The root of what is laid out.</summary>
-    internal LayoutPiece Root => _engine.Frame.Laid.Root;
+    internal LayoutPiece Root => Engine.Frame.Laid.Root;
 
     /// <summary>The links in what is shown, as the engine lays them out.</summary>
-    internal IReadOnlyList<LaidLink> LaidLinks() => _engine.LaidLinks();
+    internal IReadOnlyList<LaidLink> LaidLinks() => Engine.LaidLinks();
 
     /// <summary>Whether <paramref name="link"/> still describes what is shown.</summary>
-    internal bool Holds(LaidLink link) => _engine.Holds(link);
+    internal bool Holds(LaidLink link) => Engine.Holds(link);
 
     /// <summary>Follows <paramref name="link"/> as a click on it would.</summary>
-    internal bool Open(LaidLink link) => _engine.Open(link);
+    internal bool Open(LaidLink link) => Engine.Open(link);
 
     /// <summary>Whether any of a stretch of the content is on screen — everything is, where nothing has said what the screen is.</summary>
-    internal bool ReachesScreen(LayoutRect content) => _engine.View.OnScreen is not { } screen || screen.IntersectsWith(content);
+    internal bool ReachesScreen(LayoutRect content) => Engine.View.OnScreen is not { } screen || screen.IntersectsWith(content);
 
-    /// <summary>The engine the surface shows its content through — for its automation peer, which reads the document a screen reader walks.</summary>
-    internal ContentEngine Engine => _engine;
+    /// <summary>
+    /// The engine showing the content. Reached before <see cref="WrittenIn"/> names the language the content is written in, it throws: nothing is
+    /// shown in a language nobody named.
+    /// </summary>
+    internal ContentEngine Engine => _made ?? throw NothingNamed();
+
+    /// <summary>
+    /// Whether the surface has its engine yet — made once <see cref="WrittenIn"/> names the language its content is written in — for what follows
+    /// the surface's editor and document, which it has none of before.
+    /// </summary>
+    internal bool HasEngine => _made is not null;
 
     // ── The pointer, at a point on this surface ─────────────────────────────
 

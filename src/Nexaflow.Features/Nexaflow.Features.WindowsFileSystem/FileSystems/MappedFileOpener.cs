@@ -14,8 +14,7 @@ public sealed class MappedFileOpener(IVirtualFileSystem vfs, FileSystemFeatureRe
 {
     public async ValueTask<FilePaneOpening> OpenAsync(string path, CancellationToken ct)
     {
-        var expandable = await vfs.IsContainerAsync(path, ct) || (vfs.IsContainerName(Path.GetFileName(path)) && await vfs.ExistsAsync(path, ct));
-        if (expandable && DefaultFileOpener.ExpandsInPlace(path)) return new FilePaneOpening.Browse(path);
+        if (await DefaultFileOpener.BrowsesIntoAsync(vfs, path, ct)) return new FilePaneOpening.Browse(path);
         return new FilePaneOpening.Opened(ChangedPlace: await Opener.OpenAsync(path));
     }
 

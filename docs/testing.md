@@ -961,6 +961,14 @@ Two gates, at opposite ends of the same rule:
 An id whose value is a markup extension (`{Binding AutomationId}`) is skipped by both: the real id is computed
 at run time, so there is no literal for a journey to name.
 
+### Named languages (`NXUI002`)
+
+A `NexaTextSurface` makes its engine with the language its content is written in, and shows nothing in a language nobody
+named: reaching it before `WrittenIn` is set throws, and so does showing it in a window. **`NXUI002`**, from
+`Nexaflow.Analyzers.Ui`, reads the views as `NXUI001` does and is an **error** on any surface setting no `WrittenIn` — as
+text (`WrittenIn="markdown"` for a markdown document), a binding or a property element. A surface made in code is held to it by
+the throw: the first test or journey that shows it fails.
+
 ### Binding errors (`BindingErrorLogProvider` / `known-binding-errors.txt`)
 
 Avalonia reports a binding it cannot resolve — a member the bound object does not have, an ancestor that is not

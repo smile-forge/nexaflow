@@ -67,6 +67,9 @@ internal enum WslOp : byte
     /// <summary>String path, byte <see cref="WireWrite"/>, int64 offset, bytes → <see cref="WslReply.Done"/>: the bytes
     /// written into the file, at most <see cref="WslWire.MaxChunk"/>. How a file with no Windows path is written.</summary>
     Write = 14,
+
+    /// <summary>String path → <see cref="WslReply.Space"/>: the room on the volume the path is on, and its file system's name.</summary>
+    Space = 15,
 }
 
 /// <summary>How a <see cref="WslOp.Write"/> opens its file.</summary>
@@ -111,6 +114,9 @@ internal enum WslReply : byte
 
     /// <summary>Bytes: what a <see cref="WslOp.Read"/> read.</summary>
     Data = 9,
+
+    /// <summary>String file system, int64 total bytes, int64 free bytes: what a <see cref="WslOp.Space"/> asked of.</summary>
+    Space = 10,
 }
 
 /// <summary>Why a request failed, as the backend reports it.</summary>

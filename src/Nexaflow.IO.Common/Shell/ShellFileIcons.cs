@@ -8,7 +8,7 @@ namespace Nexaflow.IO.Common.Shell;
 /// one and kept in a bounded most-recently-used set. A request answers at once from either; what is not in hand is drawn
 /// through a <see cref="ShellRequestQueue{TKey,TResult}"/>, rows on screen first.
 /// </summary>
-public sealed class ShellFileIcons
+public sealed class ShellFileIcons : IShellFileIcons
 {
     /// <summary>The app's one set: operating-system icons are the same for every window and workspace.</summary>
     public static ShellFileIcons Shared => _shared.Value;

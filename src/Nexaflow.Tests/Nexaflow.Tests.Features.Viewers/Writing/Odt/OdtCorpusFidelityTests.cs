@@ -233,7 +233,7 @@ public class OdtCorpusFidelityTests
     private static Ours Laid(string id, string text, PackagePictures pictures, LayoutSize area)
     {
         var medium = AvaloniaMedium.OnThisThread;
-        var print = new ContentPrint(id, ContentDocument.Of(text), AvaloniaStyles.Light, new ContentInputs(Pictures: SurfacePictures.Finding(pictures)), OdtParser.Language);
+        var print = new ContentPrint(id, ContentDocument.Of(text), AvaloniaStyles.Light, OdtParser.Language, new ContentInputs(Pictures: SurfacePictures.Finding(pictures)));
 
         using var sheets = print.Lay(area, medium);
 

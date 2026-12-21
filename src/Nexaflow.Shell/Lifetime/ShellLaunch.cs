@@ -21,6 +21,9 @@ using Nexaflow.Shell.ViewModels;
 using Nexaflow.Shell.Windows;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.IO.Common.Cloud;
+using Nexaflow.IO.Common.Shell;
+using Nexaflow.Visuals.Avalonia.Icons;
 
 namespace Nexaflow.Shell.Lifetime;
 
@@ -242,6 +245,9 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
 
         // Faces programs keep beside the installed ones — Office's cloud fonts — found by the names documents give them, as Word finds them.
         SystemFaces.Include(host.Native.ProgramFonts.Files().Select(file => (Func<Stream>)(() => File.OpenRead(file))));
+        // Every window asks its file icons, the pictures in files' resources and cloud files' sync states of IO's caches, which the
+        // host has just bound to what this OS answers.
+        Application.Current!.Styles.Add(ShellPictures.OnEveryWindow(ShellFileIcons.Shared, ShellResourceIcons.Shared, ShellCloudStatuses.Shared));
 
         // The window a runtime opens into for a tear-off, a "new window" or a workspace rebuild, with nothing of its own to open.
         host.Workspaces.WindowFactory = ws => new NexaWindow(host.Windows, _pageViews!, _appearance, Platform, ws, opening: null).ViewModel;

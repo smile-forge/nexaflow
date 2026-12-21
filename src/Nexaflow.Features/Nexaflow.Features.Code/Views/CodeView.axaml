@@ -210,7 +210,8 @@
                                          VerticalScrollBarVisibility="Auto"
                                          Document="{Binding IntelligenceMarkdown, Converter={x:Static surface:AsEditedDocument.Instance}}"
                                          Pictures="{Binding Pictures}"
-                                         AutomationProperties.AutomationId="Code_Map"/>
+                                         AutomationProperties.AutomationId="Code_Map"
+                                         WrittenIn="markdown"/>
             </Grid>
         </Border>
 

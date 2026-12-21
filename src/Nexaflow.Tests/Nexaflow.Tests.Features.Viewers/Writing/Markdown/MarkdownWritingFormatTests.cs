@@ -1,6 +1,7 @@
 using Nexaflow.Features.Writing.Markdown;
 using Nexaflow.IO.Documents;
 using Nexaflow.IO.Documents.Writing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Writing.Markdown;
@@ -15,7 +16,7 @@ public class MarkdownWritingFormatTests
     [TestMethod]
     public void ADocument_IsWrittenInMarkdown_AndATune_InItsOwnNotation()
     {
-        Assert.IsNull(_markdown.WrittenIn(@"C:\notes\readme.md"), "Markdown is what a document is written in where nothing names a language");
+        Assert.AreEqual(ContentLanguages.MarkdownLanguage, _markdown.WrittenIn(@"C:\notes\readme.md"), "Markdown is what a document is written in where nothing names a language");
         Assert.AreEqual("abc", _markdown.WrittenIn(@"C:\tunes\reel.abc"));
         Assert.AreEqual("lilypond", _markdown.WrittenIn(@"C:\tunes\air.ly"));
     }

@@ -43,6 +43,8 @@
 
     <!-- File view tree + action strip: transparent to the reef, matching the file list. -->
     <SolidColorBrush x:Key="FileList.PanelBg" Color="#570B3442"/>
+    <!-- A hovered row: a light wash of the active tab's teal, so the reef stays behind it. -->
+    <SolidColorBrush x:Key="Row.HoverBg"      Color="#33247E96"/>
 
     <!-- The one backdrop, behind every row. -->
     <DataTemplate x:Key="Scene.Window">

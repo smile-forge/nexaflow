@@ -5,6 +5,8 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using Nexaflow.Tests.Features.UI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -39,6 +41,47 @@ public abstract class OptionsOverlayJourney : UiJourneyTestBase
     /// </summary>
     protected void CloseOptions() => CheckInvoke("Options button (close)", "Chrome_OptionsButton");
 
+    /// <summary>
+    /// Picks <paramref name="display"/> in a list — a setting's (<c>cfg_&lt;Property&gt;</c>) or any other a page offers — and says whether it is
+    /// what the closed list now shows: the words it draws, as a reader sees them. An item is found by those words too: its own name where it
+    /// is text, or the text its template draws where it is an object of the page's.
+    /// </summary>
+    protected bool ChooseSetting(string automationId, string display)
+    {
+        if (WaitForId(automationId, 5)?.AsComboBox() is not { } choice) return false;
+        try
+        {
+            choice.Expand();
+            var item = choice.Items.FirstOrDefault(item => item.Name == display)
+                       ?? choice.Items.FirstOrDefault(item => item.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text).And(cf.ByName(display))) is not null);
+            if (item is null)
+            {
+                choice.Collapse();
+                return false;
+            }
+
+            item.Select();
+            choice.Collapse();
+        }
+        catch { return false; }
+        return WaitForFs(() => choice.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Name == display), 3);
+    }
+
+    /// <summary>
+    /// Types <paramref name="text"/> into a setting's box (<c>cfg_&lt;Property&gt;</c>) as a reader does — into the box, then on to the next — and
+    /// says whether the box now holds it. A setting's box takes what is typed when it is left, so its text set from outside would keep nothing.
+    /// </summary>
+    protected bool EnterSetting(string automationId, string text)
+    {
+        if (WaitForId(automationId, 5)?.AsTextBox() is not { } box) return false;
+        box.Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(text);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Wait.UntilInputIsProcessed();
+        return box.Text == text;
+    }
+
     /// <summary>Cancel, then the chrome toggle if Cancel did not close it — the panel's own dismissal is what
     /// gets exercised, and a modal left open still cannot survive the test.</summary>
     protected void CancelOptions()
@@ -70,5 +113,38 @@ public abstract class OptionsOverlayJourney : UiJourneyTestBase
                       .FirstOrDefault(texts => texts.Contains(name));
         int at = row?.IndexOf(name) ?? -1;
         return at >= 0 && at + 1 < row!.Count ? row[at + 1] : null;
+    }
+
+    /// <summary>
+    /// The switch beside the setting labelled <paramref name="label"/> set <paramref name="on"/> or off. Every switch in a section of Options
+    /// is an <c>Options_Toggle</c>, so it is told apart by the label it stands beside.
+    /// </summary>
+    protected bool SwitchBeside(string label, bool on)
+    {
+        if (WaitForName(label, 3)?.Parent?.FindFirstChild(cf => cf.ByAutomationId("Options_Toggle")) is not { } toggle
+            || toggle.Patterns.Toggle.PatternOrDefault is not { } pattern) return false;
+
+        if ((pattern.ToggleState.Value == ToggleState.On) != on) pattern.Toggle();
+        return WaitForFs(() => (pattern.ToggleState.Value == ToggleState.On) == on, 2);
+    }
+
+    /// <summary>The workspace selector's own menu, and its item reading <paramref name="label"/> picked.</summary>
+    protected bool FromSelectorMenu(string label)
+    {
+        if (WaitForId("Workspace_Selector", 5) is not { } selector) return false;
+        selector.RightClick();
+        Wait.UntilInputIsProcessed();
+        return PickMenuItem(label);
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> put into the box <paramref name="automationId"/> names, and whether it now says so — for a box that takes its
+    /// text as it changes, as the workspace panel's do; a box of Options' takes it only when left (<see cref="EnterSetting"/>).
+    /// </summary>
+    protected bool Typed(string automationId, string value)
+    {
+        if (WaitForId(automationId, 5)?.AsTextBox() is not { } box) return false;
+        box.Text = value;
+        return box.Text == value;
     }
 }

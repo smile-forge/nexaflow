@@ -187,7 +187,7 @@ public class ContentFileWindowTests
         var at = (int)(text.Length - 1000 - window.Start);
         Write(window, at, "SECOND");
 
-        using var saved = window.Save(path, new UTF8Encoding(false), preamble: false);
+        using var saved = window.Save(path, new UTF8Encoding(false), preamble: false, window.File.AsScanned);
 
         // The second place is in the file as written by then, the first write five characters in front of it.
         var first = text[..10] + "FIRST" + text[10..];

@@ -28,8 +28,6 @@ internal static class WritingTools
     /// <summary>The most characters read_document hands over at once; a longer document is read on a stretch at a time.</summary>
     private const int DocumentCap = 200_000;
 
-    private const string WrittenElsewhere = "Another program is writing this file, so it can't be edited now.";
-
     public static IReadOnlyList<IClientTool> For(WritingViewModel vm)
     {
         var unit = vm.Format.Unit.Named();
@@ -47,6 +45,8 @@ internal static class WritingTools
 
         if (vm.Format.WritesAsTyped) tools.Add(SetDocument(vm));
         if (vm.HasViewChoice) tools.Add(SetViewMode(vm));
+        if (vm.Format.Unit == WritingUnit.Paragraphs) tools.AddRange(WritingFormattingTools.For(vm));
+        tools.AddRange(WritingViewTools.For(vm));
         return tools;
     }
 
@@ -170,7 +170,7 @@ internal static class WritingTools
 
             return await vm.WriteFromToolAsync(units => units.Written(start - 1, end - 1, text)) switch
             {
-                ToolWriting.NotEditing => ToolResult.Error(WrittenElsewhere),
+
                 ToolWriting.Unchanged => ToolResult.Error($"Nothing was written: {unit}s {start}–{end} are not there to write" +
                     (vm.Format.Unit == WritingUnit.Paragraphs ? ", or hold a table's row, which stays a table." : ".")),
                 _ => ToolResult.Ok($"edited {unit}s {start}–{end}", $"Wrote {unit}s {start}–{end}. Unsaved — call save_file to persist."),
@@ -207,9 +207,8 @@ internal static class WritingTools
         {
             var text = ToolArgs.Raw(args, "text", "content", "markdown") ?? string.Empty;
 
-            return await vm.WriteFromToolAsync(_ => ContentChange.Write(0, vm.Source.Length, text)) == ToolWriting.NotEditing
-                ? ToolResult.Error(WrittenElsewhere)
-                : ToolResult.Ok("replaced document", "Replaced the whole document. Unsaved — call save_file to persist.");
+            await vm.WriteFromToolAsync(_ => ContentChange.Write(0, vm.Source.Length, text));
+            return ToolResult.Ok("replaced document", "Replaced the whole document. Unsaved — call save_file to persist.");
         },
         parallelizable: false);
 
@@ -274,10 +273,8 @@ internal static class WritingTools
             return change;
         });
 
-        return outcome == ToolWriting.NotEditing
-            ? ToolResult.Error(WrittenElsewhere)
-            : ToolResult.Ok($"replaced {count} occurrence(s)",
-                count > 0 ? $"Replaced {count} occurrence(s). Unsaved — call save_file to persist." : "Nothing matched.");
+        return ToolResult.Ok($"replaced {count} occurrence(s)",
+            count > 0 ? $"Replaced {count} occurrence(s). Unsaved — call save_file to persist." : "Nothing matched.");
     }
 
     /// <summary>What <paramref name="find"/> finds, as a pattern — or null where it is a regex that does not read.</summary>

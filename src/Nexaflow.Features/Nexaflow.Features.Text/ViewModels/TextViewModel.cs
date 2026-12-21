@@ -29,7 +29,8 @@ namespace Nexaflow.Features.Text.ViewModels;
 /// line at a time, and what is written is held over the file's own characters until it is saved, every step of it to take back.
 /// <para>
 /// <strong>Read, then edited.</strong> It is read while other programs may write it, and read again when they do; switched to editing it is
-/// held against other writers — read again first, where it changed meanwhile — and let go of once editing ends.
+/// kept as it was read — read again first, where it changed meanwhile — so other programs may go on writing it, which the page says without
+/// reading it again, and a save over what they wrote asks first. Stopping editing reads it as it then is.
 /// </para>
 /// </summary>
 public sealed partial class TextViewModel : ObservableObject, IDisposable, IPageViewModel, IContextPreview, ISearchable, ILoadsWhenUsed, IEditedPage
@@ -192,12 +193,13 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
 
     /// <param name="windowSize">How many characters a window onto a file too long for one document holds — smaller, for a test.</param>
     /// <param name="time">What the page waits on time with — a clock a test moves, for one.</param>
-    internal TextViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, int windowSize, TimeProvider? time = null)
+    /// <param name="copyRoom">How many bytes a copy of the file kept for an edit may take — none, for a test of one too long to copy.</param>
+    internal TextViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, int windowSize, TimeProvider? time = null, long? copyRoom = null)
     {
         _time  = time ?? TimeProvider.System;
         _shell = shell;
         _vfs   = vfs;
-        _text  = new TextFile(filePath, vfs, windowSize);
+        _text  = new TextFile(filePath, vfs, windowSize, copyRoom);
         _selectedEncoding  = AvailableEncodings[0];
         _selectedSplitMode = SplitModes[0];
         (_splitValueHint, _splitValue) = Starting(_selectedSplitMode.Mode);
@@ -307,8 +309,9 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
         {
             if (IsDirty && !await _shell.ConfirmAsync(Str.Get("Text.Viewer.Edit.DiscardTitle"), Str.Get("Text.Viewer.Edit.DiscardAsk"))) return;
 
-            // Read again: what was written and not kept goes, and so does the hold against other writers.
+            // Read again: what was written and not kept goes, and so does what the file was kept as — and any change made to it meanwhile is read.
             IsEditing = false;
+            FileChangedBannerVisible = false;
             await ReloadAsync();
             if (_watch is not null) _watch.Enabled = IsMonitoring;
             return;
@@ -318,27 +321,27 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     }
 
     /// <summary>
-    /// Starts editing, where it has not started: the file held against other writers — read again first, where it changed since it was read —
-    /// and false, with the reader told why, where another program is writing it.
+    /// Starts editing, where it has not started: the file kept as it was read (<see cref="TextFile.KeepForEditAsync"/>) — read again first, where
+    /// it changed since it was read — so other programs may go on writing it, which the page says, and a save over what they wrote asks first;
+    /// and false, with the reader told why, where another program is writing it, so it cannot be kept as one moment has it.
     /// </summary>
     internal async Task<bool> EnsureEditingAsync()
     {
         if (IsEditing) return true;
 
-        var held = _text.HoldForEdit();
-        if (held == ContentFileHold.Changed)
+        var kept = await _text.KeepForEditAsync();
+        if (kept == ContentFileHold.Changed)
         {
             await ReloadAsync();
-            held = _text.HoldForEdit();
+            kept = await _text.KeepForEditAsync();
         }
 
-        if (held == ContentFileHold.WrittenElsewhere)
+        if (kept is not (ContentFileHold.Copied or ContentFileHold.Held))
         {
             _shell.ShowError(Str.Format("Text.Viewer.Edit.WrittenElsewhere", FileName));
             return false;
         }
 
-        if (_watch is not null) _watch.Enabled = false; // nothing else writes it now, and what it would read again is being written here
         IsEditing = true;
         return true;
     }
@@ -355,8 +358,23 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
             IsBusy = true;
             if (_watch is not null) _watch.Enabled = false;
 
-            if (await _text.SaveAsync(SelectedEncoding.Encoding, hold: IsEditing) is { } size) FileSizeText = SizeFormatter.FormatBytes(size);
+            long? size;
+            try { size = await _text.SaveAsync(SelectedEncoding.Encoding, keep: IsEditing); }
+            catch (FileChangedSinceReadException)
+            {
+                // Another program wrote the file while it was edited: what it wrote is lost to this save, so the reader says so first. What the
+                // reader wrote over is kept apart from the file, so their whole version is there to write.
+                if (!await _shell.ConfirmAsync(Str.Get("Text.Viewer.Save.ChangedTitle"), Str.Format("Text.Viewer.Save.ChangedAskFormat", FileName))) return;
+                size = await _text.SaveAsync(SelectedEncoding.Encoding, keep: IsEditing, overChanges: true);
+            }
+
+            if (size is { } bytes) FileSizeText = SizeFormatter.FormatBytes(bytes);
+            FileChangedBannerVisible = false;
             _shell.ShowNotification(Str.Format("Text.Viewer.Save.SavedFormat", FileName));
+        }
+        catch (FileInUseException)
+        {
+            _shell.ShowError(Str.Format("Text.Viewer.Save.InUseFormat", FileName));
         }
         catch (Exception ex)
         {
@@ -365,7 +383,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
         finally
         {
             IsBusy = false;
-            if (_watch is not null && !IsEditing) _watch.Enabled = IsMonitoring;
+            if (_watch is not null) _watch.Enabled = IsMonitoring;
         }
     }
 
@@ -392,12 +410,21 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
         // Started once the file is loaded, so it is there; the shell watches it wherever it is.
         _watch?.Dispose();
         _watch = _shell.WatchFile(FilePath, OnFileChanged);
-        if (IsEditing || IsBusy) _watch.Enabled = false;
+        if (IsBusy) _watch.Enabled = false;
     }
 
     private void OnFileChanged()
     {
-        if (IsEditing || IsBusy) return; // held against other writers while editing; and a save of ours is no change
+        if (IsBusy || !_text.DiffersOnDisk) return; // a save of ours is no change
+
+        if (IsEditing)
+        {
+            // What is edited was kept as it was read, so nothing is read again under it: the change is said, and a save over it asks first.
+            FileChangedMessage       = Str.Get("Text.Viewer.Status.ChangedWhileEditing");
+            FileChangedBannerVisible = true;
+            return;
+        }
+
         _reading = ShowChangedOnDiskAsync();
     }
 
@@ -515,7 +542,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// starts with.</summary>
     public bool IsContextReady => _read || string.IsNullOrEmpty(FilePath);
 
-    public IReadOnlyList<IClientTool> GetClientTools() => TextEditorTools.For(this);
+    public IReadOnlyList<IClientTool> GetClientTools() => [.. TextEditorTools.For(this), .. TextViewTools.For(this)];
 
     public IContext? GetContextObject()
     {
@@ -589,5 +616,24 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     {
         await SaveFromToolAsync();
         return !IsDirty;
+    }
+
+    /// <summary>Goes to <paramref name="line"/> as a line written in the go-to-line box is gone to; false where it names no line there is.</summary>
+    internal bool TryGoToLine(long line)
+    {
+        GoToLineText = line.ToString(CultureInfo.CurrentCulture);
+        if (!GoToLineCommand.CanExecute(null)) return false;
+        GoToLineCommand.Execute(null);
+        return true;
+    }
+
+    /// <summary>Splits the file as the split panel does with <paramref name="mode"/> and <paramref name="value"/> written in it; false where the file is not there.</summary>
+    internal async Task<bool> StartSplitAsync(SplitMode mode, string value)
+    {
+        if (string.IsNullOrEmpty(FilePath) || !await _vfs.ExistsAsync(FilePath)) return false;
+        SelectedSplitMode = SplitModes.First(option => option.Mode == mode);
+        SplitValue = value;
+        await SplitCommand.ExecuteAsync(null);
+        return true;
     }
 }

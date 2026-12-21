@@ -89,7 +89,11 @@ public class WebAiTests
         var tools = vm.GetClientTools();
 
         CollectionAssert.AreEquivalent(
-            new[] { "capture_web_page", "scroll_web_page" },
+            new[]
+            {
+                "capture_web_page", "scroll_web_page", "navigate_web_page", "web_page_history", "find_in_web_page", "step_web_page_find",
+                "pin_web_page", "list_web_downloads", "cancel_web_download", "open_web_download", "show_web_download_in_folder",
+            },
             tools.Select(t => t.Name).ToArray(),
             "the Web AI act tool surface changed — update the tree's web-viewer-ai-act leaves to match");
 

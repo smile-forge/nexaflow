@@ -23,6 +23,10 @@ public interface ILocationDirectory
     /// <summary>Raised with a location's id when its condition may have changed — a connect to it succeeded, failed or dropped. May
     /// fire on any thread.</summary>
     event Action<string>? ConditionChanged { add { } remove { } }
+
+    /// <summary>The room on the volume a mounted location's root is on, asked off the UI thread and never starting it; null where
+    /// that cannot be told (<see cref="ILocationSpaceSource"/>).</summary>
+    ValueTask<LocationSpace?> SpaceAsync(string id, CancellationToken ct) => new((LocationSpace?)null);
 }
 
 /// <summary>A mounted location as a page shows it.</summary>

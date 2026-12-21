@@ -77,6 +77,7 @@ internal static class MarkdownEditorHarness
             Height = 400,
         };
         configure?.Invoke(editor);
+        if (string.IsNullOrEmpty(editor.WrittenIn)) editor.WrittenIn = ContentLanguages.MarkdownLanguage;
 
         // Shown but never activated: the editor has to be in a shown window for keys to have somewhere to come from.
         var window = new Window
@@ -110,7 +111,7 @@ internal static class MarkdownEditorHarness
     /// Shows <paramref name="markdown"/> — content in <paramref name="language"/>, where that is said — on an engine of the test's own that holds
     /// the keyboard, and runs <paramref name="test"/>: for a test of what a key, a press or a drag comes to, said where it lands on the page.
     /// </summary>
-    public static void Engine(string markdown, Action<ShownEngine> test, string? language = null, bool readOnly = false, double room = 600)
+    public static void Engine(string markdown, Action<ShownEngine> test, string language = ContentLanguages.MarkdownLanguage, bool readOnly = false, double room = 600)
     {
         var shown = new ShownEngine(markdown, language, readOnly: readOnly, room: room);
         shown.Engine.KeyboardHeld(true);
@@ -164,7 +165,7 @@ internal static class MarkdownEditorHarness
             .ToList();
 
         // Nothing written yet is still the one block, and the one about to be written.
-        if (!string.IsNullOrEmpty(editor.WrittenIn))
+        if (editor.WrittenIn != ContentLanguages.MarkdownLanguage)
             return [drawn.Count == 0 ? ContentPart.Of(ContentNode.Shown(editor.Markdown)) : drawn[0].Ancestors().LastOrDefault() ?? drawn[0]];
 
         return [.. drawn
@@ -332,10 +333,10 @@ internal sealed class DocumentBlock(ShownEngine editor, int index)
     /// Where the text a host would call the block's begins: in one block of a language, the host's own text; in a
     /// document, the block's.
     /// </summary>
-    public int Origin => string.IsNullOrEmpty(editor.WrittenIn) ? Start : 0;
+    public int Origin => editor.WrittenIn == ContentLanguages.MarkdownLanguage ? Start : 0;
 
     /// <summary>The block's own text — a formula's LaTeX, a diagram's lines — as a host would be handed it.</summary>
-    public string Latex => string.IsNullOrEmpty(editor.WrittenIn) ? editor.Markdown.Substring(Start, End - Start) : editor.Markdown;
+    public string Latex => editor.WrittenIn == ContentLanguages.MarkdownLanguage ? editor.Markdown.Substring(Start, End - Start) : editor.Markdown;
 
     /// <summary>What is laid, which a block is pieces of.</summary>
     public Laid Laid => editor.Laid;

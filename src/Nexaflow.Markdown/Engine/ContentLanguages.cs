@@ -99,7 +99,7 @@ public static class ContentLanguages
     /// <summary>Taken only to replace the table, so two languages added at once are both kept.</summary>
     private static readonly Lock Adding = new();
 
-    /// <summary>What content is written in where nothing names a language.</summary>
+    /// <summary>What content written in markdown (<see cref="MarkdownLanguage"/>) is read as, and what a reading names no language of is.</summary>
     public static ContentLanguage Markdown => Shipped.Markdown;
 
     /// <summary>What content is shown as where the language it names is one nothing reads: its characters, as code with no grammar.</summary>
@@ -110,6 +110,13 @@ public static class ContentLanguages
     /// plain text's (<see cref="Shipped.Text"/>), read as its lines and the words in them.
     /// </summary>
     public const string AsTyped = TextParser.Language;
+
+    /// <summary>
+    /// The name markdown is given by whatever shows content written in it: a document, read as its blocks, each in the language it names. It is
+    /// the engine's to read (<see cref="ContentEngine.WrittenIn"/>); nothing in the table answers to it, so a block fenced as markdown inside a
+    /// document is still shown as it was written.
+    /// </summary>
+    public const string MarkdownLanguage = "markdown";
 
     /// <summary>
     /// Adds a language, or replaces one already registered under a name it answers to. Last in wins, which is what lets a host

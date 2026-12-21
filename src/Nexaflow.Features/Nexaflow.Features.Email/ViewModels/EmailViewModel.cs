@@ -56,11 +56,11 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     [ObservableProperty] private string _renderedMarkdown = string.Empty;
 
     /// <summary>
-    /// What <see cref="RenderedMarkdown"/> is written in where it is not markdown — RTF, for a message kept as rich text — or null for markdown.
+    /// The name of the language <see cref="RenderedMarkdown"/> is written in: markdown, or RTF for a message kept as rich text.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRichText))]
-    private string? _renderedLanguage;
+    private string _renderedLanguage = ContentLanguages.MarkdownLanguage;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPlainText))]
@@ -100,7 +100,7 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     public bool HasInlineImages => InlineImageCount > 0;
 
     /// <summary>Whether the body is drawn as the rich text it was written as, rather than as markdown made from HTML or plain text.</summary>
-    public bool IsRichText => RenderedLanguage is not null;
+    public bool IsRichText => RenderedLanguage != ContentLanguages.MarkdownLanguage;
 
     public EmailViewModel(string path, IShellServices shell, IVirtualFileSystem vfs)
     {
@@ -164,20 +164,33 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     [RelayCommand]
     private void OpenAttachment(EmailAttachmentItem? item)
     {
-        if (item is null) return;
+        if (item is not null) TryOpenAttachment(item);
+    }
+
+    /// <summary>Hands the attachment to the shell; says so on screen, and returns false, where nothing opens it.</summary>
+    private bool TryOpenAttachment(EmailAttachmentItem item)
+    {
         var virtualPath = Path.Combine(_path, item.EntryName);
-        if (!_shell.HandleObject(virtualPath))
-            _shell.ShowError(Str.Format("Email.Error.OpenAttachmentFailedFormat", item.DisplayName));
+        if (_shell.HandleObject(virtualPath)) return true;
+        _shell.ShowError(Str.Format("Email.Error.OpenAttachmentFailedFormat", item.DisplayName));
+        return false;
     }
 
     /// <summary>Full-fidelity view: writes the HTML body (with inline images) to a temp file and opens it in
     /// the shell's browser tab.</summary>
     [RelayCommand]
-    private void OpenInBrowser()
+    private void OpenInBrowser() => TryOpenInBrowser();
+
+    /// <summary>Writes the body out and hands it to the shell; says so on screen, and returns false, where that fails.</summary>
+    private bool TryOpenInBrowser()
     {
-        if (_message is null) return;
-        try { _shell.HandleObject(_message.ExportForBrowser()); }
-        catch (Exception ex) { _shell.ShowError(Str.Format("Email.Error.OpenInBrowserFailedFormat", ex.Message)); }
+        if (_message is null) return false;
+        try { return _shell.HandleObject(_message.ExportForBrowser()); }
+        catch (Exception ex)
+        {
+            _shell.ShowError(Str.Format("Email.Error.OpenInBrowserFailedFormat", ex.Message));
+            return false;
+        }
     }
 
     [RelayCommand] private void ShowRendered()   => ShowBody(EmailBodyView.Rendered);
@@ -224,18 +237,19 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
-        // The Email viewer is deliberately read-only: no send / reply / forward. Every tool is a pure
-        // read the context text couldn't carry (the full uncapped body, the attachment list, a text
-        // attachment's contents) — all auto-run as SafeOperation.
+        // The Email viewer is deliberately read-only: no send / reply / forward. The reads are what the context text
+        // couldn't carry (the full uncapped body, the HTML source, the attachment list, a text attachment's contents) and
+        // run on their own; choosing the body view is the page's own state. Opening an attachment or the message in the
+        // shell starts something outside the page, so those two are put to the user first.
         new DelegateClientTool(
             "read_email",
             "Return the full email — every header plus the complete body text, without the length cap the "
-          + "ambient context applies. Use this to read the whole message.",
-            [],
-            ToolSafety.SafeOperation,
-            (_, _) => Task.FromResult(_message is { } message
-                ? ToolResult.Ok($"read '{message.Title}'", message.FullText())
-                : ToolResult.Error("No email is loaded."))),
+            + "ambient context applies. Use this to read the whole message. part 'html_source' gives the HTML "
+            + "body as written instead (the source the HTML source view shows).",
+              [new ClientToolParameter("part", "'message' (default) for the headers and body text, or 'html_source' for the HTML body as written.",
+                                       Required: false, Choices: ["message", "html_source"])],
+              ToolSafety.SafeOperation,
+              (args, _) => Task.FromResult(ReadEmail(ToolArgs.Str(args, "part")))),
 
         new DelegateClientTool(
             "list_attachments",
@@ -259,6 +273,8 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
             [new ClientToolParameter("name", "The attachment's file name, e.g. \"notes.txt\".")],
             ToolSafety.SafeOperation,
             (args, _) => Task.FromResult(ReadAttachment(ToolArgs.Str(args, "name", "file", "filename", "attachment")))),
+
+                    .. ShowAndOpenTools(),
     ];
 
     /// <summary>A text attachment's contents for the assistant, or why it is not given them.</summary>

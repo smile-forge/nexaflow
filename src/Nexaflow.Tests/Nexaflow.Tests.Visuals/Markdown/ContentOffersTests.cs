@@ -260,8 +260,8 @@ public class ContentOffersTests
     /// <summary>What copying <paramref name="chosen"/> out of <paramref name="source"/> would put on a clipboard.</summary>
     private static ContentCopy Copied(string source, (int Start, int Length)? chosen)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
-        engine.Lay(null, ContentDocument.Of(source), AvaloniaStyles.Light, 480, readOnly: true);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, ContentLanguages.MarkdownLanguage);
+        engine.Lay(ContentDocument.Of(source), AvaloniaStyles.Light, 480, readOnly: true);
 
         return engine.CopyOfWritten(chosen);
     }

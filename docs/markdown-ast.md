@@ -2,7 +2,7 @@
 
 Every piece of content Nexaflow draws — a markdown document, a formula, a diagram, a tune, a barcode — is source text
 in some language, and one engine draws all of it. There is no markdown renderer with diagrams bolted on: markdown is
-the language you get when nothing names one.
+one language among them — the one a document is written in — and whatever shows content names the language it is written in.
 
 This document is the specification. It states rules, what each rule is for, and what enforces it. Where the code does
 not yet meet a rule, that is recorded in [markdown-ast-alignment.md](markdown-ast-alignment.md) with what aligning it
@@ -497,7 +497,7 @@ Nothing else holds state, and nothing else caches.
 
 It lays content out in four steps, and nothing else does:
 
-1. **Parse** the content with its language — markdown where nothing names one.
+1. **Parse** the content with its language — the one the engine was made with (`ContentEngine.WrittenIn`).
 2. **Nest.** Wherever a builder meets a piece written in another language (`Kinds.Language`), it asks the engine, which
    reads the piece's own characters with that language — or finds the reading it kept for that piece — and works it over
    and lays it the same way, down to whatever that holds in turn (§6).
@@ -514,7 +514,9 @@ again from each change as it is written, the readings of what is written inside 
 holders (a keystroke in a paragraph does not read the diagram under it again), the blocks that read as they did last
 time, and what the reader has opened in each diagram. A surface keeps its
 engine for as long as it shows content, so none of that is lost when a change of colours or of who may write makes its
-element again.
+element again. It is made with the name of the language the content is written in — `markdown` for a document
+(`ContentLanguages.MarkdownLanguage`), read as its blocks, each in the language it names — and a null or blank name throws: nothing
+is read in a language nobody named. Named another, it reads the content again in that one.
 
 **What a reading's blocks come to across its units is the engine's outline** (`ContentOutline`), the same question in
 every language and so answered once, as Word's outline view answers it. A language's stages promote a piece into it by
@@ -694,7 +696,9 @@ markdown wraps what is picked out in its marks and code and plain text, which ha
 
 `NexaTextSurface` is the one control a page hosts, as many times as it shows content: it holds the bars that scroll the engine's
 view, the focus, and what a search turned up, and answers what the engine asks of a control — a copy to be put on the clipboard,
-what is on one, a picture of a block, a page. It makes its engine and keeps it: a page talks to the surface, never to an engine.
+what is on one, a picture of a block, a page. It makes its engine the first time it is told the language its content is written in
+(`NexaTextSurface.WrittenIn`), handing it everything it was told before that, and keeps it: a page talks to the surface, never to an
+engine. Reached before then, or shown in a window without a language, it throws — and `NXUI002` holds every view to naming one.
 Inside it a drawing child of its own, with nothing a page can reach, paints what the engine holds and hands it the pointer.
 
 **The view of the page is the engine's.** The engine decides what to read and lay from what is on screen, holds the reader still
@@ -733,8 +737,13 @@ are when what draws them does not.
 keeping for each where it lies and how many characters and line breaks it decodes to — so the document's rope is made of leaves
 that name blocks, and nothing is read to make it. Reading decodes only the blocks read and keeps the last few dozen; an edit
 cuts a leaf into a stretch of the same block, and what is written is held beside it. The file is opened to be read and shared
-with writers — a log goes on growing under it, and `Scan` takes up what was added — and an `Editable` one is held against
-other writers on its first edit (`HoldForEdit`), once it is known to be what was scanned; a `ReadOnly` one, a log, never is.
+with writers — a log goes on growing under it, and `Scan` takes up what was added. An `Editable` one is kept as it was
+scanned on its first edit (`KeepForEdit`), once it is known to still be that: its bytes copied into memory where memory
+allows, at most 256 MB, so other programs may go on writing the file and the document reads none of what they write, and
+held against other writers otherwise. Where a `ContentFile` reads its bytes is a `ContentFileBytes` — the file through a
+handle, or the copy — with the same bytes at the same offsets, so the block table serves either. A save holds the file only
+while it writes it (`FileHold.ForSave`), refusing to write over another program's change unless told to, and over a file
+another program is writing at all. A `ReadOnly` one, a log, is never kept.
 Encodings whose characters can be found the start of from their bytes alone — UTF-8, UTF-16, UTF-32 and the single-byte ones
 (`ContentFile.Reads`) — are read this way; a file in any other is read whole.
 
@@ -1017,8 +1026,9 @@ written in the language the header names (`MermaidFenceParser`), and its builder
 own, so nothing of it is drawn, found or picked out. A header naming no diagram is its parse error, marked on the
 keyword.
 
-The ones that ship are `Languages/Shipped`; `ContentLanguages` is the one table of them, and markdown is what content
-is written in where nothing names a language.
+The ones that ship are `Languages/Shipped`; `ContentLanguages` is the one table of them. A document is the engine's own to read
+(`ContentLanguages.MarkdownLanguage`), so nothing in the table answers to `markdown`, and a block fenced as markdown inside a
+document is shown as it was written.
 
 ## The languages
 

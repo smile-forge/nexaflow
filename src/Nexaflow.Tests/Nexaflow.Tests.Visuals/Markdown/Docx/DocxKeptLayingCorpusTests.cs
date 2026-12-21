@@ -46,9 +46,9 @@ public class DocxKeptLayingCorpusTests
     /// <summary><paramref name="text"/>, a document, typed in at each stretch through it and in a table's cell where it has one — then the letters taken back.</summary>
     private static void Typed(string name, string text)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx");
         var state = WrittenState.AtEnd(text);
-        engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State);
+        engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State);
 
         var places = new List<(string What, int At)>();
         foreach (var through in Through)
@@ -80,6 +80,6 @@ public class DocxKeptLayingCorpusTests
 
     /// <summary>The document as typed, laid as it was laid from what was laid before, against it laid from nothing.</summary>
     private static void Same(ContentEngine engine, WrittenState state, string what) =>
-        DocxKeptLayingTests.Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false),
-                                 engine.Lay("docx", state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
+        DocxKeptLayingTests.Same(new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(state.Document, AvaloniaStyles.Light, 1000, false),
+                                 engine.Lay(state.Document, AvaloniaStyles.Light, 1000, false, state.State), what);
 }

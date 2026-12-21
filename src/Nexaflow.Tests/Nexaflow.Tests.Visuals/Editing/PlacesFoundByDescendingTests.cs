@@ -37,7 +37,7 @@ public class PlacesFoundByDescendingTests
 
         foreach (var (name, language, text) in Documents())
         {
-            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay(language, ContentDocument.Of(text), AvaloniaStyles.Light, Room, readOnly: false);
+            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, language).Lay(ContentDocument.Of(text), AvaloniaStyles.Light, Room, readOnly: false);
             foreach (var tree in Trees(laid.Tree))
             {
                 trees++;
@@ -56,7 +56,7 @@ public class PlacesFoundByDescendingTests
 
         foreach (var (name, language, text) in Documents())
         {
-            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay(language, ContentDocument.Of(text), AvaloniaStyles.Light, Room, readOnly: false);
+            var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, language).Lay(ContentDocument.Of(text), AvaloniaStyles.Light, Room, readOnly: false);
             foreach (var tree in Trees(laid.Tree))
             {
                 var places = tree.Places;
@@ -136,10 +136,10 @@ public class PlacesFoundByDescendingTests
     }
 
     /// <summary>Every prose and rich text sample, a Word document with a header, notes and a table, one whose runs wrap from line to line, and an OpenDocument text.</summary>
-    private static IEnumerable<(string Name, string? Language, string Text)> Documents()
+    private static IEnumerable<(string Name, string Language, string Text)> Documents()
     {
         foreach (var path in TestSampleData.Files("markdown").OrderBy(path => path, StringComparer.Ordinal))
-            yield return (Path.GetFileName(path), null, File.ReadAllText(path).Replace("\r\n", "\n"));
+            yield return (Path.GetFileName(path), ContentLanguages.MarkdownLanguage, File.ReadAllText(path).Replace("\r\n", "\n"));
 
         foreach (var path in TestSampleData.Files("rtf").OrderBy(path => path, StringComparer.Ordinal))
             yield return (Path.GetFileName(path), RtfParser.Language, File.ReadAllText(path));

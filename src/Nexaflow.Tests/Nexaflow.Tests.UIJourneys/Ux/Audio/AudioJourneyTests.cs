@@ -3,6 +3,9 @@ using System.Linq;
 using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.UI;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
 
 namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
@@ -10,7 +13,9 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// One-pass UI journey for the Audio player: a draft recording's strip; a track opened via the explicit <b>"ShowAudioAction"</b>
 /// ActionStrip button (not a default-mapping double-click), its drawers, tag editor, waveform and transport; the sample folder
 /// queued by <b>"Play Folder"</b>, with its playlist and the queue's own controls; and background play, whose remote the chrome
-/// holds while the player's tab is left — soft-asserting each so a single gap doesn't hide the rest.
+/// holds while the player's tab is left, playing on to the next track when one ends; and a player opened after Options sets its volume and
+/// background play, starting as it says, and a queue played once Options turns playing on off, staying on the track that ended —
+/// soft-asserting each so a single gap doesn't hide the rest.
 ///
 /// What each step does is checked, not only that it is offered: a track opens titled for its file; setting the waveform seeks it and Stop
 /// takes it back to the start; a title typed in the tag editor and saved is written into the file and read back from it; Play Folder
@@ -20,7 +25,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// </summary>
 [TestClass]
 [CoversNode("audio")]
-public class AudioJourneyTests : UiJourneyTestBase
+public class AudioJourneyTests : OptionsOverlayJourney
 {
     private static readonly string Sample = TestSampleData.Files("audio").First();
 
@@ -43,11 +48,16 @@ public class AudioJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:audio-open")]
     [JourneyCovers("node:audio-engine")]
     [JourneyCovers("node:audio-tag-io")]
+    [JourneyCovers("config:AudioConfig.Volume")]
+    [JourneyCovers("config:AudioConfig.BackgroundPlay")]
+    [JourneyCovers("config:AudioConfig.AutoAdvance")]
+    [JourneyCovers("node:audio-autoadvance")]
     public void A_track_is_opened_sought_retagged_and_a_folder_queued_and_played_in_the_background()
     {
         RunStep("a draft recording says it is not saved, and offers its Save as", DraftStrip);
         RunStep("the player's drawers, tag editor, waveform and transport", PlayerControls);
         RunStep("a folder played as a queue, with its playlist, then in the background", FolderQueue);
+        RunStep("a player opens at the volume Options sets, playing on in the background where it says so", WhatOptionsSaysAPlayerStartsWith);
         AssertJourney();
     }
 
@@ -138,6 +148,7 @@ public class AudioJourneyTests : UiJourneyTestBase
         var count = TestSampleData.Files("audio").Count;
         Check("The counter says where in the queue it stands", () =>
             WaitForId("Audio_QueuePosition", 5)?.Name is { } text && text.EndsWith($" / {count}", StringComparison.Ordinal));
+        Check("When a track ends, the next one plays: the counter moves on", () => WaitForFs(() => QueueOn(2), 10));
         CheckDoes("Playlist toggle opens the queue", "Audio_PlaylistToggle", () => WaitForId("Audio_Playlist", 4) is not null);
         Check("The playlist lists every track", () =>
             WaitForId("Audio_Playlist", 4)?.FindAllChildren().Length == count);
@@ -166,6 +177,50 @@ public class AudioJourneyTests : UiJourneyTestBase
         Check("Its remote leaves the chrome", () => WaitForFs(() => !Exists("Audio_Chrome_PlayPause"), 5));
         CheckInvoke("Background off again", "Audio_BackgroundToggle");
     }
+
+    /// <summary>What a player starts with is what Options says: its volume, and whether it plays on when its tab is left.</summary>
+    private void WhatOptionsSaysAPlayerStartsWith()
+    {
+        var list = OpenOptions("AudioView");
+        SelectSection(list, "Audio Player", "cfg_Volume");
+        Check("Volume: 0.3", () => EnterSetting("cfg_Volume", "0.3"));
+        Check("Keep playing when you leave the tab switches on", () => SwitchBeside("Keep playing when you leave the tab", true));
+        Check("Play the next track when one ends switches off", () => SwitchBeside("Play the next track when one ends", false));
+        Check("Save keeps them and closes Options", () =>
+            PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5));
+        if (WaitForId("Chrome_OptionsPanel", 1) is not null) CloseOptions();
+
+        var folder = TestTemp.CreateSubdirectory("ux-audio-options-").FullName;
+        var file   = Path.GetFileName(Sample);
+        File.Copy(Sample, Path.Combine(folder, file));
+        Assert.IsNotNull(OpenFileVia(folder, file, "ShowAudioAction", "AudioView"), "AudioView did not open via the 'As Audio' action.");
+
+        Check("the player opens at that volume", () =>
+            WaitForFs(() => WaitForId("Audio_Volume", 1)?.Patterns.RangeValue.PatternOrDefault?.Value.Value is double volume
+                            && System.Math.Abs(volume - 0.3) < 0.001, 5));
+        Check("playing on in the background", () =>
+            WaitForId("Audio_BackgroundToggle", 5)?.Patterns.Toggle.PatternOrDefault?.ToggleState.Value == ToggleState.On);
+        CheckInvoke("Background off again, as it comes", "Audio_BackgroundToggle");
+
+        // The samples' tracks last under a second, so a queue still on its first well after it began has stopped where that one ended.
+        var samples = TestSampleData.Path("audio");
+        // The row picked out of the file list: the folder tree, opened onto the samples by now, names the folder too.
+        Check("Play Folder queues the samples again", () =>
+        {
+            NavigateFileBrowserTo(Path.GetDirectoryName(samples)!);
+            if (FindInFileList(Path.GetFileName(samples), 8) is not { } row) return false;
+            row.Click();
+            Wait.UntilInputIsProcessed();
+            if (WaitForId("AudioFolderAction", 6) is not { } play) return false;
+            play.AsButton().Invoke();
+            return WaitForId("Audio_QueuePosition", 15) is not null;
+        });
+        Check("with playing on switched off, the queue stays on the track that ended", () => !WaitForFs(() => QueueOn(2), 4) && QueueOn(1));
+    }
+
+    /// <summary>Whether the queue's counter says it stands on its <paramref name="track"/>th track.</summary>
+    private bool QueueOn(int track) =>
+        WaitForId("Audio_QueuePosition", 1)?.Name is { } text && text.StartsWith($"{track} / ", StringComparison.Ordinal);
 
     /// <summary>Brings a tab whose AutomationId is <paramref name="tabId"/> to the front — the one <paramref name="titled"/> names, or
     /// else the newest — by clicking it, as a person does: selecting its item through UI Automation does not make it the shown tab.</summary>

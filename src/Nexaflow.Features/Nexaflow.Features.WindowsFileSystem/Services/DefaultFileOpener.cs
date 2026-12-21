@@ -59,17 +59,33 @@ public sealed class DefaultFileOpener
     }
 
     /// <summary>
-    /// Opens <paramref name="filePath"/> with its highest-specificity internal action, else the
-    /// shell "open" verb. Returns true when the caller should refresh its view (the chosen
-    /// internal action mutated the file system). Must be called on the STA UI thread
+    /// Opens <paramref name="filePath"/> as <see cref="ChooseAsync"/> says a double-click does. Returns true when the caller should
+    /// refresh its view (the chosen internal action changed the file system). Must be called on the STA UI thread
     /// (<see cref="FileActionManager.SnapshotCanPerform"/> touches the OLE clipboard).
     /// </summary>
     public async Task<bool> OpenAsync(string filePath)
     {
-        var entry    = new FilePaneItem { Name = Path.GetFileName(filePath), Path = filePath, IsFolder = false };
-        var file     = FileSubject.Of(_actions.Vfs, filePath);
-        var ext      = Path.GetExtension(filePath);
+        if (await ChooseAsync(filePath) is not { } chosen) return false;
+        if (await PerformAsync(chosen, filePath) is { } refresh) return refresh;
 
+        // The user's own default named a Windows verb Windows would not run: the file opens as it would with none set.
+        return chosen.IsOverride
+               && await ChooseAsync(filePath, honourOverride: false) is { } automatic
+               && await PerformAsync(automatic, filePath) is true;
+    }
+
+    /// <summary>
+    /// What a double-click on <paramref name="filePath"/> does — the one answer the double-click and the action strip's marking of
+    /// it share. The user's own default (Options → Default Actions) first, where it still applies — a viewer or an app that is
+    /// gone does not; then the most specific internal action, which beats Windows' "open" verb at the same specificity; then that
+    /// verb; and a type nothing claims and Windows cannot open is looked at, as text or as bytes by what it holds. Null where none
+    /// of them takes it. Called on the UI thread, as <see cref="OpenAsync"/> is.
+    /// </summary>
+    public async Task<DefaultOpening?> ChooseAsync(string filePath, bool honourOverride = true)
+    {
+        var entry      = new FilePaneItem { Name = Path.GetFileName(filePath), Path = filePath, IsFolder = false };
+        var file       = FileSubject.Of(_actions.Vfs, filePath);
+        var ext        = Path.GetExtension(filePath);
         var canPerform = _actions.SnapshotCanPerform();
 
         var (internalActions, shellOpenVerb) = await Task.Run(() =>
@@ -84,12 +100,8 @@ public sealed class DefaultFileOpener
             return (actions, openVerb);
         });
 
-        // An explicit per-extension default (Options → Default Actions) wins over automatic resolution.
-        // A stale override (removed viewer/app, failed verb) returns false so we fall through below.
-        var overrideEntry = DefaultActionRegistry.Instance.Resolve(filePath);
-        if (overrideEntry is not null &&
-            await TryPerformOverrideAsync(overrideEntry, filePath, internalActions) is { Handled: true } overridden)
-            return overridden.RequiresRefresh;
+        if (honourOverride && DefaultActionRegistry.Instance.Resolve(filePath) is { } preferred && OverrideOf(preferred, internalActions) is { } chosen)
+            return chosen;
 
         var (bestInternal, bestInternalSpec) = MostSpecific(file, internalActions);
 
@@ -98,34 +110,75 @@ public sealed class DefaultFileOpener
         int internalPriority = bestInternal  is not null ? bestInternalSpec * 2 + 1 : -1;
         int shellPriority    = shellOpenVerb is not null ? 4 * 2 + 0               : -1;
 
-        if (internalPriority >= shellPriority && bestInternal is not null)
-        {
-            // Deliberately unguarded: this class holds no shell handle, so it cannot report anything. The
-            // caller (FileSystemViewModel.OpenFileDefaultAsync) catches and names the file — see the note
-            // there for why a throw must not be allowed to reach the dispatcher.
-            await bestInternal.PerformActionAsync(filePath);
-            return bestInternal.RequiresRefresh;
-        }
+        if (internalPriority >= shellPriority && bestInternal is not null) return new DefaultOpening.ByAction(bestInternal);
+        if (shellOpenVerb is not null) return new DefaultOpening.ByWindowsVerb(shellOpenVerb.Verb);
+        return await ViewerForContentAsync(filePath) is { } viewer ? new DefaultOpening.ByAction(viewer) : null;
+    }
 
-        if (shellOpenVerb is not null)
+    /// <summary>
+    /// Whether a double-click on <paramref name="path"/> browses into it rather than opening it: a real archive, or a container inside
+    /// one that the file map browses in place. A document that merely is a container (.docx, .eml) opens.
+    /// </summary>
+    public static async ValueTask<bool> BrowsesIntoAsync(IVirtualFileSystem vfs, string path, System.Threading.CancellationToken ct = default)
+    {
+        var expandable = await vfs.IsContainerAsync(path, ct) || (vfs.IsContainerName(Path.GetFileName(path)) && await vfs.ExistsAsync(path, ct));
+        return expandable && ExpandsInPlace(path);
+    }
+
+    /// <summary>The user's own default as a choice, or null where what it names is gone.</summary>
+    private DefaultOpening? OverrideOf(DefaultActionOverride preferred, IReadOnlyList<IFileAction> internalActions) => preferred.Kind switch
+    {
+        DefaultActionKind.InternalViewer => ViewerNamedBy(preferred, internalActions) is { } action
+            ? new DefaultOpening.ByAction(action) { IsOverride = true }
+            : null,
+        DefaultActionKind.ExternalApp => ExternalAppRegistry.Instance.FindById(preferred.TargetId) is { } app
+            ? new DefaultOpening.ByExternalApp(app) { IsOverride = true }
+            : null,
+        DefaultActionKind.WindowsVerb => new DefaultOpening.ByWindowsVerb(preferred.TargetId) { IsOverride = true },
+        _ => null,
+    };
+
+    /// <summary>
+    /// The viewer an override names: the action of that experience among those the file takes — or, where it names text or bytes, which the
+    /// Default Actions editor offers for every type (<see cref="DefaultActionResolver.CandidatesFor"/>), that experience's viewer whether or
+    /// not anything claims the file's type.
+    /// </summary>
+    private IFileAction? ViewerNamedBy(DefaultActionOverride preferred, IEnumerable<IFileAction> applicable) =>
+        applicable.FirstOrDefault(action => string.Equals(action.ExperienceId, preferred.TargetId, System.StringComparison.OrdinalIgnoreCase))
+        ?? (string.Equals(preferred.TargetId, TextExperience, System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(preferred.TargetId, BytesExperience, System.StringComparison.OrdinalIgnoreCase)
+                ? _actions.ViewerOf(preferred.TargetId)
+                : null);
+
+    /// <summary>
+    /// Does to <paramref name="filePath"/> what <paramref name="chosen"/> says: whether the view should be read again, or null where
+    /// Windows would not run the verb.
+    /// </summary>
+    private async Task<bool?> PerformAsync(DefaultOpening chosen, string filePath)
+    {
+        switch (chosen)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo(await _paths.RealizeAsync(filePath))
+            case DefaultOpening.ByAction { Action: var action }:
+                // Deliberately unguarded: this class holds no shell handle, so it cannot report anything. The caller (the file
+                // pane's opening of a row) catches and names the file — a throw must not be allowed to reach the dispatcher.
+                await action.PerformActionAsync(filePath);
+                return action.RequiresRefresh;
+
+            case DefaultOpening.ByExternalApp { App: var app }:
+                await new CustomAction(app, _files).PerformActionAsync(filePath);
+                return false;
+
+            case DefaultOpening.ByWindowsVerb { Verb: var verb }:
+                try
                 {
-                    Verb            = shellOpenVerb.Verb,
-                    UseShellExecute = true
-                });
-            }
-            catch { }
-            return false;
-        }
+                    Process.Start(new ProcessStartInfo(await _paths.RealizeAsync(filePath)) { Verb = verb, UseShellExecute = true });
+                    return false;
+                }
+                catch { return null; }
 
-        // A type nothing claims and Windows cannot open is looked at, as text or as bytes by what it holds.
-        var contentViewer = await ViewerForContentAsync(filePath);
-        if (contentViewer is null) return false;
-        await contentViewer.PerformActionAsync(filePath);
-        return contentViewer.RequiresRefresh;
+            default:
+                return false;
+        }
     }
 
     /// <summary>
@@ -161,7 +214,7 @@ public sealed class DefaultFileOpener
             _actions.FilterActions([entry], canPerform.File).Where(action => action.OpensViewer).ToList());
 
         var chosen = DefaultActionRegistry.Instance.Resolve(filePath) is { Kind: DefaultActionKind.InternalViewer } preferred
-            ? viewers.FirstOrDefault(v => string.Equals(v.ExperienceId, preferred.TargetId, System.StringComparison.OrdinalIgnoreCase))
+            ? ViewerNamedBy(preferred, viewers)
             : null;
         return chosen ?? MostSpecific(file, viewers).Action ?? await ViewerForContentAsync(filePath);
     }
@@ -200,43 +253,29 @@ public sealed class DefaultFileOpener
         return (best, bestSpec);
     }
 
-    /// <summary>
-    /// Runs an explicit Default Actions override. Not handled (so the caller falls back to automatic resolution) when the
-    /// target no longer applies: a removed viewer/app or a shell verb that failed.
-    /// </summary>
-    private async Task<(bool Handled, bool RequiresRefresh)> TryPerformOverrideAsync(
-        DefaultActionOverride ov, string filePath, IReadOnlyList<IFileAction> internalActions)
-    {
-        switch (ov.Kind)
-        {
-            case DefaultActionKind.InternalViewer:
-                var action = internalActions.FirstOrDefault(a =>
-                    string.Equals(a.ExperienceId, ov.TargetId, System.StringComparison.OrdinalIgnoreCase));
-                if (action is null) return (false, false);
-                await action.PerformActionAsync(filePath);
-                return (true, action.RequiresRefresh);
-
-            case DefaultActionKind.ExternalApp:
-                var def = ExternalAppRegistry.Instance.FindById(ov.TargetId);
-                if (def is null) return (false, false);
-                await new CustomAction(def, _files).PerformActionAsync(filePath);
-                return (true, false);
-
-            case DefaultActionKind.WindowsVerb:
-                try
-                {
-                    Process.Start(new ProcessStartInfo(await _paths.RealizeAsync(filePath)) { Verb = ov.TargetId, UseShellExecute = true });
-                    return (true, false);
-                }
-                catch { return (false, false); }
-
-            default:
-                return (false, false);
-        }
-    }
-
     /// <summary>Number of path segments in a hierarchical experience id ("/text/code" → 2, "/text" → 1,
     /// "/" → 0) — the tie-breaker that lets a specific viewer win over a broader ancestor.</summary>
     private static int ExperienceDepth(string experienceId) =>
         experienceId.Trim('/').Split('/', System.StringSplitOptions.RemoveEmptyEntries).Length;
+}
+
+/// <summary>
+/// What a double-click on a file does (<see cref="DefaultFileOpener.ChooseAsync"/>): run one of the actions, launch one of the
+/// user's external apps, or hand the file to Windows with one of its verbs.
+/// </summary>
+public abstract record DefaultOpening
+{
+    private DefaultOpening() { }
+
+    /// <summary>The user's own default (Options → Default Actions) chose it, rather than Nexaflow's automatic choice.</summary>
+    public bool IsOverride { get; init; }
+
+    /// <summary>An action of the app's own — a viewer, most often.</summary>
+    public sealed record ByAction(IFileAction Action) : DefaultOpening;
+
+    /// <summary>One of the user's external apps.</summary>
+    public sealed record ByExternalApp(ExternalAppDefinition App) : DefaultOpening;
+
+    /// <summary>Windows, with one of the file type's verbs.</summary>
+    public sealed record ByWindowsVerb(string Verb) : DefaultOpening;
 }

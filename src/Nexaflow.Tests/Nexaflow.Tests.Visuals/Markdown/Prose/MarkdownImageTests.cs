@@ -149,7 +149,7 @@ public class MarkdownImageTests
     public void AnImageNobodyResolvedIsStillTheLinkItWasWritten() => UiThread.Run(() =>
     {
         // No stage ran at all, which is every surface that was never given a way to find a picture.
-        var laid = Laying.Lay(null, Doc, 480, AvaloniaStyles.Dark);
+        var laid = Laying.Lay(ContentLanguages.MarkdownLanguage, Doc, 480, AvaloniaStyles.Dark);
 
         Assert.AreEqual(0, Pictures(laid).Count);
         StringAssert.Contains(Drawn(laid), "pic alt");
@@ -160,7 +160,7 @@ public class MarkdownImageTests
     private static Laid Lay(string source, Func<string, byte[]?> host) => Lay(source, new Answering(host));
 
     private static Laid Lay(string source, IContentPictures pictures) =>
-        Laying.Lay(null, source, 480, inputs: new ContentInputs(Pictures: SurfacePictures.Finding(pictures)));
+        Laying.Lay(ContentLanguages.MarkdownLanguage, source, 480, inputs: new ContentInputs(Pictures: SurfacePictures.Finding(pictures)));
 
     /// <summary>A host answering every name from <paramref name="answer"/>, with nothing ever on its way.</summary>
     private sealed class Answering(Func<string, byte[]?> answer) : IContentPictures

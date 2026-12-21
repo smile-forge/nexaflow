@@ -222,7 +222,19 @@ public sealed partial class ExecutableViewModel
         var folder = await _shell.PickFolderAsync(Path.GetDirectoryName(FilePath));
         if (string.IsNullOrEmpty(folder)) return;
 
+        var (written, failed) = await WriteAllResourcesAsync(folder);
+
+        _shell.ShowNotification(failed == 0
+            ? Str.Format("Executable.Resources.ExtractedAllFormat", written, folder)
+            : Str.Format("Executable.Resources.ExtractedSomeFormat", written, folder, failed));
+    }
+
+    /// <summary>Writes every extractable resource into <paramref name="folder"/>, and says how many landed and how many could not be written.</summary>
+    private async Task<(int Written, int Failed)> WriteAllResourcesAsync(string folder)
+    {
         int written = 0, failed = 0;
+        if (Image is not { } image) return (written, failed);
+
         foreach (var node in ResourceNodes.SelectMany(n => n.Descend()).Where(n => n.CanExtract))
         {
             if (node.Payload is not PeResourceNode resource) continue;
@@ -239,8 +251,6 @@ public sealed partial class ExecutableViewModel
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failed++; }
         }
 
-        _shell.ShowNotification(failed == 0
-            ? Str.Format("Executable.Resources.ExtractedAllFormat", written, folder)
-            : Str.Format("Executable.Resources.ExtractedSomeFormat", written, folder, failed));
+        return (written, failed);
     }
 }

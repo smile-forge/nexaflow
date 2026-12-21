@@ -38,7 +38,7 @@ public class DocxFramesTests
     /// <summary>The first page's words, each stretch where it stands from the page's corner, in device-independent pixels.</summary>
     private static List<(string Words, LayoutRect Box)> Laid(string package)
     {
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
         return [.. page.SelfAndDescendants().Where(piece => piece.Words is { } words && words.Glyphs.Text.Trim().Length > 0)
                    .Select(piece => (piece.Words!.Glyphs.Text.Trim(), new LayoutRect(piece.Bounds.X - page.Bounds.X, piece.Bounds.Y - page.Bounds.Y, piece.Bounds.Width, piece.Bounds.Height)))];

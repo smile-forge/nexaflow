@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.UsbProbe.Models;
 using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.IO.Usb.Browsing;
 using Nexaflow.IO.Usb.Descriptors;
@@ -82,6 +83,29 @@ public static class UsbProbeTools
             [new ClientToolParameter("location", LocationHelp)],
             ToolSafety.SafeOperation,
             (args, _) => Task.FromResult(Open(page, args))),
+
+        new DelegateClientTool("usb_refresh",
+            "Reads the whole USB tree again, as the page's Refresh button does, and says what is now attached.",
+            [],
+            ToolSafety.SafeOperation,
+            async (_, _) =>
+            {
+                await page.RefreshCommand.ExecuteAsync(null);
+                return ToolResult.Ok(page.Status, page.GetContext());
+            }),
+
+        new DelegateClientTool("usb_open_device",
+            "Opens a device's own page in a new tab, with its live tools, as the page's Open device button does.",
+            [new ClientToolParameter("location", LocationHelp)],
+            ToolSafety.SafeOperation,
+            (args, _) =>
+            {
+                if (Resolve(page, args, out var error) is not { } location) return Task.FromResult(ToolResult.Error(error!));
+                if (UsbLocationCopy.DeviceOf(location) is not { } device)
+                    return Task.FromResult(ToolResult.Error($"'{UsbAgentText.PathOf(location)}' is not a device: usb_find names one."));
+                page.OpenDevicePage(device);
+                return Task.FromResult(ToolResult.Ok($"Opened {device.DisplayName}", $"Opened the page of {device.DisplayName} at '{device.Location.PortPath}'."));
+            }),
 
         new DelegateClientTool("usb_reread",
             "Asks one device for its descriptors and strings again, waking it if it is asleep. Sends only standard GET_DESCRIPTOR requests.",

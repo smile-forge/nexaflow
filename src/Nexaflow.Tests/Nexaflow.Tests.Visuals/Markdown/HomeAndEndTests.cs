@@ -65,15 +65,15 @@ public class HomeAndEndTests
     });
 
     [TestMethod]
-    [DataRow("```text\n{0}```\n", null)]
-    [DataRow("```csharp\n{0}```\n", null)]
+    [DataRow("```text\n{0}```\n", ContentLanguages.MarkdownLanguage)]
+    [DataRow("```csharp\n{0}```\n", ContentLanguages.MarkdownLanguage)]
     [DataRow("{0}", ContentLanguages.AsTyped)]
-    public void APressPastTheEndOfAShortLine_PutsTheCaretAtItsEnd_NotOnTheLongerLineAbove(string shape, string? language) => VisualsSession.OnUi(() =>
+    public void APressPastTheEndOfAShortLine_PutsTheCaretAtItsEnd_NotOnTheLongerLineAbove(string shape, string language) => VisualsSession.OnUi(() =>
     {
         var document = string.Format(shape, "a much longer line written above the one under it\nbrief\n");
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language);
         engine.EditedDocument = new EditedDocument(document);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language, WrapsLines = language is not null });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { WrapsLines = language != ContentLanguages.MarkdownLanguage });
         engine.Fit(400);
 
         var end = At(document, "brief") + "brief".Length;
@@ -86,7 +86,7 @@ public class HomeAndEndTests
     /// <summary><paramref name="document"/> laid in a room narrower than its widest paragraph, to be written in, the caret at <paramref name="caret"/>.</summary>
     private static ContentEngine Written(string document, int caret)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
         engine.EditedDocument = new EditedDocument(document);
         engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(400);

@@ -308,9 +308,10 @@ internal sealed partial class MarkdownEdits : IContentLanguage, IOnEdit
         {
             var written = start + quote.Length + marker.Length;
 
-            // Nothing written in it: this is the Enter that ends the list, and the marker goes.
+            // Nothing written in it: this is the Enter that ends the list. The item becomes the blank line that ends it, and the caret goes on
+            // the line after, so what is written next is a paragraph of its own rather than more of the item above.
             if (!state.HasSelection && string.IsNullOrWhiteSpace(line[(Math.Min(written, end) - start)..]) && at >= written)
-                return ContentChange.Write(start + quote.Length, end - (start + quote.Length), string.Empty);
+                return ContentChange.Write(start, end - start, quote.TrimEnd() + "\n" + quote);
 
             var bullet = marker.Groups["bullet"].Value;
             var next = int.TryParse(bullet[..^1], out var number) && bullet.Length > 1 && bullet[^1] is '.' or ')'

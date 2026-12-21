@@ -116,8 +116,8 @@ public class PaperThreadTests
         resources.LetThrough();
 
         // Laid as the reader's surface lays it: the page pressed is the part its piece was laid from.
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new ContentInputs(PdfResources: resources))
-                       .Lay(PdfParser.Language, ContentDocument.Of(PdfPaperTests.Pictured), AvaloniaStyles.Light, 900, readOnly: true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, PdfParser.Language, new ContentInputs(PdfResources: resources))
+                       .Lay(ContentDocument.Of(PdfPaperTests.Pictured), AvaloniaStyles.Light, 900, readOnly: true);
         var page = laid.Root.Placed().Single(placed => placed.Piece.Kind == PdfPieceKinds.Page).Piece.Part as ContentPart;
 
         Assert.IsNotNull(page);
@@ -143,7 +143,7 @@ public class PaperThreadTests
 
     /// <summary><paramref name="text"/>, a PDF as its reader writes it out, to be laid for paper — the last few pages kept, as pictures keep them.</summary>
     private static ContentPrint Print(string text, ContentInputs? inputs) =>
-        new("Pages", ContentDocument.Of(text), AvaloniaStyles.Light, inputs, PdfParser.Language) { PagesKept = 8 };
+        new("Pages", ContentDocument.Of(text), AvaloniaStyles.Light, PdfParser.Language, inputs) { PagesKept = 8 };
 
     /// <summary>A page <paramref name="width"/> by <paramref name="height"/> points, laid.</summary>
     private static LayoutSize Page(double width, double height) =>

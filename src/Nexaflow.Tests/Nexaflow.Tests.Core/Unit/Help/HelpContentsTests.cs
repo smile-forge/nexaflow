@@ -76,8 +76,8 @@ public class HelpContentsTests
     public void EveryLinkItAdds_LandsOnARenderedHeading() => UiTurns.Run(() =>
     {
         var result = HelpContents.AddTopics(Page);
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, SynchronizationContext.Current!);
-        var laid = engine.Lay(null, ContentDocument.Of(result), AvaloniaStyles.Dark, 600, readOnly: true);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage, SynchronizationContext.Current!);
+        var laid = engine.Lay(ContentDocument.Of(result), AvaloniaStyles.Dark, 600, readOnly: true);
 
         foreach (Match link in Regex.Matches(result, @"\]\(#([^)]+)\)"))
             Assert.IsTrue(engine.Sought(laid, link.Groups[1].Value).Exists, $"#{link.Groups[1].Value} has a heading to land on");

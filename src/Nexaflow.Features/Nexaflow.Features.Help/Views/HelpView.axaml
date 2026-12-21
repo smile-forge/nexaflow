@@ -166,7 +166,8 @@
                                  VerticalScrollBarVisibility="Auto"
                                  BaseFontSize="{Binding Zoom.FontSize}"
                                  Pictures="{Binding ShownPictures}"
-                                 Document="{Binding Markdown, Converter={x:Static surface:AsEditedDocument.Instance}}"/>
+                                 Document="{Binding Markdown, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                 WrittenIn="markdown"/>
 
         <!-- A "show me" link whose control is nowhere on screen says so where the reader is already looking, rather than appearing to
              do nothing. Over the page, out of the way of the pointer. -->

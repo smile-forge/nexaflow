@@ -13,10 +13,11 @@ internal static class DicomAssistantWords
 {
     /// <summary>How the assistant should treat the page.</summary>
     public const string Guidance =
-        "This is a read-only medical DICOM viewer. To understand the study: dicom_list_contents gives the " +
+        "This is a medical DICOM viewer that changes nothing on disk. To understand the study: dicom_list_contents gives the " +
         "series (modality, description, body part, image counts, index ranges); dicom_view_image displays a " +
         "chosen image and dicom_capture_image lets you actually see it; dicom_read_tags exposes its metadata. " +
-        "Patient-identifying data (name, ID, date of birth, accession, physician/institution) is deliberately " +
+        "On the person's screen you can change the window (dicom_set_window), go to a frame (dicom_go_to_frame), play the cine (dicom_play_cine), measure (dicom_measure, dicom_list_measurements, dicom_clear_measurements) and hide the patient's details (dicom_hide_patient). " +
+                "Patient-identifying data (name, ID, date of birth, accession, physician/institution) is deliberately " +
         "withheld from your context and every tool — describe imaging findings and study structure only, and " +
         "never claim to know the patient's identity.";
 

@@ -44,7 +44,8 @@ public class VideoAiTests
 
         var tools = vm.GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "video_capture_frame", "get_media_info", "seek" },
+            new[] { "video_capture_frame", "get_media_info", "seek",
+            "video_playback", "video_set_sound", "video_set_speed", "video_set_subtitles", "video_go_to_scene", "video_cut_out_frame" },
             tools.Select(t => t.Name).ToArray(),
             "the Video AI act tool surface changed — update the tree's video-ai-act leaves to match");
 

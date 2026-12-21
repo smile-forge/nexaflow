@@ -43,6 +43,17 @@ public static class ToolArgs
         return fallback;
     }
 
+    /// <summary>Reads a boolean (JSON bool or "true"/"false" string); null where it is not given or is neither — for tools whose options change only when given.</summary>
+    public static bool? BoolOrNull(JsonObject args, string key)
+    {
+        if (args.TryGetPropertyValue(key, out var n) && n is JsonValue v)
+        {
+            if (v.TryGetValue<bool>(out var b)) return b;
+            if (v.TryGetValue<string>(out var s) && bool.TryParse(s, out var bs)) return bs;
+        }
+        return null;
+    }
+
     /// <summary>Reads an integer (JSON number or numeric string); <paramref name="fallback"/> if absent/invalid.</summary>
     public static int Int(JsonObject args, string key, int fallback)
         => IntOrNull(args, key) ?? fallback;

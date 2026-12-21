@@ -175,6 +175,12 @@ internal sealed class WslSession : ILocationSession
     public async ValueTask CreateDirectoryAsync(string path, CancellationToken ct)
         => await _link.CallAsync(WslOp.CreateDirectory, w => w.String(path), path, ct).ConfigureAwait(false);
 
+    public async ValueTask<LocationSpace?> GetSpaceAsync(string path, CancellationToken ct)
+    {
+        var reply = (await _link.CallAsync(WslOp.Space, w => w.String(path), path, ct).ConfigureAwait(false)).Read();
+        return new LocationSpace(reply.Text(), reply.Int64(), reply.Int64());
+    }
+
     public ILocationWatch? Watch(string path, bool recursive) => new WslWatch(_link, path, recursive);
 
     public ValueTask DisposeAsync() => _link.DisposeAsync();

@@ -85,7 +85,7 @@ public class MarkdownExportTests
     [TestMethod]
     public void ACopyCarriesTheWordsAndTheMarkedUpTextOfWhatWasCopied() => UiThread.Run(() =>
     {
-        var copy = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).CopyOf("# Title\n\nSome **bold** and `code`.\n");
+        var copy = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, ContentLanguages.MarkdownLanguage).CopyOf("# Title\n\nSome **bold** and `code`.\n");
 
         Assert.AreEqual("Title\n\nSome bold and code.\n", ContentClipboard.PlainWords(copy));
         StringAssert.Contains(ContentClipboard.MarkedUp(copy), "<!--StartFragment--><h1 id=\"title\">Title</h1>");

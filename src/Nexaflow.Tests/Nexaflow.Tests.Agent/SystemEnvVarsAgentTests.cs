@@ -249,4 +249,32 @@ public class SystemEnvVarsAgentTests
     [AgentCovers("context:SystemEnvVars")]
     [CoversNode("sysinfo-ai-context-envvars")]
     public void WhatThePageShowsLeavesTheMachine_OnlyIfThePersonSaysSo() => AgentTest.OnUi(PageSamples.SystemEnvVars(), page => page.AssertNothingLeavesUnreleasedAsync());
+
+    // ── Reading again, as the refresh button does ───────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:SystemEnvVars/refresh_environment_variables")]
+    [AgentCovers("action:SystemInfo/EnvVars_Refresh")]
+    [CoversNode("sysinfo-ai-act-refresh-environment-variables")]
+    public void RefreshEnvironmentVariables_ReadsThemAgain_AsTheRefreshButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var handVariables = new FakeEnvVars();
+        var toolVariables = new FakeEnvVars();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.SystemEnvVars(handVariables));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.SystemEnvVars(toolVariables));
+        handVariables.User["NORTHWIND_HOME"] = @"C:\Northwind";
+        toolVariables.User["NORTHWIND_HOME"] = @"C:\Northwind";
+        static bool Shows(OpenedPage page) => ((EnvironmentVariablesViewModel)page.ViewModel).VisibleVariables.Any(row => row.Name == "NORTHWIND_HOME");
+            Assert.IsFalse(Shows(byTool), "the page still shows what it read before the change");
+
+        byHand.Press("EnvVars_Refresh");
+        await byHand.SettleUntilAsync(() => Shows(byHand), "the button reads the variables again");
+
+        var run = await byTool.CalledAsync("refresh_environment_variables");
+
+        run.AssertCalledOnce("refresh_environment_variables");
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        Assert.IsTrue(Shows(byTool));
+            Assert.AreEqual(byHand.Context, byTool.Context);
+    });
 }

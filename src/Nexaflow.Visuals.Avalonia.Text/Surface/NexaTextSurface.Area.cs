@@ -26,7 +26,7 @@ public sealed partial class NexaTextSurface
     /// tests press, drag and release with no pointer.
     /// </para>
     /// <para>
-    /// The surface's and nothing else's: made once over the surface's engine, and drawn again in whatever the surface is drawn in
+    /// The surface's and nothing else's: made once with the surface, following its engine once the surface has one, and drawn again in whatever the surface is drawn in
     /// (<see cref="Restyle"/>), so nothing outside the surface ever holds it.
     /// </para>
     /// </summary>
@@ -55,11 +55,11 @@ public sealed partial class NexaTextSurface
         public ShownArea(NexaTextSurface owner, LayoutStyle palette)
         {
             _owner = owner;
-            _engine = owner._engine;
+
             Palette = palette;
             _wash = Wash(palette);
 
-            _engine.Changed += OnChanged;
+
             RenderTransform = _slid;
 
             Cursor = new Cursor(StandardCursorType.Ibeam);
@@ -132,7 +132,7 @@ public sealed partial class NexaTextSurface
         private void OnCaretTaken()
         {
             // Whether the caret is held is the engine's to say; only the blinking is this element's.
-            if (_engine.HasCaret) StartBlinking();
+            if (Engine.HasCaret) StartBlinking();
             else StopBlinking();
 
             Repaint();
@@ -145,9 +145,9 @@ public sealed partial class NexaTextSurface
         /// </summary>
         private void OnViewMoved()
         {
-            var origin = _engine.View.Origin;
+            var origin = Engine.View.Origin;
 
-            if (_painted is { } painted && _engine.View.OnScreen is { } view && painted.Contains(view))
+            if (_painted is { } painted && Engine.View.OnScreen is { } view && painted.Contains(view))
             {
                 Slide(origin);
                 return;
@@ -159,7 +159,7 @@ public sealed partial class NexaTextSurface
         /// <summary>Slides what was painted from <see cref="_paintedFrom"/> to stand under the view at <paramref name="origin"/>.</summary>
         private void Slide(LayoutVector origin)
         {
-            var magnification = _engine.View.Magnification;
+            var magnification = Engine.View.Magnification;
             var (x, y) = ((_paintedFrom.X - origin.X) * magnification, (_paintedFrom.Y - origin.Y) * magnification);
             if (_slid.X == x && _slid.Y == y) return;
 
@@ -174,7 +174,10 @@ public sealed partial class NexaTextSurface
         /// </summary>
         public void Repaint()
         {
-            _paintedFrom = _engine.View.Origin;
+            // Nothing is painted before the surface's language is named: it has no engine to paint from yet.
+            if (_owner._made is not { } engine) return;
+
+            _paintedFrom = engine.View.Origin;
             Slide(_paintedFrom);
             InvalidateVisual();
         }
@@ -208,7 +211,7 @@ public sealed partial class NexaTextSurface
         private LayoutStyle Palette { get; set; }
 
         /// <summary>What is laid out. Always something: a builder always makes a layout.</summary>
-        public Laid Laid => _engine.Frame.Laid;
+        public Laid Laid => Engine.Frame.Laid;
 
         /// <summary>
         /// A place in the content's own units, on this element — the way back from <see cref="InContent"/>, measured from the view where there is
@@ -216,8 +219,8 @@ public sealed partial class NexaTextSurface
         /// </summary>
         internal Point FromContent(Point content)
         {
-            var (by, magnification) = (ViewShift, _engine.View.Magnification);
-            return new(((content.X + by.X) * magnification) + _engine.View.CentredBy, (content.Y + by.Y) * magnification);
+            var (by, magnification) = (ViewShift, Engine.View.Magnification);
+            return new(((content.X + by.X) * magnification) + Engine.View.CentredBy, (content.Y + by.Y) * magnification);
         }
 
         /// <summary>A stretch of the content in its own units, on this element.</summary>
@@ -228,13 +231,16 @@ public sealed partial class NexaTextSurface
         internal Point FromContent(LayoutPoint content) => FromContent(content.ToAvalonia());
 
         /// <summary>The editing model — source, caret, selection, and what is shown as written.</summary>
-        private EditState State => _engine.Editor.State;
+        private EditState State => Engine.Editor.State;
 
         /// <summary>The surface this draws for.</summary>
         private readonly NexaTextSurface _owner;
 
-        /// <summary>What lays the content out and holds it as it is being written — see <see cref="ContentEngine"/>.</summary>
-        private readonly ContentEngine _engine;
+        /// <summary>The surface's engine, once the surface has made it (<see cref="ShowsFrom"/>).</summary>
+        private ContentEngine Engine => _owner.Engine;
+
+        /// <summary>Follows <paramref name="engine"/>, the one the surface made once it was told the content's language, painting what it lays.</summary>
+        internal void ShowsFrom(ContentEngine engine) => engine.Changed += OnChanged;
 
         // ── Shape and colour ────────────────────────────────────────────────────
 
@@ -280,7 +286,7 @@ public sealed partial class NexaTextSurface
 
         private void OnBlink(object? sender, EventArgs e)
         {
-            if (!_engine.HasCaret)
+            if (!Engine.HasCaret)
             {
                 StopBlinking();
                 return;
@@ -293,7 +299,7 @@ public sealed partial class NexaTextSurface
         /// <summary>Shows the caret and restarts the cycle — it must never be mid-blink while you type.</summary>
         private void HoldCaretVisible()
         {
-            if (!_engine.HasCaret) return;
+            if (!Engine.HasCaret) return;
 
             _caretVisible = true;
             _blink?.Stop();
@@ -310,7 +316,7 @@ public sealed partial class NexaTextSurface
         {
             _pressedAt = pointInElement;
 
-            return _engine.Input(new ContentPress(InContent(pointInElement), 1, AvaloniaInput.Held(modifiers)));
+            return Engine.Input(new ContentPress(InContent(pointInElement), 1, AvaloniaInput.Held(modifiers)));
         }
 
         /// <summary>What the piece under the pointer says while it is pointed at (<see cref="Tip"/>); null where it says nothing.</summary>
@@ -366,7 +372,7 @@ public sealed partial class NexaTextSurface
             // a number selected it — so the next key typed replaced the number instead of following it.
             if (!HasDragged(pointInElement)) return;
 
-            _engine.Input(new ContentDrag(InContent(pointInElement)));
+            Engine.Input(new ContentDrag(InContent(pointInElement)));
         }
 
         /// <summary>
@@ -379,11 +385,11 @@ public sealed partial class NexaTextSurface
         public void EndPointerSelect()
         {
             _pressing = null;
-            _engine.Input(new ContentRelease());
+            Engine.Input(new ContentRelease());
         }
 
         /// <summary>Two presses at a point on this content — taken by the engine as what they mean there.</summary>
-        internal bool PointerDoubleClick(Point pointInElement) => _engine.Input(new ContentPress(InContent(pointInElement), 2));
+        internal bool PointerDoubleClick(Point pointInElement) => Engine.Input(new ContentPress(InContent(pointInElement), 2));
 
         /// <summary>How far one notch of the wheel slides a box sideways, in the content's own units.</summary>
         private const double SlidePerNotch = 48;
@@ -393,7 +399,7 @@ public sealed partial class NexaTextSurface
         /// sweep being parts of one — taken by the engine as a slide of the box there. False where nothing there slides.
         /// </summary>
         private bool PointerSlid(Point pointInElement, double notches) =>
-            _engine.Input(new ContentSlide(InContent(pointInElement), notches * SlidePerNotch));
+            Engine.Input(new ContentSlide(InContent(pointInElement), notches * SlidePerNotch));
 
         /// <summary>
         /// The wheel turned over this content: tilted or swept sideways — which Avalonia hands over as it is, tilted right being towards the end
@@ -455,7 +461,7 @@ public sealed partial class NexaTextSurface
 
             // Where the pointer is, told the engine — which says what it shows, and what is drawn differently, only where that changes.
             var at = e.GetPosition(this);
-            _engine.Input(new ContentHover(InContent(at)));
+            Engine.Input(new ContentHover(InContent(at)));
 
             if (_pressing is not null) ExtendPointerSelect(at);
         }
@@ -468,7 +474,7 @@ public sealed partial class NexaTextSurface
             // Released before the press is let go of, so the loss of the capture this causes finds nothing held.
             _pressing = null;
             pressing.Capture(null);
-            _engine.Input(new ContentRelease());
+            Engine.Input(new ContentRelease());
         }
 
         protected override void OnPointerExited(PointerEventArgs e)
@@ -476,7 +482,7 @@ public sealed partial class NexaTextSurface
             base.OnPointerExited(e);
             Tip(null);
 
-            _engine.Input(new ContentHover(null));
+            Engine.Input(new ContentHover(null));
         }
 
         // ── Layout and painting ─────────────────────────────────────────────────
@@ -484,18 +490,18 @@ public sealed partial class NexaTextSurface
         /// <summary>The width the content is laid in while what holds it slides sideways (<see cref="ContentEngine.SlidingRoom"/>).</summary>
         internal double? SlidingRoom
         {
-            get => _engine.View.SlidingRoom;
-            set => _engine.View.SlidingRoom = value;
+            get => Engine.View.SlidingRoom;
+            set => Engine.View.SlidingRoom = value;
         }
 
         protected override Size MeasureOverride(Size availableSize)
         {
-            var room = _engine.View.RoomOffered(availableSize.Width, UnlimitedWidth);
+            var room = Engine.View.RoomOffered(availableSize.Width, UnlimitedWidth);
 
             _measuring = true;
             try
             {
-                _engine.View.Fit(room);
+                Engine.View.Fit(room);
             }
             finally
             {
@@ -504,11 +510,11 @@ public sealed partial class NexaTextSurface
 
             // While something is being carried, what is on screen is what it would become, so that is what has to fit — otherwise the preview is
             // clipped at the settled content's width.
-            var size = _engine.Frame.Preview?.Laid.Size ?? Laid.Size;
+            var size = Engine.Frame.Preview?.Laid.Size ?? Laid.Size;
             var (wide, tall) = (Math.Ceiling(size.Width), Math.Ceiling(size.Height));
 
             // Content that scrolls itself is as large as its view, which it draws the part of the page under: as large as it is given.
-            if (_engine.View.Scrolls)
+            if (Engine.View.Scrolls)
                 return new Size(double.IsPositiveInfinity(availableSize.Width) ? wide : availableSize.Width,
                                 double.IsPositiveInfinity(availableSize.Height) ? tall : availableSize.Height);
 
@@ -518,11 +524,11 @@ public sealed partial class NexaTextSurface
         /// <summary>Content that scrolls itself tells the engine how large its view is, in the content's own units.</summary>
         protected override Size ArrangeOverride(Size finalSize)
         {
-            if (_engine.View.Scrolls) _engine.View.Sized(finalSize.Width, finalSize.Height);
+            if (Engine.View.Scrolls) Engine.View.Sized(finalSize.Width, finalSize.Height);
 
             // Never painted yet, the view may already stand off nought - a padding moves it: the first paint is anchored where it stands, here in
             // the layout pass rather than by the render pass, which only paints.
-            if (_engine.View.Scrolls && _painted is null) Repaint();
+            if (Engine.View.Scrolls && _painted is null) Repaint();
 
             return finalSize;
         }
@@ -532,13 +538,13 @@ public sealed partial class NexaTextSurface
             // A transparent fill makes the whole element hit-testable, gaps between glyphs included — and, for content that scrolls itself, the
             // screen above and below it that is painted with it, which a slide can bring under the view before it is painted again.
             var (wide, tall) = (Bounds.Width, Bounds.Height);
-            dc.FillRectangle(Brushes.Transparent, _engine.View.Scrolls ? new Rect(0, -tall, wide, tall * 3) : new Rect(0, 0, wide, tall));
+            dc.FillRectangle(Brushes.Transparent, Engine.View.Scrolls ? new Rect(0, -tall, wide, tall * 3) : new Rect(0, 0, wide, tall));
 
             // Measured from where the paint was anchored when it was asked for (Repaint), and slid under the view from there: see ViewShift.
             var by = ViewShift;
 
             // Drawn as large as the view magnifies it, standing in as far as the view centres it: what is laid is never laid again for either.
-            var (magnification, centred) = (_engine.View.Magnification, _engine.View.CentredBy);
+            var (magnification, centred) = (Engine.View.Magnification, Engine.View.CentredBy);
             var placed = new Matrix(magnification, 0, 0, magnification, centred, 0);
             var device = placed * Matrix.CreateTranslation(_slid.X, _slid.Y) * Matrix.CreateScale(Scaling, Scaling);
 
@@ -549,12 +555,12 @@ public sealed partial class NexaTextSurface
             var letters = PaintedLetters.Inherited(this);
             using (dc.PushTransform(placed))
             {
-                if (_engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by, device, holding, letters);
+                if (Engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by, device, holding, letters);
                 else PaintContent(dc, by, device, holding, letters);
 
                 // Over everything, the buttons in the corner of the block the pointer is over.
-                if (_engine.Frame.Corner is { } corner)
-                    using (dc.PushOpacity(_engine.Frame.PointerOnCorner ? 1 : Faint))
+                if (Engine.Frame.Corner is { } corner)
+                    using (dc.PushOpacity(Engine.Frame.PointerOnCorner ? 1 : Faint))
                         AvaloniaPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by, device: device, holding: holding, letters: letters);
             }
             _held = holding;
@@ -574,7 +580,7 @@ public sealed partial class NexaTextSurface
 
             // Only what is near the part on screen, where something says which part that is — in the content's own units, which is what the tree
             // is measured in.
-            var shown = _engine.View.OnScreen;
+            var shown = Engine.View.OnScreen;
 
             _painted = shown is { } near ? AvaloniaPainter.Around(near) : null;
             AvaloniaPainter.Paint(dc, laid.Root, Palette.Text.Brush(), shown, by, device, holding, letters);
@@ -587,7 +593,7 @@ public sealed partial class NexaTextSurface
             // What of content a binding supplied is picked out stands for no source, so it is washed piece by piece — over the shape it stands in
             // where it has one, as a range of source is. A box is right for a box, and wrong for an arrow: the box round a diagonal one is mostly
             // not the arrow.
-            foreach (var picked in _engine.Frame.PickedWhole)
+            foreach (var picked in Engine.Frame.PickedWhole)
             {
                 if (picked.OnPage(by) is AvaloniaShape standing) dc.DrawGeometry(_wash, null, standing.Geometry);
                 else if (picked.Ink() is { IsEmpty: false } ink) dc.FillRectangle(_wash, LayoutRect.Inflate(LayoutRect.Offset(ink, by), WashPad, WashPad).ToAvalonia());
@@ -598,14 +604,14 @@ public sealed partial class NexaTextSurface
             PaintMarks(dc, laid, state, by);
 
             // What a carry would go into, outlined on the content as it stands: the drop is chosen against what is on screen.
-            if (_engine.Frame.Marking is { } marked)
+            if (Engine.Frame.Marking is { } marked)
                 dc.DrawRectangle(null, new ImmutablePen(Immutable(Palette.Accent.Brush()), MarkThickness),
                                  LayoutRect.Inflate(LayoutRect.Offset(marked, by), MarkThickness, MarkThickness).ToAvalonia());
 
-            if (!_engine.Frame.ShowsCaret || !_caretVisible) return;
+            if (!Engine.Frame.ShowsCaret || !_caretVisible) return;
 
             // Where the engine says the carets stand: where something carried would land, and a caret on every line of a block of columns.
-            foreach (var caret in _engine.Frame.CaretsShown()) DrawCaret(dc, caret.X + by.X, caret.Y + by.Y, caret.Height);
+            foreach (var caret in Engine.Frame.CaretsShown()) DrawCaret(dc, caret.X + by.X, caret.Y + by.Y, caret.Height);
         }
 
         /// <summary>The theme token the line the caret is on is washed in.</summary>
@@ -633,10 +639,10 @@ public sealed partial class NexaTextSurface
         /// </summary>
         private void PaintMarks(DrawingContext dc, Laid laid, EditState state, LayoutVector by)
         {
-            if (_engine.Frame.NearScreen(_painted) is not { } near) return;
+            if (Engine.Frame.NearScreen(_painted) is not { } near) return;
 
             var caretLine = HighlightsCaretLine && !state.HasSelection;
-            var marks = _engine.Frame.MarksNear(near);
+            var marks = Engine.Frame.MarksNear(near);
             if ((marks is null || marks.Count == 0) && !caretLine) return;
 
             // A wash across the page runs from its left edge on screen to past the end of its longest line, however far it has slid.
@@ -644,7 +650,7 @@ public sealed partial class NexaTextSurface
             var inks = new Dictionary<string, IBrush>(StringComparer.Ordinal);
 
             if (caretLine)
-                foreach (var (top, tall) in _engine.Frame.RowsOfLines(state.Caret, state.Caret, near))
+                foreach (var (top, tall) in Engine.Frame.RowsOfLines(state.Caret, state.Caret, near))
                     dc.FillRectangle(Ink(inks, CaretLineToken, Palette.TextMuted), new Rect(0, top + by.Y, width, tall));
 
             if (marks is null || marks.Count == 0) return;
@@ -678,7 +684,7 @@ public sealed partial class NexaTextSurface
 
                     case ContentMarkKind.LineWash or ContentMarkKind.Veil:
                         var ground = Ink(inks, mark.Token, Palette.TextMuted);
-                        foreach (var (top, tall) in _engine.Frame.RowsOfLines(mark.Start, mark.End, near))
+                        foreach (var (top, tall) in Engine.Frame.RowsOfLines(mark.Start, mark.End, near))
                             dc.FillRectangle(ground, new Rect(0, top + by.Y, width, tall));
                         break;
                 }
@@ -722,7 +728,7 @@ public sealed partial class NexaTextSurface
         /// </summary>
         private void Waves(DrawingContext dc, LayoutVector by)
         {
-            foreach (var wave in _engine.Frame.WavesNear(_painted))
+            foreach (var wave in Engine.Frame.WavesNear(_painted))
                 dc.DrawGeometry(null, wave.Severity == LayoutSeverity.Error ? ErrorWave : WarningWave,
                                 Squiggle.Under(wave.Runs.Select(run => LayoutRect.Offset(run, by).ToAvalonia())));
         }
@@ -748,7 +754,7 @@ public sealed partial class NexaTextSurface
                 if (_onScreen == value) return;
                 _onScreen = value;
 
-                _engine.View.OnScreen = value is { } seen ? new LayoutRect(seen.X, seen.Y, seen.Width, seen.Height) : null;
+                Engine.View.OnScreen = value is { } seen ? new LayoutRect(seen.X, seen.Y, seen.Width, seen.Height) : null;
 
                 // Painted again only once what is shown leaves what was painted round it last time.
                 if (value is not { } shown || _painted is not { } painted || !painted.Contains(new LayoutRect(shown.X, shown.Y, shown.Width, shown.Height)))
@@ -774,7 +780,7 @@ public sealed partial class NexaTextSurface
 
             // Over the top rather than instead of: painting all of it and then the carried part again is what keeps this to two calls, and the
             // second colour is the one that shows.
-            foreach (var piece in _engine.Frame.PiecesCarried())
+            foreach (var piece in Engine.Frame.PiecesCarried())
                 AvaloniaPainter.PaintOne(dc, piece, Palette.Accent.Brush(), by, device, holding, letters);
         }
 
@@ -790,12 +796,12 @@ public sealed partial class NexaTextSurface
         /// <summary>A point in the element's own pixels, read as a point in the content's — on the page, where the view stands over part of it.</summary>
         internal LayoutPoint InContent(Point point)
         {
-            var (by, magnification) = (ViewShift, _engine.View.Magnification);
-            return new LayoutPoint(((point.X - _engine.View.CentredBy) / magnification) - by.X, (point.Y / magnification) - by.Y);
+            var (by, magnification) = (ViewShift, Engine.View.Magnification);
+            return new LayoutPoint(((point.X - Engine.View.CentredBy) / magnification) - by.X, (point.Y / magnification) - by.Y);
         }
 
         /// <summary>The mini ribbon a right-click opens where the pointer is, as the engine builds it (<see cref="ContentEngine.RibbonAt"/>) — drawn here, and nothing more.</summary>
         public Control? BuildRibbon(Point? at = null) =>
-            at is { } pointer && _engine.RibbonAt(InContent(pointer)) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
+            at is { } pointer && Engine.RibbonAt(InContent(pointer)) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
     }
 }

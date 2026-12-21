@@ -480,7 +480,7 @@ public class MarkdownBuilderTests
     public void AFormulaInASentenceBeingWrittenStaysTypesetWithAWaveUnderWhatIsWrong()
     {
         // Being written, half a formula is what is on the page most of the time — so it stays set, as one on its own line does.
-        var drawn = Laying.Lay(null, "The value $x + \\not_a_command$ and on.\n", 480, AvaloniaStyles.Dark, writing: true);
+        var drawn = Laying.Lay(ContentLanguages.MarkdownLanguage, "The value $x + \\not_a_command$ and on.\n", 480, AvaloniaStyles.Dark, writing: true);
 
         Assert.IsFalse(drawn.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind), "not shown as written");
         Assert.AreNotEqual(0, drawn.Trouble.Count, "with what could not be read said");
@@ -669,7 +669,7 @@ public class MarkdownBuilderTests
     // ── Reading the answers ─────────────────────────────────────────────────
 
     private static Laid Lay(string source, double room = 480) =>
-        Laying.Lay(null, source, room, AvaloniaStyles.Dark);
+        Laying.Lay(ContentLanguages.MarkdownLanguage, source, room, AvaloniaStyles.Dark);
 
     private static List<LayoutPiece> Pieces(Laid laid, string kind) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == kind)];

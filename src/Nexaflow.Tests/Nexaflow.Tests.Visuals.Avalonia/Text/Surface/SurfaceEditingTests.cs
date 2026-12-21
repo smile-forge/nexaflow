@@ -1,4 +1,5 @@
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 
@@ -17,7 +18,7 @@ public class SurfaceEditingTests
     public void WhatIsWritten_IsWrittenInTheDocument_AndTakenBackFromItsHistory() => AvaloniaSession.Run(() =>
     {
         var document = new EditedDocument("hello world");
-        var surface = new NexaTextSurface { IsReadOnly = false, Document = document };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, IsReadOnly = false, Document = document };
 
         Themed.Showing(surface, window =>
         {
@@ -37,7 +38,7 @@ public class SurfaceEditingTests
     public void TwoSurfacesOverOneDocument_ShareWhatIsWritten() => AvaloniaSession.Run(() =>
     {
         var document = new EditedDocument("one two");
-        var (left, right) = (new NexaTextSurface { IsReadOnly = false, Document = document }, new NexaTextSurface { IsReadOnly = false, Document = document });
+        var (left, right) = (new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, IsReadOnly = false, Document = document }, new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, IsReadOnly = false, Document = document });
         var both = new global::Avalonia.Controls.StackPanel { Children = { left, right } };
 
         Themed.Showing(both, window =>
@@ -53,7 +54,7 @@ public class SurfaceEditingTests
     [TestMethod]
     public void AWordSearchedFor_IsFoundWhereverItIsWritten() => AvaloniaSession.Run(() =>
     {
-        var surface = new NexaTextSurface { Document = new EditedDocument("a cat, a hat, a cat again") };
+        var surface = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, Document = new EditedDocument("a cat, a hat, a cat again") };
 
         Themed.Showing(surface, window =>
         {

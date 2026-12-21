@@ -55,12 +55,12 @@ public class TextViewTests
     }
 
     /// <summary>A page over <paramref name="path"/>, its time held still unless the test moves it with <paramref name="clock"/>.</summary>
-    private static TextViewModel Page(string path, SteppedClock? clock = null)
+    private static TextViewModel Page(string path, SteppedClock? clock = null, long? copyRoom = null)
     {
         var shell = Substitute.For<IShellServices>();
         shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
         shell.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-        return new TextViewModel(path, shell, VirtualFileSystem.Instance, ContentFileWindow.DefaultSize, clock ?? new SteppedClock()) { IsMonitoring = false };
+        return new TextViewModel(path, shell, VirtualFileSystem.Instance, ContentFileWindow.DefaultSize, clock ?? new SteppedClock(), copyRoom) { IsMonitoring = false };
     }
 
     private static Window Show(Control view)
@@ -329,10 +329,10 @@ public class TextViewTests
 
     [TestMethod]
     [CoversNode("text-viewer-editing-toggle")]
-    public void ClosingThePage_LetsGoOfTheFile_EvenWhileEditing() => HeadlessShell.RunAsync(async () =>
+    public void ClosingThePage_LetsGoOfAFileTooLongToCopy_HeldWhileItIsEdited() => HeadlessShell.RunAsync(async () =>
     {
         var path = Sample();
-        var page = Page(path);
+        var page = Page(path, copyRoom: 0); // no room for a copy, so the file is held while it is edited
         var view = new TextView(page);
         var window = Show(view);
         await page.EnsureLoadedAsync();
@@ -341,7 +341,7 @@ public class TextViewTests
         await page.ToggleEditingCommand.ExecuteAsync(null);
         Assert.IsTrue(page.IsEditing);
         Assert.ThrowsExactly<IOException>(() => new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite).Dispose(),
-            "while it is edited, no other program writes the file");
+            "a file too long to copy is held while it is edited: no other program writes it");
 
         view.Dispose();
         window.Close();

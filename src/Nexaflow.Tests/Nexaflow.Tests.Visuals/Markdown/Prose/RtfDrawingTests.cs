@@ -205,9 +205,9 @@ public class RtfDrawingTests
         Assert.AreEqual(2 * Em, picture.Bounds.Width, 0.5, "drawn at the size it was asked for");
 
         // Decoded by the medium as it is laid: the same reading laid again in other room draws the same picture, not one decoded afresh.
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, RtfParser.Language);
         engine.EditedDocument = new EditedDocument(@"{\rtf1 before {\pict\pngblip\picwgoal480\pichgoal480 " + png + @"} after\par}");
-        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = RtfParser.Language });
+        engine.Show(new ShownAs(AvaloniaStyles.Light));
         engine.Fit(480);
         var first = Drawn(engine.Laid);
         engine.Fit(300);

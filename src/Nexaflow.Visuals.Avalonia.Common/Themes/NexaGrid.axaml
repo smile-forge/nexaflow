@@ -139,7 +139,7 @@
         </Style>
     </ControlTheme>
 
-    <!-- ══ Row ══ The surface it sits on; a rounded wash set in from its edges — Surface under the pointer, Surface2 outlined in
+    <!-- ══ Row ══ The surface it sits on; a rounded wash set in from its edges — Row.HoverBg under the pointer, Surface2 outlined in
          the accent while selected; outlined too while it has the keyboard. -->
     <ControlTheme x:Key="{x:Type g:NexaGridRow}" TargetType="g:NexaGridRow">
         <Setter Property="Background" Value="Transparent"/>
@@ -168,7 +168,7 @@
             <Setter Property="IsVisible" Value="True"/>
         </Style>
         <Style Selector="^:pointerover /template/ Border#Wash">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource Row.HoverBg}"/>
         </Style>
         <Style Selector="^:selected /template/ Border#Wash">
             <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>

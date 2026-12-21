@@ -91,7 +91,11 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
                 Model.Navigation.Arrived += OnArrived;
                 Model.Listing.PropertyChanged += (_, e) =>
                 {
-                    if (e.PropertyName == nameof(FilePaneListing.IsLoadingEntries)) OnPropertyChanged(nameof(IsContextReady));
+                    if (e.PropertyName != nameof(FilePaneListing.IsLoadingEntries)) return;
+                    OnPropertyChanged(nameof(IsContextReady));
+                    // A read of the place done, what it holds may have changed where it stands — a folder made into a product — so the viewlets
+                    // that match it are owed again; those that still match stay as they are.
+                    if (!Model.Listing.IsLoadingEntries) Viewlets.MatchAgain(CurrentPath, IsThisPcMode);
                 };
 
         // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its viewlets
@@ -179,11 +183,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     }
 
     /// <summary>An action that opens what it is given — a viewer, not a command every file has — counts as the reader opening it.</summary>
-    private void OnActionPerformed(IFileAction action, IReadOnlyList<string> paths)
-    {
-        if (action.ExperienceId == FileMapManager.EveryFileExperience) return;
-        foreach (var path in paths) Model.History.Opened(path);
-    }
+    private void OnActionPerformed(IFileAction action, IReadOnlyList<string> paths) => Model.NotePerformed(action, paths);
 
     /// <summary>Surfaces a file-operation error (e.g. a failed drag-drop move) as a toast.</summary>
     internal void ReportError(string message) => Model.ReportError(message);
@@ -380,16 +380,17 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         IReadOnlyList<IFileAction> tiles = offered.OffersNew
             ? [_newTile ??= new FolderActionAdapter(new NewMenuAction(OpenCreateOverlay)), .. offered.Actions]
             : offered.Actions;
-        ShowTiles(tiles, offered.Targets);
+        ShowTiles(tiles, offered.Targets, offered.Default);
         _stripFor = selected;
     }
 
     /// <summary>
-    /// Brings the strip to <paramref name="actions"/> in their order. A tile already showing the same action is kept, moved to its
-    /// place and pointed at the new selection, so moving between files offered the same actions leaves the strip standing; a tile
-    /// is made only for an action not shown before, and the strip never empties on the way.
+    /// Brings the strip to <paramref name="actions"/> in their order, <paramref name="doubleClick"/> — what a double-click does — marked
+    /// as the default. A tile already showing the same action is kept, moved to its place and pointed at the new selection, so moving
+    /// between files offered the same actions leaves the strip standing; a tile is made only for an action not shown before, and the
+    /// strip never empties on the way.
     /// </summary>
-    private void ShowTiles(IReadOnlyList<IFileAction> actions, IReadOnlyList<string> targets)
+    private void ShowTiles(IReadOnlyList<IFileAction> actions, IReadOnlyList<string> targets, IFileAction? doubleClick = null)
     {
         for (var i = 0; i < actions.Count; i++)
         {
@@ -404,6 +405,8 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
             }
             else if (i < FileActions.Count) FileActions[i] = BuildActionVm(actions[i], targets);
             else FileActions.Add(BuildActionVm(actions[i], targets));
+
+            FileActions[i].IsDefault = ReferenceEquals(actions[i], doubleClick);
         }
 
         while (FileActions.Count > actions.Count) FileActions.RemoveAt(FileActions.Count - 1);

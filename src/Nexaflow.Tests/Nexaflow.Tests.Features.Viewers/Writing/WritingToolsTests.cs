@@ -75,7 +75,7 @@ public class WritingToolsTests
             await vm.Loaded;
 
             CollectionAssert.AreEquivalent(
-                new[] { "read_document", "read_lines", "find_text", "copy_visible_text", "edit_lines", "replace_in_range", "replace_all", "save_file", "set_document", "set_view_mode" },
+                new[] { "read_document", "read_lines", "find_text", "copy_visible_text", "edit_lines", "replace_in_range", "replace_all", "save_file", "set_document", "set_view_mode", "reload_from_disk", "save_as", "show_outline" },
                 vm.GetClientTools().Select(tool => tool.Name).ToArray(),
                 "the tools changed — update the tree's writing-ai-act leaves to match");
         }
@@ -91,7 +91,7 @@ public class WritingToolsTests
             await vm.Loaded;
 
             CollectionAssert.AreEquivalent(
-                new[] { "read_document", "read_paragraphs", "find_text", "copy_visible_text", "edit_paragraphs", "replace_in_range", "replace_all", "save_file" },
+                new[] { "read_document", "read_paragraphs", "find_text", "copy_visible_text", "edit_paragraphs", "replace_in_range", "replace_all", "save_file", "reload_from_disk", "save_as", "list_formatting", "apply_formatting", "select_text" },
                 vm.GetClientTools().Select(tool => tool.Name).ToArray());
         }
         finally { vm.Release(); }
@@ -200,7 +200,7 @@ public class WritingToolsTests
 
     [TestMethod]
     [CoversNode("writing-ai-edit-units")]
-    public void AnEdit_IsRefused_SayingWhy_WhileAnotherProgramWritesTheFile() => AsyncPump.Run(async () =>
+    public void AnEdit_IsWritten_WhileAnotherProgramWritesTheFile_AndItsSave_IsRefusedSayingWhy() => AsyncPump.Run(async () =>
     {
         var path = Written("busy.md", "# Busy\n");
         var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Shell(), VirtualFileSystem.Instance);
@@ -208,13 +208,19 @@ public class WritingToolsTests
         {
             await vm.Loaded;
 
-            ToolResult refused;
+            ToolResult edited, saved;
             using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
-                refused = await Run(vm, "replace_all", new JsonObject { ["find"] = "Busy", ["replace"] = "Free" });
+            {
+                edited = await Run(vm, "replace_all", new JsonObject { ["find"] = "Busy", ["replace"] = "Free" });
+                saved = await Run(vm, "save_file", new JsonObject());
+            }
 
-            Assert.IsTrue(refused.IsError);
-            StringAssert.Contains(refused.ModelText, "Another program is writing this file");
-            Assert.AreEqual("# Busy\n", vm.Source, "nothing is written over another program's writing");
+            Assert.IsFalse(edited.IsError, "editing holds nothing, so another program writing the file stops no edit");
+            Assert.AreEqual("# Free\n", vm.Source);
+            Assert.IsTrue(saved.IsError);
+            StringAssert.Contains(saved.ModelText, "in use by another program");
+            Assert.AreEqual("# Busy\n", File.ReadAllText(path), "nothing is written over another program's writing");
+            Assert.IsTrue(vm.IsDirty, "and the edit is kept, unsaved");
         }
         finally { vm.Release(); }
     });

@@ -7,6 +7,8 @@ using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.WindowsAPI;
 using FlaUI.Core.Tools;
+using System.Text.RegularExpressions;
+using System.Collections.Generic;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.UI;
 
@@ -233,6 +235,7 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
     [CoversNode("winfs-file-icons")]
     [CoversNode("winfs-folder-watch")]
     [CoversNode("file-operations-panel")]
+    [CoversNode("winfs-action-strip")]
     public void FileSystem_Controls_RespondInOnePass()
     {
         // ── The tab loads with its primary elements ──────────────────────────────────────
@@ -252,6 +255,13 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
             CheckSortsBy("This PC sorts by name", "DriveListView", "DriveList_Column_Name", reorders: true);
             CheckSortsBy("This PC sorts by type", "DriveListView", "DriveList_Column_Type");
             CheckSortsBy("This PC sorts by size", "DriveListView", "DriveList_Column_Size");
+
+            // Each volume says what file system it has and how full it is, as Explorer's This PC does.
+            Check("This PC says a volume's file system and how full it is", () => WaitForFs(() =>
+                WaitForId("DriveListView", 1) is { } drives
+                && drives.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem))
+                         .Select(TextsOf)
+                         .Any(texts => texts.Contains("NTFS") && texts.Any(UsedShare.IsMatch)), Affordable(10)));
         }
 
         // ── Creating a folder ────────────────────────────────────────────────────────────
@@ -426,7 +436,9 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
 
         RunDefineNewWizardPass();
         RunListingPass();
+        RunActionStripPass();
         RunOperationsPanelPass();
+        RunTabsPass();
 
         AssertJourney();
     }
@@ -499,8 +511,31 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
             return list.FindFirstChild(cf => cf.ByName("bulk-3.txt")) is { } row && row.Patterns.SelectionItem.Pattern.IsSelected.Value;
         });
 
-        // Smart, beside Hidden files above the actions, arranges the folder and stacks the five files named alike into one row; its chevron
-        // opens them beneath it, and Smart off lists them one by one again.
+        // Each toggle above the actions says what it does when hovered.
+        Check("Smart's hover says 'Smart view', and Hidden files' says what it shows", () =>
+            WaitForId("FileSystem_SmartToggle", 4)?.HelpText == "Smart view"
+            && WaitForId("FileSystem_HiddenFilesToggle", 4)?.HelpText == "Show hidden files and folders");
+
+        // Smart heads the folder by when its rows were touched, and folds the litter every folder collects under Other files; a
+        // heading pressed opens what it folds.
+        var litter = Path.Combine(_folder, "Thumbs.db");
+        File.WriteAllText(litter, "x");
+        FindInFileList("Thumbs.db", Affordable(8));
+        Check("Smart arranges the folder under headings, the litter folded away under Other files", () =>
+            SetToggle("FileSystem_SmartToggle", true)
+            && WaitForFs(() => list.FindFirstChild(cf => cf.ByName("Today").Or(cf.ByName("Changed today"))) is not null
+                               && list.FindFirstChild(cf => cf.ByName("Other files")) is not null
+                               && list.FindFirstChild(cf => cf.ByName("Thumbs.db")) is null, Affordable(8)));
+        Check("a heading pressed opens what it folds", () =>
+        {
+            if (list.FindFirstChild(cf => cf.ByName("Other files")) is not { } heading) return false;
+            heading.Click();
+            Wait.UntilInputIsProcessed();
+            return WaitForFs(() => list.FindFirstChild(cf => cf.ByName("Thumbs.db")) is not null, Affordable(4));
+        });
+
+        // Smart stacks the five files named alike into one row; its chevron opens them beneath it, and Smart off lists them one by
+        // one again.
         const string bulkStack = "bulk-1.txt \u2013 bulk-5.txt";
         Check("Smart stacks the files named alike into one row", () =>
             SetToggle("FileSystem_SmartToggle", true) && FindInFileList(bulkStack, Affordable(8)) is not null
@@ -515,6 +550,7 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
         Check("Smart off lists the folder one by one again", () =>
             SetToggle("FileSystem_SmartToggle", false)
             && WaitForFs(() => list.FindFirstChild(cf => cf.ByName(bulkStack)) is null, Affordable(8)));
+            File.Delete(litter);
 
         // A header dragged past its neighbour moves its column there; dragged back, the list is as it was.
         Check("Dragging the Type header before Name moves the column", () =>
@@ -600,6 +636,95 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
                         .Select(text => text.Name ?? string.Empty)
                         .ToArray();
         return texts is { Length: > 1 } ? texts[1] : null;
+    }
+
+    /// <summary>A volume's share of its room taken, as This PC's Size column ends it — "(42%)".</summary>
+    private static readonly Regex UsedShare = new(@"\(\d+%\)");
+
+    /// <summary>Every text a row's cells show, in column order.</summary>
+    private static string[] TextsOf(AutomationElement row)
+        => [.. row.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)).Select(text => text.Name ?? string.Empty)];
+
+    /// <summary>
+    /// The action strip: a file chosen is offered the app's own actions by name, Open with after them, with the one a double-click on
+    /// the file runs marked as the default; and with nothing chosen, Copy path copies the open folder's own path.
+    /// </summary>
+    private void RunActionStripPass()
+    {
+        NavigateFileBrowserTo(_folder);
+        var list = WaitForId("FileListView", 8);
+        if (list is null || !SelectInFileList("bulk-2.txt", Affordable(8)))
+        {
+            Check("a file is chosen for the action strip pass", () => false);
+            return;
+        }
+
+        var tiles = TilesOnceOffered(offered => offered.Count(IsDefaultTile) == 1);
+        Check("the tile a double-click runs is marked as the default, and no other", () => tiles.Count(IsDefaultTile) == 1);
+        Check("the app's own actions are offered by name, Open with after them", () =>
+        {
+            var own   = tiles.Where(tile => !tile.AutomationId.StartsWith("ShellVerb_", StringComparison.Ordinal)).ToList();
+            var named = own.Where(tile => tile.AutomationId != "OpenWithAction").Select(tile => tile.Name).ToList();
+            var openWith = own.FindIndex(tile => tile.AutomationId == "OpenWithAction");
+            return named.Count > 1 && named.SequenceEqual(named.Order(StringComparer.CurrentCultureIgnoreCase))
+                && (openWith < 0 || openWith == own.Count - 1);
+        });
+
+        // With nothing chosen the strip offers what can be done to the open folder itself — New among it — and Copy path copies its path.
+        Check("with nothing chosen, Copy path copies the open folder's own path", () =>
+        {
+            if (!ChooseNothing(list) || TilesOnceOffered(offered => offered.Any(tile => tile.AutomationId == "NewMenuAction")) is not { } offered
+                || offered.FirstOrDefault(tile => tile.AutomationId == "CopyPaths") is not { } copy)
+                return false;
+            copy.AsButton().Invoke();
+            return WaitForFs(() => string.Equals(ClipboardText()?.Trim().Trim('"'), _folder, StringComparison.OrdinalIgnoreCase), Affordable(4));
+        });
+    }
+
+    /// <summary>The action strip's tiles in the order it offers them, once <paramref name="ready"/> holds of them — or as they stand
+    /// when it never does.</summary>
+    private IReadOnlyList<AutomationElement> TilesOnceOffered(Func<IReadOnlyList<AutomationElement>, bool> ready)
+    {
+        IReadOnlyList<AutomationElement> tiles = [];
+        WaitForFs(() => ready(tiles = WaitForId("FileSystem_ActionTiles", 1)?.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)) ?? []),
+                  Affordable(8));
+        return tiles;
+    }
+
+    /// <summary>Whether a tile reads out as what a double-click on the chosen file does.</summary>
+    private static bool IsDefaultTile(AutomationElement tile)
+        => tile.Properties.ItemStatus.ValueOrDefault is { Length: > 0 } status && status.StartsWith("Default", StringComparison.Ordinal);
+
+    /// <summary>Clicks the list's empty space below its rows, which chooses nothing. False when the rows leave no room to click.</summary>
+    private static bool ChooseNothing(AutomationElement list)
+    {
+        var area   = list.BoundingRectangle;
+        var rows   = list.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem));
+        var bottom = rows.Length == 0 ? area.Top : rows.Max(row => row.BoundingRectangle.Bottom);
+        if (area.Bottom - bottom < 24) return false;
+        Mouse.Click(new System.Drawing.Point(area.Left + 40, (bottom + area.Bottom) / 2));
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    /// <summary>Closing one of two file browsers closes that one alone: the other stays, still showing its place.</summary>
+    private void RunTabsPass()
+    {
+        const string close = "CloseTab_FileSystem";
+        if (CountOf(close) < 2) CheckInvoke("a second file browser from the ribbon", "Ribbon_This PC", 10);
+        int before = CountOf(close);
+        if (before < 2)
+        {
+            Check("two file browsers are open, to close one", () => false);
+            return;
+        }
+
+        MainWindow.FindAllDescendants(cf => cf.ByAutomationId(close)).Last().Click();
+        Check("closing one file browser leaves the other open", () => WaitForFs(() => CountOf(close) == before - 1, Affordable(5)));
+        Check("and the one left still shows its place", () => WaitForFs(() =>
+            MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("FileListView").Or(cf.ByAutomationId("DriveListView"))) is { IsOffscreen: false },
+            Affordable(5)));
+        Check("the app survives closing a file browser", () => !App.HasExited);
     }
 
     /// <summary>

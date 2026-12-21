@@ -155,10 +155,16 @@ public sealed class NexaGridRowAutomationPeer(NexaGridRow owner) : ControlAutoma
         return Grid.NamingColumn is { } naming && Owner.CellFor(naming) is { } cell ? cell.Words : null;
     }
 
+    /// <summary>The row turned into a heading or back: the cells it hands a reader are asked for again.</summary>
+    internal void OnHeadingChanged() => InvalidateChildren();
+
+    // A heading's row reads as its heading alone: the cells it put away stand for no item, so a reader is never handed one.
     protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
-        => [.. Owner.Cells.Where(cell => cell.IsVisible && cell.Column.DisplayIndex >= 0)
-                          .OrderBy(cell => cell.Column.DisplayIndex)
-                          .Select(cell => GetOrCreate(cell))];
+        => Owner.Item is IGridSection
+            ? []
+            : [.. Owner.Cells.Where(cell => cell.IsVisible && cell.Column.DisplayIndex >= 0)
+                             .OrderBy(cell => cell.Column.DisplayIndex)
+                             .Select(cell => GetOrCreate(cell))];
 
     protected override object? GetProviderCore(Type providerType)
     {

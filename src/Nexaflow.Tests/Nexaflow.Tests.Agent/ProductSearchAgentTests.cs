@@ -88,4 +88,50 @@ public class ProductSearchAgentTests
 
         foreach (var id in listed) StringAssert.Contains(run.AnswerToStep(0), id);
     });
+
+    [TestMethod]
+    [AgentCovers("tool:ProductSearch/open_search_result")]
+    [AgentCovers("action:ProductManager/ProductSearch_OpenRow")]
+    [CoversNode("product-ai-act-open-search-result")]
+    public void OpenSearchResult_OpensWhatTheRowsOpenButtonOpens_WithoutAsking() => UiTurns.OnUi(async () =>
+    {
+        var root = ProductFixture.Create();
+        var (handShell, agentShell) = (new DoubledShell(), new DoubledShell());
+        // A product node opens as a tab of the Product page; a result that is a file goes through the shell's open-anything, which has no tab to record.
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.ProductResultsOver(root, handShell, "Area"));
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.ProductResultsOver(root, agentShell, "Area"));
+        var row = Model(byHand).Results.First(r => r.IsProductNode && !r.IsSourceHit);
+
+        byHand.PressOnRow("ProductSearch_OpenRow", r => ReferenceEquals(r, row));
+        var run = await byAgent.CalledAsync("open_search_result", new JsonObject { ["result"] = row.NodeId });
+
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        Assert.AreEqual(1, handShell.Opened.Count, "the button opened the result");
+        CollectionAssert.AreEqual(handShell.Opened, agentShell.Opened);
+        CollectionAssert.AreEqual(handShell.OpenedWith.Single()?.OrderBy(p => p.Key).ToArray(), agentShell.OpenedWith.Single()?.OrderBy(p => p.Key).ToArray());
+
+        var unknown = await byAgent.CalledAsync("open_search_result", new JsonObject { ["result"] = "nothing-like-it" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "No result");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProductSearch/show_search_result_in_graph")]
+    [AgentCovers("action:ProductManager/ProductSearch_ShowInGraph")]
+    [CoversNode("product-ai-act-show-search-result-in-graph")]
+    public void ShowSearchResultInGraph_OpensWhatTheRowsGraphButtonOpens_WithoutAsking() => UiTurns.OnUi(async () =>
+    {
+        var root = ProductFixture.Create();
+        var (handShell, agentShell) = (new DoubledShell(), new DoubledShell());
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.ProductResultsOver(root, handShell));
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.ProductResultsOver(root, agentShell));
+        var row = Model(byHand).Results.First(r => r.NodeId == Circle && !r.IsSourceHit);
+
+        byHand.PressOnRow("ProductSearch_ShowInGraph", r => ReferenceEquals(r, row));
+        var run = await byAgent.CalledAsync("show_search_result_in_graph", new JsonObject { ["result"] = Circle });
+
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        Assert.AreEqual(1, handShell.Opened.Count, "the button opened the graph");
+        CollectionAssert.AreEqual(handShell.Opened, agentShell.Opened);
+        CollectionAssert.AreEqual(handShell.OpenedWith.Single()?.OrderBy(p => p.Key).ToArray(), agentShell.OpenedWith.Single()?.OrderBy(p => p.Key).ToArray());
+    });
 }

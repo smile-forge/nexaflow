@@ -83,6 +83,10 @@ internal static unsafe partial class Libc
     /// <summary>Gives the open file the permission bits named.</summary>
     [LibraryImport(Library, EntryPoint = "fchmod", SetLastError = true)]
     public static partial int FChangeMode(int descriptor, uint mode);
+
+    /// <summary>The room on the volume a path is on (<see cref="VolumeStatistics"/>).</summary>
+    [LibraryImport(Library, EntryPoint = "statvfs", SetLastError = true, StringMarshalling = StringMarshalling.Custom, StringMarshallingCustomType = typeof(PosixPathMarshaller))]
+    public static partial int StatVfs(string path, VolumeStatistics* statistics);
 }
 
 /// <summary><c>struct pollfd</c>.</summary>
@@ -92,4 +96,23 @@ internal struct PollDescriptor
     public int Descriptor;
     public short Events;
     public short ReturnedEvents;
+}
+
+/// <summary><c>struct statvfs</c>'s leading fields, which glibc and musl lay out alike on 64-bit Linux, in a struct sized past either's
+/// whole (112 bytes), so the call never writes beyond it.</summary>
+[StructLayout(LayoutKind.Sequential, Size = 128)]
+internal struct VolumeStatistics
+{
+    public ulong BlockSize;
+
+    /// <summary>The unit the block counts are in.</summary>
+    public ulong FragmentSize;
+
+    public ulong Blocks;
+
+    /// <summary>The blocks no file takes, those kept for root included.</summary>
+    public ulong FreeBlocks;
+
+    /// <summary>The blocks a user who is not root may still fill.</summary>
+    public ulong AvailableBlocks;
 }

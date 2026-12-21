@@ -237,4 +237,75 @@ public class SystemServicesAgentTests
     [AgentCovers("context:SystemServices")]
     [CoversNode("sysinfo-ai-context-services")]
     public void WhatThePageShowsLeavesTheMachine_OnlyIfThePersonSaysSo() => AgentTest.OnUi(PageSamples.SystemServices(), page => page.AssertNothingLeavesUnreleasedAsync());
+
+    // ── Pausing and resuming, and reading again ─────────────────────────────────
+
+    private static ElevatedRequest Asking(string op, string service) => ElevatedRequest.Single(op, (ElevatedArgs.ServiceName, service));
+
+    [TestMethod]
+    [AgentCovers("tool:SystemServices/pause_service")]
+    [AgentCovers("action:SystemInfo/Services_Pause")]
+    [CoversNode("sysinfo-ai-act-pause-service")]
+    public void PauseService_AsksFirst_AndRefusesAServiceThatCannotBePaused() => OnUiElevating(async (page, shell, services) =>
+    {
+        var unable = await page.CalledAsync("pause_service", Named("FabrikamIndex"));
+        StringAssert.Contains(unable.AnswerToStep(0), "cannot be paused");
+        Assert.AreEqual(0, shell.Elevations.Count, "nobody is asked to elevate for what cannot be done");
+
+        var answer = await page.AskedFirstAsync("pause_service", Named("ContosoSync"), () => shell.Elevations.Count == 0);
+
+        StringAssert.Contains(answer, "Done:");
+        Assert.AreEqual("Paused", services.ReadState("ContosoSync")?.Status);
+        Assert.AreEqual($"{ElevatedOps.ServicePause} {ElevatedArgs.ServiceName}=ContosoSync", Asked(shell.Elevations.Single()));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:SystemServices/resume_service")]
+    [AgentCovers("action:SystemInfo/Services_Resume")]
+    [CoversNode("sysinfo-ai-act-resume-service")]
+    public void ResumeService_AsksFirst_AndMakesTheRunTheResumeButtonMakes() => UiTurns.OnUi(async () =>
+    {
+        FakeServices Paused() { var held = new FakeServices(); held.Apply(Asking(ElevatedOps.ServicePause, "ContosoSync")); return held; }
+
+        var byToolServices = Paused();
+        var byToolShell = new DoubledShell { Elevates = byToolServices.Apply };
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.SystemServices(byToolServices, byToolShell));
+        var running = await byTool.CalledAsync("resume_service", Named("FabrikamIndex"));
+        StringAssert.Contains(running.AnswerToStep(0), "is not paused");
+
+        var answer = await byTool.AskedFirstAsync("resume_service", Named("ContosoSync"), () => byToolShell.Elevations.Count == 0);
+
+        var byHandServices = Paused();
+        var byHandShell = new DoubledShell { Elevates = byHandServices.Apply };
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.SystemServices(byHandServices, byHandShell));
+        byHand.PressOnRow("Services_Resume", row => row is ServiceItemViewModel shown && shown.Name == "ContosoSync");
+
+        StringAssert.Contains(answer, "Done:");
+        Assert.AreEqual(Asked(byHandShell.Elevations.Single()), Asked(byToolShell.Elevations.Single()));
+        Assert.AreEqual(byHandServices.ReadState("ContosoSync"), byToolServices.ReadState("ContosoSync"));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:SystemServices/refresh_services")]
+    [AgentCovers("action:SystemInfo/Services_Refresh")]
+    [CoversNode("sysinfo-ai-act-refresh-services")]
+    public void RefreshServices_ReadsThemAgain_AsTheRefreshButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var handServices = new FakeServices();
+        var toolServices = new FakeServices();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.SystemServices(handServices));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.SystemServices(toolServices));
+        handServices.Apply(Asking(ElevatedOps.ServiceStop, "ContosoSync"));
+        toolServices.Apply(Asking(ElevatedOps.ServiceStop, "ContosoSync"));
+        StringAssert.Contains(byTool.Context, "1 running", "the page still shows what it read before the service stopped");
+
+        byHand.Press("Services_Refresh");
+        await byHand.SettleUntilAsync(() => byHand.Context.Contains("0 running"), "the button reads the services again");
+
+        var run = await byTool.CalledAsync("refresh_services");
+
+        run.AssertCalledOnce("refresh_services");
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        Assert.AreEqual(byHand.Context, byTool.Context);
+    });
 }

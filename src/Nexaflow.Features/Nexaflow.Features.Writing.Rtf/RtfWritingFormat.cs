@@ -30,7 +30,7 @@ public sealed class RtfWritingFormat : IWritingFormat
 
     public IReadOnlyList<WritingFileType> SaveTypesFor(string path) => [new(Str.Get("Rtf.Format.Name"), ".rtf")];
 
-    public string? WrittenIn(string path) => RtfParser.Language;
+    public string WrittenIn(string path) => RtfParser.Language;
 
     /// <summary>
     /// Each byte one character, as Latin-1 maps them: RTF escapes everything past seven bits, and a byte a writer left in anyway is a

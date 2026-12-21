@@ -40,7 +40,7 @@ public sealed class DocxWritingFormat : IWritingFormat
             : [document];
     }
 
-    public string? WrittenIn(string path) => DocxParser.Language;
+    public string WrittenIn(string path) => DocxParser.Language;
 
     /// <summary>The text of its parts is read from its package, as UTF-8 or as each part says; nothing reads the file itself as text.</summary>
     public Encoding? Encoding => System.Text.Encoding.UTF8;

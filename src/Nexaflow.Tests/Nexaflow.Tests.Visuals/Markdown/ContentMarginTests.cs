@@ -162,6 +162,7 @@ public class ContentMarginTests
         var surface = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         if (typed) (surface.WrittenIn, surface.WrapsLines) = (ContentLanguages.AsTyped, true);
         configure?.Invoke(surface);
+        if (string.IsNullOrEmpty(surface.WrittenIn)) surface.WrittenIn = ContentLanguages.MarkdownLanguage;
 
         // Shown but never activated, so the machine's own keyboard focus is left where it was.
         var window = new Window

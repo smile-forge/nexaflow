@@ -224,8 +224,8 @@ public class OdtCorpusRoundTripTests
     private static string? TypedAt(string text, int at)
     {
         var turns = new Turns();
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, turns);
-        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = OdtParser.Language });
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, OdtParser.Language, turns);
+        engine.Show(new ShownAs(AvaloniaStyles.Light));
         engine.EditedDocument = new EditedDocument(text);
         engine.View.Fit(engine.View.RoomOffered(900, unlimited: false));
         if (!turns.Settled(engine)) return null;

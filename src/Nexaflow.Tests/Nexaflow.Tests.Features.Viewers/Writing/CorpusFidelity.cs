@@ -388,7 +388,7 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         var inputs = new ContentInputs(Pictures: SurfacePictures.Finding(reading.Pictures));
 
         // A reference drawn on screen is held against the page as the Writing page shows it, written in; one printed, against it laid for paper.
-        using var sheets = shown ? Shown(document, inputs, area, medium) : new ContentPrint(id, document, AvaloniaStyles.Light, inputs, language).Lay(area, medium);
+        using var sheets = shown ? Shown(document, inputs, area, medium) : new ContentPrint(id, document, AvaloniaStyles.Light, language, inputs).Lay(area, medium);
         var lay = clock.Elapsed.TotalMilliseconds;
 
         if (sheets.Count == 0) return new Ours(0, null, new StepTimes(0, parse, lay - parse, 0, 0));

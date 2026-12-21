@@ -230,13 +230,14 @@ public sealed class ContentFileWindow
 
     /// <summary>
     /// Saves the whole of what is written to <paramref name="path"/> in <paramref name="encoding"/>, with its mark where <paramref name="preamble"/>
-    /// says — every stretch in order, the file's own a block at a time — beside the file and then in its place; the window then stands over
-    /// the file just written, at the same place, with every step kept, and that file, held against other writers where <paramref name="hold"/>
-    /// says, is what comes back. The file it stood over before is let go of once nothing holds it.
+    /// says — every stretch in order, the file's own a block at a time — beside the file and then in its place, once the file there is known to
+    /// still be as <paramref name="asRead"/> says (<see cref="ContentFile.WriteOut(Action{TextWriter}, string, Encoding, bool, FileAsRead?, ContentFileAccess, bool)"/>);
+    /// the window then stands over the file just written, at the same place, with every step kept, and that file, kept for an edit where
+    /// <paramref name="keep"/> says, is what comes back. The file it stood over before is let go of once nothing holds it.
     /// </summary>
-    public ContentFile Save(string path, Encoding encoding, bool preamble, bool hold = true)
+    public ContentFile Save(string path, Encoding encoding, bool preamble, FileAsRead? asRead, bool keep = true)
     {
-        var saved = this.WriteOut(path, encoding, preamble, hold);
+        var saved = this.WriteOut(path, encoding, preamble, asRead, keep);
         this.StandOver(saved);
 
         return saved;
@@ -247,9 +248,9 @@ public sealed class ContentFileWindow
     /// nothing the window shows, so it can be done away from whatever shows it, which then stands the window over the file
     /// (<see cref="StandOver"/>).
     /// </summary>
-    public ContentFile WriteOut(string path, Encoding encoding, bool preamble, bool hold = true)
+    public ContentFile WriteOut(string path, Encoding encoding, bool preamble, FileAsRead? asRead, bool keep = true)
     {
-        return ContentFile.WriteOut(this.Writing(), path, encoding, preamble, this.File.Access, hold);
+        return ContentFile.WriteOut(this.Writing(), path, encoding, preamble, asRead, this.File.Access, keep);
     }
 
     /// <summary>Stands the window over <paramref name="saved"/>, what it was just written to: at the same place, with every step kept, and nothing left to save.</summary>

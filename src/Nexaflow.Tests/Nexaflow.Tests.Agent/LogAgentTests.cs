@@ -262,4 +262,89 @@ public class LogAgentTests
 
         Assert.AreEqual(pressed, log.FilterStart);
     });
+
+    [TestMethod]
+    [AgentCovers("tool:Logs/set_regex_filter")]
+    [AgentCovers("action:Logs/Log_FilterRegex")]
+    [CoversNode("log-viewer-ai-act-set-regex-filter")]
+    public void SetRegexFilter_LeavesThePageAsTypingInTheFilterBoxDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Logs());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Logs());
+
+        byHand.TypeInto("Log_FilterRegex", "Provider");
+        await byAgent.CalledAsync("set_regex_filter", new JsonObject { ["pattern"] = "Provider" });
+
+        Assert.AreEqual(Model(byHand).FilterRegex, Model(byAgent).FilterRegex);
+        Assert.AreEqual(Model(byHand).IsFilterActive, Model(byAgent).IsFilterActive);
+        Assert.IsTrue(Model(byAgent).IsFilterActive);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Logs/set_view_options")]
+    [AgentCovers("action:Logs/Log_Follow")]
+    [AgentCovers("action:Logs/Log_LineNumbers")]
+    [CoversNode("log-viewer-ai-act-set-view-options")]
+    public void SetViewOptions_LeavesThePageAsTheToolbarTogglesDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Logs());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Logs());
+
+        byHand.Toggle("Log_Follow");
+        byHand.Toggle("Log_LineNumbers");
+        var run = await byAgent.CalledAsync("set_view_options", new JsonObject { ["follow"] = false, ["line_numbers"] = false });
+
+        run.AssertCalledOnce("set_view_options");
+        Assert.IsFalse(Model(byAgent).IsAutoScrolling);
+        Assert.IsFalse(Model(byAgent).ShowLineNumbers);
+        Assert.AreEqual(Model(byHand).IsAutoScrolling, Model(byAgent).IsAutoScrolling);
+        Assert.AreEqual(Model(byHand).ShowLineNumbers, Model(byAgent).ShowLineNumbers);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Logs/highlight_term")]
+    [AgentCovers("action:Logs/Log_HighlightTerm")]
+    [CoversNode("log-viewer-ai-act-highlight-term")]
+    public void HighlightTerm_LeavesThePageAsTypingInTheTermBoxDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Logs());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Logs());
+
+        byHand.TypeInto("Log_HighlightTerm", "Provider");
+        var run = await byAgent.CalledAsync("highlight_term", new JsonObject { ["term"] = "Provider" });
+
+        run.AssertCalledOnce("highlight_term");
+        Assert.AreEqual("Provider", Model(byAgent).CustomHighlightTerm);
+        Assert.AreEqual(Model(byHand).CustomHighlightTerm, Model(byAgent).CustomHighlightTerm);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+        StringAssert.Contains(byAgent.Context, "term highlight \"Provider\"");
+
+        await byAgent.CalledAsync("highlight_term");
+        Assert.AreEqual(string.Empty, Model(byAgent).CustomHighlightTerm);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Logs/set_encoding")]
+    [AgentCovers("action:Logs/Log_Encoding")]
+    [CoversNode("log-viewer-ai-act-set-encoding")]
+    public void SetEncoding_LeavesThePageAsTheSelectorDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Logs());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Logs());
+
+        byHand.Pick("Log_Encoding", Model(byHand).AvailableEncodings.Single(option => option.Name == "Latin-1"));
+        await byHand.SettleUntilAsync(() => byHand.Context.Contains("Encoding: Latin-1"), "the log is read again in the encoding picked");
+        var run = await byAgent.CalledAsync("set_encoding", new JsonObject { ["encoding"] = "latin1" });
+
+        run.AssertCalledOnce("set_encoding");
+        Assert.AreEqual("Latin-1", Model(byAgent).SelectedEncoding.Name);
+        Assert.AreEqual(Model(byHand).SelectedEncoding.Name, Model(byAgent).SelectedEncoding.Name);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+        StringAssert.Contains(byAgent.Context, "Encoding: Latin-1");
+
+        var unknown = await byAgent.CalledAsync("set_encoding", new JsonObject { ["encoding"] = "klingon" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "Unknown encoding");
+    });
 }

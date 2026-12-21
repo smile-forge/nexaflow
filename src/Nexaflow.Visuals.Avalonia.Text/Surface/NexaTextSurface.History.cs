@@ -28,13 +28,13 @@ namespace Nexaflow.Visuals.Avalonia.Text.Surface;
 public sealed partial class NexaTextSurface
 {
     /// <summary>What was written here, which a host with buttons for undo and redo asks whether either can be done.</summary>
-    public EditHistory History => _engine.EditedDocument.History;
+    public EditHistory History => Engine.EditedDocument.History;
 
     /// <summary>Takes back the last thing written.</summary>
-    public void Undo() => _engine.Input(new ContentCommanded(ContentCommand.Undo));
+    public void Undo() => Engine.Input(new ContentCommanded(ContentCommand.Undo));
 
     /// <summary>Writes again what was last taken back.</summary>
-    public void Redo() => _engine.Input(new ContentCommanded(ContentCommand.Redo));
+    public void Redo() => Engine.Input(new ContentCommanded(ContentCommand.Redo));
 
     /// <summary>
     /// What the engine says happened to what is written, said again to the page. A document loaded in its place is shown from where a reader
@@ -118,16 +118,16 @@ public sealed partial class NexaTextSurface
     /// Asks the page to copy what is chosen — the whole of it, where nothing is — and says whether it took it on. What a copy holds is the
     /// engine's to say, because what is chosen and the language it is written in are both its.
     /// </summary>
-    public bool CopySelection() => _engine.Input(new ContentCommanded(ContentCommand.Copy));
+    public bool CopySelection() => Engine.Input(new ContentCommanded(ContentCommand.Copy));
 
     /// <summary>Asks the page to copy what is chosen, then takes it away — but only once the page says it is placed, so nothing is lost.</summary>
-    public bool Cut() => _engine.Input(new ContentCommanded(ContentCommand.Cut));
+    public bool Cut() => Engine.Input(new ContentCommanded(ContentCommand.Cut));
 
     /// <summary>Asks the page what a paste brings, and writes it at the caret once it comes.</summary>
-    public bool Paste() => _engine.Input(new ContentCommanded(ContentCommand.Paste));
+    public bool Paste() => Engine.Input(new ContentCommanded(ContentCommand.Paste));
 
     /// <summary>Takes away what is chosen, or the character after the caret.</summary>
-    public bool DeleteSelection() => _engine.Input(new ContentCommanded(ContentCommand.Delete));
+    public bool DeleteSelection() => Engine.Input(new ContentCommanded(ContentCommand.Delete));
 
     // ── What the engine asks of this ────────────────────────────────────────
 

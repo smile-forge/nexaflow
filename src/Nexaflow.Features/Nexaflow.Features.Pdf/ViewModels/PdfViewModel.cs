@@ -372,6 +372,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         {
             _opened = true;
             await ShowPagesAsync();
+            if (_disposed) return;
             PublishImages();
             OpenPendingPage();
 
@@ -394,6 +395,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// </summary>
     private async Task RefreshDocumentPanelAsync()
     {
+        // A reader closed has let go of its document, and of what cancels the reading of it.
+        if (_disposed) return;
+
         _refreshing?.Cancel();
         var refreshing = _refreshing = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         var ct = refreshing.Token;
@@ -522,8 +526,12 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     {
         var target = await _shell.PickFolderAsync(Path.GetDirectoryName(_path));
         if (string.IsNullOrEmpty(target)) return;
+            await ExtractImagesToAsync(target);
+        }
 
-        var source = new PdfImageSource(_path, FileName);
+        private async Task ExtractImagesToAsync(string target)
+        {
+            var source = new PdfImageSource(_path, FileName);
         if (IsDirty)
         {
             var copy = DraftLocation.NewFile(FileName);
@@ -1024,6 +1032,8 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         sb.Append('.');
 
         if (PageCount > 0) sb.Append($" The reader is showing page {CurrentPage} of {PageCount}.");
+                if (Zoom > 0) sb.Append($" It is zoomed to {Percent(Zoom)}.");
+                if (FindStatus.Length > 0) sb.Append($" The find bar is looking for \"{_foundFor}\": {FindStatus}.");
 
         sb.Append(Contents.Count > 0
             ? $" It has a table of contents with {Contents.Count} entries."
@@ -1059,7 +1069,10 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
          + "and puts them in reading order, pdf_merge_pages puts pages several to a sheet or folds them into a booklet, "
          + "pdf_set_margins gives pages even margins and centres their content"
          + (EditsImages ? ", and pdf_edit_image opens a page's image in the image editor" : string.Empty)
-         + ". Each is an edit the user can undo, kept when they save the PDF.";
+         + ". Each is an edit the user can undo, kept when they save the PDF. pdf_set_page_size sets pages on a paper, "
+          + "pdf_undo and pdf_redo step through those edits, and pdf_save and pdf_save_as write them out - the user is asked first. "
+          + "pdf_set_zoom and pdf_show_find drive the reader on screen as the user's zoom buttons and find bar do, and "
+          + "pdf_extract_images writes the document's images into a folder.";
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
@@ -1241,7 +1254,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             [new ClientToolParameter("page", "Page to show, 1-based.", Type: "number")],
             ToolSafety.SafeOperation,
             ViewPageToolAsync,
-            parallelizable: false) { OnScreenOnly = true },
+                parallelizable: false) { OnScreenOnly = true },
+
+            .. DriveTools(),
     ];
 
     // ── Tools ─────────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
+using Nexaflow.Tests.Features.UI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -10,13 +11,14 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// <summary>
 /// The Tabular page does what it is for, end to end. A small CSV opened through <b>As Table</b> says the shape it was read as and how
 /// many rows it holds; a header orders them; each column's funnel narrows them by words, numbers and truths, and lets them back; a
-/// reshaping is saved as a template, applied and deleted; a file of dates takes a day and a time. A file far larger than one window is
+/// reshaping is saved as a template, applied and deleted, and another, removed in Options, is gone from the page; a file of dates takes a
+/// day and a time. A file far larger than one window is
 /// counted to its end and searched from the AI bar to its last row. The tab's folder crumb opens the folder it came from.
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
 [TestClass]
 [CoversNode("tabular")]
-public class TabularJourneyTests : UiJourneyTestBase
+public class TabularJourneyTests : OptionsOverlayJourney
 {
     private const int LargeRows = 50_000;
 
@@ -27,6 +29,8 @@ public class TabularJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:tabular-windowed-load")]
     [JourneyCovers("node:tabular-search")]
     [JourneyCovers("node:tabular-breadcrumb")]
+    [JourneyCovers("node:chrome-breadcrumb-crosstab")]
+    [JourneyCovers("config:TabularTemplatesConfig.Templates")]
     public void A_table_is_sorted_filtered_templated_and_a_large_one_counted_and_searched_to_its_end()
     {
         // comma_header.csv: id (integer), name (text), price (decimal), in_stock (true/false) — eight rows.
@@ -100,6 +104,21 @@ public class TabularJourneyTests : UiJourneyTestBase
             PressNth("Tabular_TemplateDelete", 0) && WaitForFs(() => CountOf("Tabular_TemplateApply") == templates - 1, 3));
         CheckDoes("Templates panel close", "Tabular_TemplatePanelClose",
                   () => WaitForGone("Tabular_ShowOnlyCompatible"));
+
+        // ── Options: the saved templates are listed there, and one removed there is gone from the page ──
+        Check("Template This saves another", () =>
+            OpenTemplatePopup() && TypeInPopup("Tabular_TemplateName", "Options template") && SelectRadio("Tabular_ScopeManual")
+            && PressInDialog("Tabular_TemplateSave"));
+        var sections = OpenOptions("TabularView");
+        SelectSection(sections, "Tabular Templates", "TabularTemplates_Remove");
+        Check("Options lists it", () => WaitForFs(() => CountOf("TabularTemplates_Remove") == 1, 3));
+        Check("Remove takes it off", () => PressNth("TabularTemplates_Remove", 0) && WaitForFs(() => CountOf("TabularTemplates_Remove") == 0, 3));
+        Check("Save keeps that and closes Options", () =>
+            PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5));
+        if (WaitForId("Chrome_OptionsPanel", 1) is not null) CloseOptions();
+        CheckDoes("The page's Apply Template panel lists no template", "Tabular_ApplyTemplate",
+                  () => WaitForId("Tabular_ShowOnlyCompatible", 5) is not null && CountOf("Tabular_TemplateApply") == 0, 10);
+        CheckDoes("Templates panel close", "Tabular_TemplatePanelClose", () => WaitForGone("Tabular_ShowOnlyCompatible"));
 
         // ── A file of dates: its date filter takes a day and a time ───────────
         // iso_dates.csv: Date (yyyy-MM-dd), Value, Average.

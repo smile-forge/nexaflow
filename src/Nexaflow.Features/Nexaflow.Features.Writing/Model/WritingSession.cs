@@ -16,10 +16,11 @@ namespace Nexaflow.Features.Writing.Model;
 /// as its format reads one: its parts where they stand, or unpacked into a folder of its own while it is open. A file longer than <see cref="MostCharacters"/> is refused, with the reason.
 /// </para>
 /// <para>
-/// <strong>Held while edited.</strong> A file on this disk is held against other writers while it is edited (<see cref="FileHold"/>) — after
-/// making sure it is still what was read — and written beside itself and put in its place, so a save that fails leaves it as it was. A file
-/// that is not on this disk cannot be held, so it is written back through the file system, and a change made to it meanwhile is the page's
-/// to say.
+/// <strong>Held only while saved.</strong> Read whole, the document never reads its file again, so editing it holds nothing: another program
+/// may go on writing the file, which the page hears of and says. A save on this disk holds the file against other writers for as long as it
+/// writes (<see cref="FileHold"/>), after making sure it is still what was read — one another program changed meanwhile is written over only
+/// when that is meant, and one another program is writing is not written at all — and writes it beside itself and puts that in its place, so
+/// a save that fails leaves it as it was. A file not on this disk cannot be held, so it is written back through the file system.
 /// </para>
 /// <para>
 /// Nothing here is the page's: no view, no shell, no thread. The page reads and writes through it, off the UI thread.
@@ -40,8 +41,6 @@ public sealed class WritingSession : IDisposable
 
     /// <summary>The file on this disk as it was last read or written, which a hold makes sure it still is.</summary>
     private FileAsRead? _read;
-
-    private FileHold? _hold;
 
     /// <summary>
     /// The folder of the page's own a package was read with — what it was unpacked into, or copied into from a location — let go of with the
@@ -74,12 +73,6 @@ public sealed class WritingSession : IDisposable
 
     /// <summary>How long the file is, in bytes, as it was last read or written.</summary>
     public long Bytes { get; private set; }
-
-    /// <summary>Whether it is held against other writers.</summary>
-    public bool IsHeld => _hold is not null;
-
-    /// <summary>Whether it is on this disk, where it can be held against other writers; one that is not is written back through the file system.</summary>
-    public bool CanHold => OnDisk is not null;
 
     /// <summary>
     /// Whether the file may not be what was last read or written here: one on this disk whose length or time of writing has moved since — what
@@ -129,48 +122,47 @@ public sealed class WritingSession : IDisposable
         return document;
     }
 
-    /// <summary>
-    /// Holds the file against other writers for an edit, after making sure it is still what was read. <see cref="ContentFileHold.Held"/>
-    /// where it cannot be held, being somewhere other than this disk: nothing is there to hold it with.
-    /// </summary>
-    public ContentFileHold Hold()
-    {
-        if (_hold is not null || OnDisk is not { } onDisk) return ContentFileHold.Held;
-        if (_read is not { } read) return ContentFileHold.Changed;
-
-        var taken = FileHold.Take(onDisk, read, out var hold);
-        _hold = hold;
-        return taken;
-    }
-
-    /// <summary>Lets go of the hold, so other programs may write the file again.</summary>
-    public void LetGo()
-    {
-        _hold?.Dispose();
-        _hold = null;
-    }
+    /// <summary>Whether the file on this disk is no longer as it was last read or written: what editing starts by reading again.</summary>
+    public bool ChangedSinceRead => OnDisk is { } onDisk && (_read is not { } read || FileAsRead.Of(onDisk) != read);
 
     /// <summary>
-    /// Writes <paramref name="document"/> to the file — packed, for a package — held again afterwards where it was held; and the names of files
-    /// the document names that could not be found, so were not packed with it.
+    /// Writes <paramref name="document"/> to the file, holding it against other writers while it does. Throws
+    /// <see cref="WritingChangedOnDiskException"/> where another program changed the file since it was read, unless
+    /// <paramref name="overChanges"/> says to write over what it wrote, and <see cref="WritingInUseException"/> where another program is writing it.
     /// </summary>
-    public async Task<IReadOnlyList<string>> WriteAsync(ContentDocument document, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> WriteAsync(ContentDocument document, bool overChanges = false, CancellationToken ct = default)
     {
-        var held = IsHeld;
         IReadOnlyList<string> missing;
 
-        if (Format.Package is { } package && IsPackage)
+        using (Claim(overChanges))
         {
-            missing = await package.PackAsync(_vfs, document, _parts, Folder!, Path, ct);
-        }
-        else
-        {
-            await WriteFileAsync(Path, Spelled(document.ToString()), ct);
-            missing = [];
+            if (Format.Package is { } package && IsPackage)
+            {
+                missing = await package.PackAsync(_vfs, document, _parts, Folder!, Path, ct);
+            }
+            else
+            {
+                await WriteFileAsync(Path, Spelled(document.ToString()), ct);
+                missing = [];
+            }
         }
 
-        await RestampAsync(held, ct);
+        await StampAsync(ct);
         return missing;
+    }
+
+    /// <summary>The file on this disk, held for a save; null where it is not on this disk, so nothing can hold it.</summary>
+    private FileHold? Claim(bool overChanges)
+    {
+        if (OnDisk is not { } onDisk) return null;
+
+        var read = overChanges || _read is null ? FileAsRead.Of(onDisk) : _read.Value;
+        return FileHold.Take(onDisk, read, out var hold) switch
+        {
+            ContentFileHold.Changed          => throw new WritingChangedOnDiskException(Path),
+            ContentFileHold.WrittenElsewhere => throw new WritingInUseException(Path),
+            _                                => hold,
+        };
     }
 
     /// <summary>
@@ -179,7 +171,6 @@ public sealed class WritingSession : IDisposable
     /// </summary>
     public async Task<WritingSavedAs> WriteAsAsync(ContentDocument document, string target, CancellationToken ct = default)
     {
-        var held = IsHeld;
         var packs = Format.Package?.Names(target) == true;
         var folder = Folder;
         var parts = _parts;
@@ -231,16 +222,14 @@ public sealed class WritingSession : IDisposable
         }
 
         _parts = parts;
-        LetGo();
         Path = target;
-        await RestampAsync(held, ct);
+        await StampAsync(ct);
         return new WritingSavedAs(missing, respelled is null ? null : Ended(respelled));
     }
 
     /// <summary>Lets go of the hold, and of the folder a package was unpacked in.</summary>
     public void Dispose()
     {
-        LetGo();
         Release();
     }
 
@@ -317,14 +306,6 @@ public sealed class WritingSession : IDisposable
         if (_read is { } read) Bytes = read.Length;
     }
 
-    /// <summary>The file as written kept, and held again where it was held before the write.</summary>
-    private async Task RestampAsync(bool hold, CancellationToken ct)
-    {
-        LetGo();
-        await StampAsync(ct);
-        if (hold) Hold();
-    }
-
     /// <summary>Lets go of the folder of the page's own a package was read with, if it was.</summary>
     private void Release()
     {
@@ -361,3 +342,9 @@ public sealed class WritingTooLongException(string path, long characters)
 
 /// <summary>A file its format says is not a document of it (<see cref="IWritingFormat.ReasonNotOpened"/>), and why.</summary>
 public sealed class WritingRefusedException(string reason) : IOException(reason);
+
+/// <summary>A save refused because another program changed the file since it was read, which it would write over.</summary>
+public sealed class WritingChangedOnDiskException(string path) : IOException($"{System.IO.Path.GetFileName(path)} changed on disk since it was read.");
+
+/// <summary>A save refused because another program is writing the file.</summary>
+public sealed class WritingInUseException(string path) : IOException($"Another program is writing {System.IO.Path.GetFileName(path)}.");

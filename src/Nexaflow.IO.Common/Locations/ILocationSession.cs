@@ -62,6 +62,9 @@ public interface ILocationSession : IAsyncDisposable
     /// <summary>Creates the folder and any missing parents; nothing happens when it already exists.</summary>
     ValueTask CreateDirectoryAsync(string path, CancellationToken ct);
 
+    /// <summary>The room on the volume the path is on, or null where the location does not say.</summary>
+    ValueTask<LocationSpace?> GetSpaceAsync(string path, CancellationToken ct) => new((LocationSpace?)null);
+
     /// <summary>Reports changes under the path, or null when the location lacks
     /// <see cref="LocationCapabilities.Watch"/> — the caller then polls.</summary>
     ILocationWatch? Watch(string path, bool recursive);

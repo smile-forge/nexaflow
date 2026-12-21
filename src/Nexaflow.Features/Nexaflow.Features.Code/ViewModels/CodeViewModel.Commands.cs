@@ -68,9 +68,19 @@ public sealed partial class CodeViewModel
         RebuildCommandGroups();
     }
 
-    internal void RunEditorCommand(ITextEditorCommand cmd)
+    /// <summary>The commands the page offers for this file — what the menus list — by the names they are known by.</summary>
+    internal IReadOnlyList<ITextEditorCommand> OfferedCommands => AvailableCommands.ToList();
+
+    internal void RunEditorCommand(ITextEditorCommand cmd) =>
+        ExecuteEditorCommand(cmd, (label, value) => _ = CopyResultAsync(label, value), _shell.ShowError);
+
+    /// <summary>
+    /// Runs <paramref name="cmd"/> over the live document and what is picked out of it, handing what it answers to <paramref name="showResult"/>
+    /// and what it refuses with to <paramref name="showError"/>; false where the file is not held whole, so there is no document to run it over.
+    /// </summary>
+    internal bool ExecuteEditorCommand(ITextEditorCommand cmd, Action<string, string> showResult, Action<string> showError)
     {
-        if (_code.WholeText() is not { } text) return;
+        if (_code.WholeText() is not { } text) return false;
 
         var ctx = new TextEditorContext
         {
@@ -82,20 +92,21 @@ public sealed partial class CodeViewModel
             Eol              = SelectedEol.Eol,
             ReplaceDocument  = _code.WriteAll,
             ReplaceSelection = Editor.ReplaceSelection,
-            ShowResult       = (label, value) => _ = CopyResultAsync(label, value),
-            ShowError        = _shell.ShowError,
+            ShowResult       = showResult,
+            ShowError        = showError,
         };
 
         if (!cmd.CanExecute(ctx))
         {
-            _shell.ShowError(cmd.Scope == TextEditScope.Selection && !ctx.HasSelection
+            showError(cmd.Scope == TextEditScope.Selection && !ctx.HasSelection
                 ? Str.Get("Code.Editor.SelectFirst")
                 : Str.Get("Code.Editor.DocumentReadOnly"));
-            return;
+            return true;
         }
 
         cmd.Execute(ctx);
         RecomputeLineEndingLabel(); // an EOL-conversion command may have changed the terminator
+        return true;
     }
 
     /// <summary>A command's result, put on the clipboard and told — through the notification service's toast — once it is there.</summary>

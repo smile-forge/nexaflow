@@ -152,7 +152,8 @@
                                                      Pictures="{Binding Pictures}"
                                                      BaseFontSize="{Binding $parent[views:NotebookView].((vm:NotebookViewModel)DataContext).Zoom.FontSize}"
                                                      views:CellMarks.Spans="{Binding SearchSpans}"
-                                                     views:CellMarks.IsCurrent="{Binding IsCurrentHit}"/>
+                                                     views:CellMarks.IsCurrent="{Binding IsCurrentHit}"
+                                                     WrittenIn="markdown"/>
                         </Border>
                     </DataTemplate>
 

@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.FilePane;
+using Nexaflow.Interaction;
+using NSubstitute;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -303,6 +305,45 @@ public class FileSystemAgentTests
         });
 
     [TestMethod]
+    [AgentCovers("tool:FileSystem/run_file_action")]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_ActionTiles")]
+    public void RunFileAction_RunsTheTileNamed_OnTheFilesItChoosesInTheUsersList() => OnUi(async (page, folder) =>
+    {
+        var vm = ModelOf(page);
+        string? placed = null;
+        vm.Model.Shell.Clipboard.WriteAsync(Arg.Any<IDragPayload>(), Arg.Any<CancellationToken>())
+          .Returns(call =>
+          {
+              placed = call.Arg<IDragPayload>().Text();
+              return Task.FromResult(true);
+          });
+        StringAssert.Contains(page.Context, "The action strip offers for the open folder: ", "the model is told the tiles the user sees");
+        StringAssert.Contains(page.Context, "Copy path");
+
+        var run = await page.CalledAsync("run_file_action", new JsonObject { ["action"] = "Copy path", ["names"] = new JsonArray("notes.txt") });
+
+        run.AssertCalledOnce("run_file_action");
+        Assert.AreEqual(Path.Combine(folder, "notes.txt"), placed?.Trim().Trim('"'), "the tile ran on the file named");
+        CollectionAssert.AreEqual(new[] { "notes.txt" }, vm.Model.Selection.Select(entry => entry.Name).ToArray(), "chosen in the user's list, so they see it");
+        await page.SettleUntilAsync(() => page.Context.Contains("The action strip offers for it: "), "the strip to offer what the file is offered");
+
+        var missing = await page.CalledAsync("run_file_action", new JsonObject { ["action"] = "Fly away" });
+        StringAssert.Contains(missing.AnswerToStep(0), "It offers: ", "a name the strip does not offer is answered with the ones it does");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:FileSystem/run_file_action")]
+    public void RunFileAction_AsksBeforeATileThatDeletes_AndWhenTheUserSaysNoTheFileIsStillThere() => OnUi(async (page, folder) =>
+    {
+        var declined = new RecordingApprover { BatchResult = false };
+
+        await page.CalledAsync("run_file_action", new JsonObject { ["action"] = "Delete", ["names"] = new JsonArray("readme.md") }, approver: declined);
+
+        Assert.AreEqual("run_file_action", declined.Batches.Single().Single().Tool, "the user was asked");
+        Assert.IsTrue(File.Exists(Path.Combine(folder, "readme.md")), "and said no, so the file is where it was");
+    });
+
+    [TestMethod]
     [AgentCovers("tool:FileSystem/set_stack_open")]
     [AgentCovers("action:Visuals.Avalonia.FilePane/FileList_StackToggle")]
     [CoversNode("win-file-system-ai-act-set-stack-open")]
@@ -327,4 +368,48 @@ public class FileSystemAgentTests
             var missing = await page.CalledAsync("set_stack_open", new JsonObject { ["name"] = "notes.txt", ["open"] = true });
             StringAssert.Contains(missing.AnswerToStep(0), "No stack holds 'notes.txt'. The stacks start with: shot_001.png");
         });
+
+    [TestMethod]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_CreateConfirm")]
+    [CoversNode("win-file-system-ai-act-create-directory")]
+    public void TheCreateOverlaysFolder_MakesWhatCreateDirectoryMakes() => OnUi(async (page, folder) =>
+    {
+        var model = ModelOf(page);
+        model.OpenCreateOverlay();
+        var kinds = string.Join(", ", model.CreateActions.Select(a => $"{a.DisplayName}[{a.FileExtension}]"));
+        page.Settle();
+            var asFolder = model.CreateActions.FirstOrDefault(a => a.FileExtension.Length == 0 && a.DisplayName.Contains("older", StringComparison.OrdinalIgnoreCase))
+                       ?? throw new AssertFailedException($"the overlay offers no folder: {kinds}");
+        page.Press(asFolder.AutomationId);
+        model.CreateFileName = "byhand";
+        await model.CreateNameChecked;
+        page.Settle();
+        page.Press("FileSystem_CreateConfirm");
+        await page.SettleUntilAsync(() => Directory.Exists(Path.Combine(folder, "byhand")), "the overlay's Create makes the folder");
+
+        await page.CalledAsync("create_directory", new JsonObject { ["name"] = "bytool" });
+
+        Assert.IsTrue(Directory.Exists(Path.Combine(folder, "bytool")));
+        Assert.AreEqual(Directory.GetFileSystemEntries(Path.Combine(folder, "byhand")).Length, Directory.GetFileSystemEntries(Path.Combine(folder, "bytool")).Length);
+        Assert.IsFalse(model.CreateOverlayVisible, "the overlay closes once it has made the folder");
+    });
+
+    [TestMethod]
+    [AgentCovers("action:WindowsFileSystem/FileSystem_CreateCancel")]
+    [CoversNode("win-file-system-ai-act-create-directory")]
+    public void TheCreateOverlaysCancel_MakesNothing_AsDecliningTheToolDoes() => OnUi(async (page, folder) =>
+    {
+        var model = ModelOf(page);
+        var before = Directory.GetFileSystemEntries(folder).Length;
+        model.OpenCreateOverlay();
+        model.CreateFileName = "never";
+        page.Settle();
+        page.Press("FileSystem_CreateCancel");
+
+        var declined = await page.CalledAsync("create_directory", new JsonObject { ["name"] = "never" }, approver: AgentTest.Declining());
+
+        Assert.IsFalse(model.CreateOverlayVisible);
+        Assert.AreEqual(before, Directory.GetFileSystemEntries(folder).Length, "neither the cancelled overlay nor the declined tool made anything");
+        Assert.AreEqual(1, declined.Approver.BatchRequests);
+    });
 }

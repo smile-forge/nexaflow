@@ -13,7 +13,7 @@ public sealed partial class NexaTextSurface
     /// pictures, links, data and whatever else this surface reads it with, and the faces it is written in. The zoom, the theme and what is on
     /// screen have no say.
     /// </summary>
-    public ContentPrint Printable(string title) => new(title, Document.Current, Paper, _asked, Named);
+    public ContentPrint Printable(string title) => new(title, Document.Current, Paper, Engine.WrittenIn, _asked);
 
     /// <summary>What paper is printed in: white, in this surface's faces, at the size a document is read at.</summary>
     private LayoutStyle Paper =>

@@ -22,7 +22,7 @@ public sealed partial class NexaTextSurface
     /// <summary>The view of the document this shows — the page's, where it handed one over, and otherwise one of the surface's own.</summary>
     public ContentEditor Editor
     {
-        get => _engine.Editor;
+        get => Engine.Editor;
         set => SetValue(EditorProperty, value);
     }
 
@@ -43,13 +43,13 @@ public sealed partial class NexaTextSurface
 
     private void Scrolled(int line, ShownPlace place)
     {
-        if (_engine.View.ScrollToLine(line, place, Seen.Height) is { } box) HolderBrings(box);
+        if (Engine.View.ScrollToLine(line, place, Seen.Height) is { } box) HolderBrings(box);
     }
 
     /// <summary>Tells the view of the document which lines are on the page, where anything holds a view to be told.</summary>
     private void Reported()
     {
-        if (_engine.EditorIfAny is not { } editor) return;
+        if (Engine.EditorIfAny is not { } editor) return;
 
         var lines = LinesShown();
         if (lines.Count > 0) editor.Showed(lines[0].Number - 1, lines[^1].Number - 1);
@@ -110,7 +110,7 @@ public sealed partial class NexaTextSurface
     /// <summary>What the clipboard and the history can do now, said again after anything that may have changed it.</summary>
     private void Abled()
     {
-        var picked = _engine.EditorIfAny?.HasSelection ?? false;
+        var picked = Engine.EditorIfAny?.HasSelection ?? false;
 
         CanCopy = picked;
         CanCut = Writable && picked;
