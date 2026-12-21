@@ -126,9 +126,9 @@ public sealed class DefaultFileOpener
     }
 
     /// <summary>The user's own default as a choice, or null where what it names is gone.</summary>
-    private static DefaultOpening? OverrideOf(DefaultActionOverride preferred, IReadOnlyList<IFileAction> internalActions) => preferred.Kind switch
+    private DefaultOpening? OverrideOf(DefaultActionOverride preferred, IReadOnlyList<IFileAction> internalActions) => preferred.Kind switch
     {
-        DefaultActionKind.InternalViewer => internalActions.FirstOrDefault(a => string.Equals(a.ExperienceId, preferred.TargetId, System.StringComparison.OrdinalIgnoreCase)) is { } action
+        DefaultActionKind.InternalViewer => ViewerNamedBy(preferred, internalActions) is { } action
             ? new DefaultOpening.ByAction(action) { IsOverride = true }
             : null,
         DefaultActionKind.ExternalApp => ExternalAppRegistry.Instance.FindById(preferred.TargetId) is { } app
@@ -137,6 +137,18 @@ public sealed class DefaultFileOpener
         DefaultActionKind.WindowsVerb => new DefaultOpening.ByWindowsVerb(preferred.TargetId) { IsOverride = true },
         _ => null,
     };
+
+    /// <summary>
+    /// The viewer an override names: the action of that experience among those the file takes — or, where it names text or bytes, which the
+    /// Default Actions editor offers for every type (<see cref="DefaultActionResolver.CandidatesFor"/>), that experience's viewer whether or
+    /// not anything claims the file's type.
+    /// </summary>
+    private IFileAction? ViewerNamedBy(DefaultActionOverride preferred, IEnumerable<IFileAction> applicable) =>
+        applicable.FirstOrDefault(action => string.Equals(action.ExperienceId, preferred.TargetId, System.StringComparison.OrdinalIgnoreCase))
+        ?? (string.Equals(preferred.TargetId, TextExperience, System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(preferred.TargetId, BytesExperience, System.StringComparison.OrdinalIgnoreCase)
+                ? _actions.ViewerOf(preferred.TargetId)
+                : null);
 
     /// <summary>
     /// Does to <paramref name="filePath"/> what <paramref name="chosen"/> says: whether the view should be read again, or null where
@@ -202,7 +214,7 @@ public sealed class DefaultFileOpener
             _actions.FilterActions([entry], canPerform.File).Where(action => action.OpensViewer).ToList());
 
         var chosen = DefaultActionRegistry.Instance.Resolve(filePath) is { Kind: DefaultActionKind.InternalViewer } preferred
-            ? viewers.FirstOrDefault(v => string.Equals(v.ExperienceId, preferred.TargetId, System.StringComparison.OrdinalIgnoreCase))
+            ? ViewerNamedBy(preferred, viewers)
             : null;
         return chosen ?? MostSpecific(file, viewers).Action ?? await ViewerForContentAsync(filePath);
     }
