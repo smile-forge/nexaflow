@@ -56,6 +56,9 @@ internal static class DaemonServer
     /// long one and a stuck one can be told apart afterwards — the log used to show a start and then nothing.</summary>
     private static readonly TimeSpan Noteworthy = TimeSpan.FromSeconds(30);
 
+    /// <summary>A delay to the whole process this long gets a line in the log (see <see cref="NoteDelays"/>).</summary>
+    private static readonly TimeSpan WorthNoting = TimeSpan.FromSeconds(1);
+
     /// <summary>
     /// How long a command may go on running after its caller has gone before the process gives up on it.
     /// <para>
@@ -247,14 +250,36 @@ internal static class DaemonServer
     private static void KeepWatch(string pipe, InitiativesHost host, CancellationTokenSource stopping,
                                   ManualResetEventSlim closed, ManualResetEventSlim finished)
     {
+        var paused = GC.GetTotalPauseDuration();
         while (!stopping.Token.WaitHandle.WaitOne(WatchEvery))
         {
             Watch(host);
+            NoteDelays(ref paused);
             if (Idle()) stopping.Cancel();
         }
 
         while (!closed.Wait(TimeSpan.FromMilliseconds(20))) Knock(pipe);
         while (!finished.Wait(WatchEvery)) Watch(host);
+    }
+
+    /// <summary>
+    /// Logs what slows every command at once and shows in none of them: a thread pool with no thread to spare, and the
+    /// collector stopping the process. <paramref name="paused"/> is how long it had been stopped for, in all, last time.
+    /// </summary>
+    private static void NoteDelays(ref TimeSpan paused)
+    {
+        var asked = Stopwatch.StartNew();
+        ThreadPool.UnsafeQueueUserWorkItem(_ =>
+        {
+            if (asked.Elapsed >= WorthNoting)
+                DaemonLog.Say("-", "pool", $"took {asked.Elapsed.TotalSeconds:F1}s to start a work item; "
+                                         + $"{ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} more item(s) waiting");
+        }, null);
+
+        var total = GC.GetTotalPauseDuration();
+        if (total - paused >= WorthNoting)
+            DaemonLog.Say("-", "gc", $"stopped the process for {(total - paused).TotalSeconds:F1}s in the last {WatchEvery.TotalSeconds:F0}s");
+        paused = total;
     }
 
     /// <summary>Nothing running, and nothing asked for a while. A long command still running is not idling.</summary>

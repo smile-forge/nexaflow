@@ -84,6 +84,12 @@ public sealed class CompileHost
     /// <summary>The projects the check in progress had to load rather than found warm.</summary>
     private readonly List<string> _loadedNow = [];
 
+    /// <summary>The projects still to be loaded in the background, in the order they were met, each once.</summary>
+    private readonly OrderedDictionary<string, bool> _toWarm = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a thread is loading those.</summary>
+    private bool _warming;
+
     /// <param name="boundary">The directory a search for a file's project stops at — the repository, so a temp file is
     /// never claimed by a project somewhere above it.</param>
     /// <param name="designTime">Who runs the design-time build that tells a project's compiler arguments: a host keeping
@@ -455,16 +461,50 @@ public sealed class CompileHost
 
     /// <summary>
     /// Loads a project the check ran out of budget for, after the check has answered — so the next one includes it rather
-    /// than running out of budget at the same place again. Queued behind the lock, like any other use of the host.
+    /// than running out of budget at the same place again. Called holding the lock.
+    /// <para>
+    /// One thread loads them all, since the lock lets only one load at a time anyway. An edit reaching most of a repository
+    /// leaves dozens, and a pool thread waiting for each is a pool with none left for anything else in the process.
+    /// </para>
     /// </summary>
-    private void Warm(string csproj) => Task.Run(() =>
+    private void Warm(string csproj)
     {
-        lock (_gate)
+        _toWarm.TryAdd(csproj, true);
+        if (_warming) return;
+
+        _warming = true;
+        new Thread(WarmAll) { IsBackground = true, Name = "nfi project loading" }.Start();
+    }
+
+    /// <summary>Loads what is waiting, letting go of the lock after each so that a check waits for one project and not for all.</summary>
+    private void WarmAll()
+    {
+        while (true)
         {
-            if (_projects.ContainsKey(csproj)) return;
-            if (CompiledProject.Load(csproj, _loader, _designTime, CancellationToken.None).Project is { } project) _projects[csproj] = project;
+            lock (_gate)
+            {
+                if (_toWarm.Count == 0)
+                {
+                    _warming = false;
+                    return;
+                }
+
+                var csproj = _toWarm.GetAt(0).Key;
+                _toWarm.RemoveAt(0);
+                if (_projects.ContainsKey(csproj)) continue;
+
+                try
+                {
+                    if (CompiledProject.Load(csproj, _loader, _designTime, CancellationToken.None).Project is { } project) _projects[csproj] = project;
+                }
+                catch (Exception)
+                {
+                    // Nobody is waiting to be told, and an exception escaping a thread ends the process. The next check that needs
+                    // the project loads it itself, and says what is wrong with it.
+                }
+            }
         }
-    });
+    }
 
     /// <summary>
     /// What could not be checked, one line per reason. A reason one thing has is said of it; a reason several share is said

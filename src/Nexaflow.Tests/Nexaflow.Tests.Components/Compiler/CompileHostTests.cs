@@ -414,4 +414,52 @@ public class CompileHostTests
         Assert.AreEqual(1, report.Files, "the file compared");
         Assert.IsNotNull(report.Loaded, "and whether it had to load its project to say so");
     }
+
+    /// <summary>
+    /// An edit reaching most of the repository runs out of its loading budget with dozens of projects still to load. Each was
+    /// a pool thread waiting its turn at the one lock, which left a process with none to answer anyone with - and a project met
+    /// twice was loaded twice.
+    /// </summary>
+    [TestMethod]
+    public void ProjectsLeftForLater_AreLoadedOnceEach_WithoutHoldingPoolThreads()
+    {
+        const int Projects = 12;
+        var root = Directory.CreateTempSubdirectory("nexa-warm-").FullName;
+        try
+        {
+            var changes = new List<SourceChange>();
+            for (var i = 0; i < Projects; i++)
+            {
+                var dir = Path.Combine(root, $"P{i}");
+                Write(Path.Combine(dir, $"P{i}.csproj"), "<Project />");
+                Write(Path.Combine(dir, "obj", "project.assets.json"), "{}");
+                changes.Add(new SourceChange(Path.Combine(dir, "View.axaml"), "<A/>", "<B/>"));     // the project is met for its view…
+                changes.Add(new SourceChange(Path.Combine(dir, "Code.cs"), "class A;", "class B;"));  // …and again for its code
+            }
+
+            var builder = new CountingBuilder();
+            var report  = new CompileHost(root, builder).Check(changes, [], budget: TimeSpan.FromTicks(-1));
+            Assert.IsTrue(report.NotChecked.Any(line => line.Contains("loading now")), string.Join("\n", report.NotChecked));
+
+            Assert.IsTrue(SpinWait.SpinUntil(() => builder.Asked.Distinct().Count() == Projects, TimeSpan.FromSeconds(20)), "every one is loaded");
+            Thread.Sleep(300);                               // room for a second load of one, if it were coming
+            Assert.AreEqual(Projects, builder.Asked.Count, "and none twice");
+            Assert.AreEqual(0, builder.OnPoolThreads, "on no thread the pool lends");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    /// <summary>Builds nothing, and remembers what it was asked for and from what kind of thread.</summary>
+    private sealed class CountingBuilder : IDesignTimeBuilder
+    {
+        public readonly System.Collections.Concurrent.ConcurrentQueue<string> Asked = new();
+        public int OnPoolThreads;
+
+        public (IReadOnlyList<string>? Args, string? Error) CommandLineOf(string csproj, CancellationToken cancellation)
+        {
+            if (Thread.CurrentThread.IsThreadPoolThread) Interlocked.Increment(ref OnPoolThreads);
+            Asked.Enqueue(csproj);
+            return (null, "nothing is built here");
+        }
+    }
 }
