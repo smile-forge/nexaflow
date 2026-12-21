@@ -372,6 +372,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         {
             _opened = true;
             await ShowPagesAsync();
+            if (_disposed) return;
             PublishImages();
             OpenPendingPage();
 
@@ -394,6 +395,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// </summary>
     private async Task RefreshDocumentPanelAsync()
     {
+        // A reader closed has let go of its document, and of what cancels the reading of it.
+        if (_disposed) return;
+
         _refreshing?.Cancel();
         var refreshing = _refreshing = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         var ct = refreshing.Token;
