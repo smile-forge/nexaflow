@@ -73,7 +73,6 @@ node:dotnet-startup-cache
 node:dotnet-viewlet-match
 node:executable-report       not built yet (the tree's status is should): a journey proves it once it is
 node:graph-build             not built yet (the tree's status is should): a journey proves it once it is
-node:help-locate
 
 node:images-gen-image
 node:images-generation-history  drawn by a picture model: ImagesGenerate_Journey does it with one, outside this suite
@@ -97,7 +96,6 @@ node:opt-section-shell            the theme a window wears is not readable throu
 node:opt-setup-wizard        not built yet (the tree's status is should): a journey proves it once it is
 node:page-contents-injection
 node:page-search             not built yet (the tree's status is should): a journey proves it once it is
-node:pdf-extract-images
 
 node:registry-write-elevation
 node:ribbon-bar              not built yet (the tree's status is should): a journey proves it once it is
@@ -113,7 +111,6 @@ node:solver-ai-solve
 node:sysinfo-elevation
 node:tear-off
 node:theme-system            not built yet (the tree's status is should): a journey proves it once it is
-node:vdisk-mount-service
 node:video-gen-video
 node:video-hwdecode-config
 node:video-sink
@@ -123,7 +120,6 @@ node:web-default-browser
 node:web-passwords
 node:win-cux-dpi-placement
 node:win-cux-file-picker
-node:win-cux-folder-picker
 node:win-cux-tab-drag-transfer
 
 node:ws-lifetimes            not built yet (the tree's status is should): a journey proves it once it is
