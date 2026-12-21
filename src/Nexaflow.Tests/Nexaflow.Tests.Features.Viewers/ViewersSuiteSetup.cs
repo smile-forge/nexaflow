@@ -3,6 +3,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.Media.Audio;
 using Nexaflow.Features.Images.Services;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Features;
 
@@ -27,6 +28,9 @@ public static class ViewersSuiteSetup
     {
         Native = NativeSystem.ForThisMachine();
         Native.Bind();
+
+        // A document is drawn in the fonts Office keeps for it, as the app draws it.
+        SystemFaces.Include(Native.ProgramFonts.Files().Select(file => (Func<Stream>)(() => File.OpenRead(file))));
         Localization.EnglishStrings.Use();
         AvaloniaPlatform.Start();
 

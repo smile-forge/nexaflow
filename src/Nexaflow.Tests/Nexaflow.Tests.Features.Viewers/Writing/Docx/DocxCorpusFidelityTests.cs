@@ -15,8 +15,9 @@ namespace Nexaflow.Tests.Features.Writing.Docx;
 /// <para>
 /// Opt-in, local and long: <c>NEXAFLOW_DOCX_CORPUS</c> names the corpus — <c>documents\docx\</c> beside Word's renders in
 /// <c>renders\word\docx\</c>. <c>NEXAFLOW_DOCX_CORPUS_ONLY</c> names the documents to take, by id, comma-separated;
-/// <c>NEXAFLOW_DOCX_CORPUS_LIMIT</c> takes only that many. What it writes goes in <c>docx-fidelity\</c> beside the corpus. It fails only when
-/// reading or laying a document throws.
+/// <c>NEXAFLOW_DOCX_CORPUS_LIMIT</c> takes only that many; <c>NEXAFLOW_DOCX_CORPUS_WORKERS</c> lays that many at once (1 times each document
+/// alone), else all the cores but two. What it writes goes in <c>docx-fidelity\</c> beside the corpus. It fails where a document or a measure
+/// falls below the bar.
 /// </para>
 /// </summary>
 [TestClass]
@@ -28,19 +29,21 @@ public class DocxCorpusFidelityTests
     {
         if (Environment.GetEnvironmentVariable("NEXAFLOW_DOCX_CORPUS") is not { Length: > 0 } corpus)
         {
-            Assert.Inconclusive("Set NEXAFLOW_DOCX_CORPUS to a corpus holding documents\\docx and renders\\word\\docx to run this sweep.");
+            Assert.Inconclusive("Set NEXAFLOW_DOCX_CORPUS to a corpus holding documents\\docx and Word's pages of them, renders\\word\\docx and renders\\word\\results.jsonl, to run this sweep.");
             return;
         }
 
         var only = Environment.GetEnvironmentVariable("NEXAFLOW_DOCX_CORPUS_ONLY")?
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _ = int.TryParse(Environment.GetEnvironmentVariable("NEXAFLOW_DOCX_CORPUS_LIMIT"), out var limit);
+        _ = int.TryParse(Environment.GetEnvironmentVariable("NEXAFLOW_DOCX_CORPUS_WORKERS"), out var workers);
 
         var here = Path.Combine(TestSampleData.RepoRoot, "src", "Nexaflow.Tests", "Nexaflow.Tests.Features.Viewers", "Writing", "Docx");
         var bar = CorpusBar.Read(Path.Combine(here, "docx-word-bar.txt"), Path.Combine(here, "docx-word-ledger.txt"));
 
-        var sweep = new CorpusFidelity("docx", ("word", "Word"), "docx", Read);
-        var failures = sweep.Sweep(corpus, bar, only, limit);
+        // Word's pages are its screen's, so ours are as the Writing page shows them: in the body, its headers and footers drawn faint.
+        var sweep = new CorpusFidelity("docx", ("word", "Word"), "docx", Read, shown: true);
+        var failures = sweep.Sweep(corpus, bar, only, limit, workers);
 
         if (failures.Count > 0)
             Assert.Fail($"{failures.Count} thing(s) fall below the bar. {Path.Combine(corpus, "docx-fidelity", "summary.txt")}\n" + string.Join('\n', failures.Take(25)));
@@ -66,7 +69,7 @@ public class DocxCorpusFidelityTests
             }
         })
         {
-            Tags = Tagged(text),
+            Tagging = () => Tagged(text),
         };
     }
 

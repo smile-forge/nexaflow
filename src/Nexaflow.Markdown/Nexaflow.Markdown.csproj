@@ -65,6 +65,9 @@
     <InternalsVisibleTo Include="Nexaflow.Tests.Visuals" />
     <!-- And what a formula's names mean, which the tests of LaTeX's stages assert on. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Maths" />
+    <!-- And the engine laying a document as a page showing it lays it, off any screen, which the corpus sweeps hold against an
+         editor's own screen. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
   </ItemGroup>
 
   <!--

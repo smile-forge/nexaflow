@@ -30,6 +30,7 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Odt;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -552,9 +553,9 @@ public partial class MarkdownLayoutBench
     private static double Painted(Laid laid, LayoutStyle style, Rect? showing = null)
     {
         var clock = Stopwatch.StartNew();
-        var drawing = new DrawingGroup();
+        using var target = new RenderTargetBitmap(new PixelSize(1, 1));
 
-        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, laid.Root, style.Text.Brush(), showing?.ToLayout());
+        using (var dc = target.CreateDrawingContext()) AvaloniaPainter.Paint(dc, laid.Root, style.Text.Brush(), showing?.ToLayout());
 
         return clock.Elapsed.TotalMilliseconds;
     }
@@ -649,8 +650,8 @@ public partial class MarkdownLayoutBench
     {
         void Paint(Laid laid)
         {
-            var drawing = new DrawingGroup();
-            using var dc = drawing.Open();
+            using var target = new RenderTargetBitmap(new PixelSize(1, 1));
+            using var dc = target.CreateDrawingContext();
             AvaloniaPainter.Paint(dc, laid.Root, style.Text.Brush());
         }
 

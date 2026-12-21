@@ -7,22 +7,19 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
-using Nexaflow.Features.Pdf;
-using Nexaflow.Features.Pdf.Search;
-using Nexaflow.IO.Common;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Printing;
 using Nexaflow.Markdown.Layout;
-using Nexaflow.Tests.Features.Pdf;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 using SkiaSharp;
+using System.Text.Json;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Tests.Features.Writing;
 
@@ -32,40 +29,46 @@ namespace Nexaflow.Tests.Features.Writing;
 /// </summary>
 internal sealed record CorpusReading(string Text, IContentPictures? Pictures, Action? Done = null)
 {
-    /// <summary>What the document holds that the measures are read against — the features it uses, by a name the bar can name.</summary>
-    public IReadOnlyList<string> Tags { get; init; } = [];
+    /// <summary>How to tell what the document holds that the measures are read against — the features it uses, by a name the bar can
+    /// name. Asked once the document's time is taken: telling it is the sweep's work, not reading's.</summary>
+    public Func<IReadOnlyList<string>>? Tagging { get; init; }
+
+    private IReadOnlyList<string>? _tags;
+
+    /// <summary>What <see cref="Tagging"/> tells, asked the first time.</summary>
+    public IReadOnlyList<string> Tags => _tags ??= Tagging?.Invoke() ?? [];
 }
 
 /// <summary>
 /// A corpus of documents in one format read, each laid into its pages as the Writing page lays it, and its first page held against the same page
 /// as another program drew it — the format-neutral half of a fidelity sweep, which a sweep for one format hands how to read a document of it.
 /// <para>
-/// Two renderers of a flowing format agree on what a page says long before they agree on its pixels — faces, hinting and a line broken a word
-/// sooner all move ink — so a first page is held two ways. <em>Its words</em>: the words the reference set on its first page (read from the PDF
-/// it wrote) against the words ours sets on its first — how many of theirs ours has there (<c>recall</c>), how many of ours they have
-/// (<c>precision</c>) — and how many of theirs ours draws anywhere in the document (<c>anywhere</c>), which tells a page that breaks elsewhere
-/// from content not drawn at all. <em>Its look</em>: both pictures cut into <see cref="Cell"/>-pixel cells, each the ink it holds, softened a
-/// cell either way, and the share of ink they hold in common (<c>similarity</c>), with how far apart the inked area of each page starts
-/// (<c>dx</c>, <c>dy</c>, millimetres) — margins and indents a pixel comparison would bury in its letters.
+/// A first page is held to the picture the reference drew of it, by how it looks: both pictures cut into cells <see cref="CellInches"/> square, each the
+/// ink it holds, softened a cell either way, and the share of ink they hold in common (<c>similarity</c>, 1 where they are alike), with how far
+/// apart the inked area of each page starts (<c>dx</c>, <c>dy</c>, millimetres) — margins and indents a pixel comparison would bury in its letters.
 /// </para>
 /// <para>
 /// The corpus holds <c>documents\&lt;format&gt;\</c> beside the reference's renders in <c>renders\&lt;reference&gt;\&lt;format&gt;\</c>, as
-/// <c>&lt;id&gt;.p1.png</c> and <c>&lt;id&gt;.p1.pdf</c>. Everything a sweep writes goes beside the corpus in
-/// <c>&lt;format&gt;-fidelity\</c>: <c>documents.csv</c>, every document's measures and a sample of the words of theirs ours draws nowhere; <c>pages\</c>, every first page, ours beside theirs;
-/// <c>summary.txt</c>, their distribution and the documents furthest off; and <c>index.html</c>, the worst first pages to look at.
+/// <c>&lt;id&gt;.p1.png</c>, and what each was drawn at in <c>renders\&lt;reference&gt;\results.jsonl</c>: its resolution, and how its letters were
+/// smoothed on the screen it was drawn on. Ours is painted at that resolution, its letters set as that screen set them
+/// (<see cref="AvaloniaPainter.ScreenLetters"/>), so like is held to like. Everything a sweep writes goes beside the corpus in
+/// <c>&lt;format&gt;-fidelity\</c>: <c>documents.csv</c>, every
+/// document's measures; <c>pages\</c>, every first page, ours beside theirs; <c>summary.txt</c>, their distribution and the documents furthest
+/// off; and <c>index.html</c>, the first pages least alike, to look at.
 /// </para>
 /// </summary>
 /// <param name="format">The format's folder name and extension — <c>docx</c>.</param>
 /// <param name="reference">The program the corpus was drawn by: its renders' folder, and its name in what is written.</param>
 /// <param name="language">The language the read text is shown in.</param>
 /// <param name="read">A document's file read, given a folder of its own to work in — or null for one that holds nothing to lay.</param>
-internal sealed class CorpusFidelity(string format, (string Folder, string Name) reference, string language, Func<string, string, CorpusReading?> read)
+internal sealed class CorpusFidelity(string format, (string Folder, string Name) reference, string language, Func<string, string, CorpusReading?> read,
+                                     bool shown = false)
 {
-    /// <summary>The resolution the reference's pages were drawn at, and ours are.</summary>
-    private const double Dpi = 150;
+    /// <summary>The side of the square the look of a page is measured in: about a third of a line of body text, 1.3 mm.</summary>
+    private const double CellInches = 1 / 19.2;
 
-    /// <summary>The side of the square the look of a page is measured in, in pixels.</summary>
-    private const int Cell = 8;
+    /// <summary>The resolution a page is painted at where the reference drew nothing to take one from: a screen's at 100 %.</summary>
+    private const double ScreenDpi = 96;
 
     /// <summary>How many cells in from the sheet's edge its look is measured from.</summary>
     private const int Edge = 2;
@@ -82,26 +85,16 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     /// <summary>A sheet's size where the reference drew nothing to take one from: A4.</summary>
     private static readonly LayoutSize A4 = new(210 / 25.4 * 96, 297 / 25.4 * 96);
 
-    /// <summary>
-    /// A word: letters and digits run together — except in the scripts that write no space between words (Chinese, Japanese kana, Thai, Lao,
-    /// Khmer, Myanmar), where each letter counts alone. There a run between punctuation is a whole sentence, which a line broken a character
-    /// sooner, or a PDF reader's cut, makes a different "word" while every character is drawn; letter by letter, what is drawn is counted.
-    /// </summary>
-    private static readonly Regex Word = new(
-        @"(?=[\p{L}\p{N}])[\p{IsCJKUnifiedIdeographs}\p{IsCJKUnifiedIdeographsExtensionA}\p{IsCJKCompatibilityIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsThai}\p{IsLao}\p{IsKhmer}\p{IsMyanmar}]"
-        + @"|[\p{L}\p{N}-[\p{IsCJKUnifiedIdeographs}\p{IsCJKUnifiedIdeographsExtensionA}\p{IsCJKCompatibilityIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsThai}\p{IsLao}\p{IsKhmer}\p{IsMyanmar}]]+",
-        RegexOptions.Compiled);
-
-    private const string Header = "id,status,ms,sheets,their_words,our_words,recall,precision,anywhere,similarity,dx_mm,dy_mm,notes,tags,missing";
+    private const string Header = "id,status,ms,sheets,similarity,dx_mm,dy_mm,notes,tags";
 
     /// <summary>
     /// Every document of <paramref name="corpus"/> in the format held against the reference — those <paramref name="only"/> names, by id, where it
     /// names any, and the first <paramref name="limit"/> where it is above nought — with what was written. Says what threw while it was read or laid.
     /// </summary>
-    public IReadOnlyList<string> Sweep(string corpus, CorpusBar? bar, IReadOnlySet<string>? only = null, int limit = 0)
+    public IReadOnlyList<string> Sweep(string corpus, CorpusBar? bar, IReadOnlySet<string>? only = null, int limit = 0, int workers = 0)
     {
         var documents = Path.Combine(corpus, "documents", format);
-        var renders = Path.Combine(corpus, "renders", reference.Folder, format);
+        var drawn = FirstPages(corpus, Path.Combine(corpus, "renders", reference.Folder, "results.jsonl"));
         var work = Directory.CreateDirectory(Path.Combine(corpus, format + "-fidelity")).FullName;
         var pages = Directory.CreateDirectory(Path.Combine(work, "pages")).FullName;
         var unpacking = Nexaflow.Tests.Fixtures.TestTemp.CreateSubdirectory(format + "-fidelity-").FullName;
@@ -112,18 +105,23 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
 
         var held = new ConcurrentBag<Held>();
         var escaped = new ConcurrentQueue<string>();
+        using var laying = new ThreadLocal<LayingThread>(static () => new LayingThread(), trackAllValues: true);
         var clock = Stopwatch.StartNew();
 
         // The largest first, so the run does not end on one long document while every other core is idle.
         Parallel.ForEach(Partitioner.Create(files.OrderByDescending(static file => new FileInfo(file).Length), EnumerablePartitionerOptions.NoBuffering),
-                         new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 2) },
-                         file => held.Add(this.Document(file, renders, pages, Path.Combine(unpacking, Path.GetFileNameWithoutExtension(file)), escaped)));
+                         new ParallelOptions { MaxDegreeOfParallelism = workers > 0 ? workers : Math.Max(1, Environment.ProcessorCount - 2) },
+                         file => held.Add(this.Document(file, drawn, pages, Path.Combine(unpacking, Path.GetFileNameWithoutExtension(file)), escaped, laying)));
 
         // A document that ran out of time while every core was busy is laid again on its own, so only one too slow by itself is timed out.
         var all = held.ToList();
         for (var at = 0; at < all.Count; at++)
+        {
             if (all[at].Status == "timeout" && files.FirstOrDefault(file => Path.GetFileNameWithoutExtension(file) == all[at].Id) is { } slow)
-                all[at] = this.Document(slow, renders, pages, Path.Combine(unpacking, all[at].Id), escaped);
+                all[at] = this.Document(slow, drawn, pages, Path.Combine(unpacking, all[at].Id), escaped, laying);
+        }
+
+        foreach (var thread in laying.Values) thread.Finish();
 
         all = [.. all.OrderBy(static row => row.Id, StringComparer.Ordinal)];
         File.WriteAllLines(Path.Combine(work, "documents.csv"), [Header, .. all.Select(static row => row.Csv())]);
@@ -156,7 +154,7 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         foreach (var (id, gate) in bar.Ledger.Keys)
             if (swept.Contains(id) && !failing.Contains((id, gate))) failures.Add($"{id} passes the {gate} gate now: take it out of the ledger");
 
-        foreach (var gate in new[] { CorpusBar.Laid, CorpusBar.Words, CorpusBar.Similarity })
+        foreach (var gate in new[] { CorpusBar.Laid, CorpusBar.Similarity })
             report.Append(CultureInfo.InvariantCulture,
                           $"  gate {gate,-10} {gated.Count(pair => pair.Gate == gate),6} document(s) below it, {bar.Ledger.Keys.Count(key => key.Gate == gate),6} in the ledger\n");
 
@@ -192,10 +190,7 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     {
         if (row.Status is "escaped" or "timeout" or "unreadable" or "not text" or "drew nothing") yield return CorpusBar.Laid;
 
-        if (bar.LeastWords is { } least && row.Anywhere is { } drawn && row.TheirWords >= 5 && drawn < least) yield return CorpusBar.Words;
-
-        if (row.Similarity is { } alike && bar.Looks.Any(look => alike < look.Least && row.Tags.Any(tag => tag.StartsWith(look.Prefix, StringComparison.Ordinal))))
-            yield return CorpusBar.Similarity;
+        if (bar.LeastAlike is { } least && row.Similarity is { } alike && alike < least) yield return CorpusBar.Similarity;
     }
 
     /// <summary>Why a document falls below a gate, as far as a sweep can tell: what stopped it being laid, else what it holds.</summary>
@@ -209,16 +204,10 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         var measured = all.Where(static row => row.Measured).ToList();
         return name switch
         {
-            "recall-median" => At(measured.Select(static row => row.Recall), 0.5),
-            "recall-p25" => At(measured.Select(static row => row.Recall), 0.25),
-            "precision-median" => At(measured.Select(static row => row.Precision), 0.5),
-            "precision-p25" => At(measured.Select(static row => row.Precision), 0.25),
             "similarity-median" => At(measured.Select(static row => row.Similarity), 0.5),
             "similarity-p25" => At(measured.Select(static row => row.Similarity), 0.25),
-            "words-drawn" => measured.Where(static row => row.Anywhere is not null && row.TheirWords >= 5).ToList() is { Count: > 0 } worded
-                ? (double)worded.Count(row => row.Anywhere >= (bar.LeastWords ?? 1)) / worded.Count
-                : null,
-            "lay-p90-ms" => At(all.Where(static row => row.Status == "ok").Select(static row => (double?)row.Ms), 0.9),
+            "alike-share" => measured.Count > 0 ? (double)measured.Count(row => row.Similarity >= (bar.LeastAlike ?? 1)) / measured.Count : null,
+            "render-median-ms" => At(all.Where(static row => row.Took is not null).Select(static row => (double?)row.Ms), 0.5),
             _ => throw new InvalidDataException($"the bar names a measure no sweep makes: {name}"),
         };
     }
@@ -233,100 +222,154 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     // ── One document ────────────────────────────────────────────────────────
 
     /// <summary>How one document fared.</summary>
-    private sealed record Held(string Id, string Status, long Ms, int Sheets = 0, int TheirWords = 0, int OurWords = 0, double? Recall = null,
-                               double? Precision = null, double? Anywhere = null, double? Similarity = null, double? Dx = null, double? Dy = null,
+    private sealed record Held(string Id, string Status, long Ms, int Sheets = 0, double? Similarity = null, double? Dx = null, double? Dy = null,
                                string Notes = "")
     {
         /// <summary>What the document holds, as its reading tagged it.</summary>
         public IReadOnlyList<string> Tags { get; init; } = [];
 
-        /// <summary>Up to a dozen of the words the reference set on its first page that ours draws nowhere, in the order they come.</summary>
-        public string Missing { get; init; } = "";
+        /// <summary>How long each step to the first page painted took, where the document was laid.</summary>
+        public StepTimes? Took { get; init; }
 
-        public bool Measured => this.Recall is not null || this.Similarity is not null;
+        public bool Measured => this.Similarity is not null;
 
-        public string Csv() => string.Join(',', this.Id, this.Status, this.Ms, this.Sheets, this.TheirWords, this.OurWords, F(this.Recall), F(this.Precision),
-                                           F(this.Anywhere), F(this.Similarity), F(this.Dx), F(this.Dy), Clean(this.Notes), string.Join(' ', this.Tags), Clean(this.Missing));
+        public string Csv() => string.Join(',', this.Id, this.Status, this.Ms, this.Sheets, F(this.Similarity), F(this.Dx), F(this.Dy), Clean(this.Notes),
+                                           string.Join(' ', this.Tags));
     }
 
-    /// <summary>What laying a document came to: its sheets, the words of its first and of all of them, and its first page drawn.</summary>
-    private sealed record Ours(int Sheets, List<string> First, List<string> All, SKBitmap? Page);
+    /// <summary>What the sweep laid of a document: how many sheets, its first page, and how long each step to that page painted
+    /// took — the test's own copy of the page for comparing it left out.</summary>
+    private sealed record Ours(int Sheets, SKBitmap? Page, StepTimes Took);
 
-    private Held Document(string file, string renders, string pages, string folder, ConcurrentQueue<string> escaped)
+    /// <summary>How long a document took from its file to its first page painted, step by step, in milliseconds: read into text,
+    /// that text parsed, laid into sheets, the first sheet made, and painted.</summary>
+    private readonly record struct StepTimes(double Read, double Parse, double Lay, double Sheet, double Paint)
+    {
+        public double Total => this.Read + this.Parse + this.Lay + this.Sheet + this.Paint;
+    }
+
+    /// <summary>A thread documents are laid on one after another, as the Writing page lays them on its one UI thread: the medium
+    /// laying makes on it (<see cref="AvaloniaMedium.OnThisThread"/>), and the faces and outlines that medium holds, stay warm from
+    /// one document to the next, so a document's time is its own and not a medium's first use. A document that outruns its
+    /// budget keeps the thread, which is then given up.</summary>
+    private sealed class LayingThread
+    {
+        private readonly BlockingCollection<Action> _work = [];
+
+        public LayingThread() => new Thread(() =>
+        {
+            foreach (var work in _work.GetConsumingEnumerable()) work();
+        }) { IsBackground = true, Name = "corpus laying" }.Start();
+
+        /// <summary>What <paramref name="work"/> gives, done on this thread — or false where it outran <paramref name="budget"/>.
+        /// What it throws is thrown here, wrapped as a task's.</summary>
+        public bool TryRun<T>(Func<T> work, TimeSpan budget, out T result)
+        {
+            var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _work.Add(() =>
+            {
+                try
+                {
+                    done.SetResult(work());
+                }
+                catch (Exception ex)
+                {
+                    done.SetException(ex);
+                }
+            });
+
+            if (!done.Task.Wait(budget))
+            {
+                result = default!;
+                return false;
+            }
+
+            result = done.Task.Result;
+            return true;
+        }
+
+        /// <summary>Lets the thread end once the work it holds is done.</summary>
+        public void Finish() => _work.CompleteAdding();
+    }
+
+    /// <summary>Held by the document being read, laid and painted, so no two are timed at once.</summary>
+    private readonly Lock alone = new();
+
+    private Held Document(string file, IReadOnlyDictionary<string, Drawn> drawn, string pages, string folder, ConcurrentQueue<string> escaped,
+                          ThreadLocal<LayingThread> laying)
     {
         var id = Path.GetFileNameWithoutExtension(file);
-        var picture = Path.Combine(renders, id + ".p1.png");
-        var pdf = Path.Combine(renders, id + ".p1.pdf");
-        var clock = Stopwatch.StartNew();
+        var page = drawn.GetValueOrDefault(id);
+        var referenced = page is not null && File.Exists(page.Picture);
+        var dpi = referenced ? page!.Dpi : ScreenDpi;
+        var area = referenced ? page!.Size : A4;
 
+        // A document's time is its own: it is read, laid and painted while no other is, since documents laid side by side slow each
+        // other many times over (memory, collection) and the time would say how many cores the sweep had. The rest runs side by side.
         CorpusReading? reading;
-        try
+        TimeSpan opened;
+        Ours ours;
+        lock (alone)
         {
-            reading = read(file, folder);
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException)
-        {
-            return new Held(id, "unreadable", clock.ElapsedMilliseconds, Notes: this.Referenced(picture) + ex.Message);
-        }
-
-        if (reading is null) return new Held(id, "not text", clock.ElapsedMilliseconds, Notes: this.Referenced(picture));
-
-        try
-        {
-            SKBitmap? theirs = File.Exists(picture) ? SkiaPictures.Decoded(File.ReadAllBytes(picture)) : null;
-            var area = theirs is null ? A4 : new LayoutSize(theirs.Width / Dpi * 96, theirs.Height / Dpi * 96);
-
-            var laying = Task.Factory.StartNew(() => this.Laid(id, reading, area), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            var clock = Stopwatch.StartNew();
             try
             {
-                if (!laying.Wait(Budget)) return new Held(id, "timeout", clock.ElapsedMilliseconds) { Tags = reading.Tags };
+                reading = read(file, folder);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                return new Held(id, "unreadable", clock.ElapsedMilliseconds, Notes: this.Referenced(page) + ex.Message);
+            }
+
+            if (reading is null) return new Held(id, "not text", clock.ElapsedMilliseconds, Notes: this.Referenced(page));
+            opened = clock.Elapsed;
+
+            try
+            {
+                if (!laying.Value!.TryRun(() => this.Laid(id, reading, area, dpi, page?.Letters), Budget, out ours))
+                {
+                    // Left to the document that outran it, which may never give it back.
+                    laying.Value = new LayingThread();
+                    reading.Done?.Invoke();
+                    return new Held(id, "timeout", clock.ElapsedMilliseconds) { Tags = reading.Tags };
+                }
             }
             catch (AggregateException ex) when (ex.InnerException is { } inner and not OutOfMemoryException)
             {
+                reading.Done?.Invoke();
                 escaped.Enqueue($"{id}: {inner.GetType().Name}: {inner.Message}");
                 return new Held(id, "escaped", clock.ElapsedMilliseconds,
                                 Notes: $"{inner.GetType().Name}: {inner.Message} {inner.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}") { Tags = reading.Tags };
             }
+        }
 
-            var ours = laying.Result;
-            var ms = clock.ElapsedMilliseconds;
+        try
+        {
+            // From the file to its first page painted: read here, laid and painted on the laying thread.
+            var took = ours.Took with { Read = opened.TotalMilliseconds };
+            var ms = (long)Math.Round(took.Total);
 
-            using (theirs)
+            using var theirs = referenced ? SkiaPictures.Decoded(File.ReadAllBytes(page!.Picture)) : null;
             using (ours.Page)
             {
-                var said = File.Exists(pdf) ? Words(new PdfTextExtractor(new PdfConfig { IncludeMetadata = false }, VirtualFileSystem.Instance)
-                                                        .ExtractAsync(pdf, 64L << 20, CancellationToken.None).GetAwaiter().GetResult()) : null;
-
-                double? recall = null, precision = null, anywhere = null;
-                if (said is { Count: > 0 })
-                {
-                    var common = Common(said, ours.First);
-                    recall = (double)common / said.Count;
-                    precision = ours.First.Count == 0 ? 0 : (double)common / ours.First.Count;
-                    anywhere = (double)Common(said, ours.All) / said.Count;
-                }
-
                 double? similarity = null, dx = null, dy = null;
                 if (theirs is not null && ours.Page is not null)
                 {
-                    var a = Inked(ours.Page);
-                    var b = Inked(theirs);
+                    var side = Math.Max(1, (int)Math.Round(dpi * CellInches));
+                    var a = Inked(ours.Page, side);
+                    var b = Inked(theirs, side);
                     similarity = Similarity(a, b);
                     if (a.Box is { } mine && b.Box is { } yours)
                     {
-                        dx = (mine.Left - yours.Left) * Cell / Dpi * 25.4;
-                        dy = (mine.Top - yours.Top) * Cell / Dpi * 25.4;
+                        dx = (mine.Left - yours.Left) * side / dpi * 25.4;
+                        dy = (mine.Top - yours.Top) * side / dpi * 25.4;
                     }
 
                     Beside(ours.Page, theirs, Path.Combine(pages, id + ".png"));
                 }
 
                 var status = theirs is null ? "no reference" : ours.Page is null ? "drew nothing" : "ok";
-                return new Held(id, status, ms, ours.Sheets, said?.Count ?? 0, ours.First.Count, recall, precision, anywhere, similarity, dx, dy)
-                {
-                    Tags = reading.Tags,
-                    Missing = said is { Count: > 0 } ? Lacking(said, ours.All) : "",
-                };
+                return new Held(id, status, ms, ours.Sheets, similarity, dx, dy) { Tags = reading.Tags, Took = took };
             }
         }
         finally
@@ -336,106 +379,109 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     }
 
     /// <summary>The document laid for paper as the reader prints it, onto sheets <paramref name="area"/> large, and its first sheet drawn.</summary>
-    private Ours Laid(string id, CorpusReading reading, LayoutSize area)
+    private Ours Laid(string id, CorpusReading reading, LayoutSize area, double dpi, TextOptions? letters)
     {
+        var clock = Stopwatch.StartNew();
         var medium = AvaloniaMedium.OnThisThread;
-        var print = new ContentPrint(id, ContentDocument.Of(reading.Text), AvaloniaStyles.Light, language,
-        new ContentInputs(Pictures: SurfacePictures.Finding(reading.Pictures)));
+        var document = ContentDocument.Of(reading.Text);
+        var parse = clock.Elapsed.TotalMilliseconds;
+        var inputs = new ContentInputs(Pictures: SurfacePictures.Finding(reading.Pictures));
 
-        using var sheets = print.Lay(area, medium);
+        // A reference drawn on screen is held against the page as the Writing page shows it, written in; one printed, against it laid for paper.
+        using var sheets = shown ? Shown(document, inputs, area, medium) : new ContentPrint(id, document, AvaloniaStyles.Light, language, inputs).Lay(area, medium);
+        var lay = clock.Elapsed.TotalMilliseconds;
 
-        if (sheets.Count == 0) return new Ours(0, [], [], null);
+        if (sheets.Count == 0) return new Ours(0, null, new StepTimes(0, parse, lay - parse, 0, 0));
 
-        // A sheet of content with pages of its own holds the whole of what was laid, shown through its page: so the words of the document are
-        // every word it draws — its text, and the labels, numbers and captions drawn beside it — and the words of the first page those drawn on it.
         var sheet = sheets.SheetAsync(0, CancellationToken.None).AsTask().GetAwaiter().GetResult();
-        var words = sheet.SelfAndDescendants().Select(static piece => (piece.Bounds, Text: Drawn(piece))).Where(static drawn => drawn.Text.Length > 0).ToList();
-        var first = (sheets as ContentSheets)?.Pages[0].Page is { } shown
-            ? words.Where(drawn => drawn.Bounds.Right > shown.Left && drawn.Bounds.Left < shown.Right && drawn.Bounds.Bottom > shown.Top && drawn.Bounds.Top < shown.Bottom)
-            : words;
+        var made = clock.Elapsed.TotalMilliseconds;
+        using var painted = AvaloniaPainter.Painted(sheet, new LayoutRect(0, 0, area.Width, area.Height), dpi / 96, Brushes.Black, Brushes.White, letters: letters);
+        var done = clock.Elapsed.TotalMilliseconds;
 
-        using var painted = AvaloniaPainter.Painted(sheet, new LayoutRect(0, 0, area.Width, area.Height), Dpi / 96, Brushes.Black, Brushes.White);
-
-        return new Ours(sheets.Count, Words(string.Join(' ', first.Select(static drawn => drawn.Text))),
-                        Words(string.Join(' ', words.Select(static drawn => drawn.Text))), painted is null ? null : SkiaPictures.Of(painted));
+        return new Ours(sheets.Count, painted is null ? null : SkiaPictures.Of(painted), new StepTimes(0, parse, lay - parse, made - lay, done - made));
     }
 
-    /// <summary>The text <paramref name="piece"/> draws itself, its text marks' one after another; empty when it draws none.</summary>
-    private static string Drawn(LayoutPiece piece)
+    /// <summary>
+    /// <paramref name="document"/> laid as a page showing it lays it — written in, in the way its language is first written in — and cut into
+    /// sheets as paper would be, so its first page is the one a reader sees first.
+    /// </summary>
+    private IPrintedSheets Shown(ContentDocument document, ContentInputs inputs, LayoutSize area, ILayoutMedium medium)
     {
-        var text = new StringBuilder();
-        foreach (var mark in piece.Marks)
-            if (mark is TextMark { Glyphs.Text: { Length: > 0 } said })
-                text.Append(said).Append(' ');
-        return text.ToString();
+        var room = ContentPrint.Room(area);
+        var laid = new ContentEngine(medium, AvaloniaStyles.Light, language, inputs).Lay(document, AvaloniaStyles.Light, room.Width, readOnly: false);
+        return new ContentSheets(laid, PaperPages.Cut(laid, room), area, AvaloniaStyles.Light, medium);
     }
 
     /// <summary>A note that the reference did or did not draw a document we could not read.</summary>
-    private string Referenced(string picture) => File.Exists(picture) ? $"{reference.Name} drew it; " : $"{reference.Name} did not draw it either; ";
+    private string Referenced(Drawn? page) => page is not null && File.Exists(page.Picture) ? $"{reference.Name} drew it; " : $"{reference.Name} did not draw it either; ";
 
-    // ── Words ───────────────────────────────────────────────────────────────
+    /// <summary>The first page the reference drew of a document: its picture, the page's size (in 1/96 inch, as ours is laid), the resolution it
+    /// was drawn at, and how its letters were set — those of the screen it was drawn on, or null where it was drawn as a picture is
+    /// (<see cref="AvaloniaPainter.Painted"/>'s own).</summary>
+    private sealed record Drawn(string Picture, LayoutSize Size, double Dpi, TextOptions? Letters);
 
-    private static List<string> Words(string? text) =>
-        text is null ? [] : [.. Word.Matches(text).Select(static match => match.Value.ToLowerInvariant())];
-
-    /// <summary>How many of <paramref name="theirs"/> are among <paramref name="ours"/>, each word counted as often as both have it.</summary>
-    private static int Common(List<string> theirs, List<string> ours)
+    /// <summary>
+    /// The first page the reference drew of each document of <paramref name="corpus"/>, by id, as its renders' <paramref name="record"/> says — the
+    /// latest attempt at each, a page drawn on a screen with the letters that screen set.
+    /// </summary>
+    private static Dictionary<string, Drawn> FirstPages(string corpus, string record)
     {
-        var have = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var word in ours) have[word] = have.GetValueOrDefault(word) + 1;
+        var drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
+        if (!File.Exists(record)) return drawn;
 
-        var common = 0;
-        foreach (var word in theirs)
-            if (have.TryGetValue(word, out var left) && left > 0)
-            {
-                have[word] = left - 1;
-                common++;
-            }
-
-        return common;
-    }
-
-    /// <summary>Up to a dozen of <paramref name="theirs"/> that <paramref name="ours"/> lacks, each named once, in the order they come.</summary>
-    private static string Lacking(List<string> theirs, List<string> ours)
-    {
-        var have = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var word in ours) have[word] = have.GetValueOrDefault(word) + 1;
-
-        var lacking = new List<string>();
-        foreach (var word in theirs)
+        // Shared with whatever is still appending to it: the reference may be drawing the rest of the corpus.
+        using var reader = new StreamReader(new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        while (reader.ReadLine() is { } line)
         {
-            if (have.TryGetValue(word, out var left) && left > 0)
-            {
-                have[word] = left - 1;
-                continue;
-            }
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            using var attempt = JsonDocument.Parse(line);
+            var root = attempt.RootElement;
+            var id = root.GetProperty("id").GetString()!;
+            drawn.Remove(id);
+            if (!root.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array) continue;
 
-            if (!lacking.Contains(word)) lacking.Add(word);
-            if (lacking.Count == 12) break;
+            foreach (var page in pages.EnumerateArray())
+            {
+                if (page.GetProperty("page").GetInt32() != 1 || !page.TryGetProperty("png", out var png) || png.ValueKind != JsonValueKind.String) continue;
+                var dpi = page.TryGetProperty("dpi", out var at) && at.ValueKind == JsonValueKind.Number ? at.GetDouble() : root.GetProperty("dpi").GetDouble();
+                var letters = page.TryGetProperty("letters", out var set) && set.ValueKind == JsonValueKind.String
+                    ? set.GetString() switch
+                    {
+                        "subpixel" => AvaloniaPainter.ScreenLetters(TextRenderingMode.SubpixelAntialias),
+                        "greyscale" => AvaloniaPainter.ScreenLetters(TextRenderingMode.Antialias),
+                        "none" => AvaloniaPainter.ScreenLetters(TextRenderingMode.Alias),
+                        var other => throw new InvalidDataException($"{record}: {id}'s first page has letters '{other}', which no screen sets"),
+                    }
+                    : (TextOptions?)null;
+                var size = new LayoutSize(page.GetProperty("pageWidthPt").GetDouble() / 72 * 96, page.GetProperty("pageHeightPt").GetDouble() / 72 * 96);
+                drawn[id] = new Drawn(Path.Combine(corpus, png.GetString()!), size, dpi, letters);
+            }
         }
 
-        return string.Join(' ', lacking);
+        return drawn;
     }
+
+    // ── Words ───────────────────────────────────────────────────────────────
 
     // ── Look ────────────────────────────────────────────────────────────────
 
     /// <summary>A page cut into cells, each the share of it that is ink, and the cells its ink spans.</summary>
     private sealed record Cells(int Width, int Height, double[] Ink, (int Left, int Top)? Box);
 
-    private static Cells Inked(SKBitmap page)
+    private static Cells Inked(SKBitmap page, int side)
     {
-        var width = Math.Max(1, page.Width / Cell);
-        var height = Math.Max(1, page.Height / Cell);
+        var width = Math.Max(1, page.Width / side);
+        var height = Math.Max(1, page.Height / side);
         var ink = new double[width * height];
         var pixels = SkiaPictures.Bgra(page, page.Width, page.Height);
 
-        for (var y = 0; y < height * Cell && y < page.Height; y++)
-            for (var x = 0; x < width * Cell && x < page.Width; x++)
+        for (var y = 0; y < height * side && y < page.Height; y++)
+            for (var x = 0; x < width * side && x < page.Width; x++)
             {
                 var at = ((y * page.Width) + x) * 4;
                 var alpha = pixels[at + 3] / 255.0;
                 var light = ((pixels[at] * 0.114) + (pixels[at + 1] * 0.587) + (pixels[at + 2] * 0.299)) / 255.0;
-                ink[((y / Cell) * width) + (x / Cell)] += alpha * (1 - light);
+                ink[((y / side) * width) + (x / side)] += alpha * (1 - light);
             }
 
         int? left = null, top = null;
@@ -443,8 +489,8 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         {
             var (x, y) = (cell % width, cell / width);
 
-            // The sheet's own edge is not the page's ink: our paper is drawn with its outline, theirs bare.
-            ink[cell] = x < Edge || y < Edge || x >= width - Edge || y >= height - Edge ? 0 : ink[cell] / (Cell * Cell);
+            // The sheet's own edge is not the page's ink: our paper is drawn with its outline, theirs with the edge their screen draws round it.
+            ink[cell] = x < Edge || y < Edge || x >= width - Edge || y >= height - Edge ? 0 : ink[cell] / (side * side);
             if (ink[cell] < 0.02) continue;
             left = Math.Min(left ?? x, x);
             top ??= y;
@@ -496,19 +542,19 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     /// <summary>Ours beside theirs, each at half size, written to <paramref name="path"/>.</summary>
     private static void Beside(SKBitmap ours, SKBitmap theirs, string path)
     {
-        var width = Math.Max(ours.Width, theirs.Width) / 2;
-        var height = Math.Max(ours.Height, theirs.Height) / 2;
+        // Pixel for pixel: the two were drawn at one resolution, and how each set its letters is what is looked at.
+        var width = Math.Max(ours.Width, theirs.Width);
+        var height = Math.Max(ours.Height, theirs.Height);
 
         using var both = new SKBitmap((width * 2) + 8, height);
         using (var canvas = new SKCanvas(both))
         {
             canvas.Clear(new SKColor(0x80, 0x80, 0x80));
-            using var paint = new SKPaint();
             using var image = SKImage.FromBitmap(ours);
             using var other = SKImage.FromBitmap(theirs);
-            var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
-            canvas.DrawImage(image, new SKRect(0, 0, ours.Width / 2f, ours.Height / 2f), sampling, paint);
-            canvas.DrawImage(other, new SKRect(width + 8, 0, width + 8 + (theirs.Width / 2f), theirs.Height / 2f), sampling, paint);
+            var asIs = new SKSamplingOptions(SKFilterMode.Nearest);
+            canvas.DrawImage(image, 0, 0, asIs);
+            canvas.DrawImage(other, width + 8, 0, asIs);
         }
 
         File.WriteAllBytes(path, SkiaPictures.Png(both));
@@ -526,19 +572,19 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
 
         var measured = all.Where(static row => row.Measured).ToList();
         text.Append(CultureInfo.InvariantCulture, $"\n{measured.Count} measured against {reference.Name}\n");
-        Distribution(text, "recall", measured.Select(static row => row.Recall));
-        Distribution(text, "precision", measured.Select(static row => row.Precision));
-        Distribution(text, "anywhere", measured.Select(static row => row.Anywhere));
         Distribution(text, "similarity", measured.Select(static row => row.Similarity));
         Distribution(text, "|dx| mm", measured.Select(static row => row.Dx is { } dx ? Math.Abs(dx) : (double?)null));
         Distribution(text, "|dy| mm", measured.Select(static row => row.Dy is { } dy ? Math.Abs(dy) : (double?)null));
-        Distribution(text, "ms", all.Where(static row => row.Status == "ok").Select(static row => (double?)row.Ms));
+        var laid = all.Where(static row => row.Took is not null).ToList();
+        text.Append(CultureInfo.InvariantCulture, $"\n{laid.Count} laid, from the file to the first page painted, in ms\n");
+        Distribution(text, "ms", laid.Select(static row => (double?)row.Ms));
+        Distribution(text, "read", laid.Select(static row => row.Took?.Read));
+        Distribution(text, "parse", laid.Select(static row => row.Took?.Parse));
+        Distribution(text, "lay", laid.Select(static row => row.Took?.Lay));
+        Distribution(text, "sheet 1", laid.Select(static row => row.Took?.Sheet));
+        Distribution(text, "paint", laid.Select(static row => row.Took?.Paint));
 
-        Worst(text, $"words {reference.Name} sets on page 1 that we draw nowhere",
-              measured.Where(static row => row.Anywhere is not null && row.TheirWords >= 5).OrderBy(static row => row.Anywhere));
-        Worst(text, "first pages least alike", measured.Where(static row => row.Similarity is not null).OrderBy(static row => row.Similarity));
-        Worst(text, $"first pages breaking furthest from {reference.Name}'s",
-              measured.Where(static row => row.Recall is not null && row.Anywhere >= 0.9).OrderBy(static row => Math.Min(row.Recall!.Value, row.Precision!.Value)));
+        Worst(text, "first pages least alike", measured.OrderBy(static row => row.Similarity));
         Worst(text, "slowest", all.OrderByDescending(static row => row.Ms));
         Worst(text, "not laid", all.Where(static row => row.Status is "escaped" or "timeout" or "unreadable" or "not text" or "drew nothing"));
 
@@ -560,7 +606,7 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         text.Append("\n== ").Append(title).Append('\n');
         foreach (var row in rows.Take(30))
             text.Append(CultureInfo.InvariantCulture,
-                        $"  {row.Id}  {row.Status}  {row.Ms}ms  sheets {row.Sheets}  words {row.TheirWords}/{row.OurWords}  recall {F(row.Recall)}  precision {F(row.Precision)}  anywhere {F(row.Anywhere)}  similarity {F(row.Similarity)}  dx {F(row.Dx)}  dy {F(row.Dy)}  {row.Notes}\n");
+                        $"  {row.Id}  {row.Status}  {row.Ms}ms  sheets {row.Sheets}  similarity {F(row.Similarity)}  dx {F(row.Dx)}  dy {F(row.Dy)}  {row.Notes}\n");
     }
 
     private string Review(List<Held> all)
@@ -573,13 +619,12 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
             html.Append("<h1>").Append(WebUtility.HtmlEncode(title)).Append("</h1>");
             foreach (var row in rows.Take(Reviewed))
                 html.Append("<h2>").Append(row.Id).Append("</h2><p>")
-                    .Append(CultureInfo.InvariantCulture, $"recall {F(row.Recall)} · precision {F(row.Precision)} · anywhere {F(row.Anywhere)} · similarity {F(row.Similarity)} · dx {F(row.Dx)} · dy {F(row.Dy)} mm · {row.Ms} ms · {row.Sheets} sheet(s)")
+                    .Append(CultureInfo.InvariantCulture, $"similarity {F(row.Similarity)} · dx {F(row.Dx)} · dy {F(row.Dy)} mm · {row.Ms} ms · {row.Sheets} sheet(s)")
                     .Append("</p><p>ours (left) · ").Append(WebUtility.HtmlEncode(reference.Name)).Append(" (right)</p><img loading=lazy src=\"pages/").Append(row.Id).Append(".png\">");
         }
 
         var measured = all.Where(static row => row.Measured).ToList();
-        Section("Least alike", measured.Where(static row => row.Similarity is not null).OrderBy(static row => row.Similarity));
-        Section("Words not drawn", measured.Where(static row => row.Anywhere is not null && row.TheirWords >= 5).OrderBy(static row => row.Anywhere));
+        Section("Least alike", measured.OrderBy(static row => row.Similarity));
 
         return html.ToString();
     }

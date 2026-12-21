@@ -202,7 +202,7 @@ internal sealed class ChartScene
                    : Colour(entry.FontColor);
 
         var argb = colour ?? 0xFF595959;
-        return new ChartFont(Medium.Face(face, bold ? 700 : 400, italic), face, Math.Max(1, size), argb, Ink(argb), bold, italic, look.Rotation, look.Vertical);
+        return new ChartFont(Canvas.Face(face, bold ? 700 : 400, italic), face, Math.Max(1, size), argb, Ink(argb), bold, italic, look.Rotation, look.Vertical);
     }
 
     /// <summary>One line of plain text as shaped in <paramref name="font"/>.</summary>

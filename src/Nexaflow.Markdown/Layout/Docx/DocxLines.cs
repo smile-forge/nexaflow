@@ -15,6 +15,12 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
 {
     private ILayoutMedium Medium => types.Medium;
 
+    /// <summary>
+    /// How much of its width each space between words may give up so that one more word fits a justified line: a quarter, as Word 2013 and
+    /// later lay a document out (compatibility mode 15). Word 2010 and earlier give up none.
+    /// </summary>
+    private const double SpaceSqueeze = 0.25;
+
     /// <summary>What lines are set of: words of one look, a tab, a break, a label, something drawn.</summary>
     private sealed class Atom
     {
@@ -58,6 +64,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             Start = DocxUnits.Dip(look.Start ?? 0), End = width - DocxUnits.Dip(look.End ?? 0), FirstLine = DocxUnits.Dip(look.FirstLineIndent),
             RightToLeft = look.RightToLeft == true, First = resume == default,
             Hyphenates = types.Facts.Settings.AutoHyphenation && look.SuppressAutoHyphens != true, Hyphens = resume.Hyphens,
+            Squeezes = types.Facts.Settings.CompatibilityMode >= 15 && look.Justification is "both" or "distribute",
         };
 
         var guess = room is null ? 0 : this.MarkHeight(node, behind);
@@ -97,6 +104,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         public required bool RightToLeft;
         public required bool First;
 
+        /// <summary>Whether the spaces between its words give up some of their width so that one more word fits (<see cref="SpaceSqueeze"/>).</summary>
+        public required bool Squeezes;
+
         /// <summary>The line's stretches of room, from the paragraph's start side, and where among the line's atoms each stretch's own start.</summary>
         public readonly List<(double Start, double End)> Rooms = [];
         public readonly List<int> Opens = [];
@@ -134,6 +144,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         setting.Opens.Add(0);
         var spot = 0;
         var x = setting.Rooms[0].Start;
+
+        // What the spaces between the words in the stretch of room being filled may give up, since its last tab: room a word may also take.
+        var given = 0.0;
         string? breaks = null;
         var resume = setting.First || at >= atoms.Count ? default : new DocxResume(atoms[at].Origin, atoms[at].From, setting.Hyphens);
 
@@ -147,6 +160,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             spot++;
             setting.Opens.Add(line.Count);
             x = setting.Rooms[spot].Start;
+            given = 0;
             return true;
         }
 
@@ -191,10 +205,11 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 atom.Text = stop.Kind + "|" + stop.Leader;
                 line.Add(atom);
                 x = stop.At;
+                given = 0;
                 continue;
             }
 
-            if (x + atom.Width > end + 0.01)
+            if (x + atom.Width > end + given + 0.01)
             {
                 // A word that does not fit in the line's last stretch of room is hyphenated where it may be, as far along as fits with its hyphen.
                 if (spot + 1 >= setting.Rooms.Count && atom is { Item: DocxWordsInline, Space: false } && this.Hyphenating(setting, line, atoms, at, x, end) is { } after)
@@ -259,6 +274,8 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             atom.X = x;
             line.Add(atom);
             x += atom.Advance;
+            if (setting.Squeezes && atom.Item is DocxWordsInline words && atom.To > atom.From && words.Text[atom.To - 1] == ' ')
+                given += SpaceSqueeze * (atom.Advance - atom.Width);
         }
 
         return (Laid(last: true), at);
@@ -529,8 +546,33 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             var spaces = end;
             while (spaces < text.Length && text[spaces] == ' ') spaces++;
 
-            atoms.Add(Measured(new Atom { Item = words, Type = types.Type(words.Look, script, behind), From = at, To = spaces, Space = end == at }));
+            var type = types.Type(words.Look, script, behind);
+            if (type.SmallCapitals) CapitalPieces(words, type, at, spaces, end == at, atoms);
+            else atoms.Add(Measured(new Atom { Item = words, Type = type, From = at, To = spaces, Space = end == at }));
             at = spaces;
+        }
+    }
+
+    /// <summary>
+    /// A word in small capitals, as Word sets it: the letters written in lower case drawn as capitals at the smaller size
+    /// (<see cref="DocxTypesetting.SmallCapital"/>), every other character at the run's own — cut where the two meet, the pieces held together so
+    /// no line breaks between them.
+    /// </summary>
+    private void CapitalPieces(DocxWordsInline words, DocxType type, int from, int to, bool space, List<Atom> atoms)
+    {
+        var text = words.Text;
+        static bool Lower(char c) => char.ToUpperInvariant(c) != c;
+        for (var at = from; at < to;)
+        {
+            var lower = Lower(text[at]);
+            var end = at + 1;
+            while (end < to && (Lower(text[end]) == lower || (!lower && text[end] == ' '))) end++;
+
+            atoms.Add(Measured(new Atom
+            {
+                Item = words, Type = lower ? types.SmallCapital(type) : type, From = at, To = end, Space = space, BreaksAfter = end == to,
+            }));
+            at = end;
         }
     }
 
@@ -541,8 +583,11 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                                  && words.Look.Fonts?.Ascii == words.Look.Fonts?.HighAnsi);
     }
 
-    /// <summary>Whether a line may break before <paramref name="at"/>: after a hyphen or a dash written in a word.</summary>
-    private static bool Breaking(string text, int at, int wordStart) => at > wordStart && text[at - 1] is '-' or '\u2010' or '\u2013' or '\u2014' or '/';
+    /// <summary>
+    /// Whether a line may break inside a word at <paramref name="at"/>, as Word breaks one: after a hyphen or a dash written in it. A slash is no such
+    /// place — Word keeps <c>and/or</c> and a path whole, and cuts one only where it is wider than its line.
+    /// </summary>
+    private static bool Breaking(string text, int at, int wordStart) => at > wordStart && text[at - 1] is '-' or '\u2010' or '\u2013' or '\u2014';
 
     private Atom Measured(Atom atom)
     {
@@ -700,6 +745,18 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         foreach (var atom in drawn.Count > 0 ? drawn : [new Atom { Item = new DocxTabInline(paragraph, node.Mark), Type = types.Type(node.Mark, DocxScript.Ascii, behind) }])
         {
             var (above, below) = Metrics(atom.Type);
+
+            // A list's label raises its line by how far its characters reach above it, but how far they hang below is never counted:
+            // Word's lines are as deep as their text's. A label drawing nothing — none, or the room after it — raises nothing.
+            if (atom.Label)
+            {
+                if (atom.Text.Trim().Length == 0) continue;
+
+                ascent = Math.Max(ascent, above + Math.Max(0, atom.Type.Lift));
+                text = Math.Max(text, above);
+                continue;
+            }
+
             text = Math.Max(text, above + below);
             if (atom.Item is DocxObjectInline drawnObject)
             {
@@ -716,6 +773,15 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 foreach (var (_, type, _) in RubySet(ruby.Over, behind).Set)
                     ascent = Math.Max(ascent, DocxUnits.Dip(ruby.Raise) + Metrics(type).Above);
             }
+
+        // A line holding only a label — or nothing — is as deep as the paragraph's mark, or the break it ends at.
+        if (drawn.All(static atom => atom.Label) && drawn.Count > 0)
+        {
+            var (above, below) = Metrics(types.Type(node.Mark, DocxScript.Ascii, behind));
+            ascent = Math.Max(ascent, above);
+            descent = Math.Max(descent, below);
+            text = Math.Max(text, above + below);
+        }
 
         if (atoms.Count > 0 && atoms[^1].Break is not null && drawn.Count == 0)
         {
@@ -742,16 +808,18 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             var upTo = spot + 1 < setting.Opens.Count ? setting.Opens[spot + 1] : atoms.Count;
             var inRoom = atoms.GetRange(setting.Opens[spot], upTo - setting.Opens[spot]).Where(atom => atom.Break is null).ToList();
             var (start, end) = setting.Rooms[spot];
-            var room = Math.Max(0, end - (inRoom.Count == 0 ? start : TrimmedEnd(inRoom)));
+            var room = end - (inRoom.Count == 0 ? start : TrimmedEnd(inRoom));
             shifts[spot] = justification switch
             {
-                "center" => room / 2,
-                "right" or "end" => room,
+                "center" => Math.Max(0, room) / 2,
+                "right" or "end" => Math.Max(0, room),
                 _ => 0,
             };
 
+            // A stretch that took a word by squeezing its spaces is narrowed back into its room — its line's last stretch too, as Word sets it.
             var ends = spot == setting.Opens.Count - 1;
-            var widen = justification is "both" or "distribute" && (!ends || ((!last || justification == "distribute") && breaks is null)) ? room : 0;
+            var widen = room < 0 ? (setting.Squeezes ? room : 0)
+                      : justification is "both" or "distribute" && (!ends || ((!last || justification == "distribute") && breaks is null)) ? room : 0;
             Justified(inRoom, widen, shifts[spot]);
         }
 
@@ -1141,6 +1209,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         };
 
         build.Open(DocxPieceKinds.Label, null, new LayoutPoint(x, baseline - glyphs.Baseline - atom.Type.Lift), LayoutStops.None);
+
+        // Highlighted or shaded as its paragraph's mark is, behind the label alone: the room after it is not.
+        if (atom.Type.Wash is { } wash) build.Draw(new WashMark(new LayoutRect(0, 0, glyphs.WidthWithSpace, glyphs.Height), types.Ink(wash)));
         build.Draw(new TextMark(glyphs, default, atom.Type.Ink));
         build.Close();
     }

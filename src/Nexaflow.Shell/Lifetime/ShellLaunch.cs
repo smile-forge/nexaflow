@@ -249,6 +249,8 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
             _updates);
         _host = host;
 
+        // Faces programs keep beside the installed ones — Office's cloud fonts — found by the names documents give them, as Word finds them.
+        SystemFaces.Include(host.Native.ProgramFonts.Files().Select(file => (Func<Stream>)(() => File.OpenRead(file))));
         // Every window asks its file icons, the pictures in files' resources and cloud files' sync states of IO's caches, which the
         // host has just bound to what this OS answers.
         Application.Current!.Styles.Add(ShellPictures.OnEveryWindow(ShellFileIcons.Shared, ShellResourceIcons.Shared, ShellCloudStatuses.Shared));

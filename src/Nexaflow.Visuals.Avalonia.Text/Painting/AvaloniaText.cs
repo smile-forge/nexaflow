@@ -35,9 +35,9 @@ public sealed class AvaloniaText : IShapedText
 
     private readonly AvaloniaFace _face;
     private readonly double _size;
-    private readonly IBrush _ink;
+    private readonly AvaloniaInk _ink;
     private readonly TextLines _lines;
-    private readonly IBrush? _dots;
+    private readonly AvaloniaInk? _dots;
     private readonly IReadOnlyList<(int Start, int Length, AvaloniaFace Face)> _faces;
     private readonly CultureInfo _culture;
 
@@ -54,7 +54,7 @@ public sealed class AvaloniaText : IShapedText
     private int[]? _breaks;
 
     /// <param name="faces">Stretches set in a face of their own, from where each starts and for how many characters.</param>
-    public AvaloniaText(string text, AvaloniaFace face, double size, IBrush ink, TextLines lines, IBrush? dots,
+    public AvaloniaText(string text, AvaloniaFace face, double size, AvaloniaInk ink, TextLines lines, AvaloniaInk? dots,
                         IReadOnlyList<(int Start, int Length, AvaloniaFace Face)>? faces, CultureInfo culture, double letterSpacing = 0,
                         LayoutFontFeatures features = LayoutFontFeatures.FontsOwn)
     {
@@ -171,10 +171,14 @@ public sealed class AvaloniaText : IShapedText
         }
     }
 
-    /// <summary>The run drawn with its top left at <paramref name="at"/>, its words in <paramref name="ink"/> where they have none of their own.</summary>
-    internal void Draw(DrawingContext dc, Point at, IBrush? ink)
+    /// <summary>
+    /// Draws the run with its top left at <paramref name="at"/>, in <paramref name="ink"/>: each glyph run as <paramref name="letters"/> draw
+    /// letters, placed where Avalonia would draw it, and its rules — and says how far what it drew reaches, where it is <paramref name="measuring"/>
+    /// it: each glyph run's box and each rule.
+    /// </summary>
+    internal SKRect Draw(SKCanvas canvas, SKPaint paint, LayoutPoint at, AvaloniaInk ink, PaintedLetters letters, bool measuring)
     {
-        var brush = ink ?? _ink;
+        var reached = SKRect.Empty;
 
         foreach (var line in Set.Lines)
         {
@@ -187,55 +191,102 @@ public sealed class AvaloniaText : IShapedText
             {
                 if (runs[each] is not ShapedTextRun shaped) continue;
 
+                // Where Avalonia draws a glyph run: its baseline origin, in a frame moved so that origin's height is the line's baseline.
                 var glyphs = shaped.GlyphRun;
-                using (dc.PushTransform(Matrix.CreateTranslation(x, baseline - glyphs.BaselineOrigin.Y)))
-                    dc.DrawGlyphRun(brush, glyphs);
+                var top = baseline - glyphs.BaselineOrigin.Y;
+                var bounds = glyphs.Bounds;
+                var area = SKRect.Create((float)(x + bounds.X), (float)(top + bounds.Y), (float)bounds.Width, (float)bounds.Height);
 
-                if (_lines != TextLines.None) Rules(dc, shaped, x, baseline, brush);
+                if (letters.Blob(glyphs) is { } blob && Filling(paint, ink, area))
+                {
+                    if (letters.WordGreys) paint.MaskFilter = PaintedLetters.WordLevels;
+                    canvas.DrawText(blob, (float)(x + glyphs.BaselineOrigin.X), (float)baseline, paint);
+                    if (measuring) reached = Joined(reached, area);
+                }
+
+                if (_lines != TextLines.None) reached = Joined(reached, Rules(canvas, paint, shaped, x, baseline, ink));
 
                 x += shaped.Size.Width;
             }
         }
+
+        return reached;
     }
 
     /// <summary>
     /// The rules drawn through and under one shaped run, at the place and thickness its face's tables say — strike, then underline,
-    /// then dots a little below the underline, as a document's builder asks for them.
+    /// then dots a little below the underline, as a document's builder asks for them — and how far they reach.
     /// </summary>
-    private void Rules(DrawingContext dc, ShapedTextRun run, double x, double baseline, IBrush brush)
+    private SKRect Rules(SKCanvas canvas, SKPaint paint, ShapedTextRun run, double x, double baseline, AvaloniaInk ink)
     {
         var tables = run.Properties.Typeface.GlyphTypeface is { } typeface ? FaceTables.Of(typeface) : null;
         var size = run.Properties.FontRenderingEmSize;
         var width = run.Size.Width;
+        var reached = SKRect.Empty;
 
         if (_lines.HasFlag(TextLines.Through))
         {
             var (position, thickness) = tables is { } strike ? (strike.StrikeoutPosition, strike.StrikeoutThickness) : (0.25, 0.05);
-            Rule(dc, brush, x, baseline - (position * size), width, Math.Max(thickness * size, 1));
+            reached = Joined(reached, Rule(canvas, paint, ink, x, baseline - (position * size), width, Math.Max(thickness * size, 1)));
         }
 
         if (_lines.HasFlag(TextLines.Under))
         {
             var (position, thickness) = tables is { } under ? (under.UnderlinePosition, under.UnderlineThickness) : (-0.1, 0.05);
-            Rule(dc, brush, x, baseline - (position * size), width, Math.Max(thickness * size, 1));
+            reached = Joined(reached, Rule(canvas, paint, ink, x, baseline - (position * size), width, Math.Max(thickness * size, 1)));
         }
 
         if (_lines.HasFlag(TextLines.Dotted) && _dots is { } dots)
         {
             var position = tables?.UnderlinePosition ?? -0.1;
-            var y = baseline - (position * size) + DotsBelow;
-            dc.DrawLine(Dotted(dots), new Point(x, y), new Point(x + width, y));
+            var y = (float)(baseline - (position * size) + DotsBelow);
+            var area = SKRect.Create((float)x, y - 0.5f, (float)width, 1);
+            if (Filling(paint, dots, area))
+            {
+                paint.Style = SKPaintStyle.Stroke;
+                paint.StrokeWidth = 1;
+                paint.PathEffect = Dots;
+                canvas.DrawLine((float)x, y, (float)(x + width), y, paint);
+                reached = Joined(reached, area);
+            }
         }
+
+        return reached;
     }
 
     /// <summary>How far below the underline a rule of dots is set, so it reads as a hint rather than as a link.</summary>
     private const double DotsBelow = 2;
 
-    private static void Rule(DrawingContext dc, IBrush brush, double x, double centre, double width, double thickness) =>
-        dc.FillRectangle(brush, new Rect(x, centre - (thickness / 2), width, thickness));
+    /// <summary>A rule <paramref name="thickness"/> thick about <paramref name="centre"/>, filled in <paramref name="ink"/>; how far it reaches.</summary>
+    private static SKRect Rule(SKCanvas canvas, SKPaint paint, AvaloniaInk ink, double x, double centre, double width, double thickness)
+    {
+        var area = SKRect.Create((float)x, (float)(centre - (thickness / 2)), (float)width, (float)thickness);
+        if (!Filling(paint, ink, area)) return SKRect.Empty;
 
-    /// <summary>The pen a rule of dots is drawn with: a dot, then a gap twice as long.</summary>
-    private static IPen Dotted(IBrush ink) => new ImmutablePen(ink is IImmutableBrush immutable ? immutable : ink.ToImmutable(), 1, new ImmutableDashStyle([1, 2], 0));
+        canvas.DrawRect(area, paint);
+        return area;
+    }
+
+    /// <summary>Readies <paramref name="paint"/> to fill <paramref name="target"/> with <paramref name="ink"/>, smoothed; false where it paints nothing there.</summary>
+    private static bool Filling(SKPaint paint, AvaloniaInk ink, SKRect target)
+    {
+        paint.Reset();
+        paint.IsAntialias = true;
+        return ink.Paint.Into(paint, target);
+    }
+
+    /// <summary><paramref name="area"/> taken into <paramref name="reached"/>, an empty one adding nothing.</summary>
+    private static SKRect Joined(SKRect reached, SKRect area)
+    {
+        if (area.IsEmpty) return reached;
+        if (reached.IsEmpty) return area;
+
+        reached.Union(area);
+        return reached;
+    }
+
+    /// <summary>How a rule of dots is broken: a dot, then a gap twice as long, a pixel each.</summary>
+    private static readonly SKPathEffect Dots = SKPathEffect.CreateDash([1, 2], 0);
 
     /// <summary>The outline of every letter of the run, with its top left at <paramref name="origin"/> — or null where it has none.</summary>
     internal SKPath? Outline(LayoutPoint origin)
@@ -503,7 +554,7 @@ public sealed class AvaloniaText : IShapedText
     }
 
     private TextRunProperties Setting(AvaloniaFace face) =>
-        new GenericTextRunProperties(face.Typeface, _size, null, _ink, null, BaselineAlignment.Baseline, _culture, _features);
+        new GenericTextRunProperties(face.Typeface, _size, null, null, null, BaselineAlignment.Baseline, _culture, _features);
 
     /// <summary>
     /// How far above and below its baseline a line holding <paramref name="from"/> to <paramref name="to"/> reaches, as WPF stands it: the

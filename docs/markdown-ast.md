@@ -49,6 +49,16 @@ the face the system falls back to, whatever was set before it — so the same so
 Another toolkit's surface would be a second painter over the same engine, and `EngineAssemblyRulesTests` holds the engine to
 reaching no toolkit.
 
+The painter (`AvaloniaPainter`) draws with Skia, each thing as Avalonia's own Skia drawing would draw it — the same paints, pens,
+samplings and clips. An Avalonia drawing context is handed a recording of the paint (an `SKPicture`), played onto its canvas
+when it is drawn; a kept picture is a recording played inside it, kept per ink and per way of drawing letters; a sheet for the
+printer is painted straight onto the XPS page's canvas. An ink is what Skia paints with (`InkPaint`: a colour, a gradient, or a
+shader made of a picture, a repeated cell or a mask's levels), a gradient's or a picture's transform carrying it about the origin
+of where it is drawn, as `ILayoutMedium` says. A fade fades what a piece holds as one. Letters are drawn from text blobs of the
+face's own Skia typeface — `SystemFaces` and `AvaloniaFonts` say which typeface each face they open is (`SkiaFace.Remember`) — with
+the font settings Avalonia's text options give (`PaintedLetters`); smoothed in grey, they are drawn with Word's levels of grey
+rather than Skia's lighter curve, so a page reads as heavy as Word's screen shows it.
+
 ## 1. The two trees
 
 The AST and the layout tree are different structures with different shapes, and confusing them is the most expensive
@@ -548,6 +558,15 @@ stands and know nothing of sliding. A sideways turn of the wheel slides the box 
 thumb and dragging slides it as far as the thumb goes, and pressing the bar either side of the thumb slides it a boxful; a
 place brought onto the page — the caret as it moves, a match gone to — that a box has slid out of view is slid into it first
 (`ContentEngine.SlideOnto`).
+
+**Which way the reader writes in is the engine's too.** A language written in more than one way names them
+(`ContentLanguage.Modes`) — Word its body, and its pages' headers and footers — and the engine keeps the one the reader went into, the
+first until they go into another, handing it to the builder as folds are (`LayoutHost.Mode`): none where the content is only read, so paper
+draws all of it as it is. A builder draws what is not written in as it means to — Word half as strong — and fences it off
+(`LayoutBuilder.Fence`): drawn and pressed as it is, and answering what it says two presses mean, but with no place in it for a caret, so
+nothing in it is picked out or written in; a tree it puts down offers none either. Two presses on it go into its way of writing
+(`LayoutVerbs.Enter`), which the engine does — laying the content again, its laying kept only in the way it was laid (`LaidUnit.Mode`) — and
+the caret goes down where they landed.
 
 **What the host says that the source does not** — where pictures are found, how links look, what diagrams are bound
 against — is the engine's `Inputs` (`ContentInputs`), and what a language's stages read. Setting them, or `Forget`,
@@ -1438,9 +1457,39 @@ settings laid over their style's one by one (`DocxFrame.Over`) — what it names
 text has come to. It is as wide and as tall as it says, or as its words come to, placed against the page, its margins or the text,
 and keeps the text round it off as a float does — one set in line with the text (`yAlign="inline"`) standing where the text has
 come to and taking its height among it, as a paragraph does; a header's or footer's frames keep the body's text off from the start of every
-page. A drop cap is a frame set beside the first lines of the paragraph after it, or in the margin before them. A block that cannot
+page. A frame with no width of its own is as wide as its widest line set in the column's width, whatever it is placed against. A drop
+cap is a frame set beside the first lines of the paragraph after it, or in the margin before them. A block that cannot
 be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
+
+A picture kept as a Windows metafile — Word's and RTF's previews of what they embed, an equation, a chart pasted in — is played
+here as Windows plays it, and laid like anything else (`Layout/Metafiles/`). `MetafilePictures.Laid` reads an enhanced metafile
+(`EmfPlayer`) or one of the older kind, placeable or not (`WmfPlayer`), onto one GDI device (`GdiDevice`): its map mode, window and
+viewport, world transform, the pens, brushes and fonts it selects, its paths and clip, and what each save keeps until its restore —
+everything built in the metafile's own units and carried to the picture's by one matrix. A cosmetic pen is a pixel of the screen
+wide, as GDI draws on the device it plays onto rather than the one the metafile was written for. Each character is set where its
+advances put it, and a symbol font's bytes are drawn from where it keeps them. Raster operations into one rectangle are worked out
+together, bit by bit, as GDI's truth tables say (`GdiRaster`), so a mask and its picture leave the page showing where they leave it.
+EMF+ (`EmfPlusPlayer`) draws instead of the GDI records standing for it, until it hands the device back, as GDI+ plays it. The
+surface paints the tree when a document holds such a picture (`PictureDecoding`), twice as fine as the page; no system plays one.
+
+A list's label looks as its paragraph's mark does, with its level's own look laid over it, and is highlighted or shaded as the mark is. It
+raises its line by how far it reaches above the baseline, never by how far it hangs below — Word's lines are as deep as their text — and a
+label drawing nothing raises nothing. Small capitals draw a letter written in lower case as a capital four fifths as large, to the half
+point (`DocxTypesetting.SmallCapital`). Both were measured from Word's own pages.
+
+A document is written in its body or in its pages' headers and footers, as Word's is (`DocxModes`): the pages put whichever is not written in
+down half as strong and fenced off (`DocxPieceKinds.Faint`) — its headers, footers and what floats in them, or its body with its notes, line
+numbers and floats — and two presses anywhere in the band it stands in go into it. A run of pages is kept only in the way of writing it was
+put together in.
+
+Every run, drawing and chart is set in the face Word draws it in on this machine (`DocxStandIns`). The medium holds only a face
+that answers to the name (`ILayoutMedium.Holds`) — a family the platform knows, a face's own family or PostScript name, or a font
+a program keeps beside the installed ones, Office's cloud fonts among them (`SystemFaces`) — never one it matched a like name to,
+which would depend on what was drawn before. A family it does not hold is stood in for as Word's own pages show: another name the
+font table gives it (`DocxFontTable`), the family left when a PostScript or Acrobat style is cut from the name (`Helvetica-Bold`,
+`Arial,Bold`), Word's own list (Times, Helvetica, Courier and their kin), and otherwise Cambria where the table calls the face roman
+or does not list it, Calibri for any other.
 
 ## The oracles
 
@@ -1466,10 +1515,12 @@ saying where it came from, nothing is shown as written for want of a reading, an
 what it says read whole (`MarkdownCorpusTests`).
 
 A Word document is held to the page Word draws of it. `DocxCorpusFidelityTests` (`NEXAFLOW_DOCX_CORPUS`) lays every document
-of a corpus as the Writing page lays it and compares its first page with Word's own rendering of it: which words each sets on
-the page, where, and how much of the ink the two pages share. What a release is held to is written beside it
-(`docx-word-bar.txt`): the targets, the baselines no sweep may fall below, raised as the work reaches higher, and the gates
-every document passes or is let through by a ledger (`docx-word-ledger.txt`), each under why — a ratchet that only shrinks.
+of a corpus as the Writing page lays it — written in, in its body, its headers and footers drawn faint as Word's screen draws them, rather than
+laid for paper — and compares its first page with the page Word draws of it on screen — Print Layout at
+100 % on a display at 100 % scaling, its letters smoothed as that screen smooths them, ours painted the same way: how much of the
+ink the two pages share, and where each page's ink starts. What a release is held to is written beside it (`docx-word-bar.txt`): the
+targets, the baselines no sweep may fall below, raised as the work reaches higher, and the gates every document passes — its
+first page nearly Word's — or is let through by a ledger (`docx-word-ledger.txt`), each under why — a ratchet that only shrinks.
 
 Refactoring guards are opt-in and run beside any change to how content is reached: `LayoutSnapshotTests`
 (`NEXAFLOW_LAYOUT_SNAPSHOTS`) holds every piece of every sample to a recorded layout, and `DiagramSnapshotTests`

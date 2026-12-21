@@ -76,6 +76,12 @@ public sealed record LayoutHost(LayoutStanding Standing, LayoutNesting Nesting)
     /// what a builder made of a piece, kept by the piece and set down again for where it now stands. Null where nothing keeps it.
     /// </summary>
     public StageMemory? Memory { get; init; }
+
+    /// <summary>
+    /// Which of the ways its language is written in the reader is writing in (<see cref="ContentLanguage.Modes"/>) — null where the content
+    /// is not being written in, laid for paper among it, or its language is written in one way only.
+    /// </summary>
+    public string? Mode { get; init; }
 }
 
 /// <summary>
@@ -180,6 +186,9 @@ public abstract class ContentBuilder
 
     /// <summary>Whether the host asks for a line too long for the room to carry on in rows beneath (<see cref="LayoutHost.WrapsLines"/>).</summary>
     protected bool WrapsLines => _host.WrapsLines;
+
+    /// <summary>Which of the ways its language is written in the reader is writing in, as its host says (<see cref="LayoutHost.Mode"/>).</summary>
+    protected string? Mode => _host.Mode;
 
     /// <summary>Lays the source out. Never null, and never throws.</summary>
     public Laid Lay(double room = double.PositiveInfinity)

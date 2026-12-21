@@ -277,17 +277,14 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
         // Which list it is an item of is said by what it is set in before the list's level is laid over it.
         var before = styles.Paragraph(direct, place.Table?.Paragraph, null);
         DocxListLevel? level = null;
-        DocxListLabel? label = null;
-
-        if (before.NumberingId is { } list and not 0)
-        {
-            var at = Math.Clamp(before.NumberingLevel ?? 0, 0, 8);
-            level = place.Facts.Numbering.Level(list, at);
-            if (level is not null) label = place.Counters.Counted(list, level, place.Facts, place.Table?.Run);
-        }
+        var list = before.NumberingId ?? 0;
+        if (list != 0) level = place.Facts.Numbering.Level(list, Math.Clamp(before.NumberingLevel ?? 0, 0, 8));
 
         var look = level?.Paragraph is null ? before : styles.Paragraph(direct, place.Table?.Paragraph, level.Paragraph);
         var mark = styles.Run(DocxRunLook.Of(properties?.Child(DocxSpaces.W, "rPr")), look.Style, place.Table?.Run);
+
+        // A label looks as the paragraph's mark does, with its level's own look laid over it.
+        var label = level is null ? null : place.Counters.Counted(list, level, mark);
         var section = properties?.Child(DocxSpaces.W, "sectPr") is { } ends ? DocxSection.Of(ends) : null;
 
         var inside = (DocxElement)Children(paragraph, place with { ParagraphStyle = look.Style, InParagraph = true });
@@ -606,7 +603,7 @@ internal sealed class DocxCounters(DocxNumbering numbering)
 {
     private readonly Dictionary<(int Definition, int List), int?[]> _counts = [];
 
-    public DocxListLabel? Counted(int list, DocxListLevel level, DocxFacts facts, DocxRunLook? table)
+    public DocxListLabel? Counted(int list, DocxListLevel level, DocxRunLook mark)
     {
         if (numbering.DefinitionOf(list) is not { } definition) return null;
 
@@ -625,7 +622,7 @@ internal sealed class DocxCounters(DocxNumbering numbering)
         for (var at = 0; at <= level.Level; at++) said[at] = counts[at] ?? numbering.Level(list, at)?.Start ?? 1;
 
         var text = level.Format == "bullet" ? level.Text : numbering.Label(list, level, said);
-        var look = facts.Styles.Run(level.Run, null, table);
+        var look = level.Run?.Over(mark) ?? mark;
 
         var picture = level.PictureBullet is { } id && numbering.PictureBullets.ContainsKey(id) ? id : null;
         return new DocxListLabel(text, look, level.Suffix, level.Justification, level.Level, list, picture);

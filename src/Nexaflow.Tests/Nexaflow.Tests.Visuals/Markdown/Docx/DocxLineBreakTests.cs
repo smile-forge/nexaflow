@@ -53,6 +53,16 @@ public class DocxLineBreakTests
     });
 
     [TestMethod]
+    public void AWordHoldingASlash_GoesToTheNextLineWhole_AsWordKeepsIt() => UiThread.Run(() =>
+    {
+        for (var lead = 1; lead <= 30; lead++)
+        {
+            var pieces = Laid(lead, " input/", "outputoutput");
+            Assert.AreEqual(Run(pieces, "input/").Bounds.Y, Run(pieces, "outputoutput").Bounds.Y, 0.5, $"after {lead} words, both sides of the slash on one line");
+        }
+    });
+
+    [TestMethod]
     public void AWordWiderThanItsLine_IsCutWhereTheLineIsFull_HoweverManyRunsItIsWrittenIn() => UiThread.Run(() =>
     {
         var numbers = Enumerable.Range(0, 21).Select(number => number.ToString("000")).ToArray();
@@ -141,5 +151,52 @@ public class DocxLineBreakTests
         // Where the line does not break at it, it takes no room: the word is as wide as it is written without one.
         Assert.AreEqual(Run(Laid(1, " bemärkelser"), "bemärkelser").Bounds.Width,
                         Laid(1, " bemär", "\u00AD", "kelser").Where(piece => "bemär\u00ADkelser".Contains(piece.Words!.Glyphs.Text.Trim(), StringComparison.Ordinal)).Sum(piece => piece.Bounds.Width), 0.5);
+    });
+
+    /// <summary>
+    /// Twelve words of four <c>n</c>s in Times New Roman at 12 points — 288 points of letters and 33 of spaces between them — in a paragraph
+    /// aligned as <paramref name="justification"/> whose room falls short of them by <paramref name="squeeze"/> of their spaces, in a document
+    /// laid out as Word <paramref name="mode"/> lays it (none: one that does not say): how many lines they take, and where the first ends.
+    /// </summary>
+    private static (int Lines, double End, double Room) Squeezed(int? mode, string justification, double squeeze)
+    {
+        const string Relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        var compat = mode is { } version ? $"<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"{version}\"/></w:compat>" : "";
+        var room = Math.Round(6420 - (squeeze * 660));
+        var package = DocxPackageText.Header("/word/_rels/document.xml.rels", DocxPartBytes.Utf8, first: true)
+            + $"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{Relationships}/settings\" Target=\"settings.xml\"/></Relationships>"
+            + DocxPackageText.Header("/word/settings.xml", DocxPartBytes.Utf8, first: false)
+            + $"<w:settings xmlns:w=\"{W}\">{compat}</w:settings>"
+            + DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: false)
+            + $"<w:document xmlns:w=\"{W}\"><w:body><w:p><w:pPr><w:ind w:left=\"0\" w:right=\"{9026 - room}\"/><w:jc w:val=\"{justification}\"/></w:pPr>"
+            + $"<w:r><w:rPr><w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\"/><w:sz w:val=\"24\"/></w:rPr><w:t xml:space=\"preserve\">{string.Join(' ', Enumerable.Repeat("nnnn", 12))}</w:t></w:r></w:p>"
+            + "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>";
+
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
+        var words = page.SelfAndDescendants().Where(piece => piece.Kind == DocxPieceKinds.Words && piece.Words!.Glyphs.Text.Trim().Length > 0).ToList();
+        var lines = words.GroupBy(piece => Math.Round(piece.Bounds.Y)).OrderBy(line => line.Key).ToList();
+        var left = words.Min(piece => piece.Bounds.X);
+        return (lines.Count, lines[0].Max(piece => piece.Bounds.X + piece.Words!.Glyphs.Width) - left, room / 15.0);
+    }
+
+    [TestMethod]
+    public void AJustifiedLine_SqueezesItsSpacesByUpToAQuarter_ToTakeOneMoreWord_AsWord2013AndLaterDo() => UiThread.Run(() =>
+    {
+        // As Word 2013 draws it: the line squeezed by 24% of its spaces stays one line, ending where its room does; by 26%, its last word wraps.
+        var squeezed = Squeezed(15, "both", 0.24);
+        Assert.AreEqual(1, squeezed.Lines, "a quarter of each space is room enough");
+        Assert.AreEqual(squeezed.Room, squeezed.End, 0.5, "the squeezed line ends where its room does");
+        Assert.AreEqual(1, Squeezed(15, "distribute", 0.24).Lines, "distributed, as justified");
+        Assert.AreEqual(2, Squeezed(15, "both", 0.26).Lines, "more than a quarter is not");
+    });
+
+    [TestMethod]
+    public void ALineIsNotSqueezed_WhereItIsNotJustified_OrTheDocumentIsLaidOutAsAnEarlierWord() => UiThread.Run(() =>
+    {
+        Assert.AreEqual(2, Squeezed(15, "left", 0.02).Lines, "a line aligned to its start keeps its spaces whole");
+        Assert.AreEqual(2, Squeezed(14, "both", 0.02).Lines, "Word 2010 squeezes nothing");
+        Assert.AreEqual(2, Squeezed(null, "both", 0.02).Lines, "nor does a document that does not say which Word it is laid out as");
+        Assert.AreEqual(1, Squeezed(15, "both", 0).Lines, "a line that fits as written is one line in any");
     });
 }

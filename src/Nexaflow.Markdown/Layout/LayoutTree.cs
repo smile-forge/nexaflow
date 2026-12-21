@@ -96,6 +96,8 @@ public sealed class LayoutTree
 
     private readonly IReadOnlyDictionary<int, LayoutRect>? _pages;
     private readonly IReadOnlyDictionary<int, LayoutMount>? _mounts;
+
+    private readonly IReadOnlySet<int>? _fences;
     private readonly int[] _across;
     private readonly int[] _acrossAt;
     private readonly int[] _down;
@@ -105,7 +107,7 @@ public sealed class LayoutTree
     internal LayoutTree(ILayoutMedium medium, LayoutStored[] pieces, LayoutMark[] marks, ISourcePart?[] parts, string[] kinds,
                           LayoutPaint?[] paints, LayoutShape?[] regions, LayoutWords?[] words,
                           IReadOnlyDictionary<int, LayoutActions>? acts, IReadOnlyDictionary<int, string>? tips, IReadOnlyDictionary<int, LayoutRect>? pages,
-                          IReadOnlyDictionary<int, LayoutMount>? mounts, int[] across, int[] acrossAt, int[] down, int[] downAt, int[][] runs)
+                          IReadOnlyDictionary<int, LayoutMount>? mounts, IReadOnlySet<int>? fences, int[] across, int[] acrossAt, int[] down, int[] downAt, int[][] runs)
     {
         Medium = medium;
         _pieces = pieces;
@@ -119,6 +121,7 @@ public sealed class LayoutTree
         _tips = tips;
         _pages = pages;
         _mounts = mounts;
+        _fences = fences;
         _across = across;
         _acrossAt = acrossAt;
         _down = down;
@@ -140,6 +143,7 @@ public sealed class LayoutTree
         _acts = tree._acts;
         _tips = tree._tips;
         _pages = tree._pages;
+        _fences = tree._fences;
         _mounts = mounts is null ? tree._mounts : tree._mounts?.ToDictionary(pair => pair.Key, pair => mounts.TryGetValue(pair.Key, out var again) ? again : pair.Value);
         _across = tree._across;
         _acrossAt = tree._acrossAt;
@@ -181,7 +185,7 @@ public sealed class LayoutTree
                                   : a.Trailing != b.Trailing ? (a.Trailing ? -1 : 1)
                                   : b.Against.Depth.CompareTo(a.Against.Depth),
                                   static (before, place) => before.Offset == place.Offset && LayoutQuery.Drawn(before, place))
-        ?? LayoutQuery.PlacesIn(Root);
+        ?? (_fences is null ? LayoutQuery.PlacesIn(Root) : LayoutQuery.Declared(this.OwnPieces()));
 
     /// <summary>Every offset a caret may rest at, ascending, each once — the offsets of <see cref="Places"/>, put together the same way.</summary>
     public IReadOnlyList<int> Stops => _stops ??=
@@ -220,14 +224,14 @@ public sealed class LayoutTree
         for (var at = 1; at < this.Count; at++)
         {
             if (this.MountOf(at) is not { } mount) return null;
-            parts.Add((own(mount.Tree), seen(mount, new LayoutMounted(this, at, null))));
+            parts.Add((Fenced(at) ? Array.Empty<T>() : own(mount.Tree), seen(mount, new LayoutMounted(this, at, null))));
             pieces[at - 1] = at;
         }
 
     // Two trees put down one after the other can share a place only where the last stop of the one is the first of the other.
         var mounts = Enumerable.Range(1, this.Count - 1).Select(at => this.MountOf(at)!).ToArray();
         bool Meet(int before, int after) =>
-            mounts[before].Tree.Spans.Last is { } ended && mounts[after].Tree.Spans.First is { } begun
+            !Fenced(before + 1) && !Fenced(after + 1) && mounts[before].Tree.Spans.Last is { } ended && mounts[after].Tree.Spans.First is { } begun
             && ended + mounts[before].Shift == begun + mounts[after].Shift;
 
         return new MountedList<T>(parts, same, first(this.Root), last(this.Root), pieces, Meet);
@@ -242,7 +246,25 @@ public sealed class LayoutTree
     private IEnumerable<LayoutPiece> OwnPieces()
     {
         for (var at = 0; at < this.Count; at++)
-            if (_mounts is null || !_mounts.ContainsKey(at)) yield return new LayoutPiece(this, at);
+            if ((_mounts is null || !_mounts.ContainsKey(at)) && !Fenced(at)) yield return new LayoutPiece(this, at);
+    }
+
+    /// <summary>Whether the piece at <paramref name="at"/> fences off what it holds itself (<see cref="LayoutBuilder.Fence"/>) — what a tree grafting it carries over.</summary>
+    internal bool Fences(int at) => _fences?.Contains(at) == true;
+
+    /// <summary>
+    /// Whether the piece at <paramref name="at"/> stands inside a fence of this tree — it, or a piece of this tree holding it, fences off what it
+    /// holds — so that it offers no place for a caret, and a tree it puts down none either.
+    /// </summary>
+    internal bool Fenced(int at)
+    {
+        if (_fences is null) return false;
+
+        for (var piece = at; ; piece = _pieces[piece].Parent)
+        {
+            if (_fences.Contains(piece)) return true;
+            if (piece <= 0) return false;
+        }
     }
 
     /// <summary>
@@ -261,7 +283,7 @@ public sealed class LayoutTree
         // Where in the source each tree put down stands, from its first stop to its last.
         var standing = new List<(int From, int To, int At)>(_mounts.Count);
         foreach (var (at, mount) in _mounts)
-            if (mount.Tree.Spans is { First: { } first, Last: { } last }) standing.Add((first + mount.Shift, last + mount.Shift, at));
+            if (!Fenced(at) && mount.Tree.Spans is { First: { } first, Last: { } last }) standing.Add((first + mount.Shift, last + mount.Shift, at));
 
         standing.Sort(static (a, b) => a.From != b.From ? a.From.CompareTo(b.From) : a.At.CompareTo(b.At));
 

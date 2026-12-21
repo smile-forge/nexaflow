@@ -37,26 +37,31 @@ public class SelectionWashTests
     public void TheWashReachesPastTheGlyphItMarks() => VisualsSession.OnUi(() =>
     {
         // The three the report named, and a wide one beside them so the wash cannot simply be the
-        // element: `i` and `l` for width, `a` for height.
-        var formula = Measured("ailW");
-
+        // element: `i` and `l` for width, `a` for height. Read with room round the formula, as a wash
+        // may reach past its edge.
+        const int around = 8;
         foreach (var offset in new[] { 0, 1, 2 })
         {
+            var formula = Measured("ailW");
+            var before = Alone.Painted(formula, around);
             formula.Select(offset, 1);
 
+            // What selecting it changed: the wash, and the letter drawn over it.
+            var wash = AvaloniaHandles.Changed(before.Bgra, Alone.Painted(formula, around).Bgra, before.Width) is { } box
+                ? box.Translate(new PixelVector(-around, -around))
+                : (PixelRect?)null;
             var glyph = formula.LaidOut.Root.Leaves().Single(n => n.Sits().Start == offset);
-            var wash = RectanglesDrawnBy(formula)
-                .Where(r => r.Contains(glyph.Bounds.ToAvalonia()))
-                .OrderBy(r => r.Width * r.Height)
-                .First();
 
             var letter = formula.Document.ToString().Substring(offset, 1);
-            Assert.IsTrue(wash.Width < formula.Bounds.Size.Width,
+            Assert.IsNotNull(wash, $"'{letter}': selecting it showed nothing");
+            var (left, top, right, bottom) = (wash.Value.X, wash.Value.Y, wash.Value.Right, wash.Value.Bottom);
+
+            Assert.IsTrue(wash.Value.Width < formula.Bounds.Size.Width,
                 $"'{letter}': the wash marks the letter, not the formula");
-            Assert.IsTrue(wash.Left < glyph.Bounds.Left && wash.Right > glyph.Bounds.Right,
-                $"'{letter}': {wash.Width} of wash around {glyph.Bounds.Width} of glyph leaves nothing to see");
-            Assert.IsTrue(wash.Top < glyph.Bounds.Top && wash.Bottom > glyph.Bounds.Bottom,
-                $"'{letter}': {wash.Height} of wash around {glyph.Bounds.Height} of glyph leaves nothing to see");
+            Assert.IsTrue(left < glyph.Bounds.Left && right > glyph.Bounds.Right,
+                $"'{letter}': wash {left}..{right} around glyph {glyph.Bounds.Left:0.##}..{glyph.Bounds.Right:0.##} leaves nothing to see");
+            Assert.IsTrue(top < glyph.Bounds.Top && bottom > glyph.Bounds.Bottom,
+                $"'{letter}': wash {top}..{bottom} around glyph {glyph.Bounds.Top:0.##}..{glyph.Bounds.Bottom:0.##} leaves nothing to see");
         }
     });
 
@@ -67,19 +72,5 @@ public class SelectionWashTests
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         formula.Arrange(new Rect(formula.DesiredSize));
         return formula;
-    }
-
-    /// <summary>The box of every shape the element painted, in its own coordinates.</summary>
-    private static IEnumerable<Rect> RectanglesDrawnBy(NexaTextSurface formula) => [.. Alone.Painted(formula).SelectMany(Rectangles)];
-
-    private static IEnumerable<Rect> Rectangles(DrawingGroup group)
-    {
-        foreach (var drawing in group.Children)
-        {
-            if (drawing is DrawingGroup nested)
-                foreach (var rect in Rectangles(nested)) yield return rect;
-            else if (drawing is GeometryDrawing { Geometry: { } geometry })
-                yield return geometry.Bounds;
-        }
     }
 }

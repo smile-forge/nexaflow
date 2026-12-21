@@ -83,13 +83,12 @@ public class LayoutFrameTests
     {
         var root = Page(new LayoutPaint(Scale: Half));
 
-        var painted = new DrawingGroup();
-        using (var dc = painted.Open()) AvaloniaPainter.Paint(dc, root, Brushes.Black);
+        var painted = AvaloniaPainter.Reach(root).ToAvalonia();
 
         var square = Kind(root, "square").Bounds;
         Assert.AreEqual(Scaled(new LayoutPoint(0, 40)).Y, square.Y, 0.001, "the square stands where the scale puts it");
-        Assert.IsTrue(Kind(root, "held").Bounds.ToAvalonia().Inflate(1).Contains(painted.GetBounds()),
-                      $"everything painted, {painted.GetBounds()}, is inside where it is said to be, {Kind(root, "held").Bounds}");
+        Assert.IsTrue(Kind(root, "held").Bounds.ToAvalonia().Inflate(1).Contains(painted),
+                      $"everything painted, {painted}, is inside where it is said to be, {Kind(root, "held").Bounds}");
     });
 
     [TestMethod]

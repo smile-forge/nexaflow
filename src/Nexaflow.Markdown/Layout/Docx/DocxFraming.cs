@@ -26,7 +26,8 @@ internal sealed class DocxFraming(DocxTypesetting types, DocxBlockLaying blocks)
     public DocxFramed? Framed(IReadOnlyList<ContentPart> run, DocxFrame frame, DocxPage page, (double X, double Width) column, double flowY, string inPart)
     {
         var (fromX, spanX) = Across(frame, page, column);
-        var width = frame.Width is double written and > 0 ? DocxUnits.Dip(written) : this.Widest(run, inPart, spanX);
+        // With no width of its own, as wide as its widest line set in the column's width — wherever the frame is placed against, as Word sets it.
+        var width = frame.Width is double written and > 0 ? DocxUnits.Dip(written) : this.Widest(run, inPart, column.Width);
         if (width is not { } room) return null;
 
         if (this.Set(run, inPart, room) is not var (lines, content)) return null;

@@ -6,6 +6,8 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Editing;
+using System.Runtime.InteropServices;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Text.Surface;
 
@@ -27,33 +29,54 @@ public class SurfaceCaretDrawnTests
 
         Themed.Showing(surface, _ =>
         {
-            var before = Lines(surface);
+            var before = Drawn(surface);
             surface.Editor.TakeCaret(latex.Length);
             global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var after = Drawn(surface);
 
-            Assert.AreEqual(before + 1, Lines(surface), "the caret is a line drawn where it is held");
+            var (left, top, right, bottom) = Changed(before, after, surface);
+            Assert.IsTrue(right >= left, "taking the caret draws something");
+            Assert.IsTrue(right - left < 3, $"and only a line, {right - left + 1} pixels wide");
+            Assert.IsTrue(bottom - top >= 8, $"upright, as tall as a line of words, not {bottom - top + 1} pixels");
         });
     });
 
-    /// <summary>The straight lines every visual of the surface draws, through every group it draws into.</summary>
-    private static int Lines(NexaTextSurface surface)
+    /// <summary>The surface as it is drawn, its pixels four bytes each.</summary>
+    private static byte[] Drawn(NexaTextSurface surface)
     {
         surface.UpdateLayout();
-        var lines = 0;
-        foreach (var visual in surface.GetSelfAndVisualDescendants())
+        var size = new PixelSize(Math.Max(1, (int)Math.Ceiling(surface.Bounds.Width)), Math.Max(1, (int)Math.Ceiling(surface.Bounds.Height)));
+        using var picture = new RenderTargetBitmap(size);
+        picture.Render(surface);
+
+        var pixels = new byte[size.Width * size.Height * 4];
+        var held = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
         {
-            var drawing = new DrawingGroup();
-            using (var dc = drawing.Open()) visual.Render(dc);
-            lines += Count(drawing);
+            picture.CopyPixels(new PixelRect(size), held.AddrOfPinnedObject(), pixels.Length, size.Width * 4);
         }
-        return lines;
+        finally
+        {
+            held.Free();
+        }
+
+        return pixels;
     }
 
-    private static int Count(Drawing drawing) => drawing switch
+    /// <summary>The box round every pixel that differs between two drawings of the surface — right before left where none does.</summary>
+    private static (int Left, int Top, int Right, int Bottom) Changed(byte[] before, byte[] after, NexaTextSurface surface)
     {
-        DrawingGroup group => group.Children.Sum(Count),
-        // A line, recorded: Avalonia's recorder keeps a line drawn as an outline stroked by a pen and filled with nothing, not as a line geometry.
-    GeometryDrawing { Pen: not null, Brush: null } => 1,
-            _ => 0,
-        };
+        var wide = Math.Max(1, (int)Math.Ceiling(surface.Bounds.Width));
+        var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, -1, -1);
+
+        for (var at = 0; at + 3 < Math.Min(before.Length, after.Length); at += 4)
+        {
+            if (before[at] == after[at] && before[at + 1] == after[at + 1] && before[at + 2] == after[at + 2] && before[at + 3] == after[at + 3]) continue;
+
+            var (x, y) = (at / 4 % wide, at / 4 / wide);
+            (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+        }
+
+        return (left, top, right, bottom);
+    }
 }

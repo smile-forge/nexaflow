@@ -10,6 +10,7 @@ using Nexaflow.Visuals.Avalonia.Icons;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 using SkiaSharp;
 using Nexaflow.Markdown.Layout.Maths;
+using Nexaflow.Visuals.Avalonia.Text.Fonts;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Painting;
 
@@ -36,33 +37,34 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
     public const double Density = 1.0;
 
     private readonly Dictionary<Color, AvaloniaInk> _inks = [];
-    private readonly ConditionalWeakTable<IBrush, AvaloniaInk> _held = [];
     private readonly Dictionary<(string Family, int Weight, bool Italic), AvaloniaFace> _faces = [];
     private readonly Dictionary<string, LayoutFace> _fonts = [];
     private readonly Dictionary<(Typeface Face, int Codepoint, double Size), (AvaloniaShape Outline, double Advance)?> _cuts = [];
-    private readonly Dictionary<(IBrush Ink, double Opacity), AvaloniaInk> _faded = [];
+    private readonly Dictionary<(AvaloniaInk Ink, double Opacity), AvaloniaInk> _faded = [];
 
     public LayoutInk Ink(LayoutColor color)
     {
         var avalonia = Color.FromArgb(color.A, color.R, color.G, color.B);
         if (_inks.TryGetValue(avalonia, out var known)) return known;
 
-        return _inks[avalonia] = new AvaloniaInk(new ImmutableSolidColorBrush(avalonia));
+        return _inks[avalonia] = new AvaloniaInk(new SolidPaint(avalonia, 1), LayoutRect.Empty);
     }
 
     /// <summary>
-    /// An ink for a brush a theme already holds — a gradient, a picture, or a colour made elsewhere — the same ink each time it is asked
-    /// for the same brush, since a picture a piece keeps is kept by the ink it was painted with.
+    /// An ink for a brush a theme already holds — a colour or a gradient — the same ink each time it is asked for the same brush, since a picture
+    /// a piece keeps is kept by the ink it was painted with, and the ink itself for the brush of an ink.
     /// </summary>
-    public AvaloniaInk Ink(IBrush brush) => _held.GetValue(brush, static held => new AvaloniaInk(held is IImmutableBrush immutable ? immutable : held.ToImmutable()));
+    public AvaloniaInk Ink(IBrush brush) => AvaloniaInk.Of(brush);
 
     public LayoutFace Face(string family, int weight = 400, bool italic = false)
     {
         if (_faces.TryGetValue((family, weight, italic), out var known)) return known;
 
         return _faces[(family, weight, italic)] =
-            new AvaloniaFace(new Typeface(new FontFamily(family), italic ? FontStyle.Italic : FontStyle.Normal, (FontWeight)weight, FontStretch.Normal));
+            new AvaloniaFace(new Typeface(Typefaces.Family(family), italic ? FontStyle.Italic : FontStyle.Normal, (FontWeight)weight, FontStretch.Normal));
     }
+
+    public bool Holds(string family) => SystemFaces.Instance.Holds(family);
 
     /// <summary>A face for a typeface a theme already holds.</summary>
     public AvaloniaFace Face(Typeface typeface) => new(typeface);
@@ -70,13 +72,13 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
     public IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
                              IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0,
                              LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) =>
-        new AvaloniaText(text, (AvaloniaFace)face, size, ((AvaloniaInk)ink).Brush, lines, ((AvaloniaInk?)dots)?.Brush,
+        new AvaloniaText(text, (AvaloniaFace)face, size, (AvaloniaInk)ink, lines, (AvaloniaInk?)dots,
                          faces?.Select(stretch => (stretch.Start, stretch.Length, (AvaloniaFace)stretch.Face)).ToList(), CultureInfo.CurrentCulture, letterSpacing,
                          features);
 
     /// <summary>The same, said in Avalonia's own terms by something that already holds them.</summary>
     public AvaloniaText Shape(string text, AvaloniaFace face, double size, IBrush ink, TextLines lines = TextLines.None, IBrush? dots = null) =>
-        new(text, face, size, ink, lines, dots, null, CultureInfo.CurrentCulture);
+        new(text, face, size, AvaloniaInk.Of(ink), lines, dots is null ? null : AvaloniaInk.Of(dots), null, CultureInfo.CurrentCulture);
 
     public TextMeasure Measuring(LayoutFace face, double size, LayoutFontFeatures features = LayoutFontFeatures.FontsOwn) =>
         new AvaloniaMeasure(TextWidths.Set((AvaloniaFace)face, size, features));
@@ -110,6 +112,9 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
         return new AvaloniaGlyphs(glyphs, size, origin, [index], [advance], null);
     }
 
+    /// <summary>The ink a letter is set in where only its shape is asked for.</summary>
+    private static readonly AvaloniaInk Black = AvaloniaInk.Of(Brushes.Black);
+
     /// <summary>
     /// Where one letter's ink reaches, as WPF's type engine sets it at a size of one — the box a set letter takes, less the room above
     /// its ink, scaled by the face's line spacing against its baseline as WPF reads both. Set large and scaled down, so the shaper's
@@ -118,7 +123,7 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
     public LetterInk Letter(LayoutFace face, char character)
     {
         var avalonia = (AvaloniaFace)face;
-        var set = new AvaloniaText(character.ToString(), avalonia, 1, Brushes.Black, TextLines.None, null, null, CultureInfo.CurrentUICulture);
+        var set = new AvaloniaText(character.ToString(), avalonia, 1, Black, TextLines.None, null, null, CultureInfo.CurrentUICulture);
 
         var depth = set.Height - set.Baseline + set.Overhang;
         var above = set.Height + set.Overhang - set.Extent;
@@ -143,7 +148,7 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
         if (_cuts.TryGetValue((avalonia.Typeface, codepoint, size), out var known)) return known;
         if (size <= 0) return null;
 
-        var set = new AvaloniaText(char.ConvertFromUtf32(codepoint), avalonia, size, Brushes.Black, TextLines.None, null, null, CultureInfo.InvariantCulture);
+        var set = new AvaloniaText(char.ConvertFromUtf32(codepoint), avalonia, size, Black, TextLines.None, null, null, CultureInfo.InvariantCulture);
         var outline = set.Outline(new LayoutPoint(0, -set.Baseline));
 
         return _cuts[(avalonia.Typeface, codepoint, size)] = outline is null ? null : (AvaloniaShape.Of(outline), set.WidthWithSpace);
@@ -187,14 +192,20 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
     public LayoutShape Transformed(LayoutShape shape, LayoutMatrix matrix) => new TransformedShape((AvaloniaShape)shape, matrix);
 
     public LayoutInk Gradient(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint from, LayoutPoint to) =>
-        new AvaloniaInk(new ImmutableLinearGradientBrush(Stops(stops), 1, null, null, GradientSpreadMethod.Pad,
-                                                         new RelativePoint(from.X, from.Y, RelativeUnit.Relative),
-                                                         new RelativePoint(to.X, to.Y, RelativeUnit.Relative)));
+        new AvaloniaInk(new GradientPaint(Stops(stops), 1, GradientSpreadMethod.Pad, null, Drawn,
+                                          new RelativePoint(from.X, from.Y, RelativeUnit.Relative), new RelativePoint(to.X, to.Y, RelativeUnit.Relative)),
+                        LayoutRect.Empty);
 
     public LayoutInk LinearGradient(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint from, LayoutPoint to, LayoutMatrix transform) =>
-        new AvaloniaInk(new ImmutableLinearGradientBrush(Stops(stops), 1, Carried(transform), RelativePoint.TopLeft, GradientSpreadMethod.Pad,
-                                                         new RelativePoint(from.X, from.Y, RelativeUnit.Absolute),
-                                                         new RelativePoint(to.X, to.Y, RelativeUnit.Absolute)));
+        new AvaloniaInk(new GradientPaint(Stops(stops), 1, GradientSpreadMethod.Pad, Carried(transform), Drawn,
+                                          new RelativePoint(from.X, from.Y, RelativeUnit.Absolute), new RelativePoint(to.X, to.Y, RelativeUnit.Absolute)),
+                        LayoutRect.Empty);
+
+    /// <summary>
+    /// Where the transform of a gradient or a picture an ink is made of carries it about: the origin of where what it fills is drawn, as the
+    /// contract measures it — not the box of what it fills.
+    /// </summary>
+    private static readonly RelativePoint Drawn = new(0, 0, RelativeUnit.Absolute);
 
     public LayoutInk RadialGradient(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint centre, double radiusX, double radiusY, LayoutPoint focus,
                                     LayoutMatrix transform) =>
@@ -227,15 +238,15 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
 
     private static AvaloniaInk Radial(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint centre, double radiusX, double radiusY,
                                       LayoutPoint focus, LayoutMatrix transform) =>
-        new(new ImmutableRadialGradientBrush(Stops(stops), 1, Carried(transform), RelativePoint.TopLeft, GradientSpreadMethod.Pad,
-                                             new RelativePoint(centre.X, centre.Y, RelativeUnit.Absolute),
-                                             new RelativePoint(focus.X, focus.Y, RelativeUnit.Absolute),
-                                             new RelativeScalar(radiusX, RelativeUnit.Absolute), new RelativeScalar(radiusY, RelativeUnit.Absolute)));
+        new(new GradientPaint(Stops(stops), 1, GradientSpreadMethod.Pad, Carried(transform), Drawn,
+                              new RelativePoint(centre.X, centre.Y, RelativeUnit.Absolute), new RelativePoint(focus.X, focus.Y, RelativeUnit.Absolute),
+                              new RelativeScalar(radiusX, RelativeUnit.Absolute), new RelativeScalar(radiusY, RelativeUnit.Absolute)),
+            LayoutRect.Empty);
 
     private static ImmutableGradientStop[] Stops(IReadOnlyList<(LayoutColor Color, double At)> stops) =>
         [.. stops.Select(stop => new ImmutableGradientStop(stop.At, Color.FromArgb(stop.Color.A, stop.Color.R, stop.Color.G, stop.Color.B)))];
 
-    private static ImmutableTransform? Carried(LayoutMatrix transform) => transform.IsIdentity ? null : new ImmutableTransform(transform.ToAvalonia());
+    private static Matrix? Carried(LayoutMatrix transform) => transform.IsIdentity ? null : transform.ToAvalonia();
 
     public LayoutShape Combine(LayoutShape a, LayoutShape b, ShapeCombine combine) => new CombinedShape((AvaloniaShape)a, (AvaloniaShape)b, combine);
 
@@ -266,28 +277,33 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
     public LayoutGuides Guides(double[] across, double[] down) => new AvaloniaGuides(across, down);
 
     /// <summary>A picture a host handed over — the same handle each time it is handed the same picture.</summary>
-    public LayoutPicture Picture(IImage picture) => AvaloniaPicture.Of(picture);
+    public LayoutPicture Picture(Bitmap picture) => AvaloniaPicture.Of(picture);
 
     /// <inheritdoc/>
-    public LayoutPicture Picture(LayoutPixels pixels) => AvaloniaPicture.Of(AvaloniaPicture.Bitmap(pixels));
+    public LayoutPicture Picture(LayoutPixels pixels) => new AvaloniaPicture(AvaloniaPicture.Skia(pixels));
 
     /// <inheritdoc/>
     public LayoutInk PictureInk(LayoutPicture picture, LayoutRect box, LayoutMatrix placement)
     {
-        var source = ((AvaloniaPicture)picture).Source;
-        var destination = new RelativeRect(box.X, box.Y, box.Width, box.Height, RelativeUnit.Absolute);
+        if (box.Width <= 0 || box.Height <= 0) return Ink(new LayoutColor(0, 0, 0, 0));
 
-        TileBrush ink = source is IImageBrushSource bitmap
-            ? new ImageBrush(bitmap)
-            : new DrawingBrush(new ImageDrawing { ImageSource = source, Rect = new Rect(source.Size) });
+        var drawn = (AvaloniaPicture)picture;
+        // The picture drawn over the box, as a picture is drawn — its edges its own colour to the box's edge — and nothing past the box.
+        return new AvaloniaInk(new ShaderPaint(() =>
+        {
+            var image = drawn.Image;
+            using var recorder = new SKPictureRecorder();
+            var canvas = recorder.BeginRecording(box.ToSkia());
+            using (var paint = new SKPaint { IsAntialias = false })
+                canvas.DrawImage(image, new SKRect(0, 0, image.Width, image.Height), box.ToSkia(), Sampled, paint);
 
-        ink.Stretch = Stretch.Fill;
-        ink.DestinationRect = destination;
-        if (!placement.IsIdentity) ink.Transform = new MatrixTransform(placement.ToAvalonia());
-        ink.TransformOrigin = RelativePoint.TopLeft;
-
-        return new AvaloniaInk(ink);
+            using var stretched = recorder.EndRecording();
+            return PictureShader(stretched, SKShaderTileMode.Decal, box.ToSkia(), placement.ToSkia());
+        }), LayoutRect.Empty);
     }
+
+    /// <summary>What a picture an ink is made of is sampled with: blended linearly between its samples, as Avalonia samples a bitmap it is told nothing of.</summary>
+    private static readonly SKSamplingOptions Sampled = new(SKFilterMode.Linear, SKMipmapMode.None);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -299,70 +315,38 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
         var stride = new LayoutVector(Math.Abs(step.X), Math.Abs(step.Y));
         if (stride.X <= 0 || stride.Y <= 0) return Ink(new LayoutColor(0, 0, 0, 0));
 
-        Drawing drawn = AvaloniaPainter.Recording(cell, Brushes.Black);
-        if (tint is AvaloniaInk { Brush: var tinting }) drawn = Tinted(drawn, tinting);
+        var repeats = Repeats(cellBox, stride, placement, reach);
+        if (repeats.Count == 0) return Ink(new LayoutColor(0, 0, 0, 0));
 
+        // What one cell keeps of its drawing is its box; the tile is the step, which may be larger (gaps) or smaller (overlap, which a tile
+        // cannot show — the overlap is cut).
+        var (drawn, reached) = AvaloniaPainter.Recording(cell, cellBox);
+        var painted = tint is AvaloniaInk tinting ? Tinted(drawn, reached, tinting.Paint) : drawn;
         var tile = new LayoutRect(cellBox.Left, cellBox.Top, stride.X, stride.Y);
 
-        // What one cell keeps of its drawing is its box; the tile is the step, which may be larger (gaps) or smaller (overlap, which a
-        // tile cannot show — the overlap is cut).
-        var kept = new DrawingGroup { ClipGeometry = new RectangleGeometry(cellBox.ToAvalonia()) };
-        kept.Children.Add(drawn);
-
-        DrawingBrush ink;
-        switch (Repeats(cellBox, stride, placement, reach))
-        {
-            case { Count: 0 }:
-                return Ink(new LayoutColor(0, 0, 0, 0));
-
-            case { Count: 1, Offset: var offset }:
-                ink = new DrawingBrush(kept)
-                {
-                    TileMode = TileMode.None,
-                    Stretch = Stretch.Fill,
-                    SourceRect = Absolute(cellBox),
-                    DestinationRect = Absolute(LayoutRect.Offset(cellBox, offset)),
-                };
-                break;
-
-            default:
-                ink = new DrawingBrush(kept)
-                {
-                    TileMode = TileMode.Tile,
-                    Stretch = Stretch.None,
-                    AlignmentX = AlignmentX.Left,
-                    AlignmentY = AlignmentY.Top,
-                    SourceRect = Absolute(tile),
-                    DestinationRect = Absolute(tile),
-                };
-                break;
-        }
-
-        if (!placement.IsIdentity) ink.Transform = new MatrixTransform(placement.ToAvalonia());
-        ink.TransformOrigin = RelativePoint.TopLeft;
-
-        return new AvaloniaInk(ink);
+        return new AvaloniaInk(new ShaderPaint(() => repeats.Count == 1
+            ? PictureShader(painted, SKShaderTileMode.Decal, cellBox.ToSkia(),
+                            SKMatrix.CreateTranslation((float)repeats.Offset.X, (float)repeats.Offset.Y).PostConcat(placement.ToSkia()))
+            : PictureShader(painted, SKShaderTileMode.Repeat, tile.ToSkia(), placement.ToSkia())), LayoutRect.Empty);
     }
 
-    private static RelativeRect Absolute(LayoutRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height, RelativeUnit.Absolute);
-
     /// <summary>A cell in <paramref name="tint"/>: the colour shown wherever it paints, by how much it paints there.</summary>
-    private static Drawing Tinted(Drawing cell, IBrush tint)
+    private static SKPicture Tinted(SKPicture cell, LayoutRect reached, InkPaint tint)
     {
-        var area = cell.GetBounds();
-        if (area.Width <= 0 || area.Height <= 0) return cell;
+        if (reached.IsEmpty) return cell;
 
-        var shapes = new DrawingBrush(cell)
-        {
-            Stretch = Stretch.Fill,
-            SourceRect = new RelativeRect(area, RelativeUnit.Absolute),
-            DestinationRect = new RelativeRect(area, RelativeUnit.Absolute),
-        };
+        using var recorder = new SKPictureRecorder();
+        var canvas = recorder.BeginRecording(cell.CullRect);
+        canvas.SaveLayer();
+        canvas.DrawPicture(cell);
 
-        var tinted = new DrawingGroup { OpacityMask = shapes };
-        tinted.Children.Add(new GeometryDrawing { Brush = tint, Geometry = new RectangleGeometry(area) });
+        using var paint = new SKPaint { IsAntialias = true };
+        if (!tint.Into(paint, reached.ToSkia())) paint.Color = SKColors.Transparent;
+        paint.BlendMode = SKBlendMode.SrcIn;
+        canvas.DrawPaint(paint);
+        canvas.Restore();
 
-        return tinted;
+        return recorder.EndRecording();
     }
 
     /// <summary>
@@ -404,80 +388,93 @@ public sealed class AvaloniaMedium : ILayoutMedium, ILayoutFontTables
     /// </remarks>
     public LayoutInk MaskInk(LayoutPiece drawn, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer, LayoutRect reach)
     {
-        var drawing = AvaloniaPainter.Recording(drawn, Brushes.Black);
-        var drawnBounds = drawing.GetBounds();
-        var bounds = drawnBounds.Width > 0 && drawnBounds.Height > 0 ? drawnBounds.ToLayout() : LayoutRect.Empty;
+        var (picture, bounds) = AvaloniaPainter.Recording(drawn);
         var outside = LayoutCompositing.Transferred(
             reads == LayoutMaskReads.Luminosity ? LayoutCompositing.Luma(backdrop.R, backdrop.G, backdrop.B) : (byte)0, transfer);
 
-        IBrush? ink = null;
+        InkPaint? ink = null;
         if (!bounds.IsEmpty)
         {
             if (reads == LayoutMaskReads.Alpha && transfer is null)
-                ink = new DrawingBrush(drawing) { Stretch = Stretch.Fill, SourceRect = Absolute(bounds), DestinationRect = Absolute(bounds) };
+                ink = new ShaderPaint(() => PictureShader(picture, SKShaderTileMode.Decal, bounds.ToSkia(), SKMatrix.Identity));
             else if (LayoutRect.Intersect(bounds, reach) is { IsEmpty: false, Width: > 0, Height: > 0 } shown)
-                ink = Around(Levels(drawing, shown, reads, backdrop, transfer), shown, outside, reach);
+                ink = Around(Levels(picture, shown, reads, backdrop, transfer), shown, outside, reach);
         }
 
-        ink ??= new ImmutableSolidColorBrush(Color.FromArgb(outside, 0, 0, 0));
+        ink ??= new SolidPaint(Color.FromArgb(outside, 0, 0, 0), 1);
 
         var covers = reach.IsEmpty ? bounds : reach;
         return new AvaloniaInk(ink, covers);
     }
 
     /// <summary>A mask's drawing over <paramref name="shown"/> as the levels it masks with: a picture whose alpha is each level.</summary>
-    private static IBrush Levels(Drawing drawing, LayoutRect shown, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer)
+    private static SKImage Levels(SKPicture drawing, LayoutRect shown, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer)
     {
         var resolution = Math.Min(MaskResolution, Math.Sqrt(MaskPixels / (shown.Width * shown.Height)));
         var width = Math.Max(1, (int)Math.Ceiling(shown.Width * resolution));
         var height = Math.Max(1, (int)Math.Ceiling(shown.Height * resolution));
 
-        var under = reads == LayoutMaskReads.Luminosity ? new ImmutableSolidColorBrush(Color.FromRgb(backdrop.R, backdrop.G, backdrop.B)) : null;
-        var pixels = AvaloniaPainter.Rastered(width, height, dc =>
+        var pixels = AvaloniaPainter.Rastered(width, height, canvas =>
         {
-            if (under is not null) dc.FillRectangle(under, new Rect(0, 0, width, height));
+            if (reads == LayoutMaskReads.Luminosity) canvas.Clear(new SKColor(backdrop.R, backdrop.G, backdrop.B));
 
-            using (dc.PushTransform(Matrix.CreateTranslation(-shown.X, -shown.Y) * Matrix.CreateScale(resolution, resolution)))
-                drawing.Draw(dc);
+            canvas.Scale((float)resolution);
+            canvas.Translate((float)-shown.X, (float)-shown.Y);
+            canvas.DrawPicture(drawing);
         });
 
-        var picture = AvaloniaPicture.Bitmap(new LayoutPixels(LayoutCompositing.Levels(pixels, reads, transfer), width, height, LayoutPixelFormat.Pbgra32));
-
-        return new ImageBrush(picture) { Stretch = Stretch.Fill, DestinationRect = Absolute(shown) };
+        return AvaloniaPicture.Skia(new LayoutPixels(LayoutCompositing.Levels(pixels, reads, transfer), width, height, LayoutPixelFormat.Pbgra32));
     }
 
     /// <summary>
-    /// <paramref name="inner"/> where a mask's drawing is, and the level <paramref name="outside"/> over the rest of <paramref name="reach"/>
-    /// — just <paramref name="inner"/> where the rest hides everything anyway.
+    /// <paramref name="levels"/> drawn over <paramref name="shown"/> as a picture is drawn, and the level <paramref name="outside"/> over the rest
+    /// of <paramref name="reach"/> — just the levels where the rest hides everything anyway.
     /// </summary>
-    private static IBrush Around(IBrush inner, LayoutRect shown, byte outside, LayoutRect reach)
+    private static InkPaint Around(SKImage levels, LayoutRect shown, byte outside, LayoutRect reach)
     {
-        if (outside == 0 || reach.IsEmpty) return inner;
+        var whole = outside == 0 || reach.IsEmpty ? shown : reach;
 
-        var level = new ImmutableSolidColorBrush(Color.FromArgb(outside, 0, 0, 0));
-        var whole = new DrawingGroup();
-        whole.Children.Add(new GeometryDrawing
+        return new ShaderPaint(() =>
         {
-            Brush = level,
-            Geometry = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(reach.ToAvalonia()), new RectangleGeometry(shown.ToAvalonia())),
-        });
-        whole.Children.Add(new GeometryDrawing { Brush = inner, Geometry = new RectangleGeometry(shown.ToAvalonia()) });
+            using var recorder = new SKPictureRecorder();
+            var canvas = recorder.BeginRecording(whole.ToSkia());
 
-        return new DrawingBrush(whole) { Stretch = Stretch.Fill, SourceRect = Absolute(reach), DestinationRect = Absolute(reach) };
+            if (whole != shown)
+                using (var level = new SKPaint { Color = new SKColor(0, 0, 0, outside) })
+                {
+                    canvas.Save();
+                    canvas.ClipRect(shown.ToSkia(), SKClipOperation.Difference);
+                    canvas.DrawRect(whole.ToSkia(), level);
+                    canvas.Restore();
+                }
+
+            using (var inner = new SKPaint { IsAntialias = false })
+                canvas.DrawImage(levels, new SKRect(0, 0, levels.Width, levels.Height), shown.ToSkia(), Sampled, inner);
+
+            using var drawn = recorder.EndRecording();
+            return PictureShader(drawn, SKShaderTileMode.Decal, whole.ToSkia(), SKMatrix.Identity);
+        });
     }
 
+    /// <summary>
+    /// A shader of <paramref name="picture"/>'s <paramref name="tile"/>, standing where the picture drew it and then carried by
+    /// <paramref name="placement"/> — and repeated past it, or nothing past it, as <paramref name="mode"/> says. Skia stands a picture's tile at its
+    /// shader's origin, whatever corner of the picture the tile is, so the tile is moved back to where it was drawn first.
+    /// </summary>
+    private static SKShader PictureShader(SKPicture picture, SKShaderTileMode mode, SKRect tile, SKMatrix placement) =>
+        picture.ToShader(mode, mode, SKFilterMode.Linear, SKMatrix.CreateTranslation(tile.Left, tile.Top).PostConcat(placement), tile);
+
     /// <inheritdoc/>
-    public LayoutPicture? Decoded(EmbeddedPicture picture, double textSize) =>
-        EmbeddedPictures.Drawn(picture, textSize) is { } drawn ? AvaloniaPicture.Of(drawn) : null;
+    public LayoutPicture? Decoded(EmbeddedPicture picture, double textSize) => EmbeddedPictures.Drawn(picture, textSize);
 
     public LayoutInk Faded(LayoutInk ink, double opacity)
     {
         if (opacity >= 1) return ink;
 
-        var brush = ((AvaloniaInk)ink).Brush;
-        if (_faded.TryGetValue((brush, opacity), out var known)) return known;
+        var faded = (AvaloniaInk)ink;
+        if (_faded.TryGetValue((faded, opacity), out var known)) return known;
 
-        return _faded[(brush, opacity)] = new AvaloniaInk(BrushFading.Of(brush, Math.Max(0, opacity)), ((AvaloniaInk)ink).Reach);
+        return _faded[(faded, opacity)] = new AvaloniaInk(faded.Paint.Faded(Math.Max(0, opacity)), faded.Reach);
     }
 
     public LayoutShape? TextOutline(IShapedText text, LayoutPoint origin) =>

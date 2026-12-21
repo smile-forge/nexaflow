@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Cloud;
 using Nexaflow.IO.Common.Colour;
+using Nexaflow.IO.Common.Fonts;
 using Nexaflow.IO.Common.Hardware;
 using Nexaflow.IO.Common.Imaging;
 using Nexaflow.IO.Common.Listing;
@@ -56,7 +57,8 @@ public sealed record NativeSystem(
     IColourEngine Colour,
     ISoundDevices Sound,
     ISoundDecoder SoundDecoder,
-    IMp4Encoder Video)
+    IMp4Encoder Video,
+    IProgramFonts ProgramFonts)
 {
     /// <summary>The OS this process runs on, as its folder implements it.</summary>
     public static NativeSystem ForThisMachine()
@@ -72,7 +74,7 @@ public sealed record NativeSystem(
         return new(new DirectoryListing(), new ShellFileTypes(), shell, shell, new ProviderCloudStatusSource(), new CredentialManagerStore(), new DpapiSecretProtector(),
                    new Windows.ComputeHardware(), new PictureDecoder(), new SerialPortCatalog(), new ShellChangeNotices(),
                                       new ShellKnownFolders(), new DesktopWindowList(), new RunKeyLoginStartup(), new MscmsColourEngine(),
-                                      new WasapiSoundDevices(), new MediaFoundationSoundDecoder(), new MediaFoundationMp4Encoder());
+                                      new WasapiSoundDevices(), new MediaFoundationSoundDecoder(), new MediaFoundationMp4Encoder(), new OfficeCloudFonts());
     }
 
     /// <summary>

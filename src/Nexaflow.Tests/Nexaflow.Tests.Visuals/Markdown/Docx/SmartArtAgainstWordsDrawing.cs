@@ -74,8 +74,9 @@ public class SmartArtAgainstWordsDrawing
                     UiThread.Run(() =>
                     {
                         var medium = AvaloniaMedium.OnThisThread;
-                        var canvas = new DrawingCanvas(medium, document.Facts.Theme, new Dictionary<string, LayoutPicture>(), (_, _) => null);
-                        var painting = new SmartArtPainting(diagram, canvas, new DocxTypesetting(medium, document.Facts),
+                        var types = new DocxTypesetting(medium, document.Facts);
+                        var canvas = new DrawingCanvas(medium, document.Facts.Theme, new Dictionary<string, LayoutPicture>(), (_, _) => null, types.StandIns);
+                        var painting = new SmartArtPainting(diagram, canvas, types,
                                                             DocxParts.Named(ContentPart.Of(tree), diagram.DataPart));
                         laid = new SmartArtLayingOut(presentation, data, painting).Lay(width, height);
                     });

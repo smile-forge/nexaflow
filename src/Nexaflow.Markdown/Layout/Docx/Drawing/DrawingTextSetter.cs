@@ -156,7 +156,7 @@ internal sealed class DrawingTextSetter(DrawingCanvas canvas, DocxTypesetting ty
 
         var latin = properties?.Child(DocxSpaces.A, "latin")?.Attribute("typeface") ?? level?.Child(DocxSpaces.A, "latin")?.Attribute("typeface") ?? defaults.Face;
         var family = latin is { Length: > 0 } && latin.StartsWith('+') ? canvas.Theme.Face(latin) : latin;
-        var face = Medium.Face(family ?? canvas.Theme.Face("+mn-lt") ?? DocxTypesetting.UsualFace, bold ? 700 : 400, italic);
+        var face = canvas.Face(family ?? canvas.Theme.Face("+mn-lt") ?? DocxTypesetting.UsualFace, bold ? 700 : 400, italic);
 
         var colour = DrawingFill.In(properties) is DrawingSolidFill { Color: { } own } ? own.Resolve(canvas.Scheme)
                    : DrawingFill.In(level) is DrawingSolidFill { Color: { } levelled } ? levelled.Resolve(canvas.Scheme)
@@ -224,7 +224,7 @@ internal sealed class DrawingTextSetter(DrawingCanvas canvas, DocxTypesetting ty
         else said = character!;
 
         var font = properties?.Child(DocxSpaces.A, "buFont")?.Attribute("typeface") ?? level?.Child(DocxSpaces.A, "buFont")?.Attribute("typeface");
-        var face = font is { Length: > 0 } ? Medium.Face(font.StartsWith('+') ? canvas.Theme.Face(font) ?? font : font) : first.Face;
+        var face = font is { Length: > 0 } ? canvas.Face(font.StartsWith('+') ? canvas.Theme.Face(font) ?? font : font) : first.Face;
         return first with { Text = said + " ", Part = null, From = [], To = [], Face = face };
     }
 

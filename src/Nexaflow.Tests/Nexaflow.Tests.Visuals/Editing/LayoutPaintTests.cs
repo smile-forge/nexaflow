@@ -8,6 +8,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Avalonia.Media.Immutable;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -53,8 +54,8 @@ public class LayoutPaintTests
 
         // Kept while what painted it holds it — however much is collected meanwhile.
         var held = new PaintedPictures();
-        var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) AvaloniaPainter.Paint(dc, bar.Root, Brushes.White, holding: held);
+        using var target = new RenderTargetBitmap(new PixelSize(1, 1));
+        using (var dc = target.CreateDrawingContext()) AvaloniaPainter.Paint(dc, bar.Root, Brushes.White, holding: held);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -131,8 +132,8 @@ public class LayoutPaintTests
         var root = build.Seal().Root;
 
         var held = new PaintedPictures();
-        var drawing = new DrawingGroup();
-        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, root, Brushes.Black, new LayoutRect(0, 1000, 200, 100), holding: held);
+        using var target = new RenderTargetBitmap(new PixelSize(1, 1));
+        using (var dc = target.CreateDrawingContext()) AvaloniaPainter.Paint(dc, root, Brushes.Black, new LayoutRect(0, 1000, 200, 100), holding: held);
 
         Assert.IsTrue(near.Holds, "the block on screen is painted and kept");
         Assert.IsFalse(far.Holds, "the one four thousand below it is not");
@@ -145,18 +146,21 @@ public class LayoutPaintTests
         var stroke = (AvaloniaStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 2, [3, 1],
                                               new StrokeEnds(StrokeCap.Round, StrokeCap.Round, StrokeCap.Round, StrokeJoin.Bevel, 4, 1.5));
 
-        var pen = stroke.PenFor(Brushes.Black);
+        using var paint = new SKPaint();
+        Assert.IsTrue(stroke.Stroking(paint));
 
-        Assert.AreSame(Brushes.Red, pen.Brush);
-        Assert.AreEqual(2, pen.Thickness);
-        Assert.AreEqual(PenLineCap.Round, pen.LineCap);
-        Assert.AreEqual(PenLineJoin.Bevel, pen.LineJoin);
-        Assert.AreEqual(4, pen.MiterLimit);
-        Assert.AreEqual(1.5, pen.DashStyle!.Offset);
-        CollectionAssert.AreEqual(new[] { 3d, 1d }, pen.DashStyle.Dashes!.ToArray());
-        Assert.IsInstanceOfType<ImmutablePen>(pen, "nothing can change it once built");
+        Assert.AreEqual(SKPaintStyle.Stroke, paint.Style);
+        Assert.AreEqual(2, paint.StrokeWidth);
+        Assert.AreEqual(SKStrokeCap.Round, paint.StrokeCap);
+        Assert.AreEqual(SKStrokeJoin.Bevel, paint.StrokeJoin);
+        Assert.AreEqual(4, paint.StrokeMiter);
+        CollectionAssert.AreEqual(new[] { 6f, 2f }, stroke.Dashed!.Value.Intervals, "its dashes, in thicknesses");
+        Assert.AreEqual(3f, stroke.Dashed.Value.Phase, "begun as far along as its offset, in thicknesses");
 
-        Assert.AreSame(pen, stroke.PenFor(Brushes.Black), "built once and handed over from then on");
+        var dashing = paint.PathEffect;
+        using var again = new SKPaint();
+        stroke.Stroking(again);
+        Assert.AreEqual(dashing!.Handle, again.PathEffect!.Handle, "its dashes made once and handed over from then on");
     });
 
     [TestMethod]
@@ -164,31 +168,43 @@ public class LayoutPaintTests
     {
         // The record's defaults are a pen's as SVG and the page's own drawing have them — flat ends, a mitred join, a limit of ten — whatever
         // the toolkit's own pen defaults to.
-        var pen = ((AvaloniaStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 1, [2, 2])).PenFor(Brushes.Black);
+        var stroke = (AvaloniaStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 1, [2, 2]);
+        using var paint = new SKPaint();
+        stroke.Stroking(paint);
         var defaults = new StrokeEnds();
 
-        Assert.AreEqual(defaults.StartCap.ToString(), pen.LineCap.ToString());
-        Assert.AreEqual(defaults.Join.ToString(), pen.LineJoin.ToString());
-        Assert.AreEqual(defaults.MiterLimit, pen.MiterLimit);
-        // Square dashes with flat ends are Avalonia's flat pen with each dash a thickness longer, each gap a thickness shorter, begun half a
+        Assert.AreEqual(SKStrokeCap.Butt, paint.StrokeCap, defaults.StartCap.ToString());
+        Assert.AreEqual(SKStrokeJoin.Miter, paint.StrokeJoin, defaults.Join.ToString());
+        Assert.AreEqual(defaults.MiterLimit, paint.StrokeMiter);
+        // Square dashes with flat ends are Skia's flat pen with each dash a thickness longer, each gap a thickness shorter, begun half a
         // thickness early — which inks what square dash caps ink.
-        CollectionAssert.AreEqual(new double[] { 3, 1 }, pen.DashStyle!.Dashes!.ToArray());
-        Assert.AreEqual(0.5, pen.DashStyle.Offset);
+        CollectionAssert.AreEqual(new[] { 3f, 1f }, stroke.Dashed!.Value.Intervals);
+        Assert.AreEqual(0.5f, stroke.Dashed.Value.Phase);
     });
 
     [TestMethod]
     public void AnOutlineInNoColourOfItsOwnIsPennedInWhateverItIsHanded_AndACopyInItsOwnPen() => UiThread.Run(() =>
     {
-        var shape = Medium.Line(new LayoutPoint(0, 0), new LayoutPoint(10, 10));
-        var bevelled = Medium.Stroke(null, 1, ends: new StrokeEnds(Join: StrokeJoin.Bevel));
+        var shape = Medium.Line(new LayoutPoint(0, 20), new LayoutPoint(120, 20));
+        var bevelled = Medium.Stroke(null, 4, ends: new StrokeEnds(Join: StrokeJoin.Bevel));
         var mark = new GeometryMark(shape, null, bevelled);
 
-        Assert.AreSame(Brushes.Black, ((AvaloniaStroke)mark.Stroke!).PenFor(Brushes.Black).Brush);
-        Assert.AreSame(Brushes.White, ((AvaloniaStroke)mark.Stroke!).PenFor(Brushes.White).Brush, "a theme changing is a pen of the new colour");
+        var build = new LayoutBuilder(Medium);
+        build.Open("page");
+        build.Draw(mark);
+        build.Close();
+        var tree = build.Seal();
 
-        var rounded = mark with { Stroke = Medium.Stroke(null, 1, ends: new StrokeEnds(Join: StrokeJoin.Round)) };
-        Assert.AreEqual(PenLineJoin.Round, ((AvaloniaStroke)rounded.Stroke!).PenFor(Brushes.White).LineJoin, "a copy is drawn with its own pen");
-        Assert.AreEqual(PenLineJoin.Bevel, ((AvaloniaStroke)mark.Stroke!).PenFor(Brushes.White).LineJoin, "and the original keeps its");
+        Assert.IsTrue(IsBlack(Read(AvaloniaPainter.Painted(tree.Root, Page.ToLayout(), 1, Brushes.Black, Brushes.White)!).At(60, 20)), "penned in the ink it is handed");
+        Assert.IsTrue(IsWhite(Read(AvaloniaPainter.Painted(tree.Root, Page.ToLayout(), 1, Brushes.White, Brushes.Black)!).At(60, 20)),
+                      "a theme changing is a line of the new colour");
+
+        var rounded = mark with { Stroke = Medium.Stroke(null, 4, ends: new StrokeEnds(Join: StrokeJoin.Round)) };
+        using var paint = new SKPaint();
+        ((AvaloniaStroke)rounded.Stroke!).Stroking(paint);
+        Assert.AreEqual(SKStrokeJoin.Round, paint.StrokeJoin, "a copy is drawn with its own pen");
+        ((AvaloniaStroke)mark.Stroke!).Stroking(paint);
+        Assert.AreEqual(SKStrokeJoin.Bevel, paint.StrokeJoin, "and the original keeps its");
 
         Assert.AreEqual(new GeometryMark(shape, null, bevelled), mark, "a mark painted is still equal to the same mark never painted");
     });
@@ -340,6 +356,19 @@ public class LayoutPaintTests
     });
 
     [TestMethod]
+    public void APictureInkReachingPastWhatItFills_StandsWhereItsBoxSays() => UiThread.Run(() =>
+    {
+        // A picture stretched over a box starting left of and above the bar, as a fill whose insets reach past its shape says: its left half
+        // red, its right half white, so where the red stops is where the box stands.
+        var halves = Medium.Picture(new LayoutPixels([0, 0, 255, 255, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], 4, 1));
+        var ink = Medium.PictureInk(halves, new LayoutRect(-20, -10, 80, 40), LayoutMatrix.Identity);
+        var picture = Read(Painted(Filled(ink), Brushes.White));
+
+        Assert.IsTrue(IsRed(picture.At(10, 20)), "the red half reaches as far as the box's middle, 20 across");
+        Assert.IsTrue(IsWhite(picture.At(30, 20)), "and stops there, not where a box at the origin would put its middle, 40 across");
+    });
+
+    [TestMethod]
     public void AGradientBetweenTwoCirclesRunsFromTheInnerToTheOuter() => UiThread.Run(() =>
     {
         var ink = Medium.RadialGradient([(LayoutColor.Of(255, 0, 0), 0), (LayoutColor.Of(0, 0, 255), 1)],
@@ -473,6 +502,8 @@ public class LayoutPaintTests
     private static bool IsRed(Color pixel) => pixel is { A: 255, R: > 240, G: < 15, B: < 15 };
 
     private static bool IsWhite(Color pixel) => pixel is { A: 255, R: > 240, G: > 240, B: > 240 };
+
+    private static bool IsBlack(Color pixel) => pixel is { A: 255, R: < 15, G: < 15, B: < 15 };
 
     /// <summary>A picture's pixels, blue, green, red and alpha, alpha not multiplied in.</summary>
     private sealed record Pixels(byte[] Bytes, int Stride)

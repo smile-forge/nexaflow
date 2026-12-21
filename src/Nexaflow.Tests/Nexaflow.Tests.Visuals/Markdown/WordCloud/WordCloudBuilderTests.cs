@@ -243,7 +243,7 @@ public class WordCloudBuilderTests
     });
 
     /// <summary>A picture whose left half is black and whose right half is white.</summary>
-    private static IImage Half() => AvaloniaHandles.Drawn(200, 200, drawing =>
+    private static Bitmap Half() => AvaloniaHandles.Drawn(200, 200, drawing =>
     {
         drawing.DrawRectangle(Brushes.White, null, new Rect(0, 0, 200, 200));
         drawing.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 100, 200));

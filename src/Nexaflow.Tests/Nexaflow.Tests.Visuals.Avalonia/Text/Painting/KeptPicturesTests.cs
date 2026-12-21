@@ -6,6 +6,7 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Prose;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Text.Painting;
 
@@ -75,8 +76,8 @@ public class KeptPicturesTests
     private static PaintedPictures Paint(Laid laid, LayoutRect? showing)
     {
         var held = new PaintedPictures();
-        var drawing = new DrawingGroup();
-        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, laid.Root, Brushes.Black, showing, holding: held);
+        using var target = new RenderTargetBitmap(new PixelSize(1, 1));
+        using (var dc = target.CreateDrawingContext()) AvaloniaPainter.Paint(dc, laid.Root, Brushes.Black, showing, holding: held);
         return held;
     }
 

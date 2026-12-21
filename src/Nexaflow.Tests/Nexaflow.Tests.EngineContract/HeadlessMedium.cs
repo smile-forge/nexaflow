@@ -23,6 +23,9 @@ internal sealed class HeadlessMedium : ILayoutMedium
 
     public LayoutFace Face(string family, int weight = 400, bool italic = false) => new Faced(family, weight, italic);
 
+    /// <summary>Every family, since every face here is measured alike.</summary>
+    public bool Holds(string family) => true;
+
     public IShapedText Shape(string text, LayoutFace face, double size, LayoutInk ink, TextLines lines = TextLines.None, LayoutInk? dots = null,
                              IReadOnlyList<(int Start, int Length, LayoutFace Face)>? faces = null, double letterSpacing = 0,
                              LayoutFontFeatures features = LayoutFontFeatures.FontsOwn)

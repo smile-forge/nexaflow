@@ -70,6 +70,30 @@ public class LayoutMountTests
     });
 
     [TestMethod]
+    public void APieceFencedOff_OffersNoPlace_InItsOwnPiecesOrInATreeItPutsDown() => UiThread.Run(() =>
+    {
+        var was = ContentPart.Of(Lines);
+        var unit = Laid("unit", was, default);
+
+        // A side holding lines put down ten characters along and lines of its own sixty along, beside lines forty along standing outside it.
+        IReadOnlyList<int> Stops(bool fenced) => Page(build =>
+        {
+            build.Open("side", stops: LayoutStops.None);
+            if (fenced) build.Fence();
+            build.Mount(new LayoutMount(unit, was, 10), Down);
+            Blocks(build, ContentPart.Of(Lines, 60), new LayoutPoint(Down.X, Down.Y + 120));
+            build.Close();
+            Blocks(build, ContentPart.Of(Lines, 40), new LayoutPoint(Down.X, Down.Y + 60));
+        }).Tree!.Stops;
+
+        var (open, fenced) = (Stops(fenced: false), Stops(fenced: true));
+        Assert.IsTrue(open.Any(stop => stop is >= 10 and <= 24) && open.Any(stop => stop >= 60), "precondition: the side's lines offer places");
+        Assert.IsFalse(fenced.Any(stop => stop is >= 10 and <= 24), "fenced off, the lines it puts down offer none");
+        Assert.IsFalse(fenced.Any(stop => stop >= 60), "and nor do its own");
+        Assert.IsTrue(fenced.Any(stop => stop is >= 40 and <= 54), "while what stands outside the fence still does");
+    });
+
+    [TestMethod]
     public void EveryQuestionOfTheLayout_IsAnsweredThroughAMountAsThoughItsPiecesWereLaidThere() => UiThread.Run(() =>
     {
         var was = ContentPart.Of(Lines);
@@ -130,13 +154,7 @@ public class LayoutMountTests
         AvaloniaPainter.Painted(page, new LayoutRect(0, 0, 160, 160), 1, Brushes.Black, Brushes.White)!.Bgra();
 
     /// <summary>Where <paramref name="piece"/> is painted when it is painted on its own.</summary>
-    private static Rect PaintedOne(LayoutPiece piece)
-    {
-        var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) AvaloniaPainter.PaintOne(dc, piece, Brushes.Black);
-
-        return drawn.GetBounds();
-    }
+    private static Rect PaintedOne(LayoutPiece piece) => AvaloniaPainter.Reach(piece, alone: true).ToAvalonia();
 
     private static string Said(LayoutPiece piece) => piece.Exists ? $"{piece.Kind} {piece.Part?.Start}+{piece.Part?.Length} {piece.Bounds}" : "nothing";
 
@@ -218,10 +236,9 @@ public class LayoutMountTests
             put.Close();
         });
 
-        var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) AvaloniaPainter.Paint(dc, page, Brushes.Black, new LayoutRect(0, 0, 100, 300));
+        var drawn = AvaloniaPainter.Reach(page, new LayoutRect(0, 0, 100, 300)).ToAvalonia();
 
-        Assert.AreEqual(new Rect(0, 250, 10, 10), drawn.GetBounds(), "on what is showing, a quarter of the way down a thousand, a quarter of its size");
+        Assert.AreEqual(new Rect(0, 250, 10, 10), drawn, "on what is showing, a quarter of the way down a thousand, a quarter of its size");
     });
 
     /// <summary>Where a place stands and how its caret is drawn — what two places of different trees share when they are one place.</summary>

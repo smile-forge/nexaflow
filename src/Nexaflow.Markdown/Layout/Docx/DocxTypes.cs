@@ -87,13 +87,19 @@ internal sealed class DocxTypesetting(ILayoutMedium medium, DocxFacts facts)
 
     public DocxFacts Facts => facts;
 
+    /// <summary>The face Word draws each family this document names in.</summary>
+    public DocxStandIns StandIns { get; } = new(medium, facts.Fonts);
+
+    /// <summary>A face words are set in, in the face Word draws <paramref name="family"/> in.</summary>
+    public LayoutFace Face(string family, int weight = 400, bool italic = false) => medium.Face(StandIns.For(family), weight, italic);
+
     /// <summary>How <paramref name="look"/> sets a character of <paramref name="script"/>, standing on <paramref name="behind"/> — which decides what colour the reader's own text colour is.</summary>
     public DocxType Type(DocxRunLook look, DocxScript script, uint? behind = null)
     {
         if (_types.TryGetValue((look, script, behind), out var known)) return known;
 
         var family = Family(look.Fonts, script) ?? UsualFace;
-        var face = medium.Face(family, look.Bold == true ? 700 : 400, look.Italic == true);
+        var face = Face(family, look.Bold == true ? 700 : 400, look.Italic == true);
 
         var points = (script == DocxScript.Complex ? look.ComplexSize ?? look.Size : look.Size) ?? UsualSize;
         var size = DocxUnits.Dip(points);
@@ -117,6 +123,25 @@ internal sealed class DocxTypesetting(ILayoutMedium medium, DocxFacts facts)
         var type = new DocxType(face, size, lift, rgb, Ink(rgb), wash, look);
         _types[(look, script, behind)] = type;
         return type;
+    }
+
+    /// <summary>
+    /// How large Word draws a letter written in lower case in small capitals, against the run's own size: four fifths, rounded to the half
+    /// point Word sizes letters in — as its pages measure, a synthesised small capital, never the face's own.
+    /// </summary>
+    private const double SmallCapitalScale = 0.8;
+
+    private readonly Dictionary<DocxType, DocxType> _smallCapitals = [];
+
+    /// <summary>The type a run in small capitals draws its lower-case letters in: the same, at <see cref="SmallCapitalScale"/> of its size, to the half point.</summary>
+    public DocxType SmallCapital(DocxType type)
+    {
+        if (_smallCapitals.TryGetValue(type, out var known)) return known;
+
+    var points = Math.Round(type.Size / DocxUnits.PerPoint * SmallCapitalScale * 2, MidpointRounding.AwayFromZero) / 2;
+        var lowered = new DocxType(type.Face, DocxUnits.Dip(points), type.Lift, type.Rgb, type.Ink, type.Wash, type.Look);
+        _smallCapitals[type] = lowered;
+        return lowered;
     }
 
     /// <summary>The reader's own text colour on <paramref name="behind"/>: black, or white on what is dark — as Word draws <c>auto</c>.</summary>

@@ -550,15 +550,18 @@ public sealed partial class NexaTextSurface
 
             // What this paint draws from kept pictures is held until the next: what is drawn now is drawn from them again, and what is not is let go.
             var holding = new PaintedPictures();
+
+            // Letters as the window draws them, which it hands down to everything in it.
+            var letters = PaintedLetters.Inherited(this);
             using (dc.PushTransform(placed))
             {
-                if (Engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by, device, holding);
-                else PaintContent(dc, by, device, holding);
+                if (Engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by, device, holding, letters);
+                else PaintContent(dc, by, device, holding, letters);
 
                 // Over everything, the buttons in the corner of the block the pointer is over.
                 if (Engine.Frame.Corner is { } corner)
                     using (dc.PushOpacity(Engine.Frame.PointerOnCorner ? 1 : Faint))
-                        AvaloniaPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by, device: device, holding: holding);
+                        AvaloniaPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by, device: device, holding: holding, letters: letters);
             }
             _held = holding;
         }
@@ -570,7 +573,7 @@ public sealed partial class NexaTextSurface
         private const double MarkThickness = 2;
 
         /// <summary>The content, and everything drawn over it, measured from where the page is drawn from (<paramref name="by"/>).</summary>
-        private void PaintContent(DrawingContext dc, LayoutVector by, Matrix device, PaintedPictures holding)
+        private void PaintContent(DrawingContext dc, LayoutVector by, Matrix device, PaintedPictures holding, TextOptions letters)
         {
             var laid = Laid;
             var state = State;
@@ -580,7 +583,7 @@ public sealed partial class NexaTextSurface
             var shown = Engine.View.OnScreen;
 
             _painted = shown is { } near ? AvaloniaPainter.Around(near) : null;
-            AvaloniaPainter.Paint(dc, laid.Root, Palette.Text.Brush(), shown, by, device, holding);
+            AvaloniaPainter.Paint(dc, laid.Root, Palette.Text.Brush(), shown, by, device, holding, letters);
 
             // One shape for the whole selection, joined across the spacing between what it holds — and not one box around it all: a column of a
             // matrix washed from its first cell to its last would highlight the lot. Only what is near the screen of it: a selection running down
@@ -771,14 +774,14 @@ public sealed partial class NexaTextSurface
         /// Draws the content as it would read after the drop, with the carried part in the accent colour — once it's merged in (braces, spacing
         /// and all) nothing else would distinguish it.
         /// </summary>
-        private void PaintPreview(DrawingContext dc, Laid preview, LayoutVector by, Matrix device, PaintedPictures holding)
+        private void PaintPreview(DrawingContext dc, Laid preview, LayoutVector by, Matrix device, PaintedPictures holding, TextOptions letters)
         {
-            AvaloniaPainter.Paint(dc, preview.Root, Palette.Text.Brush(), by: by, device: device, holding: holding);
+            AvaloniaPainter.Paint(dc, preview.Root, Palette.Text.Brush(), by: by, device: device, holding: holding, letters: letters);
 
             // Over the top rather than instead of: painting all of it and then the carried part again is what keeps this to two calls, and the
             // second colour is the one that shows.
             foreach (var piece in Engine.Frame.PiecesCarried())
-                AvaloniaPainter.PaintOne(dc, piece, Palette.Accent.Brush(), by, device, holding);
+                AvaloniaPainter.PaintOne(dc, piece, Palette.Accent.Brush(), by, device, holding, letters);
         }
 
         /// <summary>The caret itself. One place, so content that is empty draws the same one as any other.</summary>

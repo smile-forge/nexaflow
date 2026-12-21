@@ -145,6 +145,42 @@ internal static class AvaloniaHandles
     }
 
     /// <summary>
+    /// What each of <paramref name="visuals"/> paints of itself — not its children — every one in its own frame, over one another on a clear
+    /// picture <paramref name="size"/>: four bytes a pixel, premultiplied, a pixel nothing painted clear. What a test asks of a visual that paints
+    /// with Skia, whose painting a recorded drawing cannot hold. <paramref name="around"/> pixels more stand on every side, the frame moved in by
+    /// as many, so what is painted past the visual's own edge shows too.
+    /// </summary>
+    public static (byte[] Bgra, int Width, int Height) OwnPixels(Size size, IEnumerable<Visual> visuals, int around = 0)
+    {
+        var (wide, tall) = (Math.Max(1, (int)Math.Ceiling(size.Width)) + 2 * around, Math.Max(1, (int)Math.Ceiling(size.Height)) + 2 * around);
+        using var picture = Drawn(wide, tall, dc =>
+        {
+            using (dc.PushTransform(Matrix.CreateTranslation(around, around)))
+                foreach (var visual in visuals) visual.Render(dc);
+        });
+
+        return (picture.Bgra(), wide, tall);
+    }
+
+    /// <summary>The box round every pixel that differs between two pictures <paramref name="width"/> wide — null where none does.</summary>
+    public static PixelRect? Changed(byte[] before, byte[] after, int width)
+    {
+        var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, -1, -1);
+        for (var at = 0; at + 3 < Math.Min(before.Length, after.Length); at += 4)
+        {
+            if (before.AsSpan(at, 4).SequenceEqual(after.AsSpan(at, 4))) continue;
+
+            var (x, y) = (at / 4 % width, at / 4 / width);
+            (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+        }
+
+        return right < 0 ? null : new PixelRect(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    /// <summary>The box round every pixel painted at all on a clear picture <paramref name="width"/> wide — null where nothing is.</summary>
+    public static PixelRect? Inked(byte[] bgra, int width) => Changed(new byte[bgra.Length], bgra, width);
+
+    /// <summary>
     /// How much a shape covers: each of its outlines walked a unit at a time and the polygon that makes measured, the areas of
     /// outlines that do not overlap — modules, bars, letters' strokes — added together.
     /// </summary>

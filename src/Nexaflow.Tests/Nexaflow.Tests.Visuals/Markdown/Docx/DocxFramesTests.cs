@@ -103,6 +103,19 @@ public class DocxFramesTests
     });
 
     [TestMethod]
+    public void AFrameSayingNothingOfItsWidth_PlacedAgainstThePage_SetsItsLinesNoWiderThanTheColumn() => UiThread.Run(() =>
+    {
+        // An inch and a half from the page's edge, on a page whose column is six and a half inches wide.
+        var frame = "<w:framePr w:wrap=\"auto\" w:hAnchor=\"page\" w:vAnchor=\"page\" w:x=\"2160\" w:y=\"2880\"/>";
+        var words = Laid(Document(Paragraph(Long, frame)));
+
+        var framed = words.Where(word => word.Words.StartsWith('w')).ToList();
+        Assert.IsTrue(framed.Min(word => word.Box.X) >= Dip(2160) - 0.5, "where its frame says");
+        Assert.IsTrue(framed.Max(word => word.Box.Right) <= Dip(2160) + Dip(6.5 * Inch) + 0.5, "its lines no wider than the column, not the page it is placed against");
+        Assert.IsTrue(framed.Select(word => word.Box.Y).Distinct().Count() > 1, "broken onto lines");
+    });
+
+    [TestMethod]
     public void ADropCap_StandsBesideTheFirstLinesOfTheParagraphAfterIt_AsManyAsItSays() => UiThread.Run(() =>
     {
         var cap = "<w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/>";

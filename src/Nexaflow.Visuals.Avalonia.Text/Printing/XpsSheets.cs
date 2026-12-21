@@ -22,13 +22,14 @@ internal static class XpsSheets
 
     /// <summary>
     /// <paramref name="sheets"/> written to <paramref name="into"/> as an XPS document of pages <paramref name="page"/> says, each sheet standing in
-    /// the page's printable area. Painted on the thread Avalonia draws on, a sheet at a time, giving the thread back between them; anything that
-    /// must be rastered — a blend, a soft mask — is rastered at <paramref name="dpi"/>.
+    /// the page's printable area, painted straight onto the page's canvas a sheet at a time; anything that must be rastered — a blend, a soft mask —
+    /// is rastered at <paramref name="dpi"/>. Its letters are glyphs on the page, so how a screen smooths them is no matter (<see cref="PaintedLetters.Outlined"/>).
     /// </summary>
     public static async Task WriteAsync(IPrintedSheets sheets, PrintedPage page, double dpi, Stream into, CancellationToken ct)
     {
         using var output = new SKManagedWStream(into);
         using var document = SKDocument.CreateXps(output, (float)dpi) ?? throw new NotSupportedException("Skia writes no XPS on this machine");
+        var ink = AvaloniaInk.Of(sheets.Ink.Brush());
 
         for (var index = 0; index < sheets.Count; index++)
         {
@@ -38,11 +39,11 @@ internal static class XpsSheets
             var canvas = document.BeginPage((float)page.Sheet.Width * PointsPerDip, (float)page.Sheet.Height * PointsPerDip);
             try
             {
-                var drawn = new SheetDrawn(sheet, sheets.Ink.Brush(), page);
-                drawn.Measure(page.Sheet.ToAvalonia());
-                drawn.Arrange(new Rect(page.Sheet.ToAvalonia()));
-
-                await DrawingContextHelper.RenderAsync(canvas, drawn, new Rect(page.Sheet.ToAvalonia()), new Vector(96, 96));
+                // The laid sheet where the printable area stands on the page, in the page's points.
+                var placed = Matrix.CreateTranslation(page.Printable.X, page.Printable.Y) * Matrix.CreateScale(PointsPerDip, PointsPerDip);
+                canvas.SetMatrix(placed.ToSkia());
+                canvas.ClipRect(new SKRect(0, 0, (float)page.Printable.Width, (float)page.Printable.Height));
+                AvaloniaPainter.Paint(canvas, sheet, ink, PaintedLetters.Outlined, placed);
             }
             finally
             {
@@ -51,23 +52,5 @@ internal static class XpsSheets
         }
 
         document.Close();
-    }
-
-    /// <summary>
-    /// One sheet as a visual: the laid sheet painted where the printable area stands on the page, in the page's points. The scale is the
-    /// visual's own, pushed as it paints, because the context it is rendered through sets the canvas's whole transform at every draw.
-    /// </summary>
-    private sealed class SheetDrawn(LayoutPiece sheet, IBrush ink, PrintedPage page) : Control
-    {
-        protected override Size MeasureOverride(Size availableSize) => page.Sheet.ToAvalonia();
-
-        public override void Render(DrawingContext context)
-        {
-            var placed = Matrix.CreateTranslation(page.Printable.X, page.Printable.Y) * Matrix.CreateScale(PointsPerDip, PointsPerDip);
-
-            using (context.PushTransform(placed))
-            using (context.PushClip(new Rect(page.Printable.Size.ToAvalonia())))
-                AvaloniaPainter.Paint(context, sheet, ink);
-        }
     }
 }
