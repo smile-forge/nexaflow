@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
+using Nexaflow.Tests.Features.UI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -12,7 +13,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// journey's own, so what they write is the journey's. <b>As Archive</b> opens it on its entries, its folders open since it is small; a folder row's chevron closes and opens it; a
 /// "?" search from the AI bar narrows the tree to the hits and the folders above them, and clearing it lets every entry back; the
 /// integrity test runs; each overlay opens and closes without committing anything. Then the file pane walks into the zip like a folder,
-/// <b>Unzip here</b> extracts it beside itself, and <b>Zip It</b> packs that folder again.
+/// <b>Unzip here</b> extracts it beside itself, and <b>Zip It</b> packs that folder again — as a zip, and as a tar.gz once Options says
+/// that is what Zip It makes.
 /// <para>
 /// The overlays are input-blocking scrims, so each is opened and closed as a pair; their option buttons and OK perform a repackage or
 /// commit a password, so they are present-checked and never pressed.
@@ -21,13 +23,14 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// </summary>
 [TestClass]
 [CoversNode("compressed-actionbar")]
-public class CompressedJourneyTests : UiJourneyTestBase
+public class CompressedJourneyTests : OptionsOverlayJourney
 {
     [TestMethod]
     [CoversNode("compressed-overlays")]
     [JourneyCovers("node:compressed-fileactions")]
     [JourneyCovers("node:compressed-search")]
     [JourneyCovers("node:compressed-vfs")]
+    [JourneyCovers("config:CompressedConfig.DefaultFormat")]
     public void An_archive_is_inspected_searched_walked_into_extracted_and_packed_again()
     {
         var folder = TestTemp.CreateSubdirectory("ux-archive-").FullName;
@@ -85,6 +88,17 @@ public class CompressedJourneyTests : UiJourneyTestBase
         Check("Zip It packs that folder into an archive of its own", () =>
             RunFileAction(folder, "sample", "ZipItAction")
             && WaitForFs(() => Directory.GetFiles(folder, "*.zip").Length == 2, 15));
+
+        // ── What Zip It makes is Options' to say ──────────────────────────────
+        var list = OpenOptions();
+        SelectSection(list, "Compressed", "cfg_DefaultFormat");
+        Check("Default Zip It format: tar.gz", () => ChooseSetting("cfg_DefaultFormat", "tar.gz"));
+        Check("Save keeps it and closes Options", () =>
+            PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5));
+        if (WaitForId("Chrome_OptionsPanel", 1) is not null) CloseOptions();
+        Check("Zip It then packs the folder as a tar.gz", () =>
+            RunFileAction(folder, "sample", "ZipItAction")
+            && WaitForFs(() => Directory.GetFiles(folder, "*.tar.gz").Length == 1, 15));
 
         AssertJourney();
     }

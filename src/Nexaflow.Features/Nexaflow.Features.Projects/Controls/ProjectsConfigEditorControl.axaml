@@ -68,7 +68,8 @@
                             Command="{Binding BrowseShelfCommand}"
                             AutomationProperties.AutomationId="ProjectsConfig_BrowseShelf"/>
                     <TextBox Text="{Binding ShelfDirectory}"
-                             AutomationProperties.Name="{loc:Str Projects.Config.Projects.ShelfDirectory}"/>
+                             AutomationProperties.Name="{loc:Str Projects.Config.Projects.ShelfDirectory}"
+                             AutomationProperties.AutomationId="ProjectsConfig_ShelfDirectory"/>
                 </DockPanel>
 
                 <TextBlock Classes="field" Text="{loc:Str Projects.Config.Projects.ArchiveDirectory}"/>
@@ -77,7 +78,8 @@
                             Command="{Binding BrowseArchiveCommand}"
                             AutomationProperties.AutomationId="ProjectsConfig_BrowseArchive"/>
                     <TextBox Text="{Binding ArchiveDirectory}"
-                             AutomationProperties.Name="{loc:Str Projects.Config.Projects.ArchiveDirectory}"/>
+                             AutomationProperties.Name="{loc:Str Projects.Config.Projects.ArchiveDirectory}"
+                             AutomationProperties.AutomationId="ProjectsConfig_ArchiveDirectory"/>
                 </DockPanel>
             </StackPanel>
 
@@ -111,7 +113,7 @@
 
                                 <!-- Label -->
                                 <Border Grid.Column="1" Classes="label" Classes.error="{Binding HasLabelError}" Margin="0,0,6,0">
-                                    <TextBox Text="{Binding Label}"/>
+                                    <TextBox Text="{Binding Label}" AutomationProperties.AutomationId="ProjectsConfig_StatusLabel"/>
                                 </Border>
 
                                 <!-- Colour -->

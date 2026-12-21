@@ -3,6 +3,8 @@ using System.Linq;
 using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.UI;
+using FlaUI.Core.Definitions;
 
 namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
@@ -10,7 +12,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// One-pass UI journey for the Audio player: a draft recording's strip; a track opened via the explicit <b>"ShowAudioAction"</b>
 /// ActionStrip button (not a default-mapping double-click), its drawers, tag editor, waveform and transport; the sample folder
 /// queued by <b>"Play Folder"</b>, with its playlist and the queue's own controls; and background play, whose remote the chrome
-/// holds while the player's tab is left — soft-asserting each so a single gap doesn't hide the rest.
+/// holds while the player's tab is left; and a player opened after Options sets its volume and background play, starting as it says —
+/// soft-asserting each so a single gap doesn't hide the rest.
 ///
 /// What each step does is checked, not only that it is offered: a track opens titled for its file; setting the waveform seeks it and Stop
 /// takes it back to the start; a title typed in the tag editor and saved is written into the file and read back from it; Play Folder
@@ -20,7 +23,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// </summary>
 [TestClass]
 [CoversNode("audio")]
-public class AudioJourneyTests : UiJourneyTestBase
+public class AudioJourneyTests : OptionsOverlayJourney
 {
     private static readonly string Sample = TestSampleData.Files("audio").First();
 
@@ -43,11 +46,14 @@ public class AudioJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:audio-open")]
     [JourneyCovers("node:audio-engine")]
     [JourneyCovers("node:audio-tag-io")]
+    [JourneyCovers("config:AudioConfig.Volume")]
+    [JourneyCovers("config:AudioConfig.BackgroundPlay")]
     public void A_track_is_opened_sought_retagged_and_a_folder_queued_and_played_in_the_background()
     {
         RunStep("a draft recording says it is not saved, and offers its Save as", DraftStrip);
         RunStep("the player's drawers, tag editor, waveform and transport", PlayerControls);
         RunStep("a folder played as a queue, with its playlist, then in the background", FolderQueue);
+        RunStep("a player opens at the volume Options sets, playing on in the background where it says so", WhatOptionsSaysAPlayerStartsWith);
         AssertJourney();
     }
 
@@ -165,6 +171,30 @@ public class AudioJourneyTests : UiJourneyTestBase
         Check("Back on the player", () => SelectTab("TabItem_Audio", titled: folder));
         Check("Its remote leaves the chrome", () => WaitForFs(() => !Exists("Audio_Chrome_PlayPause"), 5));
         CheckInvoke("Background off again", "Audio_BackgroundToggle");
+    }
+
+    /// <summary>What a player starts with is what Options says: its volume, and whether it plays on when its tab is left.</summary>
+    private void WhatOptionsSaysAPlayerStartsWith()
+    {
+        var list = OpenOptions("AudioView");
+        SelectSection(list, "Audio Player", "cfg_Volume");
+        Check("Volume: 0.3", () => EnterSetting("cfg_Volume", "0.3"));
+        Check("Keep playing when you leave the tab switches on", () => SwitchBeside("Keep playing when you leave the tab", true));
+        Check("Save keeps them and closes Options", () =>
+            PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5));
+        if (WaitForId("Chrome_OptionsPanel", 1) is not null) CloseOptions();
+
+        var folder = TestTemp.CreateSubdirectory("ux-audio-options-").FullName;
+        var file   = Path.GetFileName(Sample);
+        File.Copy(Sample, Path.Combine(folder, file));
+        Assert.IsNotNull(OpenFileVia(folder, file, "ShowAudioAction", "AudioView"), "AudioView did not open via the 'As Audio' action.");
+
+        Check("the player opens at that volume", () =>
+            WaitForFs(() => WaitForId("Audio_Volume", 1)?.Patterns.RangeValue.PatternOrDefault?.Value.Value is double volume
+                            && System.Math.Abs(volume - 0.3) < 0.001, 5));
+        Check("playing on in the background", () =>
+            WaitForId("Audio_BackgroundToggle", 5)?.Patterns.Toggle.PatternOrDefault?.ToggleState.Value == ToggleState.On);
+        CheckInvoke("Background off again, as it comes", "Audio_BackgroundToggle");
     }
 
     /// <summary>Brings a tab whose AutomationId is <paramref name="tabId"/> to the front — the one <paramref name="titled"/> names, or

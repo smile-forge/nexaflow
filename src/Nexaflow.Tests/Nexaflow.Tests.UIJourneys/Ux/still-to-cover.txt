@@ -8,20 +8,14 @@
 config:AiChatConfig.IsAnalysisEnabled
 config:AiChatConfig.Retention
 config:AudioConfig.AutoAdvance
-config:AudioConfig.BackgroundPlay
 config:AudioConfig.SpectrumBarCount
-config:AudioConfig.Volume
 
-config:CompressedConfig.DefaultFormat
 config:ConsoleConfig.Environments
 config:ConsoleConfig.FolderBindings
 config:ConsoleConfig.WatcherInitialSeconds
 config:ConsoleConfig.WatcherMaxSeconds
-config:DefaultActionsConfig.Overrides
 config:ExternalAppsConfig.Apps
 config:ExternalAppsConfig.UseRegistryMapping
-config:FileBrowsingConfig.ShowHiddenFiles
-config:FileBrowsingConfig.Smart
 config:GitOptions.GitManagerPath
 config:ImagesConfig.BrushSpacing
 config:ImagesConfig.FoldedPanelGroups
@@ -41,15 +35,8 @@ config:OneDriveConfig.Custom
 config:OneDriveConfig.Overrides
 config:PdfConfig.IncludeMetadata
 config:PdfConfig.SearchMaxFileSizeMb
-config:PdfConfig.ViewerMaxFileSizeMb
-config:ProjectsConfig.ArchiveDirectory
-config:ProjectsConfig.BacklogStatuses
-config:ProjectsConfig.EnableProjects
-config:ProjectsConfig.ProjectDirectory
-config:ProjectsConfig.ShelfDirectory
 
 config:TabularTemplatesConfig.Templates
-config:TemplatedCreateConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly
 config:VideoConfig.EnableHardwareDecoding
 config:WebConfig.AskWhereToSave
@@ -144,8 +131,6 @@ node:processes-detail-search
 node:processes-search
 node:product-create-action
 node:product-viewlet
-node:projects-buckets
-node:projects-config
 node:registry-apps
 node:registry-pin-to-ribbon
 node:registry-write-elevation

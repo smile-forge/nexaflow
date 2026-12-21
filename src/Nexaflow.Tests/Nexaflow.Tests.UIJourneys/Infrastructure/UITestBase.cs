@@ -302,6 +302,40 @@ public abstract class UITestBase
     }
 
     /// <summary>
+    /// Follows the shell to the window that replaced the one the test holds, and brings it to the front. Closing a workspace's settings
+    /// after applying them restarts the workspace: its tabs open again in a window of its own and the old one closes, so everything a
+    /// test asks after that has to be asked of the new window.
+    /// </summary>
+    protected void FollowReplacedShellWindow()
+    {
+        // The window held answers with a COM error once it has gone; any shell then is its replacement.
+        IntPtr held;
+        try { held = MainWindow.Properties.NativeWindowHandle.ValueOrDefault; }
+        catch (COMException) { held = IntPtr.Zero; }
+
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < Timeout)
+        {
+            try
+            {
+                var shells = App.GetAllTopLevelWindows(Automation)
+                    .Where(w => w.Properties.AutomationId.ValueOrDefault == "MainWindow").ToList();
+                if (shells is [var shell] && shell.Properties.NativeWindowHandle.ValueOrDefault != held)
+                {
+                    MainWindow = shell;
+                    BringShellToFront();
+                    return;
+                }
+            }
+            catch (COMException) { }
+
+            System.Threading.Thread.Sleep(100);
+        }
+
+        throw new TimeoutException($"No shell window replaced the one held within {Timeout.TotalSeconds:0}s.");
+    }
+
+    /// <summary>
     /// Tries to open a tab that contains <paramref name="targetAutomationId"/> by:
     /// 1. Checking whether the element is already on screen.
     /// 2. Pressing each of the ribbon's page buttons (<see cref="RibbonPageButtons"/>) in turn and checking after each press.

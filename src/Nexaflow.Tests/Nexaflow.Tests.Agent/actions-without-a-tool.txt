@@ -654,7 +654,10 @@ action:Projects/Projects_DisabledPlaceholder  no-tool: a readout; the model is t
 action:Projects/Projects_List  no-tool: a readout of the projects in the bucket shown; list_projects gives them
 action:Projects/Projects_Tab_Backlog  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both
 action:Projects/Projects_Tab_Details  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both
+action:Projects/ProjectsConfig_ArchiveDirectory  no-tool: a setting, which the person sets by hand
 action:Projects/ProjectsConfig_Enable  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_ShelfDirectory  no-tool: a setting, which the person sets by hand
+action:Projects/ProjectsConfig_StatusLabel  no-tool: a setting, which the person sets by hand
 action:Projects/ProjectsView  no-tool: the page itself
 action:Scratchpad/Scratchpad_Canvas  no-tool: the board's surface, panned and zoomed by the person; the tools list, read and add notes by id, wherever the view is
 action:Scratchpad/ScratchpadView  no-tool: the page itself
