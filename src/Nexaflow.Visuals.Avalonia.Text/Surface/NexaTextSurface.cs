@@ -424,13 +424,15 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
     /// <summary>
     /// The language the content is written in, named: the first name makes the engine (<see cref="EngineMade"/>), and a later one is the engine's
-    /// to read the content again in. A name still to come — a binding's, before its source arrives — names nothing yet; once named, a null or blank
-    /// name throws, as it does in the engine.
+    /// to read the content again in. A name still to come — a binding's, before its source arrives — names nothing yet, and so does one whose source
+    /// has gone: a surface recycled for another row of a list, or taken off its page, has no data context, and the next one names the language again.
+    /// A null or blank name with something to read it from throws, as it does in the engine.
     /// </summary>
     private void LanguageNamed(string? language)
     {
         if (_made is { } engine)
         {
+            if (string.IsNullOrWhiteSpace(language) && DataContext is null) return;
             ArgumentException.ThrowIfNullOrWhiteSpace(language, nameof(WrittenIn));
             engine.WrittenIn = language;
             return;
