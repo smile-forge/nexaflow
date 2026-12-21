@@ -227,7 +227,7 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
         // Stopped: nothing in its place, and said.
         Check("the service stops", () => Run("sc", ["stop", Service]).Exit == 0);
         Check("the AI's dot warns that what is typed for it will not reach it, and why", () =>
-            Until(() => DotWarning()?.Contains("not running", StringComparison.OrdinalIgnoreCase) == true, TimeSpan.FromSeconds(30)));
+            Until(() => DotSays()?.Contains("not running", StringComparison.OrdinalIgnoreCase) == true, TimeSpan.FromSeconds(30)));
         Check("and the AI's line says so, with the reply it showed put away", () =>
         {
             if (WaitForId("AiBar_ReplyDismiss", 2) is { } dismiss) dismiss.Click();
@@ -239,7 +239,7 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
         // Back: the line clears, and Nexaflow answers again.
         Check("the service starts again", () => Run("sc", ["start", Service]).Exit == 0);
         Check("back, the AI's line clears, and its dot", () => Until(() => WaitForId("AiBar_LocalAiNotice", 1) is null
-                                                                      && DotWarning() is not { Length: > 0 },
+                                                                      && DotSays() == "AI ready",
                                                                 TimeSpan.FromSeconds(60)));
         Check("Nexaflow's request is typed and sent again", () => InFront() && AskTheAiBar(Question));
         Check("and the service answers again", () => Answered(Affordable(300)));
@@ -276,8 +276,8 @@ public class AiHostServiceJourneyTests : OptionsOverlayJourney
                        && new[] { "red", "green", "blue" }.All(colour => reply.Contains(colour, StringComparison.OrdinalIgnoreCase)),
                  TimeSpan.FromSeconds(seconds));
 
-    /// <summary>What the AI's dot warns of — why what is typed for it will not reach it — or null.</summary>
-    private string? DotWarning() => WaitForId("AiBar_StatusDot", 1)?.Properties.ItemStatus.ValueOrDefault;
+    /// <summary>What the AI's dot says: what the assistant is doing, or why what is typed for it will not reach it.</summary>
+    private string? DotSays() => WaitForId("AiBar_StatusDot", 1)?.Properties.ItemStatus.ValueOrDefault;
 
     /// <summary>What every user may do in the store, as its folder's rules say.</summary>
     private static FileSystemRights UsersRights()

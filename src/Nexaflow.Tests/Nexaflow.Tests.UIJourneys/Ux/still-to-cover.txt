@@ -11,7 +11,7 @@ config:AudioConfig.SpectrumBarCount
 
 config:ConsoleConfig.WatcherInitialSeconds
 config:ConsoleConfig.WatcherMaxSeconds
-config:GitOptions.GitManagerPath
+
 config:ImagesConfig.BrushSpacing
 config:ImagesConfig.FoldedPanelGroups
 config:ImagesConfig.HistoryMegabytes
@@ -39,77 +39,77 @@ config:WslConfig.SuggestAsYouType
 config:WslConfig.SyncRules
 
 # node
-node:agent-document-tools    not built yet (the tree's status is should): a journey proves it once it is
-node:agent-generation-tools  not built yet (the tree's status is should): a journey proves it once it is
+node:agent-document-tools
+node:agent-generation-tools
 node:ai-intent-symbol
 node:aibar-activity-ticker
 node:aibar-background-tasks
 node:aibar-bar-reply
 node:aibar-cancel
 node:aibar-chat-key-hooks
-node:aibar-input-group       not built yet (the tree's status is should): a journey proves it once it is
+node:aibar-input-group
 node:aibar-prefill
 node:aibar-queue
-node:aibar-response-overlay  not built yet (the tree's status is should): a journey proves it once it is
-node:aibar-status-dot             its state is pseudo-classes and a tooltip only; UI Automation reads it once the dot reports its state (ItemStatus)
+node:aibar-response-overlay
+
 node:aichat-analysis
 node:aichat-config
 node:av-scan-action
 node:chrome-activity-ticker
-node:chrome-aibar            not built yet (the tree's status is should): a journey proves it once it is
-node:chrome-breadcrumb-dropdown   a defect: no page fills a crumb's Children, and the dropdown's list has no selection handler, so picking a sibling does nothing
+node:chrome-aibar
+
 node:chrome-content-area
 node:chrome-message-actions       no message carries an action offline in one launch (update, WSL and session-restore offers all need more)
 node:chrome-tab-tearoff-drag
-node:chrome-topbar           not built yet (the tree's status is should): a journey proves it once it is
+node:chrome-topbar
 
 node:code-folding
 node:code-highlighting
-node:configure-workspace     not built yet (the tree's status is should): a journey proves it once it is
+node:configure-workspace
 node:dotnet-cli
 node:dotnet-nuget-check
 node:dotnet-startup-cache
 node:dotnet-viewlet-match
-node:executable-report       not built yet (the tree's status is should): a journey proves it once it is
-node:graph-build             not built yet (the tree's status is should): a journey proves it once it is
+node:executable-report
+node:graph-build
 
 node:images-gen-image
 node:images-generation-history  drawn by a picture model: ImagesGenerate_Journey does it with one, outside this suite
-node:images-rating           not built yet (the tree's status is should): a journey proves it once it is
+node:images-rating
 node:images-variations       drawn by a picture model: ImagesGenerate_Journey does it with one, outside this suite
-node:json-splice-save        not built yet (the tree's status is should): a journey proves it once it is
-node:json-streaming-format   not built yet (the tree's status is should): a journey proves it once it is
-node:launch-control          not built yet (the tree's status is should): a journey proves it once it is
-node:log-file-types          not built yet (the tree's status is should): a journey proves it once it is
+node:json-splice-save        not built yet: a journey proves it once it is
+node:json-streaming-format   not built yet: a journey proves it once it is
+node:launch-control
+node:log-file-types          partly built: text and JSON lines open; ETL and EVTX do not yet
 node:markdown-dragdrop
 node:model3d-rendering
-node:network-discovery       not built yet (the tree's status is should): a journey proves it once it is
-node:network-graph           not built yet (the tree's status is should): a journey proves it once it is
-node:network-guard           not built yet (the tree's status is should): a journey proves it once it is
-node:network-protocol        not built yet (the tree's status is should): a journey proves it once it is
-node:opt-about               not built yet (the tree's status is should): a journey proves it once it is
-node:opt-manage-ai           not built yet (the tree's status is should): a journey proves it once it is
-node:opt-property-grid       not built yet (the tree's status is should): a journey proves it once it is
-node:opt-section-filetype-actions
-node:opt-section-shell            the theme a window wears is not readable through UI Automation; a journey proves it once the window reports it
-node:opt-setup-wizard        not built yet (the tree's status is should): a journey proves it once it is
+node:network-discovery       partly built: mDNS and listening for announcements are not yet
+node:network-graph           partly built: the topology view and matching a derived IPv6 address to its MAC are not yet
+node:network-guard           partly built: the audit of what was sent is not yet
+node:network-protocol        partly built: state, authoring, review, trust and hosting of descriptions are not yet
+node:opt-about
+node:opt-manage-ai
+node:opt-property-grid
+
+
+node:opt-setup-wizard
 node:page-contents-injection
-node:page-search             not built yet (the tree's status is should): a journey proves it once it is
+node:page-search
 
 node:registry-write-elevation
-node:ribbon-bar              not built yet (the tree's status is should): a journey proves it once it is
-node:ribbon-editor           not built yet (the tree's status is should): a journey proves it once it is
-node:ribbon-pin-group        not built yet (the tree's status is should): a journey proves it once it is
-node:ribbon-quickedit-group  not built yet (the tree's status is should): a journey proves it once it is
-node:run-in-sandbox          not built yet (the tree's status is should): a journey proves it once it is
+node:ribbon-bar
+node:ribbon-editor
+node:ribbon-pin-group
+node:ribbon-quickedit-group
+node:run-in-sandbox          not built yet: a journey proves it once it is
 
-node:search-in-file          not built yet (the tree's status is should): a journey proves it once it is
+node:search-in-file          not built yet: a journey proves it once it is
 node:search-index-query
 node:solver-ai-solve
 
 node:sysinfo-elevation
 node:tear-off
-node:theme-system            not built yet (the tree's status is should): a journey proves it once it is
+node:theme-system            partly built: the reduce-motion switch, per-feature region tokens and immersive tuning are not yet
 node:video-gen-video
 node:video-hwdecode-config
 node:video-sink
@@ -118,12 +118,12 @@ node:voice-session
 node:web-default-browser
 node:web-passwords
 node:win-cux-dpi-placement
-node:win-cux-file-picker
+
 node:win-cux-tab-drag-transfer
 
-node:ws-lifetimes            not built yet (the tree's status is should): a journey proves it once it is
-node:ws-options-list         not built yet (the tree's status is should): a journey proves it once it is
-node:ws-profile-selector     not built yet (the tree's status is should): a journey proves it once it is
+node:ws-lifetimes
+node:ws-options-list
+node:ws-profile-selector
 node:wslshell-background-runs
 node:wslshell-bar-drop
 node:wslshell-bar-routing

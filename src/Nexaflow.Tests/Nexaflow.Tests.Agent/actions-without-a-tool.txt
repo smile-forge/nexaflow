@@ -949,6 +949,8 @@ action:WindowsFileSystem/ExternalApps_DisplayName  no-tool: a setting on the Opt
 action:WindowsFileSystem/ExternalApps_List  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/ExternalApps_RuleValue  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/ExternalApps_UseRegistry  no-tool: a setting on the Options page, which the person sets by hand
+action:WindowsFileSystem/FileMap_RuleType  no-tool: a setting on the Options page, which the person sets by hand
+action:WindowsFileSystem/FileMap_RuleValue  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/FileMap_Tree  no-tool: a setting on the Options page, which the person sets by hand
 action:WindowsFileSystem/FileOps_Panel  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first
 action:WindowsFileSystem/FileOps_Progress  gap: the file-operations queue has no assistant tool to list, cancel, retry or dismiss what is running - a queue tool set needs the queue's paused-for-an-answer states designed first

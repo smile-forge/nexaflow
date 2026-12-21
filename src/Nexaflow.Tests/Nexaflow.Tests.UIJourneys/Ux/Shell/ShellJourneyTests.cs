@@ -16,9 +16,10 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// <item>Tabs and panes: pages opened from the AI bar's slash, a tab brought to the front by a click and closed by its ✕; from a tab's
 /// menu, a pane split off and closed again with every tab kept, the others closed, and a page opened in a window of its own.</item>
 /// <item>Breadcrumbs, prompts and messages, in a folder of the journey's own: a crumb steps up within the tab, and its menu copies the
-/// path, pasted into the AI bar and cleared from it; a rename asked for in the shell's prompt renames the file, and one Windows refuses
-/// is told as an error toast; a copy pasted beside itself is announced, counted on the Messages badge, listed in the inbox and
-/// dismissed from it; a delete asked about is confirmed and the file is gone; and '>' with a path takes the file pane there.</item>
+/// path, pasted into the AI bar and cleared from it; the bar's dot says how the assistant stands, and what a symbol typed hands the line
+/// to; a rename asked for in the shell's prompt renames the file, and one Windows refuses is told as an error toast; a copy pasted beside
+/// itself is announced, counted on the Messages badge, listed in the inbox and dismissed from it; a delete asked about is confirmed and
+/// the file is gone; '>' with a path takes the file pane there; and the ▾ after a crumb lists the folders beside it, one picked gone to.</item>
 /// <item>The window's own chrome: Documents from the ribbon and Downloads from the slash open the file pane there; pages opened past
 /// the strip's width are listed behind •••, where one picked comes to the front; a deep folder's crumbs are shortened to fit, the folder
 /// itself named whole; and the caption's buttons minimise, maximise and restore the window.</item>
@@ -28,6 +29,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// is changed from the picker its menu opens, searched for and kept with the workspace's ribbon. The inbox names the workspace a message
 /// was raised in.</item>
 /// <item>A workspace added from Options appears in the list, and is removed again so the launch is left as it was found.</item>
+/// <item>The theme changed in Options draws the window light, and changed back, dark again.</item>
 /// <item>The language changed in Options restarts the window in it, and changed back, in English again.</item>
 /// </list>
 /// Interactive desktop only — run with --filter "TestCategory=UI".
@@ -64,6 +66,9 @@ public class ShellJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:ribbon-icon-picker")]
     [JourneyCovers("node:messages-workspace-tag")]
     [JourneyCovers("node:languages-switch")]
+    [JourneyCovers("node:chrome-breadcrumb-dropdown")]
+    [JourneyCovers("node:aibar-status-dot")]
+    [JourneyCovers("node:opt-section-shell")]
     [CoversNode("help-ui")]
     [JourneyCovers("node:help-locate")]
     public void The_shell_opens_arranges_and_closes_pages_answers_its_prompts_tells_its_messages_and_adds_a_workspace()
@@ -74,6 +79,7 @@ public class ShellJourneyTests : OptionsOverlayJourney
         RunStep("the help pane opens beside the page, searches, points at a control and closes", HelpPane);
         RunStep("Options refuses a path that is not there, and a ribbon button takes an icon from the picker", OptionsAndTheRibbon);
         RunStep("a workspace added and removed", AWorkspaceAddedAndRemoved);
+    RunStep("the theme changed, and changed back", TheThemeChanged);
         RunStep("the language changed restarts the window in it, and changed back", TheLanguageChanged);
         AssertJourney();
     }
@@ -139,6 +145,13 @@ public class ShellJourneyTests : OptionsOverlayJourney
         CheckDoes("The AI bar's ⊗ empties it", "AiBar_Clear", () =>
             WaitForFs(() => WaitForId("AiInputBox", 1)?.AsTextBox().Text.Length == 0, 3));
 
+        // The dot says what will answer: the assistant as it stands, or what a symbol typed first hands the line to.
+        var idle = DotSays();
+        Check("The AI bar's dot says how the assistant stands", () => idle.Length > 0 && !idle.StartsWith("Handler", StringComparison.Ordinal));
+        Check("'>' typed, it says '>' is what will answer", () =>
+            WaitForId("AiInputBox", 3) is { } box && SetText(box, ">C:") && WaitForFs(() => DotSays() == "Handler: >", 5));
+        CheckDoes("and emptied, how the assistant stands again", "AiBar_Clear", () => WaitForFs(() => DotSays() == idle, 5));
+
         // The shell's prompt, asked by Rename.
         var note = Path.Combine(folder, "note.txt");
         var renamed = Path.Combine(folder, "renamed.txt");
@@ -190,6 +203,14 @@ public class ShellJourneyTests : OptionsOverlayJourney
         // '>' and a path, sent from the AI bar.
         Check("'>' and a folder, sent from the AI bar, take the file pane there", () =>
             AskTheAiBar(">" + sub) && WaitForFs(() => LastCrumb() == "sub", 10));
+
+        // What is beside a folder is read as its ▾ is opened, so a folder made since the pane came here is listed.
+        Directory.CreateDirectory(Path.Combine(folder, "beside"));
+        Check("The ▾ after the folder's crumb lists the folders beside it, itself among them", () =>
+            PressNth("Breadcrumb_Siblings", -1) && WaitFor(() => Sibling("beside"), 5) is not null && Sibling("sub") is not null);
+        Check("The one picked is gone to, in the same tab", () =>
+            Sibling("beside") is { } beside && Click(beside)
+            && WaitForFs(() => LastCrumb() == "beside" && FrontTabId() == "TabItem_FileSystem" && Sibling("beside") is null, 5));
     }
 
     // ── The window's own chrome ──────────────────────────────────────────────
@@ -309,6 +330,35 @@ public class ShellJourneyTests : OptionsOverlayJourney
         _ => [],
     };
 
+    // ── The theme ────────────────────────────────────────────────────────────
+
+    /// <summary>A theme is what the window looks like, so it is read off the screen: how bright the window is, dark as launched, light
+    /// once Light is saved, and dark again as the launch was found.</summary>
+    private void TheThemeChanged()
+    {
+        var dark = WindowBrightness();
+        Check("Light, chosen and saved, draws the window light", () => ThemeSaved("Light") && WaitForFs(() => WindowBrightness() > dark + 0.4, 10));
+        Check("Dark, chosen and saved, draws it dark again", () => ThemeSaved("Dark") && WaitForFs(() => Math.Abs(WindowBrightness() - dark) < 0.1, 10));
+    }
+
+    /// <summary>The theme named chosen on Options' Shell page and saved, and Options closed on it.</summary>
+    private bool ThemeSaved(string theme)
+    {
+        OpenOptions();
+        return Section("Shell", "ShellThemeCombo") && ChooseSetting("ShellThemeCombo", theme)
+            && PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5);
+    }
+
+    /// <summary>How bright the window is as drawn, 0 black to 1 white: the average of points spread evenly over it.</summary>
+    private double WindowBrightness()
+    {
+        const int Across = 40;
+        using var shown = FlaUI.Core.Capturing.Capture.Rectangle(MainWindow.BoundingRectangle);
+        var picture = shown.Bitmap;
+        return Enumerable.Range(0, Across * Across)
+                         .Average(at => picture.GetPixel((at % Across * 2 + 1) * picture.Width / (Across * 2), (at / Across * 2 + 1) * picture.Height / (Across * 2)).GetBrightness());
+    }
+
     /// <summary>
     /// The workspace the window is on: the launch's one, kept under <c>Contexts\Default</c> and named for it. The selector shows only its
     /// mark, so the name is the launch's own.
@@ -394,8 +444,17 @@ public class ShellJourneyTests : OptionsOverlayJourney
 
     private AutomationElement? LastCrumbButton() => WaitFor(() => CrumbButtons().LastOrDefault(), 5);
 
+    /// <summary>The crumbs, first to last — without the ▾ that follows one with something beside it.</summary>
     private List<AutomationElement> CrumbButtons() =>
-        WaitForId("Chrome_BreadcrumbBar", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).ToList() ?? [];
+        WaitForId("Chrome_BreadcrumbBar", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+            .Where(button => button.Properties.AutomationId.ValueOrDefault != "Breadcrumb_Siblings").ToList() ?? [];
+
+    /// <summary>The place named in the list a crumb's ▾ has dropped down.</summary>
+    private AutomationElement? Sibling(string name) =>
+        FindInAppWindows("Breadcrumb_SiblingList")?.FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName(name)));
+
+    /// <summary>What the AI bar's dot says of the assistant, as a screen reader is told it.</summary>
+    private string DotSays() => WaitForId("AiBar_StatusDot", 1)?.Properties.ItemStatus.ValueOrDefault ?? string.Empty;
 
     /// <summary>Whether a crumb names <paramref name="full"/>: whole, or shortened to fit with an ellipsis in its place.</summary>
     private static bool Names(string? crumb, string full)

@@ -143,6 +143,25 @@ public sealed class FilePaneNavigation : INotifyPropertyChanged
         else _ = GoHomeAsync();
     }
 
+    /// <summary>
+    /// The folders beside <paramref name="path"/>, itself among them, that the pane shows: those of the folder above it, or home's
+    /// places at the top of its own. Read off the pane's thread; none where they cannot be read.
+    /// </summary>
+    public async Task<IReadOnlyList<FilePaneItem>> PlacesBesideAsync(string path, CancellationToken ct)
+    {
+        var beside = new List<FilePaneItem>();
+        if (_source.ParentOf(path) is { } parent)
+        {
+            beside.AddRange(await _source.ChildFoldersAsync(parent, ct));
+        }
+        else if (_source.Home is { } home && await _source.OpenFolderAsync(home.Path, ct) is { } places)
+        {
+            // Listed rather than taken from the tree: a pane rooted at a folder has never been home. What home knows of a place is kept.
+            await foreach (var place in _source.ListAsync(places, FilePaneRead.Changed, ct)) beside.Add(place);
+        }
+        return [.. beside.Where(_listing.Showing.Shows)];
+    }
+
     /// <summary>Reads where the pane is again — the list and the tree — keeping the tree's expanded state.</summary>
     public void Refresh()
     {

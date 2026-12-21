@@ -4,8 +4,12 @@ namespace Nexaflow.Features.Common;
 public class BreadcrumbSegment
 {
     public string Label { get; set; } = string.Empty;
-    /// <summary>Optional child items for the drop-down picker.</summary>
-    public List<string> Children { get; set; } = [];
+    /// <summary>
+    /// Reads the places beside the one this crumb names, itself among them, each saying how to go there as a crumb does; the
+    /// crumb then carries a ▾ that lists them. Read each time the list is opened, never before. Null for a crumb with nothing
+    /// beside it to offer.
+    /// </summary>
+    public Func<CancellationToken, Task<IReadOnlyList<BreadcrumbSegment>>>? SiblingsReader { get; set; }
     /// <summary>Optional action invoked when the crumb is clicked (same-tab navigation).</summary>
     public Action? Navigate { get; set; }
     /// <summary>

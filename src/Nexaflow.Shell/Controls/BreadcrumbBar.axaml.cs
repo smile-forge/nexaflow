@@ -18,8 +18,8 @@ namespace Nexaflow.Shell.Controls;
 /// <summary>
 /// The active page's breadcrumb: each crumb as the page states it, restated by the runtime's display filters, and shortened to fit —
 /// the longest crumb first, one step at a time, then the middle collapsed to <c>[first] › (long path) › [second-last] › [last]</c>
-/// so the root and one level up are always in reach. A crumb opens a page, navigates, or drops down its children; one that names a
-/// location offers to copy it.
+/// so the root and one level up are always in reach. A crumb opens a page or navigates; the ▾ after one lists what is beside it
+/// (<see cref="BreadcrumbSiblingsButton"/>), and one that names a location offers to copy it.
 /// </summary>
 public partial class BreadcrumbBar : UserControl
 {
@@ -150,20 +150,20 @@ public partial class BreadcrumbBar : UserControl
 
         if (collapsed)
         {
-            CrumbPanel.Children.Add(BuildCrumb(0, levels[0], isActive: false));
+            AddCrumb(0, levels[0], isActive: false);
             AddSeparator();
             CrumbPanel.Children.Add(BuildCollapsedPlaceholder(_displays.Skip(1).Take(n - 3)));
             AddSeparator();
-            CrumbPanel.Children.Add(BuildCrumb(n - 2, levels[n - 2], isActive: false));
+            AddCrumb(n - 2, levels[n - 2], isActive: false);
             AddSeparator();
-            CrumbPanel.Children.Add(BuildCrumb(n - 1, levels[n - 1], isActive: true));
+            AddCrumb(n - 1, levels[n - 1], isActive: true);
             return;
         }
 
         for (int i = 0; i < n; i++)
         {
             if (i > 0) AddSeparator();
-            CrumbPanel.Children.Add(BuildCrumb(i, levels[i], isActive: i == n - 1));
+            AddCrumb(i, levels[i], isActive: i == n - 1);
         }
     }
 
@@ -193,46 +193,39 @@ public partial class BreadcrumbBar : UserControl
     /// <summary>The crumb at <paramref name="index"/>, shortened to <paramref name="level"/>; its tooltip carries the whole.</summary>
     private Control BuildCrumb(int index, int level, bool isActive)
     {
-        var segment     = _segments[index];
-        var display     = _displays[index];
-        var hasChildren = segment.Children.Count > 0;
+        var segment = _segments[index];
+        var display = _displays[index];
 
         var label = new TextBlock { Text = BreadcrumbDrawing.Shortened(display, level), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         label.SetResourceReference(TextBlock.ForegroundProperty, isActive ? "TextBrush" : "TextMutedBrush");
-        var inner = new StackPanel { Orientation = Orientation.Horizontal, Children = { label } };
-        if (hasChildren)
-        {
-            var chevron = new TextBlock { Text = "▾", FontSize = 9, Opacity = 0.6, Margin = new Thickness(3, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            chevron.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
-            inner.Children.Add(chevron);
-        }
 
         // No padding of its own: the separators' margins are all that part one crumb from the next.
-        var button = new Button { Classes = { "ribbon" }, Content = inner, Padding = new Thickness(0) };
+        var button = new Button
+        {
+            Classes = { "ribbon" },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { label } },
+            Padding = new Thickness(0),
+        };
         ToolTip.SetTip(button, display.ToolTip);
         // Null when the crumb names no location — the right-click then reaches the bar's own menu.
         button.ContextMenu = CopyPathMenu(display.CopyText);
-
-        if (segment.TargetPageKind is { } pageKind)
-        {
-            button.Click += (_, _) => OpenTabRequested?.Invoke(pageKind, segment.TargetPageParams);
-            return button;
-        }
-        if (segment.Navigate is { } navigate && !hasChildren)
-        {
-            button.Click += (_, _) => navigate();
-            return button;
-        }
-        if (!hasChildren) return button;
-
-        // Its children, dropped down under it.
-        var list = new ListBox { ItemsSource = segment.Children, Classes = { "plain" } };
-        button.Flyout = new Flyout
-        {
-            Placement = PlacementMode.BottomEdgeAlignedLeft,
-            Content   = new Border { Classes = { "popup" }, Padding = new Thickness(8), MinWidth = 180, Child = list },
-        };
+        button.Click += (_, _) => OpenCrumb(segment);
         return button;
+    }
+
+    /// <summary>Adds the crumb at <paramref name="index"/>, and after it the ▾ to what is beside it where its page can say.</summary>
+    private void AddCrumb(int index, int level, bool isActive)
+    {
+        CrumbPanel.Children.Add(BuildCrumb(index, level, isActive));
+        if (_segments[index].SiblingsReader is not null)
+            CrumbPanel.Children.Add(new BreadcrumbSiblingsButton(_segments[index], _displays[index].Text, DisplayFilters ?? [], OpenCrumb));
+    }
+
+    /// <summary>Goes where a crumb, or a place beside one, says: to a page of its kind, or within the page shown.</summary>
+    private void OpenCrumb(BreadcrumbSegment segment)
+    {
+        if (segment.TargetPageKind is { } pageKind) OpenTabRequested?.Invoke(pageKind, segment.TargetPageParams);
+        else segment.Navigate?.Invoke();
     }
 
     // ── Copy path ─────────────────────────────────────────────────────────

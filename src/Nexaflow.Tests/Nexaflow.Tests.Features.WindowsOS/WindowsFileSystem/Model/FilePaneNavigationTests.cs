@@ -59,6 +59,29 @@ public class FilePaneNavigationTests
     }
 
     [TestMethod]
+    public async Task BesideAFolder_AreTheFoldersOfTheOneAboveIt_ItselfAmongThem()
+    {
+        var beside = Directory.CreateDirectory(Path.Combine(_scratch, "beside")).FullName;
+        var model = await ModelHarness.AtAsync(_child);
+
+        var places = await model.Navigation.PlacesBesideAsync(_child, CancellationToken.None);
+
+        CollectionAssert.AreEquivalent(new[] { _child, beside }, places.Select(place => place.Path).ToArray(), "folders only: note.txt is beside it too");
+    }
+
+    [TestMethod]
+    public async Task BesideADrive_AreThisPcsPlaces_InAPaneThatHasNeverBeenThere()
+    {
+        var model = await ModelHarness.AtAsync(_scratch);
+        var drive = Path.GetPathRoot(_scratch)!;
+
+        var places = await model.Navigation.PlacesBesideAsync(drive, CancellationToken.None);
+
+        Assert.IsTrue(places.All(place => place.Place is not null));
+        Assert.IsTrue(places.Any(place => string.Equals(place.Path, drive, StringComparison.OrdinalIgnoreCase)), "the drive itself is among them");
+    }
+
+    [TestMethod]
     public async Task APathThatIsNoFolder_LeavesTheTabWhereItWas()
     {
         var model = await ModelHarness.AtAsync(_scratch);

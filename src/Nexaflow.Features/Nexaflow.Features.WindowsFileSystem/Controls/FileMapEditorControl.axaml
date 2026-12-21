@@ -6,13 +6,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
              x:Class="Nexaflow.Features.WindowsFileSystem.Controls.FileMapEditorControl"
              x:DataType="vm:FileMapEditorViewModel">
 
     <UserControl.Styles>
         <StyleInclude Source="avares://Nexaflow.Features.WindowsFileSystem/Controls/EditorStyles.axaml"/>
-        <Style Selector="TreeView#ExperienceTree TreeViewItem" x:DataType="vm:ExperienceNode">
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+        <Style Selector="trees|NexaTree#ExperienceTree trees|NexaTreeItem" x:DataType="vm:ExperienceNode">
             <Setter Property="AutomationProperties.Name" Value="{Binding Segment}"/>
             <Setter Property="FontSize" Value="12"/>
         </Style>
@@ -20,14 +20,14 @@
 
     <Grid ColumnDefinitions="180,4,*" Margin="12">
         <Border Grid.Column="0" Classes="frame" MinWidth="120">
-            <TreeView Name="ExperienceTree" ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
-                      Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="FileMap_Tree">
-                <TreeView.ItemTemplate>
-                    <TreeDataTemplate x:DataType="vm:ExperienceNode" ItemsSource="{Binding Children}">
+            <trees:NexaTree Name="ExperienceTree" Roots="{Binding Roots}" SelectedNode="{Binding SelectedNode, Mode=TwoWay}"
+                            AutomationProperties.AutomationId="FileMap_Tree">
+                <trees:NexaTree.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ExperienceNode">
                         <TextBlock Text="{Binding Segment}" Padding="2" Foreground="{DynamicResource TextBrush}"/>
-                    </TreeDataTemplate>
-                </TreeView.ItemTemplate>
-            </TreeView>
+                    </DataTemplate>
+                </trees:NexaTree.ItemTemplate>
+            </trees:NexaTree>
         </Border>
 
         <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
@@ -75,9 +75,12 @@
                                         <Grid ColumnDefinitions="120,*,36" Margin="0,1">
                                             <ComboBox ItemsSource="{Binding TypeOptions}" SelectedValue="{Binding TypeName}" SelectedValueBinding="{Binding Value, DataType=vm:ChoiceOption}"
                                                       ItemTemplate="{StaticResource ChoiceLabel}"
-                                                      HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
+                                                      HorizontalAlignment="Stretch" Margin="0,0,4,0"
+                                                      AutomationProperties.Name="{loc:Str WindowsFileSystem.FileMap.Type}"
+                                                      AutomationProperties.AutomationId="FileMap_RuleType"/>
                                             <Border Grid.Column="1" Classes="ruleValue" Classes.invalid="{Binding !IsValid}">
-                                                <TextBox Text="{Binding Value}"/>
+                                                <TextBox Text="{Binding Value}" AutomationProperties.Name="{loc:Str WindowsFileSystem.FileMap.Value}"
+                                                         AutomationProperties.AutomationId="FileMap_RuleValue"/>
                                             </Border>
                                             <Button Grid.Column="2" Classes="icon remove" Content="✕" FontSize="10"
                                                     ToolTip.Tip="{loc:Str WindowsFileSystem.FileMap.RemoveCriterion}"

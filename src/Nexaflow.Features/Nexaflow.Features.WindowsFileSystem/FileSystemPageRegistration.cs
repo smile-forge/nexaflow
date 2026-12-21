@@ -157,19 +157,11 @@ public sealed class FileSystemPageRegistration(
     {
         var crumbs = segments.Select((seg, i) =>
         {
-            var capturedPath = seg.Path;
-            var isLast = i == segments.Count - 1;
-            return new BreadcrumbSegment
-            {
-                Label    = seg.Label,
-                // "This PC" is a place, not a path — it has nothing to copy, so the crumb offers no Copy path. Every
-                // folder stands for itself by its own name, which the display filters restate as a person names it.
-                Path     = string.IsNullOrEmpty(capturedPath) ? null : capturedPath,
-                Content  = string.IsNullOrEmpty(capturedPath) ? null : new PlaceContent(capturedPath, PlaceNaming.OwnName),
-                Navigate = isLast ? null : (string.IsNullOrEmpty(capturedPath)
-                    ? () => _ = vm.GoToThisPcAsync()
-                    : () => _ = vm.BrowseToAsync(capturedPath))
-            };
+            var crumb = CrumbTo(vm, seg.Label, seg.Path);
+            if (i == segments.Count - 1) crumb.Navigate = null;   // where the pane already is
+            // This PC is the top: nothing is beside it.
+            if (seg.Path.Length > 0) crumb.SiblingsReader = ct => CrumbsBesideAsync(vm, seg.Path, ct);
+            return crumb;
         }).ToList();
 
         // The full folder name. How much of it fits on a tab is the shell's rule (TabTitle), applied by the
@@ -183,4 +175,21 @@ public sealed class FileSystemPageRegistration(
         tab.Breadcrumbs.Clear();
         foreach (var c in crumbs) tab.Breadcrumbs.Add(c);
     }
+
+    /// <summary>A crumb that takes <paramref name="vm"/>'s pane to <paramref name="path"/>, or to This PC, which has none.</summary>
+    private static BreadcrumbSegment CrumbTo(FileSystemViewModel vm, string label, string path) => path.Length == 0
+        // "This PC" is a place, not a path — it has nothing to copy, so the crumb offers no Copy path.
+        ? new BreadcrumbSegment { Label = label, Navigate = () => _ = vm.GoToThisPcAsync() }
+        // Every folder stands for itself by its own name, which the display filters restate as a person names it.
+        : new BreadcrumbSegment
+        {
+            Label    = label,
+            Path     = path,
+            Content  = new PlaceContent(path, PlaceNaming.OwnName),
+            Navigate = () => _ = vm.BrowseToAsync(path),
+        };
+
+    /// <summary>The folders beside <paramref name="path"/> that the pane shows, as crumbs that go to them.</summary>
+    private static async Task<IReadOnlyList<BreadcrumbSegment>> CrumbsBesideAsync(FileSystemViewModel vm, string path, CancellationToken ct)
+        => [.. (await vm.Model.Navigation.PlacesBesideAsync(path, ct)).Select(place => CrumbTo(vm, place.ShownName, place.Path))];
 }

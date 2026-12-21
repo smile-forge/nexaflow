@@ -1,0 +1,52 @@
+{
+  "branch": "claude/ux-journeys-ratchet-6",
+  "nodes": {
+    "chrome-breadcrumb-dropdown": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Controls/BreadcrumbSiblingsButton.cs",
+          "class": "BreadcrumbSiblingsButton"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneNavigation.cs",
+          "class": "FilePaneNavigation",
+          "method": "PlacesBesideAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Controls/BreadcrumbBar.axaml.cs",
+          "class": "BreadcrumbBar",
+          "method": "AddCrumb"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Controls/BreadcrumbSiblingsTests.cs",
+            "class": "BreadcrumbSiblingsTests"
+          }
+        ]
+      }
+    },
+    "aibar-status-dot": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Controls/AiStatusDotTests.cs",
+            "class": "AiStatusDotTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 3,
+  "touched_nodes": [
+    "aibar-status-dot",
+    "chrome-breadcrumb-dropdown"
+  ]
+}

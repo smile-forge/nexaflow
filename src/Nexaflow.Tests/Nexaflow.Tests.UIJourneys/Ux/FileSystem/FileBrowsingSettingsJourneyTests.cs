@@ -16,7 +16,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// own as its bytes and adds a template — after which a file browser opened afresh lists the hidden file and the files one by one, the
 /// type double-clicked opens in the bytes viewer, and New makes a file from the template. Options also adds an app of the journey's own
 /// for another type and stops offering Windows' handlers: a script is then offered none of the verbs Windows registers for it, and a file of that type is
-/// offered the app, which runs in the file's folder.
+/// offered the app, which runs in the file's folder. From the JSON viewer's own button, a rule added to the ones that say which files it opens
+/// has it offered for another type, and opening it.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -43,6 +44,7 @@ public class FileBrowsingSettingsJourneyTests : OptionsOverlayJourney
     [JourneyCovers("config:TemplatedCreateConfig.Templates")]
     [JourneyCovers("config:ExternalAppsConfig.Apps")]
     [JourneyCovers("config:ExternalAppsConfig.UseRegistryMapping")]
+    [JourneyCovers("node:opt-section-filetype-actions")]
     public void What_Options_says_about_browsing_is_what_the_file_browser_does()
     {
         _folder = TestTemp.CreateSubdirectory("ux-browsing-").FullName;
@@ -52,6 +54,8 @@ public class FileBrowsingSettingsJourneyTests : OptionsOverlayJourney
         File.SetAttributes(hidden, FileAttributes.Hidden);
         for (var n = 1; n <= 5; n++) File.WriteAllText(Path.Combine(_folder, $"bulk-{n}.txt"), $"bulk {n}");
         File.WriteAllText(Path.Combine(_folder, "notes.journeyx"), "words a type of the journey's own holds");
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), "{ \"kept\": true }");
+        File.WriteAllText(Path.Combine(_folder, "readings.jdata"), "{ \"readings\": [1, 2, 3] }");
 
         _template = Path.Combine(TestTemp.CreateSubdirectory("ux-browsing-template-").FullName, "note.jnote");
         File.WriteAllText(_template, TemplateBody);
@@ -68,6 +72,7 @@ public class FileBrowsingSettingsJourneyTests : OptionsOverlayJourney
         RunStep("the journey's type opens as its bytes", TheTypeOpensAsBytes);
         RunStep("New makes a file from the template", NewMakesFromTheTemplate);
         RunStep("the app added for a type is offered for it and runs it, and Windows' handlers are offered no more", TheAddedAppIsOffered);
+        RunStep("a rule added to a viewer's, from its own button, has it offered for another type", ARuleAddedOffersTheViewer);
 
         AssertJourney();
     }
@@ -168,6 +173,55 @@ public class FileBrowsingSettingsJourneyTests : OptionsOverlayJourney
             launch.AsButton().Invoke();
             return WaitForFs(() => File.Exists(Path.Combine(_folder, "launched.txt")), 10);
         });
+    }
+
+    /// <summary>
+    /// The rules that say which files a viewer opens, reached from the viewer's own button: Modify opens Options on them, with the viewer's row
+    /// chosen in the tree of what files can be opened as. A rule added there has the viewer offered for files it was not.
+    /// </summary>
+    private void ARuleAddedOffersTheViewer()
+    {
+        NavigateFileBrowserTo(_folder);
+        Check("a file of a type nothing names is not offered the JSON viewer", () => Picked("readings.jdata") && !WaitForFs(() => Exists("ShowJsonAction"), 3));
+        Check("Modify on the JSON viewer's button opens its rules in Options", () =>
+        {
+            if (!Picked("settings.json") || WaitForId("ShowJsonAction", 5) is not { } viewer) return false;
+            RightClickAt(CentreOf(viewer));
+            Wait.UntilInputIsProcessed();
+            return PickMenuItem("Modify") && WaitForId("FileMap_Tree", 10) is not null && WaitForName("/text/json", 5) is not null;
+        });
+        Check("with its row chosen in the tree", () => WaitForFs(() => Row("json")?.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true, 5));
+
+        Check("another row picked shows that one's rules instead", () => PickRow("text") && WaitForName("/text", 3) is not null);
+        Check("and the first picked again, its own", () => PickRow("json") && WaitForName("/text/json", 3) is not null);
+
+        Check("+ Add Criterion adds a rule, of a kind and a value", () =>
+        {
+            var rules = CountOf("FileMap_RuleValue");
+            return PressNth("FileMap_AddCriterion", 0)
+                && WaitForFs(() => CountOf("FileMap_RuleValue") == rules + 1 && CountOf("FileMap_RuleType") == rules + 1, 3)
+                && MainWindow.FindAllDescendants(cf => cf.ByAutomationId("FileMap_RuleValue")).LastOrDefault()?.AsTextBox() is { } value
+                && (value.Text = ".jdata") == value.Text;
+        });
+        Check("Save keeps it and closes Options", () =>
+            PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5));
+        if (WaitForId("Chrome_OptionsPanel", 1) is not null) CloseOptions();
+
+        NavigateFileBrowserTo(_folder);
+        Check("the file is offered the JSON viewer now", () => Picked("readings.jdata") && WaitForId("ShowJsonAction", 5) is not null);
+        CheckDoes("which opens it", "ShowJsonAction", () => WaitForFs(() => FrontTabId() == "TabItem_Json", 10));
+    }
+
+    /// <summary>The row of the tree of experiences reading <paramref name="name"/>, looked for from the window.</summary>
+    private AutomationElement? Row(string name) =>
+        MainWindow.FindFirstDescendant(cf => cf.ByControlType(ControlType.TreeItem).And(cf.ByName(name)));
+
+    private bool PickRow(string name)
+    {
+        if (Row(name)?.Patterns.SelectionItem.PatternOrDefault is not { } row) return false;
+        row.Select();
+        Wait.UntilInputIsProcessed();
+        return true;
     }
 
     /// <summary>The row named <paramref name="name"/> clicked, so the strip offers what it can do.</summary>
