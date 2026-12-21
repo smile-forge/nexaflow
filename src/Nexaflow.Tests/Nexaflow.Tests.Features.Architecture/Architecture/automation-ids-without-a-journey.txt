@@ -36,9 +36,7 @@ AiGrid_RemoveColumn
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Tabular/Controls/TabularTemplatesEditorControl.axaml
-# A template row exists only once a template has been saved from a Tabular tab; a fresh config has none.
-TabularTemplates_Remove
+
 
 # src/Nexaflow.Shell/Windows/NexaWindow.axaml
 Chrome_NotificationsPanel

@@ -88,13 +88,13 @@
                     <StackPanel Margin="0,0,4,0" DataContext="{Binding SelectedApp}" x:DataType="vm:ExternalAppRow">
                         <!-- Essentials. -->
                         <TextBlock Classes="fieldLabel" Margin="0,0,0,3" Text="{loc:Str WindowsFileSystem.AppFields.DisplayName}"/>
-                        <TextBox Text="{Binding DisplayName}"/>
+                        <TextBox Text="{Binding DisplayName}" AutomationProperties.AutomationId="ExternalApps_DisplayName"/>
 
                         <TextBlock Classes="fieldLabel" Text="{loc:Str WindowsFileSystem.AppFields.AppPath}"/>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Classes="icon" Content="…" Margin="4,0,0,0" Command="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).BrowseAppPathCommand}"
                                     AutomationProperties.AutomationId="ExternalApps_BrowseApp"/>
-                            <TextBox Text="{Binding ApplicationPath}" local:TokenAutocomplete.IsEnabled="True"/>
+                            <TextBox Text="{Binding ApplicationPath}" local:TokenAutocomplete.IsEnabled="True" AutomationProperties.AutomationId="ExternalApps_AppPath"/>
                         </DockPanel>
 
                         <!-- Advanced: folded away to begin with. -->
@@ -144,7 +144,7 @@
                                                               SelectedValueBinding="{Binding Value, DataType=vm:ChoiceOption}" ItemTemplate="{StaticResource ChoiceLabel}"
                                                               HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
                                                     <Border Grid.Column="1" Classes="ruleValue" Classes.invalid="{Binding !IsValid}">
-                                                        <TextBox Text="{Binding Value}"/>
+                                                        <TextBox Text="{Binding Value}" AutomationProperties.AutomationId="ExternalApps_RuleValue"/>
                                                     </Border>
                                                     <Button Grid.Column="2" Classes="icon remove" Content="✕" FontSize="10"
                                                             ToolTip.Tip="{loc:Str WindowsFileSystem.ExternalApps.RemoveRule}"

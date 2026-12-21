@@ -7,14 +7,11 @@
 # config
 config:AiChatConfig.IsAnalysisEnabled
 config:AiChatConfig.Retention
-config:AudioConfig.AutoAdvance
 config:AudioConfig.SpectrumBarCount
 
 config:ConsoleConfig.Environments
 config:ConsoleConfig.WatcherInitialSeconds
 config:ConsoleConfig.WatcherMaxSeconds
-config:ExternalAppsConfig.Apps
-config:ExternalAppsConfig.UseRegistryMapping
 config:GitOptions.GitManagerPath
 config:ImagesConfig.BrushSpacing
 config:ImagesConfig.FoldedPanelGroups
@@ -35,7 +32,6 @@ config:OneDriveConfig.Overrides
 config:PdfConfig.IncludeMetadata
 config:PdfConfig.SearchMaxFileSizeMb
 
-config:TabularTemplatesConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly
 config:VideoConfig.EnableHardwareDecoding
 config:WebConfig.SavePasswords
@@ -59,7 +55,6 @@ node:aibar-response-overlay  not built yet (the tree's status is should): a jour
 node:aibar-status-dot             its state is pseudo-classes and a tooltip only; UI Automation reads it once the dot reports its state (ItemStatus)
 node:aichat-analysis
 node:aichat-config
-node:audio-autoadvance
 node:av-scan-action
 node:chrome-activity-ticker
 node:chrome-aibar            not built yet (the tree's status is should): a journey proves it once it is
