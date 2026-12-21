@@ -33,11 +33,11 @@ namespace Nexaflow.Tests.Features.Architecture;
 public class JourneyLaunchRulesTests
 {
     /// <summary>
-    /// The launches the shell's journeys make, which is the shell's frame, Options, drops, the first-run wizard (three, each needing
-    /// a first run of its own), the two that need the app's own models, and a window moving between workspaces — the lifetimes of
-    /// the workspaces it leaves and comes back to. Adding a general journey is a decision made here, in view.
+    /// The launches the shell's journeys make, which is the shell's frame, Options, the first-run wizard (three, each needing a first
+    /// run of its own), the two that need the app's own models, and a window moving between workspaces — the lifetimes of the
+    /// workspaces it leaves and comes back to. Drops are the UX suite's. Adding a general journey is a decision made here, in view.
     /// </summary>
-    private const int ShellJourneyLaunches = 9;
+    private const int ShellJourneyLaunches = 8;
 
     private static readonly string Root = RepoRoot.Locate();
 

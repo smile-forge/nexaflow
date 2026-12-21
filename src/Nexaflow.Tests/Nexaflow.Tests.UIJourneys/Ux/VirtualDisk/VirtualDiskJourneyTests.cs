@@ -33,10 +33,12 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:vdisk-open-actions")]
     [JourneyCovers("node:vdisk-search")]
     [JourneyCovers("node:vdisk-vfs")]
+    [JourneyCovers("node:vdisk-mount-service")]
     public void An_image_is_inspected_searched_and_browsed_into_and_its_files_open()
     {
         RunStep("the inspector's contents tree and action bar", ActionBar);
         RunStep("a double-click browses into the image's contents", DoubleClickBrowsesIntoImage);
+        RunStep("an ISO mounted is a drive of its own that offers Unmount, and unmounted it goes", MountedAsADrive);
         AssertJourney();
     }
 
@@ -143,5 +145,53 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
     private AutomationElement? FolderRow() =>
         MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("VirtualDisk_Contents"))
                   ?.FindFirstDescendant(cf => cf.ByName("docs").Or(cf.ByName("DOCS")));
+
+    /// <summary>
+    /// A copy of the sample ISO mounted — an ISO needs no elevation — comes up as a drive of its own; that drive offers Unmount where a drive
+    /// no image backs offers none; and Unmount takes the drive away again.
+    /// </summary>
+    private void MountedAsADrive()
+    {
+        var folder = TestTemp.CreateSubdirectory("ux-vdisk-mount-").FullName;
+        File.Copy(TestSampleData.Path("disk-formats", "disc.iso"), Path.Combine(folder, "disc.iso"));
+        var before = Drives();
+        string? drive = null;
+
+        NavigateFileBrowserTo(folder);
+        Check("an ISO picked out offers Mount", () => SelectInFileList("disc.iso", 8) && WaitForId("MountDiskAction", 6) is not null);
+        CheckDoes("Mount attaches it as a drive of its own", "MountDiskAction",
+                  () => WaitForFs(() => (drive = Drives().Except(before).FirstOrDefault()) is not null, 30), 10);
+        if (drive is null) return;
+
+        // Drives are picked out on This PC, where Unmount is offered for the one an image backs and for no other.
+        var letter = drive.TrimEnd('\\');
+        CheckDoes("This PC lists the drives", "Ribbon_This PC", () => WaitFor(() => DriveRow(letter), 10) is not null, 10);
+        Check("the drive the image is on, picked out, offers Unmount", () =>
+            DriveRow(letter) is { } mounted && Picked(mounted) && WaitForId("UnmountDiskAction", 8) is not null);
+        Check("a drive no image backs, picked out, offers none", () =>
+            DriveRow("C:") is { } system && Picked(system) && !WaitForFs(() => Exists("UnmountDiskAction"), 3));
+        Check("Unmount detaches it, and the drive goes", () =>
+        {
+            if (DriveRow(letter) is not { } mounted || !Picked(mounted) || WaitForId("UnmountDiskAction", 8) is not { } unmount) return false;
+            unmount.AsButton().Invoke();
+            return WaitForFs(() => !Drives().Contains(drive), 30);
+        });
+    }
+
+    /// <summary>This PC's row for the drive <paramref name="letter"/> (<c>"D:"</c>): named <c>C:\</c>, or for its label with the letter beside it.</summary>
+    private AutomationElement? DriveRow(string letter) =>
+        WaitForId("DriveListView", 2)?.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem))
+            .FirstOrDefault(row => row.Name?.Contains(letter, StringComparison.OrdinalIgnoreCase) == true);
+
+    private static bool Picked(AutomationElement row)
+    {
+        row.Click();
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    /// <summary>The drives Windows has now, by their roots.</summary>
+    private static HashSet<string> Drives() =>
+        DriveInfo.GetDrives().Select(drive => drive.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 }
 

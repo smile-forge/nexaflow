@@ -22,6 +22,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// <item>The window's own chrome: Documents from the ribbon and Downloads from the slash open the file pane there; pages opened past
 /// the strip's width are listed behind •••, where one picked comes to the front; a deep folder's crumbs are shortened to fit, the folder
 /// itself named whole; and the caption's buttons minimise, maximise and restore the window.</item>
+/// <item>The help pane: opened beside the page, searched there and across every help page, listed whole; a locate: link lassoes the
+/// control it names and a click takes the lasso down; F1 points it back at the page in use, and closes it.</item>
 /// <item>Options and the ribbon: a path that is not there makes Options refuse to save until it is one that is; a ribbon button's icon
 /// is changed from the picker its menu opens, searched for and kept with the workspace's ribbon. The inbox names the workspace a message
 /// was raised in.</item>
@@ -62,11 +64,14 @@ public class ShellJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:ribbon-icon-picker")]
     [JourneyCovers("node:messages-workspace-tag")]
     [JourneyCovers("node:languages-switch")]
+    [CoversNode("help-ui")]
+    [JourneyCovers("node:help-locate")]
     public void The_shell_opens_arranges_and_closes_pages_answers_its_prompts_tells_its_messages_and_adds_a_workspace()
     {
         RunStep("tabs and panes", TabsAndPanes);
         RunStep("breadcrumbs, prompts and messages", BreadcrumbsPromptsAndMessages);
         RunStep("the window's own chrome: named folders, a crowded strip, a deep crumb trail and the caption", WindowChrome);
+        RunStep("the help pane opens beside the page, searches, points at a control and closes", HelpPane);
         RunStep("Options refuses a path that is not there, and a ribbon button takes an icon from the picker", OptionsAndTheRibbon);
         RunStep("a workspace added and removed", AWorkspaceAddedAndRemoved);
         RunStep("the language changed restarts the window in it, and changed back", TheLanguageChanged);
@@ -466,4 +471,104 @@ public class ShellJourneyTests : OptionsOverlayJourney
     private static string RowWords(AutomationElement dismiss) =>
         string.Join(" | ", dismiss.Parent?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
                                .Select(text => text.Name).Where(name => name is { Length: > 1 }) ?? []);
+
+    /// <summary>
+    /// The Help pane — Core's own page, opened beside the page in use by the chrome's ? button and by F1. Walks it the way a
+    /// reader would: open the help for the default File System tab (the window splits, help on the right), search it for "pane" —
+    /// a word the File System and Help showcases both use — open the match from the other help page, list every help page, then F1
+    /// to point help back at the page in use and F1 again to close it. The showcases come out of the English language pack beside
+    /// the app, so this also proves the pack shipped with the build and that pages load from it.
+    /// </summary>
+    private void HelpPane()
+    {
+        Assert.IsNotNull(WaitForId("DirectoryTree", 15), "Default FileSystem tab did not load.");
+
+        CheckDoes("? opens help beside the page in use", "Chrome_HelpButton",
+                  () => WaitForId("Help_Document", Affordable(8)) is not null && CountOf("TabStrip") == 2);
+        CheckPresent("the Help tab", "TabItem_Help");
+
+        Check("typing searches the page shown, then every other help page", () =>
+        {
+            var box = WaitForId("Help_SearchBox", Affordable(5));
+            if (box is null) return false;
+            box.Focus();
+            box.AsTextBox().Text = "pane";
+            Wait.UntilInputIsProcessed();
+            return WaitForId("Help_SearchStatus", Affordable(6)) is not null
+                && WaitForId("Help_OtherResults", Affordable(8)) is not null;
+        });
+        CheckPresent("the match count", "Help_SearchMatchCount");
+        CheckInvoke("next match",       "Help_SearchNext");
+        CheckInvoke("previous match",   "Help_SearchPrevious");
+
+        Check("a match on another help page opens it, with the search carried over", () =>
+        {
+            var first = WaitForId("Help_OtherResults", Affordable(5))
+                ?.FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem));
+            if (first is null) return false;
+            // Clicked, as a reader opens it: reaching a result (selecting it, the arrow keys) opens nothing.
+            first.Click();
+            Wait.UntilInputIsProcessed();
+            Thread.Sleep(500);
+            return WaitForId("Help_Document", Affordable(3)) is not null
+                && WaitForId("Help_SearchStatus", Affordable(3)) is not null;
+        });
+
+        CheckDoes("clearing ends the search", "Help_SearchClear",
+                  () => WaitForId("Help_SearchStatus", 1) is null);
+        CheckDoes("the index button lists every help page", "Help_IndexButton",
+                  () => WaitForId("Help_Document", Affordable(3)) is not null);
+
+        // Help's own page is where locate: links are shown off — the one kind of link that points at a control on screen
+        // instead of navigating. Reaching it from the index is the index doing its job.
+        Check("an index entry opens that help page", () => InvokeLink(link => Named(link, "Help")));
+        // Picked by where it points rather than by its words, which are the help page's to reword.
+        Check("a locate: link lassoes the control it names", () =>
+            InvokeLink(link => GoingTo(link, "locate:Chrome_HelpButton"))
+            && WaitForId("Locate_Lasso", Affordable(4)) is not null);
+        Check("and a click takes the lasso down", () =>
+        {
+            WaitForId("Help_SearchBox", Affordable(3))?.Click();
+            Wait.UntilInputIsProcessed();
+            Thread.Sleep(600);
+            return MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Locate_Lasso")) is null;
+        });
+
+        // The reader moved within help (a result, the index), so the pane stayed where they took it: F1 points it back
+        // at the page in use, and pressed again while it shows that page, closes it.
+        Check("F1 points help back at the page in use", () =>
+        {
+            Keyboard.Type(VirtualKeyShort.F1);
+            Wait.UntilInputIsProcessed();
+            Thread.Sleep(400);
+            return WaitForId("Help_Document", Affordable(3)) is not null;
+        });
+        Check("F1 again closes help, and the split with it", () =>
+        {
+            Keyboard.Type(VirtualKeyShort.F1);
+            Wait.UntilInputIsProcessed();
+            Thread.Sleep(500);
+            return WaitForId("Help_Document", 1) is null && CountOf("TabStrip") == 1;
+        });
+    }
+
+    /// <summary>Follows a link in the help document. Each link is a Hyperlink in the document's automation tree, named by
+    /// its words and valued by where it goes; callers pick by whichever says what they mean.</summary>
+    private bool InvokeLink(Func<AutomationElement, bool> matches)
+    {
+        var link = WaitForId("Help_Document", Affordable(3))
+            ?.FindAllDescendants(cf => cf.ByControlType(ControlType.Hyperlink))
+            .FirstOrDefault(matches);
+        if (link?.Patterns.Invoke.PatternOrDefault is not { } invoke) return false;
+
+        invoke.Invoke();
+        Wait.UntilInputIsProcessed();
+        Thread.Sleep(400);
+        return true;
+    }
+
+    private static bool Named(AutomationElement link, string name) => link.Name == name;
+
+    private static bool GoingTo(AutomationElement link, string target) =>
+        link.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault == target;
 }

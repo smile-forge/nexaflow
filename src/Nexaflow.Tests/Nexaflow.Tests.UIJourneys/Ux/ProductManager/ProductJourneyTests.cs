@@ -47,6 +47,8 @@ public class ProductJourneyTests : UiJourneyTestBase
     [CoversNode("product-graph")]
     [JourneyCovers("node:product-create-action")]
     [JourneyCovers("node:product-viewlet")]
+    [JourneyCovers("node:integrity-validate")]
+    [JourneyCovers("node:integrity-scan")]
     public void Product_ViewletMenusIntegrityNodeAndSearch_RespondInOnePass()
     {
         // ── A product started from New in an empty folder: the folder's viewlet names it, and opens it ──

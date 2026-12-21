@@ -8,7 +8,7 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Point = System.Drawing.Point;
 
-namespace Nexaflow.Tests.Core.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// What is dragged in from another application lands wherever the shell says it can: on the page, on the tabs, on the
@@ -38,6 +38,9 @@ public class DropJourneyTests : UiJourneyTestBase
     [CoversNode("universal-drop-target")]
     [CoversNode("note-attachments")]
     [CoversNode("chrome-tabs-drop-open")]
+    [JourneyCovers("node:universal-drop-target")]
+    [JourneyCovers("node:chrome-drop-routing")]
+    [JourneyCovers("node:chrome-tabs-drop-open")]
     public void Drop_Journey()
     {
         RunStep("what is dragged in lands on the scratchpad, the ribbon and the tabs", WhatIsDraggedInFromAnotherApplicationLands);
