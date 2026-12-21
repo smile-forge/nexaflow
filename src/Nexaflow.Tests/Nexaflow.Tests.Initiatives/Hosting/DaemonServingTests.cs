@@ -27,6 +27,7 @@ namespace Nexaflow.Tests.Initiatives.Hosting;
 /// </summary>
 [TestClass]
 [CoversNode("initiatives-daemon")]
+[CoversNode("nfi-daemon-client")]
 [DoNotParallelize]
 public class DaemonServingTests
 {
@@ -62,12 +63,26 @@ public class DaemonServingTests
         return client;
     }
 
+    /// <summary>The command's answer, past whatever is said while it is in hand. Null when the connection ends first.</summary>
+    private static DaemonResponse? Answer(Stream client)
+    {
+        while (DaemonProtocol.Read<DaemonReply>(client) is { } reply)
+            if (reply.Answer is { } answer) return answer;
+        return null;
+    }
+
+    /// <summary>A command sent as <c>nfi</c> sends one, on a thread of its own so that it owes the pool nothing.</summary>
+    private static Task<DaemonResponse?> Send(string pipe, string[] args, string tree, int silentBeats) =>
+        Task.Factory.StartNew(
+            () => DaemonClient.Send(pipe, DaemonRequest.Command(DaemonRequest.NewTicket(), args, tree, tree, null), 1_000, silentBeats),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     private static void Stop(string pipe)
     {
         using var client = Connect(pipe);
         DaemonProtocol.Write(client, new DaemonRequest { Stop = true, Ticket = DaemonRequest.NewTicket() });
         DaemonProtocol.Read<DaemonAck>(client);
-        DaemonProtocol.Read<DaemonResponse>(client);
+        Answer(client);
     }
 
     private static void Until(Func<bool> condition, string what)
@@ -154,7 +169,7 @@ public class DaemonServingTests
             DaemonProtocol.Write(client, DaemonRequest.Command(DaemonRequest.NewTicket(), ["find", "anything", _root], tree, _root, null));
             Assert.IsNotNull(DaemonProtocol.Read<DaemonAck>(client), "taken, and said so");
 
-            var answer = Task.Run(() => DaemonProtocol.Read<DaemonResponse>(client));
+            var answer = Task.Run(() => Answer(client));
             Assert.IsTrue(answer.Wait(TimeSpan.FromSeconds(30)), "a read waits for no writer");
             Assert.IsNotNull(answer.Result);
         }
@@ -190,7 +205,7 @@ public class DaemonServingTests
 
             turn.Semaphore.Release();
             held = false;
-            Assert.IsNotNull(DaemonProtocol.Read<DaemonResponse>(client), "and to run once it has finished");
+            Assert.IsNotNull(Answer(client), "and to run once it has finished");
         }
         finally
         {
@@ -220,7 +235,7 @@ public class DaemonServingTests
 
             DaemonServer.Abandon(tree, host);
 
-            var answer = Task.Run(() => DaemonProtocol.Read<DaemonResponse>(client));
+            var answer = Task.Run(() => Answer(client));
             Assert.IsTrue(answer.Wait(TimeSpan.FromSeconds(30)), "the waiting command takes the tree's new turn and answers");
             Assert.IsNotNull(answer.Result);
             Assert.AreNotSame(before, host.Workspace(tree), "the graph is loaded afresh rather than shared with the stuck command");
@@ -261,7 +276,7 @@ public class DaemonServingTests
 
             turn.Semaphore.Release();
             held = false;
-            Assert.IsNotNull(DaemonProtocol.Read<DaemonResponse>(client), "what was taken before the stop is answered");
+            Assert.IsNotNull(Answer(client), "what was taken before the stop is answered");
             Assert.IsTrue(serving.Wait(TimeSpan.FromSeconds(45)), "and then the process goes");
         }
         finally
@@ -378,5 +393,143 @@ public class DaemonServingTests
             serving.Wait(TimeSpan.FromSeconds(45));
             host.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Builds and compilations run in this process and can hold every pool thread it has. Callers were then neither taken nor
+    /// answered, called the process wedged, and hung up - which cancelled the build they were waiting for. Nothing between a
+    /// caller and its answer may need the pool.
+    /// </summary>
+    [TestMethod]
+    public void WithEveryPoolThreadBusy_CallersAreStillTakenAndToldTheirWorkIsInHand()
+    {
+        var (serving, pipe, host) = Serve();
+        var tree = Path.Combine(_root, "a-tree-somebody-is-busy-in");
+        var turn = DaemonServer.Turns.GetOrAdd(tree, _ => new DaemonServer.Turn());
+        turn.Semaphore.Wait();                               // keeps the command in hand for as long as the test likes
+
+        using var busy = new ManualResetEventSlim();
+        ThreadPool.GetMaxThreads(out var most, out var io);
+        ThreadPool.GetMinThreads(out var least, out _);
+        try
+        {
+            using (Connect(pipe)) { }                        // serving, before the pool is taken away
+            ThreadPool.SetMaxThreads(least, io);
+            for (var i = 0; i < least * 2; i++) ThreadPool.QueueUserWorkItem(_ => busy.Wait());
+
+            var waiting = Send(pipe, ["validate", _root], tree, silentBeats: 3);
+            Assert.IsFalse(waiting.Wait(TimeSpan.FromSeconds(6)), "twice the silence it allows, and still told it is in hand");
+
+            var another = Send(pipe, [], _root, silentBeats: 3);
+            Assert.IsTrue(another.Wait(TimeSpan.FromSeconds(5)), "another caller is taken and answered meanwhile");
+            Assert.AreEqual(0, another.Result?.ExitCode);
+
+            busy.Set();
+            turn.Semaphore.Release();
+            Assert.IsTrue(waiting.Wait(TimeSpan.FromSeconds(30)), "and the command runs to its answer");
+            Assert.IsNotNull(waiting.Result);
+        }
+        finally
+        {
+            if (!busy.IsSet) { busy.Set(); turn.Semaphore.Release(); }
+            ThreadPool.SetMaxThreads(most, io);
+            Stop(pipe);
+            serving.Wait(TimeSpan.FromSeconds(45));
+            host.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A process told to stop finishes what it took, but it gave up its pipe first - and a caller that could no longer ask
+    /// after its command took that for a hang and cancelled it.
+    /// </summary>
+    [TestMethod]
+    public void AProcessToldToStop_KeepsTheCallersOfWhatItIsFinishing()
+    {
+        var (serving, pipe, host) = Serve();
+        var tree = Path.Combine(_root, "a-tree-somebody-is-busy-in");
+        var turn = DaemonServer.Turns.GetOrAdd(tree, _ => new DaemonServer.Turn());
+        var held = true;
+        turn.Semaphore.Wait();
+        try
+        {
+            var waiting = Send(pipe, ["validate", _root], tree, silentBeats: 3);
+            Until(() => DaemonServer.Ledger.All() is { Length: > 0 } all && Array.Exists(all, one => one.State == WorkState.Queued),
+                  "the command to queue");
+            Stop(pipe);
+            Assert.IsFalse(waiting.Wait(TimeSpan.FromSeconds(6)), "still waiting, with the pipe gone for twice the silence it allows");
+
+            turn.Semaphore.Release();
+            held = false;
+            Assert.IsTrue(waiting.Wait(TimeSpan.FromSeconds(30)), "and answered once its turn came");
+            Assert.IsNotNull(waiting.Result);
+            Assert.IsTrue(serving.Wait(TimeSpan.FromSeconds(45)), "after which the process goes");
+        }
+        finally
+        {
+            if (held) turn.Semaphore.Release();
+            host.Dispose();
+        }
+    }
+
+    /// <summary>Late is not silent: beats that come slower than they should, for longer than silence is allowed, are a live
+    /// process on a loaded machine.</summary>
+    [TestMethod]
+    public void AServerSlowToSpeak_IsWaitedForUntilItAnswers()
+    {
+        var sent = StandIn(server =>
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                Thread.Sleep(CallerLine.Beat * 2.5);
+                DaemonProtocol.Write(server, new DaemonReply(new DaemonWorkStatus("t", WorkState.Running, "validate", 0, i, null), null));
+            }
+            DaemonProtocol.Write(server, new DaemonReply(null, new DaemonResponse(0, "done", "")));
+            if (OperatingSystem.IsWindows()) server.WaitForPipeDrain();
+        }, silentBeats: 5);
+
+        Assert.IsTrue(sent.Wait(TimeSpan.FromSeconds(30)));
+        Assert.AreEqual("done", sent.Result?.Out);
+    }
+
+    /// <summary>A process that took a command and stopped is reported, in bounded time, as what was seen: silence. Not as a
+    /// diagnosis, and never with the advice to end a process other sessions are using.</summary>
+    [TestMethod]
+    public void AServerThatFallsSilent_IsReportedAsSilent()
+    {
+        using var over = new ManualResetEventSlim();
+        var clock = Stopwatch.StartNew();
+        var sent  = StandIn(_ => over.Wait(TimeSpan.FromSeconds(30)), silentBeats: 3);
+        try
+        {
+            var thrown = Assert.ThrowsExactly<AggregateException>(() => sent.Wait(TimeSpan.FromSeconds(20)));
+            Assert.IsInstanceOfType<DaemonUnavailableException>(thrown.InnerException);
+            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(10), $"three beats of silence, not {clock.Elapsed.TotalSeconds:F1}s");
+
+            var said = thrown.InnerException!.Message;
+            StringAssert.Contains(said, "said nothing about 'validate'");
+            StringAssert.Contains(said, "for 3s");
+            Assert.IsFalse(said.Contains("wedged") || said.Contains("End that process"), said);
+        }
+        finally { over.Set(); }
+    }
+
+    /// <summary>Sends <c>validate</c> to a stand-in for the process that takes it, acknowledges it, and then does as it is told.</summary>
+    private static Task<DaemonResponse?> StandIn(Action<NamedPipeServerStream> then, int silentBeats)
+    {
+        var pipe   = "nfi-test-" + Guid.NewGuid().ToString("N")[..12];
+        var server = new NamedPipeServerStream(pipe, PipeDirection.InOut);
+        new Thread(() =>
+        {
+            using (server)
+            {
+                server.WaitForConnection();
+                var request = DaemonProtocol.Read<DaemonRequest>(server)!;
+                DaemonProtocol.Write(server, new DaemonAck(request.Ticket, true, null));
+                then(server);
+            }
+        }) { IsBackground = true }.Start();
+
+        return Send(pipe, ["validate"], Path.GetTempPath(), silentBeats);
     }
 }

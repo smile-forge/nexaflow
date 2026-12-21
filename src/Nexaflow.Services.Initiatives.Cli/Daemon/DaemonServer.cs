@@ -109,11 +109,6 @@ internal static class DaemonServer
         public readonly string CodeRoot = codeRoot;
         public long Started;
         public long Left;
-
-        /// <summary>Set once the answer is being written, after which a closed connection is the ordinary end of
-        /// the exchange rather than the caller leaving.</summary>
-        public int Answering;
-
         /// <summary>Set once the watchdog has given up on it and its tree has moved on.</summary>
         public int Abandoned;
 
@@ -191,47 +186,52 @@ internal static class DaemonServer
     /// <summary>
     /// Takes connections until idle or told to stop, then finishes what it took. <paramref name="stoppedTaking"/> runs once
     /// nothing more is taken, before that finishing — where the process gives up its claim on the pipe.
+    /// <para>
+    /// Nothing between a caller and its answer needs a pool thread: the pipe is a synchronous one, and taking a connection,
+    /// serving it, speaking to its caller (<see cref="CallerLine"/>) and keeping watch each have a thread of their own. An
+    /// overlapped pipe finishes even a blocking read on the pool, and the builds and compilations that run in this process
+    /// can hold all of it — which left a live process neither taking connections nor answering the ones it had.
+    /// </para>
     /// </summary>
     internal static void Serve(string pipe, InitiativesHost host, Action? stoppedTaking = null, BuildPools? builds = null)
     {
         using var stopping = new CancellationTokenSource();
-        using var watchdog = new Timer(_ => Watch(host), null, WatchEvery, WatchEvery);
+        using var closed   = new ManualResetEventSlim();
+        using var finished = new ManualResetEventSlim();
+        var watch = new Thread(() => KeepWatch(pipe, host, stopping, closed, finished)) { IsBackground = true, Name = "nfi watchdog" };
+        watch.Start();
 
-        while (!stopping.IsCancellationRequested)
+        try
         {
-            var server = new NamedPipeServerStream(pipe, PipeDirection.InOut,
-                                                   NamedPipeServerStream.MaxAllowedServerInstances,
-                                                   PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-
-            // Waiting with a deadline rather than forever, so idling out is the same code path as being told
-            // to stop rather than a timer racing the connection handlers for the process.
-            bool connected;
-            try { connected = server.WaitForConnectionAsync(stopping.Token).Wait(NextWait()); }
-            catch (AggregateException e) when (e.InnerException is OperationCanceledException) { connected = false; }
-
-            if (!connected)
+            while (!stopping.IsCancellationRequested)
             {
-                server.Dispose();
-                if (stopping.IsCancellationRequested) break;
+                var server = new NamedPipeServerStream(pipe, PipeDirection.InOut,
+                                                       NamedPipeServerStream.MaxAllowedServerInstances,
+                                                       PipeTransmissionMode.Byte, PipeOptions.None);
+                try { server.WaitForConnection(); }
+                catch (IOException) { server.Dispose(); continue; }   // it connected and was gone again before it was taken
 
-                // Nothing knocked, but a long command may still be running: idle means idle.
-                if (Live() > 0) continue;
-                break;
+                // Whoever ended the wait is served, stopping or not: a caller that got in as the stop came has been taken, and
+                // the knock that ends the wait (see KeepWatch) says nothing and is let go.
+                Interlocked.Increment(ref _inFlight);
+                _ = Task.Factory.StartNew(() => Handle(server, host, builds, stopping), CancellationToken.None,
+                                          TaskCreationOptions.LongRunning, TaskScheduler.Default);
             }
+            closed.Set();
 
-            // A thread of its own, not the pool's. A command runs synchronously from start to finish, so a pool thread under
-            // each of a dozen concurrent questions is a dozen the pool does not have, and it grows by about one a second —
-            // which is the queue this process exists not to have, rebuilt one level down.
-            Interlocked.Increment(ref _inFlight);
-            _ = Task.Factory.StartNew(() => Handle(server, host, builds, stopping), CancellationToken.None,
-                                      TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            // What was taken is finished however long it takes: someone is waiting for each answer, and a stop another
+            // build asked for is no reason to cut one off. A command the watchdog gave up on is not waited for.
+            stoppedTaking?.Invoke();
+            if (Live() > 0) DaemonLog.Say("-", "daemon", $"taking no more; finishing {Live()} command(s)");
+            while (Live() > 0) Thread.Sleep(50);
         }
-
-        // What was taken is finished however long it takes: someone is waiting for each answer, and a stop another
-        // build asked for is no reason to cut one off. A command the watchdog gave up on is not waited for.
-        stoppedTaking?.Invoke();
-        if (Live() > 0) DaemonLog.Say("-", "daemon", $"taking no more; finishing {Live()} command(s)");
-        while (Live() > 0) Thread.Sleep(50);
+        finally
+        {
+            stopping.Cancel();
+            closed.Set();
+            finished.Set();
+            watch.Join();
+        }
 
         host.Flush();
         DaemonLog.Say("-", "daemon", "idle, stopping");
@@ -239,16 +239,37 @@ internal static class DaemonServer
     }
 
     /// <summary>
-    /// How long the accept loop may wait. Until the process has been idle long enough to end — or, once it has
-    /// but something is still running, one watchdog interval: waiting "the time left", which was zero, spun the
-    /// loop creating and discarding pipes as fast as it could for as long as that command ran.
+    /// The watchdog's thread, from the first connection to the last answer: looks at what is running every
+    /// <see cref="WatchEvery"/>, and ends the taking of connections once nothing has been asked for
+    /// <see cref="IdleTimeout"/> or a caller asks for a stop. A synchronous wait for a connection is ended only by one
+    /// arriving, so it knocks until the door is closed.
     /// </summary>
-    private static TimeSpan NextWait()
+    private static void KeepWatch(string pipe, InitiativesHost host, CancellationTokenSource stopping,
+                                  ManualResetEventSlim closed, ManualResetEventSlim finished)
     {
-        var idle = DateTime.UtcNow - new DateTime(Volatile.Read(ref _lastActivityTicks), DateTimeKind.Utc);
-        var left = IdleTimeout - idle;
-        if (left > TimeSpan.Zero) return left;
-        return Live() > 0 ? WatchEvery : TimeSpan.Zero;
+        while (!stopping.Token.WaitHandle.WaitOne(WatchEvery))
+        {
+            Watch(host);
+            if (Idle()) stopping.Cancel();
+        }
+
+        while (!closed.Wait(TimeSpan.FromMilliseconds(20))) Knock(pipe);
+        while (!finished.Wait(WatchEvery)) Watch(host);
+    }
+
+    /// <summary>Nothing running, and nothing asked for a while. A long command still running is not idling.</summary>
+    private static bool Idle() =>
+        Live() == 0 && DateTime.UtcNow - new DateTime(Volatile.Read(ref _lastActivityTicks), DateTimeKind.Utc) >= IdleTimeout;
+
+    /// <summary>Connects to this process's own pipe and leaves, so that a wait for a connection ends.</summary>
+    private static void Knock(string pipe)
+    {
+        try
+        {
+            using var self = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.None);
+            self.Connect(100);
+        }
+        catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Commands still being answered: taken and not finished, less those given up on.</summary>
@@ -283,28 +304,20 @@ internal static class DaemonServer
                 return;
             }
 
-            if (request.Ask == DaemonAsk.Status)
-            {
-                DaemonProtocol.Write(server, Ledger.StatusOf(request.Ticket));
-                Settle(server);
-                return;
-            }
-
             work = Ledger.Accept(request.Ticket, request.Args, request.CodeRoot ?? "");
             DaemonLog.Say(work.Ticket, "accept", $"{DaemonMeter.TreeName(request.CodeRoot)}  {WorkLedger.Describe(request.Args)}");
             DaemonProtocol.Write(server, new DaemonAck(work.Ticket, true, null));
 
             if (request.Stop) stopping.Cancel();
 
-            taken = Active[work.Ticket] = new Taken(work.Ticket, WorkLedger.Describe(request.Args), request.CodeRoot ?? "");
+            var mine = taken = Active[work.Ticket] = new Taken(work.Ticket, WorkLedger.Describe(request.Args), request.CodeRoot ?? "");
             using var gone = new CancellationTokenSource();
-            WatchForHangUp(server, gone, taken);
+            using var line = new CallerLine(server, () => Ledger.StatusOf(mine.Ticket), () => CallerLeft(mine, gone));
 
             // Null when the caller left before its turn came: there is no one to answer.
             if (Execute(request, host, builds, work, taken, gone.Token) is not { } response) return;
 
-            Volatile.Write(ref taken.Answering, 1);
-            DaemonProtocol.Write(server, response);
+            line.Answer(response);
             Settle(server);
         }
         catch (IOException) { /* the client hung up mid-exchange; no other caller is affected */ }
@@ -329,31 +342,18 @@ internal static class DaemonServer
     }
 
     /// <summary>
-    /// Notices the caller going away. After the request a client sends nothing more on a command connection, so
-    /// a read that completes at all means the other end has closed it — end of stream, or a broken pipe.
+    /// The caller went before its answer: a queued command is dropped before it starts, and a running one told to stop.
     /// <para>
     /// Without this, work nobody would ever read the answer to still ran. A client killed by a harness timeout
     /// left its command queued; the retry queued behind it; and a ninety-second build retried twice was four and a
-    /// half minutes of every command on the tree looking hung. Now a queued command is dropped before it starts
-    /// and a running one is told to stop.
+    /// half minutes of every command on the tree looking hung.
     /// </para>
     /// </summary>
-    private static void WatchForHangUp(NamedPipeServerStream server, CancellationTokenSource gone, Taken taken)
+    private static void CallerLeft(Taken taken, CancellationTokenSource gone)
     {
-        var one = new byte[1];
-        Task<int> read;
-        try { read = server.ReadAsync(one).AsTask(); }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { return; }
-
-        _ = read.ContinueWith(t =>
-        {
-            if (t.IsCompletedSuccessfully && t.Result > 0) return;   // a byte nobody sends; not a hang-up
-            if (Volatile.Read(ref taken.Answering) == 1) return;     // the exchange ending, not the caller leaving
-
-            Volatile.Write(ref taken.Left, DateTime.UtcNow.Ticks);
-            DaemonLog.Say(taken.Ticket, "left", "its caller hung up before the answer - stopping it");
-            try { gone.Cancel(); } catch (ObjectDisposedException) { /* the answer went out first */ }
-        }, TaskScheduler.Default);
+        Volatile.Write(ref taken.Left, DateTime.UtcNow.Ticks);
+        DaemonLog.Say(taken.Ticket, "left", "its caller hung up before the answer - stopping it");
+        try { gone.Cancel(); } catch (ObjectDisposedException) { /* the command finished first */ }
     }
 
     /// <summary>Gets the last frame all the way there before the connection is taken down under it.</summary>

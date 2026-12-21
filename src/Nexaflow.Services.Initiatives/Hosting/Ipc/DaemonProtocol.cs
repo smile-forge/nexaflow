@@ -24,7 +24,7 @@ public static class DaemonProtocol
 {
     /// <summary>Bumped when the shapes below change incompatibly. Since the version is part of the pipe name,
     /// a client simply does not find a daemon speaking a different one, and starts its own.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     internal static readonly JsonSerializerOptions Json = new()
     {
@@ -134,12 +134,11 @@ public static class DaemonProtocol
     }
 }
 
-/// <summary>What a connection is for. A command asks the daemon to do something; a status asks it what it is
+/// <summary>What a connection is for. A command asks the daemon to do something; the other asks it what it is
 /// already doing, and is answered without going anywhere near the work.</summary>
 public enum DaemonAsk
 {
     Command,
-    Status,
 
     /// <summary>Everything on the books, for a caller asking after the process itself.</summary>
     Working,
@@ -172,8 +171,8 @@ public sealed record DaemonRequest
     /// <summary>What this connection is for.</summary>
     public DaemonAsk Ask { get; init; } = DaemonAsk.Command;
 
-    /// <summary>Names this piece of work. Minted by the client, so that it can ask after the work on a second
-    /// connection without having first to be told what it is called.</summary>
+    /// <summary>Names this piece of work. Minted by the client, so that it can name the work in what it reports
+    /// without having first to be told what it is called.</summary>
     public string Ticket { get; init; } = "";
 
     /// <summary>The argv the client was invoked with, verbatim — the daemon runs the same dispatch.</summary>
@@ -211,7 +210,7 @@ public sealed record DaemonRequest
         Shell            = shell,
     };
 
-    public static DaemonRequest Status(string ticket) => new() { Ask = DaemonAsk.Status, Ticket = ticket };
+
 
     /// <summary>A name for one command: unique enough to tell two of them apart, short enough to sit in a
     /// message someone has to read.</summary>
@@ -224,11 +223,19 @@ public sealed record DaemonRequest
 /// <para>
 /// Without it, a slow command and a wedged process are the same observation, and the only way to tell them
 /// apart is to know in advance which commands are allowed to be slow — a list that is wrong the day someone
-/// adds a verb to it. With it the client stops guessing: it has been told the work was taken, and it can ask
-/// after it by name.
+/// adds a verb to it. With it the client stops guessing: it has been told the work was taken, and from then on it
+/// is told, every second, that the work is still in hand (<see cref="DaemonReply"/>).
 /// </para>
 /// </summary>
 public sealed record DaemonAck(string Ticket, bool Accepted, string? Reason);
+
+/// <summary>
+/// What follows an acknowledgement, on the same connection: any number of these saying where the work has got to, then
+/// one carrying its answer. Exactly one of the two is set.
+/// </summary>
+/// <param name="Working">Where the work has got to, sent on a steady beat for as long as it takes.</param>
+/// <param name="Answer">What the command produced. The last thing sent.</param>
+public sealed record DaemonReply(DaemonWorkStatus? Working, DaemonResponse? Answer);
 
 /// <summary>
 /// What the daemon knows about a ticket. Answered immediately, and without touching the lock that the work
