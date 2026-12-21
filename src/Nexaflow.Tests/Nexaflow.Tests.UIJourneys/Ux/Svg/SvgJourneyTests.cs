@@ -1,7 +1,7 @@
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.Svg.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the SVG viewer: opens the sample via the explicit <b>"ShowSvgAction"</b> ActionStrip
@@ -20,6 +20,7 @@ public class SvgJourneyTests : UiJourneyTestBase
     [TestMethod]
     [CoversNode("svg-ui")]
     [CoversNode("svg-reset-view")]
+    [JourneyCovers("node:svg-open-actions")]
     public void Svg_Controls_RespondInOnePass()
     {
         var view = OpenFileVia(TestSampleData.Path("svg"), "sample.svg", "ShowSvgAction", "SvgView");

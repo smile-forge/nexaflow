@@ -81,6 +81,21 @@ public sealed partial class FolderViewletsViewModel : ObservableObject
     }
 
     /// <summary>
+    /// The folder shown, read again where it stands: what it holds may have changed — made into a product, a repository cloned into it — so
+    /// the viewlets that match it are shown afresh, but only when which they are has changed, so one in use is not taken down by every file
+    /// that comes and goes.
+    /// </summary>
+    public void MatchAgain(string folderPath, bool isThisPc)
+    {
+        IReadOnlyList<IFolderViewlet> matching = isThisPc || string.IsNullOrEmpty(folderPath)
+            ? []
+            : FolderViewletRegistry.GetMatchingViewlets(folderPath, _registry);
+        if (matching.Select(viewlet => viewlet.GetType()).SequenceEqual(_active.Select(host => host.ViewletType))) return;
+
+        ShowFor(folderPath, isThisPc);
+    }
+
+    /// <summary>
     /// Lets go of the folder before something changes it — a viewlet removing a worktree: the browser's own read is
     /// stopped, then each viewlet holding a handle or running a process against the folder is asked to release it.
     /// Best-effort and awaited, so on return nothing here holds the folder.

@@ -95,7 +95,11 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
                 Model.Navigation.Arrived += OnArrived;
                 Model.Listing.PropertyChanged += (_, e) =>
                 {
-                    if (e.PropertyName == nameof(FilePaneListing.IsLoadingEntries)) OnPropertyChanged(nameof(IsContextReady));
+                    if (e.PropertyName != nameof(FilePaneListing.IsLoadingEntries)) return;
+                    OnPropertyChanged(nameof(IsContextReady));
+                    // A read of the place done, what it holds may have changed where it stands — a folder made into a product — so the viewlets
+                    // that match it are owed again; those that still match stay as they are.
+                    if (!Model.Listing.IsLoadingEntries) Viewlets.MatchAgain(CurrentPath, IsThisPcMode);
                 };
 
         // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its viewlets

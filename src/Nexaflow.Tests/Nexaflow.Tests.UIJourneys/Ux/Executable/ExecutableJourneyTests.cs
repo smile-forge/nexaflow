@@ -6,7 +6,7 @@ using FlaUI.Core.Definitions;
 using System.Linq;
 using FlaUI.Core.Input;
 
-namespace Nexaflow.Tests.Features.Executable.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the PE inspector. Opens a real Windows binary through the "Inspect"
@@ -67,6 +67,7 @@ public class ExecutableJourneyTests : UiJourneyTestBase
 
     [TestMethod]
     [CoversNode("ui-2")]
+    [JourneyCovers("node:open-actions-4")]
     public void Executable_Sections_RespondInOnePass()
     {
         string folder = StageSampleBinary();

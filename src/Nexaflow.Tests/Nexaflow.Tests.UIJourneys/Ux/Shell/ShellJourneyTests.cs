@@ -19,7 +19,14 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// path, pasted into the AI bar and cleared from it; a rename asked for in the shell's prompt renames the file, and one Windows refuses
 /// is told as an error toast; a copy pasted beside itself is announced, counted on the Messages badge, listed in the inbox and
 /// dismissed from it; a delete asked about is confirmed and the file is gone; and '>' with a path takes the file pane there.</item>
+/// <item>The window's own chrome: Documents from the ribbon and Downloads from the slash open the file pane there; pages opened past
+/// the strip's width are listed behind •••, where one picked comes to the front; a deep folder's crumbs are shortened to fit, the folder
+/// itself named whole; and the caption's buttons minimise, maximise and restore the window.</item>
+/// <item>Options and the ribbon: a path that is not there makes Options refuse to save until it is one that is; a ribbon button's icon
+/// is changed from the picker its menu opens, searched for and kept with the workspace's ribbon. The inbox names the workspace a message
+/// was raised in.</item>
 /// <item>A workspace added from Options appears in the list, and is removed again so the launch is left as it was found.</item>
+/// <item>The language changed in Options restarts the window in it, and changed back, in English again.</item>
 /// </list>
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -47,11 +54,22 @@ public class ShellJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:chrome-notifications-panel")]
     [JourneyCovers("node:add-workspace")]
     [JourneyCovers("node:opt-section-workspaces")]
+    [JourneyCovers("node:winfs-named-folders")]
+    [JourneyCovers("node:chrome-tab-overflow")]
+    [JourneyCovers("node:chrome-breadcrumb-display")]
+    [JourneyCovers("node:chrome-titlebar")]
+    [JourneyCovers("node:opt-save-validate")]
+    [JourneyCovers("node:ribbon-icon-picker")]
+    [JourneyCovers("node:messages-workspace-tag")]
+    [JourneyCovers("node:languages-switch")]
     public void The_shell_opens_arranges_and_closes_pages_answers_its_prompts_tells_its_messages_and_adds_a_workspace()
     {
         RunStep("tabs and panes", TabsAndPanes);
         RunStep("breadcrumbs, prompts and messages", BreadcrumbsPromptsAndMessages);
+        RunStep("the window's own chrome: named folders, a crowded strip, a deep crumb trail and the caption", WindowChrome);
+        RunStep("Options refuses a path that is not there, and a ribbon button takes an icon from the picker", OptionsAndTheRibbon);
         RunStep("a workspace added and removed", AWorkspaceAddedAndRemoved);
+        RunStep("the language changed restarts the window in it, and changed back", TheLanguageChanged);
         AssertJourney();
     }
 
@@ -142,6 +160,14 @@ public class ShellJourneyTests : OptionsOverlayJourney
         int rows = 0;
         CheckDoes("Messages opens the inbox, listing what was told", "NotificationsButton", () =>
             WaitForFs(() => (rows = CountOf("Notif_Dismiss")) >= 2, 5));
+        // The tag heads its message's row, level with the row's ✕: the panel's own element shows UI Automation none of its rows, so they are
+        // found from the window, and the name is known for a message's by standing on a ✕'s line.
+        Check("A message the workspace raised names the workspace", () => WaitForFs(() =>
+        {
+            var rows = MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Notif_Dismiss")).Select(dismiss => dismiss.BoundingRectangle).ToList();
+            return MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Text).And(cf.ByName(WorkspaceName())))
+                             .Any(tag => rows.Any(row => tag.BoundingRectangle.Top < row.Bottom && tag.BoundingRectangle.Bottom > row.Top));
+        }, 5));
         Check("Opening it marks them read: the badge goes", () => WaitForFs(() => Badge() == 0, 5));
         // A transient message leaves the inbox on its own, so a count is no measure: the message dismissed is looked for by what it says.
         Check("A message's ✕ takes that message out of the inbox", () =>
@@ -160,6 +186,163 @@ public class ShellJourneyTests : OptionsOverlayJourney
         Check("'>' and a folder, sent from the AI bar, take the file pane there", () =>
             AskTheAiBar(">" + sub) && WaitForFs(() => LastCrumb() == "sub", 10));
     }
+
+    // ── The window's own chrome ──────────────────────────────────────────────
+
+    private void WindowChrome()
+    {
+        // The folders Windows keeps for the person, ready-made as pages.
+        Check("Documents on the ribbon opens the file pane in the Documents folder", () =>
+            WaitForId("Ribbon_Documents", 5) is { } documents && Invoke(documents)
+            && WaitForFs(() => FrontTabId() == "TabItem_FileSystem" && LastCrumb() == "Documents", 10));
+        Check("'/Downloads' in the AI bar opens it in the Downloads folder", () =>
+            AskTheAiBar("/Downloads") && WaitForFs(() => FrontTabId() == "TabItem_FileSystem" && LastCrumb() == "Downloads", 10));
+
+        // A folder deeper than the bar is wide: the parts between are shortened, the folder itself is named whole.
+        var deep = TestTemp.CreateSubdirectory("ux-shell-deep-").FullName;
+        for (var level = 1; level <= 6; level++) deep = Directory.CreateDirectory(Path.Combine(deep, $"a-folder-named-at-length-to-fill-the-bar-{level}")).FullName;
+        NavigateFileBrowserTo(deep);
+        var parts = deep.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Length;
+        Check("A deep folder's crumbs are shortened to fit the bar, the folder itself named whole", () =>
+            WaitForFs(() => LastCrumb() == Path.GetFileName(deep)
+                            && (CrumbButtons().Count < parts || CrumbButtons().Any(crumb => crumb.Name?.Contains('…') == true)), 5));
+
+        // More pages than the strip has room for: the rest wait behind •••.
+        Check("Pages opened past the strip's width put the rest behind •••", () =>
+        {
+            foreach (var page in new[] { "/Processes", "/Solver", "/Scratchpad", "/Pictures", "/Music", "/Videos", "/Desktop", "/Projects", "/Documents" })
+            {
+                if (Exists("Chrome_TabOverflow")) break;
+                var front = FrontTabId();
+                var count = Tabs().Count;
+                AskTheAiBar(page);
+                WaitForFs(() => Exists("Chrome_TabOverflow") || Tabs().Count > count || FrontTabId() != front, 10);
+            }
+            return WaitForFs(() => Exists("Chrome_TabOverflow"), 5);
+        });
+        Check("••• lists the tabs it hides, and the one picked comes to the front", () =>
+        {
+            if (WaitForId("Chrome_TabOverflow", 3) is not { } more || !Invoke(more)) return false;
+            if (WaitFor(HiddenTab, 5) is not { } hidden) return false;
+            var kind  = hidden.Properties.AutomationId.Value["TabOverflow_".Length..];
+            var title = hidden.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text))?.Name;
+            return Invoke(hidden) && WaitForFs(() =>
+                FrontTabId() == "TabItem_" + kind
+                && Tabs().FirstOrDefault(tab => tab.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true)
+                         ?.FindFirstDescendant(cf => cf.ByName(title ?? string.Empty)) is not null, 5);
+        });
+
+        // The caption: minimise, then back; maximise, then restore.
+        Check("Minimise puts the window away", () =>
+            WaitForId("Chrome_Minimize", 3) is { } minimise && Invoke(minimise) && WaitForFs(() => WindowIs(WindowVisualState.Minimized), 5));
+        Check("and it comes back as it was", () =>
+        {
+            MainWindow.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
+            MainWindow.SetForeground();
+            return WaitForFs(() => WindowIs(WindowVisualState.Normal), 5);
+        });
+        Check("Maximise fills the screen", () =>
+            WaitForId("Chrome_MaximizeRestore", 3) is { } maximise && Invoke(maximise) && WaitForFs(() => WindowIs(WindowVisualState.Maximized), 5));
+        Check("and the same button restores it", () =>
+            WaitForId("Chrome_MaximizeRestore", 3) is { } restore && Invoke(restore) && WaitForFs(() => WindowIs(WindowVisualState.Normal), 5));
+    }
+
+    /// <summary>A tab ••• lists, in the popup it opens: a window of its own.</summary>
+    private AutomationElement? HiddenTab() =>
+        App.GetAllTopLevelWindows(Automation)
+           .SelectMany(window => window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)))
+           .FirstOrDefault(button => button.Properties.AutomationId.ValueOrDefault?.StartsWith("TabOverflow_", StringComparison.Ordinal) == true);
+
+    private bool WindowIs(WindowVisualState state) =>
+        MainWindow.Patterns.Window.PatternOrDefault?.WindowVisualState.ValueOrDefault == state;
+
+    // ── Options and the ribbon ───────────────────────────────────────────────
+
+    private void OptionsAndTheRibbon()
+    {
+        OpenOptions();
+        Check("Git's section opens", () => Section("Git", "cfg_GitManagerPath"));
+        Check("Save is offered while every section is valid", () => WaitForId("Options_Save", 3)?.IsEnabled == true);
+        Check("A path that is not there makes the section invalid, and Save is refused", () =>
+            EnterSetting("cfg_GitManagerPath", @"C:\no\such\folder\git-manager.exe") && WaitForFs(() => WaitForId("Options_Save", 1)?.IsEnabled == false, 3));
+        Check("One that is there makes it valid again, and Save is offered", () =>
+            EnterSetting("cfg_GitManagerPath", Path.Combine(Environment.SystemDirectory, "cmd.exe")) && WaitForFs(() => WaitForId("Options_Save", 1)?.IsEnabled == true, 3));
+        CancelOptions();
+
+        var ribbon = Path.Combine(ConfigDir, "Contexts", "Default", "ribbon.json");
+        Check("A ribbon button's menu opens the icon picker, which finds icons by name", () =>
+            WaitForId("Ribbon_Music", 5) is { } music && RightClick(music) && PickMenuItem("Change icon")
+            && WaitFor(() => FindInAppWindows("RibbonQuick_Icons_Search"), 5) is { } search && SetText(search, "home")
+            && WaitFor(() => FindInAppWindows("RibbonQuick_Icons_Icon_FluentRegular_home"), 5) is not null);
+        Check("The icon picked is the button's, kept with the workspace's ribbon", () =>
+            FindInAppWindows("RibbonQuick_Icons_Icon_FluentRegular_home") is { } home && Invoke(home)
+            && WaitForFs(() => MusicIcon(ribbon)?.Contains("home", StringComparison.OrdinalIgnoreCase) == true, 10));
+    }
+
+    /// <summary>The icon the workspace's saved ribbon gives its Music button, or null while it says nothing of one.</summary>
+    private static string? MusicIcon(string ribbon)
+    {
+        try
+        {
+            if (!File.Exists(ribbon)) return null;
+            return System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(ribbon)) is { } saved
+                ? Entries(saved).Where(entry => entry.AsObject().Any(field => field.Value?.GetValueKind() == System.Text.Json.JsonValueKind.String
+                                                                           && field.Value.GetValue<string>() == "Music"))
+                                .Select(entry => entry["Icon"]?.ToJsonString() ?? entry["icon"]?.ToJsonString())
+                                .FirstOrDefault(icon => icon is not null)
+                : null;
+        }
+        catch (IOException) { return null; }   // mid-write: read again
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>Every object in a saved ribbon, however its entries are nested.</summary>
+    private static IEnumerable<System.Text.Json.Nodes.JsonNode> Entries(System.Text.Json.Nodes.JsonNode node) => node switch
+    {
+        System.Text.Json.Nodes.JsonObject obj => [obj, .. obj.Select(field => field.Value).OfType<System.Text.Json.Nodes.JsonNode>().SelectMany(Entries)],
+        System.Text.Json.Nodes.JsonArray list => list.OfType<System.Text.Json.Nodes.JsonNode>().SelectMany(Entries),
+        _ => [],
+    };
+
+    /// <summary>
+    /// The workspace the window is on: the launch's one, kept under <c>Contexts\Default</c> and named for it. The selector shows only its
+    /// mark, so the name is the launch's own.
+    /// </summary>
+    private static string WorkspaceName() => "Default";
+
+    // ── The language ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Saving another language restarts the window in it, so the journey follows the window that replaces the one it holds; the status
+    /// under the name says Idle in the window's language. English is chosen again at the end, as the launch was found.
+    /// </summary>
+    private void TheLanguageChanged()
+    {
+        Check("French, chosen and saved, restarts the window in French", () => LanguageSaved("Fran") && WaitForFs(() => Says("Inactif"), 15));
+        Check("English, chosen and saved, restarts it in English again", () => LanguageSaved("English") && WaitForFs(() => Says("Idle"), 15));
+    }
+
+    /// <summary>The language whose name begins <paramref name="name"/> chosen on Options' Shell page and saved, and the window that
+    /// replaces this one followed.</summary>
+    private bool LanguageSaved(string name)
+    {
+        OpenOptions();
+        if (!Section("Shell", "ShellLanguageCombo") || WaitForId("ShellLanguageCombo", 3)?.AsComboBox() is not { } languages) return false;
+
+        languages.Expand();
+        var choice = languages.Items.FirstOrDefault(item => item.Name?.StartsWith(name, StringComparison.Ordinal) == true);
+        if (choice is null) { languages.Collapse(); return false; }
+        choice.Select();
+        languages.Collapse();
+
+        if (!PressNth("Options_Save", 0)) return false;
+        try { FollowReplacedShellWindow(); }
+        catch (TimeoutException) { return false; }
+        return WaitForId("DirectoryTree", 15) is not null;
+    }
+
+    private bool Says(string words) =>
+        MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Name?.Contains(words, StringComparison.Ordinal) == true);
 
     // ── A workspace added and removed ─────────────────────────────────────────
 

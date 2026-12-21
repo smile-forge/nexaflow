@@ -125,23 +125,6 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
         Check($"its status can be set to {Review}, the one the workspace's settings added", () => ChooseSetting("Projects_Detail_StatusCombo", Review));
     }
 
-    /// <summary>The workspace selector's own menu, and its item reading <paramref name="label"/> picked.</summary>
-    private bool FromSelectorMenu(string label)
-    {
-        if (WaitForId("Workspace_Selector", 5) is not { } selector) return false;
-        selector.RightClick();
-        Wait.UntilInputIsProcessed();
-        return PickMenuItem(label);
-    }
-
-    /// <summary><paramref name="value"/> typed into the box <paramref name="automationId"/> names, and whether it now says so.</summary>
-    private bool Typed(string automationId, string value)
-    {
-        if (WaitForId(automationId, 5)?.AsTextBox() is not { } box) return false;
-        box.Text = value;
-        return box.Text == value;
-    }
-
     /// <summary><paramref name="value"/> typed into the last of the boxes <paramref name="automationId"/> names — the row just added.</summary>
     private bool LastTyped(string automationId, string value)
     {
