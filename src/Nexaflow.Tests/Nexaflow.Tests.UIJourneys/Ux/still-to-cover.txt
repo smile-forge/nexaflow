@@ -11,7 +11,6 @@ config:AudioConfig.AutoAdvance
 config:AudioConfig.SpectrumBarCount
 
 config:ConsoleConfig.Environments
-config:ConsoleConfig.FolderBindings
 config:ConsoleConfig.WatcherInitialSeconds
 config:ConsoleConfig.WatcherMaxSeconds
 config:ExternalAppsConfig.Apps
@@ -79,8 +78,6 @@ node:chrome-topbar           not built yet (the tree's status is should): a jour
 node:code-folding
 node:code-highlighting
 node:configure-workspace     not built yet (the tree's status is should): a journey proves it once it is
-node:console-cmd-here
-node:console-environments-group
 node:dotnet-cli
 node:dotnet-nuget-check
 node:dotnet-startup-cache
@@ -88,7 +85,6 @@ node:dotnet-viewlet-match
 node:executable-report       not built yet (the tree's status is should): a journey proves it once it is
 node:graph-build             not built yet (the tree's status is should): a journey proves it once it is
 node:help-locate
-node:hex-open-actions
 
 node:images-gen-image
 node:images-generation-history  drawn by a picture model: ImagesGenerate_Journey does it with one, outside this suite
@@ -108,8 +104,6 @@ node:network-discovery       not built yet (the tree's status is should): a jour
 node:network-graph           not built yet (the tree's status is should): a journey proves it once it is
 node:network-guard           not built yet (the tree's status is should): a journey proves it once it is
 node:network-protocol        not built yet (the tree's status is should): a journey proves it once it is
-node:notebook-open
-node:open-actions-4
 node:opt-about               not built yet (the tree's status is should): a journey proves it once it is
 node:opt-manage-ai           not built yet (the tree's status is should): a journey proves it once it is
 node:opt-property-grid       not built yet (the tree's status is should): a journey proves it once it is
@@ -121,8 +115,6 @@ node:page-contents-injection
 node:page-search             not built yet (the tree's status is should): a journey proves it once it is
 node:pdf-extract-images
 
-node:product-create-action
-node:product-viewlet
 node:registry-write-elevation
 node:ribbon-bar              not built yet (the tree's status is should): a journey proves it once it is
 node:ribbon-editor           not built yet (the tree's status is should): a journey proves it once it is
@@ -135,7 +127,6 @@ node:search-in-file          not built yet (the tree's status is should): a jour
 node:search-index-query
 node:solver-ai-solve
 
-node:svg-open-actions
 node:sysinfo-elevation
 node:tear-off
 node:text-viewer-func-monitoring

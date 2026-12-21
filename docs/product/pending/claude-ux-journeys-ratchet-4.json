@@ -251,14 +251,199 @@
           }
         ]
       }
+    },
+    "hex": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Hex/HexJourneyTests.cs",
+            "class": "HexJourneyTests"
+          }
+        ]
+      }
+    },
+    "hex-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Hex/HexJourneyTests.cs",
+            "class": "HexJourneyTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexViewModelTests.cs",
+            "class": "HexViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Hex/HexJourneyTests.cs",
+            "class": "HexJourneyTests",
+            "method": "Hex_Controls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/HexViewTests.cs",
+            "class": "HexViewTests"
+          }
+        ]
+      }
+    },
+    "hex-copy": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexModelTests.cs",
+            "class": "HexModelTests",
+            "method": "Copying_PlacesTheSelectionAsHexAsTextOrItsOffset_AndTheCursorByteWithNoSelection"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Hex/HexModelTests.cs",
+            "class": "HexModelTests",
+            "method": "ASelectionPastTheCopyLimit_IsRefusedWithAReason_NotCut"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/HexViewTests.cs",
+            "class": "HexViewTests",
+            "method": "CtrlC_CopiesWhatEachPaneShows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Hex/HexJourneyTests.cs",
+            "class": "HexJourneyTests",
+            "method": "Hex_Controls_RespondInOnePass"
+          }
+        ]
+      }
+    },
+    "svg": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Svg/SvgJourneyTests.cs",
+            "class": "SvgJourneyTests"
+          }
+        ]
+      }
+    },
+    "svg-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Svg/SvgJourneyTests.cs",
+            "class": "SvgJourneyTests",
+            "method": "Svg_Controls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests"
+          }
+        ]
+      }
+    },
+    "notebook": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Notebook/NotebookJourneyTests.cs",
+            "class": "NotebookJourneyTests"
+          }
+        ]
+      }
+    },
+    "notebook-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Notebook/NotebookJourneyTests.cs",
+            "class": "NotebookJourneyTests",
+            "method": "Notebook_Controls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/NotebookViewTests.cs",
+            "class": "NotebookViewTests"
+          }
+        ]
+      }
+    },
+    "console": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Console/ConsoleJourneyTests.cs",
+            "class": "ConsoleJourneyTests",
+            "method": "Console_Journey"
+          }
+        ]
+      }
+    },
+    "console-configure-button": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Console/ConsoleJourneyTests.cs",
+            "class": "ConsoleJourneyTests",
+            "method": "Console_Journey"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "TheConfigureLink_IsShown_ForTheConsolesEnvironments"
+          }
+        ]
+      }
+    },
+    "console-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Console/ConsoleJourneyTests.cs",
+            "class": "ConsoleJourneyTests",
+            "method": "Console_Journey"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 16,
+  "changed_sets": 26,
   "touched_nodes": [
+    "console",
+    "console-configure-button",
+    "console-ui",
+    "hex",
+    "hex-copy",
+    "hex-ui",
+    "notebook",
+    "notebook-ui",
     "processes",
     "processes-ui",
     "search-verify",
+    "svg",
+    "svg-ui",
     "web-address-from-ai-bar",
     "web-browser-kept",
     "web-home-page",

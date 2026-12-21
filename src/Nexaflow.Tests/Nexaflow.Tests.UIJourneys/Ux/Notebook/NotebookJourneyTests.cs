@@ -3,7 +3,7 @@ using FlaUI.Core.Input;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.Notebook;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the Notebook viewer: opens the sample <c>.ipynb</c> through the explicit <b>"ShowNotebookAction"</b> ActionStrip
@@ -20,6 +20,7 @@ public class NotebookJourneyTests : UiJourneyTestBase
 {
     [TestMethod]
     [CoversNode("notebook-ui")]
+    [JourneyCovers("node:notebook-open")]
     public void Notebook_Controls_RespondInOnePass()
     {
         var view = OpenFileVia(TestSampleData.Path("notebook"), "notebook.ipynb", "ShowNotebookAction", "NotebookView");

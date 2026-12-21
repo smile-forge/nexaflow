@@ -9,7 +9,7 @@ using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.Console.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The Console (PTY terminal) journey. The Console opens for a <i>location</i> — it has no default ribbon button, so the journey opens it
@@ -59,10 +59,14 @@ public class ConsoleJourneyTests : UiJourneyTestBase
     [CoversNode("console-ui")]
     [CoversNode("console-configure-button")]
     [CoversNode("pty-terminal")]
+    [JourneyCovers("node:console-cmd-here")]
+    [JourneyCovers("node:console-environments-group")]
+    [JourneyCovers("config:ConsoleConfig.FolderBindings")]
     public void Console_Journey()
     {
         RunStep("the environment picker: Cancel falls back to the first environment", PickerCancels);
         RunStep("the environment picker: a pick is remembered for its location", PickerRemembers);
+        RunStep("the remembered location opens in its environment, without asking", RememberedOpens);
         RunStep("the console's side panel and Configure button", ConsoleControls);
         RunStep("the shell runs what is typed, and History runs it again", TypedAndRunAgain);
         RunStep("the terminal's menu picks out, copies and clears", TerminalMenu);
@@ -95,6 +99,22 @@ public class ConsoleJourneyTests : UiJourneyTestBase
         Check("The choice is remembered for that location", () =>
             WaitForFs(() => ConsoleConfigText().Contains(Path.GetFileName(remembered)), 5));
         _remembered = remembered;
+    }
+
+    /// <summary>Cmd Here on the location a pick was remembered for: no picker, and the console titled as its environment says.</summary>
+    private void RememberedOpens()
+    {
+        if (_remembered is not { } folder)
+        {
+            Check("A location was remembered to go back to", () => false);
+            return;
+        }
+
+        Check("Cmd Here on the remembered location opens the console", () => CmdHere(folder));
+        Check("without asking which environment", () => WaitFor(() => WaitForId("Console_EnvPickerCancel", 1), 3) is null);
+        Check("in the environment remembered there, titled as it says", () =>
+            WaitForFs(() => MainWindow.FindAllDescendants(cf => cf.ByAutomationId("TabItem_Console"))
+                                      .Any(tab => tab.FindFirstDescendant(cf => cf.ByName("Journey")) is not null), 5));
     }
 
     private static string NewFolder() =>

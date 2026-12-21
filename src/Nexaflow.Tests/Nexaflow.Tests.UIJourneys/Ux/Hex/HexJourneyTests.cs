@@ -7,7 +7,7 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 
-namespace Nexaflow.Tests.Features.Hex.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the Hex (binary) viewer: opens a binary sample via the explicit <b>"ShowBinaryAction"</b>
@@ -24,6 +24,7 @@ namespace Nexaflow.Tests.Features.Hex.UI;
 public class HexJourneyTests : UiJourneyTestBase
 {
     [TestMethod]
+    [JourneyCovers("node:hex-open-actions")]
     public void Hex_Controls_RespondInOnePass()
     {
         var file = Path.GetFileName(TestSampleData.Files("binary").First());
@@ -98,6 +99,19 @@ public class HexJourneyTests : UiJourneyTestBase
         CheckInvoke("Zoom label (reopen)", "Hex_ZoomLabel");
         CheckDoes("Zoom 100% restores the default", "Hex_Zoom100", () => ZoomLabelReads("Hex", "100%"));
         Check("The encoding status is shown", () => WaitForId("Hex_EncodingStatus", 3) is not null);
+
+        // ── The fallback: a file nothing more specific claims opens in the hex editor on a double-click ──
+        var unclaimed = TestTemp.CreateSubdirectory("ux-hex-unclaimed-").FullName;
+        File.WriteAllBytes(Path.Combine(unclaimed, "unclaimed.zqxbin"), [0x4E, 0x46, 0x00, 0x01, 0xFF, 0x00, 0x7F]);
+        var hexTabs = CountOf("TabItem_Hex");
+        Check("A file nothing else claims opens in the hex editor on a double-click", () =>
+        {
+            NavigateFileBrowserTo(unclaimed);
+            if (WaitForName("unclaimed.zqxbin", 8) is not { } row) return false;
+            row.DoubleClick();
+            Wait.UntilInputIsProcessed();
+            return WaitForFs(() => CountOf("TabItem_Hex") == hexTabs + 1, 15);
+        });
 
         AssertJourney();
     }
