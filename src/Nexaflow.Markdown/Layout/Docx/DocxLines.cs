@@ -546,8 +546,33 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             var spaces = end;
             while (spaces < text.Length && text[spaces] == ' ') spaces++;
 
-            atoms.Add(Measured(new Atom { Item = words, Type = types.Type(words.Look, script, behind), From = at, To = spaces, Space = end == at }));
+            var type = types.Type(words.Look, script, behind);
+            if (type.SmallCapitals) CapitalPieces(words, type, at, spaces, end == at, atoms);
+            else atoms.Add(Measured(new Atom { Item = words, Type = type, From = at, To = spaces, Space = end == at }));
             at = spaces;
+        }
+    }
+
+    /// <summary>
+    /// A word in small capitals, as Word sets it: the letters written in lower case drawn as capitals at the smaller size
+    /// (<see cref="DocxTypesetting.SmallCapital"/>), every other character at the run's own — cut where the two meet, the pieces held together so
+    /// no line breaks between them.
+    /// </summary>
+    private void CapitalPieces(DocxWordsInline words, DocxType type, int from, int to, bool space, List<Atom> atoms)
+    {
+        var text = words.Text;
+        static bool Lower(char c) => char.ToUpperInvariant(c) != c;
+        for (var at = from; at < to;)
+        {
+            var lower = Lower(text[at]);
+            var end = at + 1;
+            while (end < to && (Lower(text[end]) == lower || (!lower && text[end] == ' '))) end++;
+
+            atoms.Add(Measured(new Atom
+            {
+                Item = words, Type = lower ? types.SmallCapital(type) : type, From = at, To = end, Space = space, BreaksAfter = end == to,
+            }));
+            at = end;
         }
     }
 

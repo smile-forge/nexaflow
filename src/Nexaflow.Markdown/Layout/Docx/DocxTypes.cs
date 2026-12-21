@@ -125,6 +125,25 @@ internal sealed class DocxTypesetting(ILayoutMedium medium, DocxFacts facts)
         return type;
     }
 
+    /// <summary>
+    /// How large Word draws a letter written in lower case in small capitals, against the run's own size: four fifths, rounded to the half
+    /// point Word sizes letters in — as its pages measure, a synthesised small capital, never the face's own.
+    /// </summary>
+    private const double SmallCapitalScale = 0.8;
+
+    private readonly Dictionary<DocxType, DocxType> _smallCapitals = [];
+
+    /// <summary>The type a run in small capitals draws its lower-case letters in: the same, at <see cref="SmallCapitalScale"/> of its size, to the half point.</summary>
+    public DocxType SmallCapital(DocxType type)
+    {
+        if (_smallCapitals.TryGetValue(type, out var known)) return known;
+
+    var points = Math.Round(type.Size / DocxUnits.PerPoint * SmallCapitalScale * 2, MidpointRounding.AwayFromZero) / 2;
+        var lowered = new DocxType(type.Face, DocxUnits.Dip(points), type.Lift, type.Rgb, type.Ink, type.Wash, type.Look);
+        _smallCapitals[type] = lowered;
+        return lowered;
+    }
+
     /// <summary>The reader's own text colour on <paramref name="behind"/>: black, or white on what is dark — as Word draws <c>auto</c>.</summary>
     public static uint Automatic(uint? behind)
     {

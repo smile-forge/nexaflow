@@ -600,7 +600,7 @@ docspec_587478ff4ba7 similarity not yet looked at; holds vml
 docspec_5897b12e808d similarity not yet looked at
 docspec_58aa8d2fb8e0 similarity not yet looked at; holds vml
 docspec_58c611a7ec8d similarity not yet looked at
-docspec_58cba335306c similarity not yet looked at
+
 docspec_591512c8bde8 similarity not yet looked at
 docspec_596e4512a4f8 similarity not yet looked at
 docspec_59822474d57d similarity not yet looked at
@@ -2440,7 +2440,7 @@ docxcorpus_815f9d31d71f similarity not yet looked at
 docxcorpus_818920162f94 similarity not yet looked at; holds vml
 docxcorpus_81bedd7b870b similarity not yet looked at
 docxcorpus_81c967d76f5a similarity not yet looked at
-docxcorpus_81cabd5d5ee1 similarity not yet looked at
+
 docxcorpus_81f930951393 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_81fe9402e90c similarity not yet looked at
 docxcorpus_82488488c672 similarity not yet looked at
