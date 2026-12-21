@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
@@ -488,12 +489,37 @@ public partial class HtmlView : UserControl, IAirspaceContent, IDisposable
         if (_held is { } held)
         {
             _held = null;
-            _ = held.DisposeAsync().AsTask();
+            LetGoOfHeld(held);
         }
         else if (Browser.Parent is Panel panel)
         {
             panel.Children.Remove(Browser);
         }
         GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Lets go of the browser a closed tab held. Avalonia ends a held browser when its hold is let go of where it is attached nowhere — and
+    /// it ends it after an await that comes back on another thread, where WebView2 answers nothing but "called from the wrong thread", so the
+    /// browser would be ended off its thread and the failure left on a task nobody awaits. So the browser is carried, out of sight, into the
+    /// window its tab was in, the hold let go of there — where Avalonia keeps it — and only then taken out, which ends it on this thread as
+    /// any browser leaving a window is ended. A window already gone took its browsers with it, so only the hold is left to let go of.
+    /// </summary>
+    private async void LetGoOfHeld(IAsyncDisposable held)
+    {
+        if (_window is not { IsVisible: true } window || OverlayLayer.GetOverlayLayer(window) is not { } layer)
+        {
+            try { await held.DisposeAsync(); }
+            catch (COMException) { /* the browser went with its window; the hold has nothing left to end */ }
+            return;
+        }
+
+        // Out of sight, and still the page's: what the browser binds to is the page's model wherever it stands, as in the full-screen window.
+        var keeping = new Panel { DataContext = Model, IsVisible = false, IsHitTestVisible = false };
+        if (Browser.Parent is Panel panel) panel.Children.Remove(Browser);
+        keeping.Children.Add(Browser);
+        layer.Children.Add(keeping);
+        try { await held.DisposeAsync(); }
+        finally { layer.Children.Remove(keeping); }
     }
 }
