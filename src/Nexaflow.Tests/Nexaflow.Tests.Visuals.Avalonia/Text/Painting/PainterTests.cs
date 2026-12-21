@@ -49,7 +49,7 @@ public class PainterTests
     /// shares in their red, green and blue.</summary>
     private static int Fringed(global::Avalonia.Media.TextOptions? letters)
     {
-        var laid = OffScreen.Lay(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, null, "Some words, smoothed at their edges.", 400);
+        var laid = OffScreen.Lay(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, ContentLanguages.MarkdownLanguage, "Some words, smoothed at their edges.", 400);
         var (width, height) = (400, (int)Math.Ceiling(laid.Height));
 
         using var picture = AvaloniaPainter.Painted(laid.Root, new LayoutRect(0, 0, width, height), 2, global::Avalonia.Media.Brushes.Black,
