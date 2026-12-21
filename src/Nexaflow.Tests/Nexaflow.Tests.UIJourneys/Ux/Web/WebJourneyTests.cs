@@ -8,7 +8,7 @@ using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 
-namespace Nexaflow.Tests.Features.Web.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The one UI journey for the Web tab, driven the way a user drives it: open a local page, <b>follow a link on it</b>, walk back
@@ -33,7 +33,7 @@ namespace Nexaflow.Tests.Features.Web.UI;
 /// </summary>
 [TestClass]
 [CoversNode("web-viewer-ui")]
-public class WebJourneyTests : UiJourneyTestBase
+public class WebJourneyTests : WebJourney
 {
     private string _folder = string.Empty;
 
@@ -137,23 +137,6 @@ public class WebJourneyTests : UiJourneyTestBase
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true); } catch { }
     }
 
-    /// <summary>The address bar's current text.</summary>
-    private string Address() => WaitForId("Web_Address", 8)?.AsTextBox().Text ?? string.Empty;
-
-    /// <summary>Puts the caret in the address bar by clicking it, and types <paramref name="text"/> over what is there.</summary>
-    private bool TypeInAddressBar(string text)
-    {
-        var box = WaitForId("Web_Address", 8);
-        if (box is null) return false;
-        box.Click();
-        Wait.UntilInputIsProcessed();
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
-        Keyboard.Type(text);
-        Wait.UntilInputIsProcessed();
-        // The app takes the keys as they come; the box reads the whole text once it has caught up.
-        return WaitForFs(() => box.AsTextBox().Text == text, 5);
-    }
-
     /// <summary>A control in the list under the address bar, which is a window of its own.</summary>
     private bool Offered(string automationId) => FindInAppWindows(automationId) is not null;
 
@@ -161,10 +144,6 @@ public class WebJourneyTests : UiJourneyTestBase
     private bool FullScreenShown() =>
         MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Web_FullScreen")) is not null    // owned, it is listed under its owner
         || Automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(App.ProcessId)).Any(window => window.AutomationId == "Web_FullScreen");
-
-    /// <summary>Waits for the rendered document to show <paramref name="heading"/>. WebView2 exposes the
-    /// live document to UIA, so this is the real "what is on screen right now" probe.</summary>
-    private bool DocumentShows(string heading, int seconds = 15) => WaitForName(heading, seconds) is not null;
 
     [TestMethod]
     [TestCategory("UI")]
@@ -185,7 +164,15 @@ public class WebJourneyTests : UiJourneyTestBase
     [CoversNode("web-tab-activity")]
     [CoversNode("web-full-screen")]
     [CoversNode("web-background-links")]
-
+    [JourneyCovers("node:web-home-page")]
+    [JourneyCovers("node:web-browser-kept")]
+    [JourneyCovers("node:web-address-from-ai-bar")]
+    [JourneyCovers("node:web-history")]
+    [JourneyCovers("node:web-new-windows")]
+    [JourneyCovers("node:web-downloads")]
+    [JourneyCovers("node:web-sound")]
+    [JourneyCovers("node:web-background-links")]
+    [JourneyCovers("node:win-cux-reopen-tab")]
     public void Web_UserNavigatesForwardAndBack_ThroughRealHistory()
     {
         var view = WaitForId("Web_View", 15);
@@ -400,6 +387,7 @@ public class WebJourneyTests : UiJourneyTestBase
         Check("Ctrl+W closed it", () => WaitForFs(() => CountOf("TabItem_Html") == tabs, 10));
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_T);
         Check("Ctrl+Shift+T reopened it", () => WaitForFs(() => CountOf("TabItem_Html") == tabs + 1, 10));
+        Check("On the page it showed", () => WaitForFs(() => Address().Contains("google.com", StringComparison.OrdinalIgnoreCase), 10));
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
         Check("And it closes again", () => WaitForFs(() => CountOf("TabItem_Html") == tabs, 10));
 

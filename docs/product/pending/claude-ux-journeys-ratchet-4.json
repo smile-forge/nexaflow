@@ -1,0 +1,113 @@
+{
+  "branch": "claude/ux-journeys-ratchet-4",
+  "nodes": {
+    "web-viewer": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Web/WebJourneyTests.cs",
+            "class": "WebJourneyTests"
+          }
+        ]
+      }
+    },
+    "web-toolbar": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebViewModelTests.cs",
+            "class": "WebViewModelTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Web/WebJourneyTests.cs",
+            "class": "WebJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/WebViewTests.cs",
+            "class": "WebViewTests",
+            "method": "TheToolbar_CarriesEveryIdAJourneyNames_AndItsHistoryButtonsWaitForHistory"
+          }
+        ]
+      }
+    },
+    "web-viewer-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Web/WebJourneyTests.cs",
+            "class": "WebJourneyTests",
+            "method": "Web_UserNavigatesForwardAndBack_ThroughRealHistory"
+          }
+        ]
+      }
+    },
+    "web-address-from-ai-bar": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebAddressQueryHandlerTests.cs",
+            "class": "WebAddressQueryHandlerTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebAddressesTests.cs",
+            "class": "WebAddressesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Web/WebJourneyTests.cs",
+            "class": "WebJourneyTests",
+            "method": "Web_UserNavigatesForwardAndBack_ThroughRealHistory"
+          }
+        ]
+      }
+    },
+    "web-home-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Web/WebHomePageTests.cs",
+            "class": "WebHomePageTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Web/WebJourneyTests.cs",
+            "class": "WebJourneyTests",
+            "method": "Web_UserNavigatesForwardAndBack_ThroughRealHistory"
+          }
+        ]
+      }
+    },
+    "web-browser-kept": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Web/WebJourneyTests.cs",
+            "class": "WebJourneyTests",
+            "method": "Web_UserNavigatesForwardAndBack_ThroughRealHistory"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 6,
+  "touched_nodes": [
+    "web-address-from-ai-bar",
+    "web-browser-kept",
+    "web-home-page",
+    "web-toolbar",
+    "web-viewer",
+    "web-viewer-ui"
+  ]
+}

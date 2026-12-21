@@ -574,16 +574,6 @@ public class OptionsJourneyTests : OptionsOverlayJourney
         CheckDoes("Close closes the panel", "WorkspacePanel_Close", () => WaitForGone("WorkspacePanel_CloseX"));
     }
 
-    /// <summary>Right-clicks the workspace selector and picks from the menu it raises (built in code, so by label).</summary>
-    private bool FromSelectorMenu(string label)
-    {
-        var selector = WaitForId("Workspace_Selector", 5);
-        if (selector is null) return false;
-        selector.RightClick();
-        Wait.UntilInputIsProcessed();
-        return PickMenuItem(label);
-    }
-
     /// <summary>An AI folder of its own, empty and thrown away with the config dir: the Local column's models are never here, so
     /// the grid offers them for download whatever this machine holds.</summary>
     protected override IReadOnlyDictionary<string, string> LaunchEnvironment =>
