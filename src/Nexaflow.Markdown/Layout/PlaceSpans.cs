@@ -515,14 +515,15 @@ internal sealed class PlaceSpans
     private static (int[]? Pieces, int Count) MountedPieces(LayoutTree tree)
     {
         var holding = 0;
+        // A tree put down inside a fence holds no place, as the tree holding it says (LayoutTree.Places).
         for (var at = 1; at < tree.Count; at++)
-            if (tree.MountOf(at)!.Tree.Spans.First is not null) holding++;
+            if (!tree.Fenced(at) && tree.MountOf(at)!.Tree.Spans.First is not null) holding++;
 
         if (holding == tree.Count - 1) return (null, holding);
 
         var pieces = new int[holding];
         for (int at = 1, next = 0; at < tree.Count; at++)
-            if (tree.MountOf(at)!.Tree.Spans.First is not null) pieces[next++] = at;
+            if (!tree.Fenced(at) && tree.MountOf(at)!.Tree.Spans.First is not null) pieces[next++] = at;
 
         return (pieces, holding);
     }
@@ -557,7 +558,7 @@ internal sealed class PlaceSpans
         try
         {
             foreach (var (at, mount) in tree.Mounts)
-                if (mount.Tree.Spans is { First: { } first, Last: { } last }) standing.Add((first + mount.Shift, last + mount.Shift, at));
+                if (!tree.Fenced(at) && mount.Tree.Spans is { First: { } first, Last: { } last }) standing.Add((first + mount.Shift, last + mount.Shift, at));
 
             standing.Sort(static (a, b) => a.From != b.From ? a.From.CompareTo(b.From) : a.At.CompareTo(b.At));
 

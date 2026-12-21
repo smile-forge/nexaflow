@@ -84,6 +84,8 @@ public sealed class LayoutBuilder
         /// <summary>The pieces that are each a page of their own, with their paper.</summary>
         public readonly Dictionary<int, LayoutRect> Pages = [];
         public readonly Dictionary<int, LayoutMount> Mounts = [];
+
+        public readonly HashSet<int> Fences = [];
         public readonly List<(int[] Members, bool Vertical)> Runs = [];
         public readonly List<(int At, LayoutSide Side, double Clear)> Sides = [];
         public readonly Stack<Frame> Open = new();
@@ -145,6 +147,7 @@ public sealed class LayoutBuilder
             Tips.Clear();
             Pages.Clear();
             Mounts.Clear();
+            Fences.Clear();
             Runs.Clear();
             Sides.Clear();
         }
@@ -235,6 +238,16 @@ public sealed class LayoutBuilder
     }
 
     /// <summary>
+    /// Fences off what the piece being laid holds: drawn and pressed as it is, and answering what it says a press means (<see cref="Acts"/>),
+    /// but no place in it for a caret, so nothing in it is picked out or written in — what a page holds that the reader is not writing in.
+    /// </summary>
+    public void Fence()
+    {
+        var laying = Laying;
+        laying.Fences.Add(laying.Open.Peek().At);
+    }
+
+    /// <summary>
     /// Puts what the open piece says while it is pointed at in the tree's tips — what an abbreviation stands for, a value with no room on
     /// its tile — kept beside the pieces by index, as what they answer to is.
     /// </summary>
@@ -299,6 +312,7 @@ public sealed class LayoutBuilder
             laying.Words.Add(tree.WordsOf(piece));
             if (tree.ActsOf(piece) is { } acts) laying.Acts[placed] = acts;
             if (tree.MountOf(piece) is { } mount) laying.Mounts[placed] = mount;
+            if (tree.Fences(piece)) laying.Fences.Add(placed);
             if (tree.TipOf(piece) is { } tip) laying.Tips[placed] = tip;
             if (tree.PaperOf(piece) is { } paper) laying.Pages[placed] = paper;
         }
@@ -451,7 +465,8 @@ public sealed class LayoutBuilder
                                   laying.Acts.Count == 0 ? null : new Dictionary<int, LayoutActions>(laying.Acts),
                                   laying.Tips.Count == 0 ? null : new Dictionary<int, string>(laying.Tips),
                                   laying.Pages.Count == 0 ? null : new Dictionary<int, LayoutRect>(laying.Pages),
-                                  laying.Mounts.Count == 0 ? null : new Dictionary<int, LayoutMount>(laying.Mounts), across, acrossAt, down, downAt, runs);
+                                  laying.Mounts.Count == 0 ? null : new Dictionary<int, LayoutMount>(laying.Mounts),
+                                  laying.Fences.Count == 0 ? null : new HashSet<int>(laying.Fences), across, acrossAt, down, downAt, runs);
 
         _workings = null;
         laying.HandedBack();

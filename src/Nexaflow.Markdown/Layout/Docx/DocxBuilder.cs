@@ -392,15 +392,12 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         return types.Ink(0xFF000000 | ((uint)Paper.R << 16) | ((uint)Paper.G << 8) | Paper.B);
     }
 
-    /// <summary>
-    /// Every drawing floating on <paramref name="page"/> — anchored in its body, or in its header or footer, which stand on every page they head —
-    /// with where it stands, in the order they are stacked.
-    /// </summary>
-    private static List<(DocxAnchorAt Anchor, LayoutRect Box)> Floating(DocxPage page)
+    /// <summary>What floats on <paramref name="page"/>, in the order it is stacked, each where it is placed and whether its header or footer holds it.</summary>
+    private static List<(DocxAnchorAt Anchor, LayoutRect Box, bool InMargins)> Floating(DocxPage page)
     {
-        var anchors = new List<DocxAnchorAt>(page.Anchors);
-        anchors.AddRange(DocxFloating.InMargins(page));
-        return [.. anchors.OrderBy(anchor => anchor.Drawing.Placement.Order).Select(anchor => (anchor, page.Placed(anchor)))];
+        var anchors = page.Anchors.Select(anchor => (Anchor: anchor, InMargins: false))
+                          .Concat(DocxFloating.InMargins(page).Select(anchor => (Anchor: anchor, InMargins: true)));
+        return [.. anchors.OrderBy(placed => placed.Anchor.Drawing.Placement.Order).Select(placed => (placed.Anchor, page.Placed(placed.Anchor), placed.InMargins))];
     }
 
     /// <summary>
@@ -428,7 +425,8 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
 
         var runs = Memory?.Recalled<PageRuns>(typeof(PageRuns)) ?? new PageRuns();
         Memory?.Keep(typeof(PageRuns), runs);
-        runs.PutDown(build, Medium, pages.Count, index => new PageRuns.Standing(pages[index], tops[index], seen[index], Pieces(pages[index], seen[index])), paper.Color,
+        // A run is kept only in the paper and the way of writing it was put down in: going into the headers puts every page together again.
+        runs.PutDown(build, Medium, pages.Count, index => new PageRuns.Standing(pages[index], tops[index], seen[index], Pieces(pages[index], seen[index])), (paper.Color, Mode),
                      (into, index, top) => this.PageLaid(into, pages[index], top, paper, objects, types, seen[index], paging, notes));
 
         build.Close();
@@ -468,37 +466,69 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
             Renoted(page, notes);
             if (page.Anchors.Count > 0) Reanchored(page);
         }
+
+        // Where each part of the page stands, for two presses to go into it: the header above the body, the body and its notes, the footer below.
+        var notesEnd = page.Bottom + page.Notes.Sum(note => note.Height);
+        var above = new LayoutRect(0, 0, page.Width, page.Top);
+        var body = new LayoutRect(0, page.Top, page.Width, Math.Max(0, notesEnd - page.Top));
+        var below = new LayoutRect(0, notesEnd, page.Width, Math.Max(0, page.Height - notesEnd));
+
         var floating = Floating(page);
-        foreach (var (anchor, box) in floating.Where(placed => placed.Anchor.Drawing.Placement.Behind))
-            objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
+        foreach (var (anchor, box, inMargins) in floating.Where(placed => placed.Anchor.Drawing.Placement.Behind))
+            Written(build, inMargins ? DocxModes.HeaderFooter : DocxModes.Body, box, into => objects.Placed(into, anchor.Part, anchor.Drawing, box, anchor.InPart));
 
-        if (page.Header is { } header) build.Mount(new LayoutMount(header.Tree), header.At);
-        foreach (var placed in page.Body) build.Mount(placed.Mount(), placed.At);
-        if (page.Footer is { } footer) build.Mount(new LayoutMount(footer.Tree), footer.At);
-
-        // The lines' numbers, in the document's line-number style, each ending where its section says.
-        if (page.Numbered.Count > 0)
+        if (page.Header is { } header) Written(build, DocxModes.HeaderFooter, above, into => into.Mount(new LayoutMount(header.Tree), header.At));
+        Written(build, DocxModes.Body, body, into =>
         {
-            var type = types.Type(types.Facts.Styles.Run(new DocxRunLook { Style = "LineNumber" }, null, null), DocxScript.Ascii);
-            foreach (var (number, at) in page.Numbered)
+            foreach (var placed in page.Body) into.Mount(placed.Mount(), placed.At);
+
+            // The lines' numbers, in the document's line-number style, each ending where its section says.
+            if (page.Numbered.Count > 0)
             {
-                var glyphs = Medium.Shape(number, type.Face, type.Size, type.Ink);
-                build.Draw(new TextMark(glyphs, new LayoutPoint(at.X - glyphs.Width, at.Y - glyphs.Baseline), type.Ink));
+                var type = types.Type(types.Facts.Styles.Run(new DocxRunLook { Style = "LineNumber" }, null, null), DocxScript.Ascii);
+                foreach (var (number, at) in page.Numbered)
+                {
+                    var glyphs = Medium.Shape(number, type.Face, type.Size, type.Ink);
+                    into.Draw(new TextMark(glyphs, new LayoutPoint(at.X - glyphs.Width, at.Y - glyphs.Baseline), type.Ink));
+                }
             }
-        }
 
-        // The footnotes, from where the body ends, one under another.
-        var noteAt = page.Bottom;
-        foreach (var (_, tree, height, x, _) in page.Notes)
-        {
-            build.Mount(new LayoutMount(tree), new LayoutPoint(x, noteAt));
-            noteAt += height;
-        }
+            // The footnotes, from where the body ends, one under another.
+            var noteAt = page.Bottom;
+            foreach (var (_, tree, height, x, _) in page.Notes)
+            {
+                into.Mount(new LayoutMount(tree), new LayoutPoint(x, noteAt));
+                noteAt += height;
+            }
+        });
+        if (page.Footer is { } footer) Written(build, DocxModes.HeaderFooter, below, into => into.Mount(new LayoutMount(footer.Tree), footer.At));
 
-        foreach (var (anchor, box) in floating.Where(placed => !placed.Anchor.Drawing.Placement.Behind))
-            objects.Placed(build, anchor.Part, anchor.Drawing, box, anchor.InPart);
+        foreach (var (anchor, box, inMargins) in floating.Where(placed => !placed.Anchor.Drawing.Placement.Behind))
+            Written(build, inMargins ? DocxModes.HeaderFooter : DocxModes.Body, box, into => objects.Placed(into, anchor.Part, anchor.Drawing, box, anchor.InPart));
 
         build.Covers(sheet);
+        build.Close();
+    }
+
+    /// <summary>
+    /// What <paramref name="put"/> puts down of a page, as the part of it written in <paramref name="mode"/> stands: as it is where the reader
+    /// writes in that mode, or the document is only read — on paper among it; otherwise drawn half as strong as one, out of the caret's reach, and
+    /// gone into by two presses anywhere in <paramref name="band"/> — Word's body while its headers and footers are written in, and they while
+    /// the body is.
+    /// </summary>
+    private void Written(LayoutBuilder build, string mode, LayoutRect band, Action<LayoutBuilder> put)
+    {
+        if (Mode is null || Mode == mode)
+        {
+            put(build);
+            return;
+        }
+
+        build.Open(DocxPieceKinds.Faint, stops: LayoutStops.None, paints: new LayoutPaint(Opacity: 0.5));
+        build.Fence();
+        build.Acts(new LayoutActions { DoubleClick = new LayoutAsk(LayoutVerbs.Enter, mode) });
+        put(build);
+        build.Covers(band);
         build.Close();
     }
 
@@ -623,163 +653,5 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         }
 
         return null;
-    }
-}
-
-/// <summary>
-/// The headers and footers of a document's pages: which of a section's a page takes — its first page's, an even page's, or its usual one —
-/// each a section does not name taken from the section before it, as Word takes them; each laid at the width of its section's text, and
-/// laid again for each page where it shows a field worked out where it is laid — the page's number.
-/// </summary>
-internal sealed class DocxMargins(ContentPart root, DocxFacts facts, DocxBlockLaying laying, string main)
-{
-    private readonly Dictionary<(string Part, double Width, DocxPlace? Place, DocxSection? Section, bool Even), (LayoutTree, double)?> _laid = [];
-    private readonly Dictionary<string, (ContentPart? Story, bool Dynamic, bool Framed)> _stories = new(StringComparer.OrdinalIgnoreCase);
-    private readonly DocxFraming _framing = new(laying.Types, laying);
-    /// <summary>
-    /// The header — or, where not <paramref name="header"/>, the footer — <paramref name="page"/> takes, laid as it is at <paramref name="place"/>. One holding a
-    /// frame is laid for the page's section and whether the page is even, since where a frame stands on the page turns on them.
-    /// </summary>
-    public (LayoutTree Tree, double Height)? Laid(DocxPage page, bool header, IReadOnlyList<DocxFlowSection> sections, DocxPlace place)
-    {
-        if (this.Taken(page, header, sections) is not { } taken) return null;
-
-        var width = DocxUnits.Dip(page.Section.TextWidth);
-        var key = (taken.Name, width, taken.Dynamic ? place : null, taken.Framed ? page.Section : null, taken.Framed && page.Number % 2 == 0);
-        if (_laid.TryGetValue(key, out var known)) return known;
-
-        return _laid[key] = Lay(taken.Story, taken.Name, width, place, page, header);
-    }
-
-    /// <summary>Where the story <paramref name="page"/> takes as its header — or, where not <paramref name="header"/>, its footer — stands in the reading, or null.</summary>
-    public (int Start, int End)? Span(DocxPage page, bool header, IReadOnlyList<DocxFlowSection> sections) =>
-        this.Taken(page, header, sections) is { } taken ? (taken.Story.Start, taken.Story.End) : null;
-
-    /// <summary>
-    /// The story <paramref name="page"/> takes as its header — or its footer — its part's name, and whether it shows a field worked out where it is laid: its
-    /// first page's, an even page's or its usual one, named by its section or taken from the section before. Null where none is named.
-    /// </summary>
-    private (ContentPart Story, string Name, bool Dynamic, bool Framed)? Taken(DocxPage page, bool header, IReadOnlyList<DocxFlowSection> sections)
-    {
-        var kind = page.FirstOfSection && page.Section.TitlePage ? "first"
-                 : facts.Settings.EvenAndOddHeaders && page.Number % 2 == 0 ? "even"
-                 : "default";
-
-        // A section names its own, or takes the one the section before it took.
-        string? id = null;
-        for (var s = page.SectionIndex; s >= 0 && id is null; s--)
-        {
-            var named = header ? sections[s].Section.Headers : sections[s].Section.Footers;
-            if (named.TryGetValue(kind, out var found)) id = found;
-        }
-
-        if (id is null || facts.RelationshipsOf(main)[id] is not { External: false } relationship) return null;
-
-        var (story, dynamic, framed) = Story(relationship.Target);
-        return story is null ? null : (story, relationship.Target, dynamic, framed);
-    }
-
-    /// <summary>
-    /// The story of the part named <paramref name="name"/> — its <c>w:hdr</c> or <c>w:ftr</c> — whether it shows a field worked out where it is laid, and
-    /// whether it sets a paragraph in a frame.
-    /// </summary>
-    private (ContentPart? Story, bool Dynamic, bool Framed) Story(string name)
-    {
-        if (_stories.TryGetValue(name, out var known)) return known;
-
-        var part = DocxParts.Named(root, name);
-
-        var story = part?.Children.FirstOrDefault(child => child.Node is DocxElement { Ignored: false, Space: DocxSpaces.W, Local: "hdr" or "ftr" });
-        var dynamic = story is not null && story.Node.SelfAndDescendants().Any(node => node is DocxRun { Field.Field.Dynamic: true });
-        var framed = story is not null && story.Children.Any(child => child.Node is DocxParagraph { Look.Frame: { DropCap: null or "none" } });
-
-        return _stories[name] = (story, dynamic, framed);
-    }
-
-    /// <summary>
-    /// <paramref name="story"/>, a header — or, where not <paramref name="header"/>, a footer — laid <paramref name="width"/> wide for <paramref name="page"/>:
-    /// its blocks one under another, and its paragraphs set in frames placed where they say on the page, apart from the rest — one set in line with the
-    /// text taking its height among them — what each keeps text off kept with the tree (<see cref="DocxFraming.KeepOffsOf"/>), for the page's body to be
-    /// set round.
-    /// </summary>
-    private (LayoutTree, double)? Lay(ContentPart story, string name, double width, DocxPlace place, DocxPage page, bool header)
-    {
-        var build = new LayoutBuilder(laying.Medium);
-        build.Open(DocxPieceKinds.Header, story, stops: LayoutStops.None);
-
-        var section = page.Section;
-        var left = DocxUnits.Dip(section.Start + section.Gutter);
-        var y = 0.0;
-        DocxParagraph? above = null;
-
-        // Each frame and where the story had come to at it; one set in line is laid as it is come to — measured from the story's top, since only once
-        // the story's height is known is where it stands on the page — the rest once it is.
-        var frames = new List<(List<ContentPart> Run, DocxFrame Frame, double FlowY, DocxFramed? InLine)>();
-        var blocks = story.Children.Where(child => child.Node is DocxElement { Ignored: false } and not { Role: Roles.Open or Roles.Close }).ToList();
-        for (var at = 0; at < blocks.Count; at++)
-        {
-            var block = blocks[at];
-
-            // Paragraphs one after another framed alike stand in one frame, apart from the story's text.
-            if (block.Node is DocxParagraph { Look.Frame: { DropCap: null or "none" } frame })
-            {
-                var run = new List<ContentPart> { block };
-                while (at + 1 < blocks.Count && blocks[at + 1].Node is DocxParagraph { Look.Frame: { } next } && Equals(next, frame)) run.Add(blocks[++at]);
-
-                var inLine = frame.YAlign == "inline" ? _framing.Framed(run, frame, page, (left, width), y, name) : null;
-                frames.Add((run, frame, y, inLine));
-                if (inLine is not null) y += inLine.Box.Height;
-                above = null;
-                continue;
-            }
-
-            if (laying.Lay(block, name, width, place) is not { } laid) continue;
-
-            if (block.Node is DocxParagraph paragraph)
-            {
-                y += DocxPaging.Before(paragraph, above, first: above is null);
-                build.Mount(new LayoutMount(laid.Tree), new LayoutPoint(0, y));
-                y += laid.Height + DocxPaging.After(paragraph, at + 1 < blocks.Count ? blocks[at + 1].Node as DocxParagraph : null);
-                above = paragraph;
-                continue;
-            }
-
-            build.Mount(new LayoutMount(laid.Tree), new LayoutPoint(0, y));
-            y += laid.Height;
-            above = null;
-        }
-
-        // Where the story stands on the page, as the page puts it down: a header its distance from the top, a footer its height above its distance from the foot.
-        var top = header ? DocxUnits.Dip(section.Header) : page.Height - DocxUnits.Dip(section.Footer) - y;
-        var keptOff = new List<DocxKeepOff>();
-        foreach (var (run, frame, flowY, inLine) in frames)
-        {
-            // One set in line stands where the story put it, measured from the story's top; the rest where they say on the page.
-            var framed = inLine ?? _framing.Framed(run, frame, page, (left, width), top + flowY, name);
-            var by = new LayoutPoint(-left, inLine is null ? -top : 0);
-            if (framed is null)
-            {
-                // A frame that cannot be set is set where it stands among the story's text, over what follows it.
-                var down = flowY;
-                foreach (var part in run)
-                {
-                    if (laying.Lay(part, name, width, place) is not { } laid) continue;
-                    build.Mount(new LayoutMount(laid.Tree), new LayoutPoint(0, down));
-                    down += laid.Height;
-                }
-
-                continue;
-            }
-
-            if (_framing.Decorated(framed)) _framing.Decorate(build, framed, by);
-            foreach (var (line, _, at) in framed.Lines) build.Mount(line, new LayoutPoint(at.X + by.X, at.Y + by.Y));
-            if (framed.KeepOff is { } keepOff) keptOff.Add(inLine is null ? keepOff : keepOff with { Box = LayoutRect.Offset(keepOff.Box, 0, top) });
-        }
-
-        build.Covers(new LayoutRect(0, 0, width, Math.Max(y, 1)));
-        build.Close();
-        var tree = build.Seal();
-        if (keptOff.Count > 0) DocxFraming.KeepOffs.AddOrUpdate(tree, keptOff);
-        return (tree, y);
     }
 }

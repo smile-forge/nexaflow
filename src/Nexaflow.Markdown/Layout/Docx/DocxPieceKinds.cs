@@ -25,4 +25,7 @@ public static class DocxPieceKinds
     public const string Header = "docx-header";
     public const string Footer = "docx-footer";
     public const string Notes = "docx-notes";
+
+    /// <summary>What of a page the reader is not writing in (<see cref="DocxModes"/>): drawn half as strong, fenced off from the caret.</summary>
+    public const string Faint = "docx-faint";
 }

@@ -19,6 +19,7 @@ using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 using SkiaSharp;
 using System.Text.Json;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Tests.Features.Writing;
 
@@ -60,7 +61,8 @@ internal sealed record CorpusReading(string Text, IContentPictures? Pictures, Ac
 /// <param name="reference">The program the corpus was drawn by: its renders' folder, and its name in what is written.</param>
 /// <param name="language">The language the read text is shown in.</param>
 /// <param name="read">A document's file read, given a folder of its own to work in — or null for one that holds nothing to lay.</param>
-internal sealed class CorpusFidelity(string format, (string Folder, string Name) reference, string language, Func<string, string, CorpusReading?> read)
+internal sealed class CorpusFidelity(string format, (string Folder, string Name) reference, string language, Func<string, string, CorpusReading?> read,
+                                     bool shown = false)
 {
     /// <summary>The side of the square the look of a page is measured in: about a third of a line of body text, 1.3 mm.</summary>
     private const double CellInches = 1 / 19.2;
@@ -383,9 +385,10 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         var medium = AvaloniaMedium.OnThisThread;
         var document = ContentDocument.Of(reading.Text);
         var parse = clock.Elapsed.TotalMilliseconds;
-        var print = new ContentPrint(id, document, AvaloniaStyles.Light, new ContentInputs(Pictures: SurfacePictures.Finding(reading.Pictures)), language);
+        var inputs = new ContentInputs(Pictures: SurfacePictures.Finding(reading.Pictures));
 
-        using var sheets = print.Lay(area, medium);
+        // A reference drawn on screen is held against the page as the Writing page shows it, written in; one printed, against it laid for paper.
+        using var sheets = shown ? Shown(document, inputs, area, medium) : new ContentPrint(id, document, AvaloniaStyles.Light, inputs, language).Lay(area, medium);
         var lay = clock.Elapsed.TotalMilliseconds;
 
         if (sheets.Count == 0) return new Ours(0, null, new StepTimes(0, parse, lay - parse, 0, 0));
@@ -396,6 +399,17 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
         var done = clock.Elapsed.TotalMilliseconds;
 
         return new Ours(sheets.Count, painted is null ? null : SkiaPictures.Of(painted), new StepTimes(0, parse, lay - parse, made - lay, done - made));
+    }
+
+    /// <summary>
+    /// <paramref name="document"/> laid as a page showing it lays it — written in, in the way its language is first written in — and cut into
+    /// sheets as paper would be, so its first page is the one a reader sees first.
+    /// </summary>
+    private IPrintedSheets Shown(ContentDocument document, ContentInputs inputs, LayoutSize area, ILayoutMedium medium)
+    {
+        var room = ContentPrint.Room(area);
+        var laid = new ContentEngine(medium, AvaloniaStyles.Light, inputs).Lay(language, document, AvaloniaStyles.Light, room.Width, readOnly: false);
+        return new ContentSheets(laid, PaperPages.Cut(laid, room), area, AvaloniaStyles.Light, medium);
     }
 
     /// <summary>A note that the reference did or did not draw a document we could not read.</summary>

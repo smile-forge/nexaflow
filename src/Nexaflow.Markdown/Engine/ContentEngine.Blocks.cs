@@ -487,6 +487,9 @@ public sealed partial class ContentEngine
         LayoutVerbs.Expand   => Folded(act, open: true),
         LayoutVerbs.Collapse => Folded(act, open: false),
 
+        // Which way the reader writes in is the engine's to keep, so going into another is its to do.
+        LayoutVerbs.Enter => Entered(act),
+
         // The engine's own, whatever offered it: only the engine knows what a paste comes to at the caret.
         LayoutVerbs.Paste => Paste(),
 
@@ -535,6 +538,24 @@ public sealed partial class ContentEngine
         Unkeep(held => ReferenceEquals(held, block.Node));
         Relay();
 
+        return true;
+    }
+
+    /// <summary>
+    /// Goes into the way of writing the act names (<see cref="LayoutVerbs.Enter"/>): the content laid again as its builder draws it written that
+    /// way, and the caret put down where the presses that went into it landed, as a press there now would.
+    /// </summary>
+    private bool Entered(LayoutAct act)
+    {
+        if (act.Intent.Target is not { Length: > 0 } mode) return false;
+
+        if (mode != _mode)
+        {
+            _mode = mode;
+            Relay();
+        }
+
+        TakeCaret(_laid.Root.OffsetAt(act.At), _laid.CaretPlaceNear(act.At));
         return true;
     }
 

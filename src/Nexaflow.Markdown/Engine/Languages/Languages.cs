@@ -235,6 +235,9 @@ internal static class Shipped
             Writable = true,
             LaidWhereSeen = true,
 
+            // Written in its body or in its pages' headers and footers, as Word is: the one not written in drawn faint, and gone into by two presses.
+            Modes = [Nexaflow.Markdown.Layout.Docx.DocxModes.Body, Nexaflow.Markdown.Layout.Docx.DocxModes.HeaderFooter],
+
             // Read as one unit, so its pages follow one another, only as far as the reader reaches and read on as they come to more.
             Windowed = DocxParser.InPlace,
             ReadsInPlace = DocxParser.InPlace,

@@ -273,8 +273,26 @@ public sealed partial class ContentEngine
 
         return Makers.GetOrAdd(language.Builder, Maker)(
             reading, new EditState(reading.Document.Length, Raw: showing.Shown), showing.Style, readOnly, _medium,
-            Hosting(showing, standing, writing: !readOnly, holding, folds) with { Reach = reach, WrapsLines = showing.WrapsLines });
+            Hosting(showing, standing, writing: !readOnly, holding, folds) with { Reach = reach, WrapsLines = showing.WrapsLines, Mode = this.ModeOf(language, readOnly) });
     }
+
+    /// <summary>
+    /// Which way of writing the reader went into last (<see cref="LayoutVerbs.Enter"/>) — null until they go into one, when each language is
+    /// written in the first of its ways. The reader's, as what is folded is, kept for as long as the engine shows the content.
+    /// </summary>
+    private string? _mode;
+
+    /// <summary>
+    /// Which way <paramref name="language"/> is written in, as its builder is told (<see cref="LayoutHost.Mode"/>): none where it is only read —
+    /// on paper among it — or is written in one way only; the way the reader went into where it is one of its own, else its first.
+    /// </summary>
+    private string? ModeOf(ContentLanguage language, bool readOnly) =>
+        readOnly || language.Modes.Count == 0 ? null
+        : _mode is { } entered && language.Modes.Contains(entered) ? entered
+        : language.Modes[0];
+
+    /// <summary>Which way of writing the content's own language is written in now — null where it is written in one way only.</summary>
+    internal string? Mode => _named is null ? null : ModeOf(Language(_named), _readOnly);
 
     /// <summary>
     /// What hosts content laid for <paramref name="showing"/>: where it stands, the engine laying out whatever it holds in another

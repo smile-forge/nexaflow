@@ -669,7 +669,7 @@ _preview = carried is { } laid && _marked is null ? LaidOut(new EditState(laid.C
             return;
         }
 
-        if (Offered(at, LayoutGesture.DoubleClick) is { } act && Answered(act)) return;
+        if (Offered(at, LayoutGesture.DoubleClick) is { } act && (Acted(act) || Answered(act))) return;
 
         var here = _laid.OffsetAt(at);
 

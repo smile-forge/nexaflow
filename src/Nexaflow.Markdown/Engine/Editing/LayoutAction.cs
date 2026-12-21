@@ -51,6 +51,7 @@ public static class LayoutAnswers
     {
         LayoutGesture.Click => Offer(acts?.Click),
         LayoutGesture.Select => Offer(acts?.Select),
+        LayoutGesture.DoubleClick => Offer(acts?.DoubleClick),
         _ => null,
     };
 

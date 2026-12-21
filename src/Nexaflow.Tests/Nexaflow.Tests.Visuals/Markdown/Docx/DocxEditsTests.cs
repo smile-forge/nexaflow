@@ -157,6 +157,9 @@ public class DocxEditsTests
                    + "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId1\"/></w:sectPr></w:body></w:document>";
         MarkdownEditorHarness.Engine(text, shown =>
         {
+            // Into the headers first, as in Word: two presses on one, since the body is what a document opens written in.
+            var letterhead = shown.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text.Contains("letterhead") == true).Bounds;
+            shown.Engine.Input(new ContentPress(new LayoutPoint(letterhead.X + (letterhead.Width / 2), letterhead.Y + (letterhead.Height / 2)), Clicks: 2));
             MarkdownEditorHarness.PlaceCaret(shown, At(text, "letterhead</w:t>", 10));
             MarkdownEditorHarness.RaiseKey(shown, Avalonia.Input.Key.Enter);
             MarkdownEditorHarness.Type(shown, "New");
@@ -191,6 +194,10 @@ public class DocxEditsTests
             Assert.AreEqual(2, drawn.Count, "precondition: the header is drawn on both pages");
 
             var second = drawn[1].Bounds;
+
+            // Into the headers first, as in Word: two presses on one, since the body is what a document opens written in.
+            shown.Engine.Input(new ContentPress(new LayoutPoint(second.X + (second.Width / 2), second.Y + (second.Height / 2)), Clicks: 2));
+            shown.Engine.Input(new ContentRelease());
             shown.Engine.Input(new ContentPress(new LayoutPoint(second.X + (second.Width / 2), second.Y + (second.Height / 2))));
             shown.Engine.Input(new ContentRelease());
 

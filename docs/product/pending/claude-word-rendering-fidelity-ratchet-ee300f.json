@@ -37,6 +37,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxStandIns.cs",
           "class": "DocxStandIns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/DocxModes.cs",
+          "class": "DocxModes"
         }
       ],
       "concerns": {
@@ -112,13 +117,41 @@
           "class": "InkPaint"
         }
       ]
+    },
+    "layout-frames": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutPaint.cs",
+          "class": "LayoutPaint",
+          "method": "Applied"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutTree.cs",
+          "class": "LayoutFrame"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutTree.cs",
+          "class": "LayoutTree",
+          "method": "FrameOf"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutBuilder.cs",
+          "class": "LayoutBuilder",
+          "method": "Fence"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 4,
+  "changed_sets": 5,
   "touched_nodes": [
     "docx-pages",
     "docx-reading",
+    "layout-frames",
     "layout-paint"
   ]
 }

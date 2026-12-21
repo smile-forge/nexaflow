@@ -41,7 +41,8 @@ public class DocxCorpusFidelityTests
         var here = Path.Combine(TestSampleData.RepoRoot, "src", "Nexaflow.Tests", "Nexaflow.Tests.Features.Viewers", "Writing", "Docx");
         var bar = CorpusBar.Read(Path.Combine(here, "docx-word-bar.txt"), Path.Combine(here, "docx-word-ledger.txt"));
 
-        var sweep = new CorpusFidelity("docx", ("word", "Word"), "docx", Read);
+        // Word's pages are its screen's, so ours are as the Writing page shows them: in the body, its headers and footers drawn faint.
+        var sweep = new CorpusFidelity("docx", ("word", "Word"), "docx", Read, shown: true);
         var failures = sweep.Sweep(corpus, bar, only, limit, workers);
 
         if (failures.Count > 0)

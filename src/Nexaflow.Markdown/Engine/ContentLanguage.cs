@@ -148,6 +148,13 @@ public sealed record ContentLanguage(
     public ContentPaging? Paging { get; init; }
 
     /// <summary>
+    /// The ways it is written in, where it is written in more than one — which part of it the reader writes in, the rest drawn as its builder
+    /// draws what is not being written (<see cref="LayoutHost.Mode"/>): Word's body, and its pages' headers and footers. The first is where a
+    /// reader starts; none, for a language written in one way.
+    /// </summary>
+    public IReadOnlyList<string> Modes { get; init; } = [];
+
+    /// <summary>
     /// Whether a unit worked over was worked over before what its host was bringing for it had all arrived — a PDF page drawn while a picture
     /// it draws was on its way — so what wants it whole works it over again once more has arrived (<see cref="ContentInputs.SettledAsync"/>);
     /// or null for a language whose stages never wait on its host.

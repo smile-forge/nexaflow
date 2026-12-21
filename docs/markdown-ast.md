@@ -557,6 +557,15 @@ thumb and dragging slides it as far as the thumb goes, and pressing the bar eith
 place brought onto the page — the caret as it moves, a match gone to — that a box has slid out of view is slid into it first
 (`ContentEngine.SlideOnto`).
 
+**Which way the reader writes in is the engine's too.** A language written in more than one way names them
+(`ContentLanguage.Modes`) — Word its body, and its pages' headers and footers — and the engine keeps the one the reader went into, the
+first until they go into another, handing it to the builder as folds are (`LayoutHost.Mode`): none where the content is only read, so paper
+draws all of it as it is. A builder draws what is not written in as it means to — Word half as strong — and fences it off
+(`LayoutBuilder.Fence`): drawn and pressed as it is, and answering what it says two presses mean, but with no place in it for a caret, so
+nothing in it is picked out or written in; a tree it puts down offers none either. Two presses on it go into its way of writing
+(`LayoutVerbs.Enter`), which the engine does — laying the content again, its laying kept only in the way it was laid (`LaidUnit.Mode`) — and
+the caret goes down where they landed.
+
 **What the host says that the source does not** — where pictures are found, how links look, what diagrams are bound
 against — is the engine's `Inputs` (`ContentInputs`), and what a language's stages read. Setting them, or `Forget`,
 says that nothing laid before is to be set down again as it was.
@@ -1442,6 +1451,11 @@ page. A drop cap is a frame set beside the first lines of the paragraph after it
 be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
 
+A document is written in its body or in its pages' headers and footers, as Word's is (`DocxModes`): the pages put whichever is not written in
+down half as strong and fenced off (`DocxPieceKinds.Faint`) — its headers, footers and what floats in them, or its body with its notes, line
+numbers and floats — and two presses anywhere in the band it stands in go into it. A run of pages is kept only in the way of writing it was
+put together in.
+
 Every run, drawing and chart is set in the face Word draws it in on this machine (`DocxStandIns`). The medium holds only a face
 that answers to the name (`ILayoutMedium.Holds`) — a family the platform knows, a face's own family or PostScript name, or a font
 a program keeps beside the installed ones, Office's cloud fonts among them (`SystemFaces`) — never one it matched a like name to,
@@ -1474,7 +1488,8 @@ saying where it came from, nothing is shown as written for want of a reading, an
 what it says read whole (`MarkdownCorpusTests`).
 
 A Word document is held to the page Word draws of it. `DocxCorpusFidelityTests` (`NEXAFLOW_DOCX_CORPUS`) lays every document
-of a corpus as the Writing page lays it and compares its first page with the page Word draws of it on screen — Print Layout at
+of a corpus as the Writing page lays it — written in, in its body, its headers and footers drawn faint as Word's screen draws them, rather than
+laid for paper — and compares its first page with the page Word draws of it on screen — Print Layout at
 100 % on a display at 100 % scaling, its letters smoothed as that screen smooths them, ours painted the same way: how much of the
 ink the two pages share, and where each page's ink starts. What a release is held to is written beside it (`docx-word-bar.txt`): the
 targets, the baselines no sweep may fall below, raised as the work reaches higher, and the gates every document passes — its

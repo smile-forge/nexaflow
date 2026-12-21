@@ -70,6 +70,30 @@ public class LayoutMountTests
     });
 
     [TestMethod]
+    public void APieceFencedOff_OffersNoPlace_InItsOwnPiecesOrInATreeItPutsDown() => UiThread.Run(() =>
+    {
+        var was = ContentPart.Of(Lines);
+        var unit = Laid("unit", was, default);
+
+        // A side holding lines put down ten characters along and lines of its own sixty along, beside lines forty along standing outside it.
+        IReadOnlyList<int> Stops(bool fenced) => Page(build =>
+        {
+            build.Open("side", stops: LayoutStops.None);
+            if (fenced) build.Fence();
+            build.Mount(new LayoutMount(unit, was, 10), Down);
+            Blocks(build, ContentPart.Of(Lines, 60), new LayoutPoint(Down.X, Down.Y + 120));
+            build.Close();
+            Blocks(build, ContentPart.Of(Lines, 40), new LayoutPoint(Down.X, Down.Y + 60));
+        }).Tree!.Stops;
+
+        var (open, fenced) = (Stops(fenced: false), Stops(fenced: true));
+        Assert.IsTrue(open.Any(stop => stop is >= 10 and <= 24) && open.Any(stop => stop >= 60), "precondition: the side's lines offer places");
+        Assert.IsFalse(fenced.Any(stop => stop is >= 10 and <= 24), "fenced off, the lines it puts down offer none");
+        Assert.IsFalse(fenced.Any(stop => stop >= 60), "and nor do its own");
+        Assert.IsTrue(fenced.Any(stop => stop is >= 40 and <= 54), "while what stands outside the fence still does");
+    });
+
+    [TestMethod]
     public void EveryQuestionOfTheLayout_IsAnsweredThroughAMountAsThoughItsPiecesWereLaidThere() => UiThread.Run(() =>
     {
         var was = ContentPart.Of(Lines);

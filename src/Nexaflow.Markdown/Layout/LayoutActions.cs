@@ -12,6 +12,9 @@ public sealed record LayoutActions
     /// <summary>What choosing it means, for a host following the selection.</summary>
     public LayoutAsk? Select { get; init; }
 
+    /// <summary>What two presses mean.</summary>
+    public LayoutAsk? DoubleClick { get; init; }
+
     /// <summary>What sliding it sideways means, for a piece showing only part of what it holds across (<see cref="LayoutSlide"/>).</summary>
     public LayoutSlide? Slide { get; init; }
 }
@@ -80,4 +83,10 @@ public static class LayoutVerbs
 
     /// <summary>Keep a picture of what is under the pointer. The host decides where, and whether at all.</summary>
     public const string Save = "save";
+
+    /// <summary>
+    /// Write in the way of writing <see cref="LayoutAsk.Target"/> names (<see cref="LayoutHost.Mode"/>) from now on — the engine's to do, since
+    /// which way the reader writes in is its to keep.
+    /// </summary>
+    public const string Enter = "enter";
 }
