@@ -2036,7 +2036,6 @@ docxcorpus_1a174683dc17 similarity not yet looked at
 docxcorpus_1a1955114250 similarity not yet looked at; holds embedded-object, vml
 docxcorpus_1ade8092a141 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_1af35523a85a similarity not yet looked at
-docxcorpus_1b1eeda2927c similarity not yet looked at
 docxcorpus_1b5bf1694280 similarity not yet looked at
 docxcorpus_1b6bdbab7e05 similarity not yet looked at
 docxcorpus_1b6c8e5db849 similarity not yet looked at
@@ -2166,7 +2165,6 @@ docxcorpus_361a231cfe15 similarity not yet looked at
 docxcorpus_3670c6c88b07 similarity not yet looked at
 docxcorpus_3679fbfee7b1 similarity not yet looked at
 docxcorpus_367eaade2894 similarity not yet looked at
-docxcorpus_36d76b52eee5 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_37048055ac42 similarity not yet looked at
 docxcorpus_370802607b95 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_3796258dbce6 similarity not yet looked at
@@ -2187,7 +2185,6 @@ docxcorpus_3974dc70b9a8 similarity not yet looked at
 docxcorpus_39a2b5b27b34 similarity not yet looked at
 docxcorpus_39ac0d91cb85 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_39ac7c8deb29 similarity not yet looked at; holds text-box, vml, vml-text
-docxcorpus_39cb50a88631 similarity not yet looked at
 docxcorpus_3a0763b61ae2 similarity not yet looked at
 docxcorpus_3a71dad0b2f5 similarity not yet looked at
 docxcorpus_3a7d4d09c31f similarity not yet looked at; holds text-box, vml, vml-text
@@ -2312,7 +2309,6 @@ docxcorpus_51a3947a0acc similarity not yet looked at; holds vml
 docxcorpus_52175c5ae7c5 similarity not yet looked at
 docxcorpus_52eb5574751b similarity not yet looked at
 docxcorpus_53295747bc85 similarity not yet looked at
-docxcorpus_53910a742bd4 similarity not yet looked at
 docxcorpus_53c545689451 similarity not yet looked at
 docxcorpus_53dc8ecc36cb similarity not yet looked at
 docxcorpus_54045951fe6a similarity not yet looked at
@@ -2331,7 +2327,6 @@ docxcorpus_5696fae1d6c5 similarity not yet looked at
 docxcorpus_57134d438e67 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_571983a7e716 similarity not yet looked at
 docxcorpus_5733883d0920 similarity not yet looked at
-docxcorpus_575795751cb4 similarity not yet looked at
 docxcorpus_57f15f60a09e similarity not yet looked at; holds vml
 docxcorpus_57f23d812c6a similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_57f511f99946 similarity not yet looked at
@@ -2463,7 +2458,6 @@ docxcorpus_6ed14f064978 similarity not yet looked at
 docxcorpus_6ee9928dc773 similarity not yet looked at; holds chart, text-box, vml, vml-text
 docxcorpus_6f0a9c0880f1 similarity not yet looked at; holds vml
 docxcorpus_6fa5974bea2f similarity not yet looked at
-docxcorpus_6fb7b095474f similarity not yet looked at
 docxcorpus_6fd6d679e2ac similarity not yet looked at
 docxcorpus_6fe2a25b75b0 similarity not yet looked at; holds vml
 docxcorpus_6fecd33e635c similarity not yet looked at
@@ -2613,7 +2607,6 @@ docxcorpus_8c7b7d1e9f79 similarity not yet looked at
 docxcorpus_8cb671e2d488 similarity not yet looked at
 docxcorpus_8cbd51a93ac1 similarity not yet looked at
 docxcorpus_8d0ee3fee5fe similarity not yet looked at
-docxcorpus_8d11c41b61e9 similarity not yet looked at
 docxcorpus_8d2fac9968f6 similarity not yet looked at; holds vml
 docxcorpus_8d4594a0e10c similarity not yet looked at
 docxcorpus_8d73bd482f39 similarity not yet looked at
@@ -2622,7 +2615,6 @@ docxcorpus_8dca79912c84 similarity not yet looked at
 docxcorpus_8dd2adfb0283 similarity not yet looked at; holds vml
 docxcorpus_8de3428c239e similarity not yet looked at
 docxcorpus_8e094a8fa41a similarity not yet looked at; holds smartart:PictureGrid, text-box, vml, vml-text
-docxcorpus_8e441dbbfe00 similarity not yet looked at
 docxcorpus_8e491dab7b36 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_8e630f59a54b similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_8e8f97b9d2f0 similarity not yet looked at; holds vml
@@ -3089,7 +3081,6 @@ docxcorpus_e6d18fba66c1 similarity not yet looked at
 docxcorpus_e6d5589b3cf7 similarity not yet looked at
 docxcorpus_e6eee8e1d69d similarity not yet looked at
 docxcorpus_e7147d0d5cf2 similarity not yet looked at
-docxcorpus_e71f429e9c1c similarity not yet looked at
 docxcorpus_e75f2e5f57d7 similarity not yet looked at
 docxcorpus_e77b8f0bd5eb similarity not yet looked at; holds vml
 docxcorpus_e7dddae85699 similarity not yet looked at
@@ -3196,7 +3187,6 @@ docxcorpus_f95961f6418d similarity not yet looked at; holds embedded-object, vml
 docxcorpus_f973aef60a2d similarity not yet looked at
 docxcorpus_f9a60e36b66c similarity not yet looked at
 docxcorpus_f9aed64260d7 similarity not yet looked at; holds text-box, vml, vml-text
-docxcorpus_f9c3da4c626c similarity not yet looked at
 docxcorpus_fa00a2075dd5 similarity not yet looked at
 docxcorpus_fa0e7be78727 similarity not yet looked at; holds text-box, vml, vml-text
 docxcorpus_fa1f6f0ea499 similarity not yet looked at
@@ -3240,7 +3230,6 @@ euro-office_24d70acee49a similarity not yet looked at
 euro-office_330730e84065 similarity not yet looked at; holds text-box, vml, vml-text
 euro-office_36b0d1a43c24 similarity not yet looked at
 euro-office_37aacba0bd81 similarity not yet looked at
-euro-office_3dd95aa45536 similarity not yet looked at
 euro-office_4669fb694da9 similarity not yet looked at; holds text-box, vml, vml-text
 euro-office_46a40ab81034 similarity not yet looked at; holds chart, text-box, vml, vml-text
 euro-office_478e427d1a0e similarity not yet looked at
@@ -3255,7 +3244,6 @@ euro-office_8ba83ffa98e9 similarity not yet looked at
 euro-office_91ac5f62bf7d similarity not yet looked at
 euro-office_964c75c1ca01 similarity not yet looked at
 euro-office_995b7b2ba48f similarity not yet looked at; holds chart, smartart:CircleArrowProcess, smartart:hierarchy6, text-box, vml, vml-text
-euro-office_9f7b6d93d6a8 similarity not yet looked at; holds text-box, vml, vml-text
 euro-office_abc8b3b0bd45 similarity not yet looked at
 euro-office_afab9e60c973 similarity not yet looked at
 euro-office_c4f7af0de2ce similarity not yet looked at
@@ -3319,7 +3307,6 @@ govdocs1-docx_a272b80f8071 similarity not yet looked at; holds vml
 govdocs1-docx_a76957e04560 similarity not yet looked at
 govdocs1-docx_a83dc9a1d24f similarity not yet looked at
 govdocs1-docx_ab86956bc510 similarity not yet looked at; holds text-box, vml, vml-text
-govdocs1-docx_abc11b48e636 similarity not yet looked at
 govdocs1-docx_add3ae51f922 similarity not yet looked at
 govdocs1-docx_add877c9b4e5 similarity not yet looked at
 govdocs1-docx_b5877928586d similarity not yet looked at; holds vml

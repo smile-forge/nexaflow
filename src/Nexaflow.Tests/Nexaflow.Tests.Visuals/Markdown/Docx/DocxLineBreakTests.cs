@@ -53,6 +53,16 @@ public class DocxLineBreakTests
     });
 
     [TestMethod]
+    public void AWordHoldingASlash_GoesToTheNextLineWhole_AsWordKeepsIt() => UiThread.Run(() =>
+    {
+        for (var lead = 1; lead <= 30; lead++)
+        {
+            var pieces = Laid(lead, " input/", "outputoutput");
+            Assert.AreEqual(Run(pieces, "input/").Bounds.Y, Run(pieces, "outputoutput").Bounds.Y, 0.5, $"after {lead} words, both sides of the slash on one line");
+        }
+    });
+
+    [TestMethod]
     public void AWordWiderThanItsLine_IsCutWhereTheLineIsFull_HoweverManyRunsItIsWrittenIn() => UiThread.Run(() =>
     {
         var numbers = Enumerable.Range(0, 21).Select(number => number.ToString("000")).ToArray();

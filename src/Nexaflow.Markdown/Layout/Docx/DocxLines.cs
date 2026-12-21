@@ -558,8 +558,11 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                                  && words.Look.Fonts?.Ascii == words.Look.Fonts?.HighAnsi);
     }
 
-    /// <summary>Whether a line may break before <paramref name="at"/>: after a hyphen or a dash written in a word.</summary>
-    private static bool Breaking(string text, int at, int wordStart) => at > wordStart && text[at - 1] is '-' or '\u2010' or '\u2013' or '\u2014' or '/';
+    /// <summary>
+    /// Whether a line may break inside a word at <paramref name="at"/>, as Word breaks one: after a hyphen or a dash written in it. A slash is no such
+    /// place — Word keeps <c>and/or</c> and a path whole, and cuts one only where it is wider than its line.
+    /// </summary>
+    private static bool Breaking(string text, int at, int wordStart) => at > wordStart && text[at - 1] is '-' or '\u2010' or '\u2013' or '\u2014';
 
     private Atom Measured(Atom atom)
     {
