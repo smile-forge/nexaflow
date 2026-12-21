@@ -46,7 +46,7 @@ public partial class BacklogItemViewModel : ObservableObject
 
     /// <summary>Who is to do it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsForAgent))]
+    [NotifyPropertyChangedFor(nameof(RowNote))]
     private BacklogAssignee _assignee;
 
     /// <summary>Who or what holds it up; empty when nothing does.</summary>
@@ -61,10 +61,8 @@ public partial class BacklogItemViewModel : ObservableObject
     /// <summary>The choices the assignee dropdown offers.</summary>
     public IReadOnlyList<BacklogAssignee> AllAssignees { get; } = [BacklogAssignee.Nobody, BacklogAssignee.Me, BacklogAssignee.Agent];
 
-    public bool IsForAgent => Assignee == BacklogAssignee.Agent;
-
-    /// <summary>Whether the item is held up, as last saved: what its row marks.</summary>
-    public bool IsWaiting => _savedWaitingOn.Length > 0;
+    /// <summary>Who it is for and what holds it up, as last saved: what its row says after its status.</summary>
+    public string RowNote => ProjectWords.RowNote(Assignee, _savedWaitingOn);
 
     /// <summary>Whether the title, the detail or the wait differs from what was last saved.</summary>
     public bool HasUnsavedChanges =>
@@ -144,7 +142,7 @@ public partial class BacklogItemViewModel : ObservableObject
         finally { _takingSaved = false; }
 
         OnPropertyChanged(nameof(HasUnsavedChanges));
-        OnPropertyChanged(nameof(IsWaiting));
+        OnPropertyChanged(nameof(RowNote));
         _parent.ItemEdited(this);
     }
 

@@ -67,11 +67,11 @@ public class ProjectsJourneyTests : UiJourneyTestBase
                   () => WaitForFs(() => ReadOrEmpty(summaryFile) == summary, 3));
         Check("Saving returns to Edit", () => WaitForFs(() => Exists("Projects_AiSummaryEdit"), 3));
 
-        // ── Explorer surface: a folder holding a .project file grows the backlog-status viewlet ──
+        // ── Explorer surface: a folder holding a project's .nf folder grows the backlog-status viewlet ──
         NavigateFileBrowserTo(RequiredFixture.Folder(Path.Combine("projects", "_projects", "Alpha"), "ProjectsUiFixtureTests in Nexaflow.Tests.Features"));
 
         Assert.IsNotNull(WaitForId("Projects_BacklogViewlet", 10),
-            "The backlog-status viewlet did not appear for a folder containing a .project file.");
+            "The backlog-status viewlet did not appear for a folder containing a project's .nf folder.");
         CheckPresent("Backlog viewlet", "Projects_BacklogViewlet");
 
         // The viewlet's own route into the project: it opens a ProjectDetail tab and does nothing else — no
@@ -136,6 +136,8 @@ public class ProjectsJourneyTests : UiJourneyTestBase
             item.Click();
             System.Threading.Thread.Sleep(250);
             CheckPresent("Status dropdown", "Projects_Detail_StatusCombo");
+            CheckPresent("Who it is for", "Projects_Detail_Assignee");
+            CheckPresent("What it waits on", "Projects_Detail_WaitingOn");
             CheckPresent("Task to AI", "Projects_Detail_TaskToAi");
             CheckPresent("Plan with AI", "Projects_Detail_PlanWithAi");
 

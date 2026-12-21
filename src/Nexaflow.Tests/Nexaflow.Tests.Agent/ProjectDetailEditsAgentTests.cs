@@ -36,7 +36,7 @@ public class ProjectDetailEditsAgentTests
     /// <summary>What the page shows of the project: its header, criteria and backlog, with nothing of the ids that tell two projects apart.</summary>
     private static string Shown(ProjectDetailViewModel model) => string.Join("\n", new[] { model.ProjectName, model.Description }
         .Concat(model.CompletionCriteria.Select(c => $"[{c.Status}] {c.Text}"))
-        .Concat(model.Backlog.Select(b => $"{b.Title}|{b.StatusKey}|{b.Description}")));
+        .Concat(model.Backlog.Select(b => $"{b.Title}|{b.StatusKey}|{b.Assignee}|{b.WaitingOn}|{b.Description}")));
 
     /// <summary>What the project's file says, in the same form.</summary>
     private static string Saved(ProjectsConfig config, string folder = ProjectFixture.Folder)
@@ -44,7 +44,7 @@ public class ProjectDetailEditsAgentTests
         var info = new ProjectOperations(config).GetProjectInfo(folder);
         return string.Join("\n", new[] { info.Name, info.Description }
             .Concat(info.CompletionCriteria.Select(c => $"[{c.Status}] {c.Text}"))
-            .Concat(info.Backlog.Select(b => $"{b.Title}|{b.StatusKey}|{b.Description}")));
+            .Concat(info.Backlog.Select(b => $"{b.Title}|{b.StatusKey}|{b.Assignee}|{b.WaitingOn}|{b.Description}")));
     }
 
     private static void SameProject(OpenedPage byHand, ProjectsConfig handConfig, OpenedPage byAgent, ProjectsConfig agentConfig, string folder = ProjectFixture.Folder)
@@ -87,7 +87,10 @@ public class ProjectDetailEditsAgentTests
 
     [TestMethod]
     [AgentCovers("tool:ProjectDetail/edit_backlog_item")]
+    [AgentCovers("tool:ProjectDetail/read_project_history")]
     [AgentCovers("action:Projects/Projects_Detail_SaveItem")]
+    [AgentCovers("action:Projects/Projects_Detail_Assignee")]
+    [AgentCovers("action:Projects/Projects_Detail_WaitingOn")]
     [CoversNode("projects-ai-act-edit-backlog-item")]
     public void EditBacklogItem_SavesTheItemAsItsSaveButtonDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
     {
@@ -108,6 +111,21 @@ public class ProjectDetailEditsAgentTests
         Assert.IsFalse(Item(byAgent, "Draw the key").HasUnsavedChanges);
         Assert.AreEqual("Draw the key", Model(byAgent).SelectedItem?.Title, "the item edited is the one shown");
         SameProject(byHand, handConfig, byAgent, agentConfig);
+
+        byHand.Named<ComboBox>("Projects_Detail_Assignee").SelectedItem = BacklogAssignee.Agent;
+        byHand.Named<TextBox>("Projects_Detail_WaitingOn").Text = "the client's colours";
+        byHand.Settle();
+        byHand.Press("Projects_Detail_SaveItem");
+        arguments = new JsonObject { ["item"] = "Draw the key", ["assignee"] = "agent", ["waiting_on"] = "the client's colours" };
+        await byAgent.AskedFirstAsync("edit_backlog_item", arguments, () => !Saved(agentConfig).Contains("the client's colours"));
+        SameProject(byHand, handConfig, byAgent, agentConfig);
+        Assert.AreEqual(BacklogAssignee.Agent, Item(byAgent, "Draw the key").Assignee);
+
+        var whose = await byAgent.CalledAsync("edit_backlog_item", new JsonObject { ["item"] = "Draw the key", ["assignee"] = "me" });
+        StringAssert.Contains(whose.AnswerToStep(0), "must be user, agent or nobody");
+
+        var history = await byAgent.CalledAsync("read_project_history");
+        StringAssert.Contains(history.AnswerToStep(0), "agent: assigned 'Draw the key' to agent");
 
         var nothing = await byAgent.CalledAsync("edit_backlog_item", new JsonObject { ["item"] = "Draw the key" });
         StringAssert.Contains(nothing.AnswerToStep(0), "Nothing to change");

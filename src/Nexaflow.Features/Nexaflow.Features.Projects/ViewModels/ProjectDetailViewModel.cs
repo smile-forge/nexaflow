@@ -515,6 +515,9 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         .. ProjectDetailTools.For(this),
     ];
 
+    /// <summary>The project's history, oldest first.</summary>
+    internal IReadOnlyList<ProjectActivityEntry> Activity() => _svc.GetActivity(FolderName);
+
     /// <summary>Runs <paramref name="act"/>, a tool's, on the UI thread, where the page is changed from, and gives what it says. What it
     /// changes is recorded as the assistant's.</summary>
     internal Task<ToolResult> RunOnUiAsync(Func<ToolResult> act)

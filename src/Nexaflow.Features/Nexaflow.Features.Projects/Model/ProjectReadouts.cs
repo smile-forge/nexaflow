@@ -96,7 +96,7 @@ public static class ProjectReadouts
     public static IEnumerable<string> ItemFacts(BacklogItem item)
     {
         if (item.Assignee != BacklogAssignee.Nobody)
-            yield return "**Assigned to:** " + (item.Assignee == BacklogAssignee.Agent ? "agent (you, the assistant)" : "me (the user)");
+            yield return $"**Assigned to:** {AssigneeWord(item.Assignee)}";
         if (item.WaitingOn.Length > 0) yield return $"**Waiting on:** {item.WaitingOn}";
 
         var dates = new[] { ("added", item.Created), ("last changed", item.Changed), ("closed", item.Closed) }
@@ -104,6 +104,37 @@ public static class ProjectReadouts
             .Select(date => $"{date.Item1} {ProjectTimes.Shown(date.Item2)}");
         if (string.Join(", ", dates) is { Length: > 0 } said) yield return $"**Dates:** {said}";
     }
+
+    /// <summary>Who an item is for, as the assistant reads and writes it: "me" would be whichever of the two is speaking.</summary>
+    public static string AssigneeWord(BacklogAssignee assignee) => assignee switch
+    {
+        BacklogAssignee.Me    => "user",
+        BacklogAssignee.Agent => "agent",
+        _                     => "nobody",
+    };
+
+    /// <summary>What <c>read_project_history</c> answers: the last <paramref name="count"/> changes, newest first, a line each.</summary>
+    public static string History(IReadOnlyList<ProjectActivityEntry> entries, ProjectsConfig config, int count)
+    {
+        if (entries.Count == 0) return "No changes are recorded for this project yet.";
+        var shown = entries.Reverse().Take(count).Select(entry =>
+            $"- {ProjectTimes.Shown(entry.At)} {(entry.By == ProjectActor.Agent ? "agent" : "user")}: {Change(entry, config)}");
+        return string.Join("\n", shown) + (entries.Count > count ? $"\n({entries.Count - count} earlier change(s) not shown)" : string.Empty);
+    }
+
+    private static string Change(ProjectActivityEntry entry, ProjectsConfig config) => entry.Kind switch
+    {
+        ProjectChangeKind.ProjectUpgraded => "upgraded the project to the current format",
+        ProjectChangeKind.DetailsEdited   => "edited the project's name or description",
+        ProjectChangeKind.CriteriaChanged => "changed the completion criteria",
+        ProjectChangeKind.ItemAdded       => $"added '{entry.Title}'",
+        ProjectChangeKind.ItemEdited      => $"edited '{entry.Title}'",
+        ProjectChangeKind.ItemStatusSet   => $"moved '{entry.Title}' from {config.Resolve(entry.From ?? string.Empty).Label} to {config.Resolve(entry.To ?? string.Empty).Label}",
+        ProjectChangeKind.ItemMoved       => $"changed where '{entry.Title}' stands in the backlog",
+        ProjectChangeKind.ItemAssigned    => $"assigned '{entry.Title}' to {AssigneeWord(ProjectStore.AssigneeNamed(entry.To))}",
+        ProjectChangeKind.ItemWaitingOn   => entry.To is null ? $"'{entry.Title}' no longer waits on anything" : $"'{entry.Title}' waits on {entry.To}",
+        _                                 => $"deleted '{entry.Title}'",
+    };
 
     /// <summary>A backlog item a search found: its id is the one <c>read_backlog_item</c> already speaks.</summary>
     public static SearchHit BacklogHit(Guid id, string title, string statusLabel, string description) =>

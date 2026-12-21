@@ -2,7 +2,7 @@
     A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then two tabs: Project
     Details — the name, when it was last written, its solution file, its markdown description and its completion criteria,
     each with its status — and Backlog: the add box over the items in the order they are worked through (drag one to move
-    it), and beside them the selected item's editor — its status, Progress, title, markdown detail, the two AI actions, and
+    it), and beside them the selected item's editor — its status, Progress, title, who it is for, what it waits on, markdown detail, the two AI actions, and
     Save (offered while it holds edits not yet saved; Ctrl+S too) and Delete. DataContext = a ProjectDetailViewModel.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -199,8 +199,12 @@
                                                            IsVisible="{Binding HasUnsavedChanges}"
                                                            ToolTip.Tip="{loc:Str Projects.Detail.UnsavedTip}"/>
                                             </StackPanel>
-                                            <TextBlock Text="{Binding StatusLabel}" FontSize="10" Margin="0,2,0,0"
-                                                       Foreground="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                            <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
+                                                <TextBlock Text="{Binding StatusLabel}" FontSize="10"
+                                                           Foreground="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding RowNote}" FontSize="10" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </Grid>
                                         </StackPanel>
                                         <Button Grid.Column="2" Classes="icon" Width="22" Height="22" Content="▶" FontSize="9"
                                                 ToolTip.Tip="{loc:Str Projects.Detail.ProgressTip}"
@@ -284,7 +288,33 @@
                                         <TextBlock Classes="section" Text="{loc:Str Projects.Detail.ItemTitle}"/>
                                         <TextBox Text="{Binding Title}"
                                                  AutomationProperties.Name="{loc:Str Projects.Detail.ItemTitle}"/>
+                                            <TextBlock Text="{Binding DatesText}" FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       IsVisible="{Binding DatesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                     </StackPanel>
+
+                                    <!-- Who is to do it, saved as it is chosen, and what holds it up, saved with the title and detail -->
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,12">
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Classes="section" Text="{loc:Str Projects.Detail.Assignee}"/>
+                                            <ComboBox MinWidth="120" FontSize="12"
+                                                      ItemsSource="{Binding AllAssignees}" SelectedItem="{Binding Assignee, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{loc:Str Projects.Detail.Assignee}"
+                                                      AutomationProperties.AutomationId="Projects_Detail_Assignee">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="model:BacklogAssignee">
+                                                        <TextBlock Text="{Binding Converter={x:Static pv:ProjectConverters.AssigneeWord}}" FontSize="12"/>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Classes="section" Text="{loc:Str Projects.Detail.WaitingOn}"/>
+                                            <TextBox Text="{Binding WaitingOn}" PlaceholderText="{loc:Str Projects.Detail.WaitingOnHint}"
+                                                     AutomationProperties.Name="{loc:Str Projects.Detail.WaitingOn}"
+                                                     AutomationProperties.AutomationId="Projects_Detail_WaitingOn"/>
+                                        </StackPanel>
+                                    </Grid>
 
                                     <StackPanel Margin="0,0,0,12">
                                         <TextBlock Classes="section" Text="{loc:Str Projects.Detail.Description}"/>

@@ -206,7 +206,7 @@ public class ProjectsViewTests
         Settle(window);
         CollectionAssert.IsSubsetOf(
             new[] { "Projects_Detail_StatusCombo", "Projects_Detail_Progress", "Projects_Detail_TaskToAi", "Projects_Detail_PlanWithAi",
-                    "Projects_Detail_SaveItem", "Projects_Detail_DeleteTodo" },
+                    "Projects_Detail_SaveItem", "Projects_Detail_DeleteTodo", "Projects_Detail_Assignee", "Projects_Detail_WaitingOn" },
             Ids(window).ToArray());
 
         var save = Named<Button>(window, "Projects_Detail_SaveItem");
@@ -218,6 +218,18 @@ public class ProjectsViewTests
 
         var combo = Named<ComboBox>(window, "Projects_Detail_StatusCombo");
         Assert.AreEqual("NotStarted", (combo.SelectedItem as BacklogStatusDef)?.Key, "the dropdown shows the item's status");
+
+        Named<ComboBox>(window, "Projects_Detail_Assignee").SelectedItem = BacklogAssignee.Agent;
+        Named<TextBox>(window, "Projects_Detail_WaitingOn").Text = "the client";
+        Settle(window);
+        var saved = ops.GetToDo("alpha", page.SelectedItem.Id)!;
+        Assert.AreEqual(BacklogAssignee.Agent, saved.Assignee, "saved as it is chosen");
+        Assert.AreEqual("", saved.WaitingOn, "saved with Save");
+        Assert.AreEqual("First task, renamed", page.SelectedItem.Title, "an edit not saved is kept");
+        page.SaveItemCommand.Execute(null);
+        Settle(window);
+        Assert.AreEqual("the client", ops.GetToDo("alpha", page.SelectedItem.Id)!.WaitingOn);
+        CollectionAssert.Contains(Texts(window), ProjectWords.RowNote(BacklogAssignee.Agent, "the client"), "the row says both");
         window.Close();
     });
 

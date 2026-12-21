@@ -210,7 +210,7 @@ public static class ProjectStore
         return file.ToString();
     }
 
-    /// <summary>Who <paramref name="word"/> names, as an item's file and an assistant's tool call write it; nobody for any other word.</summary>
+    /// <summary>Who <paramref name="word"/> names, as an item's file and its history write it; nobody for any other word.</summary>
     public static BacklogAssignee AssigneeNamed(string? word) => word?.ToLowerInvariant() switch
     {
         "me"    => BacklogAssignee.Me,
