@@ -29,13 +29,15 @@ public static class DesignTimeRequest
 }
 
 /// <summary>
-/// Runs a project's design-time build (<see cref="DesignTimeRequest"/>) and hands back its compiler command line. A host
-/// that keeps MSBuild workers of its own runs it on them; <see cref="ProcessDesignTimeBuilder"/> starts an MSBuild for each.
+/// Runs projects' design-time builds (<see cref="DesignTimeRequest"/>) and hands back their compiler command lines. A host
+/// that keeps MSBuild workers of its own runs them on those, together; <see cref="ProcessDesignTimeBuilder"/> starts an
+/// MSBuild for each.
 /// </summary>
 public interface IDesignTimeBuilder
 {
-    /// <summary>The project's compiler arguments, or why there are none.</summary>
-    (IReadOnlyList<string>? Args, string? Error) CommandLineOf(string csproj, CancellationToken cancellation);
+    /// <summary>Each project's compiler arguments, or why there are none, in the order asked. One that fails says so for
+    /// itself and takes nothing from the others.</summary>
+    IReadOnlyList<(IReadOnlyList<string>? Args, string? Error)> CommandLinesOf(IReadOnlyList<string> csprojs, CancellationToken cancellation);
 }
 
 /// <summary>
@@ -48,7 +50,10 @@ public sealed class ProcessDesignTimeBuilder : IDesignTimeBuilder
 
     private ProcessDesignTimeBuilder() { }
 
-    public (IReadOnlyList<string>? Args, string? Error) CommandLineOf(string csproj, CancellationToken cancellation)
+    public IReadOnlyList<(IReadOnlyList<string>? Args, string? Error)> CommandLinesOf(IReadOnlyList<string> csprojs, CancellationToken cancellation) =>
+        [.. csprojs.Select(csproj => CommandLineOf(csproj, cancellation))];
+
+    private static (IReadOnlyList<string>? Args, string? Error) CommandLineOf(string csproj, CancellationToken cancellation)
     {
         var info = new ProcessStartInfo("dotnet")
         {
