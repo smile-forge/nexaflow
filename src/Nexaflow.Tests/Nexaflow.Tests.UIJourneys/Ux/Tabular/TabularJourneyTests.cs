@@ -29,6 +29,7 @@ public class TabularJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:tabular-windowed-load")]
     [JourneyCovers("node:tabular-search")]
     [JourneyCovers("node:tabular-breadcrumb")]
+    [JourneyCovers("node:chrome-breadcrumb-crosstab")]
     [JourneyCovers("config:TabularTemplatesConfig.Templates")]
     public void A_table_is_sorted_filtered_templated_and_a_large_one_counted_and_searched_to_its_end()
     {

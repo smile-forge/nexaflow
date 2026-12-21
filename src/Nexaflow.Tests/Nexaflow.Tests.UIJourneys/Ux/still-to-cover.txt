@@ -58,16 +58,12 @@ node:aichat-config
 node:av-scan-action
 node:chrome-activity-ticker
 node:chrome-aibar            not built yet (the tree's status is should): a journey proves it once it is
-node:chrome-breadcrumb-crosstab
-node:chrome-breadcrumb-display
 node:chrome-breadcrumb-dropdown   a defect: no page fills a crumb's Children, and the dropdown's list has no selection handler, so picking a sibling does nothing
 node:chrome-content-area
 node:chrome-drop-routing
 node:chrome-message-actions       no message carries an action offline in one launch (update, WSL and session-restore offers all need more)
-node:chrome-tab-overflow
 node:chrome-tab-tearoff-drag
 node:chrome-tabs-drop-open
-node:chrome-titlebar
 node:chrome-topbar           not built yet (the tree's status is should): a journey proves it once it is
 
 node:code-folding
@@ -140,7 +136,6 @@ node:win-cux-file-picker
 node:win-cux-folder-picker
 node:win-cux-tab-drag-transfer
 
-node:winfs-named-folders
 node:ws-lifetimes            not built yet (the tree's status is should): a journey proves it once it is
 node:ws-options-list         not built yet (the tree's status is should): a journey proves it once it is
 node:ws-profile-selector     not built yet (the tree's status is should): a journey proves it once it is

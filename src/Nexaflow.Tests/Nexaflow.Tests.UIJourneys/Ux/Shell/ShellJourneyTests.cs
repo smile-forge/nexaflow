@@ -19,6 +19,9 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// path, pasted into the AI bar and cleared from it; a rename asked for in the shell's prompt renames the file, and one Windows refuses
 /// is told as an error toast; a copy pasted beside itself is announced, counted on the Messages badge, listed in the inbox and
 /// dismissed from it; a delete asked about is confirmed and the file is gone; and '>' with a path takes the file pane there.</item>
+/// <item>The window's own chrome: Documents from the ribbon and Downloads from the slash open the file pane there; pages opened past
+/// the strip's width are listed behind •••, where one picked comes to the front; a deep folder's crumbs are shortened to fit, the folder
+/// itself named whole; and the caption's buttons minimise, maximise and restore the window.</item>
 /// <item>A workspace added from Options appears in the list, and is removed again so the launch is left as it was found.</item>
 /// </list>
 /// Interactive desktop only — run with --filter "TestCategory=UI".
@@ -47,10 +50,15 @@ public class ShellJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:chrome-notifications-panel")]
     [JourneyCovers("node:add-workspace")]
     [JourneyCovers("node:opt-section-workspaces")]
+    [JourneyCovers("node:winfs-named-folders")]
+    [JourneyCovers("node:chrome-tab-overflow")]
+    [JourneyCovers("node:chrome-breadcrumb-display")]
+    [JourneyCovers("node:chrome-titlebar")]
     public void The_shell_opens_arranges_and_closes_pages_answers_its_prompts_tells_its_messages_and_adds_a_workspace()
     {
         RunStep("tabs and panes", TabsAndPanes);
         RunStep("breadcrumbs, prompts and messages", BreadcrumbsPromptsAndMessages);
+        RunStep("the window's own chrome: named folders, a crowded strip, a deep crumb trail and the caption", WindowChrome);
         RunStep("a workspace added and removed", AWorkspaceAddedAndRemoved);
         AssertJourney();
     }
@@ -160,6 +168,75 @@ public class ShellJourneyTests : OptionsOverlayJourney
         Check("'>' and a folder, sent from the AI bar, take the file pane there", () =>
             AskTheAiBar(">" + sub) && WaitForFs(() => LastCrumb() == "sub", 10));
     }
+
+    // ── The window's own chrome ──────────────────────────────────────────────
+
+    private void WindowChrome()
+    {
+        // The folders Windows keeps for the person, ready-made as pages.
+        Check("Documents on the ribbon opens the file pane in the Documents folder", () =>
+            WaitForId("Ribbon_Documents", 5) is { } documents && Invoke(documents)
+            && WaitForFs(() => FrontTabId() == "TabItem_FileSystem" && LastCrumb() == "Documents", 10));
+        Check("'/Downloads' in the AI bar opens it in the Downloads folder", () =>
+            AskTheAiBar("/Downloads") && WaitForFs(() => FrontTabId() == "TabItem_FileSystem" && LastCrumb() == "Downloads", 10));
+
+        // A folder deeper than the bar is wide: the parts between are shortened, the folder itself is named whole.
+        var deep = TestTemp.CreateSubdirectory("ux-shell-deep-").FullName;
+        for (var level = 1; level <= 6; level++) deep = Directory.CreateDirectory(Path.Combine(deep, $"a-folder-named-at-length-to-fill-the-bar-{level}")).FullName;
+        NavigateFileBrowserTo(deep);
+        var parts = deep.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Length;
+        Check("A deep folder's crumbs are shortened to fit the bar, the folder itself named whole", () =>
+            WaitForFs(() => LastCrumb() == Path.GetFileName(deep)
+                            && (CrumbButtons().Count < parts || CrumbButtons().Any(crumb => crumb.Name?.Contains('…') == true)), 5));
+
+        // More pages than the strip has room for: the rest wait behind •••.
+        Check("Pages opened past the strip's width put the rest behind •••", () =>
+        {
+            foreach (var page in new[] { "/Processes", "/Solver", "/Scratchpad", "/Pictures", "/Music", "/Videos", "/Desktop", "/Projects", "/Documents" })
+            {
+                if (Exists("Chrome_TabOverflow")) break;
+                var front = FrontTabId();
+                var count = Tabs().Count;
+                AskTheAiBar(page);
+                WaitForFs(() => Exists("Chrome_TabOverflow") || Tabs().Count > count || FrontTabId() != front, 10);
+            }
+            return WaitForFs(() => Exists("Chrome_TabOverflow"), 5);
+        });
+        Check("••• lists the tabs it hides, and the one picked comes to the front", () =>
+        {
+            if (WaitForId("Chrome_TabOverflow", 3) is not { } more || !Invoke(more)) return false;
+            if (WaitFor(HiddenTab, 5) is not { } hidden) return false;
+            var kind  = hidden.Properties.AutomationId.Value["TabOverflow_".Length..];
+            var title = hidden.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text))?.Name;
+            return Invoke(hidden) && WaitForFs(() =>
+                FrontTabId() == "TabItem_" + kind
+                && Tabs().FirstOrDefault(tab => tab.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true)
+                         ?.FindFirstDescendant(cf => cf.ByName(title ?? string.Empty)) is not null, 5);
+        });
+
+        // The caption: minimise, then back; maximise, then restore.
+        Check("Minimise puts the window away", () =>
+            WaitForId("Chrome_Minimize", 3) is { } minimise && Invoke(minimise) && WaitForFs(() => WindowIs(WindowVisualState.Minimized), 5));
+        Check("and it comes back as it was", () =>
+        {
+            MainWindow.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
+            MainWindow.SetForeground();
+            return WaitForFs(() => WindowIs(WindowVisualState.Normal), 5);
+        });
+        Check("Maximise fills the screen", () =>
+            WaitForId("Chrome_MaximizeRestore", 3) is { } maximise && Invoke(maximise) && WaitForFs(() => WindowIs(WindowVisualState.Maximized), 5));
+        Check("and the same button restores it", () =>
+            WaitForId("Chrome_MaximizeRestore", 3) is { } restore && Invoke(restore) && WaitForFs(() => WindowIs(WindowVisualState.Normal), 5));
+    }
+
+    /// <summary>A tab ••• lists, in the popup it opens: a window of its own.</summary>
+    private AutomationElement? HiddenTab() =>
+        App.GetAllTopLevelWindows(Automation)
+           .SelectMany(window => window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)))
+           .FirstOrDefault(button => button.Properties.AutomationId.ValueOrDefault?.StartsWith("TabOverflow_", StringComparison.Ordinal) == true);
+
+    private bool WindowIs(WindowVisualState state) =>
+        MainWindow.Patterns.Window.PatternOrDefault?.WindowVisualState.ValueOrDefault == state;
 
     // ── A workspace added and removed ─────────────────────────────────────────
 
