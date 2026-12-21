@@ -40,15 +40,25 @@ public abstract class OptionsOverlayJourney : UiJourneyTestBase
     protected void CloseOptions() => CheckInvoke("Options button (close)", "Chrome_OptionsButton");
 
     /// <summary>
-    /// Picks <paramref name="display"/> in a setting's list (<c>cfg_&lt;Property&gt;</c>), and says whether it is what the closed list now shows: the
-    /// words it draws, as a reader sees them.
+    /// Picks <paramref name="display"/> in a list — a setting's (<c>cfg_&lt;Property&gt;</c>) or any other a page offers — and says whether it is
+    /// what the closed list now shows: the words it draws, as a reader sees them. An item is found by those words too: its own name where it
+    /// is text, or the text its template draws where it is an object of the page's.
     /// </summary>
     protected bool ChooseSetting(string automationId, string display)
     {
         if (WaitForId(automationId, 5)?.AsComboBox() is not { } choice) return false;
         try
         {
-            choice.Select(display);
+            choice.Expand();
+            var item = choice.Items.FirstOrDefault(item => item.Name == display)
+                       ?? choice.Items.FirstOrDefault(item => item.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text).And(cf.ByName(display))) is not null);
+            if (item is null)
+            {
+                choice.Collapse();
+                return false;
+            }
+
+            item.Select();
             choice.Collapse();
         }
         catch { return false; }

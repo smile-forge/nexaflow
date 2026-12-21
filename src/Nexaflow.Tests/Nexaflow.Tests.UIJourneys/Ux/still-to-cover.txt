@@ -42,11 +42,6 @@ config:OneDriveConfig.Overrides
 config:PdfConfig.IncludeMetadata
 config:PdfConfig.SearchMaxFileSizeMb
 config:PdfConfig.ViewerMaxFileSizeMb
-config:ProjectsConfig.ArchiveDirectory
-config:ProjectsConfig.BacklogStatuses
-config:ProjectsConfig.EnableProjects
-config:ProjectsConfig.ProjectDirectory
-config:ProjectsConfig.ShelfDirectory
 
 config:TabularTemplatesConfig.Templates
 config:TemplatedCreateConfig.Templates
@@ -144,8 +139,6 @@ node:processes-detail-search
 node:processes-search
 node:product-create-action
 node:product-viewlet
-node:projects-buckets
-node:projects-config
 node:registry-apps
 node:registry-pin-to-ribbon
 node:registry-write-elevation
