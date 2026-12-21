@@ -7,7 +7,7 @@ using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.WindowsApps.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The one UI journey for the Installed Apps tab — the integration test registered at the feature's UI node. It opens from
@@ -32,11 +32,15 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
     [TestMethod]
     [CoversNode("windowsapps-ui")]
     [CoversNode("windowsapps-advanced")]
+    [JourneyCovers("node:windowsapps-filter")]
+    [JourneyCovers("node:registry-apps")]
+    [JourneyCovers("node:windows-store-apps")]
     public void WindowsApps_Journey()
     {
         RunStep("the app list and Refresh", ListAndRefresh);
         RunStep("the column headers sort the list", HeadersSort);
         RunStep("the filter box narrows the list and its clear gives it back", FilterBox);
+        RunStep("a program the registry lists is listed as Win32, a part it hides is not, and '?' narrows the list to it", ProgramsFromTheRegistry);
         RunStep("a row's menu offers its actions, from ⋯ and from a right-click", RowMenu);
         RunStep("a Store app's Advanced options pane opens and closes", AdvancedOptionsPane);
         RunStep("Move… opens the same pane", MovePane);
@@ -74,6 +78,54 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
 
         CheckDoes("Clear the filter", "WindowsApps_SearchClear", () => FirstRowMenu(10) is not null);
     }
+
+    /// <summary>A word only the journey's own programs are named with.</summary>
+    private const string Planted = "Quokkanotes";
+
+    /// <summary>Where Windows lists the programs installed for the user.</summary>
+    private const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\";
+
+    /// <summary>
+    /// Two entries planted in the user's Uninstall key, as an installer writes them: a program, and a part of one marked a system
+    /// component, which Windows' own list hides. Taken away again however the step ends.
+    /// </summary>
+    private void ProgramsFromTheRegistry()
+    {
+        const string program = Planted + " Journey", part = Planted + " Part";
+        using (var entry = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Uninstall + "NexaflowJourneyProgram"))
+        {
+            entry.SetValue("DisplayName", program);
+            entry.SetValue("Publisher", "Nexaflow journey");
+            entry.SetValue("DisplayVersion", "1.0");
+        }
+        using (var entry = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Uninstall + "NexaflowJourneyPart"))
+        {
+            entry.SetValue("DisplayName", part);
+            entry.SetValue("SystemComponent", 1, Microsoft.Win32.RegistryValueKind.DWord);
+        }
+
+        try
+        {
+            CheckDoes("Refresh reads the installed programs again", "WindowsApps_Refresh", () => FirstRowMenu(40) is not null);
+            Check("A '?' search is taken by the AI bar", () => AskTheAiBar("?" + Planted));
+            Check("The filter box says what the list is narrowed to", () =>
+                WaitForFs(() => WaitForId("WindowsApps_Search", 1)?.AsTextBox().Text == Planted, 10));
+            Check("The program the registry lists is listed, as Win32", () =>
+                WaitForFs(() => RowNamed(program)?.FindFirstDescendant(cf => cf.ByName("Win32")) is not null, 10));
+            Check("The part Windows hides is not", () => RowNamed(part) is null);
+            CheckDoes("Clear gives the whole list back", "WindowsApps_SearchClear", () => WaitForFs(() => RowMenuButtons().Length > 1, 10));
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Uninstall + "NexaflowJourneyProgram", throwOnMissingSubKey: false);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Uninstall + "NexaflowJourneyPart", throwOnMissingSubKey: false);
+        }
+    }
+
+    /// <summary>The list's row holding <paramref name="name"/>.</summary>
+    private AutomationElement? RowNamed(string name) =>
+        WaitForId("WindowsApps_List", 1)?.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem))
+            .FirstOrDefault(row => row.FindFirstDescendant(cf => cf.ByName(name)) is not null);
 
     private void RowMenu()
     {
@@ -119,6 +171,8 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
             Assert.Inconclusive("No Microsoft Store app was visible in the list to open Advanced options on.");
 
         CheckPresent("Advanced pane", "WindowsApps_AdvancedPane", seconds: 15);
+        Check("The row it was opened on says the app came from the Store", () =>
+            _storeRow?.FindFirstDescendant(cf => cf.ByName("Store")) is not null);
         CheckPresent("Background permission dropdown", "WindowsApps_BackgroundMode");
         CheckPresent("Terminate", "WindowsApps_Terminate");
         CheckPresent("Repair", "WindowsApps_Repair");
@@ -165,7 +219,11 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
                 Wait.UntilInputIsProcessed();
                 Thread.Sleep(150);
 
-                if (MenuOffers(entryId, seconds: 1) && PickMenuItemById(entryId)) return true;
+                if (MenuOffers(entryId, seconds: 1) && PickMenuItemById(entryId))
+                {
+                    _storeRow = RowOf(button);
+                    return true;
+                }
 
                 Keyboard.Type(VirtualKeyShort.ESCAPE);   // a Win32 row — close and try the next
                 Thread.Sleep(100);
@@ -177,6 +235,17 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
             tried.Clear();
         }
         return false;
+    }
+
+    /// <summary>The row a Store-only entry was last opened on.</summary>
+    private AutomationElement? _storeRow;
+
+    /// <summary>The list row a row's ⋯ button stands in.</summary>
+    private static AutomationElement? RowOf(AutomationElement button)
+    {
+        var at = button.Parent;
+        while (at is not null && at.ControlType != FlaUI.Core.Definitions.ControlType.DataItem) at = at.Parent;
+        return at;
     }
 
     private AutomationElement? FirstRowMenu(int seconds) => WaitFor(() => RowMenuButtons().FirstOrDefault(b => !b.IsOffscreen), seconds);

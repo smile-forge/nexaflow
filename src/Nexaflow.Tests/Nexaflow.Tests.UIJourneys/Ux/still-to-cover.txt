@@ -71,7 +71,6 @@ node:chrome-content-area
 node:chrome-drop-routing
 node:chrome-message-actions       no message carries an action offline in one launch (update, WSL and session-restore offers all need more)
 node:chrome-tab-overflow
-node:chrome-tab-pin-ribbon
 node:chrome-tab-tearoff-drag
 node:chrome-tabs-drop-open
 node:chrome-titlebar
@@ -122,12 +121,8 @@ node:page-contents-injection
 node:page-search             not built yet (the tree's status is should): a journey proves it once it is
 node:pdf-extract-images
 
-node:processes-detail-search
-node:processes-search
 node:product-create-action
 node:product-viewlet
-node:registry-apps
-node:registry-pin-to-ribbon
 node:registry-write-elevation
 node:ribbon-bar              not built yet (the tree's status is should): a journey proves it once it is
 node:ribbon-editor           not built yet (the tree's status is should): a journey proves it once it is
@@ -136,7 +131,6 @@ node:ribbon-pin-group        not built yet (the tree's status is should): a jour
 node:ribbon-quickedit-group  not built yet (the tree's status is should): a journey proves it once it is
 node:run-in-sandbox          not built yet (the tree's status is should): a journey proves it once it is
 
-node:search-browser-route
 node:search-in-file          not built yet (the tree's status is should): a journey proves it once it is
 node:search-index-query
 node:solver-ai-solve
@@ -159,10 +153,7 @@ node:win-cux-dpi-placement
 node:win-cux-file-picker
 node:win-cux-folder-picker
 node:win-cux-tab-drag-transfer
-node:win-registry-search
-node:win-search-folder-scan
-node:windows-store-apps
-node:windowsapps-filter
+
 node:winfs-named-folders
 node:ws-lifetimes            not built yet (the tree's status is should): a journey proves it once it is
 node:ws-options-list         not built yet (the tree's status is should): a journey proves it once it is

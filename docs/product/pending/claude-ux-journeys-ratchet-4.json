@@ -98,16 +98,179 @@
           }
         ]
       }
+    },
+    "processes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Processes/ProcessesJourneyTests.cs",
+            "class": "ProcessesJourneyTests",
+            "method": "Processes_Journey"
+          }
+        ]
+      }
+    },
+    "processes-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Processes/ProcessesJourneyTests.cs",
+            "class": "ProcessesJourneyTests",
+            "method": "Processes_Journey"
+          }
+        ]
+      }
+    },
+    "win-registry": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsRegistry/RegistryJourneyTests.cs",
+            "class": "RegistryJourneyTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistryValueCodecTests.cs",
+            "class": "RegistryValueCodecTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistryWriterTests.cs",
+            "class": "RegistryWriterTests"
+          }
+        ]
+      }
+    },
+    "win-registry-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsRegistry/RegistryJourneyTests.cs",
+            "class": "RegistryJourneyTests",
+            "method": "Registry_ReadOnlyNavControls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/RegistryViewTests.cs",
+            "class": "RegistryViewTests"
+          }
+        ]
+      }
+    },
+    "windowsapps": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsApps/WindowsAppsJourneyTests.cs",
+            "class": "WindowsAppsJourneyTests",
+            "method": "WindowsApps_Journey"
+          }
+        ]
+      }
+    },
+    "windowsapps-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsApps/WindowsAppsJourneyTests.cs",
+            "class": "WindowsAppsJourneyTests",
+            "method": "WindowsApps_Journey"
+          }
+        ]
+      }
+    },
+    "win-search": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsSearch/SearchJourneyTests.cs",
+            "class": "SearchJourneyTests",
+            "method": "Search_Controls_RespondInOnePass"
+          }
+        ]
+      }
+    },
+    "win-search-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsSearch/SearchJourneyTests.cs",
+            "class": "SearchJourneyTests",
+            "method": "Search_Controls_RespondInOnePass"
+          }
+        ]
+      }
+    },
+    "search-verify": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchVerifierTests.cs",
+            "class": "SearchVerifierTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/VerificationPlannerTests.cs",
+            "class": "VerificationPlannerTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsSearch/SearchJourneyTests.cs",
+            "class": "SearchJourneyTests",
+            "method": "Search_Controls_RespondInOnePass"
+          }
+        ]
+      }
+    },
+    "win-search-folder-scan": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/WindowsSearchServiceTests.cs",
+            "class": "WindowsSearchServiceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/WindowsSearch/SearchJourneyTests.cs",
+            "class": "SearchJourneyTests",
+            "method": "Search_Controls_RespondInOnePass"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 6,
+  "changed_sets": 16,
   "touched_nodes": [
+    "processes",
+    "processes-ui",
+    "search-verify",
     "web-address-from-ai-bar",
     "web-browser-kept",
     "web-home-page",
     "web-toolbar",
     "web-viewer",
-    "web-viewer-ui"
+    "web-viewer-ui",
+    "win-registry",
+    "win-registry-ui",
+    "win-search",
+    "win-search-folder-scan",
+    "win-search-ui",
+    "windowsapps",
+    "windowsapps-ui"
   ]
 }
