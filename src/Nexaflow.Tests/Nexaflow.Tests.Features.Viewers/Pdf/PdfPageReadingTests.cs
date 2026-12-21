@@ -952,7 +952,7 @@ public class PdfPageReadingTests
             // The page's own sheet, as large as the page: where its pieces stand is where they stand on the page.
             var points = pages.Size(0);
             var area = new LayoutSize(points.Width * PdfPageMeasure.DipsPerPoint, points.Height * PdfPageMeasure.DipsPerPoint);
-            var print = new ContentPrint("page", pages.Document, AvaloniaStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
+            var print = new ContentPrint("page", pages.Document, AvaloniaStyles.Light, PdfParser.Language, new ContentInputs(PdfResources: session.Resources));
             using var sheets = print.Lay(area, AvaloniaMedium.OnThisThread);
             var sheet = await sheets.SheetAsync(0, CancellationToken.None);
 

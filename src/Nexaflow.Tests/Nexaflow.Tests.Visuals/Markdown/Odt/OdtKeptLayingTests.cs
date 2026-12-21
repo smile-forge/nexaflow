@@ -76,10 +76,10 @@ public class OdtKeptLayingTests
     public void EveryChangeInTurn_LaidWithWhatWasKept_IsTheDocumentLaidAfresh() => UiThread.Run(() =>
     {
         var style = AvaloniaStyles.Dark;
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style, OdtParser.Language);
         var text = Sample;
 
-        Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), "the document as first laid");
+        Same(Afresh(text, style), engine.Lay(ContentDocument.Of(text), style, Room, false), "the document as first laid");
 
         foreach (var (what, change) in Changes)
         {
@@ -87,7 +87,7 @@ public class OdtKeptLayingTests
             Assert.AreNotEqual(text, changed, $"{what} changes nothing: the sample no longer holds what it changes");
             text = changed;
 
-            Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), what);
+            Same(Afresh(text, style), engine.Lay(ContentDocument.Of(text), style, Room, false), what);
         }
     });
 
@@ -99,10 +99,10 @@ public class OdtKeptLayingTests
     public void EveryChangeInTurn_WherePagesAreTakenAsTheyWere_IsTheDocumentLaidAfresh() => UiThread.Run(() =>
     {
         var style = AvaloniaStyles.Dark;
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style, OdtParser.Language);
         var text = Document(showsItsPage: false, paragraphs: 200);
 
-        Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), "the document as first laid");
+        Same(Afresh(text, style), engine.Lay(ContentDocument.Of(text), style, Room, false), "the document as first laid");
 
         (string What, Func<string, string> Change)[] typing =
         [
@@ -119,7 +119,7 @@ public class OdtKeptLayingTests
             Assert.AreNotEqual(text, changed, $"{what} changes nothing: the sample no longer holds what it changes");
             text = changed;
 
-            Same(Afresh(text, style), engine.Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false), what);
+            Same(Afresh(text, style), engine.Lay(ContentDocument.Of(text), style, Room, false), what);
         }
     });
 
@@ -207,9 +207,9 @@ public class OdtKeptLayingTests
     /// </summary>
     private static ContentEngine Shown(string text, LayoutStyle style, double top)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, style, OdtParser.Language);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(style) { Language = OdtParser.Language });
+        engine.Show(new ShownAs(style));
         engine.Fit(Room);
         engine.View.OnScreen = new LayoutRect(0, 0, Room, 800);
         engine.Relay();
@@ -229,7 +229,7 @@ public class OdtKeptLayingTests
     }
 
     private static Laid Afresh(string text, LayoutStyle style) =>
-        new ContentEngine(AvaloniaMedium.OnThisThread, style).Lay(OdtParser.Language, ContentDocument.Of(text), style, Room, false);
+        new ContentEngine(AvaloniaMedium.OnThisThread, style, OdtParser.Language).Lay(ContentDocument.Of(text), style, Room, false);
 
     private static void Same(Laid expected, Laid actual, string what)
     {

@@ -63,9 +63,9 @@ public class CodeFoldTests
     /// <summary>The engine showing <paramref name="source"/> as C#, laid once its reading's syntax has landed.</summary>
     private static ContentEngine Coded(string source)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "csharp");
         engine.EditedDocument = new EditedDocument(source);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = "csharp" });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
 
         engine.Fit(480);
         for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++)

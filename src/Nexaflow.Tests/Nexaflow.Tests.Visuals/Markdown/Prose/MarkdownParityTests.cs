@@ -349,7 +349,7 @@ public class MarkdownParityTests
 
     // ── Reading the answers ─────────────────────────────────────────────────
 
-    private static Laid Lay(string source, double room = 480) => Laying.Lay(null, source, room, AvaloniaStyles.Dark);
+    private static Laid Lay(string source, double room = 480) => Laying.Lay(ContentLanguages.MarkdownLanguage, source, room, AvaloniaStyles.Dark);
 
     private static List<LayoutPiece> Pieces(Laid laid, string kind) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == kind)];

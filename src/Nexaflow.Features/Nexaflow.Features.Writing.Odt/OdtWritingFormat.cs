@@ -49,7 +49,7 @@ public sealed class OdtWritingFormat : IWritingFormat
         };
     }
 
-    public string? WrittenIn(string path) => OdtParser.Language;
+    public string WrittenIn(string path) => OdtParser.Language;
 
     /// <summary>Found from the file, as XML's is: its mark, else UTF-8.</summary>
     public Encoding? Encoding => null;

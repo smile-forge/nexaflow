@@ -25,7 +25,7 @@ public class MarkdownTableRulesTests
     [TestMethod]
     public void ATableIsRuledOverAndUnderEveryRowAndBesideEveryColumn()
     {
-        var (across, down, table) = Rules(Laying.Lay(null, "| a | b |\n|---|---|\n| c | d |\n", 480, AvaloniaStyles.Dark));
+        var (across, down, table) = Rules(Laying.Lay(ContentLanguages.MarkdownLanguage, "| a | b |\n|---|---|\n| c | d |\n", 480, AvaloniaStyles.Dark));
 
         var levels = across.GroupBy(rule => Math.Round(rule.Y, 1)).ToList();
         var edges = down.GroupBy(rule => Math.Round(rule.X, 1)).ToList();
@@ -40,7 +40,7 @@ public class MarkdownTableRulesTests
     [TestMethod]
     public void NoLineIsDrawnThroughACellCoveringTwoColumns()
     {
-        var laid = Laying.Lay(null, "+-------+------+\n| Big          |\n+=======+======+\n| a     | b    |\n+-------+------+\n", 480);
+        var laid = Laying.Lay(ContentLanguages.MarkdownLanguage, "+-------+------+\n| Big          |\n+=======+======+\n| a     | b    |\n+-------+------+\n", 480);
         var (_, down, table) = Rules(laid);
 
         var inner = down.Where(rule => rule.X > table.Left + 1 && rule.X < table.Right - 2).ToList();

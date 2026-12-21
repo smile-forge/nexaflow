@@ -11,7 +11,7 @@ config:AudioConfig.AutoAdvance
 config:AudioConfig.BackgroundPlay
 config:AudioConfig.SpectrumBarCount
 config:AudioConfig.Volume
-config:CodeEditorConfig.MaxEditableFileSize
+
 config:CompressedConfig.DefaultFormat
 config:ConsoleConfig.Environments
 config:ConsoleConfig.FolderBindings
@@ -47,8 +47,6 @@ config:ProjectsConfig.BacklogStatuses
 config:ProjectsConfig.EnableProjects
 config:ProjectsConfig.ProjectDirectory
 config:ProjectsConfig.ShelfDirectory
-config:ScratchpadConfig.NoteLifetime
-config:ScratchpadConfig.RecycleBinRetention
 
 config:TabularTemplatesConfig.Templates
 config:TemplatedCreateConfig.Templates
@@ -96,7 +94,7 @@ node:chrome-tab-tearoff-drag
 node:chrome-tabs-drop-open
 node:chrome-titlebar
 node:chrome-topbar           not built yet (the tree's status is should): a journey proves it once it is
-node:code-config
+
 node:code-folding
 node:code-highlighting
 node:configure-workspace     not built yet (the tree's status is should): a journey proves it once it is
@@ -141,7 +139,7 @@ node:opt-setup-wizard        not built yet (the tree's status is should): a jour
 node:page-contents-injection
 node:page-search             not built yet (the tree's status is should): a journey proves it once it is
 node:pdf-extract-images
-node:postit-content-types
+
 node:processes-detail-search
 node:processes-search
 node:product-create-action
@@ -157,8 +155,7 @@ node:ribbon-icon-picker
 node:ribbon-pin-group        not built yet (the tree's status is should): a journey proves it once it is
 node:ribbon-quickedit-group  not built yet (the tree's status is should): a journey proves it once it is
 node:run-in-sandbox          not built yet (the tree's status is should): a journey proves it once it is
-node:scratchpad-config
-node:scratchpad-expiry
+
 node:search-browser-route
 node:search-in-file          not built yet (the tree's status is should): a journey proves it once it is
 node:search-index-query

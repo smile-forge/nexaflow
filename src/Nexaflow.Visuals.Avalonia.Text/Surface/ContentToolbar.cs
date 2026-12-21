@@ -52,9 +52,11 @@ public sealed class ContentToolbar : UserControl
 
     private void SurfaceChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == NexaTextSurface.EditorProperty || change.Property == NexaTextSurface.DocumentProperty) Rewire();
-        if (change.Property == NexaTextSurface.EditorProperty || change.Property == NexaTextSurface.DocumentProperty
-            || change.Property == NexaTextSurface.IsReadOnlyProperty) Later();
+        // Naming the language is what gives the surface its editor and document, so it rewires the toolbar as a new editor does.
+        var rewired = change.Property == NexaTextSurface.EditorProperty || change.Property == NexaTextSurface.DocumentProperty
+                      || change.Property == NexaTextSurface.WrittenInProperty;
+        if (rewired) Rewire();
+        if (rewired || change.Property == NexaTextSurface.IsReadOnlyProperty) Later();
     }
 
     /// <summary>Follows the surface's editor and document as they now are.</summary>
@@ -68,8 +70,9 @@ public sealed class ContentToolbar : UserControl
 
         if (_document is not null) _document.Changed -= Written;
 
-        _editor = _watched?.Editor;
-        _document = _watched?.Document;
+        var shown = _watched is { HasEngine: true } surface ? surface : null;
+        _editor = shown?.Editor;
+        _document = shown?.Document;
 
         if (_editor is not null)
         {

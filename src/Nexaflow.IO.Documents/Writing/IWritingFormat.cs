@@ -31,9 +31,9 @@ public interface IWritingFormat
 
     /// <summary>
     /// The name of the language the document at <paramref name="path"/> is written in, as the surface reads, draws and edits it by
-    /// (<see cref="ContentLanguages.For"/>) — or null for Markdown, what content is written in where nothing names a language.
+    /// (<see cref="ContentLanguages.For"/>) — <see cref="ContentLanguages.MarkdownLanguage"/> for a markdown document.
     /// </summary>
-    string? WrittenIn(string path);
+    string WrittenIn(string path);
 
     /// <summary>What its bytes are read and written in, or null where that is found from the file — its mark, else its bytes — as a text file's is.</summary>
     Encoding? Encoding { get; }

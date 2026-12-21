@@ -174,7 +174,7 @@ public class ContentLanguageDrawingTests
     // ── Reading the answers ─────────────────────────────────────────────────
 
     private static Laid Lay(string named, string source) =>
-        Laying.Lay(null, $"```{named}\n{source}```\n", 480, AvaloniaStyles.Dark);
+        Laying.Lay(ContentLanguages.MarkdownLanguage, $"```{named}\n{source}```\n", 480, AvaloniaStyles.Dark);
 
     /// <summary>Whether anything at all reached the page: a run of words, or a mark of any kind.</summary>
     private static bool Anything(Laid laid)

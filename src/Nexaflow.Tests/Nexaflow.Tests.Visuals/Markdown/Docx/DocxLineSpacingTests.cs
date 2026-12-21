@@ -40,7 +40,7 @@ public class DocxLineSpacingTests
                       + $"<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{line}\" w:lineRule=\"auto\"/></w:pPr><w:r>{shape}</w:r></w:p>"
                       + "<w:p><w:r><w:t>After</w:t></w:r></w:p></w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 800, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 800, true);
         return laid.Tree.Root.SelfAndDescendants().Single(piece => piece.Words?.Glyphs.Text.Contains("After") == true).Bounds.Top;
     }
 }

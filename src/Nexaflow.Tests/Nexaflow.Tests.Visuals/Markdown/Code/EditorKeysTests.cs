@@ -124,9 +124,9 @@ public class EditorKeysTests
 
     private static ContentEngine Typed(string text, int caret, string? language = ContentLanguages.AsTyped)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language ?? ContentLanguages.MarkdownLanguage);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language, WrapsLines = language is not null });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { WrapsLines = language is not null });
         engine.Fit(400);
         engine.Apply(engine.State.MoveCaretTo(caret), notify: false);
 

@@ -24,7 +24,7 @@ public class EngineShownTests
         var field = Laid("x + 1", "latex");
         Assert.AreEqual(5, field.State.Caret, "a field is written at the end of what it holds");
 
-        var document = Laid("# Title\n\nWords.\n", null);
+        var document = Laid("# Title\n\nWords.\n", ContentLanguages.MarkdownLanguage);
         document.Apply(document.State.MoveCaretTo(9), notify: false);
         document.EditedDocument = new EditedDocument("# Another\n\nWords.\n");
         Assert.AreEqual(0, document.State.Caret, "a document is read from its top");
@@ -33,7 +33,7 @@ public class EngineShownTests
     [TestMethod]
     public void TheWidthLaidIn_IsWhatIsGiven_TheRoomItSlidesIn_NoneToKeepTo_OrAPage() => UiThread.Run(() =>
     {
-        var engine = Laid("words", null);
+        var engine = Laid("words", ContentLanguages.MarkdownLanguage);
 
         Assert.AreEqual(300, engine.View.RoomOffered(300, unlimited: false), "a width given is kept to");
         Assert.AreEqual(680, engine.View.RoomOffered(double.PositiveInfinity, unlimited: false), "given none, a page of reading");
@@ -75,9 +75,9 @@ public class EngineShownTests
     {
         foreach (var perUnit in new[] { 1.0, 1.25, 1.5 })
         {
-            var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+            var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.AsTyped);
             engine.EditedDocument = new EditedDocument(string.Join('\n', Enumerable.Range(1, 30).Select(line => $"line {line}")));
-            engine.Show(new ShownAs(AvaloniaStyles.Dark with { DevicePixel = 1 / perUnit }) { Language = ContentLanguages.AsTyped });
+            engine.Show(new ShownAs(AvaloniaStyles.Dark with { DevicePixel = 1 / perUnit }));
             engine.Fit(400);
 
             var document = engine.WrittenSource;
@@ -196,11 +196,11 @@ public class EngineShownTests
         Assert.AreEqual("one too three four", engine.WrittenSource.ToString(), "each replacement is a step of its own to take back");
     });
 
-    private static ContentEngine Laid(string text, string? language)
+    private static ContentEngine Laid(string text, string language)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+    var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(400);
 
         return engine;

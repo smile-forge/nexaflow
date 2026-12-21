@@ -20,7 +20,7 @@ public class PainterTests
     public void ALaidDocument_IsPaintedWhereItWasLaid() => AvaloniaSession.Run(() =>
     {
         var style = AvaloniaStyles.Dark;
-        var laid = OffScreen.Lay(AvaloniaMedium.OnThisThread, style, null, "# A heading\n\nSome words under it.", 400);
+        var laid = OffScreen.Lay(AvaloniaMedium.OnThisThread, style, ContentLanguages.MarkdownLanguage, "# A heading\n\nSome words under it.", 400);
         var (width, height) = (400, (int)Math.Ceiling(laid.Height) + 40);
 
         using var picture = AvaloniaPainter.Painted(laid.Root, new LayoutRect(0, 0, width, height), 1, style.Text.Brush(), Ground)

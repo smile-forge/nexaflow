@@ -56,7 +56,7 @@ public class PrintBench
 
         var guide = Path.GetFullPath(Path.Combine(TestSampleData.Root, "..", "docs", "MarkdownSupport.md"));
         var markdown = File.ReadAllText(guide);
-        documents.Add(Timed(Path.GetFileName(guide), () => new ContentPrint(Path.GetFileName(guide), ContentDocument.Of(markdown), AvaloniaStyles.Light)));
+        documents.Add(Timed(Path.GetFileName(guide), () => new ContentPrint(Path.GetFileName(guide), ContentDocument.Of(markdown), AvaloniaStyles.Light, ContentLanguages.MarkdownLanguage)));
 
         if (Environment.GetEnvironmentVariable(LongPdf) is { Length: > 0 } pdf)
         {
@@ -65,13 +65,13 @@ public class PrintBench
 
             // Printed cold: a version of the text nothing has shown, made afresh each time, so nothing worked out for one print serves the next.
             var text = session.Text.Current.ToString();
-            documents.Add(Timed(Path.GetFileName(pdf), () => new ContentPrint(Path.GetFileName(pdf), ContentDocument.Of(text), AvaloniaStyles.Light, inputs, "pdf")));
+            documents.Add(Timed(Path.GetFileName(pdf), () => new ContentPrint(Path.GetFileName(pdf), ContentDocument.Of(text), AvaloniaStyles.Light, "pdf", inputs)));
 
-            var printed = () => new ContentPrint(Path.GetFileName(pdf), session.Text.Current, AvaloniaStyles.Light, inputs, "pdf");
+            var printed = () => new ContentPrint(Path.GetFileName(pdf), session.Text.Current, AvaloniaStyles.Light, "pdf", inputs);
 
             // As the tab prints it: once the page has shown it, so what the document's reading keeps of all of it has been worked out already.
-            UiThread.Run(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new SynchronizationContext())
-                                   .Lay("pdf", session.Text.Current, AvaloniaStyles.Light, Sheet.Width, readOnly: true));
+            UiThread.Run(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "pdf", new SynchronizationContext())
+                                   .Lay(session.Text.Current, AvaloniaStyles.Light, Sheet.Width, readOnly: true));
             documents.Add(Timed(Path.GetFileName(pdf) + " (shown)", printed));
         }
 

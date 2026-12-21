@@ -20,9 +20,12 @@ namespace Nexaflow.Markdown.Engine.Printing;
 /// <param name="title">What the print job is called.</param>
 /// <param name="document">The version of the content printed: later writing changes nothing printed.</param>
 /// <param name="style">The palette and faces it is printed in.</param>
+/// <param name="language">
+/// The name of the language it is written in — <see cref="ContentLanguages.MarkdownLanguage"/> for a markdown document — which its paper's
+/// engine is made to read.
+/// </param>
 /// <param name="inputs">Where its pictures, links, data and whatever else its host says about it come from.</param>
-/// <param name="language">The one language it is written in, where it is content in one language rather than a document.</param>
-public sealed class ContentPrint(string title, ContentDocument document, LayoutStyle style, ContentInputs? inputs = null, string? language = null)
+public sealed class ContentPrint(string title, ContentDocument document, LayoutStyle style, string language, ContentInputs? inputs = null)
     : IPrintable
 {
     /// <summary>The margin round what a sheet shows of content that flows, inside the area the printer can print on: half an inch.</summary>
@@ -53,10 +56,10 @@ public sealed class ContentPrint(string title, ContentDocument document, LayoutS
     {
         var engine = this.Paper(medium);
 
-        if (ContentEngine.Language(language).Paging is not null) return new PagedSheets(engine, language, document, style, area, medium);
+        if (engine.LanguageRead.Paging is not null) return new PagedSheets(engine, document, style, area, medium);
 
         var room = Room(area);
-        var laid = engine.Lay(language, document, style, room.Width, readOnly: true);
+        var laid = engine.Lay(document, style, room.Width, readOnly: true);
 
         return new ContentSheets(laid, PaperPages.Cut(laid, room), area, style, medium);
     }
@@ -65,7 +68,7 @@ public sealed class ContentPrint(string title, ContentDocument document, LayoutS
     /// Page <paramref name="page"/>, counted from nought, of content whose reading is pages, as the engine works it over for paper in
     /// <paramref name="medium"/> — whatever it draws arrived first — and lays nowhere: for what wants what a page draws rather than a picture of it.
     /// </summary>
-    public ContentReading WorkedOver(int page, ILayoutMedium medium, CancellationToken ct) => this.Paper(medium).PageWorkedOver(language, document, page, ct);
+    public ContentReading WorkedOver(int page, ILayoutMedium medium, CancellationToken ct) => this.Paper(medium).PageWorkedOver(document, page, ct);
 
     /// <summary>
     /// Page <paramref name="page"/>, counted from nought, of content whose reading is pages, laid alone for paper in <paramref name="medium"/> at
@@ -73,7 +76,7 @@ public sealed class ContentPrint(string title, ContentDocument document, LayoutS
     /// rather than a picture of it, where its words and links stand. The page stands in it where its builder put it (<see cref="LayoutPiece.PageOn"/>).
     /// </summary>
     public Laid LaidPage(int page, double room, ILayoutMedium medium, CancellationToken ct) =>
-        this.Paper(medium).PageLaid(language, document, page, style, room, ct);
+        this.Paper(medium).PageLaid(document, page, style, room, ct);
 
     /// <summary>What a sheet whose printable area is <paramref name="area"/> holds flowing content in: the area, less its margins.</summary>
     public static LayoutSize Room(LayoutSize area) =>
@@ -84,7 +87,7 @@ public sealed class ContentPrint(string title, ContentDocument document, LayoutS
     {
         if (_paper is { } paper && ReferenceEquals(paper.Medium, medium)) return paper.Engine;
 
-        var engine = OffScreen.ForPaper(medium, style, inputs, this.PagesKept);
+        var engine = OffScreen.ForPaper(medium, style, language, inputs, this.PagesKept);
         _paper = (medium, engine);
 
         return engine;

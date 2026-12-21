@@ -34,7 +34,7 @@ public sealed class PlainWritingFormat : IWritingFormat
         return [new(Str.Format("Writing.SaveAs.TextFormat", extension.TrimStart('.').ToUpperInvariant()), extension)];
     }
 
-    public string? WrittenIn(string path) => TextParser.Language;
+    public string WrittenIn(string path) => TextParser.Language;
 
     /// <summary>Found from the file, as the text page finds it.</summary>
     public System.Text.Encoding? Encoding => null;

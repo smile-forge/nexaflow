@@ -299,7 +299,7 @@ public class PdfCorpusFidelityTests
                 for (var r = 0; r < References.Length; r++) opened[r] = References[r].Open(file);
 
                 // Laid for paper here, on this thread, as the engine lays a page for a picture of it — a print of its own, as one print lays on one thread.
-                var print = new ContentPrint(relative, pages.Document, AvaloniaStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
+                var print = new ContentPrint(relative, pages.Document, AvaloniaStyles.Light, PdfParser.Language, new ContentInputs(PdfResources: session.Resources));
 
                 var chosen = Revisiting?[relative];
                 for (var index = 0; index < pages.Count; index++)

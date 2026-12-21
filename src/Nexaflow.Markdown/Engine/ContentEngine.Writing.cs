@@ -30,6 +30,26 @@ public sealed partial class ContentEngine
     private const double UnsaidRoom = 680;
 
     private string? _named;
+
+    /// <summary>
+    /// The name of the language the content is written in — <see cref="ContentLanguages.MarkdownLanguage"/> for a markdown document — as it was
+    /// named when the engine was made, or since. Named again, what is shown is read again in it; a null or blank name throws.
+    /// </summary>
+    public string WrittenIn
+    {
+        get => _named ?? ContentLanguages.MarkdownLanguage;
+        set
+        {
+            var named = PipelineName(value);
+            if (named == _named) return;
+
+            _named = named;
+            if (_shownAs is null) return;
+
+            Relaid();
+            FreshStart();
+        }
+    }
     private LayoutStyle _style;
 
     /// <summary>
@@ -72,7 +92,7 @@ public sealed partial class ContentEngine
         if (shown == was) return;
 
         _shownAs = shown;
-        _named = shown.Language;
+
         _style = shown.Style;
         _readOnly = shown.IsReadOnly;
         _answers = shown.Actions;
@@ -85,10 +105,8 @@ public sealed partial class ContentEngine
         }
         else
         {
-            var reread = was.Language != shown.Language;
-            if (reread || was.Style != shown.Style || was.IsReadOnly != shown.IsReadOnly || was.WrapsLines != shown.WrapsLines || was.Inputs != shown.Inputs)
+            if (was.Style != shown.Style || was.IsReadOnly != shown.IsReadOnly || was.WrapsLines != shown.WrapsLines || was.Inputs != shown.Inputs)
                 Relaid();
-            if (reread) FreshStart();
         }
 
         HoldWritten(shown.AsWritten);
@@ -269,7 +287,7 @@ public sealed partial class ContentEngine
         var (language, parser) = (Language(_named), this.Parser);
         return new Landing(state, _laid, this.At)
         {
-            WrittenIn = _named is null ? null : language,
+            WrittenIn = WrittenInMarkdown ? null : language,
             Memories = this.MemoryOf,
             Whole = new Lazy<ContentPart>(() => ContentPart.Of(parser.WholeTree())),
         };

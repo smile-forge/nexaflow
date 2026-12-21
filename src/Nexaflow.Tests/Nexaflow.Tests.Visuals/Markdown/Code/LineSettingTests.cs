@@ -91,9 +91,9 @@ public class LineSettingTests
 
     private static ContentEngine Laid(string text, LayoutStyle style)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.AsTyped);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(style) { Language = ContentLanguages.AsTyped });
+        engine.Show(new ShownAs(style));
         engine.Fit(400);
 
         return engine;

@@ -96,7 +96,7 @@ public sealed partial class ContentEngine
     /// </summary>
     private ContentCopy? CopyWritten(ContentPart block, (int Start, int Length) chosen)
     {
-        var (language, body) = _named is not null
+        var (language, body) = !WrittenInMarkdown
             ? (Language(_named), block)
             : (ContentLanguages.Held(block), block.Part(Roles.Body));
 

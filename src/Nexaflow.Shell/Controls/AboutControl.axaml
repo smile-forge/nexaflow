@@ -128,7 +128,7 @@
             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
                     ctrl:SharingStack.SharesHeight="True" IsVisible="{Binding #NoticesToggle.IsChecked}">
                 <ScrollViewer Padding="12,8" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <md:NexaTextSurface x:Name="NoticesView"/>
+                    <md:NexaTextSurface x:Name="NoticesView" WrittenIn="markdown"/>
                 </ScrollViewer>
             </Border>
         </ctrl:SharingStack>

@@ -16,12 +16,24 @@ public static class MarkdownLineEnds
     {
         for (var at = part; at.Parent is { } holder; at = holder)
         {
-            if (holder.Children.LastOrDefault(child => !child.Derived && child.Length > 0) != at) return false;
+            if (LastWritten(holder.Children) != at) return false;
             if (holder.Kind is not (Kinds.Words or MarkdownKinds.Emphasis or MarkdownKinds.Strong or MarkdownKinds.Strike
                                     or MarkdownKinds.Mark or MarkdownKinds.Insert or Kinds.Link))
                 return true;
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The last of <paramref name="children"/> that is written and holds something — looked for from the end, where it nearly always is: a
+    /// paragraph holds a part for every line, and asking this of each of its line ends from the start would read the paragraph once a line.
+    /// </summary>
+    private static ContentPart? LastWritten(ContentList<ContentPart> children)
+    {
+        for (var index = children.Count - 1; index >= 0; index--)
+            if (children[index] is { Derived: false, Length: > 0 } child) return child;
+
+        return null;
     }
 }

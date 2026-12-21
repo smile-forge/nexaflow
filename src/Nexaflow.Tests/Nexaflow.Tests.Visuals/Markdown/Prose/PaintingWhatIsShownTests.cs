@@ -67,7 +67,7 @@ public class PaintingWhatIsShownTests
     });
 
     private static Laid Long() =>
-        Laying.Lay(null, string.Join("\n\n", Enumerable.Range(1, 200).Select(n => $"Paragraph {n} says something.")), 480);
+        Laying.Lay(ContentLanguages.MarkdownLanguage, string.Join("\n\n", Enumerable.Range(1, 200).Select(n => $"Paragraph {n} says something.")), 480);
 
     private static List<LayoutKept> Blocks(Laid laid) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Whole).Select(piece => piece.Painting!.Kept!)];

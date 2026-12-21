@@ -79,13 +79,10 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private LayoutStyle? _drawnIn;
 
     /// <summary>
-    /// What lays the document out, for as long as this shows one: what it read, the blocks that read as they did, and what the reader
-    /// opened in each diagram outlive every element made to show it.
+    /// The engine showing the content: made the first time the surface is told the language the content is written in (<see cref="WrittenIn"/>),
+    /// with everything it was told before that, and kept from then on. Null until then.
     /// </summary>
-    private readonly ContentEngine _engine = new(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, Interface())
-    {
-        PaperStyle = AvaloniaStyles.Light,
-    };
+    private ContentEngine? _made;
 
     /// <summary>The thread this is made on, as the engine hands work back to it: Avalonia's own, installed where it is not yet.</summary>
     private static SynchronizationContext Interface()
@@ -101,11 +98,11 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         DocumentProperty.Changed.AddClassHandler<NexaTextSurface>((surface, change) => surface.TakeUp(change.NewValue as EditedDocument));
         EditorProperty.Changed.AddClassHandler<NexaTextSurface>((surface, change) =>
         {
-            if (change.NewValue is ContentEditor editor) surface._engine.Editor = editor;
+            if (change.NewValue is ContentEditor editor && surface._made is { } engine) engine.Editor = editor;
         });
 
         IsReadOnlyProperty.Changed.AddClassHandler<NexaTextSurface>((surface, _) => surface.Reshown());
-        WrittenInProperty.Changed.AddClassHandler<NexaTextSurface>((surface, _) => surface.Reshown());
+        WrittenInProperty.Changed.AddClassHandler<NexaTextSurface>((surface, change) => surface.LanguageNamed(change.NewValue as string));
         EditAsSourceProperty.Changed.AddClassHandler<NexaTextSurface>((surface, _) => surface.Reshown());
         WrapsLinesProperty.Changed.AddClassHandler<NexaTextSurface>((surface, _) => surface.Reshown());
         PaletteProperty.Changed.AddClassHandler<NexaTextSurface>((surface, _) => surface.Reshown());
@@ -128,12 +125,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     {
         Background = Brushes.Transparent;
 
-        // What the engine says happened, said again to the page.
-        _engine.SourceChanged += (_, change) => Written(change);
-        _engine.Changed += Told;
 
-        // And everything it asks of whatever shows the content, which is this: see IContentEvents.
-        _engine.Events = this;
 
         // Over the document rather than in it, where the first thing written will go, and never in the way of a press.
         _prompt = new TextBlock { IsHitTestVisible = false, IsVisible = false, TextWrapping = TextWrapping.Wrap };
@@ -164,15 +156,14 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         _shown = new ShownArea(this, Drawn);
         _frame.Child = _shown;
         _asked = Asked();
-        Reshown();
 
         _down.ValueChanged += (_, args) =>
         {
-            if (!_syncing) _engine.View.ScrollTo(args.NewValue);
+            if (!_syncing) Engine.View.ScrollTo(args.NewValue);
         };
         _across.ValueChanged += (_, args) =>
         {
-            if (!_syncing) _engine.View.SlideTo(args.NewValue);
+            if (!_syncing) Engine.View.SlideTo(args.NewValue);
         };
 
         // The page between what stands beside it on either side, each stack in the order it stands outward from the page.
@@ -210,7 +201,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         if (changes.Has(ContentChanged.Reread)) RaiseEvent(new RoutedEventArgs(RereadEvent, this));
         if (changes.Has(ContentChanged.Outline)) Outlined();
         if (changes.Has(ContentChanged.View)) Synced();
-        if (changes.Has(ContentChanged.Revealed) && !_engine.View.Scrolls) PageMoving();
+        if (changes.Has(ContentChanged.Revealed) && !Engine.View.Scrolls) PageMoving();
         if (changes.Has(ContentChanged.Line)) ScrollToLine(changes.Line.Line, changes.Line.Place);
 
         Abled();
@@ -231,16 +222,16 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Synced()
     {
-        if (_engine.View.Scrolls && _engine.View.OnScreen is { } view)
+        if (Engine.View.Scrolls && Engine.View.OnScreen is { } view)
         {
-            var extent = _engine.View.Extent;
+            var extent = Engine.View.Extent;
 
             _syncing = true;
 
             try
             {
-                Barred(_down, _vertical, extent.Height, view.Height, _engine.View.ScrolledDown);
-                Barred(_across, _horizontal, extent.Width, view.Width, _engine.View.ScrolledAcross);
+                Barred(_down, _vertical, extent.Height, view.Height, Engine.View.ScrolledDown);
+                Barred(_across, _horizontal, extent.Width, view.Width, Engine.View.ScrolledAcross);
             }
             finally
             {
@@ -281,7 +272,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Wheeled(object? sender, PointerWheelEventArgs args)
     {
-        if (args.Handled || !_engine.View.Scrolls || args.Delta.Y == 0) return;
+        if (args.Handled || !Engine.View.Scrolls || args.Delta.Y == 0) return;
 
         // With Ctrl held, what is drawn is drawn larger or smaller about the pointer, where this magnifies.
         if (args.KeyModifiers == KeyModifiers.Control && MagnifiesByWheel)
@@ -289,7 +280,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
             var magnified = Math.Clamp(Magnification * Math.Pow(MagnificationStep, args.Delta.Y), LeastMagnification, MostMagnification);
             var pointer = args.GetPosition(_shown);
 
-            _engine.View.MagnifyTo(magnified, new LayoutPoint(pointer.X, pointer.Y));
+            Engine.View.MagnifyTo(magnified, new LayoutPoint(pointer.X, pointer.Y));
             SetCurrentValue(MagnificationProperty, magnified);
             args.Handled = true;
             return;
@@ -297,15 +288,15 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
         // A notch scrolls as far on the screen however large the page is drawn.
         var notches = -args.Delta.Y;
-        var by = (WheelScrollLines < 0 ? _shown.Bounds.Height : Notch) * notches / _engine.View.Magnification;
+        var by = (WheelScrollLines < 0 ? _shown.Bounds.Height : Notch) * notches / Engine.View.Magnification;
 
         if (args.KeyModifiers == KeyModifiers.Shift)
         {
-            if (_engine.View.Slides && _engine.View.SlideBy(by)) args.Handled = true;
+            if (Engine.View.Slides && Engine.View.SlideBy(by)) args.Handled = true;
             return;
         }
 
-        if (_engine.View.CanScroll(by)) args.Handled = _engine.View.ScrollBy(by);
+        if (Engine.View.CanScroll(by)) args.Handled = Engine.View.ScrollBy(by);
     }
 
     /// <summary>
@@ -314,8 +305,8 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void PageMoving()
     {
-        _engine.View.Moving = true;
-        Dispatcher.UIThread.Post(() => _engine.View.Moving = false, DispatcherPriority.Loaded);
+        Engine.View.Moving = true;
+        Dispatcher.UIThread.Post(() => Engine.View.Moving = false, DispatcherPriority.Loaded);
     }
 
     // ── Beside the page ─────────────────────────────────────────────────────
@@ -362,13 +353,13 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         var height = _shown.Bounds.Height;
         if (height <= 0) return [];
 
-        var top = _engine.View.Origin.Y;
+        var top = Engine.View.Origin.Y;
 
         // Where the page's top stands as it is laid out, not as it is slid while the view moves within what was painted: the lines are counted
         // from the view, which is where that top stands however far the drawing under it is slid.
         var at = _shown.TranslatePoint(new Point(-_shown.Slid.X, -_shown.Slid.Y), this) is { } laidAt ? laidAt.Y : 0;
 
-        return [.. _engine.View.LinesBetween(top, top + height).Select(line => line with { Top = at + (line.Top - top) })];
+        return [.. Engine.View.LinesBetween(top, top + height).Select(line => line with { Top = at + (line.Top - top) })];
     }
 
     /// <summary>
@@ -399,12 +390,15 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// <summary>The document shown and written in — the page's, where it handed one over, and otherwise one of the surface's own.</summary>
     public EditedDocument Document
     {
-        get => _engine.EditedDocument;
+        get => Engine.EditedDocument;
         set => SetValue(DocumentProperty, value);
     }
 
     /// <summary>The document a page handed over, taken up as it stands; nothing handed over is a document of nothing written.</summary>
-    private void TakeUp(EditedDocument? document) => _engine.EditedDocument = document ?? new EditedDocument();
+    private void TakeUp(EditedDocument? document)
+    {
+        if (_made is { } engine) engine.EditedDocument = document ?? new EditedDocument();
+    }
 
     /// <summary>Whether it is only read. A read document can still be selected, searched and copied from.</summary>
     public static readonly StyledProperty<bool> IsReadOnlyProperty = AvaloniaProperty.Register<NexaTextSurface, bool>(nameof(IsReadOnly), true);
@@ -416,8 +410,9 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     }
 
     /// <summary>
-    /// What the content is written in, where it is one language rather than a markdown document — <c>latex</c>, <c>abc</c>, any language a
-    /// fence can name — laid out by that language alone. Empty, the default, for a document.
+    /// The name of the language the content is written in — <c>markdown</c> for a markdown document (<see cref="ContentLanguages.MarkdownLanguage"/>),
+    /// <c>latex</c>, <c>abc</c>, any language a fence can name. Nothing is shown until it is named: the first name makes the surface's engine, and
+    /// a surface shown in a window without one throws. Named, it is never unnamed — a null or blank name then throws.
     /// </summary>
     public static readonly StyledProperty<string?> WrittenInProperty = AvaloniaProperty.Register<NexaTextSurface, string?>(nameof(WrittenIn));
 
@@ -427,8 +422,56 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         set => SetValue(WrittenInProperty, value);
     }
 
-    /// <summary>The language the content is written in, or null for a document.</summary>
-    private string? Named => string.IsNullOrWhiteSpace(WrittenIn) ? null : WrittenIn.Trim();
+    /// <summary>
+    /// The language the content is written in, named: the first name makes the engine (<see cref="EngineMade"/>), and a later one is the engine's
+    /// to read the content again in. A name still to come — a binding's, before its source arrives — names nothing yet; once named, a null or blank
+    /// name throws, as it does in the engine.
+    /// </summary>
+    private void LanguageNamed(string? language)
+    {
+        if (_made is { } engine)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(language, nameof(WrittenIn));
+            engine.WrittenIn = language;
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(language)) EngineMade(language);
+    }
+
+    /// <summary>
+    /// Makes the engine that shows content written in <paramref name="language"/>, handing it everything the surface was told before the language
+    /// was named — the document and its view, how the page scrolls, slides, is magnified and centred, and how the content is shown — so what a page
+    /// sets, and in what order its bindings arrive, makes no difference.
+    /// </summary>
+    private void EngineMade(string language)
+    {
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, language, Interface()) { PaperStyle = AvaloniaStyles.Light };
+        _made = engine;
+
+        // What the engine says happened, said again to the page.
+        engine.SourceChanged += (_, change) => Written(change);
+        engine.Changed += Told;
+
+        // And everything it asks of whatever shows the content, which is this: see IContentEvents.
+        engine.Events = this;
+        _shown.ShowsFrom(engine);
+
+        engine.View.Scrolls = _vertical != ScrollBarVisibility.Disabled;
+        engine.View.Slides = _horizontal != ScrollBarVisibility.Disabled;
+        engine.View.Centres = CentresContent;
+        if (IsSet(MagnificationProperty)) engine.View.MagnifyTo(Magnification);
+
+        if (GetValue(DocumentProperty) is { } document) engine.EditedDocument = document;
+        if (GetValue(EditorProperty) is { } editor) engine.Editor = editor;
+
+        Reshown();
+    }
+
+    /// <summary>What reaching the engine throws before the content's language is named.</summary>
+    private static InvalidOperationException NothingNamed() =>
+        new($"Nothing is shown until {nameof(NexaTextSurface)}.{nameof(WrittenIn)} names the language the content is written in - "
+            + $"\"{ContentLanguages.MarkdownLanguage}\" for a markdown document.");
 
     /// <summary>
     /// Shows the characters written rather than what they draw — for when the drawing itself is the trouble, a formula that will not set.
@@ -560,7 +603,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         Dispatcher.UIThread.Post(() =>
         {
             Interlocked.Exchange(ref _arriving, 0);
-            _engine.Forget();
+            Engine.Forget();
             Reshown();
         }, DispatcherPriority.Background);
     }
@@ -591,7 +634,9 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
             if (_vertical == value) return;
 
             _vertical = value;
-            _engine.View.Scrolls = value != ScrollBarVisibility.Disabled;
+            if (_made is not { } engine) return;
+
+            engine.View.Scrolls = value != ScrollBarVisibility.Disabled;
 
             Padded();
             _shown.InvalidateMeasure();
@@ -617,7 +662,9 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// <summary>The view drawn as large as <paramref name="magnification"/> says, about the middle of the page — and drawn again.</summary>
     private void Magnified(double magnification)
     {
-        _engine.View.MagnifyTo(magnification);
+        if (_made is not { } engine) return;
+
+        engine.View.MagnifyTo(magnification);
         _shown.Repaint();
     }
 
@@ -632,7 +679,9 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
     private void Centred(bool centres)
     {
-        _engine.View.Centres = centres;
+        if (_made is not { } engine) return;
+
+        engine.View.Centres = centres;
         _shown.Repaint();
         Synced();
     }
@@ -700,37 +749,37 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private Nexaflow.Markdown.Binding.IDataContext? _data;
 
     /// <summary>Where the view's top stands, as its bar counts it, in this surface's pixels — for a test or a bench moving through the document as a reader does.</summary>
-    internal double VerticalOffset => _engine.View.ScrolledDown;
+    internal double VerticalOffset => Engine.View.ScrolledDown;
 
     /// <summary>How far down the view's top can go, as its bar counts it.</summary>
-    internal double ScrollableHeight => Math.Max(0, _engine.View.Extent.Height - ViewportHeight);
+    internal double ScrollableHeight => Math.Max(0, Engine.View.Extent.Height - ViewportHeight);
 
     /// <summary>How tall the view is, in this surface's pixels.</summary>
     public double ViewportHeight => _shown.Bounds.Height;
 
     /// <summary>How tall the page is, room round it and all, as the view's bar counts it.</summary>
-    internal double ExtentHeight => _engine.View.Extent.Height;
+    internal double ExtentHeight => Engine.View.Extent.Height;
 
     /// <summary>How wide the page is, its widest line and the room round it, as the view's sideways bar counts it.</summary>
-    internal double ExtentWidth => _engine.View.Extent.Width;
+    internal double ExtentWidth => Engine.View.Extent.Width;
 
     /// <summary>How wide the view is, in this surface's pixels.</summary>
     public double ViewportWidth => _shown.Bounds.Width;
 
     /// <summary>Scrolls the view so its top stands <paramref name="offset"/> down, as its bar counts it.</summary>
-    internal void ScrollToVerticalOffset(double offset) => _engine.View.ScrollTo(offset);
+    internal void ScrollToVerticalOffset(double offset) => Engine.View.ScrollTo(offset);
 
     /// <summary>Where the view's left edge stands, as its sideways bar counts it, in this surface's pixels.</summary>
-    internal double HorizontalOffset => _engine.View.ScrolledAcross;
+    internal double HorizontalOffset => Engine.View.ScrolledAcross;
 
     /// <summary>How far along the view's left edge can go, as its sideways bar counts it.</summary>
     internal double ScrollableWidth => Math.Max(0, ExtentWidth - ViewportWidth);
 
     /// <summary>Slides the view so its left edge stands <paramref name="offset"/> along, as its sideways bar counts it.</summary>
-    internal void ScrollToHorizontalOffset(double offset) => _engine.View.SlideTo(offset);
+    internal void ScrollToHorizontalOffset(double offset) => Engine.View.SlideTo(offset);
 
     /// <summary>Forgets what the reader had opened and chosen in every diagram here, and draws them as their sources say.</summary>
-    public void ResetDiagramViews() => _engine.CloseDiagrams();
+    public void ResetDiagramViews() => Engine.CloseDiagrams();
 
     // ── Showing it ──────────────────────────────────────────────────────────
 
@@ -752,6 +801,8 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_made is null) throw NothingNamed();
+
         base.OnAttachedToVisualTree(e);
 
         _window = TopLevel.GetTopLevel(this);
@@ -792,14 +843,13 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Reshown()
     {
-        if (_shown is null) return;
+        if (_shown is null || _made is not { } engine) return;
 
         var style = Drawn;
         _drawnIn = style;
 
-        _engine.Show(new ShownAs(style)
+        engine.Show(new ShownAs(style)
         {
-            Language = Named,
             IsReadOnly = IsReadOnly,
             WrapsLines = WrapsLines,
             AsWritten = EditAsSource,
@@ -824,7 +874,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Shows(ShownArea? element)
     {
-        if (element is null || _engine.View.Scrolls || element.Bounds.Height <= 0 || element.Bounds.Width <= 0) return;
+        if (element is null || Engine.View.Scrolls || element.Bounds.Height <= 0 || element.Bounds.Width <= 0) return;
 
         element.OnScreen = new Rect(0, 0, element.Bounds.Width, element.Bounds.Height);
     }
@@ -835,17 +885,19 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Padded()
     {
+        if (_made is null) return;
+
         var padding = ContentPadding;
 
-        if (_engine.View.Scrolls)
+        if (Engine.View.Scrolls)
         {
             _shown.Margin = default;
-            _engine.View.Inset(padding.Left, padding.Top, padding.Right, padding.Bottom);
+            Engine.View.Inset(padding.Left, padding.Top, padding.Right, padding.Bottom);
         }
         else
         {
             _shown.Margin = padding;
-            _engine.View.Inset(0, 0, 0, 0);
+            Engine.View.Inset(0, 0, 0, 0);
         }
 
         // The prompt stands where the first word would, so it is inset as the document is.
@@ -855,6 +907,8 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// <summary>Shows the prompt while nothing is written, and takes it away the moment something is.</summary>
     private void Prompted()
     {
+        if (_made is null) return;
+
         _prompt.Text = Placeholder ?? string.Empty;
         _prompt.FontSize = Drawn.TextSize;
         _prompt.IsVisible = !string.IsNullOrEmpty(Placeholder) && Editor.Written.LengthWritten == 0;
@@ -898,7 +952,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// A picture of one block as it is on the page, for a host keeping one of what a corner button was pressed on — painted from the page's
     /// own tree, cut to where the block came out, so nothing is read again to make it.
     /// </summary>
-    public Bitmap? CapturePicture(ContentPart block, IBrush? ground = null) => Pictured(_engine.Places.Where(block), 1, ground);
+    public Bitmap? CapturePicture(ContentPart block, IBrush? ground = null) => Pictured(Engine.Places.Where(block), 1, ground);
 
     /// <summary>
     /// A picture of the whole document as it stands, no bigger than <paramref name="within"/> — for a host showing an overview of content too

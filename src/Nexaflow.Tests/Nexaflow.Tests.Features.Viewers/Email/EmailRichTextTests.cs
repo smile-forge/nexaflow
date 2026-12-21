@@ -52,7 +52,7 @@ public class EmailRichTextTests
     {
         await OpenedAsync(new MsgBuilder().Binary(0x1013, System.Text.Encoding.UTF8.GetBytes("<p>Hello</p>")), vm =>
         {
-            Assert.IsNull(vm.RenderedLanguage);
+            Assert.AreEqual(ContentLanguages.MarkdownLanguage, vm.RenderedLanguage);
             Assert.IsFalse(vm.IsRichText);
         });
     }

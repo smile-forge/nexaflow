@@ -92,8 +92,8 @@ internal sealed class EmailMessage : IDisposable
     /// <summary>What the rendered body is drawn from, written in <see cref="RenderedLanguage"/>.</summary>
     public string RenderedText { get; }
 
-    /// <summary>What <see cref="RenderedText"/> is written in where it is not markdown — RTF, for a message kept as rich text — or null.</summary>
-    public string? RenderedLanguage { get; }
+    /// <summary>The name of the language <see cref="RenderedText"/> is written in: markdown, or RTF for a message kept as rich text.</summary>
+    public string RenderedLanguage { get; } = ContentLanguages.MarkdownLanguage;
 
     /// <summary>The words the rendered body reads as — what a search of it looks in. A rich-text body's words, never the RTF they are drawn from.</summary>
     public string RenderedWords { get; }

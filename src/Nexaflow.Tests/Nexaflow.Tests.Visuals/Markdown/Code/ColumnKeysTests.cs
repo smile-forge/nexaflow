@@ -160,9 +160,9 @@ public class ColumnKeysTests
 
     private static ContentEngine Typed(string text, int caret)
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.AsTyped);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = ContentLanguages.AsTyped });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(400);
         engine.Apply(engine.State.MoveCaretTo(caret), notify: false);
 

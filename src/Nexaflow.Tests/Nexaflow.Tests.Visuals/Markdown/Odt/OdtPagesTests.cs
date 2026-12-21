@@ -38,10 +38,10 @@ public class OdtPagesTests
         var whole = Laying.Lay(OdtParser.Language, source, 900, AvaloniaStyles.Light);
         var wholePages = Count(whole, OdtPieceKinds.Page);
 
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, OdtParser.Language);
         engine.View.OnScreen = new LayoutRect(0, 0, 900, 800);
         engine.EditedDocument = new EditedDocument(source);
-        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = OdtParser.Language });
+        engine.Show(new ShownAs(AvaloniaStyles.Light));
         engine.Fit(900);
         engine.Relay();
 

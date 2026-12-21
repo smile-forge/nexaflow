@@ -87,8 +87,8 @@ public class OdtDrawingTests
     [TestMethod]
     public void ASearchFindsTheWordsDrawn_NotTheXml()
     {
-        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
-        engine.Lay(OdtParser.Language, Nexaflow.Markdown.Editing.ContentDocument.Of(OdtTexts.Document), AvaloniaStyles.Light, 900, readOnly: true);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, OdtParser.Language);
+        engine.Lay(Nexaflow.Markdown.Editing.ContentDocument.Of(OdtTexts.Document), AvaloniaStyles.Light, 900, readOnly: true);
 
         var found = engine.DrawnWords.Every(text => [.. FindAll(text, "importer")]);
         Assert.AreEqual(1, found.Count);

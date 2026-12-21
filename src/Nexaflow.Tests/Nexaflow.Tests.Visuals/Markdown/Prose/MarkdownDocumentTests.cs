@@ -38,7 +38,7 @@ public class MarkdownDocumentTests
     public void AShownLineIsDrawnAsItsCharacters()
     {
         var state = Erase("# Title\n\nwords\n", caret: 7)!;
-        var laid = Laying.Lay(null, state.Document.ToString(), 480, shown: state.Raw);
+        var laid = Laying.Lay(ContentLanguages.MarkdownLanguage, state.Document.ToString(), 480, shown: state.Raw);
 
         var source = laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutText.SourceKind).ToList();
 
@@ -69,7 +69,7 @@ public class MarkdownDocumentTests
     public void AShownLineIsTextToItsEndsAndNoFurther()
     {
         var state = WrittenState.Of("# Title\n", 0, null, new RawZone(0, 7));
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
 
         // At its start there is nothing of it left to take, so the key stops rather than eating the line before it.
         Assert.IsNotNull(ContentEngine.Edited(EditKind.Erasing, string.Empty, Land(content, state)));
@@ -82,7 +82,7 @@ public class MarkdownDocumentTests
     public void TypingIntoAShownLineKeepsItShown()
     {
         var state = WrittenState.Of("# Title\n", 7, null, new RawZone(0, 7));
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
 
         var typed = ContentEngine.Edited(EditKind.Typing, "!", Land(content, state)) is { } change ? state.OnceRewritten(change, ContentLanguages.Markdown) : null;
 
@@ -93,7 +93,7 @@ public class MarkdownDocumentTests
     [TestMethod]
     public void DeleteIsLeftAloneEntirely()
     {
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
         var state = WrittenState.Of("# Title\n", 7);
 
         Assert.IsNull(ContentEngine.Edited(EditKind.Deleting, string.Empty, Land(content, state)));
@@ -207,7 +207,7 @@ public class MarkdownDocumentTests
 
     private static WrittenState? Erase(string source, int caret)
     {
-        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage);
 
         var state = WrittenState.Of(source, caret);
 
@@ -215,5 +215,5 @@ public class MarkdownDocumentTests
     }
 
     private static Landing Land(ContentEngine engine, WrittenState state) =>
-        new(state.State, engine.Lay(null, state.Document, AvaloniaStyles.Dark, 480, readOnly: false, state.State), null);
+        new(state.State, engine.Lay(state.Document, AvaloniaStyles.Dark, 480, readOnly: false, state.State), null);
 }

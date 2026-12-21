@@ -56,11 +56,11 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     [ObservableProperty] private string _renderedMarkdown = string.Empty;
 
     /// <summary>
-    /// What <see cref="RenderedMarkdown"/> is written in where it is not markdown — RTF, for a message kept as rich text — or null for markdown.
+    /// The name of the language <see cref="RenderedMarkdown"/> is written in: markdown, or RTF for a message kept as rich text.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRichText))]
-    private string? _renderedLanguage;
+    private string _renderedLanguage = ContentLanguages.MarkdownLanguage;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPlainText))]
@@ -100,7 +100,7 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     public bool HasInlineImages => InlineImageCount > 0;
 
     /// <summary>Whether the body is drawn as the rich text it was written as, rather than as markdown made from HTML or plain text.</summary>
-    public bool IsRichText => RenderedLanguage is not null;
+    public bool IsRichText => RenderedLanguage != ContentLanguages.MarkdownLanguage;
 
     public EmailViewModel(string path, IShellServices shell, IVirtualFileSystem vfs)
     {

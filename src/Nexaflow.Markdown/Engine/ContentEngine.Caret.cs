@@ -29,7 +29,7 @@ public sealed partial class ContentEngine
     /// word processor's is — for anything only read and for lines that wrap; its end for a field holding one language, where the next thing written goes.
     /// </summary>
     private int WhereReadingStarts(int length) =>
-        _named is null || _readOnly || _wrapsLines || Language(_named).Editing.ReadsAsDrawn ? 0 : length;
+        WrittenInMarkdown || _readOnly || _wrapsLines || Language(_named).Editing.ReadsAsDrawn ? 0 : length;
 
     /// <summary>
     /// What a right-click at <paramref name="point"/> means for the caret: a press outside what is picked out puts the caret where it landed

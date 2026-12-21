@@ -41,7 +41,9 @@ public sealed partial class NexaTextSurface
             if (_horizontal == value) return;
 
             _horizontal = value;
-            _engine.View.Slides = value != ScrollBarVisibility.Disabled;
+            if (_made is not { } engine) return;
+
+            engine.View.Slides = value != ScrollBarVisibility.Disabled;
 
             Slid();
             Synced();
@@ -71,7 +73,7 @@ public sealed partial class NexaTextSurface
     }
 
     /// <summary>What the content says can be folded, in order — for what stands beside its lines (<see cref="FoldMargin"/>).</summary>
-    internal IReadOnlyList<(int Start, int End)> FoldsOffered() => _engine.Foldable();
+    internal IReadOnlyList<(int Start, int End)> FoldsOffered() => Engine.Foldable();
 
     /// <summary>Whether the line the caret is on is washed across the page's width, as a code editor shows where it is writing.</summary>
     public static readonly StyledProperty<bool> HighlightsCaretLineProperty = AvaloniaProperty.Register<NexaTextSurface, bool>(nameof(HighlightsCaretLine));
@@ -86,5 +88,5 @@ public sealed partial class NexaTextSurface
     /// Whether the code shown is too long to be coloured, folded and read as code at the pace of typing, and is shown as written instead — for a
     /// host to say so where the reader would otherwise wonder where its colours went.
     /// </summary>
-    public bool ColoursWithheld => _engine.ColoursWithheld;
+    public bool ColoursWithheld => Engine.ColoursWithheld;
 }

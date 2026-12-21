@@ -128,7 +128,7 @@ public class EngineContractTests
         medium ??= new HeadlessMedium();
         var style = HeadlessStyle.Of(medium);
         var home = new HeadlessHome();
-        var engine = new ContentEngine(medium, style, home);
+        var engine = new ContentEngine(medium, style, ContentLanguages.MarkdownLanguage, home);
 
         var told = new List<ContentChanges>();
         engine.Changed += (_, change) => told.Add(change);

@@ -26,7 +26,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Music;
 [TestCategory("UI")]
 public class MusicRendererTests
 {
-    private static Laid Lay(string md) => Laying.Lay(null, md, 700, AvaloniaStyles.Dark);
+    private static Laid Lay(string md) => Laying.Lay(ContentLanguages.MarkdownLanguage, md, 700, AvaloniaStyles.Dark);
 
     private static bool Engraved(Laid laid) =>
         laid.Root.SelfAndDescendants().Any(piece => piece.Kind == MusicBuilder.Page)

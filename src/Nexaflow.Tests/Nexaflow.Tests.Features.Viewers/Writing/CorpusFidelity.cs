@@ -339,8 +339,8 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     private Ours Laid(string id, CorpusReading reading, LayoutSize area)
     {
         var medium = AvaloniaMedium.OnThisThread;
-        var print = new ContentPrint(id, ContentDocument.Of(reading.Text), AvaloniaStyles.Light,
-                                     new ContentInputs(Pictures: SurfacePictures.Finding(reading.Pictures)), language);
+        var print = new ContentPrint(id, ContentDocument.Of(reading.Text), AvaloniaStyles.Light, language,
+        new ContentInputs(Pictures: SurfacePictures.Finding(reading.Pictures)));
 
         using var sheets = print.Lay(area, medium);
 

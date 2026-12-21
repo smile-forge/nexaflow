@@ -65,7 +65,7 @@ public class KeptPicturesTests
     });
 
     private static Laid Long() =>
-        OffScreen.Lay(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, null,
+        OffScreen.Lay(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ContentLanguages.MarkdownLanguage,
                       string.Join("\n\n", Enumerable.Range(1, 200).Select(n => $"Paragraph {n} says something.")), 480);
 
     private static List<LayoutKept> Blocks(Laid laid) =>

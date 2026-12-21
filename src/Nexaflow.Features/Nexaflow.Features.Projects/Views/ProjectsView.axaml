@@ -202,7 +202,8 @@
                     <ScrollViewer Margin="32,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                   DataContext="{Binding SelectedProject}">
                         <md:NexaTextSurface IsReadOnly="True" x:DataType="vm:ProjectSummaryItem"
-                                            Document="{Binding DetailMarkdown, Converter={x:Static md:AsEditedDocument.Instance}}"/>
+                                            Document="{Binding DetailMarkdown, Converter={x:Static md:AsEditedDocument.Instance}}"
+                                            WrittenIn="markdown"/>
                     </ScrollViewer>
                 </DockPanel>
 

@@ -24,7 +24,7 @@ public sealed partial class NexaTextSurface
         base.OnGotFocus(e);
 
         // Where it was: the caret is shown, not put anywhere, so gaining the keyboard moves nothing.
-        _engine.KeyboardHeld(true);
+        Engine.KeyboardHeld(true);
     }
 
     /// <inheritdoc/>
@@ -32,7 +32,7 @@ public sealed partial class NexaTextSurface
     {
         base.OnLostFocus(e);
 
-        if (!IsKeyboardFocusWithin) _engine.KeyboardHeld(false);
+        if (!IsKeyboardFocusWithin) Engine.KeyboardHeld(false);
     }
 
     /// <inheritdoc/>
@@ -41,7 +41,7 @@ public sealed partial class NexaTextSurface
         base.OnTextInput(e);
         if (e.Handled || string.IsNullOrEmpty(e.Text)) return;
 
-        e.Handled = _engine.Input(new ContentText(e.Text));
+        e.Handled = Engine.Input(new ContentText(e.Text));
     }
 
     /// <summary>A key, on its way down to whatever is focused: handed to the engine first, as the WPF surface takes it before anything inside it.</summary>
@@ -61,20 +61,20 @@ public sealed partial class NexaTextSurface
     /// </para>
     /// </summary>
     internal bool Pressed(Key key, KeyModifiers modifiers) =>
-        AvaloniaInput.Editing(key) is var pressed and not EditingKey.None && _engine.Input(new ContentKey(pressed, AvaloniaInput.Held(modifiers)));
+        AvaloniaInput.Editing(key) is var pressed and not EditingKey.None && Engine.Input(new ContentKey(pressed, AvaloniaInput.Held(modifiers)));
 
     /// <summary>
     /// Picks out everything written. Exactly that, rather than grown out to the constructs it covers, which in content shown inside another would
     /// reach its delimiters too.
     /// </summary>
-    public void SelectAll() => _engine.Input(new ContentCommanded(ContentCommand.SelectAll));
+    public void SelectAll() => Engine.Input(new ContentCommanded(ContentCommand.SelectAll));
 
     /// <summary>Brings the caret onto the page, wherever an edit or a key left it (<see cref="ContentEngine.RevealCaret"/>).</summary>
     private void Reveal()
     {
-        if (!_engine.HasCaret || _writingGiven) return;
+        if (!Engine.HasCaret || _writingGiven) return;
 
         // Content shown whole asks whatever holds it to.
-        if (_engine.View.RevealCaret() is { } at) _shown.BringIntoView(_shown.FromContent(at));
+        if (Engine.View.RevealCaret() is { } at) _shown.BringIntoView(_shown.FromContent(at));
     }
 }

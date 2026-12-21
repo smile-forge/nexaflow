@@ -107,7 +107,7 @@ public class LaidLinkTests
     private static NexaTextSurface Shown(string markdown, double width = 640,
                                          System.Func<string, string, LinkLook?>? decorate = null)
     {
-        var view = new NexaTextSurface { LinkDecorator = decorate, Document = new EditedDocument(markdown) };
+        var view = new NexaTextSurface { WrittenIn = ContentLanguages.MarkdownLanguage, LinkDecorator = decorate, Document = new EditedDocument(markdown) };
         Settle(view, width);
         return view;
     }

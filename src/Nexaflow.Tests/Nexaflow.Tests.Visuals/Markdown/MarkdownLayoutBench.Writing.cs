@@ -122,7 +122,7 @@ public partial class MarkdownLayoutBench
             Environment.Exit(3);
         });
 
-        Sized("markdown", null, GeneratedProse, Asked, Said, Kept, Skipped);
+        Sized("markdown", ContentLanguages.MarkdownLanguage, GeneratedProse, Asked, Said, Kept, Skipped);
         Sized("code", "csharp", GeneratedCode, Asked, Said, Kept, Skipped);
         Sized("rtf", RtfParser.Language, GeneratedRtf, Asked, Said, Kept, Skipped, (text, at) => WordNear(text, at, RichTextWordRuns, @"\pard"));
         Sized("odt", OdtParser.Language, GeneratedOdt, Asked, Said, Kept, Skipped, (text, at) => WordNear(text, at, OpenTextWordRuns, "<office:text>"));
@@ -134,7 +134,7 @@ public partial class MarkdownLayoutBench
 
             var (text, start, end) = FencedCode(fence);
 
-            Kept(WritingIn($"prose-with-{fence / (1024 * 1024)}-mb-fence", "nested", text, null,
+            Kept(WritingIn($"prose-with-{fence / (1024 * 1024)}-mb-fence", "nested", text, ContentLanguages.MarkdownLanguage,
                            [("in the fence", WordStartNear(text, (start + end) / 2)), ("after the fence", WordStartNear(text, (end + text.Length) / 2))],
                            null, Said, out _, out _, past: (start, end)));
         }
@@ -187,7 +187,7 @@ public partial class MarkdownLayoutBench
     /// <paramref name="kind"/> made at every size by <paramref name="make"/> and written in at its top, middle and end — each place where
     /// <paramref name="placed"/> finds a word near it, or the start of the word there where nothing says.
     /// </summary>
-    private static void Sized(string kind, string? writtenIn, Func<int, string> make, Func<string, bool> asked, Action<string> said,
+    private static void Sized(string kind, string writtenIn, Func<int, string> make, Func<string, bool> asked, Action<string> said,
                               Action<Dictionary<string, object>> kept, Action<string, string> skipped, Func<string, int, int>? placed = null)
     {
         (int Size, TimeSpan Opened)? last = null;
@@ -221,7 +221,7 @@ public partial class MarkdownLayoutBench
     /// One document, opened on a surface in a window and written in: each step timed until the window has nothing left to do, with
     /// what it allocated. <paramref name="places"/> are where keystrokes are timed, in the order they come in the document.
     /// </summary>
-    private static Dictionary<string, object> WritingIn(string name, string kind, string text, string? writtenIn,
+    private static Dictionary<string, object> WritingIn(string name, string kind, string text, string writtenIn,
                                                         IReadOnlyList<(string Name, int At)> places, (int Offset, double Ms)? reached,
                                                                                                                                                                 Action<string> said, out TimeSpan opened, out (int Offset, double Ms)? farthest,
                                                                                                             (int Start, int End)? past = null)

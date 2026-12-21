@@ -33,9 +33,9 @@ public class SolverSettingsJourneyTests : OptionsOverlayJourney
         // ── Options → Solver ─────────────────────────────────────────────────────
         var list = OpenOptions();
         SelectSection(list, "Solver", "cfg_StartMode");
-        Check("Start in: Latex", () => Choose("cfg_StartMode", "Latex"));
-        Check("Angles: Radians", () => Choose("cfg_Angles", "Radians"));
-        Check("Decimal places: 2", () => Choose("cfg_DecimalPlaces", "2"));
+        Check("Start in: Latex", () => ChooseSetting("cfg_StartMode", "Latex"));
+        Check("Angles: Radians", () => ChooseSetting("cfg_Angles", "Radians"));
+        Check("Decimal places: 2", () => ChooseSetting("cfg_DecimalPlaces", "2"));
         Check("Show palette: off", () => SetToggle("Options_Toggle", false));
         Check("Save keeps them and closes Options", () =>
             PressNth("Options_Save", 0) && WaitForFs(() => WaitForId("Chrome_OptionsPanel", 1) is null, 5));
@@ -74,23 +74,6 @@ public class SolverSettingsJourneyTests : OptionsOverlayJourney
 
         AssertJourney();
     }
-
-    /// <summary>Picks <paramref name="display"/> in a setting's list, and says whether it is what the list now shows.</summary>
-    private bool Choose(string automationId, string display)
-    {
-        if (WaitForId(automationId, 5)?.AsComboBox() is not { } choice) return false;
-        try
-        {
-            choice.Select(display);
-            choice.Collapse();
-        }
-        catch { return false; }
-        return WaitForFs(() => Shows(choice, display), 3);
-    }
-
-    /// <summary>Whether a closed list shows <paramref name="display"/> as its choice: the words it draws, as a reader sees them.</summary>
-    private static bool Shows(AutomationElement choice, string display) =>
-        choice.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Name == display);
 
     /// <summary>
     /// Presses the first symbol the navigator reaches, opening the first group of each ring until a ring of symbols, and gives its

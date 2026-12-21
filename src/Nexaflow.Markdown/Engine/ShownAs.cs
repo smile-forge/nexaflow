@@ -10,9 +10,6 @@ namespace Nexaflow.Markdown.Engine;
 /// <param name="Style">The look the content is drawn in: its colours, its text size, the screen's pixels.</param>
 public sealed record ShownAs(LayoutStyle Style)
 {
-    /// <summary>The language the content is written in, where it is one language rather than a markdown document; null for a document.</summary>
-    public string? Language { get; init; }
-
     /// <summary>Whether nobody may write in it. What is read can still be picked out, searched and copied from.</summary>
     public bool IsReadOnly { get; init; }
 
