@@ -50,7 +50,7 @@ public static class ProjectReadouts
         string.IsNullOrWhiteSpace(project.DescriptionPreview) ? project.CountsForModel : project.DescriptionPreview);
 
     /// <summary>One backlog item as the detail page shows it to the assistant.</summary>
-    public readonly record struct BacklogLine(string Title, string StatusLabel);
+    public readonly record struct BacklogLine(string Title, string StatusLabel, BacklogAssignee Assignee, string WaitingOn);
 
     /// <summary>The project detail page as the assistant sees it: the project, the start of its description, its
     /// completion criteria and its backlog with each item's status.</summary>
@@ -74,7 +74,7 @@ public static class ProjectReadouts
         parts.Add(backlog.Count == 0
             ? "No backlog items."
             : $"{backlog.Count} backlog item(s): "
-              + string.Join("; ", backlog.Take(ItemsNamed).Select(b => $"{Truncate(b.Title, 50)} [{b.StatusLabel}]"))
+              + string.Join("; ", backlog.Take(ItemsNamed).Select(b => $"{Truncate(b.Title, 50)} [{b.StatusLabel}{(b.Assignee == BacklogAssignee.Nobody ? string.Empty : $", for {AssigneeWord(b.Assignee)}")}{(b.WaitingOn.Length == 0 ? string.Empty : $", waiting on {Truncate(b.WaitingOn, 40)}")}]"))
               + (backlog.Count > ItemsNamed ? "; …" : string.Empty) + ".");
 
         parts.Add("Use read_project for the full description, criteria and backlog detail, or read_backlog_item to read a single item.");
@@ -121,6 +121,14 @@ public static class ProjectReadouts
             $"- {ProjectTimes.Shown(entry.At)} {(entry.By == ProjectActor.Agent ? "agent" : "user")}: {Change(entry, config)}");
         return string.Join("\n", shown) + (entries.Count > count ? $"\n({entries.Count - count} earlier change(s) not shown)" : string.Empty);
     }
+
+    /// <summary>What <c>read_project_conversations</c> answers: each conversation, what it came to and what was decided in it.</summary>
+    public static string Conversations(IReadOnlyList<LinkedConversation> conversations) => conversations.Count == 0
+        ? "No conversations have been started from this project."
+        : string.Join("\n\n", conversations.Select(one =>
+            $"### {one.Title}\n**ID:** {one.Id}\n**Started:** {ProjectTimes.Shown(one.StartedAt)}\n"
+            + (one.Summary.Length > 0 ? one.Summary : "_Not summarised yet._")
+            + string.Concat(one.Decisions.Select(decision => $"\n- Decided: {decision}"))));
 
     private static string Change(ProjectActivityEntry entry, ProjectsConfig config) => entry.Kind switch
     {

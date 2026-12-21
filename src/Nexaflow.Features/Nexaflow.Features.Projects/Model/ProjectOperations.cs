@@ -53,7 +53,8 @@ public class ProjectOperations : IProjectTools
 
     private readonly TimeProvider _clock;
 
-    private DateTime Now => _clock.GetUtcNow().UtcDateTime;
+    /// <summary>The time a change made now is dated, in UTC.</summary>
+    public DateTime Now => _clock.GetUtcNow().UtcDateTime;
 
     /// <summary>Who the changes made now are recorded as made by.</summary>
     public ProjectActor Actor { get; private set; } = ProjectActor.Person;
@@ -342,6 +343,15 @@ public class ProjectOperations : IProjectTools
     }
 
     public ProjectInfo GetProjectInfo(string folderName) => LoadProject(folderName);
+
+    /// <summary>What the project is known by wherever its folder goes. One whose file was written by hand without an id is given one.</summary>
+    public Guid GetProjectId(string folderName)
+    {
+        var projectDir = WritableProject(folderName);
+        var info       = ProjectStore.ReadHeader(projectDir, folderName);
+        if (info.Id == Guid.Empty) ProjectStore.WriteHeader(projectDir, info);
+        return info.Id;
+    }
 
     /// <summary>When anything in the project last changed, or null for one never written.</summary>
     public DateTime? GetLastUpdate(string folderName)

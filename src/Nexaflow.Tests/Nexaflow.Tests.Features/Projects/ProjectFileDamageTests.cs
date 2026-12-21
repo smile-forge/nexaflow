@@ -56,7 +56,7 @@ public class ProjectFileDamageTests
     ];
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-store-damage")]
     [DataRow(Truncated, DisplayName = "cut short")]
     [DataRow("not json at all", DisplayName = "not JSON")]
     [DataRow("[1, 2]", DisplayName = "not an object")]
@@ -81,7 +81,7 @@ public class ProjectFileDamageTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-store-damage")]
     public void AFileAnotherProgramHolds_IsUnreadableRatherThanEmpty()
     {
         var folder = Write("alpha", """{ "SchemaVersion": 2, "Name": "Alpha" }""");
@@ -136,7 +136,7 @@ public class ProjectFileDamageTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-store-damage")]
     public void AnItemThatCannotBeRead_IsNamed_AndNeverWrittenOver()
     {
         Directory.CreateDirectory(Path.Combine(_root, "alpha"));

@@ -44,8 +44,21 @@ public static class UiFixtures
         var archive = Path.Combine(ProjectsRoot, "_archive");
 
         Directory.CreateDirectory(archive);
-        WriteProject(ProjectsAlpha, "Alpha", "The alpha project.");
-        WriteProject(Path.Combine(shelf, "Gamma"), "Gamma", "A shelved project.");
+        const string alpha = "a1fa0000-0000-0000-0000-000000000001";
+        WriteProject(ProjectsAlpha, alpha, "Alpha", "The alpha project.", ("First task", "NotStarted"), ("Task under way", "AwaitingDesign"));
+        WriteProject(Path.Combine(shelf, "Gamma"), "a1fa0000-0000-0000-0000-000000000002", "Gamma", "A shelved project.", ("First task", "NotStarted"));
+
+        // A conversation started from Alpha, which its overview lists.
+        var talk = Directory.CreateDirectory(Path.Combine(ProjectsRoot, "Contexts", "Default", "Conversations", "projects-journey")).FullName;
+        File.WriteAllText(Path.Combine(talk, "conversation.json"), $$"""
+        {
+          "Id": "projects-journey",
+          "StartedAt": "2026-01-02T09:00:00",
+          "Title": "Plan: Task under way",
+          "Messages": [],
+          "Origin": { "Kind": "project", "Id": "{{alpha}}" }
+        }
+        """);
 
         // Only the Contexts subtree is staged into a test's throwaway config dir; the project folders stay
         // here, so the config points at them. The paths are anchored on RootToken rather than written out:
@@ -67,20 +80,27 @@ public static class UiFixtures
         File.WriteAllText(Path.Combine(cfgDir, "config_0.0.0.1.json"), json);
     }
 
-    private static void WriteProject(string folder, string name, string description)
+    /// <summary>A project as its <c>.nf</c> folder keeps it, made afresh. Its ids are fixed, so seeding again writes the same files.</summary>
+    private static void WriteProject(string folder, string id, string name, string description, params (string Title, string Status)[] items)
     {
-        var items = Directory.CreateDirectory(Path.Combine(folder, ".nf", "items")).FullName;
+        var store = Path.Combine(folder, ".nf");
+        if (Directory.Exists(store)) Directory.Delete(store, recursive: true);
+        File.Delete(Path.Combine(Directory.CreateDirectory(folder).FullName, ".project"));
+
+        var itemsFolder = Directory.CreateDirectory(Path.Combine(store, "items")).FullName;
         var json = $$"""
         {
           "SchemaVersion": 3,
-          "Id": "{{Guid.NewGuid()}}",
+          "Id": "{{id}}",
           "Name": {{Str(name)}},
           "Description": {{Str(description)}},
           "CompletionCriteria": [ { "Text": "ships", "Status": "Should" } ]
         }
         """;
-        File.WriteAllText(Path.Combine(folder, ".nf", "project.json"), json);
-        File.WriteAllText(Path.Combine(items, $"{Guid.NewGuid()}.md"), "---\ntitle: First task\nstatus: NotStarted\nrank: 1024\n---\ndo it");
+        File.WriteAllText(Path.Combine(store, "project.json"), json);
+        for (var i = 0; i < items.Length; i++)
+            File.WriteAllText(Path.Combine(itemsFolder, $"00000000-0000-0000-0000-{i + 1:D12}.md"),
+                              $"---\ntitle: {items[i].Title}\nstatus: {items[i].Status}\nrank: {(i + 1) * 1024}\n---\ndo it");
     }
 
     // ── Git ───────────────────────────────────────────────────────────────────

@@ -189,6 +189,7 @@ public class ProjectsViewTests
     [TestMethod]
     [CoversNode("projects-detail")]
     [CoversNode("projects-backlog-editor")]
+    [CoversNode("projects-backlog-owner")]
     public void TheDetailTab_EditsTheSelectedItem_OfferingSaveOnlyForEditsNotYetSaved() => HeadlessShell.Run(() =>
     {
         var config = Config();
@@ -196,9 +197,10 @@ public class ProjectsViewTests
         var page = new ProjectDetailViewModel(ops, config, "alpha");
         var window = Show(new ProjectDetailView(page));
 
-        Assert.AreEqual(1, page.SelectedTabIndex, "a project with a description opens on its backlog");
+        page.SelectedTabIndex = ProjectDetailViewModel.BacklogTab;
+        Settle(window);
         CollectionAssert.IsSubsetOf(
-            new[] { "ProjectDetailView", "Projects_Tab_Details", "Projects_Tab_Backlog", "Projects_Detail_NewTodoTitle",
+            new[] { "ProjectDetailView", "Projects_Tab_Overview", "Projects_Tab_Details", "Projects_Tab_Backlog", "Projects_Detail_NewTodoTitle",
                     "Projects_Detail_AddTodo", "Projects_Detail_Backlog", "Projects_Detail_RowProgress" },
             Ids(window).ToArray());
 
@@ -234,12 +236,34 @@ public class ProjectsViewTests
     });
 
     [TestMethod]
+    [CoversNode("projects-overview-items")]
+    public void TheOverview_IsWhatAProjectOpensOn_AndItsRowsShowTheItemInTheBacklog() => HeadlessShell.Run(() =>
+    {
+        var config = Config();
+        var ops = Seed(config, "alpha", "First task", "Second task");
+        var second = ops.GetProjectInfo("alpha").Backlog[1].Id;
+        ops.ProgressToDo("alpha", second);
+        var page = new ProjectDetailViewModel(ops, config, "alpha");
+        var window = Show(new ProjectDetailView(page));
+
+        Assert.AreEqual(ProjectDetailViewModel.OverviewTab, page.SelectedTabIndex);
+        CollectionAssert.Contains(Texts(window), Str.Format("Projects.Change.AddedFormat", "First task"));
+        CollectionAssert.Contains(Texts(window), Str.Get("Projects.Overview.NothingWaiting"));
+
+        Named<Button>(window, "Projects_Overview_OpenItem").Command!.Execute(page.Overview.UnderWay.Single());
+        Settle(window);
+        Assert.AreEqual(ProjectDetailViewModel.BacklogTab, page.SelectedTabIndex);
+        Assert.AreEqual(second, page.SelectedItem?.Id);
+        window.Close();
+    });
+
+    [TestMethod]
     [CoversNode("projects-backlog-reorder")]
     public void TheBacklogBoard_IsReorderedByDragging() => HeadlessShell.Run(() =>
     {
         var config = Config();
         var ops = Seed(config, "alpha", "First task", "Second task");
-        var page = new ProjectDetailViewModel(ops, config, "alpha");
+        var page = new ProjectDetailViewModel(ops, config, "alpha") { SelectedTabIndex = ProjectDetailViewModel.BacklogTab };
         var window = Show(new ProjectDetailView(page));
 
         Assert.AreSame(page.MoveBacklogItemCommand, DragReorder.GetCommand(Named<ListBox>(window, "Projects_Detail_Backlog")));

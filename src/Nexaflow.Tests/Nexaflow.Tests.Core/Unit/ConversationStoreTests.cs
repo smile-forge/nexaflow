@@ -40,6 +40,7 @@ public class ConversationStoreTests
     public void Save_ThenLoad_RoundTripsConversation()
     {
         var conv = SampleConversation("conv-1", "Greeting");
+        conv.Origin = new ConversationOrigin("project", "p-1", "item-1");
         ConversationStore.Save(_dir, conv);
 
         // Lands in its own id-named sub-folder.
@@ -49,6 +50,7 @@ public class ConversationStoreTests
         Assert.AreEqual(1, loaded.Count);
         Assert.AreEqual("conv-1",   loaded[0].Id);
         Assert.AreEqual("Greeting", loaded[0].Title);
+        Assert.AreEqual(conv.Origin, loaded[0].Origin);
         Assert.AreEqual(new DateTime(2024, 1, 2, 3, 4, 5), loaded[0].StartedAt);
         Assert.AreEqual(2, loaded[0].Messages.Count);
         Assert.AreEqual("hello", loaded[0].Messages[0].Text);

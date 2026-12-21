@@ -12,7 +12,7 @@ namespace Nexaflow.Features.Projects.Model;
 public sealed record BacklogAiRequest(ConversationRecord Conversation, string Prompt)
 {
     /// <summary>The request for one item: to carry it out, or with <paramref name="plan"/> to plan how to.</summary>
-    public static BacklogAiRequest For(bool plan, string projectName, string projectPath,
+    public static BacklogAiRequest For(bool plan, ConversationOrigin origin, string projectName, string projectPath,
                                        string itemTitle, string statusLabel, string itemDescription)
     {
         var lead = plan
@@ -29,6 +29,7 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
 
         var conversation = new ConversationRecord
         {
+            Origin = origin,
             Title = plan
                 ? Str.Format("Projects.Detail.PlanConversationFormat", itemTitle)
                 : Str.Format("Projects.Detail.TaskConversationFormat", itemTitle),

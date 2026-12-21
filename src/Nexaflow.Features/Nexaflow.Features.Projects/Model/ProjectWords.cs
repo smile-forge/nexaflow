@@ -18,4 +18,23 @@ public static class ProjectWords
         assignee == BacklogAssignee.Nobody ? null : Assignee(assignee),
         waitingOn.Length == 0 ? null : Str.Format("Projects.Detail.WaitingOnFormat", waitingOn),
     }.OfType<string>());
+
+    public static string Actor(ProjectActor actor) =>
+        actor == ProjectActor.Agent ? Str.Get("Projects.Assignee.Agent") : Str.Get("Projects.Actor.You");
+
+    /// <summary>What a change was, as a line of the overview.</summary>
+    public static string Change(ProjectActivityEntry entry, ProjectsConfig config) => entry.Kind switch
+    {
+        ProjectChangeKind.ProjectUpgraded => Str.Get("Projects.Change.Upgraded"),
+        ProjectChangeKind.DetailsEdited   => Str.Get("Projects.Change.Details"),
+        ProjectChangeKind.CriteriaChanged => Str.Get("Projects.Change.Criteria"),
+        ProjectChangeKind.ItemAdded       => Str.Format("Projects.Change.AddedFormat", entry.Title),
+        ProjectChangeKind.ItemEdited      => Str.Format("Projects.Change.EditedFormat", entry.Title),
+        ProjectChangeKind.ItemStatusSet   => Str.Format("Projects.Change.StatusFormat", entry.Title, config.Resolve(entry.To ?? string.Empty).Label),
+        ProjectChangeKind.ItemMoved       => Str.Format("Projects.Change.MovedFormat", entry.Title),
+        ProjectChangeKind.ItemAssigned    => Str.Format("Projects.Change.AssignedFormat", entry.Title, Assignee(ProjectStore.AssigneeNamed(entry.To))),
+        ProjectChangeKind.ItemWaitingOn   => entry.To is null ? Str.Format("Projects.Change.NotWaitingFormat", entry.Title)
+                                                              : Str.Format("Projects.Change.WaitingFormat", entry.Title, entry.To),
+        _                                 => Str.Format("Projects.Change.DeletedFormat", entry.Title),
+    };
 }

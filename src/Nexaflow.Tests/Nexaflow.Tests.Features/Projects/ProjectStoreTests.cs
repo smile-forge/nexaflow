@@ -48,7 +48,7 @@ public class ProjectStoreTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-store-item-files")]
     [DataRow("plain")]
     [DataRow("a: b # c")]
     [DataRow("\"quoted\" and 'more'")]
@@ -83,7 +83,7 @@ public class ProjectStoreTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-store-item-files")]
     public void WhatIsNotKnownHere_StaysInTheFile()
     {
         var item = _ops.AddToDo("alpha", "One");
@@ -151,7 +151,7 @@ public class ProjectStoreTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-history")]
     public void TheHistory_SaysWhatWhenAndWho()
     {
         var id = _ops.AddToDo("alpha", "One");
@@ -172,7 +172,7 @@ public class ProjectStoreTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-history")]
     public void APersonStillTyping_IsOneLineOfHistory_AndTheAssistantsEveryEditIsItsOwn()
     {
         _ops.ModifyProjectHeader("alpha", "A", "");
@@ -187,7 +187,7 @@ public class ProjectStoreTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-history")]
     public void AHistoryLineThatCannotBeRead_IsPassedOver_AndTheNextIsStillKept()
     {
         _ops.AddToDo("alpha", "One");
@@ -200,7 +200,7 @@ public class ProjectStoreTests
     }
 
     [TestMethod]
-    [CoversNode("projects-detail")]
+    [CoversNode("projects-follow-files")]
     public void AnOpenPage_ShowsWhatIsChangedElsewhere_AndKeepsEditsNotSaved()
     {
         var one = _ops.AddToDo("alpha", "One");
@@ -231,7 +231,7 @@ public class ProjectStoreTests
     }
 
     [TestMethod]
-    [CoversNode("projects-detail")]
+    [CoversNode("projects-follow-files")]
     public void AnItemDeletedElsewhereWhileBeingEdited_IsPutBackWhenSaved()
     {
         var one = _ops.AddToDo("alpha", "One");

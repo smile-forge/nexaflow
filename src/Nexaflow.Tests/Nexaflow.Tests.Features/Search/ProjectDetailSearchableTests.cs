@@ -127,11 +127,11 @@ public class ProjectDetailSearchableTests : SearchableContentConformanceTests
     public void SearchingFromTheDetailsTab_SwitchesToTheBacklog() => WithPage(async page =>
     {
         var vm = (ProjectDetailViewModel)page;
-        Assert.AreEqual(0, vm.SelectedTabIndex, "this project has no description, so it opens on Details");
+        vm.SelectedTabIndex = ProjectDetailViewModel.DetailsTab;
 
         await vm.SearchAsync(Query("alpha42"), display: true, default);
 
-        Assert.AreEqual(1, vm.SelectedTabIndex,
+        Assert.AreEqual(ProjectDetailViewModel.BacklogTab, vm.SelectedTabIndex,
             "answering about a list the user cannot see would be worse than not answering");
         CollectionAssert.AreEquivalent(new[] { ByTitle, ByDetail }, Visible(vm));
     });

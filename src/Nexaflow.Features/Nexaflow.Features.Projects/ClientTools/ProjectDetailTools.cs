@@ -6,9 +6,10 @@ using Nexaflow.Features.Projects.ViewModels;
 namespace Nexaflow.Features.Projects.ClientTools;
 
 /// <summary>
-/// What the person does on a project's page: read its history, write its header, keep its completion criteria, and work its backlog -
-/// add, edit, assign, move through the statuses and delete items - and bring an old project's file up to date. Each leaves the page
-/// as the page's own controls do. All but the history change the project's files, so each asks first, as a file-system delete does.
+/// What the person does on a project's page: read its history and conversations and open what they name, write its header, keep its
+/// completion criteria, work its backlog - add, edit, assign, move through the statuses and delete items - and bring an old
+/// project's file up to date. Each leaves the page as the page's own controls do. Those that change the project's files ask first,
+/// as a file-system delete does.
 /// </summary>
 internal static class ProjectDetailTools
 {
@@ -26,7 +27,50 @@ internal static class ProjectDetailTools
                 if (ToolArgs.Str(args, "count", "limit") is { } given && (!int.TryParse(given, out count) || count < 1))
                     return ToolResult.Error("'count' must be a whole number, 1 or more.");
                 return ToolResult.Ok("project history", ProjectReadouts.History(vm.Activity(), vm.Config, count));
-            })),
+                        })),
+
+                    new DelegateClientTool(
+                        "read_project_conversations",
+                        "Read the conversations started from this project's backlog items, newest first: each one's title, id, summary and what was decided in it.",
+                        [],
+                        ToolSafety.SafeOperation,
+                        async (_, _) =>
+                        {
+                            if (vm.IsUnreadable) return ToolResult.Error($"The project's file cannot be read: {vm.ReadFailure}");
+                            return ToolResult.Ok("project conversations", ProjectReadouts.Conversations(await vm.Overview.ReadConversationsAsync()));
+                        }),
+
+                    new DelegateClientTool(
+                        "open_project_conversation",
+                        "Open one of the project's conversations in a tab for the user, as pressing it on the Overview tab does. read_project_conversations lists them.",
+                        [ new ClientToolParameter("conversation", "The conversation's title or id.") ],
+                        ToolSafety.SafeOperation,
+                        async (args, _) =>
+                        {
+                            if (vm.IsUnreadable) return ToolResult.Error($"The project's file cannot be read: {vm.ReadFailure}");
+                            var key = ToolArgs.Str(args, "conversation", "id", "title");
+                            if ((await vm.Overview.ReadConversationsAsync()).FirstOrDefault(one => string.Equals(one.Id, key, StringComparison.OrdinalIgnoreCase)
+                                                                                               || string.Equals(one.Title, key, StringComparison.OrdinalIgnoreCase)) is not { } named)
+                                return ToolResult.Error($"No conversation of this project matching '{key}'.");
+                            return await vm.RunOnUiAsync(() =>
+                            {
+                                vm.OpenConversation(named.Id);
+                                return ToolResult.Ok($"opened '{named.Title}'", $"Opened the conversation '{named.Title}' in a tab.");
+                            });
+                        }),
+
+                    new DelegateClientTool(
+                        "show_backlog_item",
+                        "Show the user a backlog item: the Backlog tab with the item selected, as pressing it on the Overview tab does. Changes nothing.",
+                        [ new ClientToolParameter("item", "Backlog item title or id. Optional - defaults to the selected item.", Required: false) ],
+                        ToolSafety.SafeOperation,
+                        (args, _) => vm.RunOnUiAsync(() =>
+                        {
+                            if (vm.IsUnreadable) return ToolResult.Error($"The project's file cannot be read: {vm.ReadFailure}");
+                            if (ItemNamed(vm, args) is not { } item) return NoItem(vm, args);
+                            vm.ShowItem(item.Id);
+                            return ToolResult.Ok($"showing '{item.Title}'", $"The Backlog tab shows '{item.Title}'.");
+                        })),
 
         new DelegateClientTool(
             "add_backlog_item",

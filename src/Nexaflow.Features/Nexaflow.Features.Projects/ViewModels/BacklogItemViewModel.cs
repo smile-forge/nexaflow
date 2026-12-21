@@ -64,6 +64,12 @@ public partial class BacklogItemViewModel : ObservableObject
     /// <summary>Who it is for and what holds it up, as last saved: what its row says after its status.</summary>
     public string RowNote => ProjectWords.RowNote(Assignee, _savedWaitingOn);
 
+    /// <summary>What holds it up, as last saved.</summary>
+    internal string SavedWaitingOn => _savedWaitingOn;
+
+    /// <summary>Whether something holds it up, as last saved.</summary>
+    internal bool IsWaiting => _savedWaitingOn.Length > 0;
+
     /// <summary>Whether the title, the detail or the wait differs from what was last saved.</summary>
     public bool HasUnsavedChanges =>
         !string.Equals(Title, _savedTitle, StringComparison.Ordinal)

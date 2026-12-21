@@ -41,6 +41,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     {
         foreach (var watch in _watches) watch.Dispose();
         _watches.Clear();
+        Overview.Leave();
         Answering?.Dispose();
     }
 
@@ -106,7 +107,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     private bool _loading;
 
     public ProjectDetailViewModel(ProjectOperations ops, ProjectsConfig config, string folderName,
-                                  IShellServices? shell = null, IAIService? ai = null)
+                                  IShellServices? shell = null, IAIService? ai = null, ProjectVisits? visits = null)
     {
         _svc         = ops;
         _config      = config;
@@ -114,10 +115,49 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         _shell       = shell;
         _ai          = ai;
         Answering    = ai?.Gate(AiAbility.GeneralIntelligence);
+        Overview     = new ProjectOverviewViewModel(this, ops, shell, ai, visits);
         _projectPath = System.IO.Path.Combine(ops.RootPath, folderName);
         DescriptionDocument.Changed += (_, _) => DescriptionWritten();
         Load();
+
+        var nothingYet = string.IsNullOrWhiteSpace(Description) && Backlog.Count == 0 && CompletionCriteria.Count == 0;
+        SelectedTabIndex = nothingYet ? DetailsTab : OverviewTab;
     }
+
+    /// <summary>The tabs, in the order they stand.</summary>
+    public const int OverviewTab = 0;
+    public const int DetailsTab  = 1;
+    public const int BacklogTab  = 2;
+
+    /// <summary>What the Overview tab shows.</summary>
+    public ProjectOverviewViewModel Overview { get; }
+
+    partial void OnSelectedTabIndexChanged(int value) => ShowOverview();
+
+    /// <summary>Brings the overview up to date, while it is the tab that shows.</summary>
+    private void ShowOverview()
+    {
+        if (SelectedTabIndex != OverviewTab) return;
+        ShowOverviewItems();
+        _ = Overview.ShowConversationsAsync();
+    }
+
+    private void ShowOverviewItems()
+    {
+        if (SelectedTabIndex == OverviewTab) Overview.Show(IsUnreadable ? [] : Activity(), Backlog);
+    }
+
+    /// <summary>Shows an item in the backlog, selected; false when the backlog has none with that id.</summary>
+    internal bool ShowItem(Guid id)
+    {
+        if (Backlog.FirstOrDefault(row => row.Id == id) is not { } row) return false;
+        if (!IsShown(row)) ClearSearch();
+        SelectedItem     = row;
+        SelectedTabIndex = BacklogTab;
+        return true;
+    }
+
+    internal void OpenConversation(string id) => _shell?.OpenTab("Conversation", new() { ["conversationId"] = id });
 
     [RelayCommand]
     private void Refresh() => Load();
@@ -135,7 +175,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         SelectedItem = null;
         Backlog.Clear();
         ShowProject();
-        SelectedTabIndex = string.IsNullOrWhiteSpace(Description) ? 0 : 1;   // a project not described yet opens where it is described
+        ShowOverview();
 
         if (NeedsUpgrade) _ = PromptUpgradeAsync();
     }
@@ -146,6 +186,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     {
         if (!TryRead(out var info)) return;
         Show(info);
+        ShowOverviewItems();
     }
 
     private void ShowProject() => Show(TryRead(out var info) ? info : new ProjectInfo { Name = FolderName });   // shown while it cannot be read: never saved
@@ -169,6 +210,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         _loading = true;
         try
         {
+            Overview.Visit(info.Id);
             ProjectName  = string.IsNullOrWhiteSpace(info.Name) ? FolderName : info.Name;
             Description  = info.Description;
             SolutionFile = info.SolutionFile;
@@ -439,7 +481,10 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         item ??= SelectedItem;
         if (item is null || _shell is null || _ai is null) return;
 
-        var request = BacklogAiRequest.For(plan, ProjectName, _projectPath, item.Title, item.StatusLabel, item.Description);
+        var project = Guid.Empty;
+        if (!TrySave(() => project = _svc.GetProjectId(FolderName))) return;
+
+        var request = BacklogAiRequest.For(plan, ProjectConversations.OriginOf(project, item.Id), ProjectName, _projectPath, item.Title, item.StatusLabel, item.Description);
         try { await _ai.SaveConversationAsync(request.Conversation); } catch { return; }
 
         _shell.OpenTab("Conversation", new()
@@ -454,7 +499,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     public string GetContext() => IsUnreadable ? ProjectReadouts.UnreadableContext(ProjectName, ReadFailure!) : ProjectReadouts.DetailContext(
         ProjectName, NeedsUpgrade, Description,
         [.. CompletionCriteria.Select(c => c.ToModel())],
-        [.. Backlog.Select(b => new ProjectReadouts.BacklogLine(b.Title, b.StatusLabel))]);
+        [.. Backlog.Select(b => new ProjectReadouts.BacklogLine(b.Title, b.StatusLabel, b.Assignee, b.SavedWaitingOn))]);
 
     /// <summary>Scope = this project's folder path, so two Project Detail tabs stay distinguishable when pinned together
     /// and the tools act only within this project.</summary>

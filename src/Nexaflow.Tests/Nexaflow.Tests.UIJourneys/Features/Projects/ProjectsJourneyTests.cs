@@ -113,6 +113,13 @@ public class ProjectsJourneyTests : UiJourneyTestBase
                   () => WaitForId("ProjectDetailView", 10) is not null);
         CheckPresent("Project Details tab", "Projects_Tab_Details");
 
+        // It opens on what has been happening: the seeded item under way, and the conversation started from the project.
+        CheckPresent("Overview tab", "Projects_Tab_Overview");
+        CheckPresent("The project's conversation", "Projects_Overview_OpenConversation", 10);
+        CheckDoes("An item under way opens in the backlog", "Projects_Overview_OpenItem",
+                  () => WaitForId("Projects_Detail_SaveItem", 5) is not null);
+        CheckDoes("Back to the overview", "Projects_Tab_Overview", () => WaitForId("Projects_Overview_OpenItem", 5) is not null);
+
         // The acceptance-criteria controls are not checked here: that row is stamped per criterion and the
         // seeded project has none, nor is the add button present on this tab for it, so the section wants
         // project state the fixture does not carry. They stay in the ratchet — and deliberately unnamed

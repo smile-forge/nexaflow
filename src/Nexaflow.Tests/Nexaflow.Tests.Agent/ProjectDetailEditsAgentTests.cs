@@ -23,13 +23,19 @@ public class ProjectDetailEditsAgentTests
     private static ProjectDetailViewModel Model(OpenedPage page) => (ProjectDetailViewModel)page.ViewModel;
 
     private static async Task<(OpenedPage Hand, OpenedPage Agent, ProjectsConfig HandConfig, ProjectsConfig AgentConfig)> TwoPagesAsync(
-        DoubledShell? handShell = null, DoubledShell? agentShell = null, Action<ProjectsConfig>? prepare = null, string folder = ProjectFixture.Folder)
+        DoubledShell? handShell = null, DoubledShell? agentShell = null, Action<ProjectsConfig>? prepare = null, string folder = ProjectFixture.Folder,
+        int tab = ProjectDetailViewModel.BacklogTab)
     {
         var (handConfig, agentConfig) = (ProjectFixture.Create(), ProjectFixture.Create());
         prepare?.Invoke(handConfig);
         prepare?.Invoke(agentConfig);
         var byHand  = await OpenedPage.OpenAsync(PageSamples.ProjectPageOver(handConfig, handShell, folder));
         var byAgent = await OpenedPage.OpenAsync(PageSamples.ProjectPageOver(agentConfig, agentShell, folder));
+        foreach (var page in new[] { byHand, byAgent })
+        {
+            Model(page).SelectedTabIndex = tab;
+            page.Settle();
+        }
         return (byHand, byAgent, handConfig, agentConfig);
     }
 
@@ -92,6 +98,7 @@ public class ProjectDetailEditsAgentTests
     [AgentCovers("action:Projects/Projects_Detail_Assignee")]
     [AgentCovers("action:Projects/Projects_Detail_WaitingOn")]
     [CoversNode("projects-ai-act-edit-backlog-item")]
+    [CoversNode("projects-ai-act-read-project-history")]
     public void EditBacklogItem_SavesTheItemAsItsSaveButtonDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
     {
         var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
@@ -223,7 +230,7 @@ public class ProjectDetailEditsAgentTests
         var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
         using var _ = byHand;
         using var __ = byAgent;
-        Model(byHand).SelectedTabIndex = 0;
+        Model(byHand).SelectedTabIndex = ProjectDetailViewModel.DetailsTab;
         byHand.Settle();
 
         byHand.Press("Projects_Detail_AddCriterion");
@@ -303,6 +310,64 @@ public class ProjectDetailEditsAgentTests
         {
             var folder = Directory.CreateDirectory(Path.Combine(config.ProjectDirectory, "legacy")).FullName;
             File.WriteAllText(Path.Combine(folder, ".project"), """{ "name": "Legacy", "description": "Saved long ago.", "objectives": ["Ship it"] }""");
+        }
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/show_backlog_item")]
+    [AgentCovers("tool:ProjectDetail/read_project_conversations")]
+    [AgentCovers("tool:ProjectDetail/open_project_conversation")]
+    [AgentCovers("action:Projects/Projects_Overview_OpenItem")]
+    [AgentCovers("action:Projects/Projects_Overview_OpenConversation")]
+    [CoversNode("projects-ai-act-read-project-conversations")]
+    [CoversNode("projects-ai-act-open-project-conversation")]
+    [CoversNode("projects-ai-act-show-backlog-item")]
+    public void TheOverviewsItemsAndConversations_AreOpenedAsItsRowsDo() => UiTurns.OnUi(async () =>
+    {
+        const string item = "Draw the legend";
+        var (handShell, agentShell) = (new DoubledShell(), new DoubledShell());
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync(handShell, agentShell, config =>
+        {
+            var ops = new ProjectOperations(config);
+            ops.ProgressToDo(ProjectFixture.Folder, ops.GetProjectInfo(ProjectFixture.Folder).Backlog.Single(i => i.Title == item).Id);
+        }, tab: ProjectDetailViewModel.OverviewTab);
+        using var _ = byHand;
+        using var __ = byAgent;
+        var handTalk  = await PlannedAsync(byHand, handConfig);
+        var agentTalk = await PlannedAsync(byAgent, agentConfig);
+
+        byHand.Press("Projects_Overview_OpenConversation");
+        var read = await byAgent.CalledAsync("read_project_conversations");
+        StringAssert.Contains(read.AnswerToStep(0), "Agreed what it shows.");
+        StringAssert.Contains(read.AnswerToStep(0), "Use four colours");
+        await byAgent.CalledAsync("open_project_conversation", new JsonObject { ["conversation"] = "Plan the legend" });
+        CollectionAssert.AreEqual(new[] { "Conversation" }, handShell.Opened);
+        CollectionAssert.AreEqual(handShell.Opened, agentShell.Opened);
+        Assert.AreEqual(handTalk, handShell.OpenedWith.Single()!["conversationId"]);
+        Assert.AreEqual(agentTalk, agentShell.OpenedWith.Single()!["conversationId"]);
+
+        byHand.Press("Projects_Overview_OpenItem");
+        await byAgent.CalledAsync("show_backlog_item", new JsonObject { ["item"] = item });
+        foreach (var page in new[] { byHand, byAgent })
+        {
+            Assert.AreEqual(ProjectDetailViewModel.BacklogTab, Model(page).SelectedTabIndex);
+            Assert.AreEqual(item, Model(page).SelectedItem?.Title);
+        }
+
+        static async Task<string> PlannedAsync(OpenedPage page, ProjectsConfig config)
+        {
+            var ops = new ProjectOperations(config);
+            var talk = new ConversationRecord
+            {
+                Title  = "Plan the legend",
+                Origin = ProjectConversations.OriginOf(ops.GetProjectId(ProjectFixture.Folder), Item(page, item).Id),
+            };
+            await page.Runtime.Assistant.SaveConversationAsync(talk);
+            await page.Runtime.Assistant.SaveConversationArtifactAsync(
+                talk.Id, "analysis", """{ "Summary": "Agreed what it shows.", "KeyDecisionPoints": [ "Use four colours" ] }""");
+            await page.SettleUntilAsync(() => Model(page).Overview.Conversations.Count == 1, "a conversation just summarised is listed");
+            page.Settle();
+            return talk.Id;
         }
     });
 }

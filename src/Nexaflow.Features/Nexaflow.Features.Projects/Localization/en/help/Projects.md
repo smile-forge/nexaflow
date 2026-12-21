@@ -6,8 +6,8 @@ Lists the project folders you keep, and opens one.
 
 ## What a project is
 - A project is a folder. Every folder directly under the Project folder is listed here, whether or not it has been given any project detail.
-- Its name, description, completion criteria and backlog are stored in a `.project` file inside the folder. A folder without one is listed under its folder name.
-- A project whose `.project` file cannot be read is listed under its folder name and says so. Nothing writes over the file.
+- Its name, description, completion criteria, backlog and history are stored in a `.nf` folder inside the folder. A folder without one is listed under its folder name.
+- A project whose files cannot be read is listed under its folder name and says so. Nothing writes over them.
 - Projects, Shelf and Archives read three separate folders. [Show me](locate:Projects_BucketProjects,Projects_BucketShelf,Projects_BucketArchive)
 - Those three folders, the backlog statuses, and whether Projects is on at all are set per workspace, under Projects in Options.
 
@@ -21,7 +21,7 @@ Lists the project folders you keep, and opens one.
 ## Opening a project
 - Open Project opens the project's own page. Open Files opens its folder in the File System page. [Show me](locate:Projects_OpenProject,Projects_OpenFiles)
 - Everything you can change about a project is on its [project page](help:ProjectDetail).
-- In the File System page, a folder holding a `.project` shows a backlog breakdown and an Open project shortcut.
+- In the File System page, a project's folder shows a backlog breakdown and an Open project shortcut.
 
 ## Moving a project
 - Archive and Shelf move the selected project's folder into the Archive folder or the Shelf folder. [Show me](locate:Projects_Archive,Projects_Shelf)
@@ -36,4 +36,5 @@ Lists the project folders you keep, and opens one.
 ## With the assistant
 - It can list every project in the bucket you are on, with folder name, backlog count and last-modified time.
 - It can read one project in full — description, completion criteria and every backlog item — named by folder name or display name, or the one you have selected.
-- It reads; it does not change projects.
+- It can open a project or its files for you, and switch between Projects, Shelf and Archives.
+- It can archive, shelve or reactivate a project once you allow it.
