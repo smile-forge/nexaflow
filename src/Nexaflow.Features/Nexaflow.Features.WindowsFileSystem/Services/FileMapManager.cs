@@ -29,20 +29,22 @@ public sealed class FileMapManager
 
     /// <summary>Why the file map's own persistence may use the disk directly: it is this machine's config, never a file
     /// a person opened.</summary>
-    private const string OwnStore = "the file map's mappings, manifest and index under the app's config folder";
+    private const string OwnStore = "the file map's mappings and manifest under the app's config folder";
     private FileMapManager() { }
 
     // ── Persistence paths ────────────────────────────────────────────────────
 
-    // Set in Initialize from the app config base dir (ConfigManager.BaseDir) so the file map
-    // lives under the active config root — identical to the old %AppData%\Smile\nexaflow\filemap
-    // for a normal run, but correctly isolated for a NEXAFLOW_CONFIG_DIR run (e.g. UI tests).
-    private string _filemapDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Smile", "nexaflow", "filemap");
+    // Set in Initialize from the app config base dir (ConfigManager.BaseDir), so the file map lives under the active
+    // config root, isolated for a NEXAFLOW_CONFIG_DIR run (e.g. UI tests). Null until then: a file map nobody set up
+    // keeps what it is told in memory and writes nothing, so a process that never initialized it cannot touch a
+    // person's config.
+    private string? _filemapDir;
 
-    private string IndexPath           => Path.Combine(_filemapDir, "_index.bin");
-    private string DefaultsManifestPath => Path.Combine(_filemapDir, "_defaults.json");
+    /// <summary>The reverse index an older build kept on disk. The index is always built from the mappings as loaded,
+    /// so a stale copy can never hide them; the file is deleted where it is found.</summary>
+    private const string RetiredIndexFile = "_index.bin";
+
+    private string DefaultsManifestPath => Path.Combine(_filemapDir!, "_defaults.json");
 
     // ── In-memory state ──────────────────────────────────────────────────────
 
@@ -61,43 +63,38 @@ public sealed class FileMapManager
     [LocalDiskOnly(OwnStore)]
     public void Initialize(string baseDir)
     {
-        _filemapDir = Path.Combine(baseDir, "filemap");
-
-        Directory.CreateDirectory(_filemapDir);
+        var dir = Path.Combine(baseDir, "filemap");
+        Directory.CreateDirectory(dir);
+        _filemapDir = dir;
 
         // Drop leftover /registry/.ext entries from the retired HKCR scan (some may have been promoted to
         // User-source by the old "disable registry mapping" path and would otherwise pollute the tree).
-        bool cleaned = CleanupLegacyRegistryMappings();
+        CleanupLegacyRegistryMappings();
+        try { File.Delete(Path.Combine(dir, RetiredIndexFile)); } catch { }
 
         // Seed / merge bundled default mappings, preserving user customizations.
-        bool defaultsChanged = SyncBundledDefaults();
+        SyncBundledDefaults();
 
-        // Load all per-mapping JSON files
+        // Load all per-mapping JSON files, and index what was loaded.
         LoadMappings();
-
-        // Fast startup: reuse the pre-built index unless the defaults just changed / cleanup ran.
-        if (defaultsChanged || cleaned || !TryLoadIndex())
-            RebuildIndex();
+        RebuildIndex();
     }
 
     /// <summary>
-    /// Deletes any <c>registry_*.json</c> mapping files left over from the retired HKCR scan. Returns
-    /// true when at least one was removed (so the caller rebuilds the index). The <c>/registry/.ext</c>
-    /// namespace was synthetic and matched no action; these files only ever cluttered the Options tree.
+    /// Deletes any <c>registry_*.json</c> mapping files left over from the retired HKCR scan. The
+    /// <c>/registry/.ext</c> namespace was synthetic and matched no action; these files only ever cluttered the Options tree.
     /// </summary>
     [LocalDiskOnly(OwnStore)]
-    private bool CleanupLegacyRegistryMappings()
+    private void CleanupLegacyRegistryMappings()
     {
-        bool removed = false;
         try
         {
-            foreach (var file in Directory.GetFiles(_filemapDir, "registry_*.json"))
+            foreach (var file in Directory.GetFiles(_filemapDir!, "registry_*.json"))
             {
-                try { File.Delete(file); removed = true; } catch { }
+                try { File.Delete(file); } catch { }
             }
         }
         catch { }
-        return removed;
     }
 
     /// <summary>
@@ -163,8 +160,11 @@ public sealed class FileMapManager
         lock (_mappings)
             _mappings.Remove(experienceId);
 
-        string path = MappingFilePath(experienceId);
-        if (File.Exists(path)) File.Delete(path);
+        if (_filemapDir is not null)
+        {
+            string path = MappingFilePath(experienceId);
+            if (File.Exists(path)) File.Delete(path);
+        }
         RebuildIndex();
     }
 
@@ -313,24 +313,23 @@ public sealed class FileMapManager
     /// <summary>
     /// Seeds the bundled default mappings on first run and, on later runs, merges changed defaults:
     /// brand-new defaults are added, defaults the user hasn't touched are refreshed, and
-    /// user-customized mappings are preserved. Returns true when any mapping file was written/deleted
-    /// (so the caller rebuilds the index).
+    /// user-customized mappings are preserved.
     ///
     /// First-merge note: the very first release shipping this should NOT change default-filemap.json,
     /// so the baseline is captured from today's pristine files — without a recorded baseline an
     /// old-pristine default is indistinguishable from a user edit and is conservatively preserved.
     /// </summary>
     [LocalDiskOnly(OwnStore)]
-    private bool SyncBundledDefaults()
+    private void SyncBundledDefaults()
     {
-        if (!File.Exists(BundledDefaultMapPath)) return false;
+        if (!File.Exists(BundledDefaultMapPath)) return;
 
         string bundleText = File.ReadAllText(BundledDefaultMapPath);
         var defaults = JsonSerializer.Deserialize<List<ExperienceMapping>>(bundleText, _jsonOpts);
-        if (defaults is null) return false;
+        if (defaults is null) return;
 
         _bundledDefaults = defaults;   // warm the cache used by GetBundledDefault / ResetToDefault
-        return ApplyBundledDefaults(defaults, Hash(bundleText));
+        ApplyBundledDefaults(defaults, Hash(bundleText));
     }
 
     /// <summary>Path to the read-only bundled mapping seed shipped with the app.</summary>
@@ -428,7 +427,7 @@ public sealed class FileMapManager
     {
         try
         {
-            return File.Exists(DefaultsManifestPath)
+            return _filemapDir is not null && File.Exists(DefaultsManifestPath)
                 ? JsonSerializer.Deserialize<DefaultsManifest>(File.ReadAllText(DefaultsManifestPath), _jsonOpts)
                 : null;
         }
@@ -438,6 +437,7 @@ public sealed class FileMapManager
     [LocalDiskOnly(OwnStore)]
     private void SaveDefaultsManifest(DefaultsManifest manifest)
     {
+        if (_filemapDir is null) return;
         try { File.WriteAllText(DefaultsManifestPath, JsonSerializer.Serialize(manifest, _jsonOpts)); }
         catch { }
     }
@@ -468,7 +468,7 @@ public sealed class FileMapManager
         lock (_mappings)
         {
             _mappings.Clear();
-            foreach (var file in Directory.GetFiles(_filemapDir, "*.json"))
+            foreach (var file in Directory.GetFiles(_filemapDir!, "*.json"))
             {
                 if (Path.GetFileName(file).StartsWith('_')) continue;
                 try
@@ -486,6 +486,7 @@ public sealed class FileMapManager
     [LocalDiskOnly(OwnStore)]
     private void WriteMapping(ExperienceMapping mapping)
     {
+        if (_filemapDir is null) return;
         string path = MappingFilePath(mapping.ExperienceId);
         File.WriteAllText(path, JsonSerializer.Serialize(mapping, _jsonOpts));
     }
@@ -494,7 +495,7 @@ public sealed class FileMapManager
     {
         string safe = experienceId.TrimStart('/').Replace('/', '_');
         if (string.IsNullOrEmpty(safe)) safe = "root";
-        return Path.Combine(_filemapDir, safe + ".json");
+        return Path.Combine(_filemapDir!, safe + ".json");
     }
 
     // ── Index ─────────────────────────────────────────────────────────────────
@@ -551,7 +552,6 @@ public sealed class FileMapManager
         }
 
         Interlocked.Exchange(ref _index, idx);
-        WriteIndex(idx);
     }
 
     private static void AddToDict(Dictionary<string, List<string>> dict, string key, string value)
@@ -568,62 +568,6 @@ public sealed class FileMapManager
       :                          value.ToLowerInvariant();
 
     // ── Index serialisation ───────────────────────────────────────────────────
-
-    private sealed class IndexDto
-    {
-        public Dictionary<string, List<string>>     ByExtension        { get; set; } = [];
-        public Dictionary<string, List<string>>     ByOptionalExtension { get; set; } = [];
-        public Dictionary<string, List<string>>     ByPerceivedType  { get; set; } = [];
-        public List<string[]>                        ContentTypeRules { get; set; } = [];
-        public List<string[]>                        PathPatternRules { get; set; } = [];
-        public List<string>                          MagicExtensions  { get; set; } = [];
-        public Dictionary<string, List<string>>     ByMagicNumber    { get; set; } = [];
-    }
-
-    [LocalDiskOnly(OwnStore)]
-    private void WriteIndex(ReverseIndex idx)
-    {
-        try
-        {
-            var dto = new IndexDto
-            {
-                ByExtension         = new(idx.ByExtension,         StringComparer.OrdinalIgnoreCase),
-                ByOptionalExtension = new(idx.ByOptionalExtension, StringComparer.OrdinalIgnoreCase),
-                ByPerceivedType = new(idx.ByPerceivedType, StringComparer.OrdinalIgnoreCase),
-                ContentTypeRules = [.. idx.ContentTypeRules.Select(r => new[] { r.Pattern, r.Id })],
-                PathPatternRules = [.. idx.PathPatternRules.Select(r => new[] { r.Pattern, r.Id })],
-                MagicExtensions  = [.. idx.MagicExtensions],
-                ByMagicNumber    = new(idx.ByMagicNumber, StringComparer.OrdinalIgnoreCase),
-            };
-            File.WriteAllText(IndexPath, JsonSerializer.Serialize(dto, _jsonOpts));
-        }
-        catch { }
-    }
-
-    [LocalDiskOnly(OwnStore)]
-    private bool TryLoadIndex()
-    {
-        try
-        {
-            if (!File.Exists(IndexPath)) return false;
-            var dto = JsonSerializer.Deserialize<IndexDto>(File.ReadAllText(IndexPath), _jsonOpts);
-            if (dto is null) return false;
-
-            var idx = new ReverseIndex
-            {
-                ByExtension         = new(dto.ByExtension,         StringComparer.OrdinalIgnoreCase),
-                ByOptionalExtension = new(dto.ByOptionalExtension, StringComparer.OrdinalIgnoreCase),
-                ByPerceivedType  = new(dto.ByPerceivedType, StringComparer.OrdinalIgnoreCase),
-                ContentTypeRules = [.. dto.ContentTypeRules.Select(r => (r[0], r[1]))],
-                PathPatternRules = [.. dto.PathPatternRules.Select(r => (r[0], r[1]))],
-                MagicExtensions  = new(dto.MagicExtensions, StringComparer.OrdinalIgnoreCase),
-                ByMagicNumber    = new(dto.ByMagicNumber, StringComparer.OrdinalIgnoreCase),
-            };
-            Interlocked.Exchange(ref _index, idx);
-            return true;
-        }
-        catch { return false; }
-    }
 
     // ── Default-action specificity ────────────────────────────────────────────
 
