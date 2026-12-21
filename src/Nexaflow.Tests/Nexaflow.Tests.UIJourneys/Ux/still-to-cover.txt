@@ -9,7 +9,6 @@ config:AiChatConfig.IsAnalysisEnabled
 config:AiChatConfig.Retention
 config:AudioConfig.SpectrumBarCount
 
-config:ConsoleConfig.Environments
 config:ConsoleConfig.WatcherInitialSeconds
 config:ConsoleConfig.WatcherMaxSeconds
 config:GitOptions.GitManagerPath

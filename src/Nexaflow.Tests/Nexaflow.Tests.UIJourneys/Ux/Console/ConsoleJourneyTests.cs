@@ -62,6 +62,7 @@ public class ConsoleJourneyTests : UiJourneyTestBase
     [JourneyCovers("node:console-cmd-here")]
     [JourneyCovers("node:console-environments-group")]
     [JourneyCovers("config:ConsoleConfig.FolderBindings")]
+    [JourneyCovers("config:ConsoleConfig.Environments")]
     public void Console_Journey()
     {
         RunStep("the environment picker: Cancel falls back to the first environment", PickerCancels);
@@ -71,7 +72,8 @@ public class ConsoleJourneyTests : UiJourneyTestBase
         RunStep("the shell runs what is typed, and History runs it again", TypedAndRunAgain);
         RunStep("the terminal's menu picks out, copies and clears", TerminalMenu);
         RunStep("the Environment panel lists, filters, opens and sets variables", EnvironmentPanel);
-        RunStep("Configure opens the console's environments, with the remembered location", ConfigureEnvironments);
+        RunStep("Configure opens the console's environments, with the remembered location, and an edit there is applied", ConfigureEnvironments);
+        RunStep("the environment's tab title edited there is the console's", TheEditedTitleIsTheConsoles);
         AssertJourney();
     }
 
@@ -253,7 +255,60 @@ public class ConsoleJourneyTests : UiJourneyTestBase
         Check("The remembered locations open", () => SetToggle("ConsoleEnv_LocationsToggle", true));
         Check("The location the picker remembered is listed with its environment", () =>
             _remembered is null || WaitForFs(() => Exists("ConsoleEnv_BindingEnv") && Exists("ConsoleEnv_RemoveBinding"), 5));
-        CheckDoes("Close closes the panel", "WorkspacePanel_Close", () => WaitForGone("WorkspacePanel_CloseX"));
+        // The second environment's tab title, renamed and applied to the running workspace.
+        Check("The second environment is picked in the list", () =>
+            EnvironmentNamed("Journey shell") is { } row && row.Patterns.SelectionItem.PatternOrDefault is { } item && Selects(item)
+            && WaitForFs(() => WaitForId("ConsoleEnv_TabTitle", 1)?.AsTextBox().Text == "Journey", 3));
+        Check("Its tab title is renamed", () =>
+            WaitForId("ConsoleEnv_TabTitle", 3)?.AsTextBox() is { } title && Renamed(title, "Journey edited"));
+        CheckInvoke("Apply keeps it", "WorkspacePanel_Apply");
+        // Closing takes the edit up — in the window held, or in one that replaces it when the workspace restarts for it.
+        Check("Close closes the panel", () =>
+        {
+            if (!PressNth("WorkspacePanel_Close", 0)) return false;
+            try { FollowReplacedShellWindow(); }
+            catch (TimeoutException) { }
+            return WaitForGone("WorkspacePanel_CloseX");
+        });
+    }
+
+    /// <summary>The location the picker remembered opens in its environment, now titled as the edit says.</summary>
+    private void TheEditedTitleIsTheConsoles()
+    {
+        if (_remembered is not { } folder)
+        {
+            Check("A location was remembered to go back to", () => false);
+            return;
+        }
+
+        Check("Cmd Here on the remembered location opens the console", () => CmdHere(folder));
+        Check("titled as the edited environment now says", () =>
+            WaitForFs(() => MainWindow.FindAllDescendants(cf => cf.ByAutomationId("TabItem_Console"))
+                                      .Any(tab => tab.FindFirstDescendant(cf => cf.ByName("Journey edited")) is not null), 5));
+    }
+
+    /// <summary>The environments list's row named <paramref name="name"/>.</summary>
+    private AutomationElement? EnvironmentNamed(string name) =>
+        WaitForId("ConsoleEnv_List", 3)?.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem))
+            .FirstOrDefault(row => row.Name == name || row.FindFirstDescendant(cf => cf.ByName(name)) is not null);
+
+    private static bool Selects(FlaUI.Core.Patterns.ISelectionItemPattern item)
+    {
+        item.Select();
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    /// <summary><paramref name="text"/> typed into <paramref name="box"/> over what it held, as a person types it, and the box left — where
+    /// the editor takes what was typed.</summary>
+    private static bool Renamed(TextBox box, string text)
+    {
+        box.Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(text);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Wait.UntilInputIsProcessed();
+        return box.Text == text;
     }
 
     /// <summary>
