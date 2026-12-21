@@ -22,7 +22,11 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// <item>The window's own chrome: Documents from the ribbon and Downloads from the slash open the file pane there; pages opened past
 /// the strip's width are listed behind •••, where one picked comes to the front; a deep folder's crumbs are shortened to fit, the folder
 /// itself named whole; and the caption's buttons minimise, maximise and restore the window.</item>
+/// <item>Options and the ribbon: a path that is not there makes Options refuse to save until it is one that is; a ribbon button's icon
+/// is changed from the picker its menu opens, searched for and kept with the workspace's ribbon. The inbox names the workspace a message
+/// was raised in.</item>
 /// <item>A workspace added from Options appears in the list, and is removed again so the launch is left as it was found.</item>
+/// <item>The language changed in Options restarts the window in it, and changed back, in English again.</item>
 /// </list>
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -54,12 +58,18 @@ public class ShellJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:chrome-tab-overflow")]
     [JourneyCovers("node:chrome-breadcrumb-display")]
     [JourneyCovers("node:chrome-titlebar")]
+    [JourneyCovers("node:opt-save-validate")]
+    [JourneyCovers("node:ribbon-icon-picker")]
+    [JourneyCovers("node:messages-workspace-tag")]
+    [JourneyCovers("node:languages-switch")]
     public void The_shell_opens_arranges_and_closes_pages_answers_its_prompts_tells_its_messages_and_adds_a_workspace()
     {
         RunStep("tabs and panes", TabsAndPanes);
         RunStep("breadcrumbs, prompts and messages", BreadcrumbsPromptsAndMessages);
         RunStep("the window's own chrome: named folders, a crowded strip, a deep crumb trail and the caption", WindowChrome);
+        RunStep("Options refuses a path that is not there, and a ribbon button takes an icon from the picker", OptionsAndTheRibbon);
         RunStep("a workspace added and removed", AWorkspaceAddedAndRemoved);
+        RunStep("the language changed restarts the window in it, and changed back", TheLanguageChanged);
         AssertJourney();
     }
 
@@ -150,6 +160,14 @@ public class ShellJourneyTests : OptionsOverlayJourney
         int rows = 0;
         CheckDoes("Messages opens the inbox, listing what was told", "NotificationsButton", () =>
             WaitForFs(() => (rows = CountOf("Notif_Dismiss")) >= 2, 5));
+        // The tag heads its message's row, level with the row's ✕: the panel's own element shows UI Automation none of its rows, so they are
+        // found from the window, and the name is known for a message's by standing on a ✕'s line.
+        Check("A message the workspace raised names the workspace", () => WaitForFs(() =>
+        {
+            var rows = MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Notif_Dismiss")).Select(dismiss => dismiss.BoundingRectangle).ToList();
+            return MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Text).And(cf.ByName(WorkspaceName())))
+                             .Any(tag => rows.Any(row => tag.BoundingRectangle.Top < row.Bottom && tag.BoundingRectangle.Bottom > row.Top));
+        }, 5));
         Check("Opening it marks them read: the badge goes", () => WaitForFs(() => Badge() == 0, 5));
         // A transient message leaves the inbox on its own, so a count is no measure: the message dismissed is looked for by what it says.
         Check("A message's ✕ takes that message out of the inbox", () =>
@@ -237,6 +255,94 @@ public class ShellJourneyTests : OptionsOverlayJourney
 
     private bool WindowIs(WindowVisualState state) =>
         MainWindow.Patterns.Window.PatternOrDefault?.WindowVisualState.ValueOrDefault == state;
+
+    // ── Options and the ribbon ───────────────────────────────────────────────
+
+    private void OptionsAndTheRibbon()
+    {
+        OpenOptions();
+        Check("Git's section opens", () => Section("Git", "cfg_GitManagerPath"));
+        Check("Save is offered while every section is valid", () => WaitForId("Options_Save", 3)?.IsEnabled == true);
+        Check("A path that is not there makes the section invalid, and Save is refused", () =>
+            EnterSetting("cfg_GitManagerPath", @"C:\no\such\folder\git-manager.exe") && WaitForFs(() => WaitForId("Options_Save", 1)?.IsEnabled == false, 3));
+        Check("One that is there makes it valid again, and Save is offered", () =>
+            EnterSetting("cfg_GitManagerPath", Path.Combine(Environment.SystemDirectory, "cmd.exe")) && WaitForFs(() => WaitForId("Options_Save", 1)?.IsEnabled == true, 3));
+        CancelOptions();
+
+        var ribbon = Path.Combine(ConfigDir, "Contexts", "Default", "ribbon.json");
+        Check("A ribbon button's menu opens the icon picker, which finds icons by name", () =>
+            WaitForId("Ribbon_Music", 5) is { } music && RightClick(music) && PickMenuItem("Change icon")
+            && WaitFor(() => FindInAppWindows("RibbonQuick_Icons_Search"), 5) is { } search && SetText(search, "home")
+            && WaitFor(() => FindInAppWindows("RibbonQuick_Icons_Icon_FluentRegular_home"), 5) is not null);
+        Check("The icon picked is the button's, kept with the workspace's ribbon", () =>
+            FindInAppWindows("RibbonQuick_Icons_Icon_FluentRegular_home") is { } home && Invoke(home)
+            && WaitForFs(() => MusicIcon(ribbon)?.Contains("home", StringComparison.OrdinalIgnoreCase) == true, 10));
+    }
+
+    /// <summary>The icon the workspace's saved ribbon gives its Music button, or null while it says nothing of one.</summary>
+    private static string? MusicIcon(string ribbon)
+    {
+        try
+        {
+            if (!File.Exists(ribbon)) return null;
+            return System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(ribbon)) is { } saved
+                ? Entries(saved).Where(entry => entry.AsObject().Any(field => field.Value?.GetValueKind() == System.Text.Json.JsonValueKind.String
+                                                                           && field.Value.GetValue<string>() == "Music"))
+                                .Select(entry => entry["Icon"]?.ToJsonString() ?? entry["icon"]?.ToJsonString())
+                                .FirstOrDefault(icon => icon is not null)
+                : null;
+        }
+        catch (IOException) { return null; }   // mid-write: read again
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>Every object in a saved ribbon, however its entries are nested.</summary>
+    private static IEnumerable<System.Text.Json.Nodes.JsonNode> Entries(System.Text.Json.Nodes.JsonNode node) => node switch
+    {
+        System.Text.Json.Nodes.JsonObject obj => [obj, .. obj.Select(field => field.Value).OfType<System.Text.Json.Nodes.JsonNode>().SelectMany(Entries)],
+        System.Text.Json.Nodes.JsonArray list => list.OfType<System.Text.Json.Nodes.JsonNode>().SelectMany(Entries),
+        _ => [],
+    };
+
+    /// <summary>
+    /// The workspace the window is on: the launch's one, kept under <c>Contexts\Default</c> and named for it. The selector shows only its
+    /// mark, so the name is the launch's own.
+    /// </summary>
+    private static string WorkspaceName() => "Default";
+
+    // ── The language ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Saving another language restarts the window in it, so the journey follows the window that replaces the one it holds; the status
+    /// under the name says Idle in the window's language. English is chosen again at the end, as the launch was found.
+    /// </summary>
+    private void TheLanguageChanged()
+    {
+        Check("French, chosen and saved, restarts the window in French", () => LanguageSaved("Fran") && WaitForFs(() => Says("Inactif"), 15));
+        Check("English, chosen and saved, restarts it in English again", () => LanguageSaved("English") && WaitForFs(() => Says("Idle"), 15));
+    }
+
+    /// <summary>The language whose name begins <paramref name="name"/> chosen on Options' Shell page and saved, and the window that
+    /// replaces this one followed.</summary>
+    private bool LanguageSaved(string name)
+    {
+        OpenOptions();
+        if (!Section("Shell", "ShellLanguageCombo") || WaitForId("ShellLanguageCombo", 3)?.AsComboBox() is not { } languages) return false;
+
+        languages.Expand();
+        var choice = languages.Items.FirstOrDefault(item => item.Name?.StartsWith(name, StringComparison.Ordinal) == true);
+        if (choice is null) { languages.Collapse(); return false; }
+        choice.Select();
+        languages.Collapse();
+
+        if (!PressNth("Options_Save", 0)) return false;
+        try { FollowReplacedShellWindow(); }
+        catch (TimeoutException) { return false; }
+        return WaitForId("DirectoryTree", 15) is not null;
+    }
+
+    private bool Says(string words) =>
+        MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Name?.Contains(words, StringComparison.Ordinal) == true);
 
     // ── A workspace added and removed ─────────────────────────────────────────
 

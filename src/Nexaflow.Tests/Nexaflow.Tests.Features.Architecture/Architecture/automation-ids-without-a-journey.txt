@@ -17,7 +17,6 @@ PageLoadError_Detail
 
 # src/Nexaflow.Shell/Controls/ShellConfigControl.axaml
 ShellBatteryAnimationsToggle
-ShellLanguageCombo
 
 # src/Nexaflow.Shell/Controls/WorkspaceIdentityControl.axaml
 identity_Color

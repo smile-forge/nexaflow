@@ -85,11 +85,9 @@ node:integrity-scan
 node:integrity-validate
 node:json-splice-save        not built yet (the tree's status is should): a journey proves it once it is
 node:json-streaming-format   not built yet (the tree's status is should): a journey proves it once it is
-node:languages-switch
 node:launch-control          not built yet (the tree's status is should): a journey proves it once it is
 node:log-file-types          not built yet (the tree's status is should): a journey proves it once it is
 node:markdown-dragdrop
-node:messages-workspace-tag
 node:model3d-rendering
 node:network-discovery       not built yet (the tree's status is should): a journey proves it once it is
 node:network-graph           not built yet (the tree's status is should): a journey proves it once it is
@@ -98,7 +96,6 @@ node:network-protocol        not built yet (the tree's status is should): a jour
 node:opt-about               not built yet (the tree's status is should): a journey proves it once it is
 node:opt-manage-ai           not built yet (the tree's status is should): a journey proves it once it is
 node:opt-property-grid       not built yet (the tree's status is should): a journey proves it once it is
-node:opt-save-validate
 node:opt-section-filetype-actions
 node:opt-section-shell            the theme a window wears is not readable through UI Automation; a journey proves it once the window reports it
 node:opt-setup-wizard        not built yet (the tree's status is should): a journey proves it once it is
@@ -109,7 +106,6 @@ node:pdf-extract-images
 node:registry-write-elevation
 node:ribbon-bar              not built yet (the tree's status is should): a journey proves it once it is
 node:ribbon-editor           not built yet (the tree's status is should): a journey proves it once it is
-node:ribbon-icon-picker
 node:ribbon-pin-group        not built yet (the tree's status is should): a journey proves it once it is
 node:ribbon-quickedit-group  not built yet (the tree's status is should): a journey proves it once it is
 node:run-in-sandbox          not built yet (the tree's status is should): a journey proves it once it is
