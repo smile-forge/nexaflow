@@ -12,10 +12,9 @@ namespace Nexaflow.Session.Services.Tools;
 /// </summary>
 public sealed class SceneDepthEstimation : LocalToolModels, ISceneDepth
 {
-    private readonly OwnedSceneDepth _depth;
+    public SceneDepthEstimation(Func<OwnedSceneDepth> depth, IModelAssetStore store, IBackgroundActivityManager? activities) : base(depth, store, activities) { }
 
-    public SceneDepthEstimation(OwnedSceneDepth depth, IModelAssetStore store, IBackgroundActivityManager? activities) : base(depth, store, activities)
-        => _depth = depth;
+    private OwnedSceneDepth Depth => (OwnedSceneDepth)Front;
 
     public override string Name => Str.Get("Shell.Tools.SceneDepth.Name");
 
@@ -25,7 +24,7 @@ public sealed class SceneDepthEstimation : LocalToolModels, ISceneDepth
     {
         if (request.Width <= 0 || request.Height <= 0)
             throw new InvalidOperationException("A picture to estimate the depth of has a size.");
-        var estimated = await AskedAsync(() => _depth.EstimateAsync(request.Pixels, request.Width, request.Height, ct), ct);
+        var estimated = await AskedAsync(() => Depth.EstimateAsync(request.Pixels, request.Width, request.Height, ct), ct);
         return new SceneDepthEstimate(estimated.Width, estimated.Height, estimated.Disparity);
     }
 }

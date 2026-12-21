@@ -72,8 +72,9 @@ public sealed record ShellPlatform(
 /// several at once, each with its own runtime.
 /// <para>
 /// It starts in three stages, so the first window waits for nothing it does not need: what the window needs (the
-/// constructor), what follows the window's first frame (<see cref="FirstWindowDrawn"/>), and what runs in the background
-/// meanwhile (<see cref="StartBackground"/>). It ends in the reverse order (<see cref="DisposeAsync"/>). It names no UI
+/// constructor), what follows the window's first frame (<see cref="FirstWindowDrawn"/>), and the background work that frame
+/// would otherwise compete with (<see cref="StartBackground"/>, started once it has drawn, or at once by a start that shows no
+/// window). It ends in the reverse order (<see cref="DisposeAsync"/>). It names no UI
 /// toolkit: what only the toolkit can make comes in a <see cref="ShellPlatform"/>.
 /// </para>
 /// </summary>
@@ -88,7 +89,7 @@ public sealed class ShellHost : IAsyncDisposable
     private readonly ILogger<ShellHost> _log;
     private readonly AiHostClient _aiHost;
     private readonly ModelResidency _residency;
-    private readonly CudaPackDownload? _cudaPack;
+    private readonly MadeOnRequest<CudaPackDownload> _cudaPack;
     private Task _firstDiscovery = Task.CompletedTask;
     private bool _ended;
 
@@ -256,26 +257,28 @@ public sealed class ShellHost : IAsyncDisposable
         // Joined to the machine's AI host service, the share of memory its models may hold is the service's, and Settings shows it so.
         Config.AddRulings(new AiHostSettingRulings(() => _aiHost.ServiceMemory));
         // The model store is the AI host's: it alone reads and fetches the files, and the app sees the store as the host describes it,
-        // read here in the background — each file found there is told of as it is read, as each that arrives later is.
+        // read the first time something asks what is here — which starts the host, so a workspace whose models all run elsewhere never
+        // does — each file found there told of as it is read, as each that arrives later is.
         var assets = new AiHostModelStore(_aiHost);
-        _ = ReadModelStoreAsync(assets);
+        _ = FollowModelStoreAsync(assets);
         // The picture tools run in the same host, on the same plan of its GPUs, from the same store, as the owned models.
         var holds = new HostHolds(_aiHost);
         _residency = new ModelResidency(preloadConfig, new ModelUseHistory(Path.Combine(LocalAiFolder.Root(), "model-use.json")));
         // A host with nothing held in it closes after the same idle time a model is let go after.
         if (preloadConfig.IdleRelease is { } idle) _aiHost.RetireWhenIdle(idle, () => holds.HoldsModels);
         _log.StartupMilestone("Init.ModelStore");
-        var hardware = MachineCards.Probe();
-        _log.StartupMilestone("Init.HardwareProbe");
+        // This machine's graphics cards are probed when a model or tool that runs here first needs them.
+        var hardware = new MadeOnRequest<MachineCards>(MachineCards.Probe);
         // A machine that had the CUDA pack gets this version's in place of it, in the background, without being asked again.
-        _cudaPack = new CudaPackDownload(assets, () => assets.HadEarlierRuntimePack, hardware, Activities);
-        var pictureTools     = new PictureTools(new OwnedPictureTools(Activities, assets, _aiHost, holds, hardware), assets, Activities);
-        var pictureSelection = new PictureSelection(new OwnedPictureSelection(Activities, assets, _aiHost, holds, hardware), assets, Activities);
-        var pageReading      = new PageReading(new OwnedPageReading(Activities, assets, _aiHost, holds, hardware), assets, Activities);
-        var pictureErasing   = new PictureErasing(new OwnedPictureErasing(Activities, assets, _aiHost, holds, hardware), assets, Activities);
-        var sceneDepth       = new SceneDepthEstimation(new OwnedSceneDepth(Activities, assets, _aiHost, holds, hardware), assets, Activities);
+        _cudaPack = new MadeOnRequest<CudaPackDownload>(() => new CudaPackDownload(assets, () => assets.HadEarlierRuntimePack, hardware.Value, Activities));
+        // Each tool builds what runs it — reading the catalog of what it runs, and the cards — the first time it is used.
+        var pictureTools     = new PictureTools(() => new OwnedPictureTools(Activities, assets, _aiHost, holds, hardware.Value), assets, Activities);
+        var pictureSelection = new PictureSelection(() => new OwnedPictureSelection(Activities, assets, _aiHost, holds, hardware.Value), assets, Activities);
+        var pageReading      = new PageReading(() => new OwnedPageReading(Activities, assets, _aiHost, holds, hardware.Value), assets, Activities);
+        var pictureErasing   = new PictureErasing(() => new OwnedPictureErasing(Activities, assets, _aiHost, holds, hardware.Value), assets, Activities);
+        var sceneDepth       = new SceneDepthEstimation(() => new OwnedSceneDepth(Activities, assets, _aiHost, holds, hardware.Value), assets, Activities);
         // Not a feature's tool: the check Enhanced AI Protection Mode holds every picture made to, which Core runs itself.
-        var pictureChecking  = new PictureChecking(new OwnedPictureChecking(Activities, assets, _aiHost, holds, hardware, Native.Pictures), assets, Activities);
+        var pictureChecking  = new PictureChecking(() => new OwnedPictureChecking(Activities, assets, _aiHost, holds, hardware.Value, Native.Pictures), assets, Activities);
         Providers = new ProviderManager(Config, Activities, assets, _residency,
             [_aiHost, holds, hardware, Native.Pictures, Native.Video,
              new LocalModelDownloads(assets, Activities, UseLocalModel), _cudaPack, pictureTools, pictureSelection,
@@ -288,21 +291,8 @@ public sealed class ShellHost : IAsyncDisposable
         Dependencies = new ExternalDependencyRegistry(platform.Ui, Catalog, [new AiHostReading(holds, aiHostExecutable), Native.ComputeHardware]);
         Views = platform.Views(Catalog, Dependencies, ShowComponents, options.Logging);
 
-        // Load each workspace's AI config (stored per-workspace on disk) to discover which provider
-        // assemblies are needed before loading them. Workspace has no runtime fields yet, so use a
-        // temporary AiConfig per entry.
-        var allProviderFiles = wcConfig.Contexts
-            .SelectMany(workspace =>
-            {
-                var ai = new AiConfig();
-                Config.LoadFrom(WorkspaceManager.WorkspaceDir(Config, workspace.Name), ai, ai.ConfigName);
-                ai.BringUpToDate();   // the workspace saves it
-                return ai.Columns.Select(p => p.AssemblyFileName);
-            })
-            .Concat(LocalColumns.Assemblies)   // every workspace has the Local column
-            .Distinct();
-        Providers.LoadConfigured(allProviderFiles);
-        _log.StartupMilestone("Init.Providers");
+        // No provider is loaded here: a workspace loads those its grid uses when they are first needed (Workspace.EnsureProvidersLoaded),
+        // and every one only where every one is offered — its settings, its AI setup.
 
         // ── 4. Workspaces — the list ─────────────────────────────────────────
         SavedWorkspaces = new WorkspaceManager(wcConfig, Providers, Config, logs.CreateLogger<WorkspaceManager>());
@@ -360,6 +350,9 @@ public sealed class ShellHost : IAsyncDisposable
                                     Activities, Inbox.Post).Create,
             logs));
         // A workspace left stays dormant for as long as the person has said, then ends; a deleted one ends with its last window.
+        // A runtime's providers are loaded and built once its first window has drawn (FirstWindowDrawn), its AI bar saying the AI is
+        // starting meanwhile. UI automation types into the bar at once, so under it they are connected as each runtime starts.
+        if (!options.UiTest) RuntimeFactory.DeferConnecting();
         Workspaces = new WorkspaceRuntimes(RuntimeFactory, platform.Ui, () => TimeSpan.FromMinutes(Shell.DormantWorkspaceMinutes),
                                            SavedWorkspaces.Workspaces.Contains, TimeProvider.System, logs.CreateLogger<WorkspaceRuntimes>());
         Windows = new WindowServices(Config, Shell, Activities, Workspaces, Inbox, Dependencies, Language, Features, Providers, SavedWorkspaces,
@@ -402,25 +395,39 @@ public sealed class ShellHost : IAsyncDisposable
         if (Workspaces.FirstWithWindows?.ShellServices is IShellServices shell) shell.OpenOptions("about");
     }
 
-    /// <summary>The first window has drawn: the models assigned to the open workspaces load ahead from now, so none of their
-    /// loading competes with the frame.</summary>
-    public void FirstWindowDrawn() => _residency.Open();
+    /// <summary>The first window has drawn: the open workspaces connect their providers, and the models assigned to them load ahead
+    /// from now, so none of it competes with the frame.</summary>
+    public void FirstWindowDrawn()
+    {
+        RuntimeFactory.ConnectEveryRuntime();
+        _residency.Open();
+    }
+
+    /// <summary>Connects every open workspace's providers now — for a start that shows no window (<c>--prestart</c>), which has no
+    /// frame to wait for.</summary>
+    public void ConnectProviders() => RuntimeFactory.ConnectEveryRuntime();
 
     /// <summary>The sweep of the app's own drafts, started with the background work; null until then.</summary>
     private DraftSweeping? _draftSweeping;
 
+    /// <summary>The background work, once started; null until then.</summary>
+    private Task? _background;
+
     /// <summary>
     /// Loads and activates the remaining feature assemblies off the UI thread — archive backends first, so browsing into an
     /// archive works as early as possible — so deferred features and their handlers, themes and configs are ready within a
-    /// second or two without blocking first paint. The task ends when every feature is active.
+    /// second or two of the first frame without competing with it. Started once: a later call returns the same task, which ends
+    /// when every feature is active.
     /// </summary>
     public Task StartBackground()
     {
+        if (_background is not null) return _background;
+
         // Drafts are the app's to clear, never Windows': a little after start-up, and daily while the app runs, every draft no tab
         // shows or would open again that has gone untouched too long, or is past the drafts' budget.
         _draftSweeping ??= new DraftSweeping(TabPathsWhenIdleAsync, paths => DraftLocation.Sweep(paths), TimeProvider.System);
         _draftSweeping.Start();
-        return Task.Run(() => Catalog.WarmUpAll(["Nexaflow.Features.Compressed", "Nexaflow.Features.Email"]));
+        return _background = Task.Run(() => Catalog.WarmUpAll(["Nexaflow.Features.Compressed", "Nexaflow.Features.Email"]));
     }
 
     /// <summary>The paths the open tabs and every workspace's saved tabsets name, asked on the UI thread once it has drawn and handled
@@ -509,15 +516,15 @@ public sealed class ShellHost : IAsyncDisposable
             log.LogInformation("AI host process {ProcessId} error output: {Line}", exit.ProcessId, line);
     }
 
-    /// <summary>Reads the host's model store, starting the host; then a machine that had the CUDA pack gets this version's in place of
-    /// it, without being asked again. A host that cannot start leaves the store unread: every model shows as not here, and a download
-    /// says why.</summary>
-    private async Task ReadModelStoreAsync(AiHostModelStore store)
+    /// <summary>
+    /// Once the model store has first been read — by whatever first needed the models on this machine, which starts the AI host — the
+    /// folder an older build kept speech models in is retired, and a machine that had the CUDA pack has this version's put in its place.
+    /// </summary>
+    private async Task FollowModelStoreAsync(AiHostModelStore store)
     {
+        await store.Read.ConfigureAwait(false);
         _ = Task.Run(LocalAiFolder.RetireWhisperCpp);
-        try { await store.RefreshAsync(); }
-        catch (AiHostException) { return; }
-        if (!_options.UiTest && _cudaPack is { } pack) await pack.ReplaceEarlierAsync();
+        if (!_options.UiTest) await _cudaPack.Value.ReplaceEarlierAsync();
     }
 
     /// <summary>

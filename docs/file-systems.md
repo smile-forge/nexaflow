@@ -65,7 +65,9 @@ as places — a folder opened, its rows listed with what the listing knew (cloud
 child folders, parent, crumbs and watch — and adds only what is its own: a column, a mark, a meaning. A file opens one way wherever it
 is: a provider hands its opens to `IFileOpener`, which WindowsFileSystem serves (`MappedFileOpener`) — an archive browsed in place, anything
 else as the file map says. A feature with a provider of its own also lists its places in This PC (`IThisPcItemProvider`: a distro's
-Linux row, a phone's); This PC's generic location rows are only for the places the `windows` provider answers for. A provider for a new
+Linux row, a phone's); This PC's generic location rows are only for the places the `windows` provider answers for. Those rows come
+once the page has drawn, when their feature has loaded, and a thin line across the top of the list says so until then; a tab
+restored inside a place such a feature publishes waits for it (`FileSystemFeatureRegistry.WaitsForPlaces`). A provider for a new
 kind of place — a Linux file system on a Linux build, another device — is a class implementing `IFileSystemProvider` in its
 feature, owning its paths, with an `Order` above `windows`; nothing else changes.
 

@@ -113,8 +113,9 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
 
         if (_uiTest) _bindingErrors = BindingErrorSink.Attach(_logging.Factory);
 
+        // The release source is made by the first check or install, so the updater's libraries load then, not before the window.
         _updates = new AppUpdates(
-            new UpdatumReleaseSource(HandOverToInstaller, StrandedMidUpdate),
+            () => new UpdatumReleaseSource(HandOverToInstaller, StrandedMidUpdate),
             action =>
             {
                 if (Dispatcher.UIThread.CheckAccess()) action();
@@ -166,8 +167,12 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
             return;
         }
 
-        // A resident start shows no window, so nothing waits behind the jump list.
-        if (prestart) PublishJumpList();
+        // A resident start shows no window, so nothing waits behind the jump list, nor behind the providers it connects.
+        if (prestart)
+        {
+            PublishJumpList();
+            _host!.ConnectProviders();
+        }
 
         // A resident app keeps a window ready while it has none open: the first once the warm-up below has finished, so it is built
         // with every feature's theme and configs in place, then one each time the last window closes.
@@ -178,13 +183,14 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
             _standby = standby;
         }
 
-        // The session's background work now the first window is up: the remaining features load and activate off the UI thread.
-        var warmUp = _host!.StartBackground();
+        // The session's background work: the remaining features load and activate off the UI thread. A resident start shows no
+        // window, so it starts now; a launch with a window starts it once that window's first frame has drawn (FollowFirstFrame),
+        // so none of it competes with the frame.
         if (_standby is { } ready)
-            warmUp.ContinueWith(_ => Dispatcher.UIThread.Post(() => ready.Schedule(TimeSpan.Zero)), TaskScheduler.Default);
+            _host!.StartBackground().ContinueWith(_ => Dispatcher.UIThread.Post(() => ready.Schedule(TimeSpan.Zero)), TaskScheduler.Default);
 
         // The update check, resident or not (a daemon posts what it finds; the first window toasts it). Not on a first run.
-        if (!_host.Config.IsFirstRun)
+        if (!_host!.Config.IsFirstRun)
             _ = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(10));
@@ -352,13 +358,16 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
     {
         void Drawn()
         {
-            _host?.FirstWindowDrawn();
+            // A --timing run reports the frame before anything that follows it runs, and ends.
             if (_logging.Timings is { } timings)
             {
                 timings.Report();
                 lifetime.Shutdown();
                 return;
             }
+            _host?.FirstWindowDrawn();
+            // The background work the frame would have competed with; started once, by whichever window drew first.
+            _host?.StartBackground();
             PublishJumpList();
         }
 

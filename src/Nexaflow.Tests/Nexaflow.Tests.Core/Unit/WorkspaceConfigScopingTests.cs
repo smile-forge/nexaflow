@@ -130,6 +130,23 @@ public class WorkspaceConfigScopingTests
     }
 
     [TestMethod]
+    public void AGrid_LoadsTheProvidersOfItsAssignedColumns_AndNexaflowsOwnWhileItsLocalColumnIsToBeSetUp()
+    {
+        var ai = new AiConfig();
+        ai.Columns.Add(new ProviderModelPair { Id = "c1", ProviderName = "Cloud", Model = "m", Kind = ModelKind.Language, AssemblyFileName = "Nexaflow.Providers.Cloud.dll" });
+        ai.Columns.Add(new ProviderModelPair { Id = "c2", ProviderName = "Unused", Model = "m", Kind = ModelKind.Language, AssemblyFileName = "Nexaflow.Providers.Unused.dll" });
+        ai.Assignments["Disambiguation"] = AbilityChain.Of("c1");
+        ai.LocalSeeded = true;
+
+        CollectionAssert.AreEquivalent(new[] { "Nexaflow.Providers.Cloud.dll" }, Workspace.ProviderAssembliesOf(ai).ToList(),
+            "a column no job is given loads nothing, and nor do Nexaflow's own models when no job uses them");
+
+        ai.LocalSeeded = false;
+        CollectionAssert.Contains(Workspace.ProviderAssembliesOf(ai).ToList(), LocalColumns.Assemblies[0],
+            "a grid whose Local column is still to be set up needs Nexaflow's own models to set it up");
+    }
+
+    [TestMethod]
     public void IsWorkspaceConfigured_AssignedButNoProviderConfig_False()
     {
         var p = new Workspace();

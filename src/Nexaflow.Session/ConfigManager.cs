@@ -229,6 +229,14 @@ public sealed class ConfigManager : IConfigRulings
         }
     }
 
+    /// <summary>The file <paramref name="config"/> is kept in under <paramref name="directory"/>: where <see cref="SaveTo"/> writes
+    /// it and <see cref="LoadFrom"/> reads it.</summary>
+    public string PathOf(string directory, object config, string configName)
+    {
+        var version = config.GetType().Assembly.GetName().Version ?? new Version(0, 0, 0, 0);
+        return Path.Combine(directory, configName, $"config_{version}.json");
+    }
+
     /// <summary>
     /// Persists <paramref name="config"/> under an arbitrary <paramref name="directory"/> (e.g. a
     /// per-work-context folder) using the same versioned-file layout as <see cref="Save"/>. Used
@@ -239,8 +247,7 @@ public sealed class ConfigManager : IConfigRulings
         lock (_gate)
         {
             if (_suppressWrites) return;
-            var version = config.GetType().Assembly.GetName().Version ?? new Version(0, 0, 0, 0);
-            var path    = Path.Combine(directory, configName, $"config_{version}.json");
+            var path    = PathOf(directory, config, configName);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, SerializeProtected(config));
         }

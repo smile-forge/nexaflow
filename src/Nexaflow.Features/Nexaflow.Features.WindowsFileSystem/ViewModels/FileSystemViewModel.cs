@@ -40,13 +40,16 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
 
     // ── Constructors ─────────────────────────────────────────────────────────
 
+    /// <summary>The runtime's extensions: what the strip, the viewlets and This PC are built from, some arriving after the page.</summary>
+    private readonly FileSystemFeatureRegistry _registry;
+
     /// <summary>Opens a specific directory as the starting point.</summary>
     public FileSystemViewModel(string targetDirectory, IShellServices shell, IAIService ai,
                                IReadOnlyDictionary<Type, IFeatureConfig> configs, IVirtualFileSystem vfs,
                                FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions,
                                BrowsingHistory history)
         : this(shell, configs, vfs, registry, operations, companions, history)
-        => _ = Model.Navigation.StartAt(targetDirectory);
+        => _ = StartAtAsync(targetDirectory);
 
     /// <summary>Opens "This PC" showing all connected drives.</summary>
     public static FileSystemViewModel CreateThisPc(IShellServices shell, IAIService ai,
@@ -64,7 +67,8 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
                                 FileSystemFeatureRegistry registry, FileOperationQueue operations, FileCompanions companions,
                                 BrowsingHistory history)
     {
-        _shell = shell;
+        _shell    = shell;
+        _registry = registry;
         Model  = new FileSystemModel(shell, configs, vfs, registry, operations, companions, history);
         Model.Pane.Commands = this;
         // The action strip answers a selection at once, and a run of changes once it settles.
@@ -101,7 +105,30 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its viewlets
         // too — that first navigation is announced before any view exists.
         Model.Navigation.NavigationChanged += _ => Viewlets.ShowFor(CurrentPath, IsThisPcMode);
+        Model.Navigation.Arrived += () => OnPropertyChanged(nameof(IsLookingForPlaces));
+        _ = FollowArrivalAsync();
     }
+
+    /// <summary>Opens the tab's first folder — once This PC's places have come, when it lies in one a feature still to come
+    /// publishes (a restored tab inside a OneDrive or WSL mount).</summary>
+    private async Task StartAtAsync(string target)
+    {
+        if (_registry.WaitsForPlaces(target)) await _registry.EnsureAllPlacesAsync();
+        await Model.Navigation.StartAt(target);
+    }
+
+    /// <summary>What the features offer the browser that came after the page: the hint goes, and the viewlets and the strip look
+    /// again.</summary>
+    private async Task FollowArrivalAsync()
+    {
+        await _registry.Arrived;
+        OnPropertyChanged(nameof(IsLookingForPlaces));
+        Viewlets.ShowArrivedFor(CurrentPath, IsThisPcMode);
+        OnSelectionChanged(Model.Pane.Selection);
+    }
+
+    /// <summary>Whether This PC is shown while places a feature offers are still to come — the thin line above the list.</summary>
+    public bool IsLookingForPlaces => IsThisPcMode && _registry.IsLookingForPlaces;
 
     /// <summary>The model's changes, under the names this view binds.</summary>
     private void OnLocationChanged(object? sender, PropertyChangedEventArgs e)

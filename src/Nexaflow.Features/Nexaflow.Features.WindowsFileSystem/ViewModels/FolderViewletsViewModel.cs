@@ -71,6 +71,15 @@ public sealed partial class FolderViewletsViewModel : ObservableObject
         Arrange();
     }
 
+    /// <summary>Shows the folder's viewlets again when one that has arrived since — its feature loaded after the page — matches it,
+    /// and leaves those shown alone otherwise: arrivals only ever add, so the same count is the same viewlets.</summary>
+    public void ShowArrivedFor(string folderPath, bool isThisPc)
+    {
+        if (isThisPc || string.IsNullOrEmpty(folderPath)) return;
+        if (FolderViewletRegistry.GetMatchingViewlets(folderPath, _registry).Count == _active.Count) return;
+        ShowFor(folderPath, isThisPc);
+    }
+
     /// <summary>
     /// The folder shown, read again where it stands: what it holds may have changed — made into a product, a repository cloned into it — so
     /// the viewlets that match it are shown afresh, but only when which they are has changed, so one in use is not taken down by every file

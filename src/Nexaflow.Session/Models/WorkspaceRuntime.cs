@@ -103,12 +103,26 @@ public sealed class WorkspaceRuntime : IAsyncDisposable
         ShellServices = new ShellServices(this, session.Session);
     }
 
-    /// <summary>Acquires the workspace's providers and mounts its connections: the runtime is ready for its first window.</summary>
+    /// <summary>Acquires the workspace's providers — or, before a launch's first window has drawn, leaves them for
+    /// <see cref="ConnectIfWaiting"/> — and mounts its connections: the runtime is ready for its first window.</summary>
     internal void Start()
     {
-        AcquireProviders();
+        if (_session.ConnectsAtStart) AcquireProviders();
         _session.AwaitFirstDiscovery();
         Locations.Follow(Workspace.Connections);
+    }
+
+    /// <summary>Whether the runtime has yet to connect its providers: it started before a launch's first window drew, and its
+    /// assistant has none yet — the AI is starting.</summary>
+    public bool AwaitsProviders => !_connected;
+
+    /// <summary>Whether the runtime has acquired its providers once (<see cref="AcquireProviders"/>).</summary>
+    private bool _connected;
+
+    /// <summary>Acquires the providers of a runtime that started before its first window drew, and is still waiting for them.</summary>
+    internal void ConnectIfWaiting()
+    {
+        if (!_connected) AcquireProviders();
     }
 
     /// <summary>
@@ -119,6 +133,7 @@ public sealed class WorkspaceRuntime : IAsyncDisposable
     internal void AcquireProviders()
     {
         var pool  = _session.Providers;
+        Workspace.EnsureProvidersLoaded(pool);
         var fresh = pool.AcquireProviderSet(Workspace.ProviderConfigs, WorkspaceManager.AssignedColumns(Workspace.AiConfig));
 
         _log.StartupMilestone("Workspace.ProvidersAcquired");
@@ -138,6 +153,7 @@ public sealed class WorkspaceRuntime : IAsyncDisposable
         if (!IsStandby) pool.Residency?.Preload(fresh.Execution.Values);
 
         Assistant.UseProviders(fresh.Execution);
+        _connected = true;
         RaiseProvidersChanged();
     }
 

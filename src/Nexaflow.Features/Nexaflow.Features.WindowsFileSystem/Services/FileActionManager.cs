@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 namespace Nexaflow.Features.WindowsFileSystem.Services;
 
@@ -27,8 +28,39 @@ public sealed class FileActionManager
 
     public FileActionManager(FileSystemFeatureRegistry registry) => _registry = registry;
 
-    private IReadOnlyList<IFileAction>   File   => _registry.FileActions;
-    private IReadOnlyList<IFolderAction> Folder => _registry.FolderActions;
+    // What has been built so far, only ever added to: a snapshot's index names the same action when the filter reads it.
+    // PrepareAsync builds what a selection needs before its snapshot is taken.
+    private IReadOnlyList<IFileAction>   File   => _registry.BuiltFileActions;
+    private IReadOnlyList<IFolderAction> Folder => _registry.BuiltFolderActions;
+
+    /// <summary>
+    /// Builds what <paramref name="selected"/> can be offered, loading the features it comes from off the UI thread: the file
+    /// actions of the experiences its files map to or, with <paramref name="folders"/>, every folder action — which folder one
+    /// takes is for each to say. Call it on the UI thread, before <see cref="SnapshotCanPerform"/>.
+    /// </summary>
+    public async Task PrepareAsync(IReadOnlyList<FilePaneItem> selected, bool folders)
+    {
+        if (folders) { await _registry.PrepareFolderActionsAsync(); return; }
+        var experiences = await Task.Run(() => ExperiencesOf(selected));
+        await _registry.PrepareFileActionsAsync(experiences);
+    }
+
+    /// <summary>As <see cref="PrepareAsync"/>, all on the calling thread — for an answer due at once (a menu).</summary>
+    public void Prepare(IReadOnlyList<FilePaneItem> selected, bool folders)
+    {
+        if (folders) _registry.PrepareFolderActions();
+        else _registry.PrepareFileActions(ExperiencesOf(selected));
+    }
+
+    /// <summary>Every experience the files among <paramref name="selected"/> map to, the optional ones included.</summary>
+    private HashSet<string> ExperiencesOf(IReadOnlyList<FilePaneItem> selected)
+    {
+        var experiences = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in selected)
+            if (!entry.IsFolder)
+                experiences.UnionWith(FileMapManager.Instance.GetExperiencesForFile(FileSubject.Of(Vfs, entry.Path)));
+        return experiences;
+    }
 
     /// <summary>
     /// Every kind of new item offered by the "New" picker, aggregated live from every source:
@@ -62,6 +94,7 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
     /// </summary>
     public IReadOnlyList<IFileAction> GetActionsFor(IReadOnlyList<FilePaneItem> selected)
     {
+        Prepare(selected, folders: false);
         var canPerform = SnapshotCanPerform();
         return FilterActions(selected, canPerform.File);
     }
@@ -125,10 +158,14 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
         return filtered;
     }
 
-    /// <summary>The viewer of exactly <paramref name="experienceId"/>, whatever is mapped to it, or null.</summary>
+    /// <summary>The viewer of exactly <paramref name="experienceId"/>, whatever is mapped to it, or null — built, with its feature
+    /// loaded, if it was not yet.</summary>
     public IFileAction? ViewerOf(string experienceId)
-        => File.FirstOrDefault(action => action.OpensViewer
-                                      && string.Equals(action.ExperienceId, experienceId, StringComparison.OrdinalIgnoreCase));
+    {
+        _registry.PrepareFileActions(new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { experienceId });
+        return File.FirstOrDefault(action => action.OpensViewer
+                                             && string.Equals(action.ExperienceId, experienceId, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>
     /// True unless <paramref name="action"/> is about a companion (<see cref="IFileAction.RequiredCompanionSuffix"/>)

@@ -5,6 +5,7 @@ using Nexaflow.IO.Common;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace Nexaflow.Features.WindowsFileSystem.Services;
 
@@ -21,27 +22,32 @@ namespace Nexaflow.Features.WindowsFileSystem.Services;
 [FeatureService]
 public sealed class FileCompanions
 {
-    public static FileCompanions None { get; } = new([]);
+    public static FileCompanions None { get; } = new(() => []);
 
-    /// <summary>The companions every feature of <paramref name="shell"/>'s runtime declares.</summary>
-    public FileCompanions(IShellServices shell) : this(Discover(shell)) { }
+    private readonly Lazy<IReadOnlyList<FileCompanionKind>> _kinds;
+    private readonly Lazy<IReadOnlyList<string>> _suffixes;
 
-    private FileCompanions(IReadOnlyList<FileCompanionKind> kinds)
+    /// <summary>The companions every feature of <paramref name="shell"/>'s runtime declares — found the first time they are asked
+    /// for, which loads the features declaring them: a disk folder's first listing, not the page that holds it.</summary>
+    public FileCompanions(IShellServices shell) : this(() => Discover(shell)) { }
+
+    private FileCompanions(Func<IReadOnlyList<FileCompanionKind>> kinds)
     {
-        Kinds    = kinds;
-        Suffixes = [.. kinds.Select(k => k.Suffix).Distinct(StringComparer.OrdinalIgnoreCase)];
+        _kinds    = new(kinds, LazyThreadSafetyMode.ExecutionAndPublication);
+        _suffixes = new(() => [.. Kinds.Select(k => k.Suffix).Distinct(StringComparer.OrdinalIgnoreCase)],
+                        LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
-    public IReadOnlyList<FileCompanionKind> Kinds { get; }
+    public IReadOnlyList<FileCompanionKind> Kinds => _kinds.Value;
 
-    public IReadOnlyList<string> Suffixes { get; }
+    public IReadOnlyList<string> Suffixes => _suffixes.Value;
 
     /// <summary>Why the companions of files handed to Windows are looked for on the disk directly: what goes to the
     /// clipboard, a drag-out or the Recycle Bin is a real path, which only ever names a file on this machine.</summary>
     private const string ToWindows = "files handed to Windows — the clipboard, a drag-out, the Recycle Bin — which are on this disk";
 
     /// <summary>A browser with these kinds of companion — for a test, or a caller that declares its own.</summary>
-    public static FileCompanions Of(IReadOnlyList<FileCompanionKind> kinds) => new(kinds);
+    public static FileCompanions Of(IReadOnlyList<FileCompanionKind> kinds) => new(() => kinds);
 
     private static List<FileCompanionKind> Discover(IShellServices shell)
     {

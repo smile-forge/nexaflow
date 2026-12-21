@@ -77,7 +77,10 @@ public interface IAppReleaseSource
 /// </summary>
 public sealed class AppUpdates
 {
-    private readonly IAppReleaseSource _source;
+    /// <summary>Built by the first check or install, never at start-up: a release source brings the updater's libraries with it —
+    /// its HTTP, its crypto, the release host's client — and a launch has no use for them until the check due well after its
+    /// first window.</summary>
+    private readonly Lazy<IAppReleaseSource> _source;
     private readonly Action<Action> _toUi;
 
     private readonly Action<string, Exception> _report;
@@ -89,12 +92,12 @@ public sealed class AppUpdates
     private string? _failure;
     private Task<AppUpdateOffer?>? _checking;
 
-    /// <param name="source">Where the releases come from.</param>
+    /// <param name="source">Makes where the releases come from; called once, by the first check or install.</param>
     /// <param name="toUi">Runs an action on the UI thread — <see cref="Changed"/> is raised through it.</param>
     /// <param name="report">Records a check or install that failed — what was tried, and the exception — for diagnosis.</param>
-    public AppUpdates(IAppReleaseSource source, Action<Action> toUi, Action<string, Exception> report)
+    public AppUpdates(Func<IAppReleaseSource> source, Action<Action> toUi, Action<string, Exception> report)
     {
-        _source = source;
+        _source = new Lazy<IAppReleaseSource>(source, LazyThreadSafetyMode.ExecutionAndPublication);
         _toUi   = toUi;
         _report = report;
     }
@@ -146,7 +149,7 @@ public sealed class AppUpdates
 
         try
         {
-            await _source.InstallAsync(ct);
+            await _source.Value.InstallAsync(ct);
         }
         catch (Exception ex)
         {
@@ -166,7 +169,7 @@ public sealed class AppUpdates
         Exception? failed = null;
         try
         {
-            found = await _source.FindNewerAsync(ct);
+            found = await _source.Value.FindNewerAsync(ct);
         }
         catch (Exception ex)
         {

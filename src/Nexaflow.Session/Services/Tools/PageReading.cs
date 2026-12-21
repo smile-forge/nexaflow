@@ -26,10 +26,9 @@ public sealed partial class PageReading : LocalToolModels, IPageReading
     /// those a neon sign's letters.</summary>
     public const int PageRegions = 15;
 
-    private readonly OwnedPageReading _reading;
+    public PageReading(Func<OwnedPageReading> reading, IModelAssetStore store, IBackgroundActivityManager? activities) : base(reading, store, activities) { }
 
-    public PageReading(OwnedPageReading reading, IModelAssetStore store, IBackgroundActivityManager? activities) : base(reading, store, activities)
-        => _reading = reading;
+    private OwnedPageReading Reading => (OwnedPageReading)Front;
 
     public override string Name => Str.Get("Shell.Tools.Reading.Name");
 
@@ -46,7 +45,7 @@ public sealed partial class PageReading : LocalToolModels, IPageReading
     {
         if (width <= 0 || height <= 0 || rgba.Length != (long)width * height * 4)
             throw new InvalidOperationException($"A {width}x{height} picture of {rgba.Length} bytes is not one the text finder reads.");
-        var regions = await AskedAsync(() => _reading.FindTextAsync(rgba, width, height, ct), ct);
+        var regions = await AskedAsync(() => Reading.FindTextAsync(rgba, width, height, ct), ct);
         return new TextOnPicture([.. regions.Select(r => new PictureBox(r.X * width, r.Y * height, (r.X + r.Width) * width, (r.Y + r.Height) * height))],
                                  IsPage(regions));
     }
@@ -66,7 +65,7 @@ public sealed partial class PageReading : LocalToolModels, IPageReading
         // Each piece is handed over on the reply's own thread, in order: Progress<T> would post them out of it.
         await ToldAsync(async () =>
         {
-            await _reading.ReadPageAsync(picture, waiting: read is not null, new Written(piece => Finished(marks.Take(piece))), ct);
+            await Reading.ReadPageAsync(picture, waiting: read is not null, new Written(piece => Finished(marks.Take(piece))), ct);
             return true;
         }, ct);
         Finished(marks.Finish());

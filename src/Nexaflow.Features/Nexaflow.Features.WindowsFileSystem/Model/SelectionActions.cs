@@ -53,10 +53,12 @@ public sealed class SelectionActions
     /// </summary>
     public async Task<SelectionActionSet> ForStripAsync(IReadOnlyList<FilePaneItem> selected)
     {
-        // Snapshot CanPerformAction here, on the UI thread whose state the actions read.
-        var canPerform = _actions.SnapshotCanPerform();
-
         bool useFolderActions = UsesFolderActions(selected);
+
+        // What the selection can be offered is built first — its features loaded off the UI thread — then CanPerformAction is
+        // snapshotted here, on the UI thread whose state the actions read.
+        await _actions.PrepareAsync(selected, useFolderActions);
+        var canPerform = _actions.SnapshotCanPerform();
         var  currentPath = _location.CurrentPath;   // captured for the background filter (open-folder gating)
         var  inContainer = _location.InContainer;
 
@@ -137,8 +139,10 @@ public sealed class SelectionActions
         // tree, which builds its own entry and is not restricted to what the list happens to be showing.
         if (_location.IsHome && entries.Count == 0) return [];
 
+        var folders = UsesFolderActions(entries);
+        _actions.Prepare(entries, folders);
         var canPerform = _actions.SnapshotCanPerform();
-        IReadOnlyList<IFileAction> applicable = UsesFolderActions(entries)
+        IReadOnlyList<IFileAction> applicable = folders
             ? FilterForVirtual(_actions.FilterFolderActions(entries, canPerform.Folder, _location.CurrentPath), _location.InContainer)
             : _actions.FilterActions(entries, canPerform.File, includeOptional: false);
 

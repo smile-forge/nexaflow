@@ -86,6 +86,7 @@ public sealed class DefaultFileOpener
         var entry      = new FilePaneItem { Name = Path.GetFileName(filePath), Path = filePath, IsFolder = false };
         var file       = FileSubject.Of(_actions.Vfs, filePath);
         var ext        = Path.GetExtension(filePath);
+        await _actions.PrepareAsync([entry], folders: false);
         var canPerform = _actions.SnapshotCanPerform();
 
         var (internalActions, shellOpenVerb) = await Task.Run(() =>
@@ -208,6 +209,7 @@ public sealed class DefaultFileOpener
     {
         var entry      = new FilePaneItem { Name = Path.GetFileName(filePath), Path = filePath, IsFolder = false };
         var file       = FileSubject.Of(_actions.Vfs, filePath);
+        await _actions.PrepareAsync([entry], folders: false);
         var canPerform = _actions.SnapshotCanPerform();
 
         var viewers = await Task.Run(() =>

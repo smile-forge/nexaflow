@@ -203,7 +203,7 @@ public sealed class WorkspaceManager
     /// </summary>
     public void UseLocalModel(Workspace workspace, LocalSlot slot, ProviderModelPair model)
     {
-        workspace.EnsureSharedServicesLoaded(_providers);
+        workspace.EnsureSharedServicesLoaded();
         LocalColumns.Use(workspace.AiConfig, slot, model);
         workspace.SaveAiConfig();
     }
@@ -228,7 +228,10 @@ public sealed class WorkspaceManager
         var workspace = new Workspace { Name = name, Icon = icon, Color = color };
         var destDir = WorkspaceDir(_configuration, name);
 
-        source.EnsureSharedServicesLoaded(_providers);
+        // Every provider's config the workspace holds goes with it, not only those its grid uses now.
+        source.EnsureSharedServicesLoaded();
+        _providers.DiscoverAll();
+        source.ReloadProviderConfigs(_providers);
         _configuration.SaveTo(destDir, source.AiConfig, source.AiConfig.ConfigName);
         _configuration.SaveTo(destDir, source.Persona, source.Persona.ConfigName);
         foreach (var cfg in source.ProviderConfigs)

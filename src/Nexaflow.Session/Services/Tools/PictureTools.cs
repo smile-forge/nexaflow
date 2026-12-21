@@ -16,10 +16,9 @@ public sealed class PictureTools : LocalToolModels, IPictureTools
     /// <summary>How much of a restoration's progress the upscaler is, where faces are remade after it.</summary>
     private const double UpscalingShare = 0.85;
 
-    private readonly OwnedPictureTools _tools;
+    public PictureTools(Func<OwnedPictureTools> tools, IModelAssetStore store, IBackgroundActivityManager? activities) : base(tools, store, activities) { }
 
-    public PictureTools(OwnedPictureTools tools, IModelAssetStore store, IBackgroundActivityManager? activities) : base(tools, store, activities)
-        => _tools = tools;
+    private OwnedPictureTools Tools => (OwnedPictureTools)Front;
 
     public override string Name => Str.Get("Shell.Tools.Picture.Name");
 
@@ -35,7 +34,7 @@ public sealed class PictureTools : LocalToolModels, IPictureTools
         var steps = progress is null ? null : new Inline<RestoringStep>(step => progress.Report(step.Stage == RestoringStages.Faces
             ? upscaling + (1 - upscaling) * step.Done / step.Total
             : upscaling * step.Done / step.Total));
-        var restored = await AskedAsync(() => _tools.RestoreAsync(request.Pixels, request.Width, request.Height, request.Scale, request.Faces, steps, ct), ct);
+        var restored = await AskedAsync(() => Tools.RestoreAsync(request.Pixels, request.Width, request.Height, request.Scale, request.Faces, steps, ct), ct);
         return new PictureRestoration(restored.Width, restored.Height, restored.FacesRestored, restored.Pixels);
     }
 }

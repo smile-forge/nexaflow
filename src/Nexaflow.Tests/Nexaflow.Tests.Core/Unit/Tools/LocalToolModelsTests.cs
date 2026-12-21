@@ -38,7 +38,7 @@ public class LocalToolModelsTests
         var host = Substitute.For<IAiHost>();
         var nvidia = new MachineCards([new MachineCard("gpu", 16L << 30)],
                                                CudaRuntimePack.MinimumDriver);
-        return new PageReading(new OwnedPageReading(Substitute.For<IBackgroundActivityManager>(), store, host, new HostHolds(host), nvidia),
+        return new PageReading(() => new OwnedPageReading(Substitute.For<IBackgroundActivityManager>(), store, host, new HostHolds(host), nvidia),
                                store, null);
     }
 
@@ -87,7 +87,7 @@ public class LocalToolModelsTests
     {
         var store = new ModelAssetStore(_root, [], downloadsAllowed: false);
         var host = Substitute.For<IAiHost>();
-        var check = new PictureChecking(new OwnedPictureChecking(Substitute.For<IBackgroundActivityManager>(), store, host, new HostHolds(host),
+        var check = new PictureChecking(() => new OwnedPictureChecking(Substitute.For<IBackgroundActivityManager>(), store, host, new HostHolds(host),
                                                                  MachineCards.None, TestRuntimes.Native.Pictures), store, null);
 
         var ex = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
@@ -110,7 +110,7 @@ public class LocalToolModelsTests
     /// <summary>A tool with nothing of its own, for asking jobs through its base as every tool does.</summary>
     private sealed class Asking : LocalToolModels
     {
-        private Asking(OwnedToolFront front, IModelAssetStore store) : base(front, store, null) { }
+        private Asking(OwnedToolFront front, IModelAssetStore store) : base(() => front, store, null) { }
 
         public override string Name => "asking";
 

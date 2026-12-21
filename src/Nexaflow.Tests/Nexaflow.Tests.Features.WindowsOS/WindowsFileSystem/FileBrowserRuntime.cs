@@ -37,7 +37,7 @@ internal sealed class FileBrowserRuntime
         _vfs       = vfs;
         Companions = new FileCompanions(shell);
         Operations = new FileOperationQueue(shell, vfs, Companions);
-        Registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, Operations, Companions);
+        Registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, Operations, Companions, new ShellDiscoveredTypes(shell));
         History    = new BrowsingHistory(shell, configs);
         ThisPc     = new ThisPcFileSystemProvider(shell, vfs, Registry);
         Disks      = new WindowsFileSystemProvider(shell, vfs, Registry, Companions);

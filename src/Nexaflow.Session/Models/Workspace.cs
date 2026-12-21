@@ -158,22 +158,47 @@ public sealed partial class Workspace : ObservableObject
 
 
     /// <summary>
-    /// Idempotently loads this workspace's shared services from its folder, its provider configs those
-    /// <paramref name="providers"/> has loaded. Called the first time a Workspace is created for the workspace
-    /// (and on switch). Safe to call repeatedly.
+    /// Idempotently loads this workspace's shared services from its folder: its ability grid, persona, ribbon and connections.
+    /// Its providers load apart (<see cref="EnsureProvidersLoaded"/>), when they are first needed. Called the first time a
+    /// Workspace is created for the workspace (and on switch). Safe to call repeatedly.
     /// </summary>
-    internal void EnsureSharedServicesLoaded(ProviderManager providers)
+    internal void EnsureSharedServicesLoaded()
     {
         if (Ribbon is not null) return;
         Configuration.LoadFrom(Dir, AiConfig, AiConfig.ConfigName);
         if (AiConfig.BringUpToDate())
             SaveAiConfig();
         Configuration.LoadFrom(Dir, Persona, Persona.ConfigName);
-        Ribbon           = new WorkspaceRibbon(Dir);
-        ProviderConfigs  = providers.LoadProviderConfigs(Dir);
-        Connections      = new WorkspaceConnections(Dir, Configuration, Configuration.Credentials);
+        Ribbon      = new WorkspaceRibbon(Dir);
+        Connections = new WorkspaceConnections(Dir, Configuration, Configuration.Credentials);
         // Scoped feature configs are materialized lazily (see FindWorkspaceConfig) so a feature whose only
         // footprint here is a scoped config isn't force-loaded at startup.
+    }
+
+    /// <summary>Whether this workspace's providers have been loaded and their configs read (<see cref="EnsureProvidersLoaded"/>).</summary>
+    private bool _providersLoaded;
+
+    /// <summary>
+    /// Loads the providers this workspace's grid uses through <paramref name="providers"/> (<see cref="ProviderAssembliesOf"/>),
+    /// then reads their configs from its folder. Every other provider loads only where every one is offered — the workspace's
+    /// settings, its AI setup. Idempotent.
+    /// </summary>
+    internal void EnsureProvidersLoaded(ProviderManager providers)
+    {
+        EnsureSharedServicesLoaded();
+        if (_providersLoaded) return;
+        providers.LoadConfigured(ProviderAssembliesOf(AiConfig));
+        ProviderConfigs  = providers.LoadProviderConfigs(Dir);
+        _providersLoaded = true;
+    }
+
+    /// <summary>The provider assemblies <paramref name="ai"/>'s grid uses: those of the columns a job is given, and Nexaflow's own
+    /// (the Local column's) while the grid has not had that column set up, which takes it.</summary>
+    internal static IEnumerable<string> ProviderAssembliesOf(AiConfig ai)
+    {
+        var assigned = ai.AssignedColumnIds();
+        var used     = ai.Columns.Where(c => assigned.Contains(c.Id)).Select(c => c.AssemblyFileName);
+        return ai.LocalSeeded ? used : used.Concat(LocalColumns.Assemblies);
     }
 
     /// <summary>Persists the ability grid (<see cref="AiConfig"/>) to this workspace's folder.</summary>
@@ -184,7 +209,10 @@ public sealed partial class Workspace : ObservableObject
     /// discovered after the first load, e.g. when the Manage-AI panel runs <see cref="ProviderManager.DiscoverAll"/>).
     /// </summary>
     internal void ReloadProviderConfigs(ProviderManager providers)
-        => ProviderConfigs = providers.LoadProviderConfigs(Dir);
+    {
+        ProviderConfigs  = providers.LoadProviderConfigs(Dir);
+        _providersLoaded = true;
+    }
 
     /// <summary>
     /// Re-reads ALL shared config (ability grid, persona, provider + per-workspace feature configs)
@@ -198,7 +226,10 @@ public sealed partial class Workspace : ObservableObject
     {
         Configuration.LoadFrom(Dir, AiConfig, AiConfig.ConfigName);
         Configuration.LoadFrom(Dir, Persona, Persona.ConfigName);
-        ProviderConfigs = providers.LoadProviderConfigs(Dir);
+        // The grid may use a provider now that it did not: loaded before its config is read.
+        providers.LoadConfigured(ProviderAssembliesOf(AiConfig));
+        ProviderConfigs  = providers.LoadProviderConfigs(Dir);
+        _providersLoaded = true;
         lock (_scopedLock) _scoped.Clear();
         MaterializeAllScopedConfigs(configs);
     }

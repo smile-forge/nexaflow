@@ -14,10 +14,9 @@ namespace Nexaflow.Session.Services.Tools;
 /// </summary>
 public sealed class PictureSelection : LocalToolModels, IPictureSelection
 {
-    private readonly OwnedPictureSelection _selection;
+    public PictureSelection(Func<OwnedPictureSelection> selection, IModelAssetStore store, IBackgroundActivityManager? activities) : base(selection, store, activities) { }
 
-    public PictureSelection(OwnedPictureSelection selection, IModelAssetStore store, IBackgroundActivityManager? activities) : base(selection, store, activities)
-        => _selection = selection;
+    private OwnedPictureSelection Selection => (OwnedPictureSelection)Front;
 
     public override string Name => Str.Get("Shell.Tools.Selection.Name");
 
@@ -27,7 +26,7 @@ public sealed class PictureSelection : LocalToolModels, IPictureSelection
     {
         if (width <= 0 || height <= 0 || (long)width * height > SelectInPicture.MostPixels || rgba.Length != (long)width * height * 4)
             throw new InvalidOperationException($"A {width}x{height} picture of {rgba.Length} bytes is not one a selection reads.");
-        return new Session(await _selection.OpenAsync(rgba, width, height, ct), width, height);
+        return new Session(await Selection.OpenAsync(rgba, width, height, ct), width, height);
     }
 
     private sealed class Session(OwnedSelectionSession session, int width, int height) : IPictureSelectionSession
