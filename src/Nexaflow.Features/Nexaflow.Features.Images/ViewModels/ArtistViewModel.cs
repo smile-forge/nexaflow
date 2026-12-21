@@ -91,7 +91,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         Stage.Decoded         += OnDecoded;
         Stage.LayerToolMade   += ScheduleDocumentSave;
 
-        _documentSave = shell.CreateUiDelay(DocumentSaveDelay, SaveDocument);
+        _documentSave = shell.CreateUiDelay(DocumentSaveDelay, () => _ = SaveDocumentAsync());
 
         var runOnUi = Stage.RunOnUi;
         Cutter = new PictureCutter(editing, selection, shell, runOnUi, Stage.Models);
@@ -534,7 +534,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         if (_documentSave.IsRunning)
         {
             _documentSave.Stop();
-            SaveDocument();
+            _ = SaveDocumentAsync();
         }
         Layers.Follow(null);
         Editor.RegionMarks.Attach(null);
@@ -550,11 +550,10 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         _documentSave.Restart();
     }
 
-    /// <summary>
-    /// The layered picture written where it is kept — its package, or its draft — whole and at once; a large one among the
-    /// workspace's jobs. A picture layer still waiting for the picture tools puts it off until they have made it.
-    /// </summary>
-    private void SaveDocument()
+    /// <summary>Writes the open document to its file: true once it is written, or when there was nothing to write.</summary>
+    /// <remarks>The write runs on no token of the page's: closing the page saves its last edits and then cancels the page's
+    /// work, and a save already started must still land rather than be abandoned half-written.</remarks>
+    private Task<bool> SaveDocumentAsync()
     {
         if (CurrentDocument is { } held && _editing.LayeredFormatFor(held.Path) is { } format && !format.HoldsColour(held.Picture.Colour))
         {
@@ -564,20 +563,24 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
             held.MovedToDraft(DraftLocation.NewFile(Path.GetFileNameWithoutExtension(held.Path) + extension));
             _shell?.ShowNotification(Str.Format("Images.Layers.RedraftedFormat", name, extension));
         }
-        if (CurrentDocument is not { } document || document.Writing(document.Path) is not { } write) return;
+        if (CurrentDocument is not { } document || document.Writing(document.Path) is not { } write) return Task.FromResult(true);
         var picture = document.Picture;
         var task = new ImageSaveTask(document.Path, write);
-        void Done()
+        var written = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Done(bool ran)
         {
             if (task.Failure is { } failure)
                 _shell?.ShowError(Str.Format("Images.Edit.Save.FailedFormat", Path.GetFileName(task.Destination), failure.Message));
+            written.TrySetResult(ran && task.Failure is null);
         }
         if (_shell is not null && (long)picture.Width * picture.Height * Math.Max(1, picture.All.Count()) >= LargeDocumentPixels)
         {
-            _shell.QueueBackgroundTask(task, onComplete: finished => _ = _shell.RunOnUiAsync(Done));
-            return;
+            _shell.QueueBackgroundTask(task, onComplete: finished => _ = _shell.RunOnUiAsync(() => Done(finished)));
+            return written.Task;
         }
-        _ = Task.Run(() => task.RunAsync(_cts.Token)).ContinueWith(_ => Stage.RunOnUi(Done), TaskScheduler.Default);
+        _ = Task.Run(() => task.RunAsync(CancellationToken.None))
+                .ContinueWith(run => Stage.RunOnUi(() => Done(run.IsCompletedSuccessfully)), TaskScheduler.Default);
+        return written.Task;
     }
 
     /// <summary>Save, for a layered picture: written now where it is kept — or, a draft, saved somewhere first, as a package
@@ -1039,11 +1042,13 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
     {
         if (Batch is { AwaitsChoice: true } batch) await batch.KeepChosenAsync();
         await Pictures.KeepChosenAsync();
-        if (_documentSave.IsRunning)
+        // A change made while the file is written — an edit, a layer tool finishing — waits for the next save: written too.
+        var saved = true;
+        while (saved && _documentSave.IsRunning)
         {
             _documentSave.Stop();
-            SaveDocument();
+            saved = await SaveDocumentAsync();
         }
-        return !HoldsUnsavedEdits;
+        return saved && !HoldsUnsavedEdits;
     }
 }
