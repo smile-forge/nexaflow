@@ -179,6 +179,48 @@ public class ImageLayeredDocumentTests
 
     [TestMethod]
     [CoversNode("images-ora")]
+    public async Task AnEditWaitingToBeSaved_IsWrittenBySavingTheEdits_AndByClosingThePage()
+    {
+        var path = Path.Combine(_dir, "canvas.ora");
+        await _services.WriteLayeredAsync(LayeredPicture.Blank(40, 30, LayerBackground.Transparent, "Layer 1"), path);
+        var shell = Shell();
+        var waiting = false;
+        var save = Substitute.For<IUiTimer>();
+        save.IsRunning.Returns(_ => waiting);
+        save.When(t => t.Restart()).Do(_ => waiting = true);
+        save.When(t => t.Stop()).Do(_ => waiting = false);
+        shell.CreateUiDelay(Arg.Any<TimeSpan>(), Arg.Any<Action>(), Arg.Any<UiTimerPriority>()).Returns(save);
+        var vm = Editing(path, shell);
+        OnUi(() => vm.Editor.InkColour = ColorSpec.Custom(Color.FromRgb(Ink.Red, Ink.Green, Ink.Blue)));
+        async Task<SKColor> Written()
+        {
+            var read = await (await _services.LayeredFormatOfAsync(path))!.ReadAsync(path);
+            return PixelOf(((PixelLayer)read.Picture.Layers.Single()).Pixels, 15, 15);
+        }
+
+        Select(vm, 10, 10, 20, 20);
+        Run(vm.Layers.FillCommand);
+        Assert.IsTrue(_ui.Invoke(() => vm.HoldsUnsavedEdits), "the fill waits for the save");
+        Assert.IsTrue(await _ui.Invoke(() => vm.SaveEditsAsync(CancellationToken.None)));
+        AssertNear(Ink, await Written(), because: "saving the edits returns once they are written");
+
+        Run(vm.Layers.DeleteSelectedCommand);
+        Assert.IsTrue(_ui.Invoke(() => vm.HoldsUnsavedEdits), "the clear waits for the save");
+        OnUi(vm.Dispose);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var cleared = false;
+        while (!cleared && clock.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            // Read while the save is still writing it, the file is not yet a picture: asked again until it is.
+            try { cleared = (await Written()).Alpha == 0; } catch (Exception ex) when (ex is IOException or InvalidDataException or NullReferenceException) { }
+            if (!cleared) await Task.Delay(20);
+        }
+        Assert.IsTrue(cleared, "closing the page writes the edit still waiting, rather than cancelling its save");
+        shell.DidNotReceive().ShowError(Arg.Any<string>());
+    }
+
+    [TestMethod]
+    [CoversNode("images-ora")]
     public void TheCanvasSetup_ShowsASizeInAnyUnit_TurnsIt_AndSaysWhatIsNoSize()
     {
         var setup = new CanvasSetup();
