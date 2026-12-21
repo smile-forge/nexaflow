@@ -8,7 +8,7 @@ using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.WindowsSearch.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The one UI journey for Windows Search: run real queries against the live index and drive every control
@@ -180,6 +180,8 @@ public class SearchJourneyTests : UiJourneyTestBase
     [CoversNode("win-search-ui")]
     [CoversNode("search-verify")]
     [CoversNode("win-search-folder-scan")]
+    [JourneyCovers("node:win-search-folder-scan")]
+    [JourneyCovers("node:search-browser-route")]
     public void Search_Controls_RespondInOnePass()
     {
         // ── A glob search: the page opens and holds together ────────────────────────────

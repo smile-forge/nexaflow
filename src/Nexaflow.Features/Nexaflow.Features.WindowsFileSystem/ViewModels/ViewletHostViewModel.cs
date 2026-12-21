@@ -40,6 +40,9 @@ public sealed partial class ViewletHostViewModel : ObservableObject, IViewletCon
 
     public string DisplayName => _viewlet.DisplayName;
 
+    /// <summary>Which viewlet this hosts: viewlets are made afresh each time a folder is matched, so one is told from another by its type.</summary>
+    public Type ViewletType => _viewlet.GetType();
+
     /// <summary>The viewlet's AI surface, when its view-model offers one.</summary>
     public IViewletAiSurface? AiSurface => Model as IViewletAiSurface;
 

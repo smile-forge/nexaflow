@@ -9,7 +9,7 @@ using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
-namespace Nexaflow.Tests.Features.ProductManager.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The Product journey — one launch across every surface the feature presents, reached the way a user reaches
@@ -45,8 +45,22 @@ public class ProductJourneyTests : UiJourneyTestBase
     [CoversNode("product-integrity")]
     [CoversNode("product-search-page")]
     [CoversNode("product-graph")]
+    [JourneyCovers("node:product-create-action")]
+    [JourneyCovers("node:product-viewlet")]
     public void Product_ViewletMenusIntegrityNodeAndSearch_RespondInOnePass()
     {
+        // ── A product started from New in an empty folder: the folder's viewlet names it, and opens it ──
+        var fresh = Directory.CreateDirectory(Path.Combine(ConfigDir, "product-new")).FullName;
+        NavigateFileBrowserTo(fresh);
+        CheckDoes("New opens the picker", "NewMenuAction", () => WaitForId("CreateFileNameBox", 6) is not null, 10);
+        CheckDoes("which offers a product", "ProductCreateAction", () => WaitForId("FileSystem_CreateConfirm", 3) is not null);
+        Check("It is named", () => TypeInto("CreateFileNameBox", "Journey product"));
+        CheckDoes("Create starts a product in the folder", "FileSystem_CreateConfirm",
+                  () => WaitForFs(() => Directory.Exists(Path.Combine(fresh, ".product")), 8));
+        Check("The folder's viewlet names it, and counts no nodes yet", () => WaitForFs(() =>
+            ViewletSays(text => text.Contains("Journey product", StringComparison.Ordinal)) && ViewletSays(text => text.StartsWith("0 nodes", StringComparison.Ordinal)), 10));
+        CheckDoes("and opens it, empty", "Product_ViewletOpen", () => WaitForId("Product_AddRoot", 15) is not null);
+        CloseProductTab();
         // ── An empty product: the only state that offers "Add root node" ──────────────
         NavigateFileBrowserTo(RequiredFixture.Folder("product-empty", BuiltBy));
         CheckDoes("The viewlet opens the empty product", "Product_ViewletOpen",
@@ -222,6 +236,10 @@ public class ProductJourneyTests : UiJourneyTestBase
         Wait.UntilInputIsProcessed();
         WaitForId("DirectoryTree", 10);
     }
+
+    /// <summary>Whether some line of text on screen — the viewlet's title or its summary — reads as <paramref name="reads"/> says.</summary>
+    private bool ViewletSays(Func<string, bool> reads) =>
+        MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Name is { } name && reads(name));
 
     private bool ClickTab(string pageKind)
     {

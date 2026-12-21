@@ -6,13 +6,15 @@ using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.WindowsAPI;
 
-namespace Nexaflow.Tests.Features.WindowsRegistry.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// One-pass UI journey for the Windows Registry browser/editor (PageKind "WindowsRegistry", root <c>RegistryView</c>),
 /// opened straight to its tab with <c>--openTab WindowsRegistry</c>.
 /// <para>
-/// Nothing here writes to the registry. The hive selector, the key tree and the value list are exercised; Export and
+/// The app writes nothing to the registry here: the two keys a search finds are planted under HKCU by the journey itself, and taken
+/// away after. A search walks the hive and the chip steps the tree through what it found; the tab pinned to the ribbon makes a button
+/// that opens a tab rooted at its key, which searches only under it, and the button is deleted again. The hive selector, the key tree and the value list are exercised; Export and
 /// Import are present-checked but never pressed (both raise a file picker, and Import writes the .reg it is given). Each
 /// context menu is opened and every item it offers is present-checked; only the items that just ask are pressed — New Key
 /// on the tree, New ▸ String on the values — and their prompt is cancelled, since both write only on OK. The codec,
@@ -39,7 +41,17 @@ public class RegistryJourneyTests : UiJourneyTestBase
     ];
 
     [TestMethod]
+    [JourneyCovers("node:win-registry-search")]
+    [JourneyCovers("node:registry-pin-to-ribbon")]
+    [JourneyCovers("node:chrome-tab-pin-ribbon")]
     public void Registry_ReadOnlyNavControls_RespondInOnePass()
+    {
+        PlantKeys();
+        try { Walk(); }
+        finally { RemoveKeys(); }
+    }
+
+    private void Walk()
     {
         var view = WaitForId("RegistryView", 15);
         Assert.IsNotNull(view, "RegistryView did not open via --openTab WindowsRegistry.");
@@ -79,8 +91,74 @@ public class RegistryJourneyTests : UiJourneyTestBase
         CheckDoes("Prompt cancel closes the value prompt", "Registry_PromptCancel",
                   () => WaitForGone("Registry_PromptConfirm"));
 
+        // ── "?" walks the hive the tab has open: both keys holding the word are found, and the chip takes the tree to each ──
+        Check("A '?' search is taken by the AI bar", () => AskTheAiBar("?" + Marker));
+        Check("It finds both keys that hold the word", () => WaitForFs(() => MatchesSaid(2), 30));
+        var first = ShownMark();
+        Check("The tree is taken to the first, its value on screen", () => first is not null);
+        CheckDoes("Next takes it to the other", "Registry_SearchNext", () => WaitForFs(() => ShownMark() is { } shown && shown != first, 5));
+        if (ShownMark() != DeepMark) CheckInvoke("Previous goes back to Deep", "Registry_SearchPrevious");
+        Check("Deep is on screen", () => WaitForFs(() => ShownMark() == DeepMark, 5));
+
+        // ── Pinned from the tab's menu: re-rooted at Deep, a ribbon button that opens a tab rooted there, searching only under it ──
+        Check("The tab's menu pins it to the ribbon", () =>
+        {
+            if (WaitForId("TabItem_WindowsRegistry", 5) is not { } tab) return false;
+            tab.RightClick();
+            Wait.UntilInputIsProcessed();
+            return PickMenuItem("Pin to Ribbon") && WaitForId(PinnedButton, 5) is not null;
+        });
+        // A button whose page is open brings that tab forward, so the tab is closed first: the button has to make it again.
+        CheckDoes("The pinned tab is closed", "CloseTab_WindowsRegistry", () => WaitForFs(() => CountOf("TabItem_WindowsRegistry") == 0, 5));
+        CheckDoes("The ribbon button opens it again", PinnedButton, () => WaitForFs(() => CountOf("TabItem_WindowsRegistry") == 1, 10));
+        Check("Rooted at Deep", () =>
+            WaitForFs(() => WaitForId("Registry_KeyTree", 1)?.FindFirstDescendant(cf => cf.ByName(@"HKCU\" + DeepKey)) is not null, 10));
+        Check("A search there finds only the key under it", () =>
+            AskTheAiBar("?" + Marker) && WaitForFs(() => MatchesSaid(1), 30) && WaitForFs(() => ShownMark() == DeepMark, 5));
+
+        Check("The pinned button is deleted from the ribbon again", () =>
+        {
+            if (WaitForId(PinnedButton, 3) is not { } pinned) return false;
+            pinned.RightClick();
+            Wait.UntilInputIsProcessed();
+            return PickMenuItem("Delete") && PressNth("Chrome_ConfirmOk", 0) && WaitForFs(() => !Exists(PinnedButton), 5);
+        });
+
         AssertJourney();
     }
+
+    /// <summary>A word only the journey's own keys hold, as value data.</summary>
+    private const string Marker = "zqxkestrel";
+
+    /// <summary>The journey's keys under HKCU: Deep, two levels under the first, and Far, beside it.</summary>
+    private const string JourneyKey = @"Software\NexaflowJourney", DeepKey = JourneyKey + @"\Inner\Deep", FarKey = @"Software\NexaflowJourneyFar";
+
+    /// <summary>The value each holds the word in, which the value list shows when the tree is on its key.</summary>
+    private const string DeepMark = "DeepMark", FarMark = "FarMark";
+
+    /// <summary>The ribbon button a tab pinned at Deep makes: named for the key.</summary>
+    private const string PinnedButton = "Ribbon_Deep";
+
+    private static void PlantKeys()
+    {
+        using (var deep = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(DeepKey)) deep.SetValue(DeepMark, Marker);
+        using (var far = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(FarKey)) far.SetValue(FarMark, Marker);
+    }
+
+    private static void RemoveKeys()
+    {
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(JourneyKey, throwOnMissingSubKey: false);
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(FarKey, throwOnMissingSubKey: false);
+    }
+
+    /// <summary>Which of the journey's values the value list shows — so which of its keys the tree is on.</summary>
+    private string? ShownMark() =>
+        WaitForName(DeepMark, 1) is not null ? DeepMark : WaitForName(FarMark, 1) is not null ? FarMark : null;
+
+    /// <summary>Whether the search chip on screen says it found <paramref name="count"/> keys.</summary>
+    private bool MatchesSaid(int count) =>
+        MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Registry_SearchMatchCount"))
+                  .Any(text => text.Name?.StartsWith($"{count} ", StringComparison.Ordinal) == true);
 
     /// <summary>Right-clicks <paramref name="targetId"/>, opening its context menu.</summary>
     private bool OpenMenuOn(string targetId)

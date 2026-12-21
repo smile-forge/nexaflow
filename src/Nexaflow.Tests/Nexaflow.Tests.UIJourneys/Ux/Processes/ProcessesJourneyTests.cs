@@ -6,7 +6,7 @@ using System.Diagnostics;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 
-namespace Nexaflow.Tests.Features.Processes.UI;
+namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 
 /// <summary>
 /// The Processes (Process Explorer) journey: the page opens with the app, its list fills, the safe,
@@ -31,6 +31,8 @@ public class ProcessesJourneyTests : UiJourneyTestBase
     [TestMethod]
     [CoversNode("processes-ui")]
     [CoversNode("details-view")]
+    [JourneyCovers("node:processes-search")]
+    [JourneyCovers("node:processes-detail-search")]
     public void Processes_Journey()
     {
         RunStep("the toolbar and filter row, and the list filling", ToolbarControls);
@@ -88,8 +90,10 @@ public class ProcessesJourneyTests : UiJourneyTestBase
         try
         {
             var pid = target.Id.ToString();
-            Check("Filtering by PID finds the started process", () =>
-                TypeInto("Proc_Search", pid) && WaitForFs(() => RowFor(pid) is not null, 8));
+            // "?" from the AI bar is the list's own search: the list narrows to what it was given, and the box says so.
+            Check("A '?' search for its PID finds the started process", () =>
+                AskTheAiBar("?" + pid) && WaitForFs(() => RowFor(pid) is not null, 8));
+            Check("The filter box shows the PID it was given", () => WaitForFs(() => WaitForId("Proc_Search", 1)?.AsTextBox().Text == pid, 5));
             // Delete on a selected row asks before killing; declined, the process runs on.
             Check("Delete on a row asks first", () =>
             {
@@ -127,7 +131,15 @@ public class ProcessesJourneyTests : UiJourneyTestBase
             Check("The Threads section opens", () => SelectDetailSection("Threads"));
             Check("Its threads are listed", () => WaitForFs(() => ListedRows("ProcessDetail_Threads") > 0, 5));
             Check("The Modules section opens", () => SelectDetailSection("Modules"));
-            Check("Its modules are listed", () => WaitForFs(() => ListedRows("ProcessDetail_Modules") > 0, 5));
+            var modules = 0;
+            Check("Its modules are listed", () => WaitForFs(() => (modules = ListedRows("ProcessDetail_Modules")) > 0, 5));
+
+            // ── "?" on the details page searches the section on screen, narrowing its list; another section drops it ──
+            Check("A '?' search on Modules narrows them to the module asked for", () =>
+                AskTheAiBar("?ntdll") && WaitForId("ProcessDetail_SearchStatus", 5) is not null
+                && WaitForFs(() => ListedRows("ProcessDetail_Modules") is var shown && shown > 0 && shown < modules, 5));
+            Check("Switching to Threads drops the search", () =>
+                SelectDetailSection("Threads") && WaitForFs(() => !Exists("ProcessDetail_SearchStatus"), 3));
 
             // ── Handles: loading them elevates, which raises UAC, so it is only checked for ──
             Check("The Handles section opens", () => SelectDetailSection("Handles"));

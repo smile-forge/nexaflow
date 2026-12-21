@@ -127,4 +127,24 @@ public abstract class OptionsOverlayJourney : UiJourneyTestBase
         if ((pattern.ToggleState.Value == ToggleState.On) != on) pattern.Toggle();
         return WaitForFs(() => (pattern.ToggleState.Value == ToggleState.On) == on, 2);
     }
+
+    /// <summary>The workspace selector's own menu, and its item reading <paramref name="label"/> picked.</summary>
+    protected bool FromSelectorMenu(string label)
+    {
+        if (WaitForId("Workspace_Selector", 5) is not { } selector) return false;
+        selector.RightClick();
+        Wait.UntilInputIsProcessed();
+        return PickMenuItem(label);
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> put into the box <paramref name="automationId"/> names, and whether it now says so — for a box that takes its
+    /// text as it changes, as the workspace panel's do; a box of Options' takes it only when left (<see cref="EnterSetting"/>).
+    /// </summary>
+    protected bool Typed(string automationId, string value)
+    {
+        if (WaitForId(automationId, 5)?.AsTextBox() is not { } box) return false;
+        box.Text = value;
+        return box.Text == value;
+    }
 }
