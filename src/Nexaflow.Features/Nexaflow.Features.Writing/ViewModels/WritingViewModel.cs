@@ -713,6 +713,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
             sb.Append($"Showing the {mode} view. ");
         }
         sb.Append($"{units.Count} {unit}(s), {Source.Length} char(s).");
+        if (IsChangedOnDisk) sb.Append($" {ChangedOnDiskMessage}");
 
         if (OffersOutline)
         {

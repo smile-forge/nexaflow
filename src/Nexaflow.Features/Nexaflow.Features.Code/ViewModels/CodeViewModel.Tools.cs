@@ -1,5 +1,6 @@
 using System.IO;
 
+using Nexaflow.Features.Code.ClientTools;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Syntax;
@@ -17,7 +18,11 @@ public sealed partial class CodeViewModel
         var name = string.IsNullOrEmpty(FileName) ? "Untitled" : FileName;
         var document = Document.Current;
         var sample = document.Length > 4000 ? document.Slice(0, 4000) + "\n…(truncated)" : document.ToString();
-        return $"Editing text file '{name}' at '{FilePath}'.\n{sample}";
+        var state = $"Encoding: {SelectedEncoding.Name}. Line endings: {SelectedEol.Name} (the text has {LineEndingLabel}). {LinesText}, {FileSizeText}."
+                  + (IsDirty ? " Unsaved edits." : string.Empty)
+                  + (IsReadOnlyMode ? $" Read-only: {ReadOnlyReason}" : string.Empty)
+                  + (BannerVisible ? $" Notice: {BannerMessage}" : string.Empty);
+        return $"Editing text file '{name}' at '{FilePath}'.\n{state}\n{sample}";
     }
 
     /// <summary>What a tool that reads the whole file answers for one read over its blocks: there is no whole of it to hand over.</summary>
@@ -220,8 +225,11 @@ public sealed partial class CodeViewModel
                 await SaveCommand.ExecuteAsync(null);
                 return IsDirty
                     ? ToolResult.Error("save failed", "The save did not complete; the file may be read-only or in use.")
-                    : ToolResult.Ok("saved", $"Saved {FileName}.");
-            }),
+                        : ToolResult.Ok("saved", $"Saved {FileName}.");
+                }),
+
+            // ── How the page shows the file, and the text commands (CodeViewTools) ──
+            .. CodeViewTools.For(this),
     ];
 
     private static StructuralEdit.Op? ParseEditOp(string? op) =>

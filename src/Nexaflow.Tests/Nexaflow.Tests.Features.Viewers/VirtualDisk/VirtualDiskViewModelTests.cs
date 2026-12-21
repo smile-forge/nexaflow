@@ -143,7 +143,8 @@ public class VirtualDiskViewModelTests
         CollectionAssert.Contains(names, "list_volumes");
         CollectionAssert.Contains(names, "list_files");
         CollectionAssert.Contains(names, "read_file");
-        Assert.IsTrue(tools.All(t => t.Safety == ToolSafety.SafeOperation), "all disk read tools auto-run");
+        Assert.IsTrue(tools.Where(t => t.Name is "list_volumes" or "list_files" or "read_file").All(t => t.Safety == ToolSafety.SafeOperation), "the disk read tools auto-run");
+                Assert.IsTrue(tools.Where(t => t.Name is "extract_disk_image" or "mount_disk_image").All(t => t.Safety == ToolSafety.RequiresApproval), "what writes or mounts asks first");
 
         IClientTool Tool(string n) => tools.First(t => t.Name == n);
 

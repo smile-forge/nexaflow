@@ -53,6 +53,9 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
     /// <summary>The showing of the current selection: its details, attributes and first table window.</summary>
     internal Task? ShowTask { get; private set; }
 
+    /// <summary>Objects being shown whose members, rows or attributes are still being read: the assistant is not told the page until they land.</summary>
+    private int _showsUnderWay;
+
     public ObservableCollection<Hdf5NodeViewModel> Roots { get; } = [];
     public ObservableCollection<Hdf5MemberCount> GroupMembers { get; } = [];
 
@@ -222,45 +225,55 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
     /// <summary>Shows an object: its details and attributes in the drawer, and what it holds in the content pane.</summary>
     private async Task ShowAsync(Hdf5Object o)
     {
-        _selectionCts?.Cancel();
-        _selectionCts?.Dispose();
-        _selectionCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-        var ct = _selectionCts.Token;
+    _selectionCts?.Cancel();
+    _selectionCts?.Dispose();
+    _selectionCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+    var ct = _selectionCts.Token;
 
-        Current        = o;
-        Table          = null;
-        ContentMessage = null;
-        GroupProblem   = null;
-        GroupMembers.Clear();
-        ShowDetails(o);
-        var attributes = LoadAttributesAsync(o, ct);
+    _showsUnderWay++;
+    OnPropertyChanged(nameof(IsContextReady));
+    try
+    {
+    Current        = o;
+    Table          = null;
+    ContentMessage = null;
+    GroupProblem   = null;
+    GroupMembers.Clear();
+    ShowDetails(o);
+    var attributes = LoadAttributesAsync(o, ct);
 
-        switch (o.Kind)
-        {
-            case Hdf5ObjectKind.Group:
-                ContentKind = Hdf5ContentKind.Group;
-                await LoadGroupMembersAsync(o, ct);
-                break;
-            case Hdf5ObjectKind.Dataset when o.Dataset is { Space.ElementCount: 0 }:
-                ShowMessage(Str.Get("Hdf5.Content.Empty"));
-                break;
-            case Hdf5ObjectKind.Dataset when o.Dataset is { } info && Source is { } src:
-                var table = new Hdf5TableViewModel(src, o, new Hdf5SliceViewModel(info));
-                Table       = table;
-                ContentKind = Hdf5ContentKind.Table;
-                await table.RefreshWindowAsync();
-                break;
-            case Hdf5ObjectKind.NamedDatatype:
-                ShowMessage(Str.Get("Hdf5.Content.NamedDatatype"));
-                break;
-            case Hdf5ObjectKind.UnresolvedLink:
-                ShowMessage(Str.Format("Hdf5.Content.UnresolvedFormat", o.Problem));
-                break;
-            default:
-                ShowMessage(Str.Format("Hdf5.Content.UnreadableFormat", o.Problem));
-                break;
-        }
-        await attributes;
+    switch (o.Kind)
+    {
+    case Hdf5ObjectKind.Group:
+    ContentKind = Hdf5ContentKind.Group;
+    await LoadGroupMembersAsync(o, ct);
+    break;
+    case Hdf5ObjectKind.Dataset when o.Dataset is { Space.ElementCount: 0 }:
+    ShowMessage(Str.Get("Hdf5.Content.Empty"));
+    break;
+    case Hdf5ObjectKind.Dataset when o.Dataset is { } info && Source is { } src:
+    var table = new Hdf5TableViewModel(src, o, new Hdf5SliceViewModel(info));
+    Table       = table;
+    ContentKind = Hdf5ContentKind.Table;
+    await table.RefreshWindowAsync();
+    break;
+    case Hdf5ObjectKind.NamedDatatype:
+    ShowMessage(Str.Get("Hdf5.Content.NamedDatatype"));
+    break;
+    case Hdf5ObjectKind.UnresolvedLink:
+    ShowMessage(Str.Format("Hdf5.Content.UnresolvedFormat", o.Problem));
+    break;
+    default:
+    ShowMessage(Str.Format("Hdf5.Content.UnreadableFormat", o.Problem));
+    break;
+    }
+    await attributes;
+    }
+    finally
+    {
+    _showsUnderWay--;
+    OnPropertyChanged(nameof(IsContextReady));
+    }
     }
 
     private void ShowMessage(string message)

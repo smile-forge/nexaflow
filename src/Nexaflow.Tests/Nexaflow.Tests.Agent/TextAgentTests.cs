@@ -9,6 +9,7 @@ using NSubstitute;
 using Nexaflow.Features.Text.ViewModels;
 using Nexaflow.Interaction;
 using Avalonia.Headless;
+using Avalonia.Controls.Primitives;
 
 namespace Nexaflow.Tests.Agent;
 
@@ -316,5 +317,223 @@ public class TextAgentTests
                                   "the two leave the same file");
         StringAssert.Contains(File.ReadAllText(ModelOf(byAgent).FilePath), "LOREM");
         Assert.AreEqual(ModelOf(byHand).IsEditing, ModelOf(byAgent).IsEditing);
+    });
+
+    // ── Moving about and showing the page differently ─────────────────────────
+
+    /// <summary>What the model is told of the page, with the file's own place in it left out — two copies of one sample sit in places of their own.</summary>
+    private static string Anonymous(OpenedPage page) => page.Context.Replace(ModelOf(page).FilePath, "<file>");
+
+    [TestMethod]
+    [AgentCovers("tool:Text/go_to_line")]
+    [AgentCovers("action:Text/Text_GoToLine")]
+    [AgentCovers("action:Text/Text_GoToLineBox")]
+    [AgentCovers("action:Text/Text_GoToLineGo")]
+    [CoversNode("text-viewer-ai-act-go-to-line")]
+    public void GoToLine_LeavesThePageAsTheGoToLineBoxDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Text());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Text());
+
+        byHand.Press("Text_GoToLine");
+        byHand.TypeInto("Text_GoToLineBox", "500");
+        byHand.Press("Text_GoToLineGo");
+        var run = await byAgent.CalledAsync("go_to_line", new JsonObject { ["line"] = 500 });
+
+        run.AssertCalledOnce("go_to_line");
+        StringAssert.Contains(byAgent.Context, "500\t" + LinesOfSample()[499]);
+        Assert.AreEqual(ModelOf(byHand).Editor.Caret, ModelOf(byAgent).Editor.Caret);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        var past = await byAgent.CalledAsync("go_to_line", new JsonObject { ["line"] = 0 });
+        StringAssert.Contains(past.AnswerToStep(0), "Give a line");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Text/set_view_options")]
+    [AgentCovers("action:Text/Text_WordWrap")]
+    [AgentCovers("action:Text/Text_LineNumbers")]
+    [AgentCovers("action:Text/Text_Monitor")]
+    [CoversNode("text-viewer-ai-act-set-view-options")]
+    public void SetViewOptions_LeavesThePageAsTheToolbarTogglesDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Text());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Text());
+
+        byHand.Toggle("Text_WordWrap");
+        byHand.Toggle("Text_LineNumbers");
+        byHand.Press("Text_Monitor");
+        var run = await byAgent.CalledAsync("set_view_options", new JsonObject { ["word_wrap"] = true, ["line_numbers"] = false, ["follow_changes"] = false });
+
+        run.AssertCalledOnce("set_view_options");
+        Assert.IsTrue(ModelOf(byAgent).WordWrap);
+        Assert.IsFalse(ModelOf(byAgent).ShowLineNumbers);
+        Assert.IsFalse(ModelOf(byAgent).IsMonitoring);
+        Assert.AreEqual(ModelOf(byHand).WordWrap, ModelOf(byAgent).WordWrap);
+        Assert.AreEqual(ModelOf(byHand).ShowLineNumbers, ModelOf(byAgent).ShowLineNumbers);
+        Assert.AreEqual(ModelOf(byHand).IsMonitoring, ModelOf(byAgent).IsMonitoring);
+        Assert.AreEqual(byHand.Named<ToggleButton>("Text_WordWrap").IsChecked, byAgent.Named<ToggleButton>("Text_WordWrap").IsChecked, "the toggle shows what the assistant chose");
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Text/set_encoding")]
+    [AgentCovers("action:Text/Text_Encoding")]
+    [CoversNode("text-viewer-ai-act-set-encoding")]
+    public void SetEncoding_LeavesThePageAsTheSelectorDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Text());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Text());
+
+        byHand.Pick("Text_Encoding", ModelOf(byHand).AvailableEncodings.Single(option => option.Name == "Latin-1"));
+        await ModelOf(byHand).Settled;
+        var run = await byAgent.CalledAsync("set_encoding", new JsonObject { ["encoding"] = "latin1" });
+
+        run.AssertCalledOnce("set_encoding");
+        Assert.AreEqual("Latin-1", ModelOf(byAgent).SelectedEncoding.Name);
+        Assert.AreEqual(ModelOf(byHand).SelectedEncoding.Name, ModelOf(byAgent).SelectedEncoding.Name);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        var unknown = await byAgent.CalledAsync("set_encoding", new JsonObject { ["encoding"] = "klingon" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "Unknown encoding");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Text/step_through_matches")]
+    [AgentCovers("action:Text/Text_FindNext")]
+    [AgentCovers("action:Text/Text_FindPrevious")]
+    [CoversNode("text-viewer-ai-act-step-through-matches")]
+    public void StepThroughMatches_LeavesThePageAsTheNextAndPreviousButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Text());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Text());
+
+        var none = await byAgent.CalledAsync("step_through_matches");
+        StringAssert.Contains(none.AnswerToStep(0), "No search is showing");
+
+        byHand.Press("Text_Find");
+        byHand.Named<TextBox>("Text_FindBox").Text = "lorem";
+        await ModelOf(byHand).Settled;
+        byHand.Settle();
+        await byAgent.CalledAsync("find_text", new JsonObject { ["query"] = "lorem" });
+
+        byHand.Press("Text_FindNext");
+        byHand.Press("Text_FindNext");
+        await byAgent.CalledAsync("step_through_matches");
+        await byAgent.CalledAsync("step_through_matches", new JsonObject { ["direction"] = "next" });
+        Assert.AreEqual(ModelOf(byHand).Editor.Caret, ModelOf(byAgent).Editor.Caret);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+
+        byHand.Press("Text_FindPrevious");
+        var back = await byAgent.CalledAsync("step_through_matches", new JsonObject { ["direction"] = "previous" });
+
+        back.AssertCalledOnce("step_through_matches");
+        Assert.AreEqual(ModelOf(byHand).Editor.Caret, ModelOf(byAgent).Editor.Caret);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    // ── Editing as the buttons do ─────────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:Text/set_editing")]
+    [AgentCovers("action:Text/Text_EditToggle")]
+    [CoversNode("text-viewer-ai-act-set-editing")]
+    public void SetEditing_LeavesThePageAsTheEditButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Text().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Text().OnACopy());
+
+        byHand.Press("Text_EditToggle");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).IsEditing, "editing starts");
+        var run = await byAgent.CalledAsync("set_editing", new JsonObject { ["editing"] = true });
+
+        run.AssertCalledOnce("set_editing");
+        Assert.IsTrue(ModelOf(byAgent).IsEditing);
+        Assert.AreEqual(ModelOf(byHand).IsEditing, ModelOf(byAgent).IsEditing);
+        Assert.AreEqual(Anonymous(byHand), Anonymous(byAgent));
+
+        byHand.Press("Text_EditToggle");
+        await byHand.SettleUntilAsync(() => !ModelOf(byHand).IsEditing, "editing stops");
+        var stopped = await byAgent.CalledAsync("set_editing", new JsonObject { ["editing"] = false });
+
+        StringAssert.Contains(stopped.AnswerToStep(0), "Stopped editing");
+        Assert.IsFalse(ModelOf(byAgent).IsEditing);
+        Assert.AreEqual(Anonymous(byHand), Anonymous(byAgent));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Text/undo")]
+    [AgentCovers("tool:Text/redo")]
+    [AgentCovers("action:Text/Text_Undo")]
+    [AgentCovers("action:Text/Text_Redo")]
+    [CoversNode("text-viewer-ai-act-undo")]
+    [CoversNode("text-viewer-ai-act-redo")]
+    public void UndoAndRedo_LeaveTheDocumentAsTheButtonsDo() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Text().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Text().OnACopy());
+        var edit = new JsonObject { ["start_line"] = 2, ["end_line"] = 2, ["new_text"] = "SECOND\n" };
+
+        var nothing = await byAgent.CalledAsync("undo");
+        StringAssert.Contains(nothing.AnswerToStep(0), "nothing to take back");
+
+        await byHand.CalledAsync("edit_lines", (JsonObject)edit.DeepClone());
+        await byAgent.CalledAsync("edit_lines", (JsonObject)edit.DeepClone());
+        var written = ModelOf(byAgent).Document.Current.ToString();
+        StringAssert.Contains(written, "SECOND");
+
+        byHand.Press("Text_Undo");
+        var undone = await byAgent.CalledAsync("undo");
+
+        undone.AssertCalledOnce("undo");
+        Assert.IsFalse(ModelOf(byAgent).Document.Current.ToString().Contains("SECOND"));
+        Assert.AreEqual(ModelOf(byHand).Document.Current.ToString(), ModelOf(byAgent).Document.Current.ToString());
+        Assert.AreEqual(Anonymous(byHand), Anonymous(byAgent));
+
+        byHand.Press("Text_Redo");
+        var redone = await byAgent.CalledAsync("redo");
+
+        redone.AssertCalledOnce("redo");
+        Assert.AreEqual(written, ModelOf(byAgent).Document.Current.ToString());
+        Assert.AreEqual(ModelOf(byHand).Document.Current.ToString(), ModelOf(byAgent).Document.Current.ToString());
+        Assert.AreEqual(Anonymous(byHand), Anonymous(byAgent));
+    });
+
+    // ── Writing beside the file ───────────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:Text/split_file")]
+    [AgentCovers("action:Text/Text_SplitNow")]
+    [AgentCovers("action:Text/Text_SplitMode")]
+    [AgentCovers("action:Text/Text_SplitValue")]
+    [CoversNode("text-viewer-ai-act-split-file")]
+    public void SplitFile_WritesThePartsTheSplitPanelDoes_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Text().OnACopy());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Text().OnACopy());
+        var handDirectory  = Path.GetDirectoryName(ModelOf(byHand).FilePath)!;
+        var agentDirectory = Path.GetDirectoryName(ModelOf(byAgent).FilePath)!;
+        var before = Directory.GetFiles(agentDirectory).Length;
+
+        var declined = await byAgent.CalledAsync("split_file", new JsonObject { ["mode"] = "lines", ["value"] = "100" }, approver: new RecordingApprover { BatchResult = false });
+        Assert.AreEqual(before, Directory.GetFiles(agentDirectory).Length, "a declined split writes nothing");
+
+        byHand.Press("Text_SplitToggle");
+        byHand.Pick("Text_SplitMode", ModelOf(byHand).SplitModes[0]);
+        byHand.TypeInto("Text_SplitValue", "100");
+        byHand.Press("Text_SplitNow");
+    var parts = (int)Math.Ceiling(LinesOfSample().Length / 100.0);
+    await byHand.SettleUntilAsync(() => Directory.GetFiles(handDirectory).Length == before + parts, "the parts are written");
+
+        var run = await byAgent.CalledAsync("split_file", new JsonObject { ["mode"] = "lines", ["value"] = "100" });
+
+        run.AssertCalledOnce("split_file");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        await byAgent.SettleUntilAsync(() => Directory.GetFiles(agentDirectory).Length == before + parts, "the parts are written");
+        CollectionAssert.AreEqual(Directory.GetFiles(handDirectory).Select(Path.GetFileName).Order().ToArray(),
+                                  Directory.GetFiles(agentDirectory).Select(Path.GetFileName).Order().ToArray(), "the two leave the same parts");
+
+        var bad = await byAgent.CalledAsync("split_file", new JsonObject { ["mode"] = "lines", ["value"] = "-1" });
+        Assert.IsTrue(bad.AnswerToStep(0).Length > 0);
     });
 }

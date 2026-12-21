@@ -665,7 +665,7 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
         new DelegateClientTool(
             "solver_set_definition",
             "Replace the Solver's definition area with new text. Use mode 'calc' for a plain " +
-            "expression, 'latex' for LaTeX, or 'text' for prose.",
+            "expression, 'latex' for LaTeX, or 'text' for prose. An empty definition clears it.",
             [
                 new ClientToolParameter("definition", "The text to put in the definition area."),
                 new ClientToolParameter("mode", "One of: calc, latex, text.", Required: false),
@@ -681,6 +681,31 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
             [new ClientToolParameter("chip", "The chip label, e.g. '=', 'simplify', 'd/dx'.")],
             ToolSafety.SafeOperation,
             RunChipToolAsync),
+
+        new DelegateClientTool(
+            "solver_remove_result",
+            "Remove one answer from the results, by its number as solver_read_state lists them (from 1). The chip can be run again.",
+            [new ClientToolParameter("number", "The result's number, from 1.", Type: "number")],
+            ToolSafety.SafeOperation,
+            (args, _) => ResultToolAsync(args, cell =>
+            {
+                RemoveResult(cell);
+                return ToolResult.Ok("Removed the result.", $"Removed result {ToolArgs.Int(args, "number", 0)}. {Results.Count} left.");
+            })),
+
+        new DelegateClientTool(
+            "solver_use_result_as_definition",
+            "Put one answer back in the definition area as LaTeX, by its number as solver_read_state lists them (from 1), replacing what is there.",
+            [new ClientToolParameter("number", "The result's number, from 1.", Type: "number")],
+            // Replaces what the user typed, as solver_set_definition does.
+            ToolSafety.RequiresApproval,
+            (args, _) => ResultToolAsync(args, cell =>
+            {
+                UseAsDefinition(cell.Markdown);
+                return DefinitionText.Length == 0
+                    ? ToolResult.Error("That answer has nothing to put in the definition area.")
+                    : ToolResult.Ok("Used the result as the definition.", $"The definition area now holds:\n{DefinitionText}");
+            })),
     ];
 
     private string DescribeState()
@@ -791,5 +816,14 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
 
         // Flushes the recency stamps a re-use only moved in memory — see Remember.
         if (RecentKeys.Count > 0) SaveRecent();
+    }
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread over the result a tool's 'number' names, or says that there is none.</summary>
+    private Task<ToolResult> ResultToolAsync(System.Text.Json.Nodes.JsonObject args, Func<SolverResultViewModel, ToolResult> act)
+    {
+        var number = ToolArgs.Int(args, "number", 0);
+        return _shell.RunOnUiAsync(() => Task.FromResult(number >= 1 && number <= Results.Count
+            ? act(Results[number - 1])
+            : ToolResult.Error(Results.Count == 0 ? "There are no results." : $"No result {number}: there are {Results.Count}, from 1.")));
     }
 }

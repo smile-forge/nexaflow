@@ -145,17 +145,24 @@ public sealed partial class ConsoleViewModel
     {
         EnvEditVisible = false;
         var name = EnvEditName.Trim();
-        if (name.Length == 0 || !await WriteEnvVarAsync(EnvEditScope, name, EnvEditValue)) return;
-
-        // This computer's: a Session write shows at the next prompt's listing, a User or Machine one at once — shown now either way.
-        var existing = EnvVars.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null) existing.Value = EnvEditValue;
-        else
-        {
-            EnvVars.Add(new EnvVar { Name = name, Value = EnvEditValue });
-            FilterEnvVars();
-        }
+        if (name.Length > 0) await SaveEnvVarAsync(EnvEditScope, name, EnvEditValue);
     }
+
+    /// <summary>Writes a variable at <paramref name="scope"/> and lists it as it now stands. Whether it was written.</summary>
+    private async Task<bool> SaveEnvVarAsync(EnvScope scope, string name, string value)
+        {
+            if (!await WriteEnvVarAsync(scope, name, value)) return false;
+
+            // This computer's: a Session write shows at the next prompt's listing, a User or Machine one at once — shown now either way.
+            var existing = EnvVars.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null) existing.Value = value;
+            else
+            {
+                EnvVars.Add(new EnvVar { Name = name, Value = value });
+                FilterEnvVars();
+            }
+            return true;
+        }
 
     [RelayCommand]
     private void CancelEnvEdit() => EnvEditVisible = false;

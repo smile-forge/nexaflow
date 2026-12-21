@@ -45,6 +45,7 @@ public static class SerialTools
         new DelegateClientTool("serial_connect",
             "Opens the port. Settings left out keep what the page shows. Opening can reset a microcontroller (DTR), so the user approves it.",
             [new ClientToolParameter("port", "e.g. 'COM5'. Defaults to the page's port.", Required: false),
+             new ClientToolParameter("handshake", "None, XOnXOff, RequestToSend or RequestToSendXOnXOff.", Required: false),
              new ClientToolParameter("baud", "Baud rate, e.g. 115200.", Required: false, Type: "integer"),
              new ClientToolParameter("data_bits", "5–8.", Required: false, Type: "integer"),
              new ClientToolParameter("parity", "None, Odd, Even, Mark or Space.", Required: false),
@@ -68,16 +69,21 @@ public static class SerialTools
                 if (stopBits is not { } stop)
                     return ToolResult.Error($"Unknown stop bits '{ToolArgs.Str(args, "stop_bits")}' — 1, 1.5 or 2.");
 
+                var handshake = page.Handshake;
+                if (ToolArgs.Str(args, "handshake") is { } wantedHandshake
+                    && (!Enum.TryParse(wantedHandshake, true, out handshake) || !Enum.IsDefined(handshake)))
+                    return ToolResult.Error($"Unknown handshake '{wantedHandshake}' — None, XOnXOff, RequestToSend or RequestToSendXOnXOff.");
+
                 if (ToolArgs.Str(args, "port") is { } port) page.Retarget(port);
                 var baud = ToolArgs.IntOrNull(args, "baud") ?? page.BaudRate;
                 var dataBits = ToolArgs.IntOrNull(args, "data_bits") is { } bits ? Math.Clamp(bits, 5, 8) : page.DataBits;
 
                 // As the page's own lists, which are greyed while the port is open: both ends must agree, so a change takes a new opening.
-                if (page.IsConnected && (baud, dataBits, parity, stop) != (page.BaudRate, page.DataBits, page.Parity, page.StopBits))
+                  if (page.IsConnected && (baud, dataBits, parity, stop, handshake) != (page.BaudRate, page.DataBits, page.Parity, page.StopBits, page.Handshake))
                     return ToolResult.Error($"{page.Port} is already open at {page.Settings.Summary} and its settings are fixed while it is — "
                                           + "serial_disconnect first, then serial_connect.");
 
-                (page.BaudRate, page.DataBits, page.Parity, page.StopBits) = (baud, dataBits, parity, stop);
+                  (page.BaudRate, page.DataBits, page.Parity, page.StopBits, page.Handshake) = (baud, dataBits, parity, stop, handshake);
                 var said = await page.ConnectCoreAsync();
                 page.Status = said;
                 return page.IsConnected ? ToolResult.Ok($"Connected to {page.Port}", said) : ToolResult.Error(said);
@@ -111,6 +117,60 @@ public static class SerialTools
                 if (wait > 0) { await Task.Delay(wait, ct); page.TakeIn(); }
                 var reply = string.Join("\n", page.Transcript.Skip(before).Where(l => l.Direction == SerialDirection.Received).Select(l => $"{l.Time} ← {l.Text}"));
                 return ToolResult.Ok(message, reply.Length == 0 ? $"{message}. Nothing came back in {wait} ms." : $"{message}. Reply:\n{reply}");
+            }),
+
+        new DelegateClientTool("serial_set_lines",
+            "Raises or drops the DTR and RTS control lines, as the page's DTR and RTS buttons do. Many boards reset on a change of DTR, so the user approves it. Lines left out stay as they are.",
+            [new ClientToolParameter("dtr", "true to raise DTR, false to drop it.", Required: false, Type: "boolean"),
+             new ClientToolParameter("rts", "true to raise RTS, false to drop it.", Required: false, Type: "boolean")],
+            ToolSafety.RequiresApproval,
+            (args, _) =>
+            {
+                if (args["dtr"] is null && args["rts"] is null) return Task.FromResult(ToolResult.Error("Say which line to set: dtr, rts or both."));
+                if (args["dtr"] is not null) page.Dtr = ToolArgs.Bool(args, "dtr");
+                if (args["rts"] is not null) page.Rts = ToolArgs.Bool(args, "rts");
+                var said = $"DTR {(page.Dtr ? "on" : "off")}, RTS {(page.Rts ? "on" : "off")}{(page.IsConnected ? "" : " — kept for when the port is opened")}.";
+                return Task.FromResult(ToolResult.Ok(said, said));
+            }),
+
+        new DelegateClientTool("serial_set_view",
+            "Chooses how the transcript is shown: each line's bytes as hex, and each line's time. Changes only the page's view; serial_read still gives either on request.",
+            [new ClientToolParameter("hex", "true to show bytes as hex.", Required: false, Type: "boolean"),
+             new ClientToolParameter("times", "true to show each line's time.", Required: false, Type: "boolean")],
+            ToolSafety.SafeOperation,
+            (args, _) =>
+            {
+                if (args["hex"] is not null) page.ShowHex = ToolArgs.Bool(args, "hex");
+                if (args["times"] is not null) page.ShowTimes = ToolArgs.Bool(args, "times");
+                var said = $"Hex {(page.ShowHex ? "shown" : "hidden")}, times {(page.ShowTimes ? "shown" : "hidden")}.";
+                return Task.FromResult(ToolResult.Ok(said, said));
+            }),
+
+        new DelegateClientTool("serial_clear",
+            "Empties the transcript and the byte counts, as the page's Clear button does. What was in it cannot be got back, so the user approves it.",
+            [],
+            ToolSafety.RequiresApproval,
+            (_, _) =>
+            {
+                var lines = page.Transcript.Count;
+                page.ClearCommand.Execute(null);
+                return Task.FromResult(ToolResult.Ok($"Cleared {lines} line(s)", $"Cleared {lines} line(s) from the transcript."));
+            }),
+
+        new DelegateClientTool("serial_save_transcript",
+            "Writes the whole transcript, with each line's hex beneath, to a text file, as the page's Save button does. An existing file of that name is replaced.",
+            [new ClientToolParameter("file", "The file to write, as a full path.")],
+            ToolSafety.RequiresApproval,
+            async (args, _) =>
+            {
+                var file = ToolArgs.Str(args, "file") ?? "";
+                if (!Path.IsPathFullyQualified(file)) return ToolResult.Error("'file' must be a full path.");
+                try { await page.SaveTranscriptToAsync(file); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return ToolResult.Error($"Could not write {file}: {e.Message}");
+                }
+                return ToolResult.Ok(page.Status, $"Saved {page.Transcript.Count} line(s) to {file}.");
             }),
 
         new DelegateClientTool("serial_disconnect",

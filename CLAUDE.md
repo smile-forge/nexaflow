@@ -303,6 +303,12 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
   then `nfi test <id>`. For a package bump, `graph node external:<Name>` names every consuming project.
 - **After touching `Nexaflow.Shell`, `.Session`, `.Assistant` or `.Host`, run their unit tests before committing**
   (`Tests.Core`, `--filter "FullyQualifiedName~Unit"` — [testing.md](docs/testing.md#fast-inner-loop)).
+- **Before pushing a PR, or an update to one**: merge `origin/main` and build the solution in Release
+  (`nfi build Nexaflow.slnx --property Configuration=Release`) — CI builds Release on top of main, so a reference main has
+  since dropped only fails there. Then run `nfi test` for what changed plus the whole `Nexaflow.Tests.Agent` and
+  `Nexaflow.Tests.Features.Architecture` suites — they catch the pinned tool surfaces and page rules a change misses. Not
+  every suite: CI runs the rest. Name the suites that ran; "passes as CI does" only when `tools/ci/Invoke-UnitTests.ps1`
+  ran `ci.yml`'s map. A brief for a delegated agent carries the same check.
 - **Update the product tree as you build, not after merge** — concerns, snaplinks, descriptions. Snaplink edits on a
   branch land in `docs/product/pending/<branch>.json`; **commit it with the change**.
   [product-graph.md](docs/product-graph.md#snaplinks)

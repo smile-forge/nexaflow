@@ -90,10 +90,14 @@ public class ProjectsViewModelTests
 
         var listTools = list.GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "list_projects", "read_project" },
+            new[] { "list_projects", "read_project", "refresh_projects", "open_project", "open_project_files", "set_project_bucket",
+                    "archive_project", "shelve_project", "reactivate_project" },
             listTools.Select(t => t.Name).ToArray(),
             "the Projects list AI act surface changed — update the tree's projects-ai-act leaves to match");
-        Assert.IsTrue(listTools.All(t => t.Safety == ToolSafety.SafeOperation), "all Projects act tools are read-only");
+        CollectionAssert.AreEquivalent(
+            new[] { "archive_project", "shelve_project", "reactivate_project" },
+            listTools.Where(t => t.Safety != ToolSafety.SafeOperation).Select(t => t.Name).ToArray(),
+            "only the tools that move a project's folder ask first");
 
         // list_projects enumerates the loaded projects
         var lp = await listTools.Single(t => t.Name == "list_projects")
@@ -133,10 +137,15 @@ public class ProjectsViewModelTests
 
         var detailTools = detail.GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "read_project", "read_backlog_item" },
+            new[] { "read_project", "read_backlog_item", "add_backlog_item", "edit_backlog_item", "set_backlog_item_status", "progress_backlog_item",
+                    "delete_backlog_item", "add_completion_criterion", "edit_completion_criterion", "remove_completion_criterion",
+                    "edit_project_details", "upgrade_project" },
             detailTools.Select(t => t.Name).ToArray(),
             "the Project Detail AI act surface changed — update the tree's projects-ai-act leaves to match");
-        Assert.IsTrue(detailTools.All(t => t.Safety == ToolSafety.SafeOperation), "all Projects act tools are read-only");
+        CollectionAssert.AreEquivalent(
+            new[] { "read_project", "read_backlog_item" },
+            detailTools.Where(t => t.Safety == ToolSafety.SafeOperation).Select(t => t.Name).ToArray(),
+            "the reads run without asking; every tool that writes the project's files asks first");
 
         // read_project reads THIS project
         var dRead = await detailTools.Single(t => t.Name == "read_project")

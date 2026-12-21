@@ -79,7 +79,7 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
     [RelayCommand]
     private void Close() => _close();
 
-    /// <summary>Reads the stored background policy and kicks off the drive + add-on scans.</summary>
+    /// <summary>Reads the stored background policy and kicks off the drive + add-on scans; <see cref="Loaded"/> completes when they land.</summary>
     public void Load()
     {
         var family = Item.App.PackageFamilyName;
@@ -90,9 +90,11 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
             _applyingStoredMode = false;
         }
 
-        LoadVolumes();
-        RefreshAddOns();
+        Loaded = Task.WhenAll(LoadVolumesAsync(), ScanAddOnsAsync());
     }
+
+    /// <summary>Completes once the drive and add-on scans a freshly opened pane started have landed.</summary>
+    public Task Loaded { get; private set; } = Task.CompletedTask;
 
     /// <summary>Points the pane at the equivalent row from a fresh scan, keeping it open across a refresh.</summary>
     public void Rebind(InstalledAppItem item) => Item = item;
@@ -106,35 +108,72 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
         var family = Item.App.PackageFamilyName;
         if (string.IsNullOrWhiteSpace(family)) return;
 
-        if (_service.BackgroundAccess.Set(family, value.Mode))
-            Status = Str.Format("WindowsApps.Advanced.Background.SetFormat", value.Label);
-        else
-            _shell.ShowError(Str.Format("WindowsApps.Advanced.Background.SetFailedFormat", Item.Name));
+        _lastModeChange = ApplyBackgroundMode(family, value);
+    }
+
+    private AppActionOutcome _lastModeChange;
+
+    private AppActionOutcome ApplyBackgroundMode(string family, BackgroundModeOption mode)
+    {
+        if (_service.BackgroundAccess.Set(family, mode.Mode))
+        {
+            var set = Str.Format("WindowsApps.Advanced.Background.SetFormat", mode.Label);
+            Status = set;
+            return new(true, set);
+        }
+
+        var failed = Str.Format("WindowsApps.Advanced.Background.SetFailedFormat", Item.Name);
+        _shell.ShowError(failed);
+        return new(false, failed);
+    }
+
+    /// <summary>Chooses <paramref name="mode"/> in the background dropdown, as picking it does, and says what became of the setting.</summary>
+    internal AppActionOutcome ChooseBackgroundMode(BackgroundAppMode mode)
+    {
+        if (string.IsNullOrWhiteSpace(Item.App.PackageFamilyName))
+            return new(false, "This package has no family name, so Windows keeps no background policy for it.");
+
+        var option = BackgroundModes.First(o => o.Mode == mode);
+        if (SelectedBackgroundMode?.Mode == mode) return new(true, Str.Format("WindowsApps.Advanced.Background.SetFormat", option.Label));
+
+        SelectedBackgroundMode = option;
+        return _lastModeChange;
     }
 
     // ── Terminate / Repair / Reset ────────────────────────────────────────────
 
     [RelayCommand(CanExecute = nameof(CanRunOperation))]
-    private void Terminate()
+    private void Terminate() => _ = TerminateNowAsync();
+
+    /// <summary>Stops the app's running processes, as Terminate does, and says how many were stopped.</summary>
+    internal Task<AppActionOutcome> TerminateNowAsync()
     {
-        if (!TryBegin(out var ops)) return;
+        if (!TryBegin(out var ops)) return Task.FromResult(AppActionOutcome.Unavailable);
 
         var task = new TerminateAppTask(ops, Item.App);
-        Run(task, () => Status = task.Killed switch
+        return Run(task, () =>
         {
-            0 => Str.Format("WindowsApps.Advanced.Terminate.NotRunningFormat", Item.Name),
-            1 => Str.Format("WindowsApps.Advanced.Terminate.StoppedOneFormat", task.Killed),
-            _ => Str.Format("WindowsApps.Advanced.Terminate.StoppedManyFormat", task.Killed),
+            var stopped = task.Killed switch
+            {
+                0 => Str.Format("WindowsApps.Advanced.Terminate.NotRunningFormat", Item.Name),
+                1 => Str.Format("WindowsApps.Advanced.Terminate.StoppedOneFormat", task.Killed),
+                _ => Str.Format("WindowsApps.Advanced.Terminate.StoppedManyFormat", task.Killed),
+            };
+            Status = stopped;
+            return new AppActionOutcome(true, stopped);
         });
     }
 
     [RelayCommand(CanExecute = nameof(CanRunOperation))]
-    private void Repair()
+    private void Repair() => _ = RepairNowAsync();
+
+    /// <summary>Re-registers the package from its manifest, as Repair does; its data is left alone.</summary>
+    internal Task<AppActionOutcome> RepairNowAsync()
     {
-        if (!TryBegin(out var ops)) return;
+        if (!TryBegin(out var ops)) return Task.FromResult(AppActionOutcome.Unavailable);
 
         var task = new RepairAppTask(ops, Item.App);
-        Run(task, () => Report(
+        return Run(task, () => Report(
             task.Result,
             Str.Format("WindowsApps.Advanced.Repair.DoneFormat", Item.Name),
             Str.Format("WindowsApps.Advanced.Repair.FailedFormat", Item.Name, task.Result.Error)));
@@ -151,10 +190,17 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
             Str.Get("WindowsApps.Advanced.Reset.Label"), Str.Get("WindowsApps.Dialog.Cancel"));
         if (!confirmed) return;
 
-        if (!TryBegin(out var ops)) return;
+        await ResetNowAsync();
+    }
+
+    /// <summary>Deletes the app's saved data and re-registers it, as Reset does once the person has said yes — the dialog's Reset, or the
+    /// assistant once they have approved it.</summary>
+    internal Task<AppActionOutcome> ResetNowAsync()
+    {
+        if (!TryBegin(out var ops)) return Task.FromResult(AppActionOutcome.Unavailable);
 
         var task = new ResetAppTask(ops, Item.App);
-        Run(task, () => Report(
+        return Run(task, () => Report(
             task.Result,
             Str.Format("WindowsApps.Advanced.Reset.DoneFormat", Item.Name),
             Str.Format("WindowsApps.Advanced.Reset.FailedFormat", Item.Name, task.Result.Error)));
@@ -162,22 +208,27 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
 
     // ── Move ──────────────────────────────────────────────────────────────────
 
-    private void LoadVolumes()
+    private Task LoadVolumesAsync()
     {
-        if (_ops is null) return;
+        if (_ops is null) return Task.CompletedTask;
 
+        var done = new TaskCompletionSource();
         var task = new LoadAppVolumesTask(_ops);
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
-            if (!ok) return;
-            Volumes.Clear();
-            foreach (var volume in task.Result) Volumes.Add(volume);
+            if (ok)
+            {
+                Volumes.Clear();
+                foreach (var volume in task.Result) Volumes.Add(volume);
 
-            // Pre-select the drive the package is on today, so the dropdown reads as "where it is".
-            SelectedVolume  = task.Result.FirstOrDefault(CurrentlyHosts) ?? task.Result.FirstOrDefault();
-            HasMoveTarget   = task.Result.Count > 1;
-            MoveCommand.NotifyCanExecuteChanged();
+                // Pre-select the drive the package is on today, so the dropdown reads as "where it is".
+                SelectedVolume  = task.Result.FirstOrDefault(CurrentlyHosts) ?? task.Result.FirstOrDefault();
+                HasMoveTarget   = task.Result.Count > 1;
+                MoveCommand.NotifyCanExecuteChanged();
+            }
+            done.TrySetResult();
         });
+        return done.Task;
     }
 
     /// <summary>
@@ -202,23 +253,52 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanMove))]
     private void Move()
     {
-        if (SelectedVolume is not { } target || !TryBegin(out var ops)) return;
+        if (SelectedVolume is not { } target) return;
+
+        _ = MoveToAsync(target);
+    }
+
+    /// <summary>Relocates the package to <paramref name="target"/>, as Move does.</summary>
+    internal Task<AppActionOutcome> MoveToAsync(AppVolume target)
+    {
+        if (!TryBegin(out var ops)) return Task.FromResult(AppActionOutcome.Unavailable);
 
         var task = new MoveAppTask(ops, Item.App, target);
         var drive = target.MountPoint.TrimEnd('\\');
-        Run(task, () => Report(
+        return Run(task, () => Report(
             task.Result,
             Str.Format("WindowsApps.Advanced.Move.DoneFormat", Item.Name, drive),
             Str.Format("WindowsApps.Advanced.Move.FailedFormat", Item.Name, task.Result.Error)));
     }
 
+    /// <summary>The drive <paramref name="drive"/> names — <c>D</c>, <c>D:</c> or <c>D:\</c> — among those the Move dropdown offers, or null.</summary>
+    internal AppVolume? VolumeFor(string drive)
+    {
+        var letter = drive.Trim().TrimEnd('\\', ':');
+        return Volumes.FirstOrDefault(v => string.Equals(v.MountPoint.TrimEnd('\\', ':'), letter, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Whether the package already lives on <paramref name="volume"/>, where moving it is a no-op.</summary>
+    internal bool IsOn(AppVolume volume) => CurrentlyHosts(volume);
+
+    /// <summary>Picks <paramref name="volume"/> in the Move dropdown, as choosing it does, and moves the package there.</summary>
+    internal Task<AppActionOutcome> MoveToDriveAsync(AppVolume volume)
+    {
+        SelectedVolume = volume;
+        return MoveToAsync(volume);
+    }
+
     // ── Add-ons ───────────────────────────────────────────────────────────────
 
     [RelayCommand]
-    private void RefreshAddOns()
-    {
-        if (_ops is null) { AddOnsScanned = true; return; }
+    private void RefreshAddOns() => _ = ScanAddOnsAsync();
 
+    /// <summary>Scans for the app's add-ons again, as Refresh does, and completes when they are listed.</summary>
+    internal Task ScanAddOnsAsync()
+    {
+        if (_ops is null) { AddOnsScanned = true; return Task.CompletedTask; }
+
+        var done = new TaskCompletionSource();
         var task = new LoadAddOnsTask(_ops, Item.App);
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
@@ -228,7 +308,9 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
                 foreach (var addOn in task.Result) AddOns.Add(addOn);
             }
             AddOnsScanned = true;
+            done.TrySetResult();
         });
+        return done.Task;
     }
 
     private bool CanRemoveAddOn(AppAddOn? addOn) => addOn is not null && CanRunOperation();
@@ -244,16 +326,24 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
             Str.Get("WindowsApps.Advanced.AddOns.Remove"), Str.Get("WindowsApps.Dialog.Cancel"));
         if (!confirmed) return;
 
-        if (!TryBegin(out var ops)) return;
+        await RemoveAddOnNowAsync(addOn);
+    }
+
+    /// <summary>Removes <paramref name="addOn"/> and leaves its app, as Remove does once the person has said yes — the dialog's Remove, or the
+    /// assistant once they have approved it.</summary>
+    internal Task<AppActionOutcome> RemoveAddOnNowAsync(AppAddOn addOn)
+    {
+        if (!TryBegin(out var ops)) return Task.FromResult(AppActionOutcome.Unavailable);
 
         var task = new RemoveAddOnTask(ops, addOn);
-        Run(task, () =>
+        return Run(task, () =>
         {
-            Report(
+            var outcome = Report(
                 task.Result,
                 Str.Format("WindowsApps.Advanced.AddOns.RemovedFormat", addOn.Name),
                 Str.Format("WindowsApps.Advanced.AddOns.RemoveFailedFormat", Item.Name, task.Result.Error));
             if (task.Result.Success) AddOns.Remove(addOn);
+            return outcome;
         });
     }
 
@@ -272,22 +362,37 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>Queues <paramref name="task"/> and reports through <paramref name="onDone"/> when it lands.</summary>
-    private void Run(IBackgroundTask task, Action onDone)
+    /// <summary>Queues <paramref name="task"/> and completes with what <paramref name="onDone"/> makes of it when it lands.</summary>
+    private Task<AppActionOutcome> Run(IBackgroundTask task, Func<AppActionOutcome> onDone)
     {
+        var done = new TaskCompletionSource<AppActionOutcome>();
         _shell.QueueBackgroundTask(task, onComplete: ok =>
         {
             IsBusy = false;
-            if (ok) onDone();
-            else _shell.ShowError(Str.Format("WindowsApps.Advanced.TaskUnfinishedFormat", task.Description));
+            if (ok)
+            {
+                done.TrySetResult(onDone());
+                return;
+            }
+
+            var unfinished = Str.Format("WindowsApps.Advanced.TaskUnfinishedFormat", task.Description);
+            _shell.ShowError(unfinished);
+            done.TrySetResult(new(false, unfinished));
         });
+        return done.Task;
     }
 
     /// <summary>Shows <paramref name="success"/> under the buttons, or raises <paramref name="failure"/> as an error.</summary>
-    private void Report(AppOperationResult result, string success, string failure)
+    private AppActionOutcome Report(AppOperationResult result, string success, string failure)
     {
-        if (result.Success) Status = success;
-        else _shell.ShowError(failure);
+        if (result.Success)
+        {
+            Status = success;
+            return new(true, success);
+        }
+
+        _shell.ShowError(failure);
+        return new(false, failure);
     }
 
     partial void OnIsBusyChanged(bool value)

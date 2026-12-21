@@ -66,7 +66,11 @@ public class CompressedViewModelTests
 
         var tools = vm.GetClientTools();
         CollectionAssert.AreEquivalent(
-            new[] { "list_entries", "read_entry", "test_archive" },
+            new[]
+                        {
+                            "list_entries", "read_entry", "test_archive", "extract_archive", "add_to_archive", "convert_archive",
+                            "recompress_archive", "sign_archive", "verify_archive_signature",
+                        },
             tools.Select(t => t.Name).ToArray(),
             "the Compressed AI act tool surface changed — update the tree's compressed-ai-act leaves to match");
 

@@ -1,5 +1,6 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Logs.ClientTools;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization;
 
@@ -32,7 +33,7 @@ public sealed partial class LogViewModel
         sb.Append($"{LineCount} line(s) loaded");
         if (IsLoadingHead)
             sb.Append(" — currently only the tail (most recent lines); the head is still streaming in");
-        sb.Append($". Format: {ActiveParser.FormatName}. ");
+        sb.Append($". Format: {ActiveParser.FormatName}. Encoding: {SelectedEncoding.Name}. ");
 
         if (_detectedFirstTimestamp.HasValue && _detectedLastTimestamp.HasValue)
             sb.Append($"Timestamps span {_detectedFirstTimestamp:yyyy-MM-dd HH:mm:ss} to {_detectedLastTimestamp:yyyy-MM-dd HH:mm:ss}. ");
@@ -65,7 +66,7 @@ public sealed partial class LogViewModel
             sb.Append($"{SelectedLineCount} line(s) selected. ");
 
         sb.Append("Use read_tail / read_lines to read the log content and search_page to find lines; "
-                + "set_regex_filter / set_time_filter / highlight_levels / set_tail_paused mirror the toolbar controls.");
+                + "set_regex_filter / set_time_filter / highlight_levels / highlight_term / set_tail_paused / set_view_options / set_encoding mirror the toolbar controls.");
         return sb.ToString();
     }
 
@@ -258,6 +259,9 @@ public sealed partial class LogViewModel
                 return ToolResult.Ok(paused ? "tail paused" : "tail resumed",
                     paused ? "Paused the live tail." : "Resumed the live tail.");
                     }) { OnScreenOnly = true },
+
+        // ── How the log is shown and read (LogViewTools) ──
+        .. LogViewTools.For(this),
     ];
 
     // Runs a tool body that reads what is shown on the workspace UI thread, which shows it, returning its result — features never touch

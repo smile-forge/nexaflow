@@ -86,7 +86,20 @@ public partial class WebAddressBar : ObservableObject
     public void Commit()
     {
         if ((Selected?.Address ?? WebAddresses.FromAddressBar(Text, _config)?.Address) is not { } address) return;
+        Take(address);
+    }
 
+    /// <summary>Goes where <paramref name="typed"/> reads as — an address, or a search for it — as typing it in the bar and pressing Enter
+    /// does. False when it reads as nothing.</summary>
+    public bool Go(string typed)
+    {
+        if (WebAddresses.FromAddressBar(typed, _config)?.Address is not { } address) return false;
+        Take(address);
+        return true;
+    }
+
+    private void Take(Uri address)
+    {
         IsEditing = false;
         Offer([]);
         ShowText(address.ToString());

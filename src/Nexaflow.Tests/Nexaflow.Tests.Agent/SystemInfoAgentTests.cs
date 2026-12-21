@@ -67,4 +67,28 @@ public class SystemInfoAgentTests
 
         CollectionAssert.AreEqual(new[] { "Memory" }, Marked(page));
     });
+
+    [TestMethod]
+    [AgentCovers("tool:SystemInfo/refresh_system_information")]
+    [AgentCovers("action:SystemInfo/SysInfo_Refresh")]
+    [CoversNode("sysinfo-ai-act-refresh-system-information")]
+    public void RefreshSystemInformation_GathersAgain_AsTheRefreshButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var handDevice = new FakeDeviceSummary();
+        var toolDevice = new FakeDeviceSummary();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.SystemInfo(handDevice));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.SystemInfo(toolDevice));
+        handDevice.Edition = "Contoso OS 13";
+        toolDevice.Edition = "Contoso OS 13";
+        StringAssert.Contains(byTool.Context, "Contoso OS 12", "the page still shows what it gathered before the change");
+
+        byHand.Press("SysInfo_Refresh");
+        await byHand.SettleUntilAsync(() => byHand.Context.Contains("Contoso OS 13"), "the button gathers the summary again");
+
+        var run = await byTool.CalledAsync("refresh_system_information");
+
+        run.AssertCalledOnce("refresh_system_information");
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        Assert.AreEqual(byHand.Context, byTool.Context);
+    });
 }

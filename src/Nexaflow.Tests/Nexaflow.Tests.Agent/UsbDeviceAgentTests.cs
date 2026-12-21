@@ -107,4 +107,75 @@ public class UsbDeviceAgentTests
         StringAssert.Contains(run.AnswerToStep(0), "is unplugged");
         Assert.AreEqual(0, tool.Written.Count);
     });
+
+    // ── What the page's buttons do ─────────────────────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:UsbDevice/usb_device_reread")]
+    [AgentCovers("action:UsbProbe/UsbDevice_ReRead")]
+    [CoversNode("usbprobe-device-ai-act-usb-device-reread")]
+    public void TheReReadButton_AsksTheDeviceAgainAsTheToolDoes() => UiTurns.OnUi(async () =>
+    {
+        var handBus = new FakeUsbInventory(UsbProbeSamples.Machine());
+        var toolBus = new FakeUsbInventory(UsbProbeSamples.Machine());
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.UsbDevice(inventory: handBus));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.UsbDevice(inventory: toolBus));
+
+        byHand.Press("UsbDevice_ReRead");
+        await byHand.SettleUntilAsync(() => handBus.ReRead.Count == 1, "the button asks the device again");
+        var run = await byTool.CalledAsync("usb_device_reread");
+
+        run.AssertCalledOnce("usb_device_reread");
+        Assert.AreEqual(0, run.Approver.BatchRequests);
+        CollectionAssert.AreEqual(handBus.ReRead, toolBus.ReRead);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:UsbDevice/usb_device_show_in_tree")]
+    [AgentCovers("action:UsbProbe/UsbDevice_ShowInTree")]
+    [CoversNode("usbprobe-device-ai-act-usb-device-show-in-tree")]
+    public void TheShowInTreeButton_OpensTheTreeWhereTheToolDoes() => UiTurns.OnUi(async () =>
+    {
+        var handShell = new DoubledShell();
+        var toolShell = new DoubledShell();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.UsbDevice(shell: handShell));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.UsbDevice(shell: toolShell));
+
+        byHand.Press("UsbDevice_ShowInTree");
+        var run = await byTool.CalledAsync("usb_device_show_in_tree");
+
+        run.AssertCalledOnce("usb_device_show_in_tree");
+        Assert.AreEqual(1, handShell.Opened.Count);
+        CollectionAssert.AreEqual(handShell.Opened, toolShell.Opened);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:UsbDevice/usb_device_save_debug")]
+    [AgentCovers("action:UsbProbe/UsbDevice_SaveDebug")]
+    [CoversNode("usbprobe-device-ai-act-usb-device-save-debug")]
+    public void TheSaveDebugButton_WritesWhatTheToolWrites_AndTheToolAsksFirst() => UiTurns.OnUi(async () =>
+    {
+        var folder = TestTemp.CreateSubdirectory("agent-usb-debug-").FullName;
+        var byHandFile = Path.Combine(folder, "hand.json");
+        var byToolFile = Path.Combine(folder, "tool.json");
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.UsbDevice(shell: new DoubledShell { PicksSave = byHandFile }));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.UsbDevice());
+
+    ((Nexaflow.Features.UsbProbe.ViewModels.UsbDeviceViewModel)byHand.ViewModel).SelectedTab = Nexaflow.Features.UsbProbe.ViewModels.UsbDeviceViewModel.DiagnosticsTab;
+        byHand.Settle();
+        byHand.Press("UsbDevice_SaveDebug");
+        await byHand.SettleUntilAsync(() => File.Exists(byHandFile), "the button never wrote the file");
+
+        var relative = await byTool.CalledAsync("usb_device_save_debug", new JsonObject { ["file"] = "debug.json" });
+        StringAssert.Contains(relative.AnswerToStep(0), "must be a full path");
+        var declined = await byTool.CalledAsync("usb_device_save_debug", new JsonObject { ["file"] = byToolFile }, approver: AgentTest.Declining());
+        Assert.AreEqual(1, declined.Approver.BatchRequests);
+        Assert.IsFalse(File.Exists(byToolFile), "a declined save writes nothing");
+
+        var run = await byTool.CalledAsync("usb_device_save_debug", new JsonObject { ["file"] = byToolFile });
+
+        run.AssertCalledOnce("usb_device_save_debug");
+        var names = (string file) => System.Text.Json.JsonDocument.Parse(File.ReadAllText(file)).RootElement.EnumerateObject().Select(p => p.Name).ToArray();
+        CollectionAssert.AreEqual(names(byHandFile), names(byToolFile), "the same details, in the same shape");
+    });
 }

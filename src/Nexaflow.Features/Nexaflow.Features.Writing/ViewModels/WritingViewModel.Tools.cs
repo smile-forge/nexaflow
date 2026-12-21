@@ -1,6 +1,9 @@
+using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Documents.Writing;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Search;
 
 namespace Nexaflow.Features.Writing.ViewModels;
 
@@ -62,4 +65,42 @@ public sealed partial class WritingViewModel
         Document.Write(change);
         return ToolWriting.Written;
     });
+
+    /// <summary>
+    /// Hands the formatting palette at the caret — what the page's toolbar offers there, or null where it offers nothing — to <paramref name="format"/>,
+    /// on the UI thread and with editing started first, as the reader's own formatting starts it.
+    /// </summary>
+    internal Task<ToolResult> FormatFromToolAsync(Func<ContentRibbon?, ToolResult> format) => _shell.RunOnUiAsync(async () =>
+    {
+    await EnsureEditingAsync();
+    return format(Editor.RibbonAtCaret());
+    });
+
+    /// <summary>Picks out the whole document, as Select all does — false where the page holds nothing to pick out.</summary>
+    internal Task<bool> SelectAllFromToolAsync() => _shell.RunOnUiAsync(() =>
+    {
+        Editor.SelectAll();
+        return Task.FromResult(Editor.HasSelection);
+    });
+
+    /// <summary>
+    /// Searches for <paramref name="request"/> and picks out the <paramref name="occurrence"/>th match, counting from one, as stepping to it and
+    /// selecting it does: how many matches there are, and the words picked out — null where there are fewer.
+    /// </summary>
+    internal async Task<(int Count, string? Picked)> SelectMatchFromToolAsync(SearchRequest request, int occurrence, CancellationToken ct)
+    {
+        await SearchAsync(request, display: true, ct);
+
+        return await _shell.RunOnUiAsync(() =>
+        {
+            var places = _renderedActive ? RenderedFound?.Invoke().Places ?? [] : SourceFind.Places;
+            if (places.Count < occurrence) return Task.FromResult((places.Count, (string?)null));
+
+            var (start, length) = (places[occurrence - 1].Start, places[occurrence - 1].Length);
+            var count = places.Count;
+            ClearHighlights();
+            Editor.Select(start, length);
+            return Task.FromResult((count, (string?)Editor.SelectedText()));
+        });
+    }
 }

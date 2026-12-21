@@ -18,7 +18,7 @@ public sealed partial class Hdf5ViewModel
     private const int ContextTableRows    = 60;
     private const int ContextTableColumns = 24;
 
-    public bool IsContextReady => !IsLoading && Table?.IsReading != true;
+    public bool IsContextReady => !IsLoading && _showsUnderWay == 0 && Table?.IsReading != true;
 
     /// <summary>The file this page reads — so two viewers pinned at once keep their tools apart.</summary>
     public string? GetSecurityContext() => FilePath;
@@ -57,7 +57,7 @@ public sealed partial class Hdf5ViewModel
 
         sb.AppendLine();
         sb.Append("Call hdf5_list for a group's members, hdf5_describe for any object's details and attributes, ")
-          .Append("hdf5_read for dataset elements, and hdf5_select to show the user an object or a slice.");
+          .Append("hdf5_read for dataset elements, and hdf5_select to show the user an object or a slice, and hdf5_set_view for the table's axes and column window, the filters and the details drawer.");
         return sb.ToString();
     }
 
@@ -97,7 +97,21 @@ public sealed partial class Hdf5ViewModel
                 new ClientToolParameter("row", "0-based row to scroll the table to", Required: false, Type: "number"),
                 new ClientToolParameter("indices", "an index per dimension, comma-separated", Required: false),
             ],
-            ToolSafety.SafeOperation, SelectToolAsync) { OnScreenOnly = true },
+                ToolSafety.SafeOperation, SelectToolAsync) { OnScreenOnly = true },
+
+            new DelegateClientTool("hdf5_set_view",
+                "Change what the user's page shows, as its controls do. For the dataset on screen: 'row_axis' and 'column_axis' name the dimensions laid out as rows and columns " +
+                "(choosing the other's dimension swaps them), and 'column_offset' moves the window along a wide table's columns. 'tree_filter' filters the object tree by name, " +
+                "'attribute_filter' the details drawer's attributes (empty text clears either), and 'details' opens or closes the details drawer. Give at least one.",
+                [
+                    new ClientToolParameter("row_axis", "dimension to lay out as rows (0-based)", Required: false, Type: "number"),
+                    new ClientToolParameter("column_axis", "dimension to lay out as columns (0-based)", Required: false, Type: "number"),
+                    new ClientToolParameter("column_offset", "first column of the window shown (0-based)", Required: false, Type: "number"),
+                    new ClientToolParameter("tree_filter", "text the tree's object names must contain; empty clears", Required: false),
+                    new ClientToolParameter("attribute_filter", "text the attributes must contain; empty clears", Required: false),
+                    new ClientToolParameter("details", "true opens the details drawer, false closes it", Required: false, Type: "boolean"),
+                ],
+                ToolSafety.SafeOperation, SetViewToolAsync) { OnScreenOnly = true },
     ];
 
     // ── Tools ─────────────────────────────────────────────────────────────
@@ -247,5 +261,40 @@ public sealed partial class Hdf5ViewModel
             sb.AppendLine($"  {row.Index}: {string.Join(" | ", row.Cells.Take(ContextTableColumns))}");
         if (t.Window.Count > rows || t.Columns.Count > columns.Count)
             sb.AppendLine("  … the loaded window is larger than shown here; call hdf5_read for any part of it.");
+    }
+
+    private async Task<ToolResult> SetViewToolAsync(JsonObject args, CancellationToken ct)
+    {
+        var rowAxis = ToolArgs.IntOrNull(args, "row_axis");
+        var columnAxis = ToolArgs.IntOrNull(args, "column_axis");
+        var columnOffset = ToolArgs.IntOrNull(args, "column_offset");
+        var treeFilter = ToolArgs.Raw(args, "tree_filter");
+        var attributeFilter = ToolArgs.Raw(args, "attribute_filter");
+        bool? details = args.ContainsKey("details") ? ToolArgs.Bool(args, "details") : null;
+        if (rowAxis is null && columnAxis is null && columnOffset is null && treeFilter is null && attributeFilter is null && details is null)
+            return ToolResult.Error("Give at least one of row_axis, column_axis, column_offset, tree_filter, attribute_filter, details.");
+
+        return await _shell.RunOnUiAsync(async () =>
+        {
+            if (_file is null) return ToolResult.Error("No HDF5 file is open.");
+            if (rowAxis is not null || columnAxis is not null || columnOffset is not null)
+            {
+                if (Table?.Slice is not { } slice) return ToolResult.Error("No dataset is on screen to lay out; select one with hdf5_select.");
+                if (rowAxis is { } r && (r < 0 || r >= slice.Axes.Count) || columnAxis is { } c && (c < 0 || c >= slice.Axes.Count))
+                    return ToolResult.Error($"A dimension is 0 to {slice.Axes.Count - 1} for this dataset.");
+                if ((rowAxis is not null && !slice.CanChooseAxes) || (columnAxis is not null && !slice.CanChooseColumns))
+                    return ToolResult.Error("This dataset has no choice of rows and columns.");
+                if (rowAxis is { } row) slice.RowAxis = slice.Axes[row];
+                if (columnAxis is { } column) slice.ColumnAxis = slice.Axes[column];
+                if (columnOffset is { } offset) slice.ColumnOffset = Math.Clamp(offset, 0, slice.ColumnOffsetMaximum);
+            }
+            if (treeFilter is not null) TreeFilter = treeFilter;
+            if (attributeFilter is not null) AttributeFilter = attributeFilter;
+            if (details is { } open) DetailsOpen = open;
+
+            await (ShowTask ?? Task.CompletedTask);
+            if (Table is { } table) await table.RefreshWindowAsync();
+            return ToolResult.Ok("view changed", ContextOfSelection());
+        });
     }
 }

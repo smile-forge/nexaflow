@@ -1,0 +1,117 @@
+{
+  "branch": "claude/agent-tool-coverage-94b36f",
+  "nodes": {
+    "audio-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioAiTests.cs",
+            "class": "AudioAiTests",
+            "method": "ToolSurface_IsTheTransportTheReadsAndTagEditing"
+          }
+        ]
+      }
+    },
+    "email-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheSurface_IsReadsAndTheBodyView_AndNothingThatTransmitsMail"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailViewModelTests.cs",
+            "class": "EmailViewModelTests",
+            "method": "TheGuidanceTellsTheModelItCannotSendFromHere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "SearchPage_LooksInTheBodyAndTheAttachments_AndMarksNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/EmailAgentTests.cs",
+            "class": "EmailAgentTests",
+            "method": "ShowSearchResults_TellsTheModelAMessageCannotBeNarrowed"
+          }
+        ]
+      }
+    },
+    "projects-buckets": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.cs",
+          "class": "ProjectsViewModel",
+          "method": "MoveProjectAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.cs",
+          "class": "ProjectsViewModel",
+          "method": "Archive"
+        }
+      ]
+    },
+    "solver-ai-act": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Solver/SolverViewModelTests.cs",
+            "class": "SolverViewModelTests",
+            "method": "TheToolsAreNamespaced_AndOnlyThoseReplacingTheDefinitionNeedApproval"
+          }
+        ]
+      }
+    },
+    "text-viewer-editing-toggle": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelCommandTests.cs",
+            "class": "TextViewModelCommandTests",
+            "method": "ToggleEditing_EntersThenExitsEditMode"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "Editing_KeepsTheFileAsItWasRead_SoAnotherProgramMayWriteIt_AndItsChangeIsSaid"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "Editing_IsRefused_WhileAnotherProgramWritesTheFile"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Text/TextViewModelTests.cs",
+            "class": "TextViewModelTests",
+            "method": "Editing_AFileChangedSinceItWasRead_ReadsItAgainFirst"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 5,
+  "touched_nodes": [
+    "audio-ai-act",
+    "email-ai-act",
+    "projects-buckets",
+    "solver-ai-act",
+    "text-viewer-editing-toggle"
+  ]
+}

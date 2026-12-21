@@ -95,4 +95,68 @@ public class VirtualDiskAgentTests
 
         StringAssert.Contains(run.AnswerToStep(1), "Showing 1 result(s)");
     });
+
+    // ── Acting on the image, as its buttons do ──────────────────────────────────
+
+    private static void OnTwoCopies(Func<OpenedPage, DoubledShell, OpenedPage, DoubledShell, Task> body) => UiTurns.OnUi(async () =>
+    {
+        var handShell = new DoubledShell();
+        var toolShell = new DoubledShell();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.VirtualDiskOnACopy(handShell));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.VirtualDiskOnACopy(toolShell));
+        await body(byHand, handShell, byTool, toolShell);
+    });
+
+    private static string[] FilesUnder(string folder) =>
+        [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                     .Select(file => Path.GetRelativePath(folder, file).Replace('\\', '/')).Order(StringComparer.Ordinal)];
+
+    private static string Asked(Nexaflow.Elevation.Contracts.ElevatedRequest request) =>
+        string.Join(";", request.Operations.Select(op => op.Op + " " + string.Join(",", op.Args.Where(a => a.Key != Nexaflow.Elevation.Contracts.ElevatedArgs.ImagePath).OrderBy(a => a.Key).Select(a => $"{a.Key}={a.Value}"))));
+
+    [TestMethod]
+    [AgentCovers("tool:VirtualDisk/extract_disk_image")]
+    [AgentCovers("action:VirtualDisk/VirtualDisk_Extract")]
+    [CoversNode("virtual-disk-viewer-ai-act-extract-disk-image")]
+    public void ExtractDiskImage_AsksFirst_AndWritesWhatTheExtractButtonWrites() => OnTwoCopies(async (byHand, handShell, byTool, _) =>
+    {
+        var handFolder = TestTemp.CreateSubdirectory("agent-disk-out-").FullName;
+        var toolFolder = Path.Combine(TestTemp.CreateSubdirectory("agent-disk-out-").FullName, "out");
+        handShell.PicksFolder = handFolder;
+
+        byHand.Press("VirtualDisk_Extract");
+        await byHand.SettleUntilAsync(() => ModelOf(byHand).StatusText.Contains(handFolder), "the button extracts into the folder picked");
+
+        var answer = await byTool.AskedFirstAsync("extract_disk_image", new JsonObject { ["destination"] = toolFolder },
+                                                  () => !Directory.Exists(toolFolder));
+
+        StringAssert.Contains(answer, toolFolder);
+        Assert.IsTrue(FilesUnder(handFolder).Contains("README.TXT"));
+        CollectionAssert.AreEqual(FilesUnder(handFolder), FilesUnder(toolFolder));
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:VirtualDisk/mount_disk_image")]
+    [AgentCovers("action:VirtualDisk/VirtualDisk_Mount")]
+    [CoversNode("virtual-disk-viewer-ai-act-mount-disk-image")]
+    public void MountDiskImage_AsksFirst_AndMakesTheElevatedRunTheMountButtonMakes() => OnTwoCopies(async (byHand, handShell, byTool, toolShell) =>
+    {
+        static Nexaflow.Elevation.Contracts.ElevatedResult Mounted(Nexaflow.Elevation.Contracts.ElevatedRequest request)
+        {
+            var done = Nexaflow.Elevation.Contracts.ElevatedOperationResult.Ok(Nexaflow.Elevation.Contracts.ElevatedOps.DiskMount, "mounted");
+            done.Data[Nexaflow.Elevation.Contracts.ElevatedArgs.DriveLetter] = "Z:";
+            return Nexaflow.Elevation.Contracts.ElevatedResult.FromOperations([done]);
+        }
+        handShell.Elevates = Mounted;
+        toolShell.Elevates = Mounted;
+
+        byHand.Press("VirtualDisk_Mount");
+        await byHand.SettleUntilAsync(() => handShell.Elevations.Count == 1, "the button asks for the mount to be elevated");
+
+        var answer = await byTool.AskedFirstAsync("mount_disk_image", null, () => toolShell.Elevations.Count == 0);
+
+        StringAssert.Contains(answer, "Mounted as Z:");
+        Assert.AreEqual(Asked(handShell.Elevations.Single()), Asked(toolShell.Elevations.Single()));
+        Assert.AreEqual(1, toolShell.Elevations.Count, "the declined call elevated nothing");
+    });
 }

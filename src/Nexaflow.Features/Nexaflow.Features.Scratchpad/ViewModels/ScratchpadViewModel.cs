@@ -269,7 +269,7 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
             onCancel:  () => { });
     }
 
-    private void EmptyRecycleBinConfirmed()
+    internal void EmptyRecycleBinConfirmed()
     {
         _store.EmptyRecycleBin();
         RecycleBinNotes.Clear();
@@ -394,14 +394,15 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
 
     public string GetContext()
     {
-        if (Notes.Count == 0) return "Scratchpad: empty.";
+        var bin = ShowingRecycleBin ? " The recycle bin is showing." : string.Empty;
+        if (Notes.Count == 0) return "Scratchpad: empty." + bin;
 
         // A per-colour breakdown so the model knows what's on the board before reading anything
         // (e.g. it can act on "look at the green notes" directly).
         var byColour = Notes.GroupBy(n => n.Color)
                             .OrderByDescending(g => g.Count())
                             .Select(g => $"{g.Count()} {g.Key}");
-        return $"Scratchpad: {Notes.Count} note(s) ({string.Join(", ", byColour)}).";
+        return $"Scratchpad: {Notes.Count} note(s) ({string.Join(", ", byColour)})." + bin;
     }
 
     /// <summary>The scratchpad is a single per-workspace board — a stable constant scope so its note tools
@@ -413,13 +414,16 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
         new ScratchpadListNotesTool(this),
         new ScratchpadReadNotesTool(this),
         new ScratchpadAddNoteTool(this),
+        .. ScratchpadBoardTools.For(this),
     ];
 
     public string GetAiSystemPromptGuidance() =>
         "This is a scratchpad of sticky notes — each has a colour, a shape and markdown content. Use " +
         "scratchpad_list_notes to see what's on the board, scratchpad_read_notes to read note content, and " +
         "scratchpad_add_note to add one. Reads can be filtered by colour (Yellow/Blue/Green/Pink/Orange/" +
-        "Purple/White) or shape, so a request like \"look at the green notes\" maps to a colour filter.";
+        "Purple/White) or shape, so a request like \"look at the green notes\" maps to a colour filter. " +
+        "scratchpad_style_note recolours, reshapes, pins and layers a note; scratchpad_remove_note sends one to the " +
+        "recycle bin, which scratchpad_list_recycle_bin lists and scratchpad_restore_note brings a note back from it.";
 
     /// <summary>Snapshot of the notes currently on the board (excludes the recycle bin), front-most first,
     /// for the read-only AI tools. A copy, so the tools never touch the live UI collection.</summary>
@@ -428,4 +432,15 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
         var now = DateTimeOffset.Now;
         return Notes.OrderByDescending(n => n.ZIndex).Select(n => NoteSnapshot.Of(n.Note, now)).ToList();
     }
+
+    /// <summary>The notes now in the recycle bin, read again from the store, in the bin's own order.</summary>
+    internal IReadOnlyList<NoteSnapshot> RecycleBinSnapshot()
+    {
+        LoadRecycleBin();
+        var now = DateTimeOffset.Now;
+        return RecycleBinNotes.Select(n => NoteSnapshot.Of(n.Note, now)).ToList();
+    }
+
+    /// <summary>Runs <paramref name="act"/> on the UI thread, where the board is changed from, and returns what it answered.</summary>
+    internal Task<ToolResult> RunOnBoardAsync(Func<ToolResult> act) => _shellServices.RunOnUiAsync(() => Task.FromResult(act()));
 }

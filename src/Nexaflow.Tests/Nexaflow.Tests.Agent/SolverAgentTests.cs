@@ -160,4 +160,80 @@ public class SolverAgentTests
             Assert.AreEqual(byHand.Context, byAgent.Context);
         }
     });
+
+    /// <summary>A page with its calculator line worked, as the user does it: typed, then the chip pressed.</summary>
+    private static async Task<OpenedPage> WithAnAnswerAsync(string sum)
+    {
+        var page = await OpenedPage.OpenAsync(PageSamples.Solver());
+        await TypeAsync(page, sum);
+        page.Press(EqualsChip(page));
+        await page.SettleUntilAsync(() => ModelOf(page).Results is [{ IsBusy: false }], "the sum is worked");
+        return page;
+    }
+
+    [TestMethod]
+    [AgentCovers("tool:Solver/solver_remove_result")]
+    [AgentCovers("action:Solver/Solver_Result_Remove")]
+    [CoversNode("solver-ai-act-remove-result")]
+    public void RemoveResult_LeavesThePageAsTheResultsRemoveButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await WithAnAnswerAsync("6*7");
+        using var byAgent = await WithAnAnswerAsync("6*7");
+
+        byHand.Press("Solver_Result_Remove");
+        var missing = await byAgent.CalledAsync("solver_remove_result", new JsonObject { ["number"] = 2 });
+        StringAssert.Contains(missing.AnswerToStep(0), "No result 2");
+        Assert.AreEqual(1, ModelOf(byAgent).Results.Count, "a number there is no result for removes nothing");
+
+        var run = await byAgent.CalledAsync("solver_remove_result", new JsonObject { ["number"] = 1 });
+
+        run.AssertCalledOnce("solver_remove_result");
+        Assert.AreEqual(0, run.Approver.BatchRequests, "an answer can be worked again, so removing it does not ask");
+        Assert.AreEqual(0, ModelOf(byAgent).Results.Count);
+        Assert.AreEqual(ModelOf(byHand).Results.Count, ModelOf(byAgent).Results.Count);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Solver/solver_use_result_as_definition")]
+    [AgentCovers("action:Solver/Solver_Result_UseAsDefinition")]
+    [CoversNode("solver-ai-act-use-result-as-definition")]
+    public void UseResultAsDefinition_LeavesThePageAsTheResultsButtonDoes_OnlyOnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await WithAnAnswerAsync("6*7");
+        using var byAgent = await WithAnAnswerAsync("6*7");
+
+        byHand.Press("Solver_Result_UseAsDefinition");
+        await byAgent.CalledAsync("solver_use_result_as_definition", new JsonObject { ["number"] = 1 },
+                                  approver: new RecordingApprover { BatchResult = false });
+        Assert.AreEqual(DefinitionMode.Calc, ModelOf(byAgent).Mode, "what the user typed stays until they allow it to be replaced");
+
+        var run = await byAgent.CalledAsync("solver_use_result_as_definition", new JsonObject { ["number"] = 1 });
+
+        run.AssertCalledOnce("solver_use_result_as_definition");
+        Assert.AreEqual(1, run.Approver.BatchRequests);
+        Assert.AreEqual(DefinitionMode.Latex, ModelOf(byAgent).Mode);
+        Assert.AreEqual(ModelOf(byHand).Mode, ModelOf(byAgent).Mode);
+        Assert.AreEqual(ModelOf(byHand).DefinitionText, ModelOf(byAgent).DefinitionText);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
+
+    [TestMethod]
+    [AgentCovers("action:Solver/Solver_ClearDefinition")]
+    [CoversNode("solver-ai-act-set-definition")]
+    public void SettingAnEmptyDefinition_LeavesThePageAsTheClearButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        using var byHand  = await OpenedPage.OpenAsync(PageSamples.Solver());
+        using var byAgent = await OpenedPage.OpenAsync(PageSamples.Solver());
+        foreach (var page in new[] { byHand, byAgent })
+            await page.CalledAsync("solver_set_definition", new JsonObject { ["definition"] = "x^2-1", ["mode"] = "latex" });
+
+        byHand.Press("Solver_ClearDefinition");
+        await byAgent.CalledAsync("solver_set_definition", new JsonObject { ["definition"] = "" });
+
+        Assert.AreEqual(string.Empty, ModelOf(byAgent).DefinitionText);
+        Assert.AreEqual(ModelOf(byHand).DefinitionText, ModelOf(byAgent).DefinitionText);
+        Assert.AreEqual(ModelOf(byHand).Mode, ModelOf(byAgent).Mode);
+        Assert.AreEqual(byHand.Context, byAgent.Context);
+    });
 }

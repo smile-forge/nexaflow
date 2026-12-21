@@ -61,12 +61,16 @@ public class PdfViewModelAiTests
                 {
                     "pdf_get_info", "pdf_outline", "pdf_read_text", "pdf_find_text", "pdf_read_scans",
                     "pdf_list_images", "pdf_get_image", "pdf_page_image", "pdf_view_page", "pdf_set_margins", "pdf_edit_image", "pdf_split_pages", "pdf_merge_pages",
+                                        "pdf_set_zoom", "pdf_show_find", "pdf_undo", "pdf_redo", "pdf_set_page_size", "pdf_save", "pdf_save_as", "pdf_extract_images",
                 },
                 names);
 
             // Reading a document the user already opened changes nothing, and an edit is staged — undone as the user's are, written
-            // only when they save — so nothing here stops to ask permission: a prompt per page would make reading a report unusable.
-            Assert.IsTrue(vm.GetClientTools().All(t => t.Safety == ToolSafety.SafeOperation));
+            // only when they save — so nothing that reads or stages stops to ask permission: a prompt per page would make reading a
+            // report unusable. What writes a file — the PDF itself, or its images — is put to the user first.
+            string[] writing = ["pdf_save", "pdf_save_as", "pdf_extract_images"];
+            Assert.IsTrue(vm.GetClientTools().Where(t => !writing.Contains(t.Name)).All(t => t.Safety == ToolSafety.SafeOperation));
+            Assert.IsTrue(vm.GetClientTools().Where(t => writing.Contains(t.Name)).All(t => t.Safety == ToolSafety.RequiresApproval));
         }
         finally { vm.Dispose(); }
     }
@@ -378,6 +382,45 @@ public class PdfViewModelAiTests
             StringAssert.Contains(scans.ModelText, "The peregrine nests on cliffs.");
             StringAssert.Contains(text.ModelText, "The peregrine nests on cliffs.");
             StringAssert.Contains(found.ModelText, "p.1:");
+        }
+        finally { vm.Dispose(); }
+    }
+
+    /// <summary>
+    /// The conversion is offered to the model only where the document converts into something, hands the whole document to the
+    /// workspace as Convert does, is put to the user first, and is refused while what it runs on has to be downloaded.
+    /// </summary>
+    [TestMethod]
+    [CoversNode("pdf-ai-act-convert")]
+    public async Task Convert_HandsTheDocumentToTheWorkspace_AsConvertDoes_AndIsRefusedWhereAModelIsToDownload()
+    {
+        var plain = LoadedVm();
+        try { Assert.IsFalse(plain.GetClientTools().Any(tool => tool.Name == "pdf_convert"), "nothing to convert into: not offered"); }
+        finally { plain.Dispose(); }
+
+        var shell = EditingShell();
+        var offer = Missing();
+        shell.OfferModels(Arg.Any<IReadOnlyList<IToolModels>>()).Returns(offer);
+        IWorkspaceJob? job = null;
+        shell.When(s => s.StartWorkspaceJob(Arg.Any<IWorkspaceJob>())).Do(call => job = call.Arg<IWorkspaceJob>());
+        var vm = Converting("outline.pdf", shell, Reading(ToolModelsState.Ready));
+        try
+        {
+            await vm.LoadAsync();
+            Assert.AreEqual(ToolSafety.RequiresApproval, Tool(vm, "pdf_convert").Safety, "it starts a job that makes a document: put to the user first");
+
+            var refused = await Invoke(vm, "pdf_convert");
+            Assert.IsFalse(refused.Success, "what it runs on is to be downloaded, which is the user's to start");
+            Assert.IsNull(job);
+            Assert.IsFalse(vm.ShowsConversionOffer, "and no offer is put up in the user's tab");
+
+            var unknown = await Invoke(vm, "pdf_convert", new JsonObject { ["to"] = "haiku" });
+            Assert.IsFalse(unknown.Success);
+
+            offer.IsReady.Returns(true);
+            var done = await Invoke(vm, "pdf_convert", new JsonObject { ["to"] = "markdown" });
+            Assert.IsTrue(done.Success, done.ModelText);
+            Assert.IsNotNull(job, "handed to the workspace, as Convert hands it");
         }
         finally { vm.Dispose(); }
     }

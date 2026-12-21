@@ -550,6 +550,10 @@ public sealed partial class ContentEngine : IContentEditorView
 
     void IContentEditorView.Write(ContentChange change) => this.Replace(change);
 
+    void IContentEditorView.Undo() => this.Undo();
+
+    void IContentEditorView.Redo() => this.Redo();
+
     /// <summary>What the source comes to as its language counts it: asked of its root parser, which alone reads it, with where the caret stands.</summary>
     SourceStats IContentEditorView.Stats() => this.Parser.Stats(this.State.Caret);
 

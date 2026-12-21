@@ -343,6 +343,9 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
     private CancellationTokenSource? _verifyCts;
 
+    /// <summary>The sweep that is reading candidates, for whoever waits on it to end — the assistant's verify_remaining.</summary>
+    private Task _sweepRun = Task.CompletedTask;
+
     private List<SearchResultEntry> Candidates =>
         Results.Where(r => r.State == SearchHitState.Candidate).ToList();
 
@@ -632,7 +635,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         var hits     = candidates.ToDictionary(c => c.FilePath, StringComparer.OrdinalIgnoreCase);
 
         // Fire-and-forget: the sweep reports each row as it lands, so nothing waits on the whole pass.
-        _ = Task.Run(async () =>
+        _sweepRun = Task.Run(async () =>
         {
             try
             {
@@ -951,7 +954,9 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         if (string.IsNullOrWhiteSpace(SearchQuery))
             return "Search tab: no search performed yet.";
         var said = $"Search tab: '{SearchQuery}' in {_scope.Description}. {ResultCount} result(s).";
-        if (IsScanning) said += " A folder scan is still running.";
+        if (IsScanning) said += " A folder scan is still running (stop_scan stops it).";
+                if (IsOfferingScan) said += " A folder scan is on offer (scan_folder runs it, once the person approves).";
+                if (IsAskingToVerify) said += " Files the index only suggested are unchecked (verify_remaining reads them, skip_verification leaves them).";
         return IsBannerShown ? $"{said} {VerificationBanner}" : said;
     }
 
@@ -1018,7 +1023,63 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
                 var report = IndexCoverageReport.For(path, _index.Coverage(path), _index.RulesFor(path));
                 return Task.FromResult(ToolResult.Ok(report.Summary, report.Detail));
-            })
+                }),
+
+            new DelegateClientTool(
+                "scan_folder",
+                "Run the folder scan the page offers when the index has nothing for the search: walk the folder this tab covers and read " +
+                "every file, keeping those that match. Slow on a big folder, and it reads each file's contents, so the person is asked " +
+                "first. Needs a search to have been run on the page. The matches are listed on the page and answered to you.",
+                [],
+                ToolSafety.RequiresApproval,
+                async (_, ct) =>
+                {
+                    if (_activeRequest is not { Terms.Count: > 0 } || !_scope.CanScan)
+                        return ToolResult.Error("There is nothing to scan: run a search on a folder first.");
+
+                    await RunScanAsync();
+                    return ToolResult.Ok($"scanned for {SearchQuery}", $"{VerificationBanner}\n{Listed(SearchQuery)}");
+                }),
+
+            new DelegateClientTool(
+                "stop_scan",
+                "Stop the folder scan that is running, or turn down the offer of one. What the scan found so far stays listed.",
+                [],
+                ToolSafety.SafeOperation,
+                (_, _) =>
+                {
+                    if (!IsScanning && !IsOfferingScan) return Task.FromResult(ToolResult.Error("No folder scan is running or on offer."));
+                    var offered = IsOfferingScan;
+                    StopScan();
+                    return Task.FromResult(ToolResult.Ok(offered ? "scan declined" : "scan stopping",
+                        offered ? "The offer of a folder scan is turned down." : "The scan is stopping; what it found so far stays listed."));
+                }),
+
+            new DelegateClientTool(
+                "verify_remaining",
+                "Read the files the index only suggested, so each is settled as a match or not. Use it when the page asks whether to check " +
+                "the rest of a long list; the first fifty are read without asking. Waits until they are all read, then lists what matched.",
+                [],
+                ToolSafety.SafeOperation,
+                async (_, ct) =>
+                {
+                    if (Candidates.Count == 0) return ToolResult.Error("There are no files left to check.");
+                    VerifyRemainingCommand.Execute(null);
+                    await _sweepRun.WaitAsync(ct);
+                    return ToolResult.Ok("checked", $"{VerificationBanner}\n{Listed(SearchQuery)}");
+                }),
+
+            new DelegateClientTool(
+                "skip_verification",
+                "Leave the files the index only suggested unread, listed as 'might match', and clear the question the page asked.",
+                [],
+                ToolSafety.SafeOperation,
+                (_, _) =>
+                {
+                    if (Candidates.Count == 0) return Task.FromResult(ToolResult.Error("There are no files left to check."));
+                    SkipVerificationCommand.Execute(null);
+                    return Task.FromResult(ToolResult.Ok("skipped", VerificationBanner));
+                })
     ];
 
     /// <summary>The most rows the search tool answers with.</summary>

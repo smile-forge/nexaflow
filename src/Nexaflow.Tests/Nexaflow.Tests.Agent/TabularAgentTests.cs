@@ -173,4 +173,176 @@ public class TabularAgentTests
         StringAssert.Contains(page.Context, "row 3: 3 | Gizmo");
         Assert.IsFalse(page.Context.Contains("Widget"));
     });
+
+    /// <summary>What the model is told, less where each page's grid happens to stand: which rows are in view follows the window's size, not the filter.</summary>
+    private static string Stable(OpenedPage page) => Regex.Replace(page.Context, @"\nVisible rows[^\n]*\n(First visible|Selected) rows:(\n  row [^\n]*)*", string.Empty);
+
+    /// <summary>Two pages on the same file, each read through to its first rows: one the person works, one the model.</summary>
+    private static async Task<(OpenedPage Hand, OpenedPage Agent)> TwoTablesAsync(PageSample sample)
+    {
+        var byHand  = await OpenedPage.OpenAsync(sample);
+        var byAgent = await OpenedPage.OpenAsync(sample);
+        foreach (var page in new[] { byHand, byAgent })
+            await page.SettleUntilAsync(() => ModelOf(page).Window.Count > 0, "the first rows are read");
+        return (byHand, byAgent);
+    }
+
+    [TestMethod]
+    [AgentCovers("tool:Tabular/set_column_filter")]
+    [AgentCovers("action:Tabular/Tabular_FilterText")]
+    [AgentCovers("action:Tabular/Tabular_FilterMin")]
+    [AgentCovers("action:Tabular/Tabular_FilterMax")]
+    [AgentCovers("action:Tabular/Tabular_FilterTrue")]
+    [AgentCovers("action:Tabular/Tabular_FilterFalse")]
+    [CoversNode("tabular-ai-act-set-column-filter")]
+    public void SetColumnFilter_LeavesThePageAsTheFilterPanelsBoxesDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await TwoTablesAsync(PageSamples.Tabular());
+        using var _ = byHand;
+        using var __ = byAgent;
+        var (hand, agent) = (ModelOf(byHand), ModelOf(byAgent));
+
+        // A word a cell must contain.
+        hand.Columns[1].IsSelected = true;
+        ((TextFilterEditor)hand.Columns[1].FilterEditor).Text = "Gi";
+        await byHand.SettleUntilAsync(() => hand.ShownRowCount == 1, "the filter narrows the rows");
+        var text = await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "name", ["text"] = "Gi" });
+        text.AssertCalledOnce("set_column_filter");
+        Assert.AreEqual(0, text.Approver.BatchRequests, "narrowing the view runs without asking");
+        Assert.AreEqual(hand.ShownRowCount, agent.ShownRowCount);
+        Assert.IsTrue(agent.Columns[1].IsSelected, "and the column is picked out in the panel, as the funnel does");
+        Assert.AreEqual(Stable(byHand), Stable(byAgent));
+
+        // Then cleared, and the number column bounded.
+        await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = 2, ["clear"] = true });
+        Assert.AreEqual(8, agent.ShownRowCount, "a cleared filter shows every row again");
+        ((TextFilterEditor)hand.Columns[1].FilterEditor).Text = string.Empty;
+        hand.Columns[1].IsSelected = false;
+        hand.Columns[2].IsSelected = true;
+        var handNumbers = (NumberFilterEditor)hand.Columns[2].FilterEditor;
+        handNumbers.MinText = "5";
+        handNumbers.MaxText = "15";
+        await byHand.SettleUntilAsync(() => !hand.IsFiltering && hand.ShownRowCount < 8, "the bounds narrow the rows");
+        await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "price", ["min"] = 5, ["max"] = 15 });
+        Assert.AreEqual(hand.ShownRowCount, agent.ShownRowCount);
+        Assert.AreEqual(Stable(byHand), Stable(byAgent));
+
+        // And a column of truths.
+        await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "price", ["clear"] = true });
+        ((NumberFilterEditor)hand.Columns[2].FilterEditor).MinText = string.Empty;
+        ((NumberFilterEditor)hand.Columns[2].FilterEditor).MaxText = string.Empty;
+        hand.Columns[2].IsSelected = false;
+        hand.Columns[3].IsSelected = true;
+        ((TruthFilterEditor)hand.Columns[3].FilterEditor).ShowFalse = false;
+        await byHand.SettleUntilAsync(() => !hand.IsFiltering && hand.ShownRowCount < 8, "the truths narrow the rows");
+        await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "in_stock", ["show_false"] = false });
+        Assert.AreEqual(hand.ShownRowCount, agent.ShownRowCount);
+        Assert.AreEqual(Stable(byHand), Stable(byAgent));
+
+        var unknown = await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "colour", ["text"] = "red" });
+        StringAssert.Contains(unknown.AnswerToStep(0), "No column 'colour'");
+        var wrongBox = await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "name", ["min"] = 3 });
+        StringAssert.Contains(wrongBox.AnswerToStep(0), "filtered by 'text'");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Tabular/set_column_filter")]
+    [AgentCovers("action:Tabular/Tabular_FilterFrom")]
+    [AgentCovers("action:Tabular/Tabular_FilterFromTime")]
+    [AgentCovers("action:Tabular/Tabular_FilterTo")]
+    [AgentCovers("action:Tabular/Tabular_FilterToTime")]
+    [CoversNode("tabular-ai-act-set-column-filter")]
+    public void SetColumnFilter_OnADateColumn_LeavesThePageAsTheDateBoxesDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await TwoTablesAsync(PageSamples.Tabular("iso_dates.csv"));
+        using var _ = byHand;
+        using var __ = byAgent;
+        var (hand, agent) = (ModelOf(byHand), ModelOf(byAgent));
+        Assert.IsInstanceOfType<DateFilterEditor>(hand.Columns[0].FilterEditor, "the first column of the sample reads as dates");
+
+        hand.Columns[0].IsSelected = true;
+        var dates = (DateFilterEditor)hand.Columns[0].FilterEditor;
+        dates.FromDate = new DateTime(2000, 6, 1);
+        dates.ToDate = new DateTime(2001, 6, 1);
+        await byHand.SettleUntilAsync(() => !hand.IsFiltering && hand.ShownRowCount < hand.TotalRowCount, "the dates narrow the rows");
+        await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "Date", ["from"] = "2000-06-01", ["to"] = "2001-06-01" });
+
+        Assert.AreEqual(hand.ShownRowCount, agent.ShownRowCount);
+        Assert.AreEqual(Stable(byHand), Stable(byAgent));
+
+        var unreadable = await byAgent.CalledAsync("set_column_filter", new JsonObject { ["column"] = "Date", ["from"] = "last spring" });
+        StringAssert.Contains(unreadable.AnswerToStep(0), "Dates are ISO");
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:Tabular/list_templates")]
+    [AgentCovers("tool:Tabular/save_template")]
+    [AgentCovers("tool:Tabular/apply_template")]
+    [AgentCovers("tool:Tabular/delete_template")]
+    [AgentCovers("action:Tabular/Tabular_TemplateSave")]
+    [AgentCovers("action:Tabular/Tabular_TemplateDelete")]
+    [AgentCovers("action:Tabular/Tabular_TemplateApply")]
+    [AgentCovers("action:Tabular/Tabular_ScopeManual")]
+    [AgentCovers("action:Tabular/Tabular_ScopeFolder")]
+    [AgentCovers("action:Tabular/Tabular_ScopeGlob")]
+    [AgentCovers("action:Tabular/Tabular_GlobPattern")]
+    [AgentCovers("action:Tabular/Tabular_TemplateName")]
+    [CoversNode("tabular-ai-act-save-template")]
+    [CoversNode("tabular-ai-act-list-templates")]
+    [CoversNode("tabular-ai-act-apply-template")]
+    [CoversNode("tabular-ai-act-delete-template")]
+    public void Templates_AreSavedListedAppliedAndDeleted_AsTheTemplateControlsDo() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent) = await TwoTablesAsync(PageSamples.Tabular());
+        using var _ = byHand;
+        using var __ = byAgent;
+        var (hand, agent) = (ModelOf(byHand), ModelOf(byAgent));
+        var (handName, agentName) = ("hand" + Guid.NewGuid().ToString("N")[..8], "agent" + Guid.NewGuid().ToString("N")[..8]);
+
+        // Template This, as the person fills it: manual, so that no file opened later is shaped by a test's template.
+        hand.OpenTemplateThisCommand.Execute(null);
+        hand.TemplateName = handName;
+        hand.SelectedScope = Nexaflow.Features.Tabular.Templates.TemplateScope.Manual;
+        hand.SaveTemplateCommand.Execute(null);
+
+        await byAgent.CalledAsync("save_template", new JsonObject { ["name"] = agentName, ["scope"] = "manual" }, approver: new RecordingApprover { BatchResult = false });
+        Assert.IsFalse(agent.SavedTemplates().Any(item => item.Name == agentName), "a declined save writes nothing");
+        var saved = await byAgent.CalledAsync("save_template", new JsonObject { ["name"] = agentName, ["scope"] = "manual" });
+        saved.AssertCalledOnce("save_template");
+        Assert.AreEqual(1, saved.Approver.BatchRequests, "writing the settings is put to the user first");
+        var (made, byTool) = (hand.SavedTemplates().Single(item => item.Name == handName), agent.SavedTemplates().Single(item => item.Name == agentName));
+        Assert.AreEqual(made.Template.Scope, byTool.Template.Scope);
+        Assert.AreEqual(made.Template.Separator, byTool.Template.Separator);
+        Assert.AreEqual(made.Template.HasHeader, byTool.Template.HasHeader);
+        Assert.AreEqual(made.Template.FieldCount, byTool.Template.FieldCount);
+
+        await byAgent.CalledAsync("save_template", new JsonObject { ["name"] = agentName + "d", ["scope"] = "glob" });
+        Assert.AreEqual("*.csv", agent.SavedTemplates().Single(item => item.Name == agentName + "d").Template.Glob, "the pattern Template This starts from: this file's extension");
+        var globbed = await byAgent.CalledAsync("save_template", new JsonObject { ["name"] = agentName + "g", ["scope"] = "glob", ["glob"] = "*.nothing" });
+        Assert.AreEqual(Nexaflow.Features.Tabular.Templates.TemplateScope.Glob, agent.SavedTemplates().Single(item => item.Name == agentName + "g").Template.Scope);
+        Assert.AreEqual("*.nothing", agent.SavedTemplates().Single(item => item.Name == agentName + "g").Template.Glob);
+
+        var listed = await byAgent.CalledAsync("list_templates");
+        listed.AssertCalledOnce("list_templates");
+        StringAssert.Contains(listed.AnswerToStep(0), agentName);
+        StringAssert.Contains(listed.AnswerToStep(0), "fits this file");
+
+        await hand.ApplyTemplateCommand.ExecuteAsync(made);
+        var applied = await byAgent.CalledAsync("apply_template", new JsonObject { ["name"] = agentName });
+        applied.AssertCalledOnce("apply_template");
+        Assert.AreEqual(hand.Columns.Count, agent.Columns.Count);
+        Assert.AreEqual(byHand.Context.Replace(handName, "x"), byAgent.Context.Replace(agentName, "x"));
+        var nobody = await byAgent.CalledAsync("apply_template", new JsonObject { ["name"] = "no such template" });
+        StringAssert.Contains(nobody.AnswerToStep(0), "No template named");
+
+        hand.DeleteTemplateCommand.Execute(made);
+        await byAgent.CalledAsync("delete_template", new JsonObject { ["name"] = agentName }, approver: new RecordingApprover { BatchResult = false });
+        Assert.IsTrue(agent.SavedTemplates().Any(item => item.Name == agentName), "a declined deletion keeps the template");
+        var deleted = await byAgent.CalledAsync("delete_template", new JsonObject { ["name"] = agentName });
+        Assert.AreEqual(1, deleted.Approver.BatchRequests, "deleting a template is put to the user first");
+        await byAgent.CalledAsync("delete_template", new JsonObject { ["name"] = agentName + "g" });
+        await byAgent.CalledAsync("delete_template", new JsonObject { ["name"] = agentName + "d" });
+        Assert.IsFalse(agent.SavedTemplates().Any(item => item.Name.StartsWith(agentName)));
+        Assert.IsFalse(hand.SavedTemplates().Any(item => item.Name == handName));
+    });
 }

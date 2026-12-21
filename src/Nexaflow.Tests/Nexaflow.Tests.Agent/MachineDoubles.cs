@@ -124,7 +124,12 @@ internal sealed class FakeServices : IServicesCollector
         var name = operation.Args[ElevatedArgs.ServiceName];
         var (status, mode) = _states[name];
         if (operation.Op == ElevatedOps.ServiceSetStartMode) mode = operation.Args[ElevatedArgs.StartMode];
-        else status = operation.Op == ElevatedOps.ServiceStop ? "Stopped" : "Running";
+        else status = operation.Op switch
+                {
+                    ElevatedOps.ServiceStop  => "Stopped",
+                    ElevatedOps.ServicePause => "Paused",
+                    _                        => "Running",
+                };
         _states[name] = (status, mode);
         return new ElevatedResult { Success = true, Message = $"Done: {operation.Op} on {name}." };
     }
@@ -174,11 +179,14 @@ internal sealed class FakeDeviceSummary : ISystemInfoCollector
     /// <summary>The summary cannot be gathered.</summary>
     public bool Fails { get; init; }
 
+    /// <summary>What the operating system card says its edition is, which a test can change under a page that has read it.</summary>
+    public string Edition { get; set; } = "Contoso OS 12";
+
     public SystemInfoSnapshot Collect(LocalAiSetup? localAi = null)
     {
         if (Fails) throw new InvalidOperationException("Windows did not answer.");
         var snapshot = new SystemInfoSnapshot();
-        snapshot.Sections.Add(new SystemInfoSection("Operating System", "🪟").Add("Edition", "Contoso OS 12").Add("Secure Boot", "On"));
+        snapshot.Sections.Add(new SystemInfoSection("Operating System", "🪟").Add("Edition", Edition).Add("Secure Boot", "On"));
         snapshot.Sections.Add(new SystemInfoSection("Hardware", "🖥").Add("Processor", "Fabrikam F9, 16 cores").Add("Memory", "64 GB"));
         return snapshot;
     }
@@ -192,22 +200,159 @@ internal sealed class FakeApps : IInstalledAppSource
 
     public AppSource Source => AppSource.Win32;
 
+    /// <summary>Applications installed after the page first scanned, which only a scan made after shows.</summary>
+    public List<InstalledApp> Later { get; } = [];
+
     public Task<IReadOnlyList<InstalledApp>> EnumerateAsync(CancellationToken ct) => Fails
         ? Task.FromException<IReadOnlyList<InstalledApp>>(new InvalidOperationException("The registry could not be read."))
         : Task.FromResult<IReadOnlyList<InstalledApp>>(
         [
             new() { Name = "Contoso Studio", Publisher = "Contoso Ltd", Version = "7.1.0", SizeBytes = 350_000_000, InstallDate = new DateTime(2025, 3, 14) },
             new() { Name = "Fabrikam Reader", Publisher = "Fabrikam", Version = "2.0", SizeBytes = 12_000_000 },
+            .. Later,
         ]);
 
     public Task<AppOperationResult> UninstallAsync(InstalledApp app, CancellationToken ct) =>
         throw new AssertFailedException("Nothing here uninstalls.");
 }
 
-/// <summary>The background policy, held in memory.</summary>
+/// <summary>The background policy, held in memory: what was set is what is read, and a package never set has Windows deciding.</summary>
 internal sealed class FakeBackgroundPolicy : IBackgroundAppAccess
 {
-    public BackgroundAppMode Get(string packageFamilyName) => BackgroundAppMode.PowerOptimized;
+    private readonly Dictionary<string, BackgroundAppMode> _modes = new(StringComparer.OrdinalIgnoreCase);
 
-    public bool Set(string packageFamilyName, BackgroundAppMode mode) => true;
+    public BackgroundAppMode Get(string packageFamilyName) =>
+        _modes.TryGetValue(packageFamilyName, out var mode) ? mode : BackgroundAppMode.PowerOptimized;
+
+    public bool Set(string packageFamilyName, BackgroundAppMode mode)
+    {
+        _modes[packageFamilyName] = mode;
+        return true;
+    }
+}
+
+/// <summary>
+/// Win32 programs that are made up, which nothing here runs: an uninstall, a modify or a record's removal is written down and changes
+/// the list that is read next, and that is all. Contoso Studio can be uninstalled and modified; Fabrikam Reader is a leftover, with
+/// neither a folder nor an uninstaller.
+/// </summary>
+internal sealed class FakePrograms : IInstalledAppSource
+{
+    private readonly List<InstalledApp> _apps =
+    [
+        new() { Name = "Contoso Studio", Publisher = "Contoso Ltd", Version = "7.1.0", SizeBytes = 350_000_000,
+                UninstallString = "msiexec /x {00000000-0000-0000-0000-000000000001}", ModifyPath = "msiexec /i {00000000-0000-0000-0000-000000000001}" },
+        new() { Name = "Fabrikam Reader", Publisher = "Fabrikam", Version = "2.0", SizeBytes = 12_000_000 },
+    ];
+
+    public AppSource Source => AppSource.Win32;
+
+    public List<string> Uninstalled { get; } = [];
+    public List<string> Modified { get; } = [];
+    public List<string> RecordsRemoved { get; } = [];
+
+    public Task<IReadOnlyList<InstalledApp>> EnumerateAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<InstalledApp>>([.. _apps]);
+
+    public Task<AppOperationResult> UninstallAsync(InstalledApp app, CancellationToken ct)
+    {
+        Uninstalled.Add(app.Name);
+        _apps.RemoveAll(a => a.Name == app.Name);
+        return Task.FromResult(AppOperationResult.Ok);
+    }
+
+    public Task<AppOperationResult> ModifyAsync(InstalledApp app, CancellationToken ct)
+    {
+        Modified.Add(app.Name);
+        return Task.FromResult(AppOperationResult.Ok);
+    }
+
+    public Task<bool> DeleteRecordAsync(InstalledApp app, CancellationToken ct)
+    {
+        RecordsRemoved.Add(app.Name);
+        _apps.RemoveAll(a => a.Name == app.Name);
+        return Task.FromResult(true);
+    }
+}
+
+/// <summary>
+/// One Store app, Contoso Camera, on a made-up package manager with two drives and two add-ons: every operation on it is written down
+/// and none reaches Windows — nothing is moved, repaired, reset, stopped or removed from this computer.
+/// </summary>
+internal sealed class FakeStorePackages : IInstalledAppSource, IStoreAppOperations
+{
+    private readonly List<AppAddOn> _addOns =
+    [
+        new("Contoso Camera Filters Pack", "Contoso Ltd", "1.0.0.0", "Contoso.Camera.Filters_1.0.0.0_x64__8wekyb3d8bbwe", 4_000_000),
+        new("Contoso Camera Themes", "Contoso Ltd", "1.0.0.0", "Contoso.Camera.Themes_1.0.0.0_x64__8wekyb3d8bbwe", 1_000_000),
+    ];
+
+    private readonly List<InstalledApp> _apps =
+    [
+        new()
+        {
+            Name = "Contoso Camera", Publisher = "Contoso Ltd", Version = "1.2.0.0", SizeBytes = 5_000_000, Source = AppSource.Store,
+            InstallLocation = @"C:\Program Files\WindowsApps\Contoso.Camera_1.2.0.0_x64__8wekyb3d8bbwe",
+            PackageFullName = "Contoso.Camera_1.2.0.0_x64__8wekyb3d8bbwe", PackageFamilyName = "Contoso.Camera_8wekyb3d8bbwe",
+        },
+    ];
+
+    public AppSource Source => AppSource.Store;
+
+    public List<string> Uninstalled { get; } = [];
+    public List<string> Moved { get; } = [];
+    public List<string> Repaired { get; } = [];
+    public List<string> Reset { get; } = [];
+    public List<string> Terminated { get; } = [];
+    public List<string> AddOnsRemoved { get; } = [];
+
+    /// <summary>Add-ons that arrive after the page first looked, which only a scan made after shows.</summary>
+    public void InstallAddOn(string name) => _addOns.Add(new(name, "Contoso Ltd", "1.0.0.0", $"{name.Replace(' ', '.')}_1.0.0.0_x64__8wekyb3d8bbwe", 1_000_000));
+
+    public Task<IReadOnlyList<InstalledApp>> EnumerateAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<InstalledApp>>([.. _apps]);
+
+    public Task<AppOperationResult> UninstallAsync(InstalledApp app, CancellationToken ct)
+    {
+        Uninstalled.Add(app.Name);
+        _apps.RemoveAll(a => a.Name == app.Name);
+        return Task.FromResult(AppOperationResult.Ok);
+    }
+
+    public Task<IReadOnlyList<AppVolume>> GetVolumesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AppVolume>>(
+    [
+        new(@"{00000000-0000-0000-0000-00000000000c}", @"C:\", @"C:\Program Files\WindowsApps", true, 200_000_000_000),
+        new(@"{00000000-0000-0000-0000-00000000000d}", @"D:\", @"D:\WindowsApps", false, 500_000_000_000),
+    ]);
+
+    public Task<AppOperationResult> MoveAsync(InstalledApp app, AppVolume target, CancellationToken ct)
+    {
+        Moved.Add(target.MountPoint);
+        return Task.FromResult(AppOperationResult.Ok);
+    }
+
+    public Task<AppOperationResult> RepairAsync(InstalledApp app, CancellationToken ct)
+    {
+        Repaired.Add(app.Name);
+        return Task.FromResult(AppOperationResult.Ok);
+    }
+
+    public Task<AppOperationResult> ResetAsync(InstalledApp app, CancellationToken ct)
+    {
+        Reset.Add(app.Name);
+        return Task.FromResult(AppOperationResult.Ok);
+    }
+
+    public Task<int> TerminateAsync(InstalledApp app, CancellationToken ct)
+    {
+        Terminated.Add(app.Name);
+        return Task.FromResult(2);
+    }
+
+    public Task<IReadOnlyList<AppAddOn>> GetAddOnsAsync(InstalledApp app, CancellationToken ct) => Task.FromResult<IReadOnlyList<AppAddOn>>([.. _addOns]);
+
+    public Task<AppOperationResult> RemoveAddOnAsync(AppAddOn addOn, CancellationToken ct)
+    {
+        AddOnsRemoved.Add(addOn.Name);
+        _addOns.RemoveAll(a => a.PackageFullName == addOn.PackageFullName);
+        return Task.FromResult(AppOperationResult.Ok);
+    }
 }

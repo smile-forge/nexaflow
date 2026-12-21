@@ -241,4 +241,33 @@ public class ProcessesAgentTests
     [AgentCovers("context:Processes")]
     [CoversNode("processes-ai-context-list")]
     public void WhatThePageShowsLeavesTheMachine_OnlyIfThePersonSaysSo() => AgentTest.OnUi(PageSamples.Processes(), page => page.AssertNothingLeavesUnreleasedAsync());
+
+    // ── Sampling again, as the refresh button does ──────────────────────────────
+
+    [TestMethod]
+    [AgentCovers("tool:Processes/refresh_processes")]
+    [AgentCovers("action:Processes/Proc_Refresh")]
+    [CoversNode("processes-ai-act-refresh-processes")]
+    public void RefreshProcesses_SamplesAtOnce_AsTheRefreshButtonDoes() => UiTurns.OnUi(async () =>
+    {
+        var handSource = SampleProcesses.Running();
+        var toolSource = SampleProcesses.Running();
+        using var byHand = await OpenedPage.OpenAsync(PageSamples.Processes(handSource));
+        using var byTool = await OpenedPage.OpenAsync(PageSamples.Processes(toolSource));
+        foreach (var page in new[] { byHand, byTool }) Model(page).AutoRefreshEnabled = false;
+
+        var arrival = SampleProcesses.Sample(1_000_000_009, "contoso-new.exe", 1, 1_000);
+        handSource.Next = SampleProcesses.Running(arrival).Next;
+        toolSource.Next = SampleProcesses.Running(arrival).Next;
+
+        byHand.Press("Proc_Refresh");
+        await byHand.SettleUntilAsync(() => Model(byHand).Rows.Any(row => row.Pid == arrival.Pid), "the button samples again");
+
+        var run = await byTool.CalledAsync("refresh_processes");
+
+        run.AssertCalledOnce("refresh_processes");
+        Assert.AreEqual(0, run.Approver.BatchRequests, "sampling again changes nothing");
+        StringAssert.Contains(run.AnswerToStep(0), "4 processes running");
+        CollectionAssert.AreEqual(Model(byHand).Rows.Select(row => row.Pid).ToArray(), Model(byTool).Rows.Select(row => row.Pid).ToArray());
+    });
 }

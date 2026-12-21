@@ -75,13 +75,14 @@ public class SystemInfoAiToolsTests
         var svcTools = services.GetClientTools();
         CollectionAssert.AreEquivalent(
             new[] { "get_services", "find_service", "get_service",
-                    "start_service", "stop_service", "restart_service", "set_service_start_mode" },
+                    "start_service", "stop_service", "restart_service", "set_service_start_mode",
+                    "pause_service", "resume_service", "refresh_services" },
             svcTools.Select(t => t.Name).ToArray(),
             "the SystemInfo services tool surface changed — update the tree's sysinfo-ai-act leaves to match");
 
-        foreach (var read in new[] { "get_services", "find_service", "get_service" })
+        foreach (var read in new[] { "get_services", "find_service", "get_service", "refresh_services" })
             Assert.AreEqual(ToolSafety.SafeOperation, svcTools.Single(t => t.Name == read).Safety, read);
-        foreach (var act in new[] { "start_service", "stop_service", "restart_service", "set_service_start_mode" })
+        foreach (var act in new[] { "start_service", "stop_service", "restart_service", "set_service_start_mode", "pause_service", "resume_service" })
             Assert.AreEqual(ToolSafety.RequiresApproval, svcTools.Single(t => t.Name == act).Safety, act);
 
         // get_services lists live services
@@ -113,11 +114,11 @@ public class SystemInfoAiToolsTests
         var envTools = env.GetClientTools();
         CollectionAssert.AreEquivalent(
             new[] { "get_environment_variables", "get_environment_variable",
-                    "set_environment_variable", "delete_environment_variable" },
+                    "set_environment_variable", "delete_environment_variable", "refresh_environment_variables" },
             envTools.Select(t => t.Name).ToArray(),
             "the SystemInfo env-var tool surface changed — update the tree's sysinfo-ai-act leaves to match");
 
-        foreach (var read in new[] { "get_environment_variables", "get_environment_variable" })
+        foreach (var read in new[] { "get_environment_variables", "get_environment_variable", "refresh_environment_variables" })
             Assert.AreEqual(ToolSafety.SafeOperation, envTools.Single(t => t.Name == read).Safety, read);
         foreach (var act in new[] { "set_environment_variable", "delete_environment_variable" })
             Assert.AreEqual(ToolSafety.RequiresApproval, envTools.Single(t => t.Name == act).Safety, act);
