@@ -28,6 +28,12 @@ public class ContextRef
     public string?                     AssemblyVersion { get; set; }
 }
 
+/// <summary>What a conversation was started from, so the page it was started on can find it again.</summary>
+/// <param name="Kind">The sort of thing, in the word of the feature it belongs to: <c>project</c>.</param>
+/// <param name="Id">Which one, by an id that outlives a move or a rename.</param>
+/// <param name="Part">What part of it, where the conversation is about one: a project's backlog item.</param>
+public sealed record ConversationOrigin(string Kind, string Id, string? Part = null);
+
 /// <summary>A persisted conversation record (list of messages with metadata).</summary>
 public class ConversationRecord
 {
@@ -41,6 +47,10 @@ public class ConversationRecord
 
     /// <summary>Context pages pinned to this conversation, persisted so the panel repopulates on reopen.</summary>
     public List<ContextRef>            Context     { get; set; } = [];
+
+    /// <summary>What the conversation was started from; null for one the user simply began.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConversationOrigin? Origin { get; set; }
 
     [JsonIgnore]
     public string DateDisplay => StartedAt.ToString("MMM d, HH:mm");

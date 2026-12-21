@@ -39,4 +39,7 @@ public static class ProjectConverters
         CompletionStatus.Done     => Str.Get("Projects.Detail.Criterion.Done"),
         _                         => Str.Get("Projects.Detail.Criterion.Faulted"),
     });
+
+    /// <summary>Who an item is for → the word for them, from the language pack.</summary>
+    public static readonly IValueConverter AssigneeWord = new FuncValueConverter<BacklogAssignee, string>(ProjectWords.Assignee);
 }

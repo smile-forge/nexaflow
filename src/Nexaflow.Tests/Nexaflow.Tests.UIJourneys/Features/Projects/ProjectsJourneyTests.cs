@@ -67,11 +67,11 @@ public class ProjectsJourneyTests : UiJourneyTestBase
                   () => WaitForFs(() => ReadOrEmpty(summaryFile) == summary, 3));
         Check("Saving returns to Edit", () => WaitForFs(() => Exists("Projects_AiSummaryEdit"), 3));
 
-        // ── Explorer surface: a folder holding a .project file grows the backlog-status viewlet ──
+        // ── Explorer surface: a folder holding a project's .nf folder grows the backlog-status viewlet ──
         NavigateFileBrowserTo(RequiredFixture.Folder(Path.Combine("projects", "_projects", "Alpha"), "ProjectsUiFixtureTests in Nexaflow.Tests.Features"));
 
         Assert.IsNotNull(WaitForId("Projects_BacklogViewlet", 10),
-            "The backlog-status viewlet did not appear for a folder containing a .project file.");
+            "The backlog-status viewlet did not appear for a folder containing a project's .nf folder.");
         CheckPresent("Backlog viewlet", "Projects_BacklogViewlet");
 
         // The viewlet's own route into the project: it opens a ProjectDetail tab and does nothing else — no
@@ -113,6 +113,13 @@ public class ProjectsJourneyTests : UiJourneyTestBase
                   () => WaitForId("ProjectDetailView", 10) is not null);
         CheckPresent("Project Details tab", "Projects_Tab_Details");
 
+        // It opens on what has been happening: the seeded item under way, and the conversation started from the project.
+        CheckPresent("Overview tab", "Projects_Tab_Overview");
+        CheckPresent("The project's conversation", "Projects_Overview_OpenConversation", 10);
+        CheckDoes("An item under way opens in the backlog", "Projects_Overview_OpenItem",
+                  () => WaitForId("Projects_Detail_SaveItem", 5) is not null);
+        CheckDoes("Back to the overview", "Projects_Tab_Overview", () => WaitForId("Projects_Overview_OpenItem", 5) is not null);
+
         // The acceptance-criteria controls are not checked here: that row is stamped per criterion and the
         // seeded project has none, nor is the add button present on this tab for it, so the section wants
         // project state the fixture does not carry. They stay in the ratchet — and deliberately unnamed
@@ -136,6 +143,8 @@ public class ProjectsJourneyTests : UiJourneyTestBase
             item.Click();
             System.Threading.Thread.Sleep(250);
             CheckPresent("Status dropdown", "Projects_Detail_StatusCombo");
+            CheckPresent("Who it is for", "Projects_Detail_Assignee");
+            CheckPresent("What it waits on", "Projects_Detail_WaitingOn");
             CheckPresent("Task to AI", "Projects_Detail_TaskToAi");
             CheckPresent("Plan with AI", "Projects_Detail_PlanWithAi");
 

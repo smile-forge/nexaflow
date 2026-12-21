@@ -19,9 +19,6 @@ namespace Nexaflow.Features.Projects.ViewModels;
 /// </summary>
 public partial class ProjectDetailViewModel : ISearchable
 {
-    /// <summary>Index of the Backlog tab — the one "?" searches.</summary>
-    private const int BacklogTab = 1;
-
     private BacklogRowFilter _filter = BacklogRowFilter.None;
 
     [ObservableProperty]

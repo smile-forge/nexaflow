@@ -12,7 +12,7 @@ namespace Nexaflow.Features.Projects.Model;
 public sealed record BacklogAiRequest(ConversationRecord Conversation, string Prompt)
 {
     /// <summary>The request for one item: to carry it out, or with <paramref name="plan"/> to plan how to.</summary>
-    public static BacklogAiRequest For(bool plan, string projectName, string projectPath,
+    public static BacklogAiRequest For(bool plan, ConversationOrigin origin, string projectName, string projectPath,
                                        string itemTitle, string statusLabel, string itemDescription)
     {
         var lead = plan
@@ -25,10 +25,11 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
             $"Backlog item: {itemTitle}\n" +
             $"Status: {statusLabel}\n" +
             (string.IsNullOrWhiteSpace(itemDescription) ? string.Empty : $"\nDetails:\n{itemDescription}\n") +
-            "\nThe project folder is attached as context — read its .project file and the files as needed.";
+            "\nThe project folder is attached as context — read its files as needed. The project's own record is in its .nf folder: project.json, and a markdown file under items for each backlog item.";
 
         var conversation = new ConversationRecord
         {
+            Origin = origin,
             Title = plan
                 ? Str.Format("Projects.Detail.PlanConversationFormat", itemTitle)
                 : Str.Format("Projects.Detail.TaskConversationFormat", itemTitle),

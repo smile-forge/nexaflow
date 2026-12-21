@@ -189,6 +189,7 @@ public class ProjectsViewTests
     [TestMethod]
     [CoversNode("projects-detail")]
     [CoversNode("projects-backlog-editor")]
+    [CoversNode("projects-backlog-owner")]
     public void TheDetailTab_EditsTheSelectedItem_OfferingSaveOnlyForEditsNotYetSaved() => HeadlessShell.Run(() =>
     {
         var config = Config();
@@ -196,9 +197,10 @@ public class ProjectsViewTests
         var page = new ProjectDetailViewModel(ops, config, "alpha");
         var window = Show(new ProjectDetailView(page));
 
-        Assert.AreEqual(1, page.SelectedTabIndex, "a project with a description opens on its backlog");
+        page.SelectedTabIndex = ProjectDetailViewModel.BacklogTab;
+        Settle(window);
         CollectionAssert.IsSubsetOf(
-            new[] { "ProjectDetailView", "Projects_Tab_Details", "Projects_Tab_Backlog", "Projects_Detail_NewTodoTitle",
+            new[] { "ProjectDetailView", "Projects_Tab_Overview", "Projects_Tab_Details", "Projects_Tab_Backlog", "Projects_Detail_NewTodoTitle",
                     "Projects_Detail_AddTodo", "Projects_Detail_Backlog", "Projects_Detail_RowProgress" },
             Ids(window).ToArray());
 
@@ -206,7 +208,7 @@ public class ProjectsViewTests
         Settle(window);
         CollectionAssert.IsSubsetOf(
             new[] { "Projects_Detail_StatusCombo", "Projects_Detail_Progress", "Projects_Detail_TaskToAi", "Projects_Detail_PlanWithAi",
-                    "Projects_Detail_SaveItem", "Projects_Detail_DeleteTodo" },
+                    "Projects_Detail_SaveItem", "Projects_Detail_DeleteTodo", "Projects_Detail_Assignee", "Projects_Detail_WaitingOn" },
             Ids(window).ToArray());
 
         var save = Named<Button>(window, "Projects_Detail_SaveItem");
@@ -218,6 +220,46 @@ public class ProjectsViewTests
 
         var combo = Named<ComboBox>(window, "Projects_Detail_StatusCombo");
         Assert.AreEqual("NotStarted", (combo.SelectedItem as BacklogStatusDef)?.Key, "the dropdown shows the item's status");
+
+        Named<ComboBox>(window, "Projects_Detail_Assignee").SelectedItem = BacklogAssignee.Agent;
+        Named<TextBox>(window, "Projects_Detail_WaitingOn").Text = "the client";
+        Settle(window);
+        var saved = ops.GetToDo("alpha", page.SelectedItem.Id)!;
+        Assert.AreEqual(BacklogAssignee.Agent, saved.Assignee, "saved as it is chosen");
+        Assert.AreEqual("", saved.WaitingOn, "saved with Save");
+        Assert.AreEqual("First task, renamed", page.SelectedItem.Title, "an edit not saved is kept");
+        page.SaveItemCommand.Execute(null);
+        Settle(window);
+        Assert.AreEqual("the client", ops.GetToDo("alpha", page.SelectedItem.Id)!.WaitingOn);
+        CollectionAssert.Contains(Texts(window), ProjectWords.RowNote(BacklogAssignee.Agent, "the client"), "the row says both");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("projects-overview-items")]
+    public void TheOverview_IsWhatAProjectOpensOn_AndItsRowsShowTheItemInTheBacklog() => HeadlessShell.Run(() =>
+    {
+        var config = Config();
+        var ops = Seed(config, "alpha", "First task", "Second task");
+        var second = ops.GetProjectInfo("alpha").Backlog[1].Id;
+        ops.ProgressToDo("alpha", second);
+        var page = new ProjectDetailViewModel(ops, config, "alpha");
+        var window = Show(new ProjectDetailView(page));
+
+        Assert.AreEqual(ProjectDetailViewModel.OverviewTab, page.SelectedTabIndex);
+        CollectionAssert.Contains(Texts(window), Str.Format("Projects.Change.AddedFormat", "First task"));
+        CollectionAssert.Contains(Texts(window), Str.Get("Projects.Overview.NothingWaiting"));
+
+        Named<Button>(window, "Projects_Overview_OpenItem").Command!.Execute(page.Overview.UnderWay.Single());
+        Settle(window);
+        Assert.AreEqual(ProjectDetailViewModel.BacklogTab, page.SelectedTabIndex);
+        Assert.AreEqual(second, page.SelectedItem?.Id);
+        Assert.AreEqual("AwaitingDesign", (Named<ComboBox>(window, "Projects_Detail_StatusCombo").SelectedItem as BacklogStatusDef)?.Key);
+        page.SelectedItem = page.Backlog[0];
+        Settle(window);
+        page.SelectedItem = null;
+        Settle(window);
+        Assert.AreEqual(1, ops.GetActivity("alpha").Count(entry => entry.Kind == ProjectChangeKind.ItemStatusSet), "looking at an item sets no status");
         window.Close();
     });
 
@@ -227,7 +269,7 @@ public class ProjectsViewTests
     {
         var config = Config();
         var ops = Seed(config, "alpha", "First task", "Second task");
-        var page = new ProjectDetailViewModel(ops, config, "alpha");
+        var page = new ProjectDetailViewModel(ops, config, "alpha") { SelectedTabIndex = ProjectDetailViewModel.BacklogTab };
         var window = Show(new ProjectDetailView(page));
 
         Assert.AreSame(page.MoveBacklogItemCommand, DragReorder.GetCommand(Named<ListBox>(window, "Projects_Detail_Backlog")));
