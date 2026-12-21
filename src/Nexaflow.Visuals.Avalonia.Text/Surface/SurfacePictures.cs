@@ -35,6 +35,6 @@ internal static class SurfacePictures
             return null;
         }
 
-        return bytes is null ? null : Held.GetValue(bytes, static read => new Decoded(EmbeddedPictures.Metafile(read) ?? PictureDecoding.Decode(read))).Picture;
+        return bytes is null ? null : Held.GetValue(bytes, static read => new Decoded(PictureDecoding.Decode(read))).Picture;
     };
 }

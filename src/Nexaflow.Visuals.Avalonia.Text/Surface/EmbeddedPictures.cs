@@ -10,9 +10,9 @@ using Nexaflow.Visuals.Avalonia.Text.Painting;
 namespace Nexaflow.Visuals.Avalonia.Text.Surface;
 
 /// <summary>
-/// A picture written into a document's own source (<see cref="EmbeddedPicture"/>), decoded into something to draw: a PNG, a JPEG or a
-/// bitmap by the picture decoders (<see cref="PictureDecoding"/>), and a Windows metafile — which no decoder reads — played onto a picture by
-/// the system (<see cref="ISystemPictures"/>), as the WPF surface plays it. Where the system plays none, a metafile is not drawn.
+/// A picture written into a document's own source (<see cref="EmbeddedPicture"/>), decoded into something to draw by the picture decoders
+/// (<see cref="PictureDecoding"/>): a PNG, a JPEG or a bitmap, and a Windows metafile — which no decoder reads — laid as the marks it draws,
+/// at the size RTF says beside it where it carries no header saying so.
 ///
 /// <para>
 /// <strong>Decoded once.</strong> A document is laid out again whenever its room changes, and the same reading of it holds the same
@@ -21,9 +21,6 @@ namespace Nexaflow.Visuals.Avalonia.Text.Surface;
 /// </summary>
 public static class EmbeddedPictures
 {
-    /// <summary>The widest or tallest a metafile is played at, in pixels, whatever size it says it is.</summary>
-    private const int Largest = 4096;
-
     private static readonly ConditionalWeakTable<EmbeddedPicture, Decoding> Decoded = new();
 
     /// <summary>What was made of one picture: the picture, or nothing where its bytes are not a picture this machine reads — and the last size it was drawn at.</summary>
@@ -79,8 +76,7 @@ public static class EmbeddedPictures
         {
             return picture.MediaType switch
             {
-                "image/emf" => Enhanced(picture.Bytes),
-                "image/wmf" => Windows(picture.Bytes, picture.Metafile),
+                "image/emf" or "image/wmf" => PictureDecoding.MetafilePainted(picture.Bytes, picture.Metafile),
                 _ => PictureDecoding.Decode(picture.Bytes),
             };
         }
@@ -91,50 +87,5 @@ public static class EmbeddedPictures
         }
     }
 
-    // ── Metafiles ───────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// <paramref name="bytes"/> played as the Windows metafile they are — an enhanced one (EMF), or one of the older kind (WMF), with the header a
-    /// placeable one carries its size in or without — onto a picture; null where they are no metafile, or one the system cannot play. What a document
-    /// keeps a picture as in a file of its own, an embedded object's preview most of all.
-    /// </summary>
-    public static AvaloniaPicture? Metafile(byte[] bytes)
-    {
-        try
-        {
-            // An enhanced metafile opens with its header record (type 1), " EMF" forty bytes in.
-            if (bytes.Length >= 44 && BitConverter.ToInt32(bytes, 0) == 1 && BitConverter.ToUInt32(bytes, 40) == 0x464D4520)
-                return Enhanced(bytes);
-
-            // A placeable one opens with its key, then where it is drawn and how many of its units make an inch; the metafile itself follows.
-            if (bytes.Length > 22 && BitConverter.ToUInt32(bytes, 0) == 0x9AC6CDD7)
-            {
-                var (left, top, right, bottom) = (BitConverter.ToInt16(bytes, 6), BitConverter.ToInt16(bytes, 8), BitConverter.ToInt16(bytes, 10), BitConverter.ToInt16(bytes, 12));
-                var inch = Math.Max(1, (int)BitConverter.ToUInt16(bytes, 14));
-                var size = new PictureMetafile(Anisotropic, (right - left) * 2540 / inch, (bottom - top) * 2540 / inch);
-                return Windows(bytes[22..], size);
-            }
-
-            // One with no such header opens with where it is kept (1, in memory; 2, on disk) and its header's length in words, nine.
-            if (bytes.Length >= 18 && BitConverter.ToUInt16(bytes, 0) is 1 or 2 && BitConverter.ToUInt16(bytes, 2) == 9)
-                return Windows(bytes, null);
-
-            return null;
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ExternalException or OverflowException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary><c>MM_ANISOTROPIC</c>: what a placeable metafile is played in, stretched to the size its header says.</summary>
-    private const int Anisotropic = 8;
-
-    /// <summary>An enhanced metafile played by the system; null where it plays none.</summary>
-    private static AvaloniaPicture? Enhanced(byte[] bytes)
-        => SystemPictures.Current?.PlayEnhanced(bytes, Largest) is { } played ? SystemPictures.Picture(played) : null;
-
-    /// <summary>A Windows metafile played by the system as <paramref name="played"/> says; null where it plays none.</summary>
-    private static AvaloniaPicture? Windows(byte[] bytes, PictureMetafile? played)
-        => SystemPictures.Current?.PlayWindows(bytes, played, Largest) is { } drawn ? SystemPictures.Picture(drawn) : null;
 }

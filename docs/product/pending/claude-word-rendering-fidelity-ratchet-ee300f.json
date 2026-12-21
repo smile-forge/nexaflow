@@ -144,14 +144,85 @@
           "method": "Fence"
         }
       ]
+    },
+    "docx-drawings": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Drawing/DocxDrawings.cs",
+          "class": "DocxDrawings"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Drawing/VmlReader.cs",
+          "class": "VmlReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Docx/Drawing/VmlGeometry.cs",
+          "class": "VmlGeometry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/Drawing/DrawingPainter.cs",
+          "class": "DrawingPainter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Docx/Drawing/DrawingTextWarp.cs",
+          "class": "DrawingTextWarp"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Metafiles/MetafilePictures.cs",
+          "class": "MetafilePictures"
+        },
+        {
+          "type": "markdown",
+          "doc": "docs/markdown-ast.md"
+        }
+      ]
+    },
+    "rtf-drawing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/DrawnText.cs",
+          "class": "DrawnText"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Surface/EmbeddedPictures.cs",
+          "class": "EmbeddedPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.cs",
+          "class": "ContentEngine",
+          "method": "Pictured"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/MarkdownBuilder.Words.cs",
+          "class": "MarkdownBuilder",
+          "method": "Typeset"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Metafiles/MetafilePictures.cs",
+          "class": "MetafilePictures"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 5,
+  "changed_sets": 7,
   "touched_nodes": [
+    "docx-drawings",
     "docx-pages",
     "docx-reading",
     "layout-frames",
-    "layout-paint"
+    "layout-paint",
+    "rtf-drawing"
   ]
 }

@@ -1451,6 +1451,17 @@ page. A drop cap is a frame set beside the first lines of the paragraph after it
 be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
 
+A picture kept as a Windows metafile — Word's and RTF's previews of what they embed, an equation, a chart pasted in — is played
+here as Windows plays it, and laid like anything else (`Layout/Metafiles/`). `MetafilePictures.Laid` reads an enhanced metafile
+(`EmfPlayer`) or one of the older kind, placeable or not (`WmfPlayer`), onto one GDI device (`GdiDevice`): its map mode, window and
+viewport, world transform, the pens, brushes and fonts it selects, its paths and clip, and what each save keeps until its restore —
+everything built in the metafile's own units and carried to the picture's by one matrix. A cosmetic pen is a pixel of the screen
+wide, as GDI draws on the device it plays onto rather than the one the metafile was written for. Each character is set where its
+advances put it, and a symbol font's bytes are drawn from where it keeps them. Raster operations into one rectangle are worked out
+together, bit by bit, as GDI's truth tables say (`GdiRaster`), so a mask and its picture leave the page showing where they leave it.
+EMF+ (`EmfPlusPlayer`) draws instead of the GDI records standing for it, until it hands the device back, as GDI+ plays it. The
+surface paints the tree when a document holds such a picture (`PictureDecoding`), twice as fine as the page; no system plays one.
+
 A document is written in its body or in its pages' headers and footers, as Word's is (`DocxModes`): the pages put whichever is not written in
 down half as strong and fenced off (`DocxPieceKinds.Faint`) — its headers, footers and what floats in them, or its body with its notes, line
 numbers and floats — and two presses anywhere in the band it stands in go into it. A run of pages is kept only in the way of writing it was

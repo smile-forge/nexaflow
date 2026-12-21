@@ -9,6 +9,7 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Markdown.Prose;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Text.Surface;
 
@@ -83,9 +84,14 @@ public class SurfacePictureTests
 
     /// <summary>A test host installs no system to play metafiles, as a system without one has none: a metafile is then not drawn, rather than failing.</summary>
     [TestMethod]
-    public void AMetafile_WithNoSystemToPlayIt_IsNotDrawn()
+    public void AMetafile_IsPlayedWithNoSystemToPlayIt_AtTheSizeItsHeaderSays()
     {
-        Assert.IsNull(SystemPictures.Current);
-        Assert.IsNull(EmbeddedPictures.Metafile(PlaceableMetafile.InchByHalfAnInch()));
+        Assert.IsNull(SystemPictures.Current, "no system is asked");
+
+        var picture = EmbeddedPictures.Drawn(new EmbeddedPicture("image/wmf", PlaceableMetafile.InchByHalfAnInch(), null, null), 16);
+
+        Assert.IsNotNull(picture, "a metafile no decoder reads is played here");
+        Assert.AreEqual(96, picture.Width, 0.5, "an inch across, at the reader's 96 to the inch");
+        Assert.AreEqual(48, picture.Height, 0.5, "half an inch down");
     }
 }
