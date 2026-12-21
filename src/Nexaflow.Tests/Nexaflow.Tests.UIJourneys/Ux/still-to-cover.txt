@@ -8,9 +8,7 @@
 config:AiChatConfig.IsAnalysisEnabled
 config:AiChatConfig.Retention
 config:AudioConfig.AutoAdvance
-config:AudioConfig.BackgroundPlay
 config:AudioConfig.SpectrumBarCount
-config:AudioConfig.Volume
 
 config:ConsoleConfig.Environments
 config:ConsoleConfig.FolderBindings
@@ -37,7 +35,6 @@ config:OneDriveConfig.Custom
 config:OneDriveConfig.Overrides
 config:PdfConfig.IncludeMetadata
 config:PdfConfig.SearchMaxFileSizeMb
-config:PdfConfig.ViewerMaxFileSizeMb
 
 config:TabularTemplatesConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly

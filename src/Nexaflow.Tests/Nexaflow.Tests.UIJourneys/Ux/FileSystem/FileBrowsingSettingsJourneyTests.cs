@@ -138,19 +138,6 @@ public class FileBrowsingSettingsJourneyTests : OptionsOverlayJourney
     private bool Listed(string name) =>
         WaitForId("FileListView", 1)?.FindFirstDescendant(cf => cf.ByName(name)) is not null;
 
-    /// <summary>
-    /// The switch beside the setting labelled <paramref name="label"/> set <paramref name="on"/> or off. Every switch in a section of Options
-    /// is an <c>Options_Toggle</c>, so it is told apart by the label it stands beside.
-    /// </summary>
-    private bool SwitchBeside(string label, bool on)
-    {
-        if (WaitForName(label, 3)?.Parent?.FindFirstChild(cf => cf.ByAutomationId("Options_Toggle")) is not { } toggle
-            || toggle.Patterns.Toggle.PatternOrDefault is not { } pattern) return false;
-
-        if ((pattern.ToggleState.Value == ToggleState.On) != on) pattern.Toggle();
-        return WaitForFs(() => (pattern.ToggleState.Value == ToggleState.On) == on, 2);
-    }
-
     /// <summary>The candidate whose label reads <paramref name="label"/> picked in the default-action editor.</summary>
     private bool PickCandidate(string label)
     {

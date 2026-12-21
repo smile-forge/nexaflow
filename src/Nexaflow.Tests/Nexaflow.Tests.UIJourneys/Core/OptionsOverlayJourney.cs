@@ -5,6 +5,8 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using Nexaflow.Tests.Features.UI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -65,6 +67,21 @@ public abstract class OptionsOverlayJourney : UiJourneyTestBase
         return WaitForFs(() => choice.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(text => text.Name == display), 3);
     }
 
+    /// <summary>
+    /// Types <paramref name="text"/> into a setting's box (<c>cfg_&lt;Property&gt;</c>) as a reader does — into the box, then on to the next — and
+    /// says whether the box now holds it. A setting's box takes what is typed when it is left, so its text set from outside would keep nothing.
+    /// </summary>
+    protected bool EnterSetting(string automationId, string text)
+    {
+        if (WaitForId(automationId, 5)?.AsTextBox() is not { } box) return false;
+        box.Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(text);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Wait.UntilInputIsProcessed();
+        return box.Text == text;
+    }
+
     /// <summary>Cancel, then the chrome toggle if Cancel did not close it — the panel's own dismissal is what
     /// gets exercised, and a modal left open still cannot survive the test.</summary>
     protected void CancelOptions()
@@ -96,5 +113,18 @@ public abstract class OptionsOverlayJourney : UiJourneyTestBase
                       .FirstOrDefault(texts => texts.Contains(name));
         int at = row?.IndexOf(name) ?? -1;
         return at >= 0 && at + 1 < row!.Count ? row[at + 1] : null;
+    }
+
+    /// <summary>
+    /// The switch beside the setting labelled <paramref name="label"/> set <paramref name="on"/> or off. Every switch in a section of Options
+    /// is an <c>Options_Toggle</c>, so it is told apart by the label it stands beside.
+    /// </summary>
+    protected bool SwitchBeside(string label, bool on)
+    {
+        if (WaitForName(label, 3)?.Parent?.FindFirstChild(cf => cf.ByAutomationId("Options_Toggle")) is not { } toggle
+            || toggle.Patterns.Toggle.PatternOrDefault is not { } pattern) return false;
+
+        if ((pattern.ToggleState.Value == ToggleState.On) != on) pattern.Toggle();
+        return WaitForFs(() => (pattern.ToggleState.Value == ToggleState.On) == on, 2);
     }
 }
