@@ -14,11 +14,10 @@ namespace Nexaflow.Tests.Features.Writing;
 /// <para>
 /// The bar, a line each, <c>#</c> starting a comment:
 /// <list type="bullet">
-/// <item><c>measure &lt;name&gt; &lt;target&gt; &lt;baseline&gt;</c> — <c>recall-median</c>, <c>recall-p25</c>, <c>precision-median</c>,
-/// <c>precision-p25</c>, <c>similarity-median</c>, <c>similarity-p25</c>, <c>words-drawn</c> (the share of documents passing the words
-/// gate) and <c>lay-p90-ms</c>, where lower is better;</item>
-/// <item><c>each words &lt;least&gt;</c> — every document draws at least that share of the reference's first-page words somewhere in it;</item>
-/// <item><c>each similarity &lt;tag-prefix&gt; &lt;least&gt;</c> — every document carrying a tag so prefixed has a first page at least that alike.</item>
+/// <item><c>measure &lt;name&gt; &lt;target&gt; &lt;baseline&gt;</c> — <c>similarity-median</c>, <c>similarity-p25</c>, <c>alike-share</c>
+/// (the share of documents passing the similarity gate) and <c>render-median-ms</c> (how long the median document takes
+/// from its file to its first page painted), where lower is better;</item>
+/// <item><c>each similarity &lt;least&gt;</c> — every document has a first page at least that alike to the reference's.</item>
 /// </list>
 /// Every document is read, laid and drawn — the gate <c>laid</c>. The ledger is a line each, <c>&lt;id&gt; &lt;gate&gt; &lt;why&gt;</c>.
 /// </para>
@@ -38,28 +37,20 @@ internal sealed class CorpusBar
     /// <summary>The gate every document is read, laid and drawn by.</summary>
     public const string Laid = "laid";
 
-    /// <summary>The gate every document draws the reference's first-page words by.</summary>
-    public const string Words = "words";
-
-    /// <summary>The gate a document carrying a tag the bar names looks like the reference's first page by.</summary>
+    /// <summary>The gate every document looks like the reference's first page by.</summary>
     public const string Similarity = "similarity";
 
-    private CorpusBar(IReadOnlyList<Measure> measures, double? least, IReadOnlyList<(string Prefix, double Least)> looks,
-                      IReadOnlyDictionary<(string Id, string Gate), string> ledger)
+    private CorpusBar(IReadOnlyList<Measure> measures, double? least, IReadOnlyDictionary<(string Id, string Gate), string> ledger)
     {
         this.Measures = measures;
-        this.LeastWords = least;
-        this.Looks = looks;
+        this.LeastAlike = least;
         this.Ledger = ledger;
     }
 
     public IReadOnlyList<Measure> Measures { get; }
 
-    /// <summary>The share of the reference's first-page words every document draws somewhere, or null where the bar sets none.</summary>
-    public double? LeastWords { get; }
-
-    /// <summary>How alike every document carrying a tag with each prefix looks on its first page.</summary>
-    public IReadOnlyList<(string Prefix, double Least)> Looks { get; }
+    /// <summary>How alike every document's first page is to the reference's, or null where the bar sets nothing.</summary>
+    public double? LeastAlike { get; }
 
     /// <summary>The documents let through a gate, by id and gate, with why.</summary>
     public IReadOnlyDictionary<(string Id, string Gate), string> Ledger { get; }
@@ -69,7 +60,6 @@ internal sealed class CorpusBar
     {
         var measures = new List<Measure>();
         double? least = null;
-        var looks = new List<(string, double)>();
 
         foreach (var words in Lines(bar))
         {
@@ -79,12 +69,8 @@ internal sealed class CorpusBar
                     measures.Add(new Measure(name, Number(target), Number(baseline)));
                     break;
 
-                case ["each", Words, var share]:
-                    least = Number(share);
-                    break;
-
-                case ["each", Similarity, var prefix, var alike]:
-                    looks.Add((prefix, Number(alike)));
+                case ["each", Similarity, var alike]:
+                    least = Number(alike);
                     break;
 
                 default:
@@ -96,13 +82,13 @@ internal sealed class CorpusBar
         if (File.Exists(ledger))
             foreach (var words in Lines(ledger))
             {
-                if (words.Length < 3 || words[1] is not (Laid or Words or Similarity))
+                if (words.Length < 3 || words[1] is not (Laid or Similarity))
                     throw new InvalidDataException($"{ledger}: a line the ledger does not read — an id, a gate and why: {string.Join(' ', words)}");
 
                 let[(words[0], words[1])] = string.Join(' ', words.Skip(2));
             }
 
-        return new CorpusBar(measures, least, looks, let);
+        return new CorpusBar(measures, least, let);
     }
 
     private static IEnumerable<string[]> Lines(string path) =>

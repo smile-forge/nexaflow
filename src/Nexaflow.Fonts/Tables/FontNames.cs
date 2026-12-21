@@ -14,6 +14,8 @@ public sealed class FontNames
     public const int Subfamily = 2;
     public const int FullName = 4;
     public const int Version = 5;
+
+    public const int PostScriptName = 6;
     public const int Trademark = 7;
     public const int Manufacturer = 8;
     public const int Designer = 9;
@@ -78,6 +80,10 @@ public sealed class FontNames
             ?? Find(records, r => r.Platform == UnicodePlatform)
             ?? records[0].Text;
     }
+
+    /// <summary>Every text the table holds for <paramref name="id"/>, in any platform or language, each once — a family's localized names among them.</summary>
+    public IReadOnlyList<string> Every(int id) =>
+        _byId.TryGetValue(id, out var records) ? records.Select(r => r.Text).Distinct(StringComparer.Ordinal).ToList() : [];
 
     private static string? Find(List<Record> records, Func<Record, bool> match)
     {

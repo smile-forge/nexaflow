@@ -14,7 +14,7 @@ namespace Nexaflow.Visuals.Avalonia.Text.Surface;
 internal static class SurfacePictures
 {
     /// <summary>What one host's bytes decoded to: the picture, or null for bytes this machine does not read as one.</summary>
-    private sealed record Decoded(IImage? Picture);
+    private sealed record Decoded(AvaloniaPicture? Picture);
 
     private static readonly ConditionalWeakTable<byte[], Decoded> Held = [];
 
@@ -35,8 +35,6 @@ internal static class SurfacePictures
             return null;
         }
 
-        return bytes is not null && Held.GetValue(bytes, static read => new Decoded(EmbeddedPictures.Metafile(read) ?? PictureDecoding.Decode(read))).Picture is { } picture
-            ? AvaloniaPicture.Of(picture)
-            : null;
+        return bytes is null ? null : Held.GetValue(bytes, static read => new Decoded(EmbeddedPictures.Metafile(read) ?? PictureDecoding.Decode(read))).Picture;
     };
 }

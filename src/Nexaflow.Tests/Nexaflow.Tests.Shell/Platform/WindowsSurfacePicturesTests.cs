@@ -19,10 +19,10 @@ public class WindowsSurfacePicturesTests
     {
         SystemPictures.Use(new WindowsSurfacePictures(new PictureDecoder()));
 
-        using var picture = EmbeddedPictures.Metafile(PlaceableMetafile.InchByHalfAnInch());
+        var picture = EmbeddedPictures.Metafile(PlaceableMetafile.InchByHalfAnInch());
 
         Assert.IsNotNull(picture, "a metafile no decoder reads is played");
-        Assert.AreEqual(96, picture.PixelSize.Width, 1, "an inch across, at the reader's 96 to the inch");
-        Assert.AreEqual(48, picture.PixelSize.Height, 1, "half an inch down");
+        Assert.AreEqual(96, picture.Image.Width, 1, "an inch across, at the reader's 96 to the inch");
+        Assert.AreEqual(48, picture.Image.Height, 1, "half an inch down");
     });
 }

@@ -240,6 +240,9 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
             _updates);
         _host = host;
 
+        // Faces programs keep beside the installed ones — Office's cloud fonts — found by the names documents give them, as Word finds them.
+        SystemFaces.Include(host.Native.ProgramFonts.Files().Select(file => (Func<Stream>)(() => File.OpenRead(file))));
+
         // The window a runtime opens into for a tear-off, a "new window" or a workspace rebuild, with nothing of its own to open.
         host.Workspaces.WindowFactory = ws => new NexaWindow(host.Windows, _pageViews!, _appearance, Platform, ws, opening: null).ViewModel;
 

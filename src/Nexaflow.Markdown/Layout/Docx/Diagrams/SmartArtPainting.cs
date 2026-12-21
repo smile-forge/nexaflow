@@ -82,7 +82,7 @@ internal sealed class SmartArtPainting : ISmartArtTextFit
     }
 
     private LayoutFace Face(string themed, bool bold, bool italic) =>
-        Medium.Face(_canvas.Theme.Face(themed) ?? DocxTypesetting.UsualFace, bold ? 700 : 400, italic);
+        _canvas.Face(_canvas.Theme.Face(themed) ?? DocxTypesetting.UsualFace, bold ? 700 : 400, italic);
 
     /// <summary>The box a shape's text is set in, in points: its geometry's text box, less the margins its constraints give it.</summary>
     private static (double X, double Y, double Width, double Height) TextBox(SmartArtLaid laid)

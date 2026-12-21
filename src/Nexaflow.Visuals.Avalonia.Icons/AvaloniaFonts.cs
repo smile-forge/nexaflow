@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
 using Avalonia.Platform;
+using SkiaSharp;
 
 namespace Nexaflow.Visuals.Avalonia.Icons;
 
@@ -78,7 +79,13 @@ public sealed class AvaloniaFonts : FontCollectionBase
 
         // Handed to the font manager, which reads the face from it, rather than closed here.
         var stream = AssetLoader.Open(asset);
-        if (TryAddGlyphTypeface(stream, out var glyphs)) return glyphs;
+        if (TryAddGlyphTypeface(stream, out var glyphs))
+        {
+            // The face as Skia draws it, read from the same file the font manager read it from: its first face, as the font manager's is.
+            using var again = AssetLoader.Open(asset);
+            if (SKTypeface.FromStream(again) is { } typeface) SkiaFace.Remember(glyphs, typeface);
+            return glyphs;
+        }
 
         stream.Dispose();
         throw new InvalidOperationException($"{file} is shipped but is not a face the font manager can read");

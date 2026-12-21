@@ -75,20 +75,10 @@ internal static class Alone
         return VisualsSession.Staged(surface);
     }
 
-    /// <summary>
-    /// Everything painted inside <paramref name="surface"/>, each visual's own drawing in its own frame — what a test of what the content
-    /// draws reads: the caret, the wash, the words. Asked of each visual afresh, as the renderer asks it.
-    /// </summary>
-    public static IReadOnlyList<DrawingGroup> Painted(NexaTextSurface surface)
+    /// <summary>What the surface and everything in it paint of themselves, each in its own frame, over one another — <see cref="AvaloniaHandles.OwnPixels"/>.</summary>
+    public static (byte[] Bgra, int Width, int Height) Painted(NexaTextSurface surface, int around = 0)
     {
         surface.UpdateLayout();
-
-        var drawn = new List<DrawingGroup>();
-        foreach (var visual in surface.GetSelfAndVisualDescendants())
-        {
-    if (visual.OwnDrawing() is { Children.Count: > 0 } drawing) drawn.Add(drawing);
-        }
-
-        return drawn;
+        return AvaloniaHandles.OwnPixels(surface.Bounds.Size, surface.GetSelfAndVisualDescendants(), around);
     }
 }

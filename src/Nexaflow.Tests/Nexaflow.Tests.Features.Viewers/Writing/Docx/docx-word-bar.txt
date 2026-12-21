@@ -1,22 +1,16 @@
 # What a release holds the docx sweep to (DocxCorpusFidelityTests, CorpusBar): each document of the corpus laid as the Writing page lays it,
-# its first page held against Word's.
+# its first page held against the page Word drew of it.
 #
 # measure <name> <target> <baseline> — the target a release reaches; the baseline no sweep may fall below, raised as the work reaches higher.
-# Page breaks agree: the words Word sets on page 1 are the words we set there, and only those.
-measure recall-median       0.98   1
-measure recall-p25          0.90   0.948
-measure precision-median    0.98   0.998
-measure precision-p25       0.90   0.923
-# Pages look alike: the ink two renderers' pages hold in common, short of 1 by their faces and hinting alone.
-measure similarity-median   0.65   0.638
-measure similarity-p25      0.45   0.367
-# The share of documents drawing what Word draws — the words gate below.
-measure words-drawn         0.95   0.824
-# How long nine documents in ten take to read, lay and draw.
-measure lay-p90-ms          1500   1500
+# Pages look alike: the ink two renderers' pages hold in common, 1 where they are the same.
+measure similarity-median   0.95   0.673
+measure similarity-p25      0.90   0.400
+# The share of documents whose first page passes the similarity gate below.
+measure alike-share         0.95   0.256
+# How long the median document takes from its file to its first page painted: read, laid and painted, one at a time on a
+# thread that has laid documents before, as the Writing page does — not how long the corpus takes on however many cores.
+measure render-median-ms    60     62
 
 # each <gate> … — what every document passes, or is let through by the ledger, docx-word-ledger.txt, with why.
-# Every document draws at least this share of Word's first-page words somewhere in it.
-each words 0.95
-# Every document holding SmartArt has a first page at least this alike.
-each similarity smartart: 0.70
+# Every document's first page is at least this alike to Word's.
+each similarity 0.90

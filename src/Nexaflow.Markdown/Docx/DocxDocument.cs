@@ -19,7 +19,7 @@ internal sealed class DocxDocument : BlockNode
 
 /// <summary>
 /// What a document's parts say of the whole of it, read once for the reading: which part is the document, its styles, its lists, its
-/// theme, its settings, and the relationships of every part.
+/// theme, its settings, its font table, and the relationships of every part.
 /// </summary>
 internal sealed class DocxFacts
 {
@@ -41,6 +41,9 @@ internal sealed class DocxFacts
     public DocxTheme Theme { get; private init; } = DocxTheme.Office;
 
     public DocxSettings Settings { get; private init; } = DocxSettings.Usual;
+
+    /// <summary>What the font table says of the faces the document names.</summary>
+    public DocxFontTable Fonts { get; private init; } = DocxFontTable.None;
 
     /// <summary>The relationships of the part named <paramref name="part"/> — none where it has none.</summary>
     public DocxRelationships RelationshipsOf(string part) =>
@@ -76,6 +79,7 @@ internal sealed class DocxFacts
             Numbering = DocxNumbering.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("numbering"))), styles),
             Theme = DocxTheme.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("theme")))),
             Settings = DocxSettings.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("settings")))),
+            Fonts = DocxFontTable.Of(DocxParts.Root(DocxParts.Find(package, facts.Related("fontTable")))),
         };
     }
 }
@@ -110,8 +114,11 @@ internal sealed record DocxSettings
     /// <summary>Whether changes are being tracked — what an edit is written as, where they are.</summary>
     public bool TrackRevisions { get; init; }
 
-    /// <summary>Which version of Word the document asks to be laid out as.</summary>
-    public int CompatibilityMode { get; init; } = 15;
+    /// <summary>
+    /// Which version of Word the document asks to be laid out as: 15 for Word 2013 and later, 14 for Word 2010. A document that does not say
+    /// is laid out as Word 2007 lays it, 12.
+    /// </summary>
+    public int CompatibilityMode { get; init; } = 12;
 
     /// <summary>Whether Word hyphenates words where a line ends inside them (<c>w:autoHyphenation</c>).</summary>
     public bool AutoHyphenation { get; init; }

@@ -5,12 +5,13 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Nexaflow.Markdown.Prose;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Surface;
 
 /// <summary>
 /// A picture written into a document's own source (<see cref="EmbeddedPicture"/>), decoded into something to draw: a PNG, a JPEG or a
-/// bitmap by the picture decoders (<see cref="PictureDecoding"/>), and a Windows metafile — which no decoder reads — played onto a bitmap by
+/// bitmap by the picture decoders (<see cref="PictureDecoding"/>), and a Windows metafile — which no decoder reads — played onto a picture by
 /// the system (<see cref="ISystemPictures"/>), as the WPF surface plays it. Where the system plays none, a metafile is not drawn.
 ///
 /// <para>
@@ -25,59 +26,54 @@ public static class EmbeddedPictures
 
     private static readonly ConditionalWeakTable<EmbeddedPicture, Decoding> Decoded = new();
 
-    /// <summary>What was made of one picture: the bitmap, or nothing where its bytes are not a picture this machine reads — and the last size it was drawn at.</summary>
-    private sealed class Decoding(Bitmap? bitmap)
+    /// <summary>What was made of one picture: the picture, or nothing where its bytes are not a picture this machine reads — and the last size it was drawn at.</summary>
+    private sealed class Decoding(AvaloniaPicture? picture)
     {
-        public Bitmap? Bitmap { get; } = bitmap;
+        public AvaloniaPicture? Picture { get; } = picture;
 
         /// <summary>What it was last drawn as, and at which text size — swapped whole, so a thread reading it sees one or the other.</summary>
         public SizedPicture? Sized { get; set; }
     }
 
     /// <summary>A picture as drawn for text of one size.</summary>
-    private sealed record SizedPicture(double TextSize, IImage Picture);
+    private sealed record SizedPicture(double TextSize, AvaloniaPicture Picture);
 
     /// <summary>
     /// <paramref name="picture"/>, decoded and drawn at the size its writer asked for — measured in the size the source calls ordinary text,
     /// which is drawn at <paramref name="textSize"/> — or its own size where they did not say. Null where its bytes are not a picture this
     /// machine can read.
     /// </summary>
-    public static IImage? Drawn(EmbeddedPicture picture, double textSize)
+    public static AvaloniaPicture? Drawn(EmbeddedPicture picture, double textSize)
     {
         var decoding = Decoded.GetValue(picture, static read => new Decoding(Decode(read)));
-        if (decoding.Bitmap is not { } bitmap) return null;
+        if (decoding.Picture is not { } decoded) return null;
 
         // The one drawn at this size last time, so a document laid out again draws the same picture rather than one that looks the same.
         if (decoding.Sized is { } kept && kept.TextSize == textSize) return kept.Picture;
 
-        var (wide, tall) = Size(picture, bitmap, textSize);
-        IImage drawn = bitmap;
+        var (wide, tall) = Size(picture, decoded, textSize);
 
-        if (Math.Abs(wide - bitmap.Size.Width) >= 0.5 || Math.Abs(tall - bitmap.Size.Height) >= 0.5)
-        {
-            // Drawn at the size asked for rather than resampled to it, so it stays as sharp as its pixels allow.
-            drawn = new DrawingImage(new ImageDrawing { ImageSource = bitmap, Rect = new Rect(0, 0, wide, tall) });
-        }
+        // Drawn at the size asked for rather than resampled to it, so it stays as sharp as its pixels allow.
+        var drawn = Math.Abs(wide - decoded.Width) >= 0.5 || Math.Abs(tall - decoded.Height) >= 0.5 ? new AvaloniaPicture(decoded.Image, wide, tall) : decoded;
 
         decoding.Sized = new SizedPicture(textSize, drawn);
         return drawn;
     }
 
     /// <summary>How big it is drawn: as asked, keeping its shape where only one side was asked for.</summary>
-    private static (double Wide, double Tall) Size(EmbeddedPicture picture, Bitmap bitmap, double textSize)
+    private static (double Wide, double Tall) Size(EmbeddedPicture picture, AvaloniaPicture decoded, double textSize)
     {
         var wide = picture.Width is > 0 ? picture.Width.Value * textSize : (double?)null;
         var tall = picture.Height is > 0 ? picture.Height.Value * textSize : (double?)null;
-        var own = bitmap.Size;
 
-        if (wide is null && tall is null) return (own.Width, own.Height);
+        if (wide is null && tall is null) return (decoded.Width, decoded.Height);
 
-        var aspect = own.Height > 0 ? own.Width / own.Height : 1;
+        var aspect = decoded.Height > 0 ? decoded.Width / decoded.Height : 1;
 
         return (wide ?? tall!.Value * aspect, tall ?? wide!.Value / aspect);
     }
 
-    private static Bitmap? Decode(EmbeddedPicture picture)
+    private static AvaloniaPicture? Decode(EmbeddedPicture picture)
     {
         try
         {
@@ -99,10 +95,10 @@ public static class EmbeddedPictures
 
     /// <summary>
     /// <paramref name="bytes"/> played as the Windows metafile they are — an enhanced one (EMF), or one of the older kind (WMF), with the header a
-    /// placeable one carries its size in or without — onto a bitmap; null where they are no metafile, or one the system cannot play. What a document
+    /// placeable one carries its size in or without — onto a picture; null where they are no metafile, or one the system cannot play. What a document
     /// keeps a picture as in a file of its own, an embedded object's preview most of all.
     /// </summary>
-    public static Bitmap? Metafile(byte[] bytes)
+    public static AvaloniaPicture? Metafile(byte[] bytes)
     {
         try
         {
@@ -135,10 +131,10 @@ public static class EmbeddedPictures
     private const int Anisotropic = 8;
 
     /// <summary>An enhanced metafile played by the system; null where it plays none.</summary>
-    private static Bitmap? Enhanced(byte[] bytes)
-        => SystemPictures.Current?.PlayEnhanced(bytes, Largest) is { } played ? SystemPictures.Bitmap(played) : null;
+    private static AvaloniaPicture? Enhanced(byte[] bytes)
+        => SystemPictures.Current?.PlayEnhanced(bytes, Largest) is { } played ? SystemPictures.Picture(played) : null;
 
     /// <summary>A Windows metafile played by the system as <paramref name="played"/> says; null where it plays none.</summary>
-    private static Bitmap? Windows(byte[] bytes, PictureMetafile? played)
-        => SystemPictures.Current?.PlayWindows(bytes, played, Largest) is { } drawn ? SystemPictures.Bitmap(drawn) : null;
+    private static AvaloniaPicture? Windows(byte[] bytes, PictureMetafile? played)
+        => SystemPictures.Current?.PlayWindows(bytes, played, Largest) is { } drawn ? SystemPictures.Picture(drawn) : null;
 }

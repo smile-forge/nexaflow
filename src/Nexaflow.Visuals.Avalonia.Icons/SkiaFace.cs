@@ -33,8 +33,9 @@ public sealed class SkiaFace
         ? ReadOnlyMemory<byte>.Empty
         : _tables.GetOrAdd(tag, static (name, skia) => skia.TryGetTableData(SfntTags.Of(name), out var data) ? data : [], Typeface);
     /// <summary>
-    /// The face as Skia opens it: the system's face of the same family and style where the font manager knows it, and otherwise
-    /// the face read from the font's own bytes — the one of a collection whose family and style it is.
+    /// The face as Skia opens it, for a face nothing said it of (<see cref="Remember"/>): the system's face of the same family and style
+    /// where the font manager knows it, and otherwise the face read from the font's own bytes — the one of a collection whose family and
+    /// style it is.
     /// </summary>
     private static SKTypeface? Opened(GlyphTypeface glyphs)
     {
@@ -78,4 +79,10 @@ public sealed class SkiaFace
 
         return (int)Math.Min(64u, BinaryPrimitives.ReadUInt32BigEndian(bytes[8..]));
     }
+
+    /// <summary>
+    /// Records that <paramref name="glyphs"/> is <paramref name="typeface"/> — said by whatever opened the face, which knows which face it opened,
+    /// so the face is never looked for again by its names, which a face of the same family and style but another width would also answer to.
+    /// </summary>
+    public static void Remember(GlyphTypeface glyphs, SKTypeface typeface) => Held.AddOrUpdate(glyphs, new SkiaFace(typeface));
 }

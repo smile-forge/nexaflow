@@ -40,13 +40,14 @@ public class ViewportPrecisionTests
             Assert.IsTrue(surface.VerticalOffset > 1e7, $"the page is not long enough to test anything: the view stands {surface.VerticalOffset:0} down");
             Assert.AreEqual(Lines, lines[^1].Number, "the last line of the file is the last on the page");
 
-            var drawn = Glyphs(surface);
-            Assert.IsTrue(drawn.Count > 0, "nothing was drawn at the end of the file");
+            // What the page paints, read as pixels: a line drawn far from the view, as an offset that lost its precision draws it, is no pixel of it.
+            var area = surface.PaintedArea;
+            var (bgra, wide, _) = AvaloniaHandles.OwnPixels(area.Bounds.Size, [area]);
+            var drawn = AvaloniaHandles.Inked(bgra, wide);
+            Assert.IsNotNull(drawn, "nothing was drawn at the end of the file");
 
             var tall = surface.ViewportHeight;
-            foreach (var run in drawn)
-                Assert.IsTrue(run.Box.Top > -2 * tall && run.Box.Bottom < 3 * tall,
-                              $"a line was drawn at {run.Box.Top:0}, not near a view {tall:0} tall");
+            Assert.IsTrue(drawn.Value.Height > tall / 2, $"the lines at the end are drawn down the view, not {drawn.Value.Height} pixels of a view {tall:0} tall");
         }, Typed);
     });
 

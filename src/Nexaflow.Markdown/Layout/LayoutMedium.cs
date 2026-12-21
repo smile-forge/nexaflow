@@ -26,6 +26,12 @@ public interface ILayoutMedium
     LayoutFace Face(string family, int weight = 400, bool italic = false);
 
     /// <summary>
+    /// Whether a face this medium draws from answers to <paramref name="family"/>, so that a layout can stand in for a family that is
+    /// not there as the program it reproduces would — <see cref="Face"/> draws a missing family in the medium's own default.
+    /// </summary>
+    bool Holds(string family);
+
+    /// <summary>
     /// <paramref name="text"/> set as one run in <paramref name="face"/> at <paramref name="size"/>, measured at the layout's
     /// density — unbroken until it is given room.
     /// </summary>

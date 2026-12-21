@@ -3,6 +3,8 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Nexaflow.Markdown.Prose;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using SkiaSharp;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Surface;
 
@@ -42,18 +44,8 @@ public static class SystemPictures
         Current = system;
     }
 
-    /// <summary><paramref name="picture"/> as a bitmap at the reader's 96 to the inch.</summary>
-    internal static Bitmap Bitmap(SystemPicture picture)
-    {
-        var held = GCHandle.Alloc(picture.Bgra, GCHandleType.Pinned);
-        try
-        {
-            return new Bitmap(PixelFormats.Bgra8888, AlphaFormat.Premul, held.AddrOfPinnedObject(), new PixelSize(picture.Width, picture.Height),
-                              new Vector(96, 96), picture.Width * 4);
-        }
-        finally
-        {
-            held.Free();
-        }
-    }
+    /// <summary><paramref name="picture"/> as a picture drawn at the reader's 96 to the inch: a pixel of it to a device-independent pixel.</summary>
+    internal static AvaloniaPicture Picture(SystemPicture picture) =>
+        new(SKImage.FromPixelCopy(new SKImageInfo(picture.Width, picture.Height, SKColorType.Bgra8888, SKAlphaType.Premul), picture.Bgra, picture.Width * 4)
+            ?? throw new InvalidOperationException($"Skia makes no picture of {picture.Width} by {picture.Height} pixels"));
 }

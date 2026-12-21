@@ -9,10 +9,13 @@ namespace Nexaflow.Markdown.Layout.Docx.Drawing;
 /// story a text box holds — a story laid at a width, as its tree and how tall it came to.
 /// </summary>
 internal sealed record DrawingCanvas(ILayoutMedium Medium, DocxTheme Theme, IReadOnlyDictionary<string, LayoutPicture> Pictures,
-                                     Func<ContentNode, double, (LayoutTree Tree, double Height)?> Story)
+                                     Func<ContentNode, double, (LayoutTree Tree, double Height)?> Story, DocxStandIns StandIns)
 {
     /// <summary>A scheme's colour by its name, as the theme says it — the colours a drawing names <c>accent1</c>, <c>tx1</c>.</summary>
     public uint? Scheme(string name) => Theme.Color(name);
+
+    /// <summary>A face a drawing's words are set in, in the face Word draws <paramref name="family"/> in.</summary>
+    public LayoutFace Face(string family, int weight = 400, bool italic = false) => Medium.Face(StandIns.For(family), weight, italic);
 }
 
 /// <summary>
@@ -93,7 +96,7 @@ internal static class DrawingPainter
 
         // WordArt draws its text bent to what the geometry draws, in place of it: filled, lined and shadowed as the shape would be.
         if (shape.TextPath is { } text)
-            outlines = DrawingTextWarp.Warped(medium, text, [.. outlines.Select(outline => outline.Shape)], width, height) is { } warped
+            outlines = DrawingTextWarp.Warped(medium, text with { Family = canvas.StandIns.For(text.Family) }, [.. outlines.Select(outline => outline.Shape)], width, height) is { } warped
                 ? [(warped, "norm", true)]
                 : [];
 

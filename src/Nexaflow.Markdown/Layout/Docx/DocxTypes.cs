@@ -87,13 +87,19 @@ internal sealed class DocxTypesetting(ILayoutMedium medium, DocxFacts facts)
 
     public DocxFacts Facts => facts;
 
+    /// <summary>The face Word draws each family this document names in.</summary>
+    public DocxStandIns StandIns { get; } = new(medium, facts.Fonts);
+
+    /// <summary>A face words are set in, in the face Word draws <paramref name="family"/> in.</summary>
+    public LayoutFace Face(string family, int weight = 400, bool italic = false) => medium.Face(StandIns.For(family), weight, italic);
+
     /// <summary>How <paramref name="look"/> sets a character of <paramref name="script"/>, standing on <paramref name="behind"/> — which decides what colour the reader's own text colour is.</summary>
     public DocxType Type(DocxRunLook look, DocxScript script, uint? behind = null)
     {
         if (_types.TryGetValue((look, script, behind), out var known)) return known;
 
         var family = Family(look.Fonts, script) ?? UsualFace;
-        var face = medium.Face(family, look.Bold == true ? 700 : 400, look.Italic == true);
+        var face = Face(family, look.Bold == true ? 700 : 400, look.Italic == true);
 
         var points = (script == DocxScript.Complex ? look.ComplexSize ?? look.Size : look.Size) ?? UsualSize;
         var size = DocxUnits.Dip(points);

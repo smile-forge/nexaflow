@@ -130,13 +130,7 @@ public class LayoutMountTests
         AvaloniaPainter.Painted(page, new LayoutRect(0, 0, 160, 160), 1, Brushes.Black, Brushes.White)!.Bgra();
 
     /// <summary>Where <paramref name="piece"/> is painted when it is painted on its own.</summary>
-    private static Rect PaintedOne(LayoutPiece piece)
-    {
-        var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) AvaloniaPainter.PaintOne(dc, piece, Brushes.Black);
-
-        return drawn.GetBounds();
-    }
+    private static Rect PaintedOne(LayoutPiece piece) => AvaloniaPainter.Reach(piece, alone: true).ToAvalonia();
 
     private static string Said(LayoutPiece piece) => piece.Exists ? $"{piece.Kind} {piece.Part?.Start}+{piece.Part?.Length} {piece.Bounds}" : "nothing";
 
@@ -218,10 +212,9 @@ public class LayoutMountTests
             put.Close();
         });
 
-        var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) AvaloniaPainter.Paint(dc, page, Brushes.Black, new LayoutRect(0, 0, 100, 300));
+        var drawn = AvaloniaPainter.Reach(page, new LayoutRect(0, 0, 100, 300)).ToAvalonia();
 
-        Assert.AreEqual(new Rect(0, 250, 10, 10), drawn.GetBounds(), "on what is showing, a quarter of the way down a thousand, a quarter of its size");
+        Assert.AreEqual(new Rect(0, 250, 10, 10), drawn, "on what is showing, a quarter of the way down a thousand, a quarter of its size");
     });
 
     /// <summary>Where a place stands and how its caret is drawn — what two places of different trees share when they are one place.</summary>

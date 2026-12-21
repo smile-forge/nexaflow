@@ -43,11 +43,10 @@ public class CaretIsDrawnTests
     {
         // The Latex tab as it opens: nothing written yet, and everything to write.
         var formula = Measured(string.Empty);
-        Assert.AreEqual(0, LinesDrawnBy(formula), "nothing has the caret yet");
+        var before = Alone.Painted(formula);
 
         formula.TakeCaret(0);
-        Assert.AreEqual(1, LinesDrawnBy(formula),
-            "an empty formula is still a place being written in, so it still shows where");
+        ACaretIsDrawn(before, Alone.Painted(formula), "an empty formula is still a place being written in, so it still shows where");
     });
 
     [TestMethod]
@@ -55,22 +54,23 @@ public class CaretIsDrawnTests
     {
         // The case that always worked, kept alongside so the fix cannot be "draw it only when empty".
         var formula = Measured("x+1");
-        var before = LinesDrawnBy(formula);
+        var before = Alone.Painted(formula);
         formula.TakeCaret(3);
 
-        Assert.AreEqual(before + 1, LinesDrawnBy(formula));
+        ACaretIsDrawn(before, Alone.Painted(formula), "a formula with something in it shows where it is written in too");
     });
 
     [TestMethod]
     public void ReleasingItStopsDrawingIt() => VisualsSession.OnUi(() =>
     {
         var formula = Measured(string.Empty);
-        var before = LinesDrawnBy(formula);
+        var before = Alone.Painted(formula);
         formula.TakeCaret(0);
         // The keyboard gone elsewhere, as a reader clicking away takes it: the caret goes with it.
         formula.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent));
 
-        Assert.AreEqual(before, LinesDrawnBy(formula), "one caret on the page, and only where it is");
+        var after = Alone.Painted(formula);
+        Assert.IsNull(AvaloniaHandles.Changed(before.Bgra, after.Bgra, before.Width), "one caret on the page, and only where it is");
     });
 
     /// <summary>A formula laid out and measured, so it has a render size to draw into.</summary>
@@ -83,20 +83,15 @@ public class CaretIsDrawnTests
     }
 
     /// <summary>
-    /// How many straight lines the element painted — each recorded as an outline stroked by a pen and filled
-    /// with nothing, which is how Avalonia's recorder keeps a line. The caret is one more than whatever the
-    /// formula draws for its own sake, which is why each case counts from its own baseline.
+    /// That what changed between two paintings of a formula is a caret: an upright line, one or two pixels wide and as tall as a line of
+    /// words — asked of the pixels, the formula drawing whatever it draws for its own sake in both.
     /// </summary>
-    private static int LinesDrawnBy(NexaTextSurface formula) => Alone.Painted(formula).Sum(drawing => Lines(drawing).Count());
-
-    private static IEnumerable<GeometryDrawing> Lines(DrawingGroup group)
+    private static void ACaretIsDrawn((byte[] Bgra, int Width, int Height) before, (byte[] Bgra, int Width, int Height) after, string why)
     {
-        foreach (var drawing in group.Children)
-        {
-            if (drawing is DrawingGroup nested)
-                foreach (var line in Lines(nested)) yield return line;
-            else if (drawing is GeometryDrawing { Pen: not null, Brush: null } line2)
-                yield return line2;
-        }
+        var changed = AvaloniaHandles.Changed(before.Bgra, after.Bgra, before.Width);
+
+        Assert.IsNotNull(changed, why);
+        Assert.IsTrue(changed.Value.Width <= 3, $"{why}: a line, not something {changed.Value.Width} pixels wide");
+        Assert.IsTrue(changed.Value.Height >= 8, $"{why}: upright, as tall as a line of words, not {changed.Value.Height} pixels");
     }
 }

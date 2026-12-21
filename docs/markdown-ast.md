@@ -49,6 +49,16 @@ the face the system falls back to, whatever was set before it — so the same so
 Another toolkit's surface would be a second painter over the same engine, and `EngineAssemblyRulesTests` holds the engine to
 reaching no toolkit.
 
+The painter (`AvaloniaPainter`) draws with Skia, each thing as Avalonia's own Skia drawing would draw it — the same paints, pens,
+samplings and clips. An Avalonia drawing context is handed a recording of the paint (an `SKPicture`), played onto its canvas
+when it is drawn; a kept picture is a recording played inside it, kept per ink and per way of drawing letters; a sheet for the
+printer is painted straight onto the XPS page's canvas. An ink is what Skia paints with (`InkPaint`: a colour, a gradient, or a
+shader made of a picture, a repeated cell or a mask's levels), a gradient's or a picture's transform carrying it about the origin
+of where it is drawn, as `ILayoutMedium` says. A fade fades what a piece holds as one. Letters are drawn from text blobs of the
+face's own Skia typeface — `SystemFaces` and `AvaloniaFonts` say which typeface each face they open is (`SkiaFace.Remember`) — with
+the font settings Avalonia's text options give (`PaintedLetters`); smoothed in grey, they are drawn with Word's levels of grey
+rather than Skia's lighter curve, so a page reads as heavy as Word's screen shows it.
+
 ## 1. The two trees
 
 The AST and the layout tree are different structures with different shapes, and confusing them is the most expensive
@@ -1432,6 +1442,14 @@ page. A drop cap is a frame set beside the first lines of the paragraph after it
 be set is shown as written (§7) and costs only itself. Word's own saved
 drawing of a diagram is never drawn: it is what a diagram laid out from its data is held against.
 
+Every run, drawing and chart is set in the face Word draws it in on this machine (`DocxStandIns`). The medium holds only a face
+that answers to the name (`ILayoutMedium.Holds`) — a family the platform knows, a face's own family or PostScript name, or a font
+a program keeps beside the installed ones, Office's cloud fonts among them (`SystemFaces`) — never one it matched a like name to,
+which would depend on what was drawn before. A family it does not hold is stood in for as Word's own pages show: another name the
+font table gives it (`DocxFontTable`), the family left when a PostScript or Acrobat style is cut from the name (`Helvetica-Bold`,
+`Arial,Bold`), Word's own list (Times, Helvetica, Courier and their kin), and otherwise Cambria where the table calls the face roman
+or does not list it, Calibri for any other.
+
 ## The oracles
 
 A construct list says what is supported (`AbcConstructs` and its peers in `Nexaflow.Tests.Fixtures`), and a corpus says
@@ -1456,10 +1474,11 @@ saying where it came from, nothing is shown as written for want of a reading, an
 what it says read whole (`MarkdownCorpusTests`).
 
 A Word document is held to the page Word draws of it. `DocxCorpusFidelityTests` (`NEXAFLOW_DOCX_CORPUS`) lays every document
-of a corpus as the Writing page lays it and compares its first page with Word's own rendering of it: which words each sets on
-the page, where, and how much of the ink the two pages share. What a release is held to is written beside it
-(`docx-word-bar.txt`): the targets, the baselines no sweep may fall below, raised as the work reaches higher, and the gates
-every document passes or is let through by a ledger (`docx-word-ledger.txt`), each under why — a ratchet that only shrinks.
+of a corpus as the Writing page lays it and compares its first page with the page Word draws of it on screen — Print Layout at
+100 % on a display at 100 % scaling, its letters smoothed as that screen smooths them, ours painted the same way: how much of the
+ink the two pages share, and where each page's ink starts. What a release is held to is written beside it (`docx-word-bar.txt`): the
+targets, the baselines no sweep may fall below, raised as the work reaches higher, and the gates every document passes — its
+first page nearly Word's — or is let through by a ledger (`docx-word-ledger.txt`), each under why — a ratchet that only shrinks.
 
 Refactoring guards are opt-in and run beside any change to how content is reached: `LayoutSnapshotTests`
 (`NEXAFLOW_LAYOUT_SNAPSHOTS`) holds every piece of every sample to a recorded layout, and `DiagramSnapshotTests`

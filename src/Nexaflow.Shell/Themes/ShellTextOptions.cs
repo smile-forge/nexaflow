@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using Nexaflow.Shell.Lifetime;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Shell.Themes;
 
@@ -14,7 +15,8 @@ internal static class ShellTextOptions
     public static void ApplyTo(Visual window)
     {
         var subpixel = ShellLifetime.Running?.Platform.FontSmoothing.IsSubpixel == true;
-        TextOptions.SetTextRenderingMode(window, subpixel ? TextRenderingMode.SubpixelAntialias : TextRenderingMode.Antialias);
-        TextOptions.SetBaselinePixelAlignment(window, BaselinePixelAlignment.Aligned);
+        var letters = AvaloniaPainter.ScreenLetters(subpixel ? TextRenderingMode.SubpixelAntialias : TextRenderingMode.Antialias);
+        TextOptions.SetTextRenderingMode(window, letters.TextRenderingMode);
+        TextOptions.SetBaselinePixelAlignment(window, letters.BaselinePixelAlignment);
     }
 }

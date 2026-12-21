@@ -34,6 +34,10 @@ public static class AvaloniaLayout
     public static SKMatrix ToSkia(this LayoutMatrix matrix) =>
         new((float)matrix.M11, (float)matrix.M21, (float)matrix.OffsetX, (float)matrix.M12, (float)matrix.M22, (float)matrix.OffsetY, 0, 0, 1);
 
+    /// <summary>An Avalonia matrix as Skia's, its terms rounded to single precision only here.</summary>
+    public static SKMatrix ToSkia(this Matrix matrix) =>
+        new((float)matrix.M11, (float)matrix.M21, (float)matrix.M31, (float)matrix.M12, (float)matrix.M22, (float)matrix.M32, (float)matrix.M13, (float)matrix.M23, (float)matrix.M33);
+
     public static SKPoint ToSkia(this LayoutPoint point) => new((float)point.X, (float)point.Y);
 
     public static SKRect ToSkia(this LayoutRect rect) => new((float)rect.Left, (float)rect.Top, (float)rect.Right, (float)rect.Bottom);

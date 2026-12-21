@@ -381,7 +381,8 @@ theme). Over it:
   platform's own match. It is tinted with the foreground: the glyph's own outline, read through GDI where Skia gives a
   colour glyph no path. `IconAppearance.Ink="Colour"` on a container draws its icons in their own colours instead.
 - **Text is smoothed as the system smooths it** — subpixel (ClearType) or grayscale — with baselines on whole pixels;
-  each shell window takes this as it is built (`ShellTextOptions`).
+  each shell window takes this as it is built (`ShellTextOptions`), and the text surface paints with what its window says
+  (`PaintedLetters.Inherited`), grey-smoothed letters at the levels of grey Word's screen shows.
 
 ## Feature participation
 

@@ -75,6 +75,9 @@ internal sealed class FaceFallback
 
         foreach (var name in names)
         {
+            // A name no face on this machine answers to is passed over, not opened as the platform's default ahead of its fallback.
+            if (from is null && !SystemFaces.Instance.Holds(name)) continue;
+
             var family = from is null ? Typefaces.Family(name) : new FontFamily(from, name);
             var typeface = new Typeface(family, asked.Style, asked.Weight, asked.Stretch);
 

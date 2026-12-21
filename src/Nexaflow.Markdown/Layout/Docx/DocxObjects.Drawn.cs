@@ -36,7 +36,7 @@ internal sealed partial class DocxObjects
     /// </summary>
     public int Placed(LayoutBuilder build, ContentPart part, DocxDrawing drawing, LayoutRect box, string inPart)
     {
-        var canvas = new DrawingCanvas(types.Medium, types.Facts.Theme, drawing.Pictures, (story, width) => StoryOf(part, story, inPart, width));
+        var canvas = new DrawingCanvas(types.Medium, types.Facts.Theme, drawing.Pictures, (story, width) => StoryOf(part, story, inPart, width), types.StandIns);
 
         var piece = build.Open(DocxPieceKinds.Drawing, part, box.TopLeft, LayoutStops.Both);
         build.Occupies(types.Medium.Rectangle(new LayoutRect(0, 0, box.Width, box.Height)));

@@ -13,6 +13,7 @@ using System.Runtime.CompilerServices;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 
@@ -76,8 +77,8 @@ public class PaintingWhatIsShownTests
     private static PaintedPictures Paint(Laid laid, Rect? showing)
     {
         var held = new PaintedPictures();
-        var drawing = new DrawingGroup();
-        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, laid.Root, Brushes.Black, showing?.ToLayout(), holding: held);
+        using var target = new RenderTargetBitmap(new PixelSize(1, 1));
+        using (var dc = target.CreateDrawingContext()) AvaloniaPainter.Paint(dc, laid.Root, Brushes.Black, showing?.ToLayout(), holding: held);
 
         return held;
     }

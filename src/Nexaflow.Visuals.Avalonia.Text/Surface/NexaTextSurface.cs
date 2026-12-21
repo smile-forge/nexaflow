@@ -75,6 +75,9 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
     private readonly ShownArea _shown;
 
+    /// <summary>The control the document is painted on, in Skia — what a test reads the painting of, as pixels.</summary>
+    internal Control PaintedArea => _shown;
+
     /// <summary>What the element now on the page is drawn in.</summary>
     private LayoutStyle? _drawnIn;
 
