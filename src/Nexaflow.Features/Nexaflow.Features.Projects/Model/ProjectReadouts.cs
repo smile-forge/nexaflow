@@ -81,14 +81,29 @@ public static class ProjectReadouts
         return string.Join(" ", parts);
     }
 
-    /// <summary>The project detail page while its file cannot be read.</summary>
+    /// <summary>The project detail page while the project cannot be read.</summary>
     public static string UnreadableContext(string projectName, string reason) =>
-        $"Project '{projectName}': its .project file cannot be read ({reason}). The page is read-only and the file is left as it is, "
-      + "so nothing in this project can be changed here until the file is repaired.";
+        $"Project '{projectName}': it cannot be read ({reason}). The page is read-only and its files are left as they are, "
+      + "so nothing in this project can be changed here until they are repaired.";
 
-    /// <summary>What <c>read_backlog_item</c> answers: the item's status, title, id and whole markdown detail.</summary>
-    public static string BacklogItem(Guid id, string title, string statusLabel, string description) =>
-        $"### [{statusLabel}] {title}\n**ID:** {id}\n\n" + (string.IsNullOrWhiteSpace(description) ? "_No detail._" : description);
+    /// <summary>What <c>read_backlog_item</c> answers: the item's status, title, id, who it is for and its whole markdown detail.</summary>
+    public static string BacklogItem(BacklogItem item, string statusLabel) =>
+        $"### [{statusLabel}] {item.Title}\n**ID:** {item.Id}\n" + string.Concat(ItemFacts(item).Select(fact => fact + "\n")) + "\n"
+      + (string.IsNullOrWhiteSpace(item.Description) ? "_No detail._" : item.Description);
+
+    /// <summary>What is known of an item beside its title and detail — who it is for, what holds it up, its dates — a line each,
+    /// and none for what is not known.</summary>
+    public static IEnumerable<string> ItemFacts(BacklogItem item)
+    {
+        if (item.Assignee != BacklogAssignee.Nobody)
+            yield return "**Assigned to:** " + (item.Assignee == BacklogAssignee.Agent ? "agent (you, the assistant)" : "me (the user)");
+        if (item.WaitingOn.Length > 0) yield return $"**Waiting on:** {item.WaitingOn}";
+
+        var dates = new[] { ("added", item.Created), ("last changed", item.Changed), ("closed", item.Closed) }
+            .Where(date => date.Item2 is not null)
+            .Select(date => $"{date.Item1} {ProjectTimes.Shown(date.Item2)}");
+        if (string.Join(", ", dates) is { Length: > 0 } said) yield return $"**Dates:** {said}";
+    }
 
     /// <summary>A backlog item a search found: its id is the one <c>read_backlog_item</c> already speaks.</summary>
     public static SearchHit BacklogHit(Guid id, string title, string statusLabel, string description) =>

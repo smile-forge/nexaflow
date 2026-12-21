@@ -69,17 +69,18 @@ public static class UiFixtures
 
     private static void WriteProject(string folder, string name, string description)
     {
-        Directory.CreateDirectory(folder);
+        var items = Directory.CreateDirectory(Path.Combine(folder, ".nf", "items")).FullName;
         var json = $$"""
         {
-          "SchemaVersion": 2,
+          "SchemaVersion": 3,
+          "Id": "{{Guid.NewGuid()}}",
           "Name": {{Str(name)}},
           "Description": {{Str(description)}},
-          "CompletionCriteria": [ { "Text": "ships", "Status": "Should" } ],
-          "Backlog": [ { "Id": "{{Guid.NewGuid()}}", "Title": "First task", "Description": "do it", "StatusKey": "NotStarted" } ]
+          "CompletionCriteria": [ { "Text": "ships", "Status": "Should" } ]
         }
         """;
-        File.WriteAllText(Path.Combine(folder, ".project"), json);
+        File.WriteAllText(Path.Combine(folder, ".nf", "project.json"), json);
+        File.WriteAllText(Path.Combine(items, $"{Guid.NewGuid()}.md"), "---\ntitle: First task\nstatus: NotStarted\nrank: 1024\n---\ndo it");
     }
 
     // ── Git ───────────────────────────────────────────────────────────────────

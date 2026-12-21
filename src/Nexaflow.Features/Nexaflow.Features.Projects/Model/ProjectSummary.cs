@@ -3,37 +3,45 @@ using System.IO;
 namespace Nexaflow.Features.Projects.Model;
 
 /// <summary>
-/// One project as a bucket's list knows it: its folder, the name it goes by (the folder's when the <c>.project</c> names
+/// One project as a bucket's list knows it: its folder, the name it goes by (the folder's when the project names
 /// none), its markdown description, how many backlog items it holds, when it was last written, and the Mermaid pie of its
-/// backlog by status. Read once per project when a bucket is listed; nothing here is in the display language.
+/// backlog by status, which is worked out when it is first shown. Nothing here is in the display language.
 /// </summary>
 /// <param name="FolderName">The project's folder, under its bucket's root — the id the read tools and a search's hits speak.</param>
 /// <param name="FolderPath">The folder's absolute path: what is opened, moved and shown in the explorer.</param>
-/// <param name="StatusChart">The backlog-by-status pie as a fenced Mermaid block; empty for an empty backlog.</param>
 public sealed record ProjectSummary(
     string FolderName,
     string FolderPath,
     string DisplayName,
     string Description,
     int BacklogCount,
-    DateTime? LastUpdate,
-    string StatusChart)
+    DateTime? LastUpdate)
 {
+    private readonly Lazy<string>? _statusChart;
+
     /// <summary>The summary of the project in <paramref name="folder"/>, read through <paramref name="ops"/>.</summary>
-    public static ProjectSummary Of(ProjectOperations ops, string folder, ProjectInfo info) => new(
+    /// <param name="statusChart">Makes <see cref="StatusChart"/>, which opens every backlog item.</param>
+    public static ProjectSummary Of(ProjectOperations ops, string folder, ProjectInfo info, int backlogCount, Func<string> statusChart) => new(
         folder,
         Path.Combine(ops.RootPath, folder),
         string.IsNullOrWhiteSpace(info.Name) ? folder : info.Name,
         info.Description,
-        info.Backlog.Count,
+        backlogCount,
         info.LastUpdate,
-        ops.GetBacklogStatusMarkdown(info));
+        new Lazy<string>(statusChart));
+
+    private ProjectSummary(string folderName, string folderPath, string displayName, string description, int backlogCount,
+                           DateTime? lastUpdate, Lazy<string> statusChart)
+        : this(folderName, folderPath, displayName, description, backlogCount, lastUpdate) => _statusChart = statusChart;
 
     /// <summary>The project in <paramref name="folder"/> whose file cannot be read: listed under its folder's name, saying why.</summary>
     public static ProjectSummary Unreadable(ProjectOperations ops, string folder, string reason)
-        => new(folder, Path.Combine(ops.RootPath, folder), folder, string.Empty, 0, null, string.Empty) { ReadFailure = reason };
+        => new(folder, Path.Combine(ops.RootPath, folder), folder, string.Empty, 0, null) { ReadFailure = reason };
 
-    /// <summary>Why the project's file cannot be read, or null when it was.</summary>
+    /// <summary>The backlog-by-status pie as a fenced Mermaid block; empty for an empty backlog.</summary>
+    public string StatusChart => _statusChart?.Value ?? string.Empty;
+
+    /// <summary>Why the project cannot be read, or null when it was.</summary>
     public string? ReadFailure { get; init; }
 
     /// <summary>The first two non-empty lines of the description, joined: what a list row shows under the name.</summary>
@@ -44,7 +52,7 @@ public sealed record ProjectSummary(
         string.Join("\n\n", new[] { StatusChart, Description }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
     /// <summary>The backlog count as the assistant reads it: English, whatever the display language.</summary>
-    public string CountsForModel => ReadFailure is { } why ? $"its .project file cannot be read: {why}"
+    public string CountsForModel => ReadFailure is { } why ? $"it cannot be read: {why}"
         : BacklogCount == 0 ? "No backlog items" : $"{BacklogCount} backlog item(s)";
 
     /// <summary>The first two non-empty lines of <paramref name="description"/>, joined by a space.</summary>

@@ -8,17 +8,20 @@ namespace Nexaflow.Features.Projects.ViewModels;
 /// <summary>
 /// Editable backlog item. Its status is a configured status <b>key</b> resolved live against the workspace config, so a
 /// deleted status shows as invalid (greyed, non-progressable) rather than being silently remapped. The forward "Progress"
-/// button steps one status; the status dropdown sets any status (binding <see cref="StatusKey"/> two-way, which persists
-/// via the parent). Its title and detail are saved explicitly, and it says while it holds edits not yet saved.
+/// button steps one status; the status and assignee dropdowns save as they are changed, through the parent. Its title, detail
+/// and what it waits on are saved explicitly, and it says while it holds edits not yet saved.
 /// </summary>
 public partial class BacklogItemViewModel : ObservableObject
 {
     private readonly ProjectDetailViewModel _parent;
-    private bool _suppressStatusSave;
 
-    /// <summary>The title and detail as last saved — what <see cref="HasUnsavedChanges"/> compares against.</summary>
+    /// <summary>What is being shown is what the project says, not a choice made here: it is not saved again.</summary>
+    private bool _takingSaved;
+
+    /// <summary>The title, detail and wait as last saved — what <see cref="HasUnsavedChanges"/> compares against.</summary>
     private string _savedTitle;
     private string _savedDescription;
+    private string _savedWaitingOn;
 
     public Guid Id { get; }
 
@@ -41,10 +44,33 @@ public partial class BacklogItemViewModel : ObservableObject
 
     [ObservableProperty] private string _statusKey = string.Empty;
 
-    /// <summary>Whether the title or the detail differs from what was last saved.</summary>
+    /// <summary>Who is to do it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsForAgent))]
+    private BacklogAssignee _assignee;
+
+    /// <summary>Who or what holds it up; empty when nothing does.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnsavedChanges))]
+    private string _waitingOn = string.Empty;
+
+    /// <summary>When it was added, last changed and closed, as far as each is known.</summary>
+    [ObservableProperty]
+    private string _datesText = string.Empty;
+
+    /// <summary>The choices the assignee dropdown offers.</summary>
+    public IReadOnlyList<BacklogAssignee> AllAssignees { get; } = [BacklogAssignee.Nobody, BacklogAssignee.Me, BacklogAssignee.Agent];
+
+    public bool IsForAgent => Assignee == BacklogAssignee.Agent;
+
+    /// <summary>Whether the item is held up, as last saved: what its row marks.</summary>
+    public bool IsWaiting => _savedWaitingOn.Length > 0;
+
+    /// <summary>Whether the title, the detail or the wait differs from what was last saved.</summary>
     public bool HasUnsavedChanges =>
         !string.Equals(Title, _savedTitle, StringComparison.Ordinal)
-     || !string.Equals(Description, _savedDescription, StringComparison.Ordinal);
+     || !string.Equals(Description, _savedDescription, StringComparison.Ordinal)
+     || !string.Equals(WaitingOn?.Trim() ?? string.Empty, _savedWaitingOn, StringComparison.Ordinal);
 
     /// <summary>The workspace config — the status dropdown lists its statuses.</summary>
     public ProjectsConfig Config => _parent.Config;
@@ -62,17 +88,27 @@ public partial class BacklogItemViewModel : ObservableObject
 
     public BacklogItemViewModel(BacklogItem item, ProjectDetailViewModel parent)
     {
-        _parent           = parent;
-        Id                = item.Id;
-        _title            = item.Title;
-        _savedTitle       = item.Title;
-        _savedDescription = item.Description;
+        _parent             = parent;
+        Id                  = item.Id;
+        _title              = _savedTitle       = item.Title;
+        _savedDescription   = item.Description;
+        _waitingOn          = _savedWaitingOn   = item.WaitingOn;
+        _statusKey          = item.StatusKey;
+        _assignee           = item.Assignee;
+        _datesText          = ProjectTimes.DatesOf(item);
         DescriptionDocument = new EditedDocument(item.Description);
         DescriptionDocument.Changed += (_, _) => DetailWritten();
-        _statusKey        = item.StatusKey;
     }
 
+    /// <summary>The item as the editor has it, for saving.</summary>
+    internal BacklogItem ToModel() => new()
+    {
+        Id = Id, Title = Title, Description = Description, StatusKey = StatusKey, Assignee = Assignee, WaitingOn = WaitingOn?.Trim() ?? string.Empty,
+    };
+
     partial void OnTitleChanged(string value) => _parent.ItemEdited(this);
+
+    partial void OnWaitingOnChanged(string value) => _parent.ItemEdited(this);
 
     private void DetailWritten()
     {
@@ -81,23 +117,38 @@ public partial class BacklogItemViewModel : ObservableObject
         _parent.ItemEdited(this);
     }
 
-    /// <summary>The title and detail as they stand were just saved.</summary>
-    internal void MarkSaved()
+    /// <summary>
+    /// Shows the item as the project now has it: just saved from here, or changed by the assistant or another window. A box holding
+    /// an edit not yet saved keeps it, and stands as unsaved against what the project now says.
+    /// </summary>
+    internal void TakeSaved(BacklogItem item)
     {
-        _savedTitle       = Title;
-        _savedDescription = Description;
+        var titleKept   = !string.Equals(Title, _savedTitle, StringComparison.Ordinal);
+        var detailKept  = !string.Equals(Description, _savedDescription, StringComparison.Ordinal);
+        var waitingKept = !string.Equals(WaitingOn?.Trim() ?? string.Empty, _savedWaitingOn, StringComparison.Ordinal);
+
+        _savedTitle       = item.Title;
+        _savedDescription = item.Description;
+        _savedWaitingOn   = item.WaitingOn;
+
+        _takingSaved = true;
+        try
+        {
+            if (!titleKept)   Title       = item.Title;
+            if (!detailKept)  Description = item.Description;
+            if (!waitingKept) WaitingOn   = item.WaitingOn;
+            StatusKey = item.StatusKey;
+            Assignee  = item.Assignee;
+            DatesText = ProjectTimes.DatesOf(item);
+        }
+        finally { _takingSaved = false; }
+
         OnPropertyChanged(nameof(HasUnsavedChanges));
+        OnPropertyChanged(nameof(IsWaiting));
         _parent.ItemEdited(this);
     }
 
     partial void OnStatusKeyChanged(string value)
-    {
-        RefreshStatusView();
-        if (_suppressStatusSave) return;   // programmatic (Progress / reload) — don't re-persist
-        _parent.SetItemStatus(this, value);
-    }
-
-    private void RefreshStatusView()
     {
         OnPropertyChanged(nameof(StatusLabel));
         OnPropertyChanged(nameof(StatusSwatch));
@@ -105,14 +156,12 @@ public partial class BacklogItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsInvalidStatus));
         OnPropertyChanged(nameof(CanProgress));
         ProgressCommand.NotifyCanExecuteChanged();
+        if (!_takingSaved) _parent.SetItemStatus(this, value);
     }
 
-    /// <summary>Sets the status key without re-persisting — used after Progress or a reload.</summary>
-    internal void SetStatusKeyQuiet(string key)
+    partial void OnAssigneeChanged(BacklogAssignee value)
     {
-        _suppressStatusSave = true;
-        StatusKey = key;
-        _suppressStatusSave = false;
+        if (!_takingSaved) _parent.SetItemAssignee(this, value);
     }
 
     [RelayCommand(CanExecute = nameof(CanProgress))]

@@ -8,9 +8,9 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Features.Projects;
 
 /// <summary>
-/// Migration of a legacy (pre-2.0) <c>.project</c> forward to the v2 model: the tolerant loader maps it
+/// Migration of a legacy (pre-2.0) <c>.project</c> forward to the current model: the tolerant loader maps it
 /// in memory without writing, folding removed fields into the new markdown fields; an explicit upgrade
-/// persists it as v2.
+/// moves it into the project's <c>.nf</c> folder.
 /// </summary>
 [TestClass]
 [CoversNode("projects-migration")]
@@ -93,17 +93,34 @@ public class ProjectMigrationTests
     }
 
     [TestMethod]
-    public void UpgradeSchema_PersistsAsV2()
+    public void UpgradeSchema_MovesTheProjectIntoItsFolder_AndKeepsTheOriginalFile()
     {
-        var ops = new ProjectOperations(new ProjectsConfig { ProjectDirectory = _root });
+        var folder = Path.Combine(_root, "legacy");
+        var ops    = new ProjectOperations(new ProjectsConfig { ProjectDirectory = _root });
         ops.UpgradeSchema("legacy");
 
-        var reloaded = ProjectOperations.LoadProjectFile(Path.Combine(_root, "legacy"));
+        var reloaded = ProjectOperations.LoadProjectFile(folder);
         Assert.AreEqual(ProjectInfo.CurrentSchemaVersion, reloaded.SchemaVersion);
-        StringAssert.Contains(File.ReadAllText(Path.Combine(_root, "legacy", ".project")), "\"SchemaVersion\": 2");
+        Assert.AreNotEqual(Guid.Empty, reloaded.Id);
+        Assert.IsFalse(File.Exists(Path.Combine(folder, ".project")), "one place holds the project");
+        Assert.AreEqual(LegacyJson, File.ReadAllText(Path.Combine(folder, ".nf", ".project")), "the original, untouched");
 
         // Folded data survives the round-trip.
         Assert.AreEqual(2, reloaded.CompletionCriteria.Count);
-        StringAssert.Contains(reloaded.Backlog.Single().Description, "## Implementation Plan");
+        var item = reloaded.Backlog.Single();
+        StringAssert.Contains(item.Description, "## Implementation Plan");
+        Assert.AreEqual(Guid.Parse("11111111-1111-1111-1111-111111111111"), item.Id);
+        Assert.IsNull(item.Created, "when it was added was never kept, and is not made up");
+        Assert.AreEqual(ProjectChangeKind.ProjectUpgraded, ops.GetActivity("legacy").Single().Kind);
+    }
+
+    [TestMethod]
+    public void AProjectNotUpgraded_IsNotChanged()
+    {
+        var ops = new ProjectOperations(new ProjectsConfig { ProjectDirectory = _root });
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => ops.AddToDo("legacy", "New"));
+        Assert.AreEqual(LegacyJson, File.ReadAllText(Path.Combine(_root, "legacy", ".project")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(_root, "legacy", ".nf")));
     }
 }

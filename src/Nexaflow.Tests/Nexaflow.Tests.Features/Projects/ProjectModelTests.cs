@@ -32,7 +32,7 @@ public class ProjectModelTests
 
     [TestMethod]
     [CoversNode("projects-migration")]
-    public void ProjectInfo_Defaults_AreV2_WithEmptyCollections()
+    public void ProjectInfo_Defaults_AreCurrent_WithEmptyCollections()
     {
         var p = new ProjectInfo();
         Assert.AreEqual(ProjectInfo.CurrentSchemaVersion, p.SchemaVersion);
@@ -60,7 +60,7 @@ public class ProjectModelTests
         };
 
         var json = JsonSerializer.Serialize(p, Options);
-        StringAssert.Contains(json, "\"SchemaVersion\": 2");
+        StringAssert.Contains(json, "\"SchemaVersion\": 3");
         StringAssert.Contains(json, "Done");           // criterion status written as name
         StringAssert.Contains(json, "AwaitingDesign"); // backlog status key is a plain string
 

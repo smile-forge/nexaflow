@@ -276,7 +276,7 @@ public class ProjectDetailEditsAgentTests
         Assert.IsFalse(Model(byAgent).IsReadOnly);
         Assert.AreEqual(Model(byHand).NeedsUpgrade, Model(byAgent).NeedsUpgrade);
         SameProject(byHand, handConfig, byAgent, agentConfig, "legacy");
-        StringAssert.Contains(File.ReadAllText(Path.Combine(agentConfig.ProjectDirectory, "legacy", ".project")), "\"SchemaVersion\": 2");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(agentConfig.ProjectDirectory, "legacy", ".nf", "project.json")), "\"SchemaVersion\": 3");
 
         var again = await byAgent.CalledAsync("upgrade_project");
         StringAssert.Contains(again.AnswerToStep(0), "already in the current format");

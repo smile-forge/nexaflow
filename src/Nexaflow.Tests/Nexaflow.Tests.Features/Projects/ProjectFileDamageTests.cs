@@ -11,7 +11,7 @@ using NSubstitute;
 namespace Nexaflow.Tests.Features.Projects;
 
 /// <summary>
-/// A <c>.project</c> that cannot be read is never written over: reading it fails instead of standing an empty project in, and
+/// A project's file that cannot be read is never written over: reading it fails instead of standing an empty project in, and
 /// the pages and the assistant are told. Each test works in its own temp projects folder.
 /// </summary>
 [TestClass]
@@ -121,14 +121,36 @@ public class ProjectFileDamageTests
 
     [TestMethod]
     [CoversNode("projects-store")]
-    public void ASave_LeavesOnlyTheProjectFileBehind()
+    public void ASave_LeavesNoWorkingFileBehind()
     {
-        var folder = Write("alpha", """{ "SchemaVersion": 2, "Name": "Alpha" }""");
+        Directory.CreateDirectory(Path.Combine(_root, "alpha"));
 
-        _ops.AddToDo(folder, "First");
-        _ops.AddToDo(folder, "Second");
+        var first = _ops.AddToDo("alpha", "First");
+        _ops.ModifyToDo("alpha", first, "Renamed");
+        _ops.ModifyProjectHeader("alpha", "Alpha", "Described");
 
-        CollectionAssert.AreEqual(new[] { FileOf(folder) }, Directory.GetFiles(Path.Combine(_root, folder)));
+        CollectionAssert.AreEquivalent(
+            new[] { ".nf/.gitignore", ".nf/project.json", ".nf/activity.jsonl", $".nf/items/{first}.md" },
+            Directory.GetFiles(Path.Combine(_root, "alpha"), "*", SearchOption.AllDirectories)
+                     .Select(path => Path.GetRelativePath(Path.Combine(_root, "alpha"), path).Replace('\\', '/')).ToArray());
+    }
+
+    [TestMethod]
+    [CoversNode("projects-store")]
+    public void AnItemThatCannotBeRead_IsNamed_AndNeverWrittenOver()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "alpha"));
+        var item = _ops.AddToDo("alpha", "First");
+        var path = ProjectStore.ItemPath(Path.Combine(_root, "alpha"), item);
+        File.WriteAllText(path, "title: no fence");
+
+        var failure = Assert.ThrowsExactly<ProjectFileException>(() => _ops.GetProjectInfo("alpha"));
+        Assert.AreEqual(path, failure.FilePath);
+        StringAssert.Contains(failure.Reason, Path.GetFileName(path));
+        Assert.ThrowsExactly<ProjectFileException>(() => _ops.ModifyToDo("alpha", item, "Renamed"));
+        Assert.ThrowsExactly<ProjectFileException>(() => _ops.SetToDoStatus("alpha", item, "Cancelled"));
+
+        Assert.AreEqual("title: no fence", File.ReadAllText(path));
     }
 
     [TestMethod]
@@ -187,22 +209,23 @@ public class ProjectFileDamageTests
     [CoversNode("projects-detail")]
     public void AFileDamagedUnderAnOpenPage_IsLeftAsItIs_AndReadAgainOnceRepaired()
     {
-        var folder = Write("alpha", """{ "SchemaVersion": 2, "Name": "Alpha" }""");
-        _ops.AddToDo(folder, "Wire the widget");
-        var sound = File.ReadAllText(FileOf(folder));
-        var page  = new ProjectDetailViewModel(_ops, _config, folder);
-        File.WriteAllText(FileOf(folder), Truncated);
+        Directory.CreateDirectory(Path.Combine(_root, "alpha"));
+        _ops.AddToDo("alpha", "Wire the widget");
+        var file  = ProjectStore.HeaderPath(Path.Combine(_root, "alpha"));
+        var sound = File.ReadAllText(file);
+        var page  = new ProjectDetailViewModel(_ops, _config, "alpha");
+        File.WriteAllText(file, Truncated);
 
         page.NewTodoTitle = "Another";
         page.AddTodoCommand.Execute(null);
 
-        Assert.AreEqual(Truncated, File.ReadAllText(FileOf(folder)));
+        Assert.AreEqual(Truncated, File.ReadAllText(file));
         Assert.IsTrue(page.IsUnreadable);
         Assert.IsTrue(page.IsReadOnly);
         Assert.AreEqual("Wire the widget", page.Backlog.Single().Title, "what was read stays on screen, and nothing is added");
         Assert.AreEqual("Another", page.NewTodoTitle, "what was typed is kept");
 
-        File.WriteAllText(FileOf(folder), sound);
+        File.WriteAllText(file, sound);
         page.Reinitialize([]);
 
         Assert.IsFalse(page.IsUnreadable);

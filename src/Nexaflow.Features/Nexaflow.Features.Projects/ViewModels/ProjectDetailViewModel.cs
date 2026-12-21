@@ -35,8 +35,14 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     /// <summary>Whether the workspace has a model to take a task or plan one: General Intelligence. Null without an AI service.</summary>
     public IAiAbilityGate? Answering { get; }
 
-    /// <summary>Lets go of <see cref="Answering"/>, which follows the workspace's models, when the tab closes.</summary>
-    public void Release() => Answering?.Dispose();
+    /// <summary>The tab closed: stops watching the project's files, and lets go of <see cref="Answering"/>, which follows the
+    /// workspace's models.</summary>
+    public void Release()
+    {
+        foreach (var watch in _watches) watch.Dispose();
+        _watches.Clear();
+        Answering?.Dispose();
+    }
 
     // ── Project header ──
     [ObservableProperty] private string  _projectName  = string.Empty;
@@ -84,7 +90,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     public ObservableCollection<CompletionCriterionViewModel> CompletionCriteria { get; } = [];
 
     /// <summary>Every backlog item, in the backlog's order, whatever a search narrows the board to.</summary>
-    public ObservableCollection<BacklogItemViewModel> Backlog { get; } = [];
+    public RangeObservableCollection<BacklogItemViewModel> Backlog { get; } = [];
 
     /// <summary>The rows the board shows: <see cref="Backlog"/> as a search narrows it, in the same order.</summary>
     public RangeObservableCollection<BacklogItemViewModel> ShownBacklog { get; } = new();
@@ -122,63 +128,115 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         if (pageParams.Count == 0) Refresh();
     }
 
+    /// <summary>Reads the project afresh: what a search narrowed is shown again, and edits not saved are let go.</summary>
     private void Load()
     {
-        // A reload replaces every backlog row, so a search's filter would be holding ids that are gone.
         ClearSearch();
+        SelectedItem = null;
+        Backlog.Clear();
+        ShowProject();
+        SelectedTabIndex = string.IsNullOrWhiteSpace(Description) ? 0 : 1;   // a project not described yet opens where it is described
 
+        if (NeedsUpgrade) _ = PromptUpgradeAsync();
+    }
+
+    /// <summary>The project's files changed: shows what they now say, keeping every edit on the page not yet saved, the item
+    /// selected and the search. While they cannot be read the page keeps what it shows, read-only.</summary>
+    private void ReadAgain()
+    {
+        if (!TryRead(out var info)) return;
+        Show(info);
+    }
+
+    private void ShowProject() => Show(TryRead(out var info) ? info : new ProjectInfo { Name = FolderName });   // shown while it cannot be read: never saved
+
+    private bool TryRead(out ProjectInfo info)
+    {
+        info = null!;
+        try { info = _svc.GetProjectInfo(FolderName); }
+        catch (ProjectFileException ex) { ReadFailure = ex.Reason; }
+        catch (ArgumentException)       { ReadFailure = Str.Get("Projects.File.FolderGone"); }
+
+        if (info is not null) ReadFailure = null;
+        NeedsUpgrade = info is { SchemaVersion: < ProjectInfo.CurrentSchemaVersion };
+        IsReadOnly   = NeedsUpgrade || IsUnreadable;
+        if (info is not null) WatchFiles();
+        return info is not null;
+    }
+
+    private void Show(ProjectInfo info)
+    {
         _loading = true;
         try
         {
-            ReadFailure = null;
-            ProjectInfo info;
-            try { info = _svc.GetProjectInfo(FolderName); }
-            catch (ProjectFileException ex)
-            {
-                ReadFailure = ex.Reason;
-                info = new ProjectInfo { Name = FolderName };   // what the page shows while it cannot read: never saved
-            }
-
             ProjectName  = string.IsNullOrWhiteSpace(info.Name) ? FolderName : info.Name;
             Description  = info.Description;
             SolutionFile = info.SolutionFile;
             LastModified = ProjectTimes.Shown(info.LastUpdate);
 
-            NeedsUpgrade = info.SchemaVersion < ProjectInfo.CurrentSchemaVersion;
-            IsReadOnly   = NeedsUpgrade || IsUnreadable;
+            if (!info.CompletionCriteria.Select(c => (c.Text, c.Status)).SequenceEqual(CompletionCriteria.Select(c => (c.Text, c.Status))))
+            {
+                CompletionCriteria.Clear();
+                foreach (var c in info.CompletionCriteria)
+                    CompletionCriteria.Add(new CompletionCriterionViewModel(c, OnCriteriaChanged));
+            }
 
-            CompletionCriteria.Clear();
-            foreach (var c in info.CompletionCriteria)
-                CompletionCriteria.Add(new CompletionCriterionViewModel(c, OnCriteriaChanged));
-
-            SelectedItem = null;
-            Backlog.Clear();
-            foreach (var item in info.Backlog)
-                Backlog.Add(new BacklogItemViewModel(item, this));
-            ShownBacklog.ReplaceAll(Backlog);
-
-            // More room where it's needed: no description → open on details; otherwise open on the backlog.
-            SelectedTabIndex = string.IsNullOrWhiteSpace(Description) ? 0 : 1;
+            ShowBacklog(info.Backlog);
         }
         finally { _loading = false; }
-
-        if (NeedsUpgrade) _ = PromptUpgradeAsync();
     }
 
-    /// <summary>Saves by <paramref name="save"/> and says when the file was last written. A file that has stopped being readable since
-    /// the page read it is left as it is: the page keeps what it shows, read-only, and says why.</summary>
+    /// <summary>Brings the board to <paramref name="items"/>, each row it already has kept and brought up to date. A row whose item was
+    /// deleted elsewhere stays while it holds edits not saved: saving puts the item back.</summary>
+    private void ShowBacklog(IReadOnlyList<BacklogItem> items)
+    {
+        var selected = SelectedItem;
+        var held     = Backlog.ToDictionary(row => row.Id);
+        var rows     = new List<BacklogItemViewModel>(items.Count);
+        foreach (var item in items)
+        {
+            if (held.Remove(item.Id, out var row)) row.TakeSaved(item);
+            rows.Add(row ?? new BacklogItemViewModel(item, this));
+        }
+        rows.AddRange(held.Values.Where(row => row.HasUnsavedChanges));
+
+        Backlog.MatchTo<BacklogItemViewModel>(rows, row => row, ReferenceEqualityComparer.Instance, (_, _) => true);
+        Narrow(_filter);
+        SelectedItem = selected is not null && Backlog.Contains(selected) ? selected : null;   // a list lets go of a row that moves
+    }
+
+    private readonly List<IDisposable> _watches = [];
+
+    /// <summary>Follows the project's files, so what the assistant or another window changes shows here. A project has none to follow
+    /// until it is first written.</summary>
+    private void WatchFiles()
+    {
+        if (_shell is null || _watches.Count > 0 || !ProjectStore.Exists(_projectPath)) return;
+        _watches.Add(_shell.WatchFolder(ProjectStore.FolderOf(_projectPath), _ => ReadAgain()));
+        _watches.Add(_shell.WatchFolder(ProjectStore.ItemsFolderOf(_projectPath), _ => ReadAgain()));
+    }
+
+    /// <summary>Saves by <paramref name="save"/> and says when the project last changed. One that has stopped being readable since
+    /// the page read it is left as it is: the page keeps what it shows, read-only, and says why. What is no longer there to change —
+    /// an item deleted elsewhere — is not saved, and the page is brought up to date.</summary>
     private bool TrySave(Action save)
     {
         try
         {
             save();
-            LastModified = ProjectTimes.Shown(_svc.GetProjectInfo(FolderName).LastUpdate);
+            LastModified = ProjectTimes.Shown(_svc.GetLastUpdate(FolderName));
+            WatchFiles();
             return true;
         }
         catch (ProjectFileException ex)
         {
             ReadFailure = ex.Reason;
             IsReadOnly  = true;
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            ReadAgain();
             return false;
         }
     }
@@ -201,7 +259,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     private void UpgradeSchema()
     {
         if (TrySave(() => _svc.UpgradeSchema(FolderName)))
-            Load();   // reloads as v2 → NeedsUpgrade/IsReadOnly clear
+            Load();   // NeedsUpgrade/IsReadOnly clear
     }
 
     // ── Header saves ──
@@ -258,10 +316,12 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     private bool CanSaveItem() => !IsReadOnly && SelectedItem is { HasUnsavedChanges: true };
 
-    internal void SaveBacklogItem(BacklogItemViewModel vm)
+    /// <summary>Saves the item's title, detail and what it waits on; false when they could not be.</summary>
+    internal bool SaveBacklogItem(BacklogItemViewModel vm)
     {
-        if (_loading || IsReadOnly) return;
-        if (TrySave(() => _svc.ModifyToDo(FolderName, vm.Id, vm.Title, vm.Description))) vm.MarkSaved();
+        if (_loading || IsReadOnly || !TrySave(() => _svc.SaveToDo(FolderName, vm.ToModel()))) return false;
+        TakeSaved(vm);
+        return !vm.HasUnsavedChanges;
     }
 
     /// <summary>An item's title or detail changed: whether Save is offered may have too.</summary>
@@ -275,19 +335,30 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     internal void ProgressItem(BacklogItemViewModel vm)
     {
         if (IsReadOnly) return;
-        if (TrySave(() => _svc.ProgressToDo(FolderName, vm.Id))) SyncItemStatus(vm);
+        if (TrySave(() => _svc.ProgressToDo(FolderName, vm.Id))) TakeSaved(vm);
     }
 
     internal void SetItemStatus(BacklogItemViewModel vm, string statusKey)
     {
         if (_loading || IsReadOnly) return;
-        TrySave(() => _svc.SetToDoStatus(FolderName, vm.Id, statusKey));
+        if (TrySave(() => _svc.SetToDoStatus(FolderName, vm.Id, statusKey))) TakeSaved(vm);
     }
 
-    private void SyncItemStatus(BacklogItemViewModel vm)
+    internal void SetItemAssignee(BacklogItemViewModel vm, BacklogAssignee assignee)
     {
-        var updated = _svc.GetProjectInfo(FolderName).Backlog.FirstOrDefault(i => i.Id == vm.Id);
-        if (updated is not null) vm.SetStatusKeyQuiet(updated.StatusKey);
+        if (_loading || IsReadOnly) return;
+        if (TrySave(() => _svc.AssignToDo(FolderName, vm.Id, assignee))) TakeSaved(vm);
+    }
+
+    /// <summary>Shows the item as it was just saved, with its dates.</summary>
+    private void TakeSaved(BacklogItemViewModel vm)
+    {
+        try { if (_svc.GetToDo(FolderName, vm.Id) is { } saved) vm.TakeSaved(saved); }
+        catch (ProjectFileException ex)
+        {
+            ReadFailure = ex.Reason;
+            IsReadOnly  = true;
+        }
     }
 
     [RelayCommand]
@@ -296,10 +367,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         if (IsReadOnly) return;
         var title = NewTodoTitle.Trim();
         if (string.IsNullOrEmpty(title)) return;
-        var id = Guid.Empty;
-        if (!TrySave(() => id = _svc.AddToDo(FolderName, title))) return;
-        var created = _svc.GetProjectInfo(FolderName).Backlog.FirstOrDefault(i => i.Id == id)
-                      ?? new BacklogItem { Id = id, Title = title };
+        BacklogItem? created = null;
+        if (!TrySave(() => created = _svc.GetToDo(FolderName, _svc.AddToDo(FolderName, title))) || created is null) return;
         var vm = new BacklogItemViewModel(created, this);
         Backlog.Add(vm);
         if (IsShown(vm)) ShownBacklog.Add(vm);
@@ -439,14 +508,19 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
                     return Task.FromResult(ToolResult.Error($"No backlog item matching '{key}'."));
 
                 return Task.FromResult(ToolResult.Ok($"read '{vm.Title}'",
-                    ProjectReadouts.BacklogItem(vm.Id, vm.Title, vm.StatusLabel, vm.Description)));
+                    ProjectReadouts.BacklogItem(_svc.GetToDo(FolderName, vm.Id) ?? vm.ToModel(), vm.StatusLabel)));
             }),
 
         // ── Writing the project (ProjectDetailTools) ──
         .. ProjectDetailTools.For(this),
     ];
 
-    /// <summary>Runs <paramref name="act"/> on the UI thread, where the page is changed from, and gives what it says.</summary>
-    internal Task<ToolResult> RunOnUiAsync(Func<ToolResult> act) =>
-        _shell is null ? Task.FromResult(act()) : _shell.RunOnUiAsync(() => Task.FromResult(act()));
+    /// <summary>Runs <paramref name="act"/>, a tool's, on the UI thread, where the page is changed from, and gives what it says. What it
+    /// changes is recorded as the assistant's.</summary>
+    internal Task<ToolResult> RunOnUiAsync(Func<ToolResult> act)
+    {
+        return _shell is null ? Task.FromResult(AsAgent()) : _shell.RunOnUiAsync(() => Task.FromResult(AsAgent()));
+
+        ToolResult AsAgent() => _svc.ActingAs(ProjectActor.Agent, act);
+    }
 }
