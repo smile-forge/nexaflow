@@ -12,16 +12,12 @@ config:AudioConfig.BackgroundPlay
 config:AudioConfig.SpectrumBarCount
 config:AudioConfig.Volume
 
-config:CompressedConfig.DefaultFormat
 config:ConsoleConfig.Environments
 config:ConsoleConfig.FolderBindings
 config:ConsoleConfig.WatcherInitialSeconds
 config:ConsoleConfig.WatcherMaxSeconds
-config:DefaultActionsConfig.Overrides
 config:ExternalAppsConfig.Apps
 config:ExternalAppsConfig.UseRegistryMapping
-config:FileBrowsingConfig.ShowHiddenFiles
-config:FileBrowsingConfig.Smart
 config:GitOptions.GitManagerPath
 config:ImagesConfig.BrushSpacing
 config:ImagesConfig.FoldedPanelGroups
@@ -44,7 +40,6 @@ config:PdfConfig.SearchMaxFileSizeMb
 config:PdfConfig.ViewerMaxFileSizeMb
 
 config:TabularTemplatesConfig.Templates
-config:TemplatedCreateConfig.Templates
 config:UsbProbeConfig.CheckDeviceNamesMonthly
 config:VideoConfig.EnableHardwareDecoding
 config:WebConfig.AskWhereToSave
