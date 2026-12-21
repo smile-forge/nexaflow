@@ -81,7 +81,6 @@ Integrity_RepointAst
 # src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectDetailView.axaml
 Projects_Detail_AddCriterion
 Projects_Detail_Backlog
-Projects_Detail_SaveItem
 Projects_Detail_Upgrade
 
 # src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectsView.axaml

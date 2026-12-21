@@ -151,7 +151,7 @@ public class ProjectDetailEditsAgentTests
         using var __ = byAgent;
 
         byHand.Pick("Projects_Detail_Backlog", Item(byHand, "Draw the legend"));
-        byHand.Named<ComboBox>("Projects_Detail_StatusCombo").SelectedValue = "AwaitingImplementation";
+        byHand.Named<ComboBox>("Projects_Detail_StatusCombo").SelectedItem = Model(byHand).Config.BacklogStatuses.Single(status => status.Key == "AwaitingImplementation");
         byHand.Settle();
         var arguments = new JsonObject { ["item"] = "Draw the legend", ["status"] = "Awaiting Implementation" };
         await byAgent.AskedFirstAsync("set_backlog_item_status", arguments, () => Item(byAgent, "Draw the legend").StatusKey == "NotStarted");

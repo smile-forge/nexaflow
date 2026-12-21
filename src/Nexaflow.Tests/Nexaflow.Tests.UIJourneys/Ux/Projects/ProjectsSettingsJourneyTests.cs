@@ -12,8 +12,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// Projects as the workspace's settings set it up, from a fresh workspace in one launch: off as it comes, the page says so; the
 /// workspace's settings turn it on, point its three folders at folders of this journey's own and add a backlog status; the page then
 /// lists the projects folder,
-/// Archive and Shelf move a project into their folders on disk and Reactivate brings it back, and a backlog item can be set to the
-/// status Options added.
+/// Archive and Shelf move a project into their folders on disk and Reactivate brings it back, a backlog item can be set to the
+/// status Options added, the item changed on disk by somebody else shows as they left it, and the overview says what was done.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -33,6 +33,8 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
     [TestMethod]
     [JourneyCovers("node:projects-config")]
     [JourneyCovers("node:projects-buckets")]
+    [JourneyCovers("node:projects-follow-files")]
+    [JourneyCovers("node:projects-history")]
     [JourneyCovers("config:ProjectsConfig.EnableProjects")]
     [JourneyCovers("config:ProjectsConfig.ProjectDirectory")]
     [JourneyCovers("config:ProjectsConfig.ShelfDirectory")]
@@ -49,7 +51,12 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
         RunStep("the workspace's settings turn Projects on, place its folders and add a status", SetUpInTheWorkspace);
         RunStep("the page lists the projects folder", ListsTheProjectsFolder);
         RunStep("Archive and Shelf move a project into their folders, and Reactivate brings it back", MovesBetweenTheFolders);
-        RunStep("a backlog item can be set to the status the workspace's settings added", TheAddedStatusIsOffered);
+        RunStep("on a project's page, an item takes the added status, shows what is changed elsewhere, and its history says so", () =>
+        {
+            TheAddedStatusIsOffered();
+            AChangeMadeElsewhereShows();
+            TheOverviewSaysWhatWasDone();
+        });
 
         AssertJourney();
     }
@@ -123,6 +130,26 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
         CheckDoes("Add puts the item in the backlog", "Projects_Detail_AddTodo", () => WaitForName(Item, 5) is not null);
         Check("and it is picked to be edited", () => Picked(Item) && WaitForId("Projects_Detail_StatusCombo", 5) is not null);
         Check($"its status can be set to {Review}, the one the workspace's settings added", () => ChooseSetting("Projects_Detail_StatusCombo", Review));
+    }
+
+    /// <summary>The item's file rewritten under the open page, as an assistant working in the folder would.</summary>
+    private void AChangeMadeElsewhereShows()
+    {
+        const string renamed = "Renamed elsewhere";
+        var items = Path.Combine(_projects, "Beta", ".nf", "items");
+        Check("the item is a file of its own", () => WaitForFs(() => Directory.Exists(items) && Directory.GetFiles(items, "*.md").Length == 1, 5));
+        Check("and its new title shows without asking", () =>
+        {
+            var file = Directory.GetFiles(items, "*.md").Single();
+            File.WriteAllText(file, File.ReadAllText(file).Replace($"title: {Item}", $"title: {renamed}"));
+            return WaitForName(renamed, 10) is not null;
+        });
+    }
+
+    private void TheOverviewSaysWhatWasDone()
+    {
+        CheckDoes("the overview lists the item added", "Projects_Tab_Overview", () => WaitForName($"“{Item}” added", 5) is not null);
+        Check("and the status it was set to", () => WaitForName($"“{Item}” set to {Review}", 3) is not null);
     }
 
     /// <summary><paramref name="value"/> typed into the last of the boxes <paramref name="automationId"/> names — the row just added.</summary>

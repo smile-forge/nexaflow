@@ -370,8 +370,7 @@
                                     <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
                                         <ComboBox MinWidth="150" FontSize="11"
                                                   ItemsSource="{Binding Config.BacklogStatuses}"
-                                                  SelectedValue="{Binding StatusKey, Mode=TwoWay}"
-                                                  SelectedValueBinding="{Binding Key, DataType=model:BacklogStatusDef}"
+                                                  SelectedItem="{Binding ChosenStatus, Mode=TwoWay}"
                                                   AutomationProperties.AutomationId="Projects_Detail_StatusCombo">
                                             <ComboBox.ItemTemplate>
                                                 <DataTemplate x:DataType="model:BacklogStatusDef">

@@ -254,6 +254,12 @@ public class ProjectsViewTests
         Settle(window);
         Assert.AreEqual(ProjectDetailViewModel.BacklogTab, page.SelectedTabIndex);
         Assert.AreEqual(second, page.SelectedItem?.Id);
+        Assert.AreEqual("AwaitingDesign", (Named<ComboBox>(window, "Projects_Detail_StatusCombo").SelectedItem as BacklogStatusDef)?.Key);
+        page.SelectedItem = page.Backlog[0];
+        Settle(window);
+        page.SelectedItem = null;
+        Settle(window);
+        Assert.AreEqual(1, ops.GetActivity("alpha").Count(entry => entry.Kind == ProjectChangeKind.ItemStatusSet), "looking at an item sets no status");
         window.Close();
     });
 

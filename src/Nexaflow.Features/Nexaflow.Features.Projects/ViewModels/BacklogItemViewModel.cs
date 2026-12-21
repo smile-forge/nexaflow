@@ -79,6 +79,14 @@ public partial class BacklogItemViewModel : ObservableObject
     /// <summary>The workspace config — the status dropdown lists its statuses.</summary>
     public ProjectsConfig Config => _parent.Config;
 
+    /// <summary>The status as the dropdown holds it: null while the item's status is none of the workspace's. A dropdown with nothing in
+    /// it, as one is while its page is being drawn, is not a choice of no status, so null changes nothing.</summary>
+    public BacklogStatusDef? ChosenStatus
+    {
+        get => Config.BacklogStatuses.FirstOrDefault(status => status.Key == StatusKey);
+        set { if (value is not null) StatusKey = value.Key; }
+    }
+
     private BacklogStatusDef Status => Config.Resolve(StatusKey);
 
     public string StatusLabel     => Status.Label;
@@ -154,6 +162,7 @@ public partial class BacklogItemViewModel : ObservableObject
 
     partial void OnStatusKeyChanged(string value)
     {
+        OnPropertyChanged(nameof(ChosenStatus));
         OnPropertyChanged(nameof(StatusLabel));
         OnPropertyChanged(nameof(StatusSwatch));
         OnPropertyChanged(nameof(IsCancelled));

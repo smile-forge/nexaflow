@@ -113,7 +113,7 @@
   "Projects.Assignee.Nobody": "Personne pour l'instant",
   "Projects.Assignee.Me": "Moi",
   "Projects.Assignee.Agent": "L'assistant",
-  "Projects.Detail.SaveTip": "Enregistrer le titre et le détail (Ctrl+S)",
+  "Projects.Detail.SaveTip": "Enregistrer le titre, ce qui est attendu et le détail (Ctrl+S)",
   "Projects.Detail.UnsavedTip": "Modifications pas encore enregistrées",
   "Projects.Detail.Delete": "Supprimer",
   "Projects.Detail.DeleteTitle": "Supprimer l'élément du backlog",
