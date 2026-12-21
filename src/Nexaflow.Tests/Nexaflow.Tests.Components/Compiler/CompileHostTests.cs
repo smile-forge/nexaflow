@@ -424,7 +424,7 @@ public class CompileHostTests
     public void ProjectsLeftForLater_AreLoadedOnceEach_WithoutHoldingPoolThreads()
     {
         const int Projects = 12;
-        var root = Directory.CreateTempSubdirectory("nexa-warm-").FullName;
+        var root = TestTemp.CreateSubdirectory("nexa-warm-").FullName;
         try
         {
             var changes = new List<SourceChange>();
@@ -472,7 +472,7 @@ public class CompileHostTests
     [TestMethod]
     public void AQuestionNeedingNoBuild_IsAnsweredWhileAnotherIsBuilding()
     {
-        var root = Directory.CreateTempSubdirectory("nexa-lock-").FullName;
+        var root = TestTemp.CreateSubdirectory("nexa-lock-").FullName;
         using var building = new ManualResetEventSlim();
         using var release  = new ManualResetEventSlim();
         try

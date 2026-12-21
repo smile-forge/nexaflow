@@ -530,6 +530,6 @@ public class DaemonServingTests
             }
         }) { IsBackground = true }.Start();
 
-        return Send(pipe, ["validate"], Path.GetTempPath(), silentBeats);
+        return Send(pipe, ["validate"], TestTemp.Root, silentBeats);
     }
 }
