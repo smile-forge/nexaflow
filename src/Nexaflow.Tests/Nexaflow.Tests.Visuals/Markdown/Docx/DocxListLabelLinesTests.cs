@@ -40,7 +40,7 @@ public class DocxListLabelLinesTests
             + DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: false)
             + $"<w:document xmlns:w=\"{W}\"><w:body>{string.Concat(Enumerable.Repeat(item, Items))}</w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
         var lines = page.SelfAndDescendants().Where(piece => piece.Words?.Glyphs.Text == "HHHH").Select(piece => piece.Bounds.Y).ToList();
         Assert.AreEqual(Items, lines.Count, "every item laid");
@@ -92,7 +92,7 @@ public class DocxListLabelLinesTests
             + DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: false)
             + $"<w:document xmlns:w=\"{W}\"><w:body>{item}</w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var label = laid.Tree.Root.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<TextMark>().Single(mark => mark.Glyphs.Text.Trim() == "1.").Glyphs;
 
         var medium = AvaloniaMedium.OnThisThread;
@@ -116,7 +116,7 @@ public class DocxListLabelLinesTests
             + DocxPackageText.Header("/word/document.xml", DocxPartBytes.Utf8, first: false)
             + $"<w:document xmlns:w=\"{W}\"><w:body>{item}</w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var label = laid.Tree.Root.SelfAndDescendants().Single(piece => piece.Kind == DocxPieceKinds.Label);
         Assert.IsTrue(label.Marks.ToArray().OfType<WashMark>().Any(), "the mark's highlight drawn behind the label");
     });

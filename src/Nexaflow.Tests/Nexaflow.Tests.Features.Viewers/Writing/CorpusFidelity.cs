@@ -408,7 +408,7 @@ internal sealed class CorpusFidelity(string format, (string Folder, string Name)
     private IPrintedSheets Shown(ContentDocument document, ContentInputs inputs, LayoutSize area, ILayoutMedium medium)
     {
         var room = ContentPrint.Room(area);
-        var laid = new ContentEngine(medium, AvaloniaStyles.Light, inputs).Lay(language, document, AvaloniaStyles.Light, room.Width, readOnly: false);
+        var laid = new ContentEngine(medium, AvaloniaStyles.Light, language, inputs).Lay(document, AvaloniaStyles.Light, room.Width, readOnly: false);
         return new ContentSheets(laid, PaperPages.Cut(laid, room), area, AvaloniaStyles.Light, medium);
     }
 

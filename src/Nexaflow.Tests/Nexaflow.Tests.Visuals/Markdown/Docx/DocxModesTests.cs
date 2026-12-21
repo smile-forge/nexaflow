@@ -98,8 +98,8 @@ public class DocxModesTests
     [TestMethod]
     public void OnPaper_NothingIsFaint_AndTheHeadersAreAsTheyAre() => UiThread.Run(() =>
     {
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light)
-            .Lay("docx", ContentDocument.Of(Lettered), AvaloniaStyles.Light, 1000, readOnly: true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx")
+            .Lay(ContentDocument.Of(Lettered), AvaloniaStyles.Light, 1000, readOnly: true);
 
         Assert.IsFalse(laid.Tree.Root.SelfAndDescendants().Any(piece => piece.Kind == DocxPieceKinds.Faint), "a page only read, as paper is, draws nothing faint");
     });

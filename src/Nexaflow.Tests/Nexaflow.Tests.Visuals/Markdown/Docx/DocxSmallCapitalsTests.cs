@@ -26,7 +26,7 @@ public class DocxSmallCapitalsTests
             + $"<w:document xmlns:w=\"{W}\"><w:body><w:p><w:r><w:rPr><w:smallCaps/><w:sz w:val=\"28\"/></w:rPr>"
             + $"<w:t xml:space=\"preserve\">{said}</w:t></w:r></w:p></w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
         return [.. page.SelfAndDescendants().Where(piece => piece.Words is { } words && words.Glyphs.Text.Trim().Length > 0)];
     }

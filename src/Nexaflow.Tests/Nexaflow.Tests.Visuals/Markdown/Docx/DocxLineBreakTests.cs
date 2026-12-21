@@ -172,7 +172,7 @@ public class DocxLineBreakTests
             + $"<w:r><w:rPr><w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\"/><w:sz w:val=\"24\"/></w:rPr><w:t xml:space=\"preserve\">{string.Join(' ', Enumerable.Repeat("nnnn", 12))}</w:t></w:r></w:p>"
             + "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>";
 
-        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).Lay("docx", ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, "docx").Lay(ContentDocument.Of(package), AvaloniaStyles.Light, 1000, true);
         var page = laid.Tree.Root.SelfAndDescendants().First(piece => piece.Kind == DocxPieceKinds.Page);
         var words = page.SelfAndDescendants().Where(piece => piece.Kind == DocxPieceKinds.Words && piece.Words!.Glyphs.Text.Trim().Length > 0).ToList();
         var lines = words.GroupBy(piece => Math.Round(piece.Bounds.Y)).OrderBy(line => line.Key).ToList();
