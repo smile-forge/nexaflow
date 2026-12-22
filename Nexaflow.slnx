@@ -514,8 +514,8 @@
     They build AnyCPU (each carries its own Directory.Build.props, so none inherits this repo's x64 pin),
     hence the explicit AnyCPU mapping against the x64 solution platform.
 
-    DiscUtils is listed in FULL - all 27 projects in the closure of the three that
-    Nexaflow.Features.VirtualDisk references - and that is load-bearing, not tidiness. Its 27 projects
+    DiscUtils is listed in FULL - every project in the closure of the three that
+    Nexaflow.Features.VirtualDisk references - and that is load-bearing, not tidiness. Its projects
     share ONE output directory keyed by configuration (OutputPath = ..\$(Configuration)), and the fork's
     Directory.Build.props defaults an UNSET $(Configuration) to Release because that is how Visual Studio
     evaluates an out-of-solution reference. So listing only the three directly-referenced ones split the
@@ -528,7 +528,7 @@
         Metadata file '...\external\DiscUtils\Library\Release\net10.0\DiscUtils.Xfs.dll'
         could not be found
 
-    Listing all 27 gives every one of them the solution's configuration, so the unset-$(Configuration)
+    Listing them all gives every one of them the solution's configuration, so the unset-$(Configuration)
     default never fires and there is only ever one tree. Add a DiscUtils ProjectReference and you must
     add its closure here too.
   -->
@@ -605,6 +605,9 @@
       <Platform Project="AnyCPU" />
     </Project>
     <Project Path="external/DiscUtils/Library/DiscUtils.SquashFs/DiscUtils.SquashFs.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="external/DiscUtils/Library/DiscUtils.StorageSpaces/DiscUtils.StorageSpaces.csproj">
       <Platform Project="AnyCPU" />
     </Project>
     <Project Path="external/DiscUtils/Library/DiscUtils.Streams/DiscUtils.Streams.csproj">

@@ -45,7 +45,7 @@
        this, so a bump is one line and no two of them can disagree. A feature names none of its own: it takes Avalonia, and its
        XAML compiler, from Nexaflow.Visuals.Avalonia.Common, and the app it ships in carries the same. -->
   <PropertyGroup>
-    <AvaloniaVersion>12.2.1</AvaloniaVersion>
+    <AvaloniaVersion>12.2.2</AvaloniaVersion>
   </PropertyGroup>
 
   <!-- The one SkiaSharp the app ships, newer than the one Avalonia names, which Avalonia draws with as well: the app references it,

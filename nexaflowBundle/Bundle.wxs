@@ -30,7 +30,7 @@
         Variable="NetDesktop10Installed"
         Root="HKLM"
         Key="SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App"
-        Value="10.0.8"
+        Value="10.0.16"
         Result="exists"
         Bitness="always32" />
 
@@ -197,11 +197,11 @@
                   UninstallArguments="/uninstall /quiet /norestart"
                   Permanent="yes"
                   Vital="yes">
-        <ExePackagePayload Name="windowsdesktop-runtime-10.0.8-win-x64.exe"
-                           DownloadUrl="https://dotnetcli.azureedge.net/dotnet/WindowsDesktop/10.0.8/windowsdesktop-runtime-10.0.8-win-x64.exe"
-                           Hash="8DDE7D1FE5D1934D386C01AC208E1A9DEBC1AFA2448C5404E969C3BDEE36B2DBAA9CFF999452BD26181659F27F3EEFFE200AC223C26A2196DC563BEF0536CA1E"
-                           Size="59968752"
-                           Version="10.0.8.0" />
+        <ExePackagePayload Name="windowsdesktop-runtime-10.0.16-win-x64.exe"
+                           DownloadUrl="https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.exe"
+                           Hash="1E4789B5CAE57483BF4F2F1E8FE7580E0FEC466FB440EEFD39230765B2EED77F32BCBE661CA3BC68450446FFB082798C3E628A0388F53096A738A464BF13D58D"
+                           Size="60025416"
+                           Version="10.0.16.0" />
         <!-- 1638 = "a same-or-newer version is already installed": the dependency is satisfied, so
              treat it as success rather than failing the (Vital) chain. 3010 = reboot needed. -->
         <ExitCode Value="1638" Behavior="success" />

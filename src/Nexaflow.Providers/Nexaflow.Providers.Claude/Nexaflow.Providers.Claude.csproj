@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Anthropic" Version="13.19.0" />
+    <PackageReference Include="Anthropic" Version="13.24.0" />
   </ItemGroup>
 
   <ItemGroup>

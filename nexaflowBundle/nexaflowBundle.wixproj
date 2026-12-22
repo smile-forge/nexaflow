@@ -1,4 +1,4 @@
-<Project Sdk="WixToolset.Sdk/7.0.0">
+<Project Sdk="WixToolset.Sdk/7.0.1">
   <PropertyGroup>
     <AcceptEula>wix7</AcceptEula>
     <OutputType>Bundle</OutputType>
@@ -12,8 +12,9 @@
     <DefineConstants>AppVersion=$(NexaflowVersion)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WixToolset.Bal.wixext" Version="*" />
-    <PackageReference Include="WixToolset.Util.wixext" Version="*" />
+    <!-- Pinned to the WixToolset.Sdk version above, as nexaflowSetup's are. -->
+    <PackageReference Include="WixToolset.Bal.wixext" Version="7.0.1" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.1" />
     <ProjectReference Include="..\nexaflowSetup\nexaflowSetup.wixproj" />
     <ProjectReference Include="..\aihostSetup\aihostSetup.wixproj" />
     <ProjectReference Include="..\aihostServiceSetup\aihostServiceSetup.wixproj" />
