@@ -68,7 +68,8 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
     {
         NavigateFileBrowserTo(folder);
 
-        var row = WaitForName(fileName, 8) ?? FileRowInView(fileName);
+        OpenStackHolding(fileName);
+        var row = WaitForName(fileName, 3) ?? FileRowInView(fileName);
         Assert.IsNotNull(row, $"File '{fileName}' not found in the file list.");
         row!.Click();                       // select → ActionStrip lists this file's actions
         Wait.UntilInputIsProcessed();

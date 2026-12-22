@@ -35,10 +35,11 @@ public sealed partial class ContentEngine
     private static readonly Queue<Kept> LandedOrder = new();
 
     /// <summary>
-    /// What slow work is kept by: the language, the stage whose finding it is, the characters, and what else the stage says its finding
-    /// turns on (<see cref="ISlowStage.Basis"/>).
+    /// What slow work is kept by: the language, the stage whose finding it is, what the characters come to, and what else the stage says its
+    /// finding turns on (<see cref="ISlowStage.Basis"/>). The characters by their fingerprint, never the version holding them: work outlasts
+    /// the content it was asked for, and a version over a file since closed can be neither hashed nor compared.
     /// </summary>
-    private readonly record struct Kept(ContentLanguage Language, string Stage, ContentDocument Text, object? Basis);
+    private readonly record struct Kept(ContentLanguage Language, string Stage, ContentFingerprint Text, object? Basis);
 
     /// <summary>Slow work under way, with every engine to tell when each lands — held only while it is worked out.</summary>
     private static readonly Dictionary<Kept, List<ContentEngine>> Waiting = [];
@@ -83,7 +84,7 @@ public sealed partial class ContentEngine
     /// <paramref name="slow"/> as the engine runs it over <paramref name="text"/>, read in <paramref name="language"/>: what it found
     /// there, once it has landed, applied — and until then, the tree as the stage shows it meanwhile — each told what changed, where it was told.
     /// </summary>
-    private IAstStage Staging(ContentLanguage language, ContentDocument text, ISlowStage slow) => new SlowStaged(this, new(language, slow.Name, text, slow.Basis), slow);
+    private IAstStage Staging(ContentLanguage language, ContentDocument text, ISlowStage slow) => new SlowStaged(this, new(language, slow.Name, text.Fingerprint, slow.Basis), slow);
 
     /// <summary>A slow stage as the engine runs it (<see cref="Staging"/>): what it found applied where it has landed, and what it shows meanwhile where not.</summary>
     private sealed class SlowStaged(ContentEngine engine, Kept key, ISlowStage slow) : IAstStage

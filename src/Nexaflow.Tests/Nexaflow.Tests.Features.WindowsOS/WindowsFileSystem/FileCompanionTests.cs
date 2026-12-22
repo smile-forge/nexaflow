@@ -16,6 +16,7 @@ using NSubstitute;
 using Nexaflow.Icons;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
@@ -81,7 +82,7 @@ public class FileCompanionTests
     // ── The list ────────────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task ACompanionBesideItsFileIsHidden_TheFileIsBadged_AndAnOrphanIsShown()
+    public void ACompanionBesideItsFileIsHidden_TheFileIsBadged_AndAnOrphanIsShown() => AsyncPump.Run(async () =>
     {
         var dir = Folder("photos", "photo.jpg", "photo.jpg.nfedit", "gone.png.nfedit", "notes.txt", "photo.jpg.nfedit.tmp");
 
@@ -93,10 +94,10 @@ public class FileCompanionTests
         Assert.AreEqual("✎", photo.Mark?.Glyph);
         Assert.IsNull(vm.Model.Listing.Entries.Single(e => e.Name == "notes.txt").Mark);
         Assert.AreEqual("3 files", vm.Model.Pane.FileCountText, "and the count is of what is listed");
-    }
+    });
 
     [TestMethod]
-    public async Task InAFolderBigEnoughToStream_ACompanionReadBeforeItsFileIsStillPaired()
+    public void InAFolderBigEnoughToStream_ACompanionReadBeforeItsFileIsStillPaired() => AsyncPump.Run(async () =>
     {
         var dir = Folder("big");
         // Names sort the companion first, which is the order NTFS enumerates them in.
@@ -110,13 +111,13 @@ public class FileCompanionTests
         Assert.AreEqual(1101, vm.Model.Listing.Entries.Count);
         Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Name == "a.jpg.nfedit"));
         Assert.AreEqual("✎", vm.Model.Listing.Entries.Single(e => e.Name == "a.jpg").Mark?.Glyph);
-    }
+    });
 
     // ── Operations ──────────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task ACopyTakesTheCompanion_RenamedToFollowItsFile()
+    public void ACopyTakesTheCompanion_RenamedToFollowItsFile() => AsyncPump.Run(async () =>
     {
         var src  = Folder("src", "photo.jpg", "photo.jpg.nfedit");
         var dest = Folder("dest", "photo.jpg");   // the name is taken, so the copy becomes photo (2).jpg
@@ -129,11 +130,11 @@ public class FileCompanionTests
                         "the recipe pairs with the copy's new name, not the name it had");
         Assert.IsFalse(File.Exists(Path.Combine(dest, "photo.jpg.nfedit")), "and the file already there gains nothing");
         Assert.IsTrue(File.Exists(Path.Combine(src, "photo.jpg.nfedit")), "a copy leaves the original pair alone");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task AMoveTakesTheCompanion_EvenWhenItCameAlongAsASourceToo()
+    public void AMoveTakesTheCompanion_EvenWhenItCameAlongAsASourceToo() => AsyncPump.Run(async () =>
     {
         var src  = Folder("src", "photo.jpg", "photo.jpg.nfedit");
         var dest = Folder("dest");
@@ -147,11 +148,11 @@ public class FileCompanionTests
         Assert.IsTrue(File.Exists(Path.Combine(dest, "photo.jpg.nfedit")));
         Assert.AreEqual(2, Directory.GetFiles(dest).Length, "moved once, not a second time as 'photo.jpg (2).nfedit'");
         Assert.AreEqual(0, Directory.GetFiles(src).Length);
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task AFileCopiedOverAnotherReplacesTheOthersCompanion_RatherThanInheritingIt()
+    public void AFileCopiedOverAnotherReplacesTheOthersCompanion_RatherThanInheritingIt() => AsyncPump.Run(async () =>
     {
         var src  = Folder("src", "photo.jpg");
         var dest = Folder("dest", "photo.jpg.nfedit");   // a recipe whose photo is gone
@@ -162,11 +163,11 @@ public class FileCompanionTests
         Assert.IsTrue(File.Exists(Path.Combine(dest, "photo.jpg")));
         Assert.IsFalse(File.Exists(Path.Combine(dest, "photo.jpg.nfedit")),
                        "the recipe described another photo; the new one must not wear it");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-act-delete")]
-    public async Task DeletingAFileDeletesItsCompanion_PermanentlyOrToTheRecycleBin()
+    public void DeletingAFileDeletesItsCompanion_PermanentlyOrToTheRecycleBin() => AsyncPump.Run(async () =>
     {
         var dir = Folder("photos", "a.jpg", "a.jpg.nfedit", "b.jpg", "b.jpg.nfedit");
         var queue = Queue(Shell());
@@ -177,10 +178,10 @@ public class FileCompanionTests
         await queue.EnqueueDelete([Path.Combine(dir, "b.jpg")], permanent: false)!.Completion;
         Assert.IsFalse(File.Exists(Path.Combine(dir, "b.jpg")));
         Assert.IsFalse(File.Exists(Path.Combine(dir, "b.jpg.nfedit")), "recycled together, restored together");
-    }
+    });
 
     [TestMethod]
-    public async Task RenamingAFileRenamesItsCompanion()
+    public void RenamingAFileRenamesItsCompanion() => AsyncPump.Run(async () =>
     {
         var dir = Folder("photos", "photo.jpg", "photo.jpg.nfedit");
         var shell = Shell();
@@ -196,7 +197,7 @@ public class FileCompanionTests
         Assert.IsTrue(File.Exists(Path.Combine(dir, "holiday.jpg")));
         Assert.IsTrue(File.Exists(Path.Combine(dir, "holiday.jpg.nfedit")));
         Assert.IsFalse(File.Exists(Path.Combine(dir, "photo.jpg.nfedit")));
-    }
+    });
 
     [TestMethod]
     public void WhatLeavesForAnotherProgram_CarriesTheCompanions()

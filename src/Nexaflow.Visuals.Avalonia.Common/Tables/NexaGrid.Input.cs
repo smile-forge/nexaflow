@@ -450,6 +450,7 @@ public partial class NexaGrid
     public void ActivateRow(int index, NexaGridActivation how, KeyModifiers modifiers = KeyModifiers.None)
     {
         if (index < 0 || index >= _rows.Count) return;
+        _typed.Clear();   // the word that led to the row is done with: what is typed next, back from what it opened, is another
         var item = ItemAt(index);
         var args = new NexaGridRowEventArgs(RowActivatedEvent, item, index, how, modifiers);
         RaiseEvent(args);

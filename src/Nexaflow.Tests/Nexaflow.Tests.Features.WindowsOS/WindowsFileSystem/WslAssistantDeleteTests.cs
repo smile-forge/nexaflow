@@ -10,6 +10,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Location.Wsl;
+using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 
@@ -35,7 +36,7 @@ public sealed class WslAssistantDeleteTests
 
     [TestMethod]
     [Timeout(120_000, CooperativeCancellation = true)]
-    public async Task TheAssistantDeletesAFileAndAFolderInADistro_ForGood_AsApproved()
+    public void TheAssistantDeletesAFileAndAFolderInADistro_ForGood_AsApproved() => AsyncPump.Run(async () =>
     {
         var provider = new WslLocationProvider();
         var distros  = await provider.DiscoverAsync(CancellationToken.None);
@@ -82,5 +83,5 @@ public sealed class WslAssistantDeleteTests
             await files.DeleteAsync(folder, recursive: true);
             pool.Release(set);
         }
-    }
+    });
 }

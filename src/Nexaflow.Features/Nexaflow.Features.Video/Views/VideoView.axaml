@@ -56,7 +56,8 @@
                     HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
                     IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" TextAlignment="Center"
-                           Foreground="{DynamicResource DangerBrush}"/>
+                           Foreground="{DynamicResource DangerBrush}"
+                           AutomationProperties.AutomationId="Video_Problem"/>
             </Border>
 
             <Button Classes="transport bigPlay" Command="{Binding TogglePlayPauseCommand}"

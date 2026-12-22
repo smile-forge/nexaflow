@@ -5,6 +5,7 @@ using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.IO.Common;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 
@@ -47,7 +48,7 @@ public class SelectionActionsTests
     }
 
     [TestMethod]
-    public async Task WithNothingSelected_TheOpenFolderIsActedOn_AndNewComesFirst()
+    public void WithNothingSelected_TheOpenFolderIsActedOn_AndNewComesFirst() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
@@ -55,10 +56,10 @@ public class SelectionActionsTests
 
         CollectionAssert.AreEqual(new[] { _scratch }, offered.Targets.ToArray());
         Assert.IsTrue(offered.OffersNew);
-    }
+    });
 
     [TestMethod]
-    public async Task WithAFileSelected_ItIsActedOn_AndNewIsNotOffered()
+    public void WithAFileSelected_ItIsActedOn_AndNewIsNotOffered() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         var row   = model.Listing.Entries.Single(e => e.Name == "a.txt");
@@ -67,20 +68,20 @@ public class SelectionActionsTests
 
         CollectionAssert.AreEqual(new[] { _file }, offered.Targets.ToArray());
         Assert.IsFalse(offered.OffersNew);
-    }
+    });
 
     [TestMethod]
-    public async Task WithNothingSelected_CopyPathIsOffered_ForTheOpenFolder()
+    public void WithNothingSelected_CopyPathIsOffered_ForTheOpenFolder() => AsyncPump.Run(async () =>
     {
         var model = await OfferedActionsAsync();
 
         var offered = await model.Actions.ForStripAsync([]);
 
         Assert.IsTrue(offered.Actions.Any(a => a is FolderActionAdapter { Inner: CopyPaths }), "the open folder's path is a tile away");
-    }
+    });
 
     [TestMethod]
-    public async Task TheBuiltInActions_AreOfferedByName_WithOpenWithAfterThem()
+    public void TheBuiltInActions_AreOfferedByName_WithOpenWithAfterThem() => AsyncPump.Run(async () =>
     {
         var model = await OfferedActionsAsync();
         var row   = model.Listing.Entries.Single(e => e.Name == "a.txt");
@@ -91,10 +92,10 @@ public class SelectionActionsTests
         Assert.IsTrue(named.Count > 2, "a text file is offered several of the app's own actions: " + string.Join(", ", named));
         CollectionAssert.AreEqual(named.Order(StringComparer.CurrentCultureIgnoreCase).ToList(), named, "found where they are looked for, by name");
         Assert.IsInstanceOfType<OpenWithAction>(builtIn[^1], "Open With, the way to any other program, comes after them");
-    }
+    });
 
     [TestMethod]
-    public async Task TheTileADoubleClickRuns_IsTheDefault_AndNoOtherIs()
+    public void TheTileADoubleClickRuns_IsTheDefault_AndNoOtherIs() => AsyncPump.Run(async () =>
     {
         var model = await OfferedActionsAsync();
         var row   = model.Listing.Entries.Single(e => e.Name == "a.txt");
@@ -106,10 +107,10 @@ public class SelectionActionsTests
         Assert.AreSame(((DefaultOpening.ByAction)chosen).Action, offered.Default,
                        "the strip marks what the double-click does, of " + string.Join(", ", offered.Actions.Select(a => a.DisplayName)));
         CollectionAssert.Contains(offered.Actions.ToList(), offered.Default);
-    }
+    });
 
     [TestMethod]
-    public async Task AnArchive_HasNoDefaultTile_SinceADoubleClickBrowsesIntoIt_AndNothingOrSeveralChosenHaveNone()
+    public void AnArchive_HasNoDefaultTile_SinceADoubleClickBrowsesIntoIt_AndNothingOrSeveralChosenHaveNone() => AsyncPump.Run(async () =>
     {
         var zip = Path.Combine(_scratch, "b.zip");
         using (var archive = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
@@ -120,15 +121,15 @@ public class SelectionActionsTests
         Assert.IsNull((await model.Actions.ForStripAsync([rows.Single(e => e.Name == "b.zip")])).Default, "a double-click goes into it");
         Assert.IsNull((await model.Actions.ForStripAsync([])).Default, "nothing chosen, nothing to double-click");
         Assert.IsNull((await model.Actions.ForStripAsync([.. rows])).Default, "nor with several");
-    }
+    });
 
     [TestMethod]
-    public async Task OnThisPc_NothingClickedHasNoActions_AndNewIsNotOffered()
+    public void OnThisPc_NothingClickedHasNoActions_AndNewIsNotOffered() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.ThisPcAsync();
 
         Assert.AreEqual(0, model.Actions.ForMenu([]).Count);
         Assert.AreEqual(0, model.Actions.TargetsOf([]).Count);
         Assert.IsFalse((await model.Actions.ForStripAsync([])).OffersNew);
-    }
+    });
 }

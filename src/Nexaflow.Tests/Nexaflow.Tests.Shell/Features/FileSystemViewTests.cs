@@ -99,8 +99,9 @@ public class FileSystemViewTests
     {
         var shell      = Shell();
         var ai         = Substitute.For<IAIService>();
-        // The views are read here as the place lists them; Smart's arranging of them is read by its own tests.
-        var configs    = new Dictionary<Type, IFeatureConfig> { [typeof(FileBrowsingConfig)] = new FileBrowsingConfig { Smart = false } };
+        // The views are read here as the place lists them; Smart's arranging of them is read by its own tests. Hidden folders are shown
+        // because the scratch folder is inside one, AppData, and the tree goes down to a folder only through folders it shows.
+        var configs    = new Dictionary<Type, IFeatureConfig> { [typeof(FileBrowsingConfig)] = new FileBrowsingConfig { Smart = false, ShowHiddenFiles = true } };
         var vfs        = VirtualFileSystem.Instance;
         var companions = new FileCompanions(shell);
         var operations = new FileOperationQueue(shell, vfs, companions);

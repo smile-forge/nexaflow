@@ -14,6 +14,7 @@ using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.Common.ThisPc;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Localization;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -42,7 +43,7 @@ public class FileOperationHostTests
     private static TransferResult Ok() => new(true, 0, 0, [], [], [], []);
 
     [TestMethod]
-    public async Task WorkHandedToTheHostGetsARowThatSaysWhatItIs()
+    public void WorkHandedToTheHostGetsARowThatSaysWhatItIs() => AsyncPump.Run(async () =>
     {
         var (queue, host) = Host();
 
@@ -52,10 +53,10 @@ public class FileOperationHostTests
         Assert.AreEqual(Str.Format("WindowsFileSystem.Operations.TitleToFormat", "Extracting", "photos.zip", "photos"), op.Title,
             "the row reads as a sentence, the same way a copy's does");
         Assert.AreEqual(FileOperationState.Completed, op.State);
-    }
+    });
 
     [TestMethod]
-    public async Task ProgressReportedByTheWorkReachesTheRow()
+    public void ProgressReportedByTheWorkReachesTheRow() => AsyncPump.Run(async () =>
     {
         var (queue, host) = Host();
 
@@ -70,14 +71,14 @@ public class FileOperationHostTests
         var op = queue.Operations.Single();
         Assert.AreEqual(1024, op.BytesTotal, "the row measures against what the work announced");
         Assert.AreEqual(2, op.ItemsTotal);
-    }
+    });
 
     /// <summary>
     /// The work is handed the row's own token, so the panel's cancel button reaches it. Without this
     /// an archive would show a cancel button that did nothing.
     /// </summary>
     [TestMethod]
-    public async Task CancellingTheRowCancelsTheWork()
+    public void CancellingTheRowCancelsTheWork() => AsyncPump.Run(async () =>
     {
         var (queue, host) = Host();
         var started  = new TaskCompletionSource();
@@ -97,14 +98,14 @@ public class FileOperationHostTests
 
         Assert.IsTrue(observed, "the work must see the row's own token");
         Assert.AreEqual(FileOperationState.Cancelled, queue.Operations.Single().State);
-    }
+    });
 
     /// <summary>
     /// A failure the work describes has to land on the row. The alternative — letting it escape — is
     /// what leaves a row spinning for ever, because the shell queue skips its completion callback.
     /// </summary>
     [TestMethod]
-    public async Task AFailureTheWorkReportsShowsOnTheRow()
+    public void AFailureTheWorkReportsShowsOnTheRow() => AsyncPump.Run(async () =>
     {
         var (queue, host) = Host();
 
@@ -116,11 +117,11 @@ public class FileOperationHostTests
         Assert.AreEqual(FileOperationState.Failed, op.State);
         Assert.IsTrue(op.HasProblems);
         CollectionAssert.Contains(op.Problems.ToList(), "no room");
-    }
+    });
 
     /// <summary>Work that throws anyway must still finish its row rather than abandon it.</summary>
     [TestMethod]
-    public async Task WorkThatThrowsStillEndsItsRow()
+    public void WorkThatThrowsStillEndsItsRow() => AsyncPump.Run(async () =>
     {
         var (queue, host) = Host();
 
@@ -130,7 +131,7 @@ public class FileOperationHostTests
         Assert.IsTrue(op.IsFinished, "an unfinished row is a spinner nobody can stop");
         Assert.AreEqual(FileOperationState.Failed, op.State);
         CollectionAssert.Contains(op.Problems.ToList(), "boom");
-    }
+    });
 
     /// <summary>
     /// Two operations onto the same disk take turns — interleaving them halves both. The second is
@@ -138,7 +139,7 @@ public class FileOperationHostTests
     /// something the user can see rather than take on trust.
     /// </summary>
     [TestMethod]
-    public async Task WorkOntoTheSameVolumeQueuesRatherThanInterleaving()
+    public void WorkOntoTheSameVolumeQueuesRatherThanInterleaving() => AsyncPump.Run(async () =>
     {
         var (queue, host) = Host();
         var firstRunning = new TaskCompletionSource();
@@ -161,7 +162,7 @@ public class FileOperationHostTests
         letFirstGo.SetResult();
         await Task.WhenAll(first, second);
         Assert.IsTrue(queue.Operations.All(o => o.State == FileOperationState.Completed));
-    }
+    });
 
     /// <summary>
     /// The whole seam, end to end and without a window: the registry builds an action from another
@@ -174,7 +175,7 @@ public class FileOperationHostTests
     /// </para>
     /// </summary>
     [TestMethod]
-    public async Task TheRegistryHandsAnArchiveActionTheProgressHost()
+    public void TheRegistryHandsAnArchiveActionTheProgressHost() => AsyncPump.Run(async () =>
     {
         var shell = Substitute.For<IShellServices>().Runs();
         shell.DiscoverImplementations<IFileAction>().Returns([typeof(UnzipHereAction)]);
@@ -212,5 +213,5 @@ public class FileOperationHostTests
         {
             try { Directory.Delete(root, recursive: true); } catch { /* best effort */ }
         }
-    }
+    });
 }

@@ -65,6 +65,9 @@ public sealed class ContentDocument : IEquatable<ContentDocument>, IContentChara
     /// <summary>Where each line of one string starts, found the first time a line is asked about.</summary>
     private int[]? _lineStarts;
 
+    /// <summary>What its characters come to, found the first time it is asked.</summary>
+    private ContentFingerprint? _fingerprint;
+
     private ContentDocument(string? flat, ContentRope? rope, long parent, ContentChange? change, ContentChange? inverse)
     {
         _flat = flat;
@@ -488,6 +491,9 @@ public sealed class ContentDocument : IEquatable<ContentDocument>, IContentChara
 
         return hash.ToHashCode();
     }
+
+    /// <summary>What its characters come to: read once, the first time it is asked, and known from then on without reading them.</summary>
+    internal ContentFingerprint Fingerprint => _fingerprint ??= ContentFingerprint.Of(this.Chunks());
 
     /// <summary><paramref name="text"/> held the way its length says, made from <paramref name="parent"/> by <paramref name="change"/>.</summary>
     private static ContentDocument Holding(string text, long parent, ContentChange? change, ContentChange? inverse) =>

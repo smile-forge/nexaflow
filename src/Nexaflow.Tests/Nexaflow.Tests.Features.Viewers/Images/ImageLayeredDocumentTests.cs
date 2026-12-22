@@ -215,8 +215,9 @@ public class ImageLayeredDocumentTests
             try { cleared = (await Written()).Alpha == 0; } catch (Exception ex) when (ex is IOException or InvalidDataException or NullReferenceException) { }
             if (!cleared) await Task.Delay(20);
         }
+        var refused = shell.ReceivedCalls().Where(call => call.GetMethodInfo().Name == nameof(IShellServices.ShowError)).Select(call => call.GetArguments()[0]);
+        Assert.AreEqual("", string.Join("; ", refused), "no save is refused");
         Assert.IsTrue(cleared, "closing the page writes the edit still waiting, rather than cancelling its save");
-        shell.DidNotReceive().ShowError(Arg.Any<string>());
     }
 
     [TestMethod]

@@ -12,6 +12,7 @@ using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -115,7 +116,7 @@ public class VirtualBackingActionTests
     // ── What the OS actually receives ────────────────────────────────────────
 
     [TestMethod]
-    public async Task AMountedPathIsHandedToWindowsAsItsRealPathWithNoCopy()
+    public void AMountedPathIsHandedToWindowsAsItsRealPathWithNoCopy() => AsyncPump.Run(async () =>
     {
         const string id = "backingreal";
         VirtualFileSystem.Instance.RegisterMount(new VirtualMount(id, "Backing Real", _dir));
@@ -125,16 +126,16 @@ public class VirtualBackingActionTests
                             await new ShellPath(VirtualFileSystem.Instance).RealizeAsync($@"{VirtualMount.RootFor(id)}\tool.exe"));
         }
         finally { VirtualFileSystem.Instance.UnregisterMount(id); }
-    }
+    });
 
     [TestMethod]
-    public async Task AnInArchivePathIsHandedToWindowsAsATempCopySoClipboardAndDragStillWork()
+    public void AnInArchivePathIsHandedToWindowsAsATempCopySoClipboardAndDragStillWork() => AsyncPump.Run(async () =>
     {
         var real = await new ShellPath(VirtualFileSystem.Instance).RealizeAsync(Path.Combine(_zip, "tool.exe"));
 
         Assert.AreNotEqual(Path.Combine(_zip, "tool.exe"), real);
         Assert.IsTrue(File.Exists(real), "the copy is real enough for Explorer to accept on a drop");
-    }
+    });
 
     [TestMethod]
     public void AMutationResolvesAMountButNeverMaterialisesAnArchiveEntry()
@@ -185,12 +186,12 @@ public class VirtualBackingActionTests
     }
 
     [TestMethod]
-    public async Task ALocationsFileIsHandedToWindowsByTheFolderWindowsKnowsItAs()
+    public void ALocationsFileIsHandedToWindowsByTheFolderWindowsKnowsItAs() => AsyncPump.Run(async () =>
     {
         var paths = await new ShellPath(Workspace()).RealizeAsync([$@"{Probe}\tool.exe", $@"{Probe}\bundle.zip"]);
 
         CollectionAssert.AreEqual(new[] { Path.Combine(_dir, "tool.exe"), Path.Combine(_dir, "bundle.zip") }, paths);
-    }
+    });
 
     [TestMethod]
     public void AChangeToALocationsFile_StaysOnTheLocationsPath_SoItGoesThroughTheLocation()
@@ -203,7 +204,7 @@ public class VirtualBackingActionTests
     }
 
     [TestMethod]
-    public async Task AShellVerbAndAnExternalProgram_AreHandedALocationsFileByItsWindowsFolder()
+    public void AShellVerbAndAnExternalProgram_AreHandedALocationsFileByItsWindowsFolder() => AsyncPump.Run(async () =>
     {
         var vfs  = Workspace();
         var file = $@"{Probe}\tool.exe";
@@ -215,10 +216,10 @@ public class VirtualBackingActionTests
         Assert.AreEqual(Path.Combine(_dir, "tool.exe"), verb.FileName);
         Assert.AreEqual(Path.Combine(_dir, "tool.exe"), program!.Arguments.Trim('"'));
         Assert.AreEqual(_dir, program.WorkingDirectory, "it runs in the file's own folder, as Windows names it");
-    }
+    });
 
     [TestMethod]
-    public async Task APinnedVerbOrProgram_IsRebuiltWithTheWorkspacesFileSystem()
+    public void APinnedVerbOrProgram_IsRebuiltWithTheWorkspacesFileSystem() => AsyncPump.Run(async () =>
     {
         var vfs      = Workspace();
         var registry = new FileBrowserRuntime(NSubstitute.Substitute.For<IShellServices>(), NSubstitute.Substitute.For<IAIService>(),
@@ -232,5 +233,5 @@ public class VirtualBackingActionTests
 
         Assert.AreEqual(Path.Combine(_dir, "tool.exe"), (await verb.StartInfoAsync($@"{Probe}\tool.exe")).FileName);
         Assert.AreEqual(Path.Combine(_dir, "tool.exe"), (await app.StartInfoAsync([$@"{Probe}\tool.exe"]))!.Arguments.Trim('"'));
-    }
+    });
 }

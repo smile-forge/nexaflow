@@ -392,16 +392,17 @@ public class OptionsJourneyTests : OptionsOverlayJourney
         SelectSection(list, "OneDrive", "OneDriveOpt_AddFolder");
         CheckExists("Add folder…", "OneDriveOpt_AddFolder");
 
-        // The sandbox has no OneDrive, so the in-app picker opens on the user's own folder, already chosen: OK adds it.
+        // The in-app picker opens on the first sync folder, which is listed already, or on the user's own folder where there is none:
+        // the first folder inside it is chosen, which is neither.
         var added = 0;
         Check("Add folder… adds the folder picked in the in-app folder picker, as one that can be removed", () =>
         {
             added = CountOf("OneDriveOpt_RemoveFolder");
-            return PressNth("OneDriveOpt_AddFolder", 0) && PickOpenedFolder()
+            return PressNth("OneDriveOpt_AddFolder", 0) && PickFolderInside()
                 && WaitForFs(() => CountOf("OneDriveOpt_RemoveFolder") == added + 1, 5);
         });
         Check("Picking a listed folder again says it is listed rather than adding it twice", () =>
-            PressNth("OneDriveOpt_AddFolder", 0) && PickOpenedFolder()
+            PressNth("OneDriveOpt_AddFolder", 0) && PickFolderInside()
             && WaitForFs(() => Exists("OneDriveOpt_AddNotice"), 5) && CountOf("OneDriveOpt_RemoveFolder") == added + 1);
         Check("Its tick leaves it off This PC", () =>
         {
@@ -414,9 +415,18 @@ public class OptionsJourneyTests : OptionsOverlayJourney
             PressNth("OneDriveOpt_RemoveFolder", -1) && WaitForFs(() => CountOf("OneDriveOpt_RemoveFolder") == added, 5));
 
         // The picker reads its way to the folder it opens on before OK is offered.
-        bool PickOpenedFolder() =>
-            WaitFor(() => FindInAppWindows("FolderBrowser_Ok") is { IsEnabled: true } ok ? ok : null, 10) is not null
-            && PressInDialog("FolderBrowser_Ok");
+        bool PickFolderInside()
+        {
+            var picker = WaitFor(() => FindInAppWindows("FolderBrowser_Ok") is { IsEnabled: true } ok ? ok : null, 10);
+            while (picker is not null && picker.ControlType != FlaUI.Core.Definitions.ControlType.Window) picker = picker.Parent;
+            if (picker is null) return false;
+            if (WaitFor(() => picker.FindFirstDescendant(cf => cf.ByAutomationId("FileListView"))
+                                   ?.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem)), 5)
+                    ?.Patterns.SelectionItem.PatternOrDefault is not { } first) return false;
+            first.Select();
+            Wait.UntilInputIsProcessed();
+            return PressInDialog("FolderBrowser_Ok");
+        }
     }
 
     /// <summary>

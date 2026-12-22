@@ -6,6 +6,7 @@ using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 
@@ -32,7 +33,7 @@ public class FilePaneListingTests
     public void RemoveScratch() { try { Directory.Delete(_scratch, recursive: true); } catch { } }
 
     [TestMethod]
-    public async Task AFolderIsListed_FoldersFirst_ThenByName_AndCounted()
+    public void AFolderIsListed_FoldersFirst_ThenByName_AndCounted() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
@@ -40,10 +41,10 @@ public class FilePaneListingTests
         Assert.AreEqual(1, model.Listing.FolderCount);
         Assert.AreEqual(2, model.Listing.FileCount);
         Assert.IsFalse(model.Listing.IsLoadingEntries);
-    }
+    });
 
     [TestMethod]
-    public async Task SortingByAColumnTwice_TurnsItRound_AndFoldersStayFirst()
+    public void SortingByAColumnTwice_TurnsItRound_AndFoldersStayFirst() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
@@ -53,11 +54,11 @@ public class FilePaneListingTests
         model.Listing.SortBy(FilePaneSortKeys.Size);
         Assert.IsFalse(model.Listing.SortAscending);
         CollectionAssert.AreEqual(new[] { "zeta", "big.txt", "alpha.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task AHostListingFilesFirst_HasTheFilesBeforeTheFolders_EachInTheSortsOrder()
+    public void AHostListingFilesFirst_HasTheFilesBeforeTheFolders_EachInTheSortsOrder() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
@@ -68,11 +69,11 @@ public class FilePaneListingTests
         model.Listing.SortBy(FilePaneSortKeys.Size);
         CollectionAssert.AreEqual(new[] { "big.txt", "alpha.txt", "zeta" }, model.Listing.Entries.Select(e => e.Name).ToArray(),
                                   "turned round, the files are still first");
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task WhatThePlaceHides_IsLeftOutOfTheListAndTheTree_AndCounted_UntilThePaneShowsIt()
+    public void WhatThePlaceHides_IsLeftOutOfTheListAndTheTree_AndCounted_UntilThePaneShowsIt() => AsyncPump.Run(async () =>
     {
         var secret = Path.Combine(_scratch, "secret.txt");
         File.WriteAllText(secret, "s");
@@ -97,7 +98,7 @@ public class FilePaneListingTests
 
         CollectionAssert.AreEqual(new[] { "vault", "zeta", "alpha.txt", "big.txt", "secret.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
         Assert.AreEqual(0, model.Listing.HiddenFolderCount + model.Listing.HiddenFileCount);
-    }
+    });
 
     [TestMethod]
     public void AFilter_LetsThroughOnlyItsKind_AndNoFilterLetsThroughEverything()
@@ -116,7 +117,7 @@ public class FilePaneListingTests
     }
 
     [TestMethod]
-    public async Task TogglingAFilterTwice_ShowsEverythingAgain_AndBrowsingStartsTheNextFolderClean()
+    public void TogglingAFilterTwice_ShowsEverythingAgain_AndBrowsingStartsTheNextFolderClean() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
@@ -132,11 +133,11 @@ public class FilePaneListingTests
         Assert.AreEqual(FilePaneFilter.None, model.Listing.ActiveFilter);
         Assert.AreEqual(FilePaneSortKeys.Name, model.Listing.SortColumn);
         Assert.IsTrue(model.Listing.SortAscending);
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-reload-in-place")]
-    public async Task ReadingTheFolderAgain_KeepsTheRowsItShows_AndTakesOnWhatChanged()
+    public void ReadingTheFolderAgain_KeepsTheRowsItShows_AndTakesOnWhatChanged() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         var alpha = model.Listing.Entries.Single(e => e.Name == "alpha.txt");
@@ -147,10 +148,10 @@ public class FilePaneListingTests
 
         Assert.AreSame(alpha, model.Listing.Entries.Single(e => e.Name == "alpha.txt"), "the row the reader is looking at stays");
         Assert.AreEqual(14L, alpha.Size, "and says what the new reading says");
-    }
+    });
 
     [TestMethod]
-    public async Task AChangeTheShellReports_IsReadInPlace_WhileTheViewIsShown()
+    public void AChangeTheShellReports_IsReadInPlace_WhileTheViewIsShown() => AsyncPump.Run(async () =>
     {
         var shell = ModelHarness.Shell();
         Action<FolderChange>? changed = null;
@@ -166,10 +167,10 @@ public class FilePaneListingTests
 
         CollectionAssert.Contains(model.Listing.Entries.Select(e => e.Name).ToArray(), "new.txt");
         Assert.AreEqual(3, model.Listing.FileCount);
-    }
+    });
 
     [TestMethod]
-    public async Task AFolderTheShellIsChanging_IsNotRead_AndItsClearingIsAnnounced()
+    public void AFolderTheShellIsChanging_IsNotRead_AndItsClearingIsAnnounced() => AsyncPump.Run(async () =>
     {
         var shell = ModelHarness.Shell();
         shell.GetFolderBusyMessage(_scratch).Returns("Deleting…");
@@ -190,7 +191,7 @@ public class FilePaneListingTests
 
         Assert.IsTrue(cleared);
         Assert.IsFalse(model.Listing.IsFolderBusy);
-    }
+    });
 
     // ── Outline ──────────────────────────────────────────────────────────────────
 
@@ -212,7 +213,7 @@ public class FilePaneListingTests
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task AnOutline_OpensAFolderBeneathItself_ALevelDeeper_AndShutsItAgain()
+    public void AnOutline_OpensAFolderBeneathItself_ALevelDeeper_AndShutsItAgain() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
 
@@ -223,11 +224,11 @@ public class FilePaneListingTests
 
         await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "zeta"));
         CollectionAssert.AreEqual(new[] { "zeta", "alpha.txt", "big.txt" }, Shown(model));
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task OpeningAFolderOfAnOutline_OpensItInPlace_RatherThanGoingThere()
+    public void OpeningAFolderOfAnOutline_OpensItInPlace_RatherThanGoingThere() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
 
@@ -235,11 +236,11 @@ public class FilePaneListingTests
 
         Assert.AreEqual(_scratch, model.Pane.CurrentPath);
         CollectionAssert.Contains(Shown(model), "  b.txt");
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task SortingAnOutline_SortsEachFolderAmongItsOwn_KeepingItsRowsBeneathIt()
+    public void SortingAnOutline_SortsEachFolderAmongItsOwn_KeepingItsRowsBeneathIt() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
         await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "zeta"));
@@ -247,11 +248,11 @@ public class FilePaneListingTests
         model.Listing.SortBy(FilePaneSortKeys.Name);   // already by name: turned round
         CollectionAssert.AreEqual(new[] { "zeta", "  inner", "  b.txt", "big.txt", "alpha.txt" }, Shown(model),
                                   "folders first at every level, each level turned round, each folder's rows still beneath it");
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task ReadingAnOutlineAgain_OpensAgainTheFoldersThatWereOpen()
+    public void ReadingAnOutlineAgain_OpensAgainTheFoldersThatWereOpen() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
         await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "zeta"));
@@ -262,11 +263,11 @@ public class FilePaneListingTests
         await model.Listing.EntriesLoaded;
 
         CollectionAssert.AreEqual(new[] { "zeta", "  inner", "    deep.txt", "  b.txt", "  c.txt", "alpha.txt", "big.txt" }, Shown(model));
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task RevealingAPath_OpensEveryFolderOnTheWayToIt()
+    public void RevealingAPath_OpensEveryFolderOnTheWayToIt() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
 
@@ -275,11 +276,11 @@ public class FilePaneListingTests
         Assert.AreEqual("deep.txt", deep?.Name);
         Assert.AreEqual(2, deep!.Depth);
         Assert.IsTrue(Row(model, "zeta").IsExpanded && Row(model, "inner").IsExpanded);
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task AFolderShutAndOpenedAgain_IsPutBackAsItWas_NotReadAgain()
+    public void AFolderShutAndOpenedAgain_IsPutBackAsItWas_NotReadAgain() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
         var zeta  = Row(model, "zeta");
@@ -292,11 +293,11 @@ public class FilePaneListingTests
 
         CollectionAssert.AreEqual(new[] { "zeta", "  inner", "    deep.txt", "  b.txt", "alpha.txt", "big.txt" }, Shown(model),
                                   "what it held is put back, the folder opened inside it still open; reading the place again is what reads it");
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task RightAndLeft_OpenAndGoIntoAFolder_ThenShutItAndGoOutToIt()
+    public void RightAndLeft_OpenAndGoIntoAFolder_ThenShutItAndGoOutToIt() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
         var zeta  = Row(model, "zeta");
@@ -308,11 +309,11 @@ public class FilePaneListingTests
         Assert.AreSame(zeta, model.Listing.StepOut(Row(model, "b.txt")), "Left on a row inside goes out to its folder");
         Assert.IsNull(model.Listing.StepOut(zeta), "Left on an open folder shuts it");
         Assert.IsFalse(zeta.IsExpanded);
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
-    public async Task ShuttingAFolder_SaysWhichRowsAreGoingFromBeneathIt_BeforeTheyGo()
+    public void ShuttingAFolder_SaysWhichRowsAreGoingFromBeneathIt_BeforeTheyGo() => AsyncPump.Run(async () =>
     {
         var model = await OutlineAsync();
         var zeta  = Row(model, "zeta");
@@ -323,7 +324,7 @@ public class FilePaneListingTests
         model.Listing.Collapse(zeta);
 
         CollectionAssert.AreEqual(new[] { "inner", "b.txt" }, going, "told while the rows are still listed, so a view can see its selection among them");
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-engine")]

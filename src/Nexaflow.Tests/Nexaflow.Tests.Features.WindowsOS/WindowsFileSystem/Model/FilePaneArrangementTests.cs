@@ -2,6 +2,7 @@ using System.IO;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
 using Nexaflow.Localization;
+using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
@@ -62,7 +63,7 @@ public class FilePaneArrangementTests
     ];
 
     [TestMethod]
-    public async Task Headings_GatherTheirRows_AShutOneHidesThem_AndThePlacesOwnRowsAreUntouched()
+    public void Headings_GatherTheirRows_AShutOneHidesThem_AndThePlacesOwnRowsAreUntouched() => AsyncPump.Run(async () =>
     {
         var model = await ArrangedAsync(_scratch);
 
@@ -75,11 +76,11 @@ public class FilePaneArrangementTests
         Assert.AreEqual("7", rest.CountLabel, "a heading counts each of a stack's files");
         model.Listing.ToggleSection(rest);
         CollectionAssert.AreEqual(new[] { "# Texts", "alpha.txt", "big.txt", "# The rest", "zeta", "[6]" }, Shown(model));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-stacks")]
-    public async Task AStack_OpensItsFilesBeneathIt_AndChosen_StandsForThemAll()
+    public void AStack_OpensItsFilesBeneathIt_AndChosen_StandsForThemAll() => AsyncPump.Run(async () =>
     {
         var model = await ArrangedAsync(_scratch);
         model.Listing.ToggleSection(model.Listing.Shown.OfType<FilePaneSection>().Last());
@@ -99,10 +100,10 @@ public class FilePaneArrangementTests
 
         model.Listing.ToggleStack(stack);
         Assert.IsFalse(Shown(model).Contains("shot_001.png"), "shut, they go back into it");
-    }
+    });
 
     [TestMethod]
-    public async Task ARowShutAway_IsUnfolded_ToBeChosen()
+    public void ARowShutAway_IsUnfolded_ToBeChosen() => AsyncPump.Run(async () =>
     {
         var model = await ArrangedAsync(_scratch);
         var shot  = model.Listing.Entries.Single(entry => entry.Name == "shot_003.png");
@@ -110,10 +111,10 @@ public class FilePaneArrangementTests
 
         Assert.IsTrue(model.Listing.Unfold(shot));
         Assert.IsTrue(model.Listing.Shown.Contains(shot), "its heading and its stack are opened");
-    }
+    });
 
     [TestMethod]
-    public async Task AColumnChosen_PutsTheArrangementAside_UntilTheReaderGoesSomewhereElse()
+    public void AColumnChosen_PutsTheArrangementAside_UntilTheReaderGoesSomewhereElse() => AsyncPump.Run(async () =>
     {
         var model = await ArrangedAsync(_scratch);
 
@@ -127,10 +128,10 @@ public class FilePaneArrangementTests
         await model.Navigation.Browsing;
         await model.Listing.EntriesLoaded;
         Assert.IsTrue(model.Listing.IsArranged, "somewhere else, the arrangement is back");
-    }
+    });
 
     [TestMethod]
-    public async Task AnArrangementAskedForAfterAColumn_TakesThePlaceBack()
+    public void AnArrangementAskedForAfterAColumn_TakesThePlaceBack() => AsyncPump.Run(async () =>
     {
         var model = await ArrangedAsync(_scratch);
         model.Listing.SortBy(FilePaneSortKeys.Size);
@@ -140,7 +141,7 @@ public class FilePaneArrangementTests
 
         Assert.IsTrue(model.Listing.IsArranged, "switched on again, it is the reader's latest choice");
         CollectionAssert.AreEqual(new[] { "# Texts", "alpha.txt", "big.txt", "# The rest" }, Shown(model));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-stacks")]

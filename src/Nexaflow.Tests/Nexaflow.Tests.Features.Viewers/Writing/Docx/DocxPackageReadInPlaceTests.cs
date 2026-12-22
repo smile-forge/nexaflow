@@ -2,6 +2,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 
+using Nexaflow.Features.Compressed.Handlers;
+using Nexaflow.Features.Writing.Docx;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents.Docx;
 using Nexaflow.Markdown.Editing;
@@ -103,6 +105,23 @@ public class DocxPackageReadInPlaceTests
         StringAssert.StartsWith(text, "<?docx-part /[Content_Types].xml?>\n");
         StringAssert.Contains(text, "<?docx-part /word/styles.xml utf-16 bom?>\n" + Styles, "a part in UTF-16 is read as its characters, its line naming how its bytes are written");
         StringAssert.Contains(text, "<?docx-part /word/document.xml bom?>\n" + Body(), "the main document last, as written");
+    }
+
+    /// <summary>What a package's parts are said to be does not make it a Word document: a part written in Word's markup does.</summary>
+    [TestMethod]
+    [DataRow("text.docx", true)]
+    [DataRow("strict.docx", true)]
+    [DataRow("relocated.docx", true)]
+    [DataRow("empty.docx", true)]
+    [DataRow("template.dotx", true)]
+    [DataRow("not-word.docx", false)]
+    public async Task APackageHoldingNoWordMarkup_IsRefused(string sample, bool opens)
+    {
+        var vfs = new VirtualFileSystem();
+        vfs.RegisterHandler(new ZipArchiveHandler());
+        var read = await DocxPackage.UnpackAsync(vfs, TestSampleData.Path("office", sample), Path.Combine(_folder, "unpacked"));
+
+        Assert.AreEqual(opens, new DocxWritingFormat().ReasonNotOpened(read.Document) is null);
     }
 
     [TestMethod]

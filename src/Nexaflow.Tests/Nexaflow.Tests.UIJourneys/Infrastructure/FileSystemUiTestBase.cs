@@ -114,7 +114,9 @@ public abstract class FileSystemUiTestBase : UITestBase
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed < TimeSpan.FromSeconds(seconds))
         {
-            if (condition()) return true;
+            // A window torn down while the tree is walked — a web page's, as its tab closes — ends the walk with an error: not yet.
+            try { if (condition()) return true; }
+            catch (System.Runtime.InteropServices.COMException) { }
             System.Threading.Thread.Sleep(150);
         }
         return condition();
@@ -150,7 +152,7 @@ public abstract class FileSystemUiTestBase : UITestBase
 
         AutomationElement? Shown(int wait) => WaitFor(() => list.FindFirstDescendant(cf => cf.ByName(name)), wait);
 
-        var cell = Shown(Math.Min(seconds, 3));
+        var cell = Shown(Math.Min(seconds, 3)) ?? (OpenStackHolding(name, 1) ? Shown(1) : null);
         if (cell is null && list.Patterns.Scroll.PatternOrDefault is { } scroll && scroll.VerticallyScrollable.Value)
         {
             scroll.SetScrollPercent(-1, 0);   // -1: leave the horizontal position as it is
@@ -165,5 +167,26 @@ public abstract class FileSystemUiTestBase : UITestBase
         }
         cell?.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
         return cell;
+    }
+
+    /// <summary>
+    /// Waits for <paramref name="fileName"/> to be listed, opening the stack Smart gathered it into where it is in one: files named alike are
+    /// one row until its chevron opens them beneath it. Returns whether a stack was opened.
+    /// </summary>
+    protected bool OpenStackHolding(string fileName, int seconds = 5)
+    {
+        if (WaitForId("FileListView", seconds) is not { } list) return false;
+
+        static string Shape(string name) => System.Text.RegularExpressions.Regex.Replace(name, "[0-9]+", "#");
+
+        AutomationElement? stack = null;
+        WaitFor(() => list.FindFirstDescendant(cf => cf.ByName(fileName))
+                      ?? (stack = list.FindAllDescendants(cf => cf.ByAutomationId("FileList_StackToggle"))
+                                      .FirstOrDefault(toggle => Shape(toggle.Name.Split(" \u2013 ")[0]) == Shape(fileName))), seconds);
+        if (stack is null) return false;
+
+        stack.AsButton().Invoke();
+        Wait.UntilInputIsProcessed();
+        return true;
     }
 }

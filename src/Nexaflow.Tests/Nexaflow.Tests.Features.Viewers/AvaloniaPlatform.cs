@@ -30,6 +30,10 @@ public static class AvaloniaPlatform
             try
             {
                 ViewersAvaloniaApp.BuildAvaloniaApp().SetupWithoutStarting();
+
+                // Made here, as the app's first window makes it: Avalonia makes its font manager when it is first asked for and holds nobody off
+                // meanwhile, so two tests asking at once each make one, and the faces made known to the one let go of are found by no test after.
+                _ = Avalonia.Media.FontManager.Current;
             }
             catch (Exception e)
             {

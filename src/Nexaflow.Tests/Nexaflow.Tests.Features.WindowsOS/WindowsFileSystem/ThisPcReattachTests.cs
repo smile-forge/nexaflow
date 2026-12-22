@@ -1,5 +1,6 @@
 using System.Linq;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
@@ -20,7 +21,7 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem;
 public class ThisPcReattachTests
 {
     [TestMethod]
-    public async Task ReattachingWithNothingChanged_KeepsTheRowsItAlreadyHad()
+    public void ReattachingWithNothingChanged_KeepsTheRowsItAlreadyHad() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm = await fx.ThisPcAsync();
@@ -36,7 +37,7 @@ public class ThisPcReattachTests
         // the same list, and it is the rebuild — not the contents — this is about.
         CollectionAssert.AreEqual(before, vm.Model.Listing.Entries.ToArray(),
             "the rows were rebuilt for a This PC nothing had changed about");
-    }
+    });
 
     /// <summary>The view put on screen: it attaches the tab to the shell and shows the pane, which follows This PC.</summary>
     private static void Show(FileSystemViewModel vm)
@@ -53,7 +54,7 @@ public class ThisPcReattachTests
     }
 
     [TestMethod]
-    public async Task ReattachingAfterALocationAppeared_RebuildsTheRows()
+    public void ReattachingAfterALocationAppeared_RebuildsTheRows() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm = await fx.ThisPcAsync();
@@ -68,10 +69,10 @@ public class ThisPcReattachTests
         Assert.AreEqual(before + 1, vm.Model.Listing.Entries.Count);
         Assert.IsTrue(vm.Model.Listing.Entries.Any(e => e.Path == arrived.VirtualRoot),
             "a location that appeared while the tab was away never showed up");
-    }
+    });
 
     [TestMethod]
-    public async Task ReattachingAfterALocationWentAway_RebuildsTheRows()
+    public void ReattachingAfterALocationWentAway_RebuildsTheRows() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var going = new ProvidedRootFixture();
@@ -87,5 +88,5 @@ public class ThisPcReattachTests
 
         Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Path == going.VirtualRoot),
             "a location that went while the tab was away is still listed");
-    }
+    });
 }

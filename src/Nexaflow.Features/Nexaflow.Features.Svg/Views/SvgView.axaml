@@ -47,7 +47,7 @@
             </viewport:PanZoomSurface>
 
             <Border x:Name="Problem" Classes="problem" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorMessage}"/>
+                <TextBlock Text="{Binding ErrorMessage}" AutomationProperties.AutomationId="Svg_Problem"/>
             </Border>
         </Panel>
 

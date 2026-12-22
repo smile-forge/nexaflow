@@ -16,6 +16,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.Common.FileSystems;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -68,7 +69,7 @@ public class FileOperationQueueTests
     // ── The reported bug ──────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task ThreeFoldersDroppedOneAfterAnotherAllArrive()
+    public void ThreeFoldersDroppedOneAfterAnotherAllArrive() => AsyncPump.Run(async () =>
     {
         var one   = Folder("one",   "a.txt");
         var two   = Folder("two",   "b.txt");
@@ -92,7 +93,7 @@ public class FileOperationQueueTests
         Assert.AreEqual("one/a.txt",   File.ReadAllText(Path.Combine(dest, "one",   "a.txt")));
         Assert.AreEqual("two/b.txt",   File.ReadAllText(Path.Combine(dest, "two",   "b.txt")));
         Assert.AreEqual("three/c.txt", File.ReadAllText(Path.Combine(dest, "three", "c.txt")));
-    }
+    });
 
     [TestMethod]
     public void EnqueueingReturnsBeforeTheWorkIsDone()
@@ -133,7 +134,7 @@ public class FileOperationQueueTests
     // ── Refusals ──────────────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task DroppingAFolderIntoItselfIsRefusedRatherThanAttempted()
+    public void DroppingAFolderIntoItselfIsRefusedRatherThanAttempted() => AsyncPump.Run(async () =>
     {
         var src   = Folder("src", "a.txt");
         var inner = Path.Combine(src, "inner");
@@ -145,7 +146,7 @@ public class FileOperationQueueTests
         Assert.IsNull(op, "nothing is queued when there is nothing legal to do");
         shell.Received().ShowError(Arg.Is<string>(s => s.Contains("into itself")));
         await Task.CompletedTask;
-    }
+    });
 
     [TestMethod]
     [CoversNode("file-pane-providers")]
@@ -165,7 +166,7 @@ public class FileOperationQueueTests
     }
 
     [TestMethod]
-    public async Task ANameAlreadyTakenIsRenamedRatherThanOverwritten()
+    public void ANameAlreadyTakenIsRenamedRatherThanOverwritten() => AsyncPump.Run(async () =>
     {
         var src  = Folder("src", "a.txt");
         var dest = Folder("dest");
@@ -178,12 +179,12 @@ public class FileOperationQueueTests
         Assert.AreEqual("already here", File.ReadAllText(Path.Combine(dest, "src", "a.txt")),
             "nothing that was already there is touched");
         Assert.AreEqual("src/a.txt", File.ReadAllText(Path.Combine(dest, "src (2)", "a.txt")));
-    }
+    });
 
     // ── Cancelling ────────────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task CancellingAMoveLeavesTheSourceWhereItIs()
+    public void CancellingAMoveLeavesTheSourceWhereItIs() => AsyncPump.Run(async () =>
     {
         var src  = Folder("src", "a.txt");
         var dest = Folder("dest");
@@ -194,7 +195,7 @@ public class FileOperationQueueTests
 
         Assert.AreEqual(FileOperationState.Cancelled, op.State);
         Assert.IsTrue(Directory.Exists(src));
-    }
+    });
 
     /// <summary>
     /// A stop that lands while the sources are still being measured is still a stop.
@@ -212,7 +213,7 @@ public class FileOperationQueueTests
     /// </para>
     /// </summary>
     [TestMethod]
-    public async Task CancellingWhileTheSourcesAreStillBeingMeasuredIsAStopNotAFailure()
+    public void CancellingWhileTheSourcesAreStillBeingMeasuredIsAStopNotAFailure() => AsyncPump.Run(async () =>
     {
         var src  = Folder("src");
         for (var i = 0; i < 4_000; i++)
@@ -232,7 +233,7 @@ public class FileOperationQueueTests
         Assert.AreEqual(FileOperationState.Cancelled, op.State,
             "a cancelled scan is a cancellation, not a fault");
         Assert.IsFalse(op.HasProblems, "and it has nothing to report as a problem");
-    }
+    });
 
     /// <summary>
     /// A cancel is heard long before the run can actually stop — the engine only looks between files —
@@ -276,7 +277,7 @@ public class FileOperationQueueTests
     /// every completed operation looked unfinished and was left alone.
     /// </summary>
     [TestMethod]
-    public async Task ACleanCopyTakesItsOwnRowAwayAfterwards()
+    public void ACleanCopyTakesItsOwnRowAwayAfterwards() => AsyncPump.Run(async () =>
     {
         var src   = Folder("src", "a.txt");
         var dest  = Folder("dest");
@@ -291,7 +292,7 @@ public class FileOperationQueueTests
 
         Assert.IsTrue(await Settles(() => !queue.Operations.Contains(op)),
                       "a finished row clears itself out of the way rather than accumulating");
-    }
+    });
 
     /// <summary>
     /// A row that has stopped must stop looking like one that is working. The bar is indeterminate while

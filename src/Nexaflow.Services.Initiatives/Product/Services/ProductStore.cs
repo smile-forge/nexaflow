@@ -256,13 +256,22 @@ public sealed class ProductStore
 
     // ── IO ─────────────────────────────────────────────────────────────────
 
-    private static T? Read<T>(string fullPath) where T : class =>
-        File.Exists(fullPath) ? JsonSerializer.Deserialize<T>(File.ReadAllText(fullPath), Json) : null;
+    private static T? Read<T>(string fullPath) where T : class
+    {
+        string written;
+        using (ProductFileTurn.At(fullPath))
+        {
+            if (!File.Exists(fullPath)) return null;
+            written = File.ReadAllText(fullPath);
+        }
+        return JsonSerializer.Deserialize<T>(written, Json);
+    }
 
     private static void Write(string fullPath, object value)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        File.WriteAllText(fullPath, JsonSerializer.Serialize(value, Json));
+        var written = JsonSerializer.Serialize(value, Json);
+        using (ProductFileTurn.At(fullPath)) File.WriteAllText(fullPath, written);
     }
 
     private static string Slug(string s)

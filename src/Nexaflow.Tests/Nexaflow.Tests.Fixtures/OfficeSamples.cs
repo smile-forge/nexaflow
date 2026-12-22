@@ -87,16 +87,16 @@ public sealed class OfficeSamples : ISampleSet
         SampleFile.Raw("not-word.docx", Package(
             ("[Content_Types].xml", ContentTypes("/xl/workbook.xml")),
             ("_rels/.rels", Rels(($"{Rel}/officeDocument", "xl/workbook.xml"))),
-            ("xl/workbook.xml", """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>"""))),
+            ("xl/workbook.xml", """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>"""))) with { Refused = true },
         SampleFile.Raw("malformed.docx", Package(
             ("[Content_Types].xml", ContentTypes("/word/document.xml")),
             ("_rels/.rels", Rels(($"{Rel}/officeDocument", "word/document.xml"))),
             ("word/document.xml", $"""<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>partial</w:t></w:r></w:p><w:p><w:r><w:t>broken"""))),
         // A template: the same WordprocessingML, its main part's type saying so.
         SampleFile.Raw("template.dotx", Kind("application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml", TemplateNeedle)),
-        SampleFile.Raw("corrupt.docx", Encoding.UTF8.GetBytes("this is not a zip archive")),
+        SampleFile.Raw("corrupt.docx", Encoding.UTF8.GetBytes("this is not a zip archive")) with { Refused = true },
         // What Word writes for a password-protected document: an OLE compound file, not a zip.
-        SampleFile.Raw("encrypted.docx", [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, .. new byte[504]]),
+        SampleFile.Raw("encrypted.docx", [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, .. new byte[504]]) with { Refused = true },
     ];
 
     private static byte[] TextDocx()

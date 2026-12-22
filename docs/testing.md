@@ -1244,6 +1244,9 @@ reproducible and churn-free.
 1. Implement `ISampleSet` — pick a `SubDirectory`, return `SampleFile.Text`/`.Raw` entries.
 2. Register it in `TestSampleData.Sets`.
 3. Consume it from a test via `TestSampleData.Files("yourdir")` / `TestSampleData.Path("yourdir", "f")`.
+4. Mark a file made to be unreadable `with { Refused = true }`. The mouse and keyboard sweeps (`SampleSweepJourney`) open every
+   sample and fail on one whose viewer opens only to say it cannot show it — on its page, or in an error message — unless it is
+   marked, and then they fail unless it was refused.
 
 ## Per-file viewer UI tests
 

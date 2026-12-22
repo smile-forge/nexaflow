@@ -64,7 +64,7 @@ public class FileSystemSurfaceTests
 
     [TestMethod]
     [CoversNode("winfs-column-sort")]
-    public async Task ClickingANewColumnStartsAscending_AndClickingItAgainFlips()
+    public void ClickingANewColumnStartsAscending_AndClickingItAgainFlips() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
         var listing = vm.Model.Listing;
@@ -80,13 +80,13 @@ public class FileSystemSurfaceTests
 
         vm.Model.Pane.SortByCommand.Execute(FilePaneSortKeys.Modified);
         Assert.IsTrue(listing.SortAscending, "and moving on resets the direction rather than inheriting it");
-    }
+    });
 
     // ── Footer counts + quick filter ──────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("winfs-footer-filter")]
-    public async Task ClickingACountFiltersToThatKind_AndClickingItAgainClears()
+    public void ClickingACountFiltersToThatKind_AndClickingItAgainClears() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
 
@@ -95,11 +95,11 @@ public class FileSystemSurfaceTests
 
         vm.Model.Pane.ToggleFolderFilterCommand.Execute(null);
         Assert.AreEqual(FilePaneFilter.None, vm.Model.Listing.ActiveFilter, "the same tally again is how you get back out");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-footer-filter")]
-    public async Task TheTwoTalliesAreExclusive_YouCannotFilterToBothAtOnce()
+    public void TheTwoTalliesAreExclusive_YouCannotFilterToBothAtOnce() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
 
@@ -108,11 +108,11 @@ public class FileSystemSurfaceTests
 
         Assert.AreEqual(FilePaneFilter.FilesOnly, vm.Model.Listing.ActiveFilter,
                         "clicking the other tally switches to it — a filter showing neither kind shows nothing");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-footer-filter")]
-    public async Task TheCountsTakeTheSingularAndThePlural()
+    public void TheCountsTakeTheSingularAndThePlural() => AsyncPump.Run(async () =>
     {
         Directory.CreateDirectory(Path.Combine(_scratch, "one-folder"));
         File.WriteAllText(Path.Combine(_scratch, "a.txt"), "");
@@ -132,11 +132,11 @@ public class FileSystemSurfaceTests
             Assert.AreEqual(Str.Format("FilePane.Footer.FileCountMany", 2), vm.Model.Pane.FileCountText);
             Assert.IsTrue(vm.Model.Pane.ShowCountSeparator, "the dot between them only earns its place when both are there");
         });
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-footer-filter")]
-    public async Task SelectingRowsAddsACountInFront_AndDeselectingTakesItAway()
+    public void SelectingRowsAddsACountInFront_AndDeselectingTakesItAway() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
 
@@ -145,13 +145,13 @@ public class FileSystemSurfaceTests
 
         vm.Model.Pane.Selection = [];
         Assert.AreEqual(string.Empty, vm.Model.Pane.SelectionSummary);
-    }
+    });
 
     // ── Drag & drop ───────────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task TheDropTooltipSaysWhichWayItWillGo_AndWhere()
+    public void TheDropTooltipSaysWhichWayItWillGo_AndWhere() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
         var target = new FileSystemDropTarget(vm.Model);
@@ -161,29 +161,29 @@ public class FileSystemSurfaceTests
         Assert.AreEqual(Str.Format("WindowsFileSystem.Drop.MoveToFormat", "Projects"),
                         target.GetDropDescription("Projects", isMove: true),
                         "holding Shift turns a copy into a move — the tooltip is the only warning of that");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task DroppingOntoTheListRatherThanAFolderNamesTheCurrentOne()
+    public void DroppingOntoTheListRatherThanAFolderNamesTheCurrentOne() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
         var target = new FileSystemDropTarget(vm.Model);
 
         Assert.AreEqual(Str.Format("WindowsFileSystem.Drop.CopyToFormat", Path.GetFileName(_scratch)),
                         target.GetDropDescription(targetFolderName: null, isMove: false));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task OnlyAFileDropIsAccepted()
+    public void OnlyAFileDropIsAccepted() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
         var target = new FileSystemDropTarget(vm.Model);
 
         Assert.IsTrue(target.CanAcceptDrop(Files(new[] { @"C:\a.txt" })));
         Assert.IsFalse(target.CanAcceptDrop(new DragPayload((DragKinds.Text, (object)"hello"))));
-    }
+    });
 
     /// <summary>
     /// Dropping something onto itself is refused while the cursor is still over it, so the drop never
@@ -193,7 +193,7 @@ public class FileSystemSurfaceTests
     /// </summary>
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task ADropOntoTheThingBeingDraggedIsRefusedBeforeItHappens()
+    public void ADropOntoTheThingBeingDraggedIsRefusedBeforeItHappens() => AsyncPump.Run(async () =>
     {
         var folder = Path.Combine(_scratch, "folder");
         var other = Path.Combine(_scratch, "other");
@@ -215,11 +215,11 @@ public class FileSystemSurfaceTests
                        "the folder it already lives in is a real destination — that lands as \"Copy of folder\"");
         Assert.IsFalse(target.IsSelfDrop(dragged, string.Empty));
         Assert.IsFalse(target.IsSelfDrop(new DragPayload((DragKinds.Text, (object)"hello")), folder));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task DroppingCopiesTheFileIn_AndMovingTakesTheOriginal()
+    public void DroppingCopiesTheFileIn_AndMovingTakesTheOriginal() => AsyncPump.Run(async () =>
     {
         var source = Path.Combine(_scratch, "source");
         var dest = Path.Combine(_scratch, "dest");
@@ -245,11 +245,11 @@ public class FileSystemSurfaceTests
 
         Assert.IsTrue(File.Exists(Path.Combine(dest, "moved.txt")));
         Assert.IsFalse(File.Exists(moved));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task ASourceThatVanishedBetweenDragAndDropIsSkipped_NotReportedAsAFailure()
+    public void ASourceThatVanishedBetweenDragAndDropIsSkipped_NotReportedAsAFailure() => AsyncPump.Run(async () =>
     {
         var dest = Path.Combine(_scratch, "dest");
         Directory.CreateDirectory(dest);
@@ -261,13 +261,13 @@ public class FileSystemSurfaceTests
 
         shell.DidNotReceiveWithAnyArgs().ShowError(default!);
         Assert.AreEqual(0, vm.Operations.Operations.Count, "nothing was queued either");
-    }
+    });
 
     // ── Right-drag: the destination is asked, then told ───────────────────────
 
     [TestMethod]
     [CoversNode("winfs-right-drag-menu")]
-    public async Task ThePromptForARightDragNamesWhereItWouldLand_AndPromisesNothingYet()
+    public void ThePromptForARightDragNamesWhereItWouldLand_AndPromisesNothingYet() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
         var target = new FileSystemDropTarget(vm.Model);
@@ -276,11 +276,11 @@ public class FileSystemSurfaceTests
         Assert.AreEqual(Str.Format("WindowsFileSystem.Drop.ChoicePromptFormat", Path.GetFileName(_scratch)),
                         target.GetChoicePrompt(null),
                         "over the background it is the current folder that would receive the drop");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-right-drag-menu")]
-    public async Task OnlyAFileDropIsWorthOfferingAChoiceAbout()
+    public void OnlyAFileDropIsWorthOfferingAChoiceAbout() => AsyncPump.Run(async () =>
     {
         var dest = Path.Combine(_scratch, "dest");
         Directory.CreateDirectory(dest);
@@ -291,13 +291,13 @@ public class FileSystemSurfaceTests
         Assert.IsNull(target.Capture(Files(Array.Empty<string>()), dest));
         Assert.IsNull(target.Capture(Files(new[] { @"C:\a.txt" }), string.Empty),
                       "a drop that resolved no destination has no question to ask");
-    }
+    });
 
     private static DragPayload Files(string[] paths) => new((DragKinds.Files, paths));
 
     [TestMethod]
     [CoversNode("winfs-drag-drop")]
-    public async Task AFileThatCameAsContent_IsWrittenOutThenMovedIn()
+    public void AFileThatCameAsContent_IsWrittenOutThenMovedIn() => AsyncPump.Run(async () =>
     {
         var dest = Path.Combine(_scratch, "dest");
         Directory.CreateDirectory(dest);
@@ -309,11 +309,11 @@ public class FileSystemSurfaceTests
         await vm.Operations.Operations[^1].Completion;
 
         Assert.AreEqual("from a mail", File.ReadAllText(Path.Combine(dest, "attached.txt")));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-right-drag-menu")]
-    public async Task TheChosenActionIsTheOneCarriedOut_LongAfterTheDataObjectHasGone()
+    public void TheChosenActionIsTheOneCarriedOut_LongAfterTheDataObjectHasGone() => AsyncPump.Run(async () =>
     {
         var source = Path.Combine(_scratch, "source");
         var dest = Path.Combine(_scratch, "dest");
@@ -346,7 +346,7 @@ public class FileSystemSurfaceTests
 
         Assert.IsTrue(File.Exists(Path.Combine(dest, "moved.txt")));
         Assert.IsFalse(File.Exists(moved), "choosing Move takes it");
-    }
+    });
 
     /// <summary>
     /// The reported bug, as an assertion: right-drag a folder in, choose Copy, and it arrives — then
@@ -356,7 +356,7 @@ public class FileSystemSurfaceTests
     /// </summary>
     [TestMethod]
     [CoversNode("winfs-right-drag-menu")]
-    public async Task AChosenDropIsCarriedOutOnce_HoweverManyTimesItIsAskedAgain()
+    public void AChosenDropIsCarriedOutOnce_HoweverManyTimesItIsAskedAgain() => AsyncPump.Run(async () =>
     {
         var source = Path.Combine(_scratch, "source");
         var dest = Path.Combine(_scratch, "dest");
@@ -385,7 +385,7 @@ public class FileSystemSurfaceTests
         Assert.IsTrue(Directory.Exists(Path.Combine(dest, "source")));
         Assert.IsFalse(Directory.Exists(Path.Combine(dest, "Copy of source")),
                        "a second copy would have landed beside the first under an auto-renamed name");
-    }
+    });
 
     /// <summary>
     /// Dropping onto the folder the sources already sit in: a copy lands beside them as "Copy of x", but
@@ -394,7 +394,7 @@ public class FileSystemSurfaceTests
     /// </summary>
     [TestMethod]
     [CoversNode("winfs-right-drag-menu")]
-    public async Task MovingSomethingToWhereItAlreadyIsIsNotOffered_ThoughCopyingItIs()
+    public void MovingSomethingToWhereItAlreadyIsIsNotOffered_ThoughCopyingItIs() => AsyncPump.Run(async () =>
     {
         var here = Path.Combine(_scratch, "here");
         Directory.CreateDirectory(here);
@@ -420,11 +420,11 @@ public class FileSystemSurfaceTests
 
         Assert.IsTrue(target.CanExecute(away, DropChoice.Copy));
         Assert.IsTrue(target.CanExecute(away, DropChoice.Move));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-right-drag-menu")]
-    public async Task AFolderDroppedIntoItselfIsOfferedNeither()
+    public void AFolderDroppedIntoItselfIsOfferedNeither() => AsyncPump.Run(async () =>
     {
         var folder = Path.Combine(_scratch, "folder");
         var inside = Path.Combine(folder, "inside");
@@ -438,7 +438,7 @@ public class FileSystemSurfaceTests
 
         Assert.IsFalse(target.CanExecute(plan, DropChoice.Copy));
         Assert.IsFalse(target.CanExecute(plan, DropChoice.Move));
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-right-drag-menu")]
@@ -455,7 +455,7 @@ public class FileSystemSurfaceTests
 
     [TestMethod]
     [CoversNode("winfs-ribbon-pin")]
-    public async Task PinningAFileActionCapturesTheFilesItWasAimedAt()
+    public void PinningAFileActionCapturesTheFilesItWasAimedAt() => AsyncPump.Run(async () =>
     {
         var (vm, shell) = await AtScratchAsync();
         vm.Model.Pane.Selection = [new FilePaneItem { Name = "a.txt", Path = @"C:\work\a.txt" },
@@ -465,11 +465,11 @@ public class FileSystemSurfaceTests
 
         CollectionAssert.AreEqual(new[] { @"C:\work\a.txt", @"C:\work\b.txt" }, paths,
                                   "the pin remembers the files, so pressing it later re-runs on the same ones");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-ribbon-pin")]
-    public async Task PinningAFolderActionCapturesTheFolder_NotWhateverWasSelectedInIt()
+    public void PinningAFolderActionCapturesTheFolder_NotWhateverWasSelectedInIt() => AsyncPump.Run(async () =>
     {
         var (vm, shell) = await AtScratchAsync();
         vm.Model.Pane.Selection = [new FilePaneItem { Name = "a.txt", Path = @"C:\work\a.txt" }];
@@ -480,11 +480,11 @@ public class FileSystemSurfaceTests
         CollectionAssert.AreEqual(new[] { _scratch }, paths,
                                   "a folder action acts on the directory — pinning the selection would " +
                                   "re-run it somewhere else entirely");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-ribbon-pin")]
-    public async Task PinningAShellVerb_GivesTheButtonItsProgramIcon()
+    public void PinningAShellVerb_GivesTheButtonItsProgramIcon() => AsyncPump.Run(async () =>
     {
         var (vm, shell) = await AtScratchAsync();
         vm.Model.Pane.Selection = [new FilePaneItem { Name = "a.txt", Path = @"C:\work\a.txt" }];
@@ -495,7 +495,7 @@ public class FileSystemSurfaceTests
 
         Assert.AreEqual(verb.Icon, button.Icon, "the glyph it shows until the picture is drawn");
         Assert.AreEqual(program, button.IconResource, "the verb's own program icon, as the action strip draws it");
-    }
+    });
 
     /// <summary>Pins <paramref name="action"/> and reads the paths off the payload. The payload type is
     /// internal to the feature, so its contents are read by name rather than cast.</summary>
@@ -533,7 +533,7 @@ public class FileSystemSurfaceTests
 
     [TestMethod]
     [CoversNode("winfs-create-folder")]
-    public async Task NewFolderMakesTheDirectoryVerbatim_WithNoExtensionAppended()
+    public void NewFolderMakesTheDirectoryVerbatim_WithNoExtensionAppended() => AsyncPump.Run(async () =>
     {
         var action = new NewFolderCreateAction(VirtualFileSystem.Instance);
 
@@ -543,23 +543,23 @@ public class FileSystemSurfaceTests
         Assert.IsTrue(Directory.Exists(made!));
         Assert.AreEqual(string.Empty, action.FileExtension,
                         "declaring no extension is what stops the host appending one to a folder name");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-create-folder")]
-    public async Task NewFolderRefusesANamelessCreate()
+    public void NewFolderRefusesANamelessCreate() => AsyncPump.Run(async () =>
     {
         var action = new NewFolderCreateAction(VirtualFileSystem.Instance);
 
         Assert.IsNull(await action.CreateItemAsync(_scratch, "   "));
         Assert.IsNull(await action.CreateItemAsync("", "docs"));
-    }
+    });
 
     // ── Context menu ──────────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("winfs-context-menu")]
-    public async Task RightClickingEmptySpaceOffersFolderActionsForTheCurrentFolder()
+    public void RightClickingEmptySpaceOffersFolderActionsForTheCurrentFolder() => AsyncPump.Run(async () =>
     {
         var (vm, _) = await AtScratchAsync();
 
@@ -569,7 +569,7 @@ public class FileSystemSurfaceTests
         var actions = vm.BuildContextActions([]);
 
         Assert.IsNotNull(actions);
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-context-menu")]

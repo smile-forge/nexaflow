@@ -129,6 +129,23 @@ public class NexaGridAutomationTests
         Assert.IsNull(h.Grid.EditingCell, "the value is committed, not left open");
     });
 
+    /// <summary>A row read once and then given other columns hands a reader the cells it shows now, not the ones it let go.</summary>
+    [TestMethod]
+    public void ARowsCells_AreThoseOfTheColumnsItHasNow() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>
+    {
+        var row = RowPeers(h.Grid)[1];
+        Assert.AreEqual(2, row.GetChildren().Count);
+
+        var name = h.Grid.Columns[0];
+        h.Grid.Columns.Remove(name);
+        h.Settle();
+        CollectionAssert.AreEqual(new[] { "1" }, RowPeers(h.Grid)[1].GetChildren().Select(c => c.GetName()).ToArray());
+
+        h.Grid.Columns.Insert(0, name);
+        h.Settle();
+        CollectionAssert.AreEqual(new[] { "row0001", "1" }, RowPeers(h.Grid)[1].GetChildren().Select(c => c.GetName()).ToArray());
+    });
+
     [TestMethod]
     public void InvokingAHeader_SortsByItsColumn() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>
     {

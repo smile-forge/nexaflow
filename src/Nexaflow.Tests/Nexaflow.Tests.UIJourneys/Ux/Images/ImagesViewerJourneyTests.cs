@@ -40,8 +40,11 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
 
     private void ViewerControls()
     {
+        // Copies of the samples: an edit is kept beside its picture, and the samples are every other test's too.
+        var folder = TestTemp.CreateSubdirectory("nexaflow-viewer-journey-").FullName;
+        foreach (var sample in TestSampleData.Files("images")) File.Copy(sample, Path.Combine(folder, Path.GetFileName(sample)));
         var file = Path.GetFileName(TestSampleData.Files("images").First());
-        var view = OpenFileVia(TestSampleData.Path("images"), file, "ShowImageAction", "ImageView");
+        var view = OpenFileVia(folder, file, "ShowImageAction", "ImageView");
         Assert.IsNotNull(view, "ImageView did not open via the 'As Image' action.");
 
         // The picture sits on its own pan/zoom surface, fitted to its room.

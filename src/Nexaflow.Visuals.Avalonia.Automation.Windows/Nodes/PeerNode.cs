@@ -4,6 +4,7 @@ using Nexaflow.Visuals.Avalonia.Automation.Windows.Bridge;
 using Nexaflow.Visuals.Avalonia.Automation.Windows.Interop;
 using Nexaflow.Visuals.Avalonia.Automation.Text;
 using Avp = Avalonia.Automation.Provider;
+using Avalonia.VisualTree;
 
 namespace Nexaflow.Visuals.Avalonia.Automation.Windows.Nodes;
 
@@ -106,10 +107,14 @@ internal partial class PeerNode : ElementNode, IRawElementProviderSimple2
         return null;
     }
 
-    /// <summary>The peer's bounds on the screen, as Avalonia puts them there; empty when it is on none.</summary>
+    /// <summary>
+    /// The peer's bounds on the screen, as Avalonia puts them there; empty when it is on none — as a control out of its window is, which
+    /// Avalonia refuses to place: a closing window lets go of itself first, then of the controls in it one after another, and each still says what changed in it.
+    /// </summary>
     internal UiaRect ScreenBounds()
     {
         var peer = Peer;
+        if (peer is ControlAutomationPeer { Owner: var control } && control.GetPresentationSource()?.RootVisual?.IsAttachedToVisualTree() is not true) return default;
 
         return peer.ToScreen(peer.GetBoundingRectangle()) is { } screen ? new UiaRect(screen.X, screen.Y, screen.Width, screen.Height) : default;
     }

@@ -2,6 +2,7 @@ using System.IO;
 using Nexaflow.Features.Text.FileActions;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Services;
+using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Features.WindowsFileSystem.Model;
 using Nexaflow.Tests.Fixtures;
 
@@ -34,7 +35,7 @@ public class DefaultActionOverrideTests
 
     [TestMethod]
     [TestCategory("Unit")]
-    public async Task AType_NothingClaims_SetToOpenAsText_OpensAsText()
+    public void AType_NothingClaims_SetToOpenAsText_OpensAsText() => AsyncPump.Run(async () =>
     {
         var file = Path.Combine(_scratch, "notes.journeyx");
         File.WriteAllBytes(file, [0, 1, 2, 3, 0, 255, 0, 7]);
@@ -49,5 +50,5 @@ public class DefaultActionOverrideTests
         Assert.IsInstanceOfType<DefaultOpening.ByAction>(chosen, "a type set to open as text opens in a viewer of the app's own");
         Assert.IsInstanceOfType<ShowTextAction>(((DefaultOpening.ByAction)chosen).Action, "the text viewer the editor offered, though the file holds bytes");
         Assert.IsTrue(chosen.IsOverride, "chosen because Options said so");
-    }
+    });
 }

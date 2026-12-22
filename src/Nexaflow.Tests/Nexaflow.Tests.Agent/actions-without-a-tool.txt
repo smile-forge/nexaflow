@@ -441,6 +441,7 @@ action:Email/Email_HtmlSourceBody  no-tool: a readout; read_email gives the mode
 action:Email/Email_PlainTextBody  no-tool: a readout; read_email gives the model the body text
 action:Email/Email_RenderedBody  no-tool: a readout; read_email gives the model the body text
 action:Email/EmailView  no-tool: the page itself, not something a user does
+action:Email/Email_Problem  no-tool: a readout, why the page cannot show its message
 action:Executable/Executable_AnalysisCards  no-tool: a readout; read_section gives the model the analysis cards
 action:Executable/Executable_DependencyDetail  no-tool: a readout; read_section gives the model the picked module's detail - read_section dependencies with 'module'
 action:Executable/Executable_DependencyDetailFunctions  no-tool: a readout; read_section gives the model the functions the importer uses - read_section dependencies with 'module'
@@ -463,6 +464,7 @@ action:Font/FontGlyphMap  no-tool: a readout; read_glyph_map gives the model the
 action:Font/FontPickerList  no-tool: a readout; list_installed_fonts gives the model the installed families
 action:Font/FontPickerSearch  no-tool: an input list_installed_fonts takes as 'filter'
 action:Font/FontView  no-tool: the page itself, not something a user does
+action:Font/Font_Problem  no-tool: a readout, why the page cannot show its font
 action:Git/Git_ActionResult  no-tool: a readout of what the user's own action did
 action:Git/Git_LastCommitLine  no-tool: a readout; the model is told it (git-ai-context)
 action:Git/Git_StatusLine  no-tool: a readout; the model is told it (git-ai-context)
@@ -474,6 +476,7 @@ action:Hdf5/Hdf5_ObjectDetails  no-tool: a readout; hdf5_describe gives the mode
 action:Hdf5/Hdf5_StorageDetails  no-tool: a readout; hdf5_describe gives the model the object's storage
 action:Hdf5/Hdf5_Table  no-tool: a readout; the page context holds the rows on screen and hdf5_read gives the model any part of the dataset
 action:Hdf5/Hdf5View  no-tool: the page itself, not something a user does
+action:Hdf5/Hdf5_Problem  no-tool: a readout, why the page cannot show its file
 action:Help/Help_Document  unreviewed
 action:Help/Help_OtherResults  unreviewed
 action:Help/Help_SearchBox  unreviewed
@@ -571,6 +574,7 @@ action:Logs/Log_Lines  no-tool: a readout of what the page shows, not something 
 action:Model3D/Model3D_Stage  no-tool: the viewport itself; capture_viewport_image gives the model what it draws
 action:Model3D/Model3DView  no-tool: the page itself, not something a user does
 action:Model3D/Model3D_NotRendered  no-tool: a readout of what the page shows, not something a user does
+action:Model3D/Model3D_Problem  no-tool: a readout, why the page cannot show its model
 action:Network/Net_Column_Detail  no-tool: visual - a column of the device list; the context lists every device with these
 action:Network/Net_Column_Device  no-tool: visual - a column of the device list; the context lists every device with these
 action:Network/Net_Column_FoundBy  no-tool: visual - a column of the device list; the context lists every device with these
@@ -853,6 +857,7 @@ action:Solver/Solver_TextInput  no-tool: the editor's text surface; solver_set_d
 action:Solver/SolverView  no-tool: the page itself
 action:Svg/Svg_Canvas  no-tool: the drawing itself; render_svg_image gives the model what it draws
 action:Svg/SvgView  no-tool: the page itself, not something a user does
+action:Svg/Svg_Problem  no-tool: a readout, why the page cannot show its drawing
 action:SystemInfo/EnvVars_Filter  no-tool: narrows the list on screen; search_page looks and show_search_results narrows it
 action:SystemInfo/EnvVars_List  no-tool: a readout; get_environment_variables lists them
 action:SystemInfo/EnvVars_NewEntry  no-tool: edits the list a PATH-like value is shown as, before it is saved; set_environment_variable writes the whole value
@@ -937,6 +942,7 @@ action:Video/Video_GenerateSeed  no-tool: an input the generate_video tool takes
 action:Video/Video_GenerateShape  no-tool: an input the generate_video tool takes as 'shape'
 action:Video/Video_GenerateSize  no-tool: an input the generate_video tool takes as 'resolution'
 action:Video/VideoView  no-tool: the page itself, not something a user does
+action:Video/Video_Problem  no-tool: a readout, why the page cannot show its video
 action:VirtualDisk/VirtualDisk_Contents  no-tool: a readout; list_files lists what is inside the image
 action:VirtualDisk/VirtualDisk_Format  no-tool: a readout; the page context names the image and its capacity
 action:VirtualDisk/VirtualDisk_Status  no-tool: a readout; each tool answers with the status it leaves

@@ -7,6 +7,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -37,7 +38,7 @@ public class ThisPcProvidedRowsTests
         => vm.Model.Listing.Entries.Single(e => e.Path == fx.VirtualRoot);
 
     [TestMethod]
-    public async Task AProvidedLocationAppearsAfterTheRealDrives()
+    public void AProvidedLocationAppearsAfterTheRealDrives() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm = await fx.ThisPcAsync();
@@ -45,10 +46,10 @@ public class ThisPcProvidedRowsTests
         var driveCount = DriveInfo.GetDrives().Length;
         Assert.AreEqual(driveCount + 1, vm.Model.Listing.Entries.Count);
         Assert.AreEqual(fx.Label, vm.Model.Listing.Entries[^1].Name, "provided rows follow the drives");
-    }
+    });
 
     [TestMethod]
-    public async Task AProvidedRowCarriesItsTypeAndCloudIcon()
+    public void AProvidedRowCarriesItsTypeAndCloudIcon() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var row = Row(fx, await fx.ThisPcAsync());
@@ -58,10 +59,10 @@ public class ThisPcProvidedRowsTests
         Assert.AreEqual(PlaceIcon.Cloud, row.Place.Icon);
         Assert.IsNotNull(row.Place, "it is a top-level This PC row, like a drive");
         Assert.IsTrue(row.IsFolder);
-    }
+    });
 
     [TestMethod]
-    public async Task AProvidedRowPointsAtItsVirtualRootNotTheRealFolder()
+    public void AProvidedRowPointsAtItsVirtualRootNotTheRealFolder() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm  = await fx.ThisPcAsync();
@@ -69,19 +70,19 @@ public class ThisPcProvidedRowsTests
 
         Assert.AreEqual(fx.VirtualRoot, row.Path);
         Assert.IsFalse(row.Path.Contains(fx.RealRoot, StringComparison.OrdinalIgnoreCase));
-    }
+    });
 
     [TestMethod]
-    public async Task AProvidedRowSettlesReadyWhenItsLocationIsThere()
+    public void AProvidedRowSettlesReadyWhenItsLocationIsThere() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var row = Row(fx, await fx.ThisPcAsync());
 
         await WaitForAsync(() => row.Place!.Status == PlaceStatus.Ready, "an existing location settles Ready");
-    }
+    });
 
     [TestMethod]
-    public async Task AProvidedRowSettlesUnavailableWhenItsLocationHasGone()
+    public void AProvidedRowSettlesUnavailableWhenItsLocationHasGone() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         Directory.Delete(fx.RealRoot, recursive: true);
@@ -90,10 +91,10 @@ public class ThisPcProvidedRowsTests
 
         await WaitForAsync(() => row.Place!.Status == PlaceStatus.Unavailable,
                            "a sync folder that has gone shows the unavailable badge rather than pretending to work");
-    }
+    });
 
     [TestMethod]
-    public async Task ARowWhoseDetailChanged_IsProbedAgain_AndAStoppedPlaceStillOpens()
+    public void ARowWhoseDetailChanged_IsProbedAgain_AndAStoppedPlaceStillOpens() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm = await fx.ThisPcAsync();
@@ -108,20 +109,20 @@ public class ThisPcProvidedRowsTests
         await WaitForAsync(() => Row(fx, vm).Place!.Status == PlaceStatus.Stopped,
                            "a row its contributor says has changed is probed again, though the rows themselves did not change");
         Assert.IsTrue(Row(fx, vm).Place!.HasChildren, "a stopped place still opens: opening it starts it");
-    }
+    });
 
     [TestMethod]
-    public async Task AProvidedRowShowsNoSizeBecauseWeDoNotWalkTheTreeToInventOne()
+    public void AProvidedRowShowsNoSizeBecauseWeDoNotWalkTheTreeToInventOne() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var row = Row(fx, await fx.ThisPcAsync());
 
         await WaitForAsync(() => row.Place!.Status == PlaceStatus.Ready, "settled");
         Assert.AreEqual(string.Empty, row.SizeLabel);
-    }
+    });
 
     [TestMethod]
-    public async Task ReturningToThisPcRefreshesTheProvidedRowWithoutDuplicatingIt()
+    public void ReturningToThisPcRefreshesTheProvidedRowWithoutDuplicatingIt() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm = await fx.ThisPcAsync();
@@ -133,20 +134,20 @@ public class ThisPcProvidedRowsTests
 
         Assert.AreEqual(before, vm.Model.Listing.Entries.Count);
         Assert.AreEqual(1, vm.Model.Listing.Entries.Count(e => e.Path == fx.VirtualRoot));
-    }
+    });
 
     [TestMethod]
-    public async Task WithNoProvidersThisPcIsExactlyTheDriveListItAlwaysWas()
+    public void WithNoProvidersThisPcIsExactlyTheDriveListItAlwaysWas() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture(withProvider: false);
         var vm = await fx.ThisPcAsync();
 
         Assert.AreEqual(DriveInfo.GetDrives().Length, vm.Model.Listing.Entries.Count);
         Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Path == fx.VirtualRoot));
-    }
+    });
 
     [TestMethod]
-    public async Task TheFolderTreeGetsANodeForTheProvidedLocation()
+    public void TheFolderTreeGetsANodeForTheProvidedLocation() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm = await fx.ThisPcAsync();
@@ -157,10 +158,10 @@ public class ThisPcProvidedRowsTests
         Assert.IsNotNull(node, "the provided location sits beside the drives in the tree");
         Assert.AreEqual(fx.Label, node!.Name);
         Assert.AreEqual(PlaceIcon.Cloud, node.Item!.Place!.Icon);
-    }
+    });
 
     [TestMethod]
-    public async Task AProvidedRowGetsTheThisPcContextMenuJustLikeADrive()
+    public void AProvidedRowGetsTheThisPcContextMenuJustLikeADrive() => AsyncPump.Run(async () =>
     {
         using var fx = new ProvidedRootFixture();
         var vm  = await fx.ThisPcAsync();
@@ -171,5 +172,5 @@ public class ThisPcProvidedRowsTests
         var actions = vm.BuildContextActions([row]);
 
         Assert.IsNotNull(actions);
-    }
+    });
 }

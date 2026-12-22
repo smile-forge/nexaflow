@@ -9,6 +9,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -51,7 +52,7 @@ public class TreeExpandToPathTests
         => vm.Model.Navigation.TreeRoots[0].Children.Single(c => c.Name == name);
 
     [TestMethod]
-    public async Task ExpandTo_Target_IsExpandedAndSelected()
+    public void ExpandTo_Target_IsExpandedAndSelected() => AsyncPump.Run(async () =>
     {
         var vm = await VmAsync();
 
@@ -60,12 +61,12 @@ public class TreeExpandToPathTests
         var target = Node(vm, "Datasets");
         Assert.AreSame(target, vm.Model.Navigation.SelectedTreeNode, "the target node should be selected");
         Assert.IsTrue(target.IsExpanded, "the target node should be expanded");
-    }
+    });
 
     [TestMethod]
     [DataRow("Data")]   // a strict string prefix of the target
     [DataRow("Dat")]    // …and a prefix of that prefix
-    public async Task ExpandTo_NamePrefixSibling_StaysCollapsed(string sibling)
+    public void ExpandTo_NamePrefixSibling_StaysCollapsed(string sibling) => AsyncPump.Run(async () =>
     {
         var vm = await VmAsync();
 
@@ -73,20 +74,20 @@ public class TreeExpandToPathTests
 
         Assert.IsFalse(Node(vm, sibling).IsExpanded,
             $"'{sibling}' only shares a name prefix with 'Datasets' — it is not an ancestor of it");
-    }
+    });
 
     [TestMethod]
-    public async Task ExpandTo_NamePrefixSibling_StaysUnselected()
+    public void ExpandTo_NamePrefixSibling_StaysUnselected() => AsyncPump.Run(async () =>
     {
         var vm = await VmAsync();
 
         await vm.ExpandToPathAsync(Path.Combine(_root, "Datasets"));
 
         Assert.AreNotSame(Node(vm, "Data"), vm.Model.Navigation.SelectedTreeNode);
-    }
+    });
 
     [TestMethod]
-    public async Task ExpandTo_NestedTarget_ExpandsRealAncestorOnly()
+    public void ExpandTo_NestedTarget_ExpandsRealAncestorOnly() => AsyncPump.Run(async () =>
     {
         var vm = await VmAsync();
 
@@ -94,5 +95,5 @@ public class TreeExpandToPathTests
 
         Assert.IsTrue(Node(vm, "Datasets").IsExpanded, "a real ancestor expands");
         Assert.IsFalse(Node(vm, "Data").IsExpanded, "a name-prefix sibling does not");
-    }
+    });
 }

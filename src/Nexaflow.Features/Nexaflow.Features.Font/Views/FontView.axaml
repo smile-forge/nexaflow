@@ -207,7 +207,7 @@
                                                FontSize="{Binding Options.PreviewSizeDip}" Foreground="{DynamicResource TextBrush}"
                                                TextWrapping="Wrap" IsVisible="{Binding CanRender}"/>
                                     <TextBlock Grid.Row="1" Text="{Binding LoadError}" Foreground="{DynamicResource DangerBrush}"
-                                               FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !CanRender}"/>
+                                               FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !CanRender}" AutomationProperties.AutomationId="Font_Problem"/>
 
                                     <!-- The specimen: alphabet, digits and symbols, small, to the right. -->
                                     <TextBlock Grid.Row="2" Text="{Binding Options.SpecimenText}" views:FontLooks.Look="{Binding SpecimenLook}"

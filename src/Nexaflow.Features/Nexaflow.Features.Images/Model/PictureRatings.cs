@@ -35,7 +35,7 @@ public sealed class PictureRatings(IVirtualFileSystem files, MetadataTransfer me
     {
         if (ImageContainers.FromExtension(path) is not (ImageContainer.Jpeg or ImageContainer.Png or ImageContainer.Webp or ImageContainer.Tiff))
             return RatingRefusal.Format;
-        if (files.IsOnLocation(path) || !ImageEditingServices.IsFileBacked(path)) return RatingRefusal.NotOnThisDisk;
+        if (files.IsOnLocation(path) || !IsInAFolderHere(path)) return RatingRefusal.NotOnThisDisk;
         return IsReadOnly(path) ? RatingRefusal.ReadOnly : RatingRefusal.None;
     }
 
@@ -112,10 +112,21 @@ public sealed class PictureRatings(IVirtualFileSystem files, MetadataTransfer me
         });
     }
 
+    /// <summary>Whether the picture is a file in a folder on this disk — not one in an archive. Its folder is asked for, since the picture
+    /// itself is not there for a moment as a rating's file is put in its place.</summary>
+    [LocalDiskOnly("whether the picture's folder is one on this disk")]
+    private static bool IsInAFolderHere(string path) => Path.GetDirectoryName(path) is { Length: > 0 } folder && Directory.Exists(folder);
+
+    /// <summary>Whether the file refuses a write. One not there is not read-only — for a moment, as a rating's file is put in its place, the
+    /// picture's is not — though its attributes, which are none, read as if it were.</summary>
     [LocalDiskOnly("whether the picture's own file on this disk can be written")]
     private static bool IsReadOnly(string path)
     {
-        try { return new FileInfo(path).IsReadOnly; }
+        try
+        {
+            var file = new FileInfo(path);
+            return file.Exists && file.IsReadOnly;
+        }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { return true; }
     }
 }

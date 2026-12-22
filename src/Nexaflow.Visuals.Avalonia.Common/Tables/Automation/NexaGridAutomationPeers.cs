@@ -158,6 +158,9 @@ public sealed class NexaGridRowAutomationPeer(NexaGridRow owner) : ControlAutoma
     /// <summary>The row turned into a heading or back: the cells it hands a reader are asked for again.</summary>
     internal void OnHeadingChanged() => InvalidateChildren();
 
+    /// <summary>The row's cells changed — its grid's columns are others, or others are on screen: they are asked for again.</summary>
+    internal void OnCellsChanged() => InvalidateChildren();
+
     // A heading's row reads as its heading alone: the cells it put away stand for no item, so a reader is never handed one.
     protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
         => Owner.Item is IGridSection

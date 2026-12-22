@@ -10,6 +10,7 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -104,17 +105,17 @@ public sealed class LocationBrowsingTests
     }
 
     [TestMethod]
-    public async Task AFolderOnALocationThatReportsPermissions_ShowsThem()
+    public void AFolderOnALocationThatReportsPermissions_ShowsThem() => AsyncPump.Run(async () =>
     {
         var onLocation = await AtAsync($@"{Root}\docs");
         Assert.IsTrue(onLocation.Model.Location.Folder!.ShowsPosix);
 
         var onDisk = await AtAsync(TestTemp.CreateSubdirectory("nexa-posix-").FullName);
         Assert.IsFalse(onDisk.Model.Location.Folder!.ShowsPosix, "a folder on this disk reports no permissions");
-    }
+    });
 
     [TestMethod]
-    public async Task NamesThatDifferOnlyByCase_AreTwoRows_AndStaySoWhenReadAgain()
+    public void NamesThatDifferOnlyByCase_AreTwoRows_AndStaySoWhenReadAgain() => AsyncPump.Run(async () =>
     {
         var vm = await AtAsync($@"{Root}\docs");
         CollectionAssert.AreEquivalent(new[] { "a.txt", "A.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
@@ -124,10 +125,10 @@ public sealed class LocationBrowsingTests
         await vm.EntriesLoaded;
 
         CollectionAssert.AreEquivalent(new[] { "a.txt", "A.txt", "b.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
-    }
+    });
 
     [TestMethod]
-    public async Task AFolderThatCannotBeRead_SaysWhy_AndTryingAgainReadsIt()
+    public void AFolderThatCannotBeRead_SaysWhy_AndTryingAgainReadsIt() => AsyncPump.Run(async () =>
     {
         await _vfs.CreateDirectoryAsync($@"{Root}\later");
         var vm = await AtAsync($@"{Root}\later");
@@ -147,7 +148,7 @@ public sealed class LocationBrowsingTests
 
         Assert.IsFalse(vm.Model.Pane.HasListingFailure);
         Assert.AreEqual("here.txt", vm.Model.Listing.Entries.Single().Name);
-    }
+    });
 
     [TestMethod]
     [DataRow(0b111_101_101, true, false, "drwxr-xr-x", DisplayName = "a folder anyone may enter")]
@@ -173,7 +174,7 @@ public sealed class LocationBrowsingTests
         => Assert.AreEqual(string.Empty, new FilePaneItem { Name = "x" }.PermissionsLabel);
 
     [TestMethod]
-    public async Task AFolderWindowsCanAlsoShow_IsStillWatchedThroughTheLocation()
+    public void AFolderWindowsCanAlsoShow_IsStillWatchedThroughTheLocation() => AsyncPump.Run(async () =>
     {
         ReachableAsAFolder();
         var vm = await AtAsync($@"{Root}\docs");
@@ -182,10 +183,10 @@ public sealed class LocationBrowsingTests
         vm.Model.Pane.Attach();
 
         _shell.DidNotReceiveWithAnyArgs().WatchFolder(default!, default!);
-    }
+    });
 
     [TestMethod]
-    public async Task TheAssistantsMove_TakesTheNameItWasGiven_NotTheOneWindowsWouldRead()
+    public void TheAssistantsMove_TakesTheNameItWasGiven_NotTheOneWindowsWouldRead() => AsyncPump.Run(async () =>
     {
         ReachableAsAFolder();
         await _vfs.WriteAllTextAsync($@"{Root}\docs\notes", "plain");
@@ -197,10 +198,10 @@ public sealed class LocationBrowsingTests
 
         Assert.AreEqual("dotted", await _vfs.ReadAllTextAsync($@"{Root}\docs\moved"));
         Assert.AreEqual("plain", await _vfs.ReadAllTextAsync($@"{Root}\docs\notes"), "its neighbour is untouched");
-    }
+    });
 
     [TestMethod]
-    public async Task TheAssistant_ReachesNoSiblingThatDiffersOnlyByCase()
+    public void TheAssistant_ReachesNoSiblingThatDiffersOnlyByCase() => AsyncPump.Run(async () =>
     {
         ReachableAsAFolder();
         await _vfs.CreateDirectoryAsync($@"{Root}\Docs");
@@ -212,10 +213,10 @@ public sealed class LocationBrowsingTests
 
         Assert.AreEqual("not given", await _vfs.ReadAllTextAsync($@"{Root}\Docs\secret"));
         Assert.IsFalse(await _vfs.ExistsAsync($@"{Root}\docs\taken"));
-    }
+    });
 
     [TestMethod]
-    public async Task TheAssistantsDelete_OnALocation_IsAskedForAsForGood_ThenDeletesThroughTheLocation()
+    public void TheAssistantsDelete_OnALocation_IsAskedForAsForGood_ThenDeletesThroughTheLocation() => AsyncPump.Run(async () =>
     {
         var share = ReachableAsAFolder();
         _shell.Runs();
@@ -237,7 +238,7 @@ public sealed class LocationBrowsingTests
         Assert.AreEqual("upper", await _vfs.ReadAllTextAsync($@"{Root}\docs\A.txt"), "only the name asked for, matched exactly");
         Assert.AreEqual(0, System.IO.Directory.GetFiles(share, "*", System.IO.SearchOption.AllDirectories).Length,
                         "nothing went through the Windows folder that shows the location");
-    }
+    });
 
     // ── Names typed for a location ──────────────────────────────────────────
 
@@ -245,7 +246,7 @@ public sealed class LocationBrowsingTests
     private static string Named(string folder, string name) => $@"{folder}\{LocationPath.EncodeSegment(name)}";
 
     [TestMethod]
-    public async Task Rename_ShowsALocationsNameAsItIs_AndNamesTheFileExactlyAsTyped()
+    public void Rename_ShowsALocationsNameAsItIs_AndNamesTheFileExactlyAsTyped() => AsyncPump.Run(async () =>
     {
         await _vfs.WriteAllTextAsync(Named($@"{Root}\docs", "a:b.txt"), "colon");
         string? shown = null;
@@ -262,10 +263,10 @@ public sealed class LocationBrowsingTests
 
         Assert.AreEqual("colon", await _vfs.ReadAllTextAsync(Named($@"{Root}\docs", "c:d %41.txt")), "named exactly as typed: '%41' is not 'A'");
         Assert.IsFalse(await _vfs.ExistsAsync($@"{Root}\docs\c%3Ad A.txt"));
-    }
+    });
 
     [TestMethod]
-    public async Task TheAssistantsRename_NamesTheFileExactlyAsAsked()
+    public void TheAssistantsRename_NamesTheFileExactlyAsAsked() => AsyncPump.Run(async () =>
     {
         var vm = await AtAsync($@"{Root}\docs");
 
@@ -274,19 +275,19 @@ public sealed class LocationBrowsingTests
 
         Assert.IsTrue(result.Success, result.ToString());
         Assert.AreEqual("lower", await _vfs.ReadAllTextAsync(Named($@"{Root}\docs", "x:y %41.txt")));
-    }
+    });
 
     [TestMethod]
-    public async Task New_NamesTheItemExactlyAsTyped_ALinuxNameIncluded()
+    public void New_NamesTheItemExactlyAsTyped_ALinuxNameIncluded() => AsyncPump.Run(async () =>
     {
         var folder = await new Nexaflow.Features.WindowsFileSystem.FileActions.NewFolderCreateAction(_vfs).CreateItemAsync($@"{Root}\docs", "n:m %41.");
 
         Assert.AreEqual(Named($@"{Root}\docs", "n:m %41."), folder);
         Assert.IsTrue(await _vfs.IsDirectoryAsync(Named($@"{Root}\docs", "n:m %41.")));
-    }
+    });
 
     [TestMethod]
-    public async Task ANameWindowsCannotHold_IsShownAsTheLocationHasIt_InTheListAndTheTree()
+    public void ANameWindowsCannotHold_IsShownAsTheLocationHasIt_InTheListAndTheTree() => AsyncPump.Run(async () =>
     {
         await _vfs.WriteAllTextAsync(_vfs.ChildPath($@"{Root}\docs", "at 12:30.txt"), "half past");
         await _vfs.CreateDirectoryAsync(_vfs.ChildPath($@"{Root}\docs", "q:3"));
@@ -300,7 +301,7 @@ public sealed class LocationBrowsingTests
         for (var i = 0; i < 200 && !node.Children.Any(c => c.Name == "q:3"); i++) await Task.Delay(10);
         CollectionAssert.Contains(node.Children.Select(c => c.Name).ToArray(), "q:3");
         Assert.AreEqual($@"{Root}\docs\q%3A3", node.Children.Single(c => c.Name == "q:3").Path);
-    }
+    });
 
     [TestMethod]
     public void ALink_ShowsWhereItPoints_AfterItsName()

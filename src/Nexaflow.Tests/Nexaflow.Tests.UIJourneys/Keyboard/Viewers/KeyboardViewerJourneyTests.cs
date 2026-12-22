@@ -55,15 +55,33 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
         if (list is null) return false;
 
         // Typing goes to the first name from the keyboard's row beginning with it, as Explorer's list does — bundle.tar can stay on
-        // bundle.tar.gz — and the arrows step to the name itself, Up when the name stopped on sorts after it.
+        // bundle.tar.gz — and the arrows step to the name itself.
         Keyboard.Type(name);
         Wait.UntilInputIsProcessed();
         if (!Retry.WhileFalse(() => SelectedName(list)?.StartsWith(name, StringComparison.OrdinalIgnoreCase) == true, TimeSpan.FromSeconds(5)).Result)
             return false;
-        for (var steps = 0; steps < 10 && SelectedName(list) is { } on && on != name; steps++)
+        // Files named alike are one row, named from the first to the last, until Right opens them beneath it.
+        if (SelectedName(list)?.StartsWith(name + " \u2013 ", StringComparison.OrdinalIgnoreCase) == true)
         {
-            Keyboard.Type(string.Compare(on, name, StringComparison.OrdinalIgnoreCase) > 0 ? VirtualKeyShort.UP : VirtualKeyShort.DOWN);
+            Keyboard.Type(VirtualKeyShort.RIGHT);
             Wait.UntilInputIsProcessed();
+            Keyboard.Type(VirtualKeyShort.DOWN);
+            Wait.UntilInputIsProcessed();
+        }
+        // Smart lists what was opened lately first, so the name itself may stand either side: the list is walked down from its top.
+        if (SelectedName(list) != name)
+        {
+            Keyboard.Type(VirtualKeyShort.HOME);
+            Wait.UntilInputIsProcessed();
+            var stood = 0;   // a heading, or the list's end, leaves the name where it was
+            for (var on = SelectedName(list); on != name && stood < 3;)
+            {
+                Keyboard.Type(VirtualKeyShort.DOWN);
+                Wait.UntilInputIsProcessed();
+                var next = SelectedName(list);
+                stood = next == on ? stood + 1 : 0;
+                on = next;
+            }
         }
         if (SelectedName(list) != name) return false;
 

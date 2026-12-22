@@ -10,7 +10,7 @@ namespace Nexaflow.Features.WindowsFileSystem;
 
 /// <summary>
 /// Handles path-navigation queries in a FileSystem tab.
-/// Accepts: absolute paths (when root is This PC or same drive), a location's address (<c>sftp://adam@nas/home</c>) or a
+/// Accepts: absolute paths, on any drive or share, a location's address (<c>sftp://adam@nas/home</c>) or a
 /// path the file system names (<c>::docs\…</c>), paths relative to the current folder or the root, and
 /// environment-variable paths (%AppData%, etc.). Rejects anything containing wildcards — those belong to the search
 /// handlers. Scoring asks nothing of the disk: it runs on every keystroke, and on a location every question is a round
@@ -142,12 +142,14 @@ public sealed class FileSystemQueryHandler : IQueryHandler
         catch { return null; }
     }
 
-    // Absolute path is acceptable when:
-    //   - in This PC mode (can navigate to any drive)
-    //   - root is empty (navigated out of This PC, no fixed root)
-    //   - the path's drive matches the current root's drive
+    // A rooted path is this tab's to open when:
+    //   - it is written whole, its drive or its share included: it names one place, wherever the tab is rooted
+    //   - in This PC mode, or with no fixed root (navigated out of This PC)
+    //   - it names only the drive the tab is rooted on ("C:")
+    // What is left — "/Music", which names a page — is for the other handlers.
     private static bool IsAcceptableDrive(string path, FileSystemViewModel fs)
     {
+        if (Path.IsPathFullyQualified(path)) return true;
         if (fs.IsThisPcMode) return true;
         if (string.IsNullOrEmpty(fs.RootPath)) return true;
 

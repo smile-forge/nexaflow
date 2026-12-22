@@ -6,6 +6,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Shell;
 using Nexaflow.Tests.Features.WindowsFileSystem.Model;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -42,29 +43,29 @@ public class WindowsFileSystemProviderTests
     }
 
     [TestMethod]
-    public async Task AFolder_IsTypedAsTheShellNamesAFolder()
+    public void AFolder_IsTypedAsTheShellNamesAFolder() => AsyncPump.Run(async () =>
     {
         var row = await RowAsync("docs");
 
         Assert.AreEqual(NativeBinding.FileTypes.NameFor(string.Empty, isFolder: true), row.TypeLabel);
         Assert.IsFalse(string.IsNullOrWhiteSpace(row.TypeLabel));
-    }
+    });
 
     [TestMethod]
-    public async Task AFile_IsTypedAsTheShellNamesItsKind_AsExplorerShowsIt()
+    public void AFile_IsTypedAsTheShellNamesItsKind_AsExplorerShowsIt() => AsyncPump.Run(async () =>
     {
         var row = await RowAsync("notes.txt");
 
         Assert.AreEqual(NativeBinding.FileTypes.NameFor(".txt", isFolder: false), row.TypeLabel);
         Assert.AreNotEqual("TXT", row.TypeLabel);
-    }
+    });
 
     [TestMethod]
-    public async Task AFileWithNoExtension_IsTypedAsTheShellNamesAPlainFile()
+    public void AFileWithNoExtension_IsTypedAsTheShellNamesAPlainFile() => AsyncPump.Run(async () =>
     {
         var row = await RowAsync("Makefile");
 
         Assert.AreEqual(NativeBinding.FileTypes.NameFor(string.Empty, isFolder: false), row.TypeLabel);
         Assert.IsFalse(string.IsNullOrWhiteSpace(row.TypeLabel));
-    }
+    });
 }

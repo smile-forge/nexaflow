@@ -1,6 +1,7 @@
 using System.IO;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
@@ -29,7 +30,7 @@ public class FilePaneNavigationTests
     public void RemoveScratch() { try { Directory.Delete(_scratch, recursive: true); } catch { } }
 
     [TestMethod]
-    public async Task BrowsingIn_ThenUp_ReturnsToTheFolder_AndEachArrivalIsAnnounced()
+    public void BrowsingIn_ThenUp_ReturnsToTheFolder_AndEachArrivalIsAnnounced() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         var arrivals = 0;
@@ -42,10 +43,10 @@ public class FilePaneNavigationTests
         await model.Navigation.Browsing;
         Assert.AreEqual(_scratch, model.Location.CurrentPath);
         Assert.AreEqual(2, arrivals);
-    }
+    });
 
     [TestMethod]
-    public async Task TheTrail_RunsFromTheTreesRoot_ToTheOpenFolder()
+    public void TheTrail_RunsFromTheTreesRoot_ToTheOpenFolder() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         IReadOnlyList<FilePaneCrumb>? trail = null;
@@ -56,10 +57,10 @@ public class FilePaneNavigationTests
         Assert.IsNotNull(trail);
         Assert.AreEqual(new FilePaneCrumb(Path.GetFileName(_scratch), _scratch), trail[0]);
         Assert.AreEqual(new FilePaneCrumb("child", _child), trail[^1]);
-    }
+    });
 
     [TestMethod]
-    public async Task BesideAFolder_AreTheFoldersOfTheOneAboveIt_ItselfAmongThem()
+    public void BesideAFolder_AreTheFoldersOfTheOneAboveIt_ItselfAmongThem() => AsyncPump.Run(async () =>
     {
         var beside = Directory.CreateDirectory(Path.Combine(_scratch, "beside")).FullName;
         var model = await ModelHarness.AtAsync(_child);
@@ -67,10 +68,10 @@ public class FilePaneNavigationTests
         var places = await model.Navigation.PlacesBesideAsync(_child, CancellationToken.None);
 
         CollectionAssert.AreEquivalent(new[] { _child, beside }, places.Select(place => place.Path).ToArray(), "folders only: note.txt is beside it too");
-    }
+    });
 
     [TestMethod]
-    public async Task BesideADrive_AreThisPcsPlaces_InAPaneThatHasNeverBeenThere()
+    public void BesideADrive_AreThisPcsPlaces_InAPaneThatHasNeverBeenThere() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         var drive = Path.GetPathRoot(_scratch)!;
@@ -79,10 +80,10 @@ public class FilePaneNavigationTests
 
         Assert.IsTrue(places.All(place => place.Place is not null));
         Assert.IsTrue(places.Any(place => string.Equals(place.Path, drive, StringComparison.OrdinalIgnoreCase)), "the drive itself is among them");
-    }
+    });
 
     [TestMethod]
-    public async Task APathThatIsNoFolder_LeavesTheTabWhereItWas()
+    public void APathThatIsNoFolder_LeavesTheTabWhereItWas() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
@@ -90,10 +91,10 @@ public class FilePaneNavigationTests
         await model.Navigation.BrowseToAsync(Path.Combine(_scratch, "missing"));
 
         Assert.AreEqual(_scratch, model.Location.CurrentPath);
-    }
+    });
 
     [TestMethod]
-    public async Task ThisPc_ListsItsPlaces_UnderOneCrumb_WithThisPcAtTheTreesRoot()
+    public void ThisPc_ListsItsPlaces_UnderOneCrumb_WithThisPcAtTheTreesRoot() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.ThisPcAsync();
 
@@ -103,10 +104,10 @@ public class FilePaneNavigationTests
         Assert.IsTrue(model.Listing.Entries.Count > 0, "this machine has at least one drive");
         Assert.IsTrue(model.Listing.Entries.All(e => e.Place is not null && e.IsFolder));
         Assert.AreEqual(model.Listing.Entries.Count, model.Listing.FolderCount);
-    }
+    });
 
     [TestMethod]
-    public async Task GoingToThisPc_LeavesTheFolder_AndWhatDescribedIt()
+    public void GoingToThisPc_LeavesTheFolder_AndWhatDescribedIt() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         model.Listing.ListingFailure = "stale";
@@ -118,5 +119,5 @@ public class FilePaneNavigationTests
         Assert.IsFalse(model.Location.InContainer);
         Assert.IsNull(model.Listing.ListingFailure);
         Assert.IsTrue(model.Listing.Entries.All(e => e.Place is not null));
-    }
+    });
 }

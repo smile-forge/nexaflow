@@ -6,6 +6,7 @@ using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -43,7 +44,7 @@ public class FileSystemQueryHandlerTests
     // ── CanProcess ─────────────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task CanProcess_RelativePathWithSpaces_ThatExists_IsAccepted()
+    public void CanProcess_RelativePathWithSpaces_ThatExists_IsAccepted() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -56,10 +57,10 @@ public class FileSystemQueryHandlerTests
             Assert.IsTrue(score > 0f, "an existing relative folder with a space should be handled");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task CanProcess_RelativePathNoSpaces_ThatExists_IsAccepted()
+    public void CanProcess_RelativePathNoSpaces_ThatExists_IsAccepted() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -70,10 +71,10 @@ public class FileSystemQueryHandlerTests
             Assert.IsTrue(new FileSystemQueryHandler().CanProcess("src", false, vm) > 0f);
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task CanProcess_RelativePath_ThatDoesNotExist_IsRejected()
+    public void CanProcess_RelativePath_ThatDoesNotExist_IsRejected() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -84,10 +85,10 @@ public class FileSystemQueryHandlerTests
             Assert.AreEqual(0f, new FileSystemQueryHandler().CanProcess("no such folder", false, vm));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task CanProcess_Wildcard_IsRejected()
+    public void CanProcess_Wildcard_IsRejected() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -98,7 +99,23 @@ public class FileSystemQueryHandlerTests
             Assert.AreEqual(0f, new FileSystemQueryHandler().CanProcess("logs\\*.txt", false, vm));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
+
+    [TestMethod]
+    public void CanProcess_AWholePath_IsAccepted_WhateverDriveTheTabIsRootedOn() => AsyncPump.Run(async () =>
+    {
+        var dir = TempDir();
+        try
+        {
+            var vm = await AtPathAsync(dir);
+            var other = char.ToUpperInvariant(dir[0]) == 'Q' ? 'R' : 'Q';
+
+            Assert.IsTrue(new FileSystemQueryHandler().CanProcess($@"{other}:\Music\Old", false, vm) >= 0.9f, "another drive");
+            Assert.IsTrue(new FileSystemQueryHandler().CanProcess(@"\\nas\share\Music", false, vm) >= 0.9f, "a share");
+            Assert.AreEqual(0f, new FileSystemQueryHandler().CanProcess("/Music", false, vm), "a page's name is not a path");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
 
     [TestMethod]
     public void CanProcess_ThisPcMode_RelativePath_IsRejected()
@@ -113,7 +130,7 @@ public class FileSystemQueryHandlerTests
     // ── CanProcess: the ">" prefix forces navigation ───────────────────────────
 
     [TestMethod]
-    public async Task CanProcess_Prefixed_NonExistentRelativePath_IsClaimed()
+    public void CanProcess_Prefixed_NonExistentRelativePath_IsClaimed() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -125,10 +142,10 @@ public class FileSystemQueryHandlerTests
             Assert.IsTrue(new FileSystemQueryHandler().CanProcess("no such folder", true, vm) > 0f);
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task CanProcess_Prefixed_Wildcard_IsClaimed()
+    public void CanProcess_Prefixed_Wildcard_IsClaimed() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -140,10 +157,10 @@ public class FileSystemQueryHandlerTests
             Assert.IsTrue(new FileSystemQueryHandler().CanProcess("logs\\*.txt", true, vm) > 0f);
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task CanProcess_Prefixed_EmptyInput_IsRejected()
+    public void CanProcess_Prefixed_EmptyInput_IsRejected() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -151,7 +168,7 @@ public class FileSystemQueryHandlerTests
             Assert.AreEqual(0f, new FileSystemQueryHandler().CanProcess("   ", true, await AtPathAsync(dir)));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     public void CanProcess_Prefixed_WrongPage_IsStillRejected()
@@ -160,7 +177,7 @@ public class FileSystemQueryHandlerTests
     // ── ProcessAsync ───────────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task ProcessAsync_RelativePathWithSpaces_NavigatesIntoIt()
+    public void ProcessAsync_RelativePathWithSpaces_NavigatesIntoIt() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -175,10 +192,10 @@ public class FileSystemQueryHandlerTests
             Assert.AreEqual(Path.GetFullPath(target), Path.GetFullPath(vm.CurrentPath));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task ProcessAsync_RelativePath_ThatDoesNotExist_ReturnsNotFound()
+    public void ProcessAsync_RelativePath_ThatDoesNotExist_ReturnsNotFound() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -191,5 +208,5 @@ public class FileSystemQueryHandlerTests
             StringAssert.Contains(error, "not found");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 }

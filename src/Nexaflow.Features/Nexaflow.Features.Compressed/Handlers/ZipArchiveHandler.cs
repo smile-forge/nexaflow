@@ -17,7 +17,8 @@ public sealed class ZipArchiveHandler : IArchiveHandler
     private static readonly HashSet<string> Extensions = new(System.StringComparer.OrdinalIgnoreCase)
     {
         ".zip", ".jar", ".war", ".ear", ".apk", ".aar", ".ipa", ".kmz", ".epub",
-        ".odt", ".ods", ".odp", ".odg", ".docx", ".xlsx", ".pptx",
+        ".odt", ".ods", ".odp", ".odg", ".ott", ".ots", ".otp",
+        ".docx", ".xlsx", ".pptx", ".docm", ".xlsm", ".pptm", ".dotx",
         ".nupkg", ".vsix", ".appx", ".xpi", ".whl", ".crx", ".mdz", ".ora",
     };
 

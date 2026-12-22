@@ -14,6 +14,8 @@ using Nexaflow.Visuals.Avalonia.Text.Painting;
 using System.Collections.Concurrent;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using System.IO;
+using System.Text;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -75,6 +77,29 @@ public class SlowStageTests
         public ContentNode Apply(ContentNode tree, object found) => tree;
     }
 
+    private const string OverAFile = "checked-over-a-file";
+
+    /// <summary>Set once <see cref="Outlasting"/> has begun, and held shut until the test has closed the file under it.</summary>
+    private static readonly ManualResetEventSlim OutlastingBegun = new(), FileClosed = new();
+    private static int _foundOverAFile;
+
+    /// <summary>A slow stage still finding when the file its content is read over is closed.</summary>
+    private sealed class Outlasting : ISlowStage
+    {
+        public string Name => "test:outlasting";
+
+        public object Find(ContentNode tree)
+        {
+            Interlocked.Increment(ref _foundOverAFile);
+            OutlastingBegun.Set();
+            FileClosed.Wait(TimeSpan.FromSeconds(10));
+
+            return "found";
+        }
+
+        public ContentNode Apply(ContentNode tree, object found) => tree;
+    }
+
     static SlowStageTests()
     {
         ContentLanguages.Register(ContentLanguages.Markdown with
@@ -87,6 +112,12 @@ public class SlowStageTests
         {
             Reads = static word => word == InTurn,
             Stages = static (tree, show) => [.. ContentLanguages.Markdown.Stages(tree, show), new TakingTurns()],
+        });
+
+        ContentLanguages.Register(ContentLanguages.Markdown with
+        {
+            Reads = static word => word == OverAFile,
+            Stages = static (tree, show) => [.. ContentLanguages.Markdown.Stages(tree, show), new Outlasting()],
         });
     }
 
@@ -125,6 +156,35 @@ public class SlowStageTests
         Assert.IsTrue(SpinWait.SpinUntil(() => FoundInTurn.Count == asked.Count, TimeSpan.FromSeconds(10)), "every piece was done");
         Assert.AreEqual(1, _mostAtOnce, "one piece at a time");
         CollectionAssert.AreEqual(new[] { asked[0], asked[3], asked[2], asked[1] }, FoundInTurn.ToArray(), "the newest asked first");
+    });
+
+    [TestMethod]
+    public void WorkOutlastingTheFileItsContentIsReadOver_StillLands_AndIsKnownAgainForTheSameCharacters() => UiThread.Run(() =>
+    {
+        // One paragraph, long enough to be left in the file rather than held.
+        var text = string.Join(' ', Enumerable.Range(0, 4000).Select(at => $"word{at}")) + $" {Guid.NewGuid():N}";
+        var path = TestTemp.CreateFile(".md");
+        File.WriteAllText(path, text);
+
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, OverAFile);
+        ContentDocument read;
+        using (var file = ContentFile.Open(path, new UTF8Encoding(false), 0, ContentFileAccess.ReadOnly))
+        {
+            file.Scan();
+            read = ContentDocument.Of(file);
+            engine.Lay(read, AvaloniaStyles.Dark, 600, readOnly: true);
+            Assert.IsTrue(OutlastingBegun.Wait(TimeSpan.FromSeconds(10)), "the work was begun");
+        }
+
+        Assert.ThrowsExactly<ObjectDisposedException>(() => read.GetHashCode(), "nothing can read the characters now");
+        FileClosed.Set();
+        Assert.IsTrue(SpinWait.SpinUntil(() => !engine.Rereading, TimeSpan.FromSeconds(10)), "it landed all the same");
+
+        var found = _foundOverAFile;
+        var again = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, OverAFile);
+        again.Lay(ContentDocument.Of(text), AvaloniaStyles.Dark, 600, readOnly: true);
+        Assert.IsFalse(again.Rereading, "the same characters, held another way, wait on nothing");
+        Assert.AreEqual(found, _foundOverAFile, "and are not looked through again");
     });
 
     [TestMethod]

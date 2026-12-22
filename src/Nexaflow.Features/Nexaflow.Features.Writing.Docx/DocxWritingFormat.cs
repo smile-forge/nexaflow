@@ -67,10 +67,13 @@ public sealed class DocxWritingFormat : IWritingFormat
     /// <summary>As written: the text is the package's parts as they are, every character kept.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;
 
+    /// <summary>In both names Word's markup goes by, transitional and strict, and in no content type: a part said to be Word's need not be written in it.</summary>
+    private const string WordMarkup = "wordprocessingml/";
+
     /// <summary>A package that holds no document part is not drawn as one.</summary>
     public string? ReasonNotOpened(ContentDocument source) =>
         source.Length >= DocxPackageText.Opening.Length && source.Slice(0, DocxPackageText.Opening.Length) == DocxPackageText.Opening
-        && source.IndexOf("wordprocessingml") >= 0
+        && source.IndexOf(WordMarkup) >= 0
             ? null
             : Str.Get("Docx.Error.NotDocx");
 }

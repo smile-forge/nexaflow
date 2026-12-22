@@ -108,7 +108,10 @@ public class NexaGridRow : TemplatedControl
         RefreshSection();
     }
 
-    // Told when the row turns into a heading or back, since what it hands a reader changes with it.
+    /// <summary>The cells the row shows are others than they were: a reader asks for them again, rather than keep cells let go.</summary>
+    internal void OnCellsChanged() => _peer?.OnCellsChanged();
+
+    // Told when the row turns into a heading or back, and when its cells change, since what it hands a reader changes with them.
     private NexaGridRowAutomationPeer? _peer;
 
     protected override AutomationPeer OnCreateAutomationPeer() => _peer = new NexaGridRowAutomationPeer(this);
@@ -153,6 +156,7 @@ public sealed class NexaGridCellsPresenter : Panel
             _cells.Remove(column);
             Children.Remove(cell);
         }
+        _row.OnCellsChanged();
         InvalidateMeasure();
     }
 
@@ -163,20 +167,24 @@ public sealed class NexaGridCellsPresenter : Panel
         var columns = grid.Columns;
         var shown = grid.ColumnsOnScreen;
         double height = 0;
+        var changed = false;
 
         for (var i = 0; i < columns.Count; i++)
         {
             var column = columns[i];
             var wanted = shown is { } range && range.Contains(i) || grid.MustMakeCell(_row, column);
+            var made = _cells.Count;
             var cell = CellFor(column, make: wanted);
             if (cell is null) continue;
 
+            changed |= _cells.Count != made || cell.IsVisible != wanted;
             cell.IsVisible = wanted;
             if (!wanted) continue;
             cell.Measure(new Size(column.ActualWidth, availableSize.Height));
             height = Math.Max(height, cell.DesiredSize.Height);
         }
 
+        if (changed) _row.OnCellsChanged();
         return new Size(grid.ColumnsWidth, height);
     }
 

@@ -158,6 +158,20 @@ public class PictureRatingsTests
         Assert.AreEqual(RatingRefusal.None, _services.Ratings.WhyNotRateable(Picture("fine.jpg", SKEncodedImageFormat.Jpeg)));
     }
 
+    /// <summary>A rating's file is put in the picture's place, which is empty for an instant: the picture is one that can be rated throughout.</summary>
+    [TestMethod]
+    public async Task APictureBeingRated_CanBeRatedAllTheWhile()
+    {
+        var path = Picture("busy.png", SKEncodedImageFormat.Png);
+        var writing = Task.Run(async () =>
+        {
+            for (var round = 0; round < 60; round++) await _services.Ratings.WriteAsync(path, PictureRating.FromStars(1 + round % 5));
+        });
+
+        while (!writing.IsCompleted) Assert.AreEqual(RatingRefusal.None, _services.Ratings.WhyNotRateable(path));
+        await writing;
+    }
+
     // ── Windows reads it ────────────────────────────────────────────────
 
     // ── A photo is known by its picture ─────────────────────────────────

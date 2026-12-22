@@ -9,6 +9,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using Nexaflow.Icons;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -91,7 +92,7 @@ private static async Task<FileSystemViewModel> AtPathAsync(string path)
     }
 
     [TestMethod]
-    public async Task OpenCreateOverlay_PopulatesSelectsAndPrefills()
+    public void OpenCreateOverlay_PopulatesSelectsAndPrefills() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -109,10 +110,10 @@ private static async Task<FileSystemViewModel> AtPathAsync(string path)
             Assert.IsFalse(vm.CreateNameExists);
         }
         finally { Directory.Delete(dir, true); }
-    }
+    });
 
     [TestMethod]
-    public async Task SelectingFolderType_PrefillsNewFolder()
+    public void SelectingFolderType_PrefillsNewFolder() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -128,10 +129,10 @@ private static async Task<FileSystemViewModel> AtPathAsync(string path)
             Assert.AreEqual(Str.Format("WindowsFileSystem.Create.NewItemFormat", "Folder"), vm.CreateFileName);
         }
         finally { Directory.Delete(dir, true); }
-    }
+    });
 
     [TestMethod]
-    public async Task ExistingName_FlagsWarning_AndDisablesCreate()
+    public void ExistingName_FlagsWarning_AndDisablesCreate() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -149,45 +150,45 @@ private static async Task<FileSystemViewModel> AtPathAsync(string path)
             Assert.IsFalse(vm.CreateCommand.CanExecute(null));
         }
         finally { Directory.Delete(dir, true); }
-    }
+    });
 
 [TestMethod]
-public async Task AKindThatAsksForOptions_OpensThemOnTheFolder_AndCreateWaitsOnThem_ThenMakesThroughThem()
+public void AKindThatAsksForOptions_OpensThemOnTheFolder_AndCreateWaitsOnThem_ThenMakesThroughThem() => AsyncPump.Run(async () =>
 {
-var dir = TempDir();
-try
-{
-var vm    = await AtPathAsync(dir);
-var asks  = new FakeOptionsAction();
-vm.OpenCreateOverlayWith([new FakeCreateAction(".txt"), asks]);
-Assert.IsNull(vm.SelectedCreateOptions, "a name is enough for the first kind");
+    var dir = TempDir();
+    try
+    {
+        var vm    = await AtPathAsync(dir);
+        var asks  = new FakeOptionsAction();
+        vm.OpenCreateOverlayWith([new FakeCreateAction(".txt"), asks]);
+        Assert.IsNull(vm.SelectedCreateOptions, "a name is enough for the first kind");
 
-vm.CreateActions[1].SelectCommand.Execute(null);
-await vm.CreateNameChecked;
+        vm.CreateActions[1].SelectCommand.Execute(null);
+        await vm.CreateNameChecked;
 
-var options = asks.Opened.Single();
-Assert.AreSame(options, vm.SelectedCreateOptions);
-Assert.AreEqual(dir, options.Folder);
-Assert.AreEqual(Str.Get("WindowsFileSystem.Create.NewFileName") + ".png", vm.CreateFileName);
-Assert.IsFalse(vm.CanCreate, "the name is free, but the options do not say enough yet");
+        var options = asks.Opened.Single();
+        Assert.AreSame(options, vm.SelectedCreateOptions);
+        Assert.AreEqual(dir, options.Folder);
+        Assert.AreEqual(Str.Get("WindowsFileSystem.Create.NewFileName") + ".png", vm.CreateFileName);
+        Assert.IsFalse(vm.CanCreate, "the name is free, but the options do not say enough yet");
 
-options.CanCreate = true;
-Assert.IsTrue(vm.CreateCommand.CanExecute(null), "Create follows them, without asking the folder again");
+        options.CanCreate = true;
+        Assert.IsTrue(vm.CreateCommand.CanExecute(null), "Create follows them, without asking the folder again");
 
-vm.CreateFileName = "fox";
-await vm.CreateNameChecked;
-await vm.CreateCommand.ExecuteAsync(null);
+        vm.CreateFileName = "fox";
+        await vm.CreateNameChecked;
+        await vm.CreateCommand.ExecuteAsync(null);
 
-            Assert.AreEqual(Path.Combine(dir, "fox.png"), options.Created, "made through the options, the name resolved as for any kind");
-            Assert.IsFalse(vm.CreateOverlayVisible);
-            Assert.IsTrue(options.Disposed, "the picker closed, and its options with it");
-            Assert.IsNull(vm.SelectedCreateOptions);
-        }
-        finally { Directory.Delete(dir, true); }
+        Assert.AreEqual(Path.Combine(dir, "fox.png"), options.Created, "made through the options, the name resolved as for any kind");
+        Assert.IsFalse(vm.CreateOverlayVisible);
+        Assert.IsTrue(options.Disposed, "the picker closed, and its options with it");
+        Assert.IsNull(vm.SelectedCreateOptions);
     }
+    finally { Directory.Delete(dir, true); }
+});
 
     [TestMethod]
-    public async Task ChoosingAnotherKind_OrCancelling_ClosesTheOptionsShown()
+    public void ChoosingAnotherKind_OrCancelling_ClosesTheOptionsShown() => AsyncPump.Run(async () =>
     {
     var dir = TempDir();
     try
@@ -211,32 +212,32 @@ await vm.CreateCommand.ExecuteAsync(null);
             Assert.IsTrue(second.Disposed);
         }
         finally { Directory.Delete(dir, true); }
-    }
+    });
 
 [TestMethod]
-public async Task Create_AppendsTypeExtension_InvokesActionWithResolvedName()
+public void Create_AppendsTypeExtension_InvokesActionWithResolvedName() => AsyncPump.Run(async () =>
+{
+    var dir = TempDir();
+    try
     {
-        var dir = TempDir();
-        try
-        {
-            var fake = new FakeCreateAction(".txt");
-            var vm   = await AtPathAsync(dir);
-            vm.OpenCreateOverlayWith([fake]);
+        var fake = new FakeCreateAction(".txt");
+        var vm   = await AtPathAsync(dir);
+        vm.OpenCreateOverlayWith([fake]);
 
-            vm.CreateFileName = "memo";
-            await vm.CreateNameChecked;
-            Assert.IsTrue(vm.CreateCommand.CanExecute(null));
-            await vm.CreateCommand.ExecuteAsync(null);
+        vm.CreateFileName = "memo";
+        await vm.CreateNameChecked;
+        Assert.IsTrue(vm.CreateCommand.CanExecute(null));
+        await vm.CreateCommand.ExecuteAsync(null);
 
-            Assert.AreEqual("memo.txt", fake.LastName);
-            Assert.IsTrue(File.Exists(Path.Combine(dir, "memo.txt")));
-            Assert.IsFalse(vm.CreateOverlayVisible);
-        }
-        finally { Directory.Delete(dir, true); }
+        Assert.AreEqual("memo.txt", fake.LastName);
+        Assert.IsTrue(File.Exists(Path.Combine(dir, "memo.txt")));
+        Assert.IsFalse(vm.CreateOverlayVisible);
     }
+    finally { Directory.Delete(dir, true); }
+});
 
     [TestMethod]
-    public async Task Create_KeepsUserProvidedExtension()
+    public void Create_KeepsUserProvidedExtension() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -253,10 +254,10 @@ public async Task Create_AppendsTypeExtension_InvokesActionWithResolvedName()
             Assert.IsTrue(File.Exists(Path.Combine(dir, "page.md")));
         }
         finally { Directory.Delete(dir, true); }
-    }
+    });
 
     [TestMethod]
-    public async Task CancelCreate_HidesOverlay()
+    public void CancelCreate_HidesOverlay() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -269,5 +270,5 @@ public async Task Create_AppendsTypeExtension_InvokesActionWithResolvedName()
             Assert.IsFalse(vm.CreateOverlayVisible);
         }
         finally { Directory.Delete(dir, true); }
-    }
+    });
 }

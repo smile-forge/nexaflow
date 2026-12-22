@@ -263,7 +263,8 @@
                 <SelectableTextBlock Margin="24" MaxWidth="560" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="12.5"
                                      TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
                                      Text="{Binding LoadProblem}"
-                                     IsVisible="{Binding LoadProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                     IsVisible="{Binding LoadProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                     AutomationProperties.AutomationId="Hdf5_Problem"/>
 
                 <!-- Opening the file: a quiet card over where its content will be. -->
                 <Border IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center"

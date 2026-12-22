@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Automation.Windows.Interop;
 
@@ -82,6 +83,49 @@ public class EventTests
         var told = bridged.Events.Heard.Single(heard => heard.Kind == "structure");
         Assert.AreSame(node, told.Node);
         Assert.AreEqual((int)StructureChangeType.ChildrenInvalidated, told.Id);
+    });
+
+    [TestMethod]
+    public void AControlOutOfItsWindow_IsToldAsStandingNowhere() => AvaloniaSession.Run(() =>
+    {
+        var button = new Button { Width = 50, Height = 25 };
+        var panel = new StackPanel { Children = { button } };
+        using var bridged = Bridged.Showing(panel);
+        var node = bridged.NodeOf(button);
+        var peer = ControlAutomationPeer.CreatePeerForElement(button);
+        var stood = peer.GetBoundingRectangle();
+
+        panel.Children.Remove(button);
+        peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.BoundingRectangleProperty, stood, default(global::Avalonia.Rect));
+
+        var told = bridged.Events.Changes(UiaProperty.BoundingRectangle).Last();
+        Assert.AreSame(node, told.Node);
+        CollectionAssert.AreEqual(new double[4], (double[])told.NewValue!);
+    });
+
+    /// <summary>A closing window lets go of itself first, then of the controls in it one after another: one still to be let go of says what changed in it.</summary>
+    [TestMethod]
+    public void AControlStillToBeLetGoOfByAClosingWindow_IsToldAsStandingNowhere() => AvaloniaSession.Run(() =>
+    {
+        var button = new Button { Width = 50, Height = 25 };
+        var panel = new StackPanel { Children = { button } };
+        using var bridged = Bridged.Showing(panel);
+        var node = bridged.NodeOf(button);
+        var peer = ControlAutomationPeer.CreatePeerForElement(button);
+        var stood = peer.GetBoundingRectangle();
+
+        var attached = false;
+        panel.DetachedFromVisualTree += (_, _) =>
+        {
+            attached = button.IsAttachedToVisualTree();
+            peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.BoundingRectangleProperty, stood, default(global::Avalonia.Rect));
+        };
+        bridged.Window.Close();
+
+        Assert.IsTrue(attached, "its window lets go of what holds it first");
+        var told = bridged.Events.Changes(UiaProperty.BoundingRectangle).Last();
+        Assert.AreSame(node, told.Node);
+        CollectionAssert.AreEqual(new double[4], (double[])told.NewValue!);
     });
 
     [TestMethod]

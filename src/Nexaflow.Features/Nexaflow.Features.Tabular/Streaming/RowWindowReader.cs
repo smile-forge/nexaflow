@@ -33,6 +33,9 @@ public sealed class RowWindowReader : ITabularRowSource
     private readonly SemaphoreSlim _cursorGate = new(1, 1);
     private RowCursor? _cursor;
     private CancellationTokenSource? _cursorRelease;
+
+    /// <summary>The letting go of the reader the last window read left, over once the file is closed — or once a later read took it up.</summary>
+    internal Task LettingGo { get; private set; } = Task.CompletedTask;
     private bool _disposed;
     /// <summary>How many found rows are handed on at once, at most.</summary>
     private const int FoundBatch = 4096;
@@ -168,7 +171,7 @@ public sealed class RowWindowReader : ITabularRowSource
     {
         var release = new CancellationTokenSource();
         _cursorRelease = release;
-        _ = Task.Run(async () =>
+        LettingGo = Task.Run(async () =>
         {
             try { await Task.Delay(CursorKept, release.Token); }
             catch (OperationCanceledException) { return; }

@@ -243,6 +243,26 @@ public class NexaGridTests
         foreach (var column in grid.Columns.OfType<NexaGridTextColumn>()) column.IsEditable = false;
     });
 
+    /// <summary>A row found by typing and opened ends the word: a name typed straight after is looked for by itself, not on the end of the last.</summary>
+    [TestMethod]
+    public void ANameTypedOnceARowIsOpened_IsAWordOfItsOwn() => NexaGridHarness.RunAsync(NexaGridHarness.Items(500), async h =>
+    {
+        async Task GoesTo(int row)
+        {
+            h.Type(h.Grid.Columns[0].TextOf(h.Grid.ItemAt(row)!)!);
+            for (var waited = 0; waited < 200 && h.Grid.Selection.Current.Row != row; waited++) await Task.Delay(25);
+            Assert.AreEqual(row, h.Grid.Selection.Current.Row, "the row whose name was typed has the keyboard");
+        }
+
+        h.Click(h.Row(0));
+        await GoesTo(420);
+        h.Press(Key.Enter);
+        await GoesTo(430);
+    }, setUp: grid =>
+    {
+        foreach (var column in grid.Columns.OfType<NexaGridTextColumn>()) column.IsEditable = false;
+    });
+
     /// <summary>
     /// A table rebuilt — its rows handed in afresh, then its columns replaced before the grid lays out again, as Tabular does
     /// after a rename or a merge — shows only the new columns' cells: rows waiting to be used again let go of the old columns'

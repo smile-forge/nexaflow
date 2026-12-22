@@ -58,8 +58,11 @@ public sealed class VideoPlayer : IDisposable
     /// <summary>The decoded picture, once the engine is open.</summary>
     public IVideoFrames? Frames => _sink;
 
-    /// <summary>The length of the media as parsed, in milliseconds; 0 before it is opened.</summary>
-    public long DurationMs => _media?.Duration ?? 0;
+    /// <summary>
+    /// The length of the media, in milliseconds: as parsed, then as libVLC says it is once it plays; 0 before it is opened. Kept rather
+    /// than asked of the media, which is freed on another thread once the player is disposed.
+    /// </summary>
+    public long DurationMs { get; private set; }
 
     /// <summary>The playback position, in milliseconds.</summary>
     public long TimeMs => Guard(() => _mp is { IsSeekable: false } && _pendingSeekMs is { } asked ? asked : _mp?.Time ?? 0);
@@ -82,20 +85,23 @@ public sealed class VideoPlayer : IDisposable
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
         _mediaUri = new Uri(localPath);
 
-        // Building and parsing are one piece of work teardown waits for, so a page closed while its video opens never frees the
-        // engine under the parse.
-        Task opening;
+        // Building, parsing and reading what the parse found are one piece of work teardown waits for, so a page closed while its
+        // video opens never frees the engine under the parse, nor the media while it is read: libVLC ends the process over a media freed.
+        Task<MediaDescription> opening;
         lock (_workGate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            opening = _opening = Task.Run(() => BuildAndParseAsync(linked.Token), linked.Token);
+                _opening = opening = Task.Run(async () =>
+                {
+                    var media     = await BuildAndParseAsync(linked.Token).ConfigureAwait(false);
+                    var described = MediaInfoReader.Read(media, fileName, container, size);
+                    DurationMs  = media.Duration;
+                    VideoWidth  = described.VideoWidth;
+                    VideoHeight = described.VideoHeight;
+                    return described;
+                }, linked.Token);
         }
-        await opening.ConfigureAwait(false);
-
-        var described = MediaInfoReader.Read(_media!, fileName, container, size);
-        VideoWidth  = described.VideoWidth;
-        VideoHeight = described.VideoHeight;
-        return described;
+        return await opening.ConfigureAwait(false);
     }
 
     /// <summary>
@@ -104,7 +110,7 @@ public sealed class VideoPlayer : IDisposable
     /// </summary>
     private const int ParseTimeoutMs = 10_000;
 
-    private async Task BuildAndParseAsync(CancellationToken ct)
+    private async Task<VlcMedia> BuildAndParseAsync(CancellationToken ct)
     {
         _engine = VlcInit.Engine.Acquire();
         var libVlc = _libVlc = _engine.Value;
@@ -122,6 +128,7 @@ public sealed class VideoPlayer : IDisposable
         mp.Media = media;
 
         await media.ParseAsync(libVlc, MediaParseOptions.ParseLocal, ParseTimeoutMs, ct).ConfigureAwait(false);
+        return media;
     }
 
     // ── Transport ───────────────────────────────────────────────────────────
@@ -303,7 +310,12 @@ public sealed class VideoPlayer : IDisposable
 
     private void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs e) => TimeChanged?.Invoke(e.Time);
 
-    private void OnLengthChanged(object? sender, MediaPlayerLengthChangedEventArgs e) => LengthChanged?.Invoke(Guard(() => _mp?.Length ?? 0));
+    private void OnLengthChanged(object? sender, MediaPlayerLengthChangedEventArgs e)
+    {
+        var length = Guard(() => _mp?.Length ?? 0);
+        if (length > 0) DurationMs = length;
+        LengthChanged?.Invoke(length);
+    }
 
     private void OnPlaying(object? sender, EventArgs e)
     {

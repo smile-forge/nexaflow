@@ -10,6 +10,7 @@ using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using Nexaflow.Features.Common;
 using System.Collections.Generic;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -41,27 +42,27 @@ public class ObjectHandlerRoutingTests
     }
 
     [TestMethod]
-    public async Task NestedEmailAttachment_OpensViewer_NotFolder()
+    public void NestedEmailAttachment_OpensViewer_NotFolder() => AsyncPump.Run(async () =>
     {
         // forwarded.eml embeds a message/rfc822 → attachment "Meeting notes.eml" (a nested container).
         var path = Path.Combine(TestSampleData.Path("email", "forwarded.eml"), "Meeting notes.eml");
         Assert.IsFalse(await FileSystemObjectHandler.OpensAsFolderAsync(Vfs(), path),
             "a forwarded .eml must open in the Email viewer, not a folder tab");
-    }
+    });
 
     [TestMethod]
     public async Task EmailFile_OpensViewer_NotFolder()
         => Assert.IsFalse(await FileSystemObjectHandler.OpensAsFolderAsync(Vfs(), TestSampleData.Path("email", "simple.eml")));
 
     [TestMethod]
-    public async Task PlainAttachment_OpensViewer_NotFolder()
+    public void PlainAttachment_OpensViewer_NotFolder() => AsyncPump.Run(async () =>
     {
         var path = Path.Combine(TestSampleData.Path("email", "simple.eml"), "notes.txt");
         Assert.IsFalse(await FileSystemObjectHandler.OpensAsFolderAsync(Vfs(), path));
-    }
+    });
 
     [TestMethod]
-    public async Task RealArchive_AndItsFolders_BrowseInPlace()
+    public void RealArchive_AndItsFolders_BrowseInPlace() => AsyncPump.Run(async () =>
     {
         var dir = Path.Combine(TestTemp.Root, "nexa-routing-zip-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -87,7 +88,7 @@ public class ObjectHandlerRoutingTests
                 "a plain file inside a zip opens its viewer");
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }
-    }
+    });
 
     [TestMethod]
     public void APathIsClaimedByItsShape_WithoutAskingWhetherAnythingIsThere()

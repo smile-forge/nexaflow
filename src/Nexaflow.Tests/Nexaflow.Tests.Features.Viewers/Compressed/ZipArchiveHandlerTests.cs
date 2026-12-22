@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Documents;
+using Nexaflow.IO.Documents.Docx;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Compressed;
@@ -84,6 +87,15 @@ public class ZipArchiveHandlerTests
         Assert.AreEqual("# New", fresh.ReadAllText(added), "written as into a folder, not dropped");
         Assert.AreEqual("guide", fresh.ReadAllText(Path.Combine(fix.ZipPath, "docs", "guide.md")));
     }
+
+    /// <summary>A page that reads a document as the parts inside its package can open only what the archive handlers open.</summary>
+    [TestMethod]
+    [DynamicData(nameof(PackagedDocuments))]
+    public void EveryPackageAPageReadsAsAFolder_IsOne(string extension)
+        => Assert.IsTrue(new ZipArchiveHandler().CanHandle("document" + extension), $"{extension} is read through the parts inside it");
+
+    private static IEnumerable<object[]> PackagedDocuments =>
+        OdtPackage.Extensions.Concat(DocxPackage.Extensions).Append(MarkdownPackage.Extension).Select(extension => new object[] { extension });
 
     private static VirtualFileSystem NewVfs()
     {

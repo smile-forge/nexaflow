@@ -135,6 +135,28 @@ public class ProductStoreTests
     }
 
     [TestMethod]
+    public void ATreeSavedWhileOthersReadIt_IsSaved_AndReadWhole()
+    {
+        _store.Initialize("Nexaflow");
+        _store.SaveTree(Mermaid());
+        var whole = Mermaid().Count;
+        using var saved = new CancellationTokenSource();
+
+        var readers = Enumerable.Range(0, 3).Select(_ => Task.Run(() =>
+        {
+            var other = new ProductStore(_root);
+            while (!saved.IsCancellationRequested) Assert.HasCount(whole, other.Load().Nodes);
+        })).ToArray();
+
+        try
+        {
+            for (var save = 0; save < 200; save++) _store.SaveTree(Mermaid());
+        }
+        finally { saved.Cancel(); }
+        Task.WaitAll(readers);
+    }
+
+    [TestMethod]
     public void RoundTrip_ChangingOneStatus_ProducesMinimalDiff()
     {
         _store.Initialize("Nexaflow");

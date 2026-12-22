@@ -21,12 +21,12 @@ public partial class AiBarJourneyTests
         int asked = Model.Asked.Count, answered = ChatAsked.Count;
 
         Check("A command typed in the bar shows the console's sign", () => TypeInTheBox(Plain) && WaitForFs(() => Status() == "Handler: >", 5));
-        Check("Enter runs it in the console", () => Send() && WaitForFs(() => Occurrences(Terminal(), "harbour") >= 2, 15));
+        Check("Enter runs it in the console", () => Send() && WaitForFs(() => Printed("harbour"), 15));
         Check("and no model was asked", () => Model.Asked.Count == asked);
 
         Model.Answer(request => Routes(request, RunByModel), _ => ScriptedReply.Says("1"));
         Check("A line that could be either shows no sign", () => TypeInTheBox(RunByModel) && WaitForFs(() => Status() is not "Handler: >", 5));
-        Check("Called a command by the model, it runs", () => Send() && WaitForFs(() => Occurrences(Terminal(), "ferry leaves at nine") >= 2, 15));
+        Check("Called a command by the model, it runs", () => Send() && WaitForFs(() => Printed("ferry leaves at nine"), 15));
         Check("and the assistant did not answer it", () => ChatAsked.Count == answered);
 
         ChatSays(LeftToAssistant, ScriptedReply.Says("It opens at ten."));
@@ -64,5 +64,13 @@ public partial class AiBarJourneyTests
 
     private string Terminal() => WaitForId("Console_Terminal", 1)?.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault ?? "";
 
-    private static int Occurrences(string text, string words) => text.Split(words).Length - 1;
+    /// <summary>
+    /// Whether a command printed <paramref name="words"/>: a row of nothing else, and the blank row cmd leaves under what a command printed.
+    /// Not looked for in the line it was typed on, which Windows' console rubs the last letter out of where the prompt is just as wide as it is.
+    /// </summary>
+    private bool Printed(string words)
+    {
+        var rows = Terminal().Split('\n').Select(row => row.TrimEnd()).ToList();
+        return Enumerable.Range(0, rows.Count - 1).Any(at => rows[at] == words && rows[at + 1].Length == 0);
+    }
 }

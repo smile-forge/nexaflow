@@ -60,8 +60,7 @@ public class WebJourneyTests : WebJourney
     private const string FullScreenButton = "Fill the screen";
     private const string BehindLink = "Open the second page behind";
 
-    /// <summary>A site whose certificate has expired, kept up for testing browsers.</summary>
-    private const string ExpiredSite = "https://expired.badssl.com/";
+    private const string ExpiredHeading = "Lapsed Lemur";
 
     /// <summary>An address that is never fetched: the tab it opens shows it whether or not it loads.</summary>
     private const string TypedAddress = "https://example.invalid/journey";
@@ -371,10 +370,15 @@ public class WebJourneyTests : WebJourney
         Check("Escape brings it back to its tab", () => WaitForFs(() => !FullScreenShown(), 8) && DocumentShows(ToolsHeading));
 
         // ── The browser ending: the page says so, and Reload brings it back.
-        foreach (var browser in System.Diagnostics.Process.GetProcessesByName("msedgewebview2"))
+        // Only the browser showing this page: other apps' web views run in processes of the same name.
+        Check("The page's own browser is ended", () =>
         {
-            try { browser.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
-        }
+            if (WaitForName(ToolsHeading, 5)?.Properties.ProcessId.ValueOrDefault is not { } showing) return false;
+            using var browser = Process.GetProcessById(showing);
+            if (browser.ProcessName != "msedgewebview2") return false;
+            browser.Kill();
+            return true;
+        });
         Check("The page that stopped is replaced by the panel saying so", () => WaitForId("Web_CrashedHeading", 15) is not null);
         CheckDoes("Reload brings the page back", "Web_CrashedReload", () => DocumentShows(ToolsHeading, 20));
 
@@ -405,15 +409,16 @@ public class WebJourneyTests : WebJourney
 
 
         // ── A site whose certificate failed: the panel stands in for it; back, or on to it anyway.
-        Check("A site with an expired certificate is typed in", () => TypeInAddressBar(ExpiredSite));
+        using var expired = new ExpiredCertificateSite(ExpiredHeading);
+        Check("A site with an expired certificate is typed in", () => TypeInAddressBar(expired.Address));
         PressKey(VirtualKeyShort.RETURN);
         Check("The certificate panel stands in for the page", () => WaitForId("Web_CertificateHeading", 20) is not null);
         CheckDoes("Go back leaves the site", "Web_CertificateBack", () => WaitForFs(() => WaitForId("Web_CertificateHeading", 1) is null, 10));
-        Check("The site is typed in again", () => TypeInAddressBar(ExpiredSite));
+        Check("The site is typed in again", () => TypeInAddressBar(expired.Address));
         PressKey(VirtualKeyShort.RETURN);
         Check("The panel is back", () => WaitForId("Web_CertificateHeading", 20) is not null);
         CheckDoes("Continue anyway goes on to the site", "Web_CertificateContinue",
-                  () => WaitForFs(() => WaitForId("Web_CertificateHeading", 1) is null && Address().Contains("expired.badssl.com"), 20));
+                  () => WaitForFs(() => WaitForId("Web_CertificateHeading", 1) is null && Address().Contains(expired.Authority), 20) && DocumentShows(ExpiredHeading));
 
         AssertJourney();
     }

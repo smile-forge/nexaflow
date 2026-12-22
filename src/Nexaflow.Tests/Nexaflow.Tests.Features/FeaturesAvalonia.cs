@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Media;
 
 namespace Nexaflow.Tests.Features;
 
@@ -19,6 +20,10 @@ public static class FeaturesAvalonia
                   .UseSkia()
                   .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
                   .SetupWithoutStarting();
+
+                  // Made here, as the app's first window makes it: Avalonia makes its font manager when it is first asked for and holds nobody off
+                  // meanwhile, so two tests asking at once each make one, and the faces made known to the one let go of are found by no test after.
+                  _ = FontManager.Current;
     }
 }
 

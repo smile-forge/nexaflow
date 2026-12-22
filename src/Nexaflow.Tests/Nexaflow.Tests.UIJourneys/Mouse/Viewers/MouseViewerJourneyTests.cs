@@ -50,6 +50,7 @@ public class MouseViewerJourneyTests : SampleSweepJourney
     {
         var list = WaitForId("FileListView", 5);
         if (list is null) return false;
+        OpenStackHolding(name, 1);
 
         double? wasAt = null;
         var seekingDown = true;
@@ -123,6 +124,15 @@ public class MouseViewerJourneyTests : SampleSweepJourney
 
         var t = tab.BoundingRectangle;
         Mouse.MoveTo(new Point(t.X + (t.Width / 2), t.Y + (t.Height / 2)));
+        // A web page's tab takes the page's own title once that is read, and its ✕ moves as it does: it is pressed once it stands still.
+        System.Drawing.Rectangle? stood = null;
+        WaitForFs(() =>
+        {
+            var now = close.BoundingRectangle;
+            var still = stood == now;
+            stood = now;
+            return still;
+        }, 3);
         close.Click();
         Wait.UntilInputIsProcessed();
         return WaitForGone(id ?? "", 5);

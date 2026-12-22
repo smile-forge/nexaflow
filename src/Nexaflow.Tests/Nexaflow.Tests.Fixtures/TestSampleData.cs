@@ -16,6 +16,9 @@ public sealed record SampleFile(string Name, byte[] Bytes, bool IsText)
 
     /// <summary>Byte-exact sample — written verbatim, compared byte-for-byte.</summary>
     public static SampleFile Raw(string name, byte[] bytes) => new(name, bytes, IsText: false);
+
+    /// <summary>Whether it is made to be one its viewer cannot show: the page opens and says why, rather than drawing it.</summary>
+    public bool Refused { get; init; }
 }
 
 /// <summary>
@@ -113,6 +116,10 @@ public static class TestSampleData
             ?? throw new ArgumentException($"No sample set registered for '{subDirectory}'.", nameof(subDirectory));
         return [.. set.Files.Select(f => f.Name)];
     }
+
+    /// <summary>Whether <paramref name="name"/> in <paramref name="subDirectory"/> is a sample made to be refused (<see cref="SampleFile.Refused"/>).</summary>
+    public static bool IsRefused(string subDirectory, string name)
+        => Sets.First(s => s.SubDirectory == subDirectory).Files.First(f => f.Name == name).Refused;
 
     /// <summary>
     /// The sub-directory of every registered sample family, in catalog order. The dataset root holds one

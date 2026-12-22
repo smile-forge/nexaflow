@@ -114,7 +114,7 @@
         <TextBlock Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}"
                    Foreground="{DynamicResource DangerBrush}"
                    TextWrapping="Wrap" MaxWidth="480"
-                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                   HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AutomationId="Email_Problem"/>
 
         <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding !HasError}">
 

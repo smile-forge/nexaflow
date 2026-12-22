@@ -9,6 +9,7 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Interaction;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -57,44 +58,44 @@ public class FileSystemKeyboardHandlerTests
     }
 
     [TestMethod]
-    public async Task ShiftEnter_isOffered_forASingleSelection()
+    public void ShiftEnter_isOffered_forASingleSelection() => AsyncPump.Run(async () =>
     {
         var vm = await AtScratchAsync();
         vm.Model.Pane.Selection = [Subfolder("one")];
 
         Assert.IsTrue(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.Shift));
-    }
+    });
 
     [TestMethod]
-    public async Task ShiftEnter_isNotOffered_withNoSelection()
+    public void ShiftEnter_isNotOffered_withNoSelection() => AsyncPump.Run(async () =>
     {
         var vm = await AtScratchAsync();
         vm.Model.Pane.Selection = [];
 
         Assert.IsFalse(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.Shift));
-    }
+    });
 
     [TestMethod]
-    public async Task ShiftEnter_isNotOffered_forAMultiSelection()
+    public void ShiftEnter_isNotOffered_forAMultiSelection() => AsyncPump.Run(async () =>
     {
         var vm = await AtScratchAsync();
         vm.Model.Pane.Selection = [Subfolder("one"), Subfolder("two")];
 
         Assert.IsFalse(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.Shift),
             "Open mirrors a double-click, which acts on exactly one row.");
-    }
+    });
 
     [TestMethod]
-    public async Task PlainEnter_isNeverClaimed_soTheAiInputKeepsIt()
+    public void PlainEnter_isNeverClaimed_soTheAiInputKeepsIt() => AsyncPump.Run(async () =>
     {
         var vm = await AtScratchAsync();
         vm.Model.Pane.Selection = [Subfolder("one")];
 
         Assert.IsFalse(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.None));
-    }
+    });
 
     [TestMethod]
-    public async Task ShiftEnter_opensTheSelectedFolder_byNavigatingToIt()
+    public void ShiftEnter_opensTheSelectedFolder_byNavigatingToIt() => AsyncPump.Run(async () =>
     {
         var vm = await AtScratchAsync();
         var target = Subfolder("target");
@@ -104,5 +105,5 @@ public class FileSystemKeyboardHandlerTests
         await vm.Browsing;
         Assert.AreEqual(target.Path, vm.CurrentPath,
             "Shift+Enter must route through OpenEntryCommand, which navigates into a selected folder.");
-    }
+    });
 }

@@ -10,6 +10,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using System.Threading;
 using System.Threading.Tasks;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -48,9 +49,8 @@ internal sealed class ProvidedRootFixture : IDisposable
         _shell.DiscoverImplementations<IThisPcItemProvider>()
               .Returns(withProvider ? [typeof(FakeCloudProvider)] : Array.Empty<Type>());
 
-        // RunOnUiAsync is the marshal the VM uses for provider change signals; run inline in tests.
-        _shell.RunOnUiAsync(Arg.Any<Action>())
-              .Returns(ci => { ci.Arg<Action>()(); return Task.CompletedTask; });
+        // RunOnUiAsync is the marshal the VM uses for provider change signals, which other tests' threads raise too.
+        _shell.RunUiWorkHere();
     }
 
     /// <summary>A browser opened on This PC, once it has listed its places; each place settles as its probe answers.</summary>

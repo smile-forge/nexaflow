@@ -183,6 +183,7 @@ public class UsbJourneyTests : UsbJourneyBase
         Shoot("05-bus");
 
         AutomationElement? descriptorTab = null;
+        WaitForFs(() => DeviceRow(list) is not null, 3);
         if (DeviceRow(list) is { } row)
         {
             row.Click();
@@ -221,12 +222,13 @@ public class UsbJourneyTests : UsbJourneyBase
     static AutomationElement? DeviceRow(AutomationElement list) =>
         RowsOf(list).Where(r => IdsOf(r) is not null && InView(list, r)).OrderBy(r => NotHubs.Contains(IdsOf(r)!) ? 0 : 1).FirstOrDefault();
 
-    /// <summary>Whether <paramref name="row"/> lies wholly inside the list's rows, clear of its scroll bar.</summary>
+    /// <summary>Whether <paramref name="row"/>'s height lies wholly inside the list's rows, clear of its scroll bar, and its middle, where it
+    /// is clicked, inside its width: with columns wider than the list, every row runs on past the edge.</summary>
     static bool InView(AutomationElement list, AutomationElement row)
     {
-        var area = list.BoundingRectangle;
-        area.Height -= 20;
-        return area.Contains(row.BoundingRectangle);
+        var (area, r) = (list.BoundingRectangle, row.BoundingRectangle);
+        var middle = CentreOf(row).X;
+        return r.Top >= area.Top && r.Bottom <= area.Bottom - 20 && middle > area.Left && middle < area.Right;
     }
 
     /// <summary>A row's VID:PID, which only a device's row has; null for any other.</summary>

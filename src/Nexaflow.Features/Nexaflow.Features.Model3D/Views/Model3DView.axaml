@@ -59,7 +59,7 @@
 
                     <!-- Why the file shows nothing, in place of the model. -->
                     <Border Classes="problem" IsVisible="{Binding HasError}">
-                        <TextBlock Text="{Binding ErrorMessage}"/>
+                        <TextBlock Text="{Binding ErrorMessage}" AutomationProperties.AutomationId="Model3D_Problem"/>
                     </Border>
 
                     <!-- A display with no GPU to share draws nothing; say so rather than show an empty stage. -->

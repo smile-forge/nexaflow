@@ -17,8 +17,7 @@ public class AgentCoverageTests
     [TestMethod]
     public void Every_page_context_and_tool_is_proved_by_an_agent_test_or_still_to_cover()
     {
-        IReadOnlySet<string> keys = new HashSet<string>();
-        UiTurns.OnUi(async () => keys = (await AgentCoverageKeys.OfPagesAsync()).Keys);
+        var keys = AgentCoverageKeys.OfPages().Keys;
         Assert.IsTrue(keys.Count(key => key.StartsWith("context:", StringComparison.Ordinal)) > 20,
                       "only a few pages were found; the feature manager's catalog was not read");
 
@@ -31,11 +30,10 @@ public class AgentCoverageTests
     public void Every_ai_tool_the_tree_names_is_proved_by_an_agent_test_or_an_ai_journey_or_still_to_cover()
     {
         if (LiveProductTree.TryLoad() is not { } tree) return;   // the tree is gitignored: a dev-time guard, as JourneySuiteCoverageTests is
-        AgentToolInventory? offered = null;
-        UiTurns.OnUi(async () => offered = await AgentCoverageKeys.OfPagesAsync());
+
 
         var leaves   = JourneySuiteLedger.AiActLeaves(tree);
-        var proved   = AgentLedger.AiActKeysProved(leaves, offered!);
+        var proved   = AgentLedger.AiActKeysProved(leaves, AgentCoverageKeys.OfPages());
         var problems = JourneySuiteLedger.Problems(JourneySuite.Ai, "ai", leaves.Select(leaf => leaf.Key).ToHashSet(StringComparer.Ordinal), proved);
 
         Assert.AreEqual(0, problems.Count, "The AI suite's tools:\n  " + string.Join("\n  ", problems));

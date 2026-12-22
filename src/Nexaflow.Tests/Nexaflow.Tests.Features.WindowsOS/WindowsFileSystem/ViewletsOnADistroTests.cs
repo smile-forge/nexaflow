@@ -12,6 +12,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Location.Wsl;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -66,7 +67,7 @@ public sealed class ViewletsOnADistroTests
 
     [TestMethod]
     [Timeout(120_000, CooperativeCancellation = true)]
-    public async Task AViewletWhoseToolsRunOnTheDistro_IsOfferedByEitherName_AndRunsOnTheSameFolder()
+    public void AViewletWhoseToolsRunOnTheDistro_IsOfferedByEitherName_AndRunsOnTheSameFolder() => AsyncPump.Run(async () =>
     {
         var provider = new WslLocationProvider();
         var distros  = await provider.DiscoverAsync(CancellationToken.None);
@@ -103,5 +104,5 @@ public sealed class ViewletsOnADistroTests
             await files.DeleteAsync(folder, recursive: true);
             pool.Release(set);
         }
-    }
+    });
 }

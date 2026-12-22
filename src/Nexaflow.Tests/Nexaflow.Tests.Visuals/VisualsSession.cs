@@ -4,6 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Nexaflow.Features.Compressed.Handlers;
@@ -53,6 +54,10 @@ public static class VisualsSession
             try
             {
                 VisualsApp.BuildAvaloniaApp().SetupWithoutStarting();
+
+                // Made here, as the app's first window makes it: Avalonia makes its font manager when it is first asked for and holds nobody off
+                // meanwhile, so two tests asking at once each make one, and the faces made known to the one let go of are found by no test after.
+                _ = FontManager.Current;
 
                 // What the UI thread throws while turning of its own accord — something a control posted — is kept to be reported to the
                 // test it ran under (OnUi), or at the end of the run, rather than taking the process and every other test with it.

@@ -3,6 +3,7 @@ using NSubstitute;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 
@@ -35,17 +36,17 @@ public class FileCreationTests
     }
 
     [TestMethod]
-    public async Task ChoosingAKind_PrefillsANameWithItsExtension()
+    public void ChoosingAKind_PrefillsANameWithItsExtension() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
         model.Creation.Choose(TextKind());
 
         StringAssert.EndsWith(model.Creation.FileName, ".txt");
-    }
+    });
 
     [TestMethod]
-    public async Task ANameTheFolderHolds_CannotBeMade_AndAFreeOneCan()
+    public void ANameTheFolderHolds_CannotBeMade_AndAFreeOneCan() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         model.Creation.Choose(TextKind());
@@ -59,10 +60,10 @@ public class FileCreationTests
         await model.Creation.NameChecked;
         Assert.IsFalse(model.Creation.NameExists);
         Assert.IsTrue(model.Creation.CanCreate);
-    }
+    });
 
     [TestMethod]
-    public async Task TheItemIsMadeInTheOpenFolder_WithTheKindsExtension_UnlessTheNameHasOne()
+    public void TheItemIsMadeInTheOpenFolder_WithTheKindsExtension_UnlessTheNameHasOne() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
         var kind  = TextKind();
@@ -75,10 +76,10 @@ public class FileCreationTests
 
         await kind.Received().CreateItemAsync(Arg.Any<string>(), "fresh.txt");
         await kind.Received().CreateItemAsync(Arg.Any<string>(), "notes.md");
-    }
+    });
 
     [TestMethod]
-    public async Task WithNoKindChosen_NothingIsMade()
+    public void WithNoKindChosen_NothingIsMade() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
@@ -87,13 +88,13 @@ public class FileCreationTests
 
         Assert.IsFalse(model.Creation.CanCreate);
         Assert.IsFalse(await model.Creation.CreateAsync());
-    }
+    });
 
     [TestMethod]
-    public async Task OnThisPc_NoItemCanBeMade()
+    public void OnThisPc_NoItemCanBeMade() => AsyncPump.Run(async () =>
     {
         var model = await ModelHarness.ThisPcAsync();
 
         Assert.IsFalse(model.Location.CanCreateHere);
-    }
+    });
 }

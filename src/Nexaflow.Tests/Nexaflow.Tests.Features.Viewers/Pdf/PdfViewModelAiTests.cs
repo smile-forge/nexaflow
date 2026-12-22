@@ -15,6 +15,7 @@ using Nexaflow.Features.Conversion;
 using NSubstitute;
 using SkiaSharp;
 using Nexaflow.IO.Native;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -28,10 +29,10 @@ public class PdfViewModelAiTests
 {
     private static string Sample(string name) => TestSampleData.Path("pdf", name);
 
-    private static PdfViewModel LoadedVm(string sample = "outline.pdf")
+    private static async Task<PdfViewModel> LoadedVm(string sample = "outline.pdf")
     {
         var vm = new PdfViewModel(Sample(sample), Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new PdfConfig());
-        vm.LoadAsync().GetAwaiter().GetResult();
+        await vm.LoadAsync();
         return vm;
     }
 
@@ -49,9 +50,9 @@ public class PdfViewModelAiTests
 
     [TestMethod]
     [CoversNode("pdf-ai-act")]
-    public void EveryToolIsOffered_AndNoneOfThemWrites()
+    public void EveryToolIsOffered_AndNoneOfThemWrites() => AsyncPump.Run(async () =>
     {
-        var vm = EditableVm("outline.pdf", EditingShell());
+        var vm = await EditableVm("outline.pdf", EditingShell());
         try
         {
             var names = vm.GetClientTools().Select(t => t.Name).ToArray();
@@ -73,14 +74,14 @@ public class PdfViewModelAiTests
             Assert.IsTrue(vm.GetClientTools().Where(t => writing.Contains(t.Name)).All(t => t.Safety == ToolSafety.RequiresApproval));
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-image-edit")]
-    public void EditImage_IsNotOffered_WhereTheAppHasNoImageEditor()
+    public void EditImage_IsNotOffered_WhereTheAppHasNoImageEditor() => AsyncPump.Run(async () =>
     {
         // An app shipped without the image editor has nowhere to open a page's image: the tool is not offered, nor spoken of.
-        var vm = EditableVm("outline.pdf", RunningShell());
+        var vm = await EditableVm("outline.pdf", RunningShell());
         try
         {
             Assert.IsFalse(vm.GetClientTools().Any(tool => tool.Name == "pdf_edit_image"));
@@ -88,7 +89,7 @@ public class PdfViewModelAiTests
             Assert.IsTrue(vm.GetClientTools().Any(tool => tool.Name == "pdf_set_margins"), "the other edits are offered all the same");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     private static IPageReading Reading(ToolModelsState state)
     {
@@ -131,39 +132,35 @@ public class PdfViewModelAiTests
     private static IShellServices RunningShell()
     {
         var shell = Substitute.For<IShellServices>();
-        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-
+        shell.RunUiWorkHere();
         return shell;
     }
 
-    /// <summary>A shell that runs what it is handed on the calling thread, edits and their answers alike.</summary>
+    /// <summary>A shell whose app has the image editor, the page a document's images are opened in.</summary>
     private static IShellServices EditingShell()
     {
         var shell = RunningShell();
-
-        // The app has the image editor, whose page the document's images are opened in.
         shell.CanOpenTab("Artist").Returns(true);
-        shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
         return shell;
     }
 
     /// <summary>A copy of <paramref name="sample"/> open as its tab opens it, its images published on a runtime's file system.</summary>
-    private static PdfViewModel EditableVm(string sample, IShellServices shell)
+    private static async Task<PdfViewModel> EditableVm(string sample, IShellServices shell)
     {
         var copy = System.IO.Path.Combine(TestTemp.CreateSubdirectory().FullName, sample);
         System.IO.File.Copy(Sample(sample), copy);
         var vm = new PdfViewModel(copy, shell, VirtualFileSystem.Instance, new PdfConfig(),
                                   publisher: new Nexaflow.IO.Common.Locations.LocationFileSystem(VirtualFileSystem.Instance));
-        vm.LoadAsync().GetAwaiter().GetResult();
+        await vm.LoadAsync();
         vm.PagesPanel.CanEdit = true;
         return vm;
     }
 
     [TestMethod]
     [CoversNode("pdf-page-margins")]
-    public async Task SetMargins_MovesThePagesContent_AsOneEditTheUserCanUndo_AndRefusesWhatCannotBe()
+    public void SetMargins_MovesThePagesContent_AsOneEditTheUserCanUndo_AndRefusesWhatCannotBe() => AsyncPump.Run(async () =>
     {
-        var vm = EditableVm("outline.pdf", EditingShell());
+        var vm = await EditableVm("outline.pdf", EditingShell());
         try
         {
             var refused = await Invoke(vm, "pdf_set_margins", new JsonObject { ["unit"] = "cubits" });
@@ -184,14 +181,14 @@ public class PdfViewModelAiTests
             Assert.IsFalse(vm.IsDirty, "one edit, undone");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-image-edit")]
-    public async Task EditImage_OpensThePagesImage_InTheImageEditor_FromTheDocumentsPublishedImages()
+    public void EditImage_OpensThePagesImage_InTheImageEditor_FromTheDocumentsPublishedImages() => AsyncPump.Run(async () =>
     {
         var shell = EditingShell();
-        var vm = EditableVm("image-only.pdf", shell);
+        var vm = await EditableVm("image-only.pdf", shell);
         try
         {
             var outOfRange = await Invoke(vm, "pdf_edit_image", new JsonObject { ["page"] = 1, ["index"] = 2 });
@@ -205,13 +202,13 @@ public class PdfViewModelAiTests
             Assert.IsFalse(vm.IsDirty, "opening it changes nothing");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-image-edit")]
-    public async Task EditImage_SaysSo_WhenThePageHasNoImageToEdit()
+    public void EditImage_SaysSo_WhenThePageHasNoImageToEdit() => AsyncPump.Run(async () =>
     {
-        var vm = EditableVm("text.pdf", EditingShell());
+        var vm = await EditableVm("text.pdf", EditingShell());
         try
         {
             var result = await Invoke(vm, "pdf_edit_image", new JsonObject { ["page"] = 1 });
@@ -220,13 +217,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "no image that can be edited");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-split-pages")]
-    public async Task SplitPages_CutsSheetsPrintedDoubleSided_TwoByTwo_IntoReadingOrder_AsOneEdit()
+    public void SplitPages_CutsSheetsPrintedDoubleSided_TwoByTwo_IntoReadingOrder_AsOneEdit() => AsyncPump.Run(async () =>
     {
-        var vm = EditableVm("outline.pdf", EditingShell());
+        var vm = await EditableVm("outline.pdf", EditingShell());
         try
         {
             var refused = await Invoke(vm, "pdf_split_pages", new JsonObject { ["parts"] = 3, ["direction"] = "grid" });
@@ -246,13 +243,13 @@ public class PdfViewModelAiTests
             Assert.AreEqual(3, vm.PageCount, "one edit, undone");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-merge-pages")]
-    public async Task MergePages_FoldsThePagesIntoABooklet_OnPaperAsked_AsOneEdit()
+    public void MergePages_FoldsThePagesIntoABooklet_OnPaperAsked_AsOneEdit() => AsyncPump.Run(async () =>
     {
-        var vm = EditableVm("outline.pdf", EditingShell());
+        var vm = await EditableVm("outline.pdf", EditingShell());
         try
         {
             var refused = await Invoke(vm, "pdf_merge_pages", new JsonObject { ["per_sheet"] = 3, ["booklet"] = true });
@@ -271,13 +268,13 @@ public class PdfViewModelAiTests
             Assert.AreEqual(3, vm.PageCount, "one edit, undone");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-merge-pages")]
-    public async Task MergePages_PrintsABookletHalfThePapersSize_TwoCopiesToAPaper_AndSaysHowToCutIt()
+    public void MergePages_PrintsABookletHalfThePapersSize_TwoCopiesToAPaper_AndSaysHowToCutIt() => AsyncPump.Run(async () =>
     {
-        var vm = EditableVm("outline.pdf", EditingShell());
+        var vm = await EditableVm("outline.pdf", EditingShell());
         try
         {
             var result = await Invoke(vm, "pdf_merge_pages", new JsonObject
@@ -292,18 +289,18 @@ public class PdfViewModelAiTests
             Assert.AreEqual(3, vm.PageCount, "one edit, undone");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-scans-notice")]
-    public void AScannedDocument_OffersItsScansForReading_WherePageReadingRuns()
+    public void AScannedDocument_OffersItsScansForReading_WherePageReadingRuns() => AsyncPump.Run(async () =>
     {
         var offered = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.NotDownloaded));
         var none = new PdfViewModel(Sample("image-only.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig());
         try
         {
-            offered.LoadAsync().GetAwaiter().GetResult();
-            none.LoadAsync().GetAwaiter().GetResult();
+            await offered.LoadAsync();
+            await none.LoadAsync();
 
             Assert.IsTrue(offered.HasScans);
             Assert.IsFalse(string.IsNullOrEmpty(offered.ScansSummary));
@@ -314,7 +311,7 @@ public class PdfViewModelAiTests
             offered.Dispose();
             none.Dispose();
         }
-    }
+    });
 
     /// <summary>
     /// Converting to Markdown before page reading is here offers its download above the document, the scans notice giving way to it;
@@ -322,7 +319,7 @@ public class PdfViewModelAiTests
     /// </summary>
     [TestMethod]
     [CoversNode("pdf-scans-notice")]
-    public async Task TheScansNotice_GivesWayToTheDownloadAConversionWaitsOn_AndTheConversionBeginsOnceItHasCome()
+    public void TheScansNotice_GivesWayToTheDownloadAConversionWaitsOn_AndTheConversionBeginsOnceItHasCome() => AsyncPump.Run(async () =>
     {
         var shell = RunningShell();
         var offer = Missing();
@@ -362,11 +359,11 @@ public class PdfViewModelAiTests
         {
             vm.Dispose();
         }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-read-scans")]
-    public async Task ReadScans_ReadsThemWithPageReading_AndReadTextThenIncludesTheirText()
+    public void ReadScans_ReadsThemWithPageReading_AndReadTextThenIncludesTheirText() => AsyncPump.Run(async () =>
     {
         var vm = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
@@ -384,7 +381,7 @@ public class PdfViewModelAiTests
             StringAssert.Contains(found.ModelText, "p.1:");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     /// <summary>
     /// The conversion is offered to the model only where the document converts into something, hands the whole document to the
@@ -392,9 +389,9 @@ public class PdfViewModelAiTests
     /// </summary>
     [TestMethod]
     [CoversNode("pdf-ai-act-convert")]
-    public async Task Convert_HandsTheDocumentToTheWorkspace_AsConvertDoes_AndIsRefusedWhereAModelIsToDownload()
+    public void Convert_HandsTheDocumentToTheWorkspace_AsConvertDoes_AndIsRefusedWhereAModelIsToDownload() => AsyncPump.Run(async () =>
     {
-        var plain = LoadedVm();
+        var plain = await LoadedVm();
         try { Assert.IsFalse(plain.GetClientTools().Any(tool => tool.Name == "pdf_convert"), "nothing to convert into: not offered"); }
         finally { plain.Dispose(); }
 
@@ -423,11 +420,11 @@ public class PdfViewModelAiTests
             Assert.IsNotNull(job, "handed to the workspace, as Convert hands it");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-convert-markdown")]
-    public async Task ConvertingTheDocument_ReadsEveryPage_DrawnAsTheReaderDrawsIt()
+    public void ConvertingTheDocument_ReadsEveryPage_DrawnAsTheReaderDrawsIt() => AsyncPump.Run(async () =>
     {
         // A document whose pages carry text of their own: none is a scan, and every one is read, each as a picture the
         // reader drew at the resolution page reading reads at.
@@ -462,11 +459,11 @@ public class PdfViewModelAiTests
             shell.Received(1).OpenTab("Writing", Arg.Any<Dictionary<string, string>?>());
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-scan-reading")]
-    public async Task AScannedDocument_SaysSoAboveIt_UntilTheReaderPutsTheNoticeAway()
+    public void AScannedDocument_SaysSoAboveIt_UntilTheReaderPutsTheNoticeAway() => AsyncPump.Run(async () =>
     {
         var vm = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
@@ -479,11 +476,11 @@ public class PdfViewModelAiTests
             Assert.IsFalse(vm.ShowsScansNotice);
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-scan-reading")]
-    public async Task ADocumentWithText_HasNoScansNotice()
+    public void ADocumentWithText_HasNoScansNotice() => AsyncPump.Run(async () =>
     {
         var vm = Converting("outline.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
@@ -492,11 +489,11 @@ public class PdfViewModelAiTests
             Assert.IsFalse(vm.ShowsScansNotice);
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-read-scans")]
-    public async Task ReadScans_OnADocumentWithNone_SaysSo()
+    public void ReadScans_OnADocumentWithNone_SaysSo() => AsyncPump.Run(async () =>
     {
         var vm = Converting("outline.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
@@ -509,13 +506,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.Summary, "no scanned pages");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-context")]
-    public void Context_NamesTheDocumentAndSaysTheTextIsNotInIt()
+    public void Context_NamesTheDocumentAndSaysTheTextIsNotInIt() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm();
+        var vm = await LoadedVm();
         try
         {
             var ctx = vm.GetContext();
@@ -529,13 +526,13 @@ public class PdfViewModelAiTests
                 "the document's body must NOT be dumped into context — that's what pdf_read_text is for");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
-    public void SecurityContext_IsPerDocument()
+    public void SecurityContext_IsPerDocument() => AsyncPump.Run(async () =>
     {
-        var a = LoadedVm("outline.pdf");
-        var b = LoadedVm("text.pdf");
+        var a = await LoadedVm("outline.pdf");
+        var b = await LoadedVm("text.pdf");
         try
         {
             // Two PDF tabs pinned into one conversation have to stay distinguishable rather than collapsing
@@ -545,15 +542,15 @@ public class PdfViewModelAiTests
             Assert.AreEqual(ContextSecurityRisk.Low, a.GetContextSecurityRisk());
         }
         finally { a.Dispose(); b.Dispose(); }
-    }
+    });
 
     // ── Reading ───────────────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("pdf-ai-act-read-text")]
-    public async Task ReadText_MarksEachPage()
+    public void ReadText_MarksEachPage() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm();
+        var vm = await LoadedVm();
         try
         {
             var result = await Invoke(vm, "pdf_read_text", new JsonObject { ["page_from"] = 1, ["page_to"] = 3 });
@@ -564,13 +561,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "second page");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-read-text")]
-    public async Task ReadText_ErrorsOnAPageThatDoesNotExist()
+    public void ReadText_ErrorsOnAPageThatDoesNotExist() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm();
+        var vm = await LoadedVm();
         try
         {
             // Silently reading page 1 when the model asked for page 500 would have it draw confident
@@ -582,13 +579,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "3");   // says how many pages there actually are
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-read-text")]
-    public async Task ReadText_SaysAPageIsProbablyAScan_RatherThanReturningNothing()
+    public void ReadText_SaysAPageIsProbablyAScan_RatherThanReturningNothing() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("image-only.pdf");
+        var vm = await LoadedVm("image-only.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_read_text", new JsonObject { ["page_from"] = 1 });
@@ -597,13 +594,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "pdf_page_image");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-find-text")]
-    public async Task FindText_ReportsThePageAPhraseIsOn()
+    public void FindText_ReportsThePageAPhraseIsOn() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm();
+        var vm = await LoadedVm();
         try
         {
             var result = await Invoke(vm, "pdf_find_text", new JsonObject { ["query"] = "third" });
@@ -612,13 +609,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "p.3");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-find-text")]
-    public async Task FindText_SaysWhereToLookNext_WhenThereIsNoTextToSearch()
+    public void FindText_SaysWhereToLookNext_WhenThereIsNoTextToSearch() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("image-only.pdf");
+        var vm = await LoadedVm("image-only.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_find_text", new JsonObject { ["query"] = "anything" });
@@ -627,15 +624,15 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "pdf_page_image");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     // ── Outline and info ──────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("pdf-ai-act-outline")]
-    public async Task Outline_ListsEntriesWithTheirPages()
+    public void Outline_ListsEntriesWithTheirPages() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm();
+        var vm = await LoadedVm();
         try
         {
             var result = await Invoke(vm, "pdf_outline");
@@ -646,13 +643,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "p.3");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-outline")]
-    public async Task Outline_SaysSoWhenThereIsNone()
+    public void Outline_SaysSoWhenThereIsNone() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("text.pdf");
+        var vm = await LoadedVm("text.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_outline");
@@ -661,13 +658,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "no table of contents");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-get-info")]
-    public async Task GetInfo_ReportsTheDocumentsOwnDescription()
+    public void GetInfo_ReportsTheDocumentsOwnDescription() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("text.pdf");
+        var vm = await LoadedVm("text.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_get_info");
@@ -677,18 +674,18 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "1 page");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     // ── Images ────────────────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("pdf-ai-act-page-image")]
-    public async Task PageImage_ReadsAScannedPage_WithNoRendererWiredAtAll()
+    public void PageImage_ReadsAScannedPage_WithNoRendererWiredAtAll() => AsyncPump.Run(async () =>
     {
         // The branch that makes a scanned PDF readable without a browser: a scanned page IS one full-page
         // image, so it comes straight out of the file at source resolution. No view is attached here, which
         // is exactly the point — this must not depend on one.
-        var vm = LoadedVm("image-only.pdf");
+        var vm = await LoadedVm("image-only.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_page_image", new JsonObject { ["page"] = 1 });
@@ -704,13 +701,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "scan");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-page-image")]
-    public async Task PageImage_DrawsATextPage_AsTheReaderShowsIt()
+    public void PageImage_DrawsATextPage_AsTheReaderShowsIt() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("text.pdf");
+        var vm = await LoadedVm("text.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_page_image", new JsonObject { ["page"] = 1 });
@@ -722,13 +719,13 @@ public class PdfViewModelAiTests
             Assert.IsTrue(result.Images[0].Bytes.Length > 0);
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-page-image")]
-    public async Task PageImage_SaysWhatToTryInstead_ForAPageTheDocumentLacks()
+    public void PageImage_SaysWhatToTryInstead_ForAPageTheDocumentLacks() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("text.pdf");
+        var vm = await LoadedVm("text.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_page_image", new JsonObject { ["page"] = 99 });
@@ -737,13 +734,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "pdf_read_text");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-get-image")]
-    public async Task GetImage_ReturnsTheEmbeddedImage()
+    public void GetImage_ReturnsTheEmbeddedImage() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("image-only.pdf");
+        var vm = await LoadedVm("image-only.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_get_image", new JsonObject { ["page"] = 1 });
@@ -753,13 +750,13 @@ public class PdfViewModelAiTests
             Assert.AreEqual("image/png", result.Images[0].MimeType);
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-get-image")]
-    public async Task GetImage_ErrorsOnAPageWithNoImages()
+    public void GetImage_ErrorsOnAPageWithNoImages() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("text.pdf");
+        var vm = await LoadedVm("text.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_get_image", new JsonObject { ["page"] = 1 });
@@ -768,13 +765,13 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "pdf_page_image");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-list-images")]
-    public async Task ListImages_ReportsRepeatsWithoutReturningAnyBytes()
+    public void ListImages_ReportsRepeatsWithoutReturningAnyBytes() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("repeated-image.pdf");
+        var vm = await LoadedVm("repeated-image.pdf");
         try
         {
             var result = await Invoke(vm, "pdf_list_images");
@@ -784,15 +781,15 @@ public class PdfViewModelAiTests
             StringAssert.Contains(result.ModelText, "distinct");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     // ── Driving the view ──────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("pdf-ai-act-view-page")]
-    public async Task ViewPage_FailsHonestly_WithNoViewAttached()
+    public void ViewPage_FailsHonestly_WithNoViewAttached() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm();
+        var vm = await LoadedVm();
         try
         {
             var result = await Invoke(vm, "pdf_view_page", new JsonObject { ["page"] = 2 });
@@ -801,14 +798,14 @@ public class PdfViewModelAiTests
             Assert.IsTrue(result.IsError, "claiming to have moved a view that isn't there would be a lie");
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("pdf-ai-act-view-page")]
     [CoversNode("pdf-page-navigation")]
-    public async Task ViewPage_MovesTheReader_AndRefusesAPageTheDocumentLacks()
+    public void ViewPage_MovesTheReader_AndRefusesAPageTheDocumentLacks() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm();
+        var vm = await LoadedVm();
         try
         {
             int? shown = null;
@@ -829,14 +826,14 @@ public class PdfViewModelAiTests
             StringAssert.Contains(past.ModelText, vm.PageCount.ToString());
         }
         finally { vm.Dispose(); }
-    }
+    });
 
     // ── Unreadable documents ──────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task UnreadableDocument_IsAdmitted_NotReportedAsEmpty()
+    public void UnreadableDocument_IsAdmitted_NotReportedAsEmpty() => AsyncPump.Run(async () =>
     {
-        var vm = LoadedVm("corrupt.pdf");
+        var vm = await LoadedVm("corrupt.pdf");
         try
         {
             Assert.IsTrue(vm.IsContextReady, "a document that will never parse must not block the send forever");
@@ -848,5 +845,5 @@ public class PdfViewModelAiTests
                 "'couldn't read it' and 'it says nothing' must not collapse into each other");
         }
         finally { vm.Dispose(); }
-    }
+    });
 }

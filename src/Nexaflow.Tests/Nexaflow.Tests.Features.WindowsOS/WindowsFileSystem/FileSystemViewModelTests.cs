@@ -10,6 +10,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -86,34 +87,34 @@ public class FileSystemViewModelTests
     }
 
     [TestMethod]
-    public async Task CreateThisPc_Entries_ContainsDrives()
+    public void CreateThisPc_Entries_ContainsDrives() => AsyncPump.Run(async () =>
     {
         var vm = ThisPc();
         await vm.EntriesLoaded;
 
         Assert.IsTrue(vm.Model.Listing.Entries.Count > 0, "Expected at least one drive entry");
         Assert.IsTrue(vm.Model.Listing.Entries.All(e => e.Place is not null));
-    }
+    });
 
     // ── Path constructor ──────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task PathConstructor_SetsCurrentPath()
+    public void PathConstructor_SetsCurrentPath() => AsyncPump.Run(async () =>
     {
         var path = _scratch;
         var vm   = await AtPathAsync(path);
 
         Assert.AreEqual(path, vm.CurrentPath.TrimEnd(Path.DirectorySeparatorChar),
             StringComparer.OrdinalIgnoreCase);
-    }
+    });
 
     [TestMethod]
-    public async Task PathConstructor_IsThisPcMode_False()
+    public void PathConstructor_IsThisPcMode_False() => AsyncPump.Run(async () =>
     {
         var vm = await AtPathAsync(_scratch);
 
         Assert.IsFalse(vm.IsThisPcMode);
-    }
+    });
 
     // ── IPageViewModel – GetContext ────────────────────────────────────────────
 
@@ -127,17 +128,17 @@ public class FileSystemViewModelTests
     }
 
     [TestMethod]
-    public async Task GetContext_PathMode_ContainsCurrentPath()
+    public void GetContext_PathMode_ContainsCurrentPath() => AsyncPump.Run(async () =>
     {
         var path = _scratch;
         var vm   = await AtPathAsync(path);
 
         StringAssert.Contains(vm.GetContext(), vm.CurrentPath);
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-context")]
-    public async Task GetContext_NamesTheEntriesListed_AndWhatIsSelected()
+    public void GetContext_NamesTheEntriesListed_AndWhatIsSelected() => AsyncPump.Run(async () =>
     {
         Directory.CreateDirectory(Path.Combine(_scratch, "old"));
         File.WriteAllText(Path.Combine(_scratch, "test.zip"), "x");
@@ -150,7 +151,7 @@ public class FileSystemViewModelTests
         StringAssert.Contains(context, "Folders (1): old");
         StringAssert.Contains(context, "Files (1): test.zip");
         StringAssert.Contains(context, "Selected: test.zip");
-    }
+    });
 
     // ── IPageViewModel – GetClientTools ───────────────────────────────────────
 
@@ -183,16 +184,16 @@ public class FileSystemViewModelTests
             (_, _) => Task.FromResult(ToolResult.Ok("ok")));
 
     [TestMethod]
-    public async Task GetContext_WithViewletSurface_AppendsItsLine()
+    public void GetContext_WithViewletSurface_AppendsItsLine() => AsyncPump.Run(async () =>
     {
         var vm = await AtPathAsync(_scratch);
         vm.Model.Assistance.SetActiveViewletSurfaces([new StubViewletSurface("STUB-VIEWLET-LINE")]);
 
         StringAssert.Contains(vm.GetContext(), "STUB-VIEWLET-LINE");
-    }
+    });
 
     [TestMethod]
-    public async Task GetContext_BlankSurfaceContext_AddsNothing()
+    public void GetContext_BlankSurfaceContext_AddsNothing() => AsyncPump.Run(async () =>
     {
         var vm   = await AtPathAsync(_scratch);
         var bare = vm.GetContext();
@@ -200,7 +201,7 @@ public class FileSystemViewModelTests
         vm.Model.Assistance.SetActiveViewletSurfaces([new StubViewletSurface(null), new StubViewletSurface("   ")]);
 
         Assert.AreEqual(bare, vm.GetContext());
-    }
+    });
 
     [TestMethod]
     public void GetContext_ThisPcMode_IgnoresSurfaces()
@@ -212,7 +213,7 @@ public class FileSystemViewModelTests
     }
 
     [TestMethod]
-    public async Task GetClientTools_WithViewletSurface_IncludesSurfaceAndFileTools()
+    public void GetClientTools_WithViewletSurface_IncludesSurfaceAndFileTools() => AsyncPump.Run(async () =>
     {
         var vm = await AtPathAsync(_scratch);
         vm.Model.Assistance.SetActiveViewletSurfaces([new StubViewletSurface(null, StubTool("stub_tool"))]);
@@ -220,20 +221,20 @@ public class FileSystemViewModelTests
         var names = vm.GetClientTools().Select(t => t.Name).ToList();
         CollectionAssert.Contains(names, "stub_tool");        // contributed by the viewlet
         CollectionAssert.Contains(names, "get_file_list");    // existing file tools still present
-    }
+    });
 
     [TestMethod]
-    public async Task GetClientTools_NoSurfaces_ExcludesSurfaceTools()
+    public void GetClientTools_NoSurfaces_ExcludesSurfaceTools() => AsyncPump.Run(async () =>
     {
         var vm = await AtPathAsync(_scratch);
 
         Assert.IsFalse(vm.GetClientTools().Any(t => t.Name == "stub_tool"));
-    }
+    });
 
     // ── NavigateTo ────────────────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task NavigateTo_ValidPath_SetsCurrentPath()
+    public void NavigateTo_ValidPath_SetsCurrentPath() => AsyncPump.Run(async () =>
     {
         var vm   = ThisPc();
         var path = _scratch;
@@ -242,32 +243,32 @@ public class FileSystemViewModelTests
 
         Assert.AreEqual(path, vm.CurrentPath,
             StringComparer.OrdinalIgnoreCase);
-    }
+    });
 
     [TestMethod]
-    public async Task NavigateTo_ValidPath_IsThisPcMode_False()
+    public void NavigateTo_ValidPath_IsThisPcMode_False() => AsyncPump.Run(async () =>
     {
         var vm = ThisPc();
 
         await vm.BrowseToAsync(_scratch);
 
         Assert.IsFalse(vm.IsThisPcMode);
-    }
+    });
 
     [TestMethod]
-    public async Task NavigateTo_NonExistentPath_DoesNotChangeCurrentPath()
+    public void NavigateTo_NonExistentPath_DoesNotChangeCurrentPath() => AsyncPump.Run(async () =>
     {
         var vm = ThisPc();
 
         await vm.BrowseToAsync(@"Z:\DoesNotExist\NeverWillExist");
 
         Assert.AreEqual(string.Empty, vm.CurrentPath);
-    }
+    });
 
     // ── NearestExistingAncestor (re-home a tab after its folder is deleted) ─────
 
     [TestMethod]
-    public async Task NearestExistingAncestor_LeafGone_ReturnsDeepestExistingParent()
+    public void NearestExistingAncestor_LeafGone_ReturnsDeepestExistingParent() => AsyncPump.Run(async () =>
     {
         var root     = Path.Combine(TestTemp.Root, "nexanav_" + Guid.NewGuid().ToString("N"));
         var existing = Path.Combine(root, "a", "b");
@@ -279,7 +280,7 @@ public class FileSystemViewModelTests
             Assert.AreEqual(existing, await ThisPc().NearestExistingAncestorAsync(gone));
         }
         finally { Directory.Delete(root, recursive: true); }
-    }
+    });
 
     // ── OnSelectionChanged ────────────────────────────────────────────────────
 
@@ -319,7 +320,7 @@ public class FileSystemViewModelTests
     // ── NavigationChanged event ───────────────────────────────────────────────
 
     [TestMethod]
-    public async Task NavigateTo_ValidPath_FiresNavigationChanged()
+    public void NavigateTo_ValidPath_FiresNavigationChanged() => AsyncPump.Run(async () =>
     {
         var vm    = ThisPc();
         bool fired = false;
@@ -328,12 +329,12 @@ public class FileSystemViewModelTests
         await vm.BrowseToAsync(_scratch);
 
         Assert.IsTrue(fired, "NavigationChanged was not raised");
-    }
+    });
 
     // ── ResetRootToCurrentPath ────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task ResetRootToCurrentPath_UpdatesRootPath()
+    public void ResetRootToCurrentPath_UpdatesRootPath() => AsyncPump.Run(async () =>
     {
         var path = _scratch;
         var vm   = await AtPathAsync(path);
@@ -342,7 +343,7 @@ public class FileSystemViewModelTests
 
         Assert.AreEqual(path, vm.RootPath,
             StringComparer.OrdinalIgnoreCase);
-    }
+    });
 
     // ── Client tools (invocation) ──────────────────────────────────────────────
 
@@ -354,7 +355,7 @@ public class FileSystemViewModelTests
     }
 
     [TestMethod]
-    public async Task CreateTextFileTool_WritesFileWithContent()
+    public void CreateTextFileTool_WritesFileWithContent() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -371,10 +372,10 @@ public class FileSystemViewModelTests
             Assert.IsTrue(result.Attachments!.Any(p => p.EndsWith("note.txt")), "created file should be reported as an attachment");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task CreateTextFileTool_RefusesOverwriteWithoutFlag()
+    public void CreateTextFileTool_RefusesOverwriteWithoutFlag() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -388,10 +389,10 @@ public class FileSystemViewModelTests
             Assert.AreEqual("old", File.ReadAllText(Path.Combine(dir, "exists.txt")));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task FindFilesByNameTool_MatchesPattern()
+    public void FindFilesByNameTool_MatchesPattern() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -407,10 +408,10 @@ public class FileSystemViewModelTests
             Assert.IsFalse(result.ModelText.Contains("other.txt"));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task GetFileContentsTool_ReadsText()
+    public void GetFileContentsTool_ReadsText() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -426,10 +427,10 @@ public class FileSystemViewModelTests
             Assert.IsTrue(result.Attachments!.Any(p => p.EndsWith("data.txt")), "read file should be reported as an attachment");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
-    public async Task GetFileContentsTool_RejectsTraversal()
+    public void GetFileContentsTool_RejectsTraversal() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -441,13 +442,13 @@ public class FileSystemViewModelTests
             Assert.IsTrue(result.IsError);
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     // ── Write/act tools (invocation) ───────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-rename-file")]
-    public async Task RenameFileTool_RenamesFileOnDisk()
+    public void RenameFileTool_RenamesFileOnDisk() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -463,11 +464,11 @@ public class FileSystemViewModelTests
             Assert.AreEqual("body", File.ReadAllText(Path.Combine(dir, "new.txt")));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-rename-file")]
-    public async Task RenameFileTool_RefusesExistingName()
+    public void RenameFileTool_RefusesExistingName() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -483,11 +484,11 @@ public class FileSystemViewModelTests
             Assert.AreEqual("b", File.ReadAllText(Path.Combine(dir, "b.txt")), "target must be untouched");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-copy-file")]
-    public async Task CopyFileTool_CopiesFileLeavingSource()
+    public void CopyFileTool_CopiesFileLeavingSource() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -505,11 +506,11 @@ public class FileSystemViewModelTests
             Assert.IsTrue(result.Attachments!.Any(p => p.EndsWith("copy.txt")), "copy should be reported as an attachment");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-move-file")]
-    public async Task MoveFileTool_MovesFileOnDisk()
+    public void MoveFileTool_MovesFileOnDisk() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -525,11 +526,11 @@ public class FileSystemViewModelTests
             Assert.AreEqual("payload", File.ReadAllText(Path.Combine(dir, "moved.txt")));
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-delete-file")]
-    public async Task DeleteFileTool_RemovesFileFromDisk()
+    public void DeleteFileTool_RemovesFileFromDisk() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -544,11 +545,11 @@ public class FileSystemViewModelTests
             Assert.IsFalse(File.Exists(path), "file should be removed from its original location (recycled)");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-delete-file")]
-    public async Task DeleteFileTool_MissingFile_Errors()
+    public void DeleteFileTool_MissingFile_Errors() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -560,11 +561,11 @@ public class FileSystemViewModelTests
             Assert.IsTrue(result.IsError);
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-delete-file")]
-    public async Task DeleteFileTool_Announces_AFileOrAFolder_InFixedWords()
+    public void DeleteFileTool_Announces_AFileOrAFolder_InFixedWords() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -580,11 +581,11 @@ public class FileSystemViewModelTests
             Assert.IsNull(tool.Announce([]), "nothing named: the call is announced by the tool's name");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-create-directory")]
-    public async Task CreateDirectoryTool_CreatesFolderOnDisk()
+    public void CreateDirectoryTool_CreatesFolderOnDisk() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -597,11 +598,11 @@ public class FileSystemViewModelTests
             Assert.IsTrue(Directory.Exists(Path.Combine(dir, "newfolder")), "folder should exist on disk");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-get-file-stats")]
-    public async Task GetFileStatsTool_ReportsFileSizeAndType()
+    public void GetFileStatsTool_ReportsFileSizeAndType() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -617,11 +618,11 @@ public class FileSystemViewModelTests
             StringAssert.Contains(result.ModelText, "42");   // exact byte count is rendered in the stats
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-get-line-count")]
-    public async Task GetLineCountTool_CountsLines()
+    public void GetLineCountTool_CountsLines() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -635,11 +636,11 @@ public class FileSystemViewModelTests
             StringAssert.Contains(result.ModelText, "3 line");
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     [TestMethod]
     [CoversNode("win-file-system-ai-act-get-line-count")]
-    public async Task GetLineCountTool_MissingFile_Errors()
+    public void GetLineCountTool_MissingFile_Errors() => AsyncPump.Run(async () =>
     {
         var dir = TempDir();
         try
@@ -651,7 +652,7 @@ public class FileSystemViewModelTests
             Assert.IsTrue(result.IsError);
         }
         finally { Directory.Delete(dir, recursive: true); }
-    }
+    });
 
     // ── Footer counts ─────────────────────────────────────────────────────────
 
@@ -666,7 +667,7 @@ public class FileSystemViewModelTests
     /// </para>
     /// </summary>
     [TestMethod]
-    public async Task OnSelectionChanged_UsesPublishedTotals_WithoutRescanningEntries()
+    public void OnSelectionChanged_UsesPublishedTotals_WithoutRescanningEntries() => AsyncPump.Run(async () =>
     {
         Directory.CreateDirectory(Path.Combine(_scratch, "alpha"));
         Directory.CreateDirectory(Path.Combine(_scratch, "beta"));
@@ -687,7 +688,7 @@ public class FileSystemViewModelTests
         Assert.AreEqual("2 folders", vm.Model.Pane.FolderCountText, "selecting must not re-scan Entries");
         Assert.AreEqual("3 files",   vm.Model.Pane.FileCountText,   "selecting must not re-scan Entries");
         StringAssert.Contains(vm.Model.Pane.SelectionSummary, "1 selected");
-    }
+    });
 
     /// <summary>The constructor kicks the folder load off fire-and-forget; wait for it to settle.</summary>
     private static async Task WaitForLoadAsync(FileSystemViewModel vm)

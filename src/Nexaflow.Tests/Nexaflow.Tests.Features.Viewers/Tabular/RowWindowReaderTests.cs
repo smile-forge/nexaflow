@@ -68,7 +68,7 @@ public class RowWindowReaderTests
                                       "a run read on from where the last stopped has the rows it would have read afresh");
             CollectionAssert.AreEqual(new[] { "100", "101", "102" }, back.Select(r => r.Cells[1]).ToArray(), "and one behind it reads afresh");
 
-            Thread.Sleep(1500);
+            Assert.IsTrue(reader.LettingGo.Wait(TimeSpan.FromSeconds(30)), "nothing reads on, so the reader is let go of");
             File.Delete(path);
             Assert.IsFalse(File.Exists(path), "once reads stop, the file is let go of");
         }
