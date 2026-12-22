@@ -35,8 +35,13 @@ public class ProjectOverviewTests
         Directory.CreateDirectory(Path.Combine(_config.ProjectDirectory, "alpha"));
     }
 
-    private ProjectDetailViewModel Open(ProjectVisits? visits = null, IShellServices? shell = null, IAIService? ai = null) =>
-        new(_ops, _config, "alpha", shell, ai, visits);
+    /// <summary>The project's page, in front of the person.</summary>
+    private ProjectDetailViewModel Open(ProjectVisits? visits = null, IShellServices? shell = null, IAIService? ai = null)
+    {
+        var page = new ProjectDetailViewModel(_ops, _config, "alpha", shell, ai, visits);
+        page.Arrive();
+        return page;
+    }
 
     private void AsAgent(Action act) => _ops.ActingAs(ProjectActor.Agent, () => { act(); return 0; });
 
@@ -79,6 +84,22 @@ public class ProjectOverviewTests
     }
 
     [TestMethod]
+    [CoversNode("projects-overview-changes")]
+    public void AProjectOnlyPinnedToAConversation_IsNotVisited()
+    {
+        _ops.AddToDo("alpha", "One");
+        var visits = new ProjectVisits(_local);
+        Open(visits).Release();
+        var project = _ops.GetProjectId("alpha");
+        var seen    = visits.LastVisit(project);
+
+        _clock.Now += TimeSpan.FromHours(1);
+        new ProjectDetailViewModel(_ops, _config, "alpha", visits: visits).Release();
+
+        Assert.AreEqual(seen, visits.LastVisit(project));
+    }
+
+    [TestMethod]
     [CoversNode("projects-overview-items")]
     public void WhatIsUnderWayAndWhatWaits_AreTheOpenItemsOnly()
     {
@@ -89,7 +110,13 @@ public class ProjectOverviewTests
         _ops.ModifyToDo("alpha", ids[0], waitingOn: "Sam");
         _ops.ModifyToDo("alpha", ids[3], waitingOn: "nobody now");
 
-        var overview = Open().Overview;
+        var page     = Open();
+        var overview = page.Overview;
+        var (underWay, waiting, changes) = (overview.UnderWay, overview.Waiting, overview.Changes);
+        page.ReadAgain();
+        Assert.AreSame(underWay, overview.UnderWay, "nothing changed, so nothing is drawn again");
+        Assert.AreSame(waiting, overview.Waiting);
+        Assert.AreSame(changes, overview.Changes);
 
         CollectionAssert.AreEqual(new[] { ids[1] }, overview.UnderWay.Select(item => item.Id).ToArray());
         CollectionAssert.AreEqual(new[] { ids[0] }, overview.Waiting.Select(item => item.Id).ToArray());

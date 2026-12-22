@@ -16,7 +16,8 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
                                        string itemTitle, string statusLabel, string itemDescription)
     {
         var lead = plan
-            ? "Let's plan how to approach the following backlog task. Ask any clarifying questions, then propose a plan."
+            ? "Let's plan how to approach the following backlog task. Ask any clarifying questions, then propose a plan. "
+            + "Once I am happy with it, save it to the project with write_plan, naming this item."
             : "Please carry out the following backlog task.";
 
         var prompt =
@@ -25,7 +26,8 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
             $"Backlog item: {itemTitle}\n" +
             $"Status: {statusLabel}\n" +
             (string.IsNullOrWhiteSpace(itemDescription) ? string.Empty : $"\nDetails:\n{itemDescription}\n") +
-            "\nThe project folder is attached as context — read its files as needed. The project's own record is in its .nf folder: project.json, and a markdown file under items for each backlog item.";
+            "\nThe project and its folder are attached as context. Look in the project's memory with recall before you start, read its files as needed, "
+            + "and use remember for what is decided or learnt that later conversations should know.";
 
         var conversation = new ConversationRecord
         {
@@ -35,6 +37,7 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
                 : Str.Format("Projects.Detail.TaskConversationFormat", itemTitle),
             Context =
             [
+                new ContextRef { PageKind = "ProjectDetail", PageParams = new() { ["path"] = projectPath } },   // its memory, backlog and rules
                 new ContextRef
                 {
                     PageKind   = "FileSystem",

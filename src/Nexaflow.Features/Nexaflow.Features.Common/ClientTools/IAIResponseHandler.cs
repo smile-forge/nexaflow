@@ -22,6 +22,12 @@ public interface IAIResponseHandler
     /// </summary>
     string? ConversationName => null;
 
+    /// <summary>
+    /// The most steps a run of this handler may take, a step being what the model does before it hears back. Default: null — the usual
+    /// number for a request the user waits on. Work that runs without the user gives its own.
+    /// </summary>
+    int? StepLimit => null;
+
     /// <summary>Updates the single live activity line while tools run (overwrites).</summary>
     void ReportProgress(string message);
 

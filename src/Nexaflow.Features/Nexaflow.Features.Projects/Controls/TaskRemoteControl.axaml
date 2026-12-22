@@ -1,0 +1,24 @@
+<!-- What the window's status area shows while a project's task runs: its title, pressed to go to the project, and a stop. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:model="using:Nexaflow.Features.Projects.Model"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Projects.Controls.TaskRemoteControl"
+             x:DataType="model:TaskRemote">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Projects/Views/ProjectStyles.axaml"/>
+    </UserControl.Styles>
+
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="4">
+        <Button Classes="ghost" Padding="8,3" Command="{Binding Show}" ToolTip.Tip="{loc:Str Projects.Tasks.ShowTip}"
+                AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="Projects_TaskRemote_Show">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Text="🤖" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Title}" FontSize="11" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Button>
+        <Button Classes="ghost" Padding="8,3" Content="&#x25A0;" Command="{Binding Stop}" ToolTip.Tip="{loc:Str Projects.Tasks.StopTip}"
+                AutomationProperties.Name="{loc:Str Projects.Tasks.Stop}" AutomationProperties.AutomationId="Projects_TaskRemote_Stop"/>
+    </StackPanel>
+</UserControl>

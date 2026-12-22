@@ -24,6 +24,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- The graph a project's memory is explored through: the model and the walk, shared with the product tracker and nfi. -->
+    <ProjectReference Include="..\..\Nexaflow.Services.Initiatives\Nexaflow.Services.Initiatives.csproj" />
     <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <!-- [ViewFor], {loc:Str}, the search chip, AI gating, row activation and drag reordering, the swatch bank. -->

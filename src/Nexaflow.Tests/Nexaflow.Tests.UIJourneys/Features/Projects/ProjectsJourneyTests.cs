@@ -46,6 +46,10 @@ public class ProjectsJourneyTests : UiJourneyTestBase
     [CoversNode("projects-backlog-viewlet")]
     public void Projects_ViewletListBucketsAndDetail_RespondInOnePass()
     {
+        // The decisions this journey answers are suggested again each time it runs.
+        var answered = Path.Combine(RequiredFixture.Folder(Path.Combine("projects", "_projects", "Alpha"), "ProjectsUiFixtureTests in Nexaflow.Tests.Features"), ".nf", "answered.json");
+        File.Delete(answered);
+
         // ── Explorer surface: a folder holding a .aisummary grows the AI Summary viewlet ──
         // A temp folder of its own, so saving the summary never writes into the shared corpus. The seeded text is
         // taller than the viewlet's two-bar height, which is what offers the ··· expander.
@@ -116,6 +120,10 @@ public class ProjectsJourneyTests : UiJourneyTestBase
         // It opens on what has been happening: the seeded item under way, and the conversation started from the project.
         CheckPresent("Overview tab", "Projects_Tab_Overview");
         CheckPresent("The project's conversation", "Projects_Overview_OpenConversation", 10);
+        CheckDoes("Keep takes the first decision suggested off the list", "Projects_Overview_KeepSuggestion",
+                  () => WaitForFs(() => MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Projects_Overview_KeepSuggestion")).Length == 1, 5));
+        CheckDoes("Dismiss takes the other, and none is left", "Projects_Overview_DismissSuggestion",
+                  () => WaitForGone("Projects_Overview_DismissSuggestion"));
         CheckDoes("An item under way opens in the backlog", "Projects_Overview_OpenItem",
                   () => WaitForId("Projects_Detail_SaveItem", 5) is not null);
         CheckDoes("Back to the overview", "Projects_Tab_Overview", () => WaitForId("Projects_Overview_OpenItem", 5) is not null);

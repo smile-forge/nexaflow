@@ -42,4 +42,7 @@ public static class ProjectConverters
 
     /// <summary>Who an item is for → the word for them, from the language pack.</summary>
     public static readonly IValueConverter AssigneeWord = new FuncValueConverter<BacklogAssignee, string>(ProjectWords.Assignee);
+
+    /// <summary>A group of the project's memory → its name, from the language pack.</summary>
+    public static readonly IValueConverter GroupWord = new FuncValueConverter<NoteGroup, string>(ProjectWords.Group);
 }

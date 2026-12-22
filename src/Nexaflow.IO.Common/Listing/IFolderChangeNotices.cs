@@ -9,8 +9,8 @@ public interface IFolderChangeNotices
     /// <summary>
     /// Hears of changes to the entries of the folder at <paramref name="folder"/>, not its subfolders', until the result is
     /// disposed; null when the OS cannot watch it. <paramref name="noted"/> is given each path a change names — an entry of the
-    /// folder, or the folder itself — on the calling thread, whose message loop the OS's notices arrive through. Listen and
-    /// dispose on that one thread.
+    /// folder, or the folder itself, as when it is deleted or renamed — on the calling thread, whose message loop the OS's
+    /// notices arrive through. Listen and dispose on that one thread.
     /// </summary>
     IDisposable? Listen(string folder, Action<string> noted);
 }

@@ -41,6 +41,15 @@ public static class ProjectStore
 
     public static string FolderOf(string projectDir)      => Path.Combine(projectDir, FolderName);
     public static string ItemsFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, ItemsFolderName);
+    public static string MemoryFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "memory");
+    public static string PlansFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "plans");
+    public static string TasksFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "tasks");
+    public static string RunsFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "runs");
+
+    /// <summary>The folders of the store there are now, each to be followed on its own: a project has none until it is first written,
+    /// and no memory until something is remembered.</summary>
+    public static IReadOnlyList<string> FoldersOf(string projectDir) =>
+        [.. new[] { FolderOf(projectDir), ItemsFolderOf(projectDir), MemoryFolderOf(projectDir), PlansFolderOf(projectDir), TasksFolderOf(projectDir), RunsFolderOf(projectDir) }.Where(Directory.Exists)];
     public static string HeaderPath(string projectDir)    => Path.Combine(projectDir, FolderName, HeaderFileName);
     public static string HistoryPath(string projectDir)   => Path.Combine(projectDir, FolderName, HistoryFileName);
     public static string ItemPath(string projectDir, Guid id) => Path.Combine(ItemsFolderOf(projectDir), id.ToString("D") + ItemExtension);
@@ -102,6 +111,7 @@ public static class ProjectStore
             Rank        = long.TryParse(file["rank"], CultureInfo.InvariantCulture, out var rank) ? rank : long.MaxValue,
             Assignee    = AssigneeNamed(file["assignee"]),
             WaitingOn   = file["waiting on"] ?? string.Empty,
+            Plan        = Guid.TryParse(file["plan"], out var plan) ? plan : null,
             Created     = Time(file["created"]),
             Changed     = Time(file["changed"]),
             Closed      = Time(file["closed"]),
@@ -136,9 +146,11 @@ public static class ProjectStore
     /// <exception cref="ProjectFileException">Its file cannot be deleted.</exception>
     public static void DeleteItem(string projectDir, Guid id)
     {
-        var path = ItemPath(projectDir, id);
-        Guarded(path, () => File.Delete(path));
+        Delete(ItemPath(projectDir, id));
     }
+
+    /// <summary>Deletes one of the store's files; nothing to do when its folder was never made.</summary>
+    internal static void Delete(string path) => Guarded(path, () => { if (File.Exists(path)) File.Delete(path); });
 
     /// <summary>
     /// Makes the folder's store, holding <paramref name="info"/> and its backlog in the order given. It is made whole beside its
@@ -203,6 +215,7 @@ public static class ProjectStore
         file["rank"]   = item.Rank.ToString(CultureInfo.InvariantCulture);
         if (item.Assignee != AssigneeNamed(file["assignee"])) file["assignee"] = WordOf(item.Assignee);
         file["waiting on"] = item.WaitingOn.Length == 0 ? null : item.WaitingOn;
+        file["plan"]       = item.Plan?.ToString("D");
         if (item.Created != Time(file["created"])) file["created"] = Text(item.Created);
         if (item.Changed != Time(file["changed"])) file["changed"] = Text(item.Changed);
         if (item.Closed  != Time(file["closed"]))  file["closed"]  = Text(item.Closed);
@@ -226,17 +239,17 @@ public static class ProjectStore
         _                     => null,
     };
 
-    private static DateTime? Time(string? written) =>
+    internal static DateTime? Time(string? written) =>
         DateTime.TryParse(written, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var time)
             ? time
             : null;
 
-    private static string? Text(DateTime? time) => time?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+    internal static string? Text(DateTime? time) => time?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
     // ── The disk ──
 
     /// <summary>What <paramref name="read"/> makes of the file's text, or null when there is no file.</summary>
-    private static T? Reading<T>(string path, Func<string, T> read) where T : class => Guarded(path, () =>
+    internal static T? Reading<T>(string path, Func<string, T> read) where T : class => Guarded(path, () =>
     {
         try
         {
@@ -249,7 +262,7 @@ public static class ProjectStore
     });
 
     /// <summary>Writes the text beside the file and puts it in the file's place whole: a write cut short leaves the old file.</summary>
-    private static void Replace(string path, string text) => Guarded(path, () =>
+    internal static void Replace(string path, string text) => Guarded(path, () =>
     {
         var written = $"{path}.{Guid.NewGuid():N}.tmp";
         try

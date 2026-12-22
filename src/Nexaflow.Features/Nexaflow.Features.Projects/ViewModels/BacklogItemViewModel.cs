@@ -25,6 +25,9 @@ public partial class BacklogItemViewModel : ObservableObject
 
     public Guid Id { get; }
 
+    /// <summary>The plan it was a step of, or null.</summary>
+    public Guid? Plan { get; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUnsavedChanges))]
     private string _title = string.Empty;
@@ -102,6 +105,7 @@ public partial class BacklogItemViewModel : ObservableObject
     {
         _parent             = parent;
         Id                  = item.Id;
+        Plan                = item.Plan;
         _title              = _savedTitle       = item.Title;
         _savedDescription   = item.Description;
         _waitingOn          = _savedWaitingOn   = item.WaitingOn;
@@ -115,7 +119,7 @@ public partial class BacklogItemViewModel : ObservableObject
     /// <summary>The item as the editor has it, for saving.</summary>
     internal BacklogItem ToModel() => new()
     {
-        Id = Id, Title = Title, Description = Description, StatusKey = StatusKey, Assignee = Assignee, WaitingOn = WaitingOn?.Trim() ?? string.Empty,
+        Id = Id, Title = Title, Description = Description, StatusKey = StatusKey, Assignee = Assignee, WaitingOn = WaitingOn?.Trim() ?? string.Empty, Plan = Plan,
     };
 
     partial void OnTitleChanged(string value) => _parent.ItemEdited(this);

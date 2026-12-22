@@ -36,6 +36,9 @@ public class BacklogItem
     /// <summary>Who or what the item is held up by, in the person's own words; empty when nothing holds it up.</summary>
     public string WaitingOn { get; set; } = string.Empty;
 
+    /// <summary>The plan it was a step of, or null for one added by itself.</summary>
+    public Guid? Plan { get; set; }
+
     /// <summary>When it was added, in UTC. Null for an item from before that was kept.</summary>
     public DateTime? Created { get; set; }
 
