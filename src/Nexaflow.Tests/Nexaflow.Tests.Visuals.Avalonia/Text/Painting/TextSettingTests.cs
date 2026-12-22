@@ -34,6 +34,21 @@ public class TextSettingTests
         Assert.AreEqual(asked, FaceFallback.Of(asked).For('a', CultureInfo.InvariantCulture), "a letter the face has is set in it");
     });
 
+    /// <summary>Segoe UI holds the arrow at its regular weight and not at a heading's: the system names the family, and the weight that has it
+    /// is the one it is set in.</summary>
+    [TestMethod]
+    [DataRow(600, false)]
+    [DataRow(700, false)]
+    [DataRow(700, true)]
+    public void ACharacterOnlyAnotherWeightOfAFamilyHas_IsSetInThatWeight(int weight, bool italic) => AvaloniaSession.Run(() =>
+    {
+        const int arrow = 0x2197;
+        var asked = new Typeface("Segoe UI", italic ? FontStyle.Italic : FontStyle.Normal, (FontWeight)weight);
+
+        Assert.IsFalse(asked.GlyphTypeface.CharacterToGlyphMap.ContainsGlyph(arrow), "the face has the arrow after all");
+        Assert.IsTrue(FaceFallback.Of(asked).For(arrow, CultureInfo.InvariantCulture).GlyphTypeface.CharacterToGlyphMap.ContainsGlyph(arrow), "it is drawn as a box");
+    });
+
     [TestMethod]
     public void TheSameWords_AreSetTheSameWidth_WhateverWasSetBeforeThem() => AvaloniaSession.Run(() =>
     {
