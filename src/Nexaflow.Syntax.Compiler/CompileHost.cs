@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
@@ -6,61 +7,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Nexaflow.Syntax.Compiler;
-
-/// <summary>A source file as an edit found it and as it leaves it — null for a file that is not there.</summary>
-public sealed record SourceChange(string FullPath, string? Before, string? After);
-
-/// <summary>One compiler error, where it is.</summary>
-public sealed record CompileProblem(string FullPath, int Line, int Column, string Id, string Message);
-
-/// <summary>One thing the compiler or an analyzer reported, where it is — a project-wide one at its project file.</summary>
-public sealed record CompileDiagnostic(string FullPath, int Line, int Column, string Id, string Severity, string Message);
-
-/// <summary>
-/// What a project's compiler and analyzers report. <c>Checked</c> names each project answered for and what answered — so a
-/// clean report says what it is clean by — and <c>NotChecked</c> each that could not be, and why.
-/// </summary>
-public sealed record DiagnosticReport(IReadOnlyList<CompileDiagnostic> Found, IReadOnlyList<string> Checked,
-                                      IReadOnlyList<string> NotChecked, TimeSpan Elapsed);
-
-/// <summary>What an edit did to the build.</summary>
-/// <param name="Checked">The projects compiled for the answer.</param>
-/// <param name="Introduced">Errors after the edit that were not there before it.</param>
-/// <param name="Fixed">Errors before the edit that are gone after it.</param>
-/// <param name="NotChecked">What could not be checked, and why — so a clean answer is never mistaken for a
-/// complete one.</param>
-/// <param name="Files">The files whose errors were compared: what a clean answer covered.</param>
-/// <param name="Standing">Errors in those files both before and after — there already, so a clean answer does not read as
-/// clean code.</param>
-/// <param name="Loaded">The projects this check had to load rather than found warm — what a slow one was slow on.</param>
-/// <param name="Views">What the analyzers said of the views the edit changed, when it changed any.</param>
-public sealed record CompileReport(IReadOnlyList<string> Checked, IReadOnlyList<CompileProblem> Introduced,
-                                   IReadOnlyList<CompileProblem> Fixed, IReadOnlyList<string> NotChecked, TimeSpan Elapsed,
-                                   int Files = 0, int Standing = 0, IReadOnlyList<string>? Loaded = null,
-                                   ViewReport? Views = null);
-
-/// <summary>
-/// A view's check: its markup is compiled only by a build, but the analyzers handed it can be asked about it before and after
-/// an edit, the way C# is compiled before and after.
-/// </summary>
-/// <param name="Checked">The views asked about, by full path.</param>
-/// <param name="Standing">Findings there both before and after.</param>
-public sealed record ViewReport(IReadOnlyList<string> Checked, IReadOnlyList<CompileProblem> Introduced,
-                                IReadOnlyList<CompileProblem> Fixed, int Standing);
-
-/// <summary>Where a symbol is declared and used, by file and character span.</summary>
-public sealed record SymbolLocation(string FullPath, int Start, int Length);
-
-/// <param name="Symbol">The symbol found at the position asked about, as the compiler names it — null when there
-/// was none, with <paramref name="Error"/> saying why.</param>
-/// <param name="Unsearched">Candidate files whose project could not be searched, so a caller that must not miss a use
-/// can fall back to something coarser for those.</param>
-public sealed record ReferenceReport(string? Symbol, IReadOnlyList<SymbolLocation> Locations, IReadOnlyList<string> NotChecked,
-                                     string? Error, IReadOnlyList<string>? Unsearched = null);
-
-/// <summary>One declaration to find the uses of: the file it is in, the position of its name, and the files outside its
-/// own project that could use it — those that spell its name.</summary>
-public sealed record ReferenceQuery(string DeclarationFile, int Position, IReadOnlyCollection<string> CandidateFiles);
 
 /// <summary>
 /// Asks the compiler what an edit did. Projects are loaded on first use and kept, so the host is meant to live as
@@ -75,7 +21,7 @@ public sealed record ReferenceQuery(string DeclarationFile, int Position, IReadO
 public sealed class CompileHost
 {
     private readonly Dictionary<string, CompiledProject> _projects = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string?> _owners = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string?> _owners = new(StringComparer.OrdinalIgnoreCase);
     private readonly AnalyzerLoader _loader = new();
     private readonly object _gate = new();
     private readonly string? _boundary;
@@ -83,6 +29,12 @@ public sealed class CompileHost
 
     /// <summary>The projects the check in progress had to load rather than found warm.</summary>
     private readonly List<string> _loadedNow = [];
+
+    /// <summary>The projects still to be loaded in the background, in the order they were met, each once.</summary>
+    private readonly OrderedDictionary<string, bool> _toWarm = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a thread is loading those.</summary>
+    private bool _warming;
 
     /// <param name="boundary">The directory a search for a file's project stops at — the repository, so a temp file is
     /// never claimed by a project somewhere above it.</param>
@@ -105,13 +57,20 @@ public sealed class CompileHost
     public CompileReport Check(IReadOnlyList<SourceChange> changes, IReadOnlyCollection<string> consumerFiles,
                                TimeSpan budget, CancellationToken cancellation = default)
     {
+        var asking   = new Asking(budget, cancellation);
+        var subjects = changes.Select(c => ProjectOf(c.FullPath)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Prepare(asking, subjects.Where(p => asking.Unrestored(p) is null),
+                consumerFiles.Select(ProjectOf).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
+                             .Where(p => !subjects.Contains(p) && asking.Unrestored(p) is null), behind: true);
+
+        asking.Clock.Stop();
         lock (_gate)
         {
-            var clock      = Stopwatch.StartNew();
+            asking.Clock.Start();
             var checkedOn  = new List<string>();
             var introduced = new List<CompileProblem>();
             var fixedOnes  = new List<CompileProblem>();
-            var notChecked = new List<Unchecked>();
+            var notChecked = asking.NotChecked;
 
             var files    = 0;
             var standing = 0;
@@ -131,7 +90,7 @@ public sealed class CompileHost
                     notChecked.Add(new(Path.GetFileName(change.FullPath), "no project compiles it"));
                     continue;
                 }
-                if (!Checkable(owner, notChecked) || Get(owner, clock, budget, notChecked, cancellation) is not { } project) continue;
+                if (!Checkable(owner, asking) || Get(owner, asking) is not { } project) continue;
 
                 if (project.ViewFindings(change.FullPath, change.Before, _loader, cancellation) is not { } was)
                 {
@@ -157,13 +116,13 @@ public sealed class CompileHost
 
             var loaded = new List<(CompiledProject Project, List<SourceChange> Changes)>();
             foreach (var (csproj, list) in byProject)
-                if (Checkable(csproj, notChecked) && Get(csproj, clock, budget, notChecked, cancellation) is { } project) loaded.Add((project, list));
+                if (Checkable(csproj, asking) && Get(csproj, asking) is { } project) loaded.Add((project, list));
 
             var built  = new Dictionary<string, (CSharpCompilation Compilation, string Key)?>(StringComparer.OrdinalIgnoreCase);
             var edited = new List<(CompiledProject Project, CSharpCompilation Before, CSharpCompilation After)>();
             foreach (var (project, list) in DependenciesFirst(loaded))
             {
-                var behind = Behind(project, clock, budget, notChecked, cancellation, built, out _);
+                var behind = Behind(project, asking, built, out _);
                 var (swapBefore, swapAfter) = Swaps(project, edited);
                 var before  = project.With(list.ToDictionary(c => c.FullPath, c => c.Before, StringComparer.OrdinalIgnoreCase), cancellation, Over(behind, swapBefore));
                 var after   = project.With(list.ToDictionary(c => c.FullPath, c => c.After, StringComparer.OrdinalIgnoreCase), cancellation, Over(behind, swapAfter));
@@ -181,14 +140,14 @@ public sealed class CompileHost
             foreach (var group in consumerFiles.GroupBy(f => ProjectOf(f) ?? "", StringComparer.OrdinalIgnoreCase))
             {
                 if (group.Key.Length == 0 || byProject.ContainsKey(group.Key) || edited.Count == 0) continue;
-                if (!Checkable(group.Key, notChecked) || Get(group.Key, clock, budget, notChecked, cancellation) is not { } consumer) continue;
+                if (!Checkable(group.Key, asking) || Get(group.Key, asking) is not { } consumer) continue;
 
                 // Only a project that compiles against an edited one can be broken by it; one that merely mentions a
                 // name of the same spelling is about something else.
                 var (before, after) = Swaps(consumer, edited);
                 if (before.Count == 0) continue;
 
-                var behind  = Behind(consumer, clock, budget, notChecked, cancellation, built, out _);
+                var behind  = Behind(consumer, asking, built, out _);
                 var targets = group.ToHashSet(StringComparer.OrdinalIgnoreCase);
                 standing += Compare(CompiledProject.ErrorsIn(consumer.With(NoTexts, cancellation, Over(behind, before)), targets, cancellation),
                                     CompiledProject.ErrorsIn(consumer.With(NoTexts, cancellation, Over(behind, after)), targets, cancellation),
@@ -197,7 +156,7 @@ public sealed class CompileHost
                 checkedOn.Add(consumer.Name);
             }
 
-            return new CompileReport(checkedOn, introduced, fixedOnes, Summarised(notChecked), clock.Elapsed, files, standing, [.. _loadedNow],
+            return new CompileReport(checkedOn, introduced, fixedOnes, Summarised(notChecked), asking.Clock.Elapsed, files, standing, [.. _loadedNow],
                                      viewsChecked.Count == 0 ? null : new ViewReport(viewsChecked, viewsIntroduced, viewsFixed, viewsStanding));
         }
     }
@@ -221,10 +180,15 @@ public sealed class CompileHost
     public IReadOnlyList<ReferenceReport> FindReferences(IReadOnlyList<ReferenceQuery> queries, TimeSpan budget,
                                                          CancellationToken cancellation = default)
     {
+        var asking = new Asking(budget, cancellation);
+        Prepare(asking, queries.Select(q => ProjectOf(q.DeclarationFile)).OfType<string>(),
+                queries.SelectMany(q => q.CandidateFiles).Distinct(StringComparer.OrdinalIgnoreCase).Select(ProjectOf).OfType<string>(), behind: false);
+
+        asking.Clock.Stop();
         lock (_gate)
         {
-            var clock      = Stopwatch.StartNew();
-            var notChecked = new List<Unchecked>();
+            asking.Clock.Start();
+            var notChecked = asking.NotChecked;
             var none       = new Dictionary<string, string?>();
             var errors     = new string?[queries.Count];
             var symbols    = new ISymbol?[queries.Count];
@@ -243,7 +207,7 @@ public sealed class CompileHost
                 }
                 if (!declaring.TryGetValue(csproj, out var held))
                 {
-                    if (Get(csproj, clock, budget, notChecked, cancellation) is not { } project)
+                    if (Get(csproj, asking) is not { } project)
                     {
                         errors[i] = string.Join("; ", Summarised(notChecked));
                         continue;
@@ -281,7 +245,7 @@ public sealed class CompileHost
                                            .ToList();
                 if (interested.Count == 0) continue;
 
-                if (Get(group.Key, clock, budget, notChecked, cancellation) is not { } consumer)
+                if (Get(group.Key, asking) is not { } consumer)
                 {
                     foreach (var i in interested) unsearched[i].AddRange(group.Where(candidates[i].Contains));
                     continue;
@@ -320,26 +284,30 @@ public sealed class CompileHost
     public DiagnosticReport Diagnostics(IReadOnlyCollection<string> files, IReadOnlyCollection<string> projects, Regex? ids,
                                         TimeSpan budget, CancellationToken cancellation = default)
     {
+        var asking     = new Asking(budget, cancellation);
+        var notChecked = asking.NotChecked;
+
+        // Each project, with the files of it that were asked about - null for all of it.
+        var wanted = new Dictionary<string, HashSet<string>?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var project in projects) wanted[Path.GetFullPath(project)] = null;
+        foreach (var file in files.Select(f => Path.GetFullPath(f)))
+        {
+            if (ProjectOf(file) is not { } csproj)
+            {
+                notChecked.Add(new(Path.GetFileName(file), "no project compiles it"));
+                continue;
+            }
+            if (!wanted.TryGetValue(csproj, out var only)) wanted[csproj] = [file];
+            else only?.Add(file);
+        }
+        Prepare(asking, wanted.Keys.Where(p => File.Exists(p) && asking.Unrestored(p) is null), [], behind: true);
+
+        asking.Clock.Stop();
         lock (_gate)
         {
-            var clock      = Stopwatch.StartNew();
-            var notChecked = new List<Unchecked>();
-            var checkedBy  = new List<string>();
-            var found      = new List<CompileDiagnostic>();
-
-            // Each project, with the files of it that were asked about - null for all of it.
-            var wanted = new Dictionary<string, HashSet<string>?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var project in projects) wanted[Path.GetFullPath(project)] = null;
-            foreach (var file in files.Select(f => Path.GetFullPath(f)))
-            {
-                if (ProjectOf(file) is not { } csproj)
-                {
-                    notChecked.Add(new(Path.GetFileName(file), "no project compiles it"));
-                    continue;
-                }
-                if (!wanted.TryGetValue(csproj, out var only)) wanted[csproj] = [file];
-                else only?.Add(file);
-            }
+            asking.Clock.Start();
+            var checkedBy = new List<string>();
+            var found     = new List<CompileDiagnostic>();
 
             var built = new Dictionary<string, (CSharpCompilation Compilation, string Key)?>(StringComparer.OrdinalIgnoreCase);
             foreach (var (csproj, only) in wanted)
@@ -349,8 +317,8 @@ public sealed class CompileHost
                     notChecked.Add(new(Path.GetFileName(csproj), "there is no such project"));
                     continue;
                 }
-                if (!Checkable(csproj, notChecked) || Get(csproj, clock, budget, notChecked, cancellation) is not { } project) continue;
-                if (Current(project, clock, budget, notChecked, cancellation, built) is not { } current) continue;
+                if (!Checkable(csproj, asking) || Get(csproj, asking) is not { } project) continue;
+                if (Current(project, asking, built) is not { } current) continue;
 
                 var reported = project.Diagnostics(current.Compilation, current.Key, _loader, ids, cancellation);
                 found.AddRange(only is null ? reported : reported.Where(d => only.Contains(d.FullPath)));
@@ -363,7 +331,7 @@ public sealed class CompileHost
                     checkedBy.Add($"{project.Name} ({(only is null ? project.Coverage : $"{only.Count} of its files")}) by {reporters}");
             }
 
-            return new DiagnosticReport(found, checkedBy, Summarised(notChecked), clock.Elapsed);
+            return new DiagnosticReport(found, checkedBy, Summarised(notChecked), asking.Clock.Elapsed);
         }
     }
 
@@ -400,35 +368,115 @@ public sealed class CompileHost
         return found;
     }
 
-    private CompiledProject? Get(string csproj, Stopwatch clock, TimeSpan budget, List<Unchecked> notChecked,
-                                 CancellationToken cancellation)
+    /// <summary>How many projects' design-time builds are asked for at once: few enough that a check past its budget stops soon.</summary>
+    private const int BatchSize = 16;
+
+    /// <summary>
+    /// One question put to the host: what is left of its budget, what it could not cover, and what it has found out about
+    /// projects - each found out once, however many of them lead to it.
+    /// </summary>
+    private sealed class Asking(TimeSpan budget, CancellationToken cancellation)
+    {
+        private readonly Dictionary<string, string?> _outOfDate = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string?> _unrestored = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Time spent on this question, without what it spent waiting for others'.</summary>
+        public Stopwatch Clock { get; } = Stopwatch.StartNew();
+        public CancellationToken Cancellation => cancellation;
+        public bool PastBudget => Clock.Elapsed > budget;
+        public List<Unchecked> NotChecked { get; } = [];
+        public Dictionary<string, DesignTimeBuild.Answer> Answers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The project whose build writes <paramref name="output"/>, when that build is behind its sources.</summary>
+        public string? BehindAt(string output) =>
+            _outOfDate.TryGetValue(output, out var known) ? known
+                : _outOfDate[output] = OwnerOfOutput(output) is { } owner && OutOfDate(output, owner) ? owner : null;
+
+        public string? Unrestored(string csproj) =>
+            _unrestored.TryGetValue(csproj, out var known) ? known : _unrestored[csproj] = CompiledProject.Unrestored(csproj);
+    }
+
+    /// <summary>
+    /// Gets the compiler arguments of every project a question is likely to need, together and without the lock: a design-time
+    /// build touches nothing the host holds, and a check of projects already loaded has no reason to wait for one. What
+    /// this misses, <see cref="Get"/> asks for when it is met.
+    /// </summary>
+    /// <param name="subjects">The projects the question is about.</param>
+    /// <param name="consumers">Projects that matter only where they compile against one of those.</param>
+    /// <param name="behind">Whether out-of-date dependencies are compiled too, and so needed.</param>
+    private void Prepare(Asking asking, IEnumerable<string> subjects, IEnumerable<string> consumers, bool behind)
+    {
+        var expanding = subjects.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var wave      = expanding.Concat(consumers).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        while (wave.Count > 0)
+        {
+            HashSet<string> held;
+            lock (_gate) held = wave.Where(_projects.ContainsKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            // One already loaded is always checked; the rest only while there is budget to load them.
+            foreach (var batch in held.Chunk(BatchSize).Concat(wave.Where(p => !held.Contains(p)).Chunk(BatchSize)))
+            {
+                if (asking.PastBudget && !held.Contains(batch[0])) return;
+                foreach (var (csproj, answer) in DesignTimeBuild.For(batch, _designTime, asking.Cancellation)) asking.Answers[csproj] = answer;
+            }
+            if (!behind) return;
+
+            var next = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var csproj in wave)
+            {
+                if (asking.Answers.GetValueOrDefault(csproj).Arguments is not { } arguments) continue;
+
+                var outputs = ProjectOutputsIn(arguments.Args).ToList();
+                if (!expanding.Contains(csproj) && !outputs.Any(o => OwnerOfOutput(o) is { } owner && expanding.Contains(owner))) continue;
+                next.UnionWith(outputs.Select(asking.BehindAt).OfType<string>().Where(owner => !asking.Answers.ContainsKey(owner)));
+            }
+            expanding.UnionWith(next);
+            wave = [.. next];
+        }
+    }
+
+    /// <summary>The references on a command line that a project's build writes, by where they are.</summary>
+    private static IEnumerable<string> ProjectOutputsIn(IReadOnlyList<string> args)
+    {
+        const string Reference = "/reference:";
+        return args.Where(a => a.StartsWith(Reference, StringComparison.OrdinalIgnoreCase))
+                   .Select(a => a[Reference.Length..].Trim('"'))
+                   .Where(path => Path.IsPathFullyQualified(path) && OwnerOfOutput(path) is not null);
+    }
+
+    private CompiledProject? Get(string csproj, Asking asking)
     {
         var name = Path.GetFileNameWithoutExtension(csproj);
 
         if (_projects.TryGetValue(csproj, out var held))
         {
-            if (held.Refresh(_loader, cancellation) is not { } stale) return held;
+            if (held.Refresh(AnswerFor(csproj, asking), _loader, asking.Cancellation) is not { } stale) return held;
             _projects.Remove(csproj);
-            notChecked.Add(new(name, stale));
+            asking.NotChecked.Add(new(name, stale));
             return null;
         }
 
-        if (clock.Elapsed > budget)
+        if (asking.PastBudget)
         {
-            notChecked.Add(new(name, PastBudget));
+            asking.NotChecked.Add(new(name, PastBudget));
             Warm(csproj);
             return null;
         }
 
-        var (project, error) = CompiledProject.Load(csproj, _loader, _designTime, cancellation);
+        var (project, error) = CompiledProject.Load(csproj, AnswerFor(csproj, asking), _loader, asking.Cancellation);
         if (project is null)
         {
-            notChecked.Add(new(name, error ?? "it would not load, and gave no reason"));
+            asking.NotChecked.Add(new(name, error ?? "it would not load, and gave no reason"));
             return null;
         }
         _loadedNow.Add(name);
         return _projects[csproj] = project;
     }
+
+    /// <summary>What <see cref="Prepare"/> found, or what is found now for a project it did not foresee.</summary>
+    private DesignTimeBuild.Answer AnswerFor(string csproj, Asking asking) =>
+        asking.Answers.TryGetValue(csproj, out var known) ? known
+            : asking.Answers[csproj] = DesignTimeBuild.For([csproj], _designTime, asking.Cancellation)[csproj];
 
     /// <summary>
     /// Whether the compiler's errors for a project mean anything — not when its packages are not restored (see
@@ -436,10 +484,10 @@ public sealed class CompileHost
     /// trust, since a missing package does not stop this repository's own types binding, and refusing to load such a
     /// project there turned a reference search back into a search by spelling.
     /// </summary>
-    private static bool Checkable(string csproj, List<Unchecked> notChecked)
+    private static bool Checkable(string csproj, Asking asking)
     {
-        if (CompiledProject.Unrestored(csproj) is not { } why) return true;
-        notChecked.Add(new(Path.GetFileNameWithoutExtension(csproj), why));
+        if (asking.Unrestored(csproj) is not { } why) return true;
+        asking.NotChecked.Add(new(Path.GetFileNameWithoutExtension(csproj), why));
         return false;
     }
 
@@ -455,16 +503,61 @@ public sealed class CompileHost
 
     /// <summary>
     /// Loads a project the check ran out of budget for, after the check has answered — so the next one includes it rather
-    /// than running out of budget at the same place again. Queued behind the lock, like any other use of the host.
+    /// than running out of budget at the same place again. Called holding the lock.
+    /// <para>
+    /// One thread loads them all, since the lock lets only one load at a time anyway. An edit reaching most of a repository
+    /// leaves dozens, and a pool thread waiting for each is a pool with none left for anything else in the process.
+    /// </para>
     /// </summary>
-    private void Warm(string csproj) => Task.Run(() =>
+    private void Warm(string csproj)
     {
-        lock (_gate)
+        _toWarm.TryAdd(csproj, true);
+        if (_warming) return;
+
+        _warming = true;
+        new Thread(WarmAll) { IsBackground = true, Name = "nfi project loading" }.Start();
+    }
+
+    /// <summary>Loads what is waiting: a batch's design-time builds together and without the lock, then each project in a turn
+    /// of its own, so that a check waits for one project and not for all.</summary>
+    private void WarmAll()
+    {
+        while (true)
         {
-            if (_projects.ContainsKey(csproj)) return;
-            if (CompiledProject.Load(csproj, _loader, _designTime, CancellationToken.None).Project is { } project) _projects[csproj] = project;
+            string[] batch;
+            lock (_gate)
+            {
+                if (_toWarm.Count == 0)
+                {
+                    _warming = false;
+                    return;
+                }
+
+                var taken = _toWarm.Keys.Take(BatchSize).ToArray();
+                foreach (var csproj in taken) _toWarm.Remove(csproj);
+                batch = [.. taken.Where(csproj => !_projects.ContainsKey(csproj))];
+            }
+
+            // Nobody is waiting to be told what goes wrong here, and an exception escaping a thread ends the process. The next
+            // check that needs the project loads it itself, and says what is wrong with it.
+            IReadOnlyDictionary<string, DesignTimeBuild.Answer> answers;
+            try { answers = DesignTimeBuild.For(batch, _designTime, CancellationToken.None); }
+            catch (Exception) { continue; }
+
+            foreach (var (csproj, answer) in answers)
+            {
+                lock (_gate)
+                {
+                    if (_projects.ContainsKey(csproj)) continue;
+                    try
+                    {
+                        if (CompiledProject.Load(csproj, answer, _loader, CancellationToken.None).Project is { } project) _projects[csproj] = project;
+                    }
+                    catch (Exception) { }
+                }
+            }
         }
-    });
+    }
 
     /// <summary>
     /// What could not be checked, one line per reason. A reason one thing has is said of it; a reason several share is said
@@ -512,15 +605,14 @@ public sealed class CompileHost
     /// errors that a build afterwards did not have.
     /// </para>
     /// </summary>
-    private (CSharpCompilation Compilation, string Key)? Current(CompiledProject project, Stopwatch clock, TimeSpan budget,
-                                                                 List<Unchecked> notChecked, CancellationToken cancellation,
+    private (CSharpCompilation Compilation, string Key)? Current(CompiledProject project, Asking asking,
                                                                  Dictionary<string, (CSharpCompilation Compilation, string Key)?> built)
     {
         if (built.TryGetValue(project.ProjectPath, out var held)) return held;
         built[project.ProjectPath] = null;   // being built: a cycle stops here rather than recursing for ever
 
-        var swaps = Behind(project, clock, budget, notChecked, cancellation, built, out var dependencies);
-        var current = (project.With(NoTexts, cancellation, swaps), $"{project.Fingerprint()}+{dependencies}");
+        var swaps = Behind(project, asking, built, out var dependencies);
+        var current = (project.With(NoTexts, asking.Cancellation, swaps), $"{project.Fingerprint()}+{dependencies}");
         built[project.ProjectPath] = current;
         return current;
     }
@@ -529,8 +621,7 @@ public sealed class CompileHost
 
     /// <summary>The out-of-date references of <paramref name="project"/>, each swapped for a compilation of the project that
     /// builds it; <paramref name="key"/> is what those compilations are a function of.</summary>
-    private Dictionary<string, MetadataReference> Behind(CompiledProject project, Stopwatch clock, TimeSpan budget,
-                                                         List<Unchecked> notChecked, CancellationToken cancellation,
+    private Dictionary<string, MetadataReference> Behind(CompiledProject project, Asking asking,
                                                          Dictionary<string, (CSharpCompilation Compilation, string Key)?> built,
                                                          out string key)
     {
@@ -538,9 +629,9 @@ public sealed class CompileHost
         var keys  = new List<string>();
         foreach (var output in project.Declared.Order(StringComparer.OrdinalIgnoreCase))
         {
-            if (OwnerOfOutput(output) is not { } owner || !OutOfDate(output, owner)) continue;
-            if (Get(owner, clock, budget, notChecked, cancellation) is not { } dependency) continue;
-            if (Current(dependency, clock, budget, notChecked, cancellation, built) is not { } compiled) continue;
+            if (asking.BehindAt(output) is not { } owner) continue;
+            if (Get(owner, asking) is not { } dependency) continue;
+            if (Current(dependency, asking, built) is not { } compiled) continue;
 
             swaps[output] = compiled.Compilation.ToMetadataReference();
             keys.Add(compiled.Key);

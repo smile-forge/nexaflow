@@ -1,12 +1,13 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Viewlets;
+using Nexaflow.Features.Projects.Model;
 using Nexaflow.Localization;
 
 
 namespace Nexaflow.Features.Projects.Viewlets;
 
 /// <summary>
-/// Folder viewlet shown when a folder contains a <c>.project</c> file: a per-status breakdown of the
+/// Folder viewlet shown when a folder contains a project's <c>.nf</c> folder: a per-status breakdown of the
 /// backlog (one coloured chip per configured status with its count) plus a shortcut into the project's
 /// detail view. Distinct from the <c>.aisummary</c> viewlet. Auto-discovered by reflection.
 /// </summary>
@@ -24,7 +25,7 @@ public sealed class BacklogStatusViewlet : IFolderViewlet
     public string DisplayName    => Str.Get("Projects.Viewlet.Backlog");
     public bool   AppliesToDrives => false;
 
-    public string[]? ContainsFileGlobs => [".project"];
+    public string[]? ContainsFolderGlobs => [ProjectStore.FolderName];
 
     public ViewletDisplayMode   DefaultDisplayMode => ViewletDisplayMode.SingleBar;
     public ViewletDisplayMode[] SupportedModes     => [ViewletDisplayMode.SingleBar];

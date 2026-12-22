@@ -45,13 +45,10 @@ internal sealed class CompiledProject
     private readonly List<string> _analyzerFailures = [];
     private string _stamp = "";
 
-    private readonly IDesignTimeBuilder _designTime;
-
-    private CompiledProject(string projectPath, IDesignTimeBuilder designTime)
+    private CompiledProject(string projectPath)
     {
         ProjectPath = projectPath;
         Directory   = Path.GetDirectoryName(projectPath)!;
-        _designTime = designTime;
     }
 
     public string ProjectPath { get; }
@@ -70,11 +67,11 @@ internal sealed class CompiledProject
     /// same answer as rules that found nothing.</summary>
     public IEnumerable<string> LoadFailures => _generatorFailures.Concat(_analyzerFailures).Distinct();
 
-    public static (CompiledProject? Project, string? Error) Load(string csproj, AnalyzerLoader loader, IDesignTimeBuilder designTime,
-                                                                 CancellationToken cancellation)
+    public static (CompiledProject? Project, string? Error) Load(string csproj, DesignTimeBuild.Answer answer, AnalyzerLoader loader,
+                                                                     CancellationToken cancellation)
     {
-        var project = new CompiledProject(csproj, designTime);
-        return project.Refresh(loader, cancellation) is { } error ? (null, error) : (project, null);
+        var project = new CompiledProject(csproj);
+        return project.Refresh(answer, loader, cancellation) is { } error ? (null, error) : (project, null);
     }
 
     /// <summary>
@@ -90,10 +87,9 @@ internal sealed class CompiledProject
     /// Brings the project up to what is on disk: the whole command line when anything that decides it has moved,
     /// otherwise just the files and references whose write times have.
     /// </summary>
-    public string? Refresh(AnalyzerLoader loader, CancellationToken cancellation)
+    public string? Refresh(DesignTimeBuild.Answer answer, AnalyzerLoader loader, CancellationToken cancellation)
     {
-        var (arguments, error) = DesignTimeBuild.For(ProjectPath, _designTime, cancellation);
-        if (arguments is null) return error;
+        if (answer.Arguments is not { } arguments) return answer.Error ?? "it would not load, and gave no reason";
 
         if (arguments.Stamp != _stamp || _args is null)
         {

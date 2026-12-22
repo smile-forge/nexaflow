@@ -1,8 +1,9 @@
 <!--
-    A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then two tabs: Project
-    Details — the name, when it was last written, its solution file, its markdown description and its completion criteria,
+    A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then three tabs: Overview —
+    what has changed, the assistant's changes since the last visit marked, and beside it what is under way, what waits on somebody
+    and the conversations started from the project; Project Details — the name, when it was last written, its solution file, its markdown description and its completion criteria,
     each with its status — and Backlog: the add box over the items in the order they are worked through (drag one to move
-    it), and beside them the selected item's editor — its status, Progress, title, markdown detail, the two AI actions, and
+    it), and beside them the selected item's editor — its status, Progress, title, who it is for, what it waits on, markdown detail, the two AI actions, and
     Save (offered while it holds edits not yet saved; Ctrl+S too) and Delete. DataContext = a ProjectDetailViewModel.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -20,6 +21,26 @@
              x:DataType="vm:ProjectDetailViewModel"
              AutomationProperties.AutomationId="ProjectDetailView"
              Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <!-- An item of the overview's lists: pressing it shows it in the backlog. -->
+        <DataTemplate x:Key="OverviewItemRow" x:DataType="vm:OverviewItem">
+            <Button Classes="ghost" Margin="0,0,0,6" Padding="12,8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Command="{Binding $parent[ItemsControl].((vm:ProjectOverviewViewModel)DataContext).OpenItemCommand}" CommandParameter="{Binding}"
+                    AutomationProperties.Name="{Binding Title}"
+                    AutomationProperties.AutomationId="Projects_Overview_OpenItem">
+                <StackPanel>
+                    <TextBlock Classes="rowTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,3,0,0">
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center"
+                                 Fill="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StatusLabel}" FontSize="10"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Note}" FontSize="10" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <UserControl.KeyBindings>
         <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveItemCommand}"/>
@@ -39,6 +60,20 @@
         <Style Selector="TextBlock.itemTitle.cancelled">
             <Setter Property="Opacity" Value="0.4"/>
             <Setter Property="TextDecorations" Value="Strikethrough"/>
+        </Style>
+
+        <!-- The overview: a row's own words in the text colour, a change made since the last visit in bold. -->
+        <Style Selector="Button.ghost TextBlock.rowTitle">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TextBlock.change.new">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.nothing">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
         </Style>
 
         <!-- The name is edited where it is read: a heading until the caret is in it. -->
@@ -73,6 +108,82 @@
         </Border>
 
         <TabControl SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}" Padding="0">
+
+            <!-- ══ Overview ══ -->
+            <TabItem Classes="themed" Header="{loc:Str Projects.Detail.Tab.Overview}" AutomationProperties.AutomationId="Projects_Tab_Overview">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" DataContext="{Binding Overview}">
+                    <Grid Margin="28,20" ColumnDefinitions="3*,32,2*" x:DataType="vm:ProjectOverviewViewModel">
+
+                        <!-- What has changed, newest first -->
+                        <StackPanel>
+                            <TextBlock Classes="section" Text="{loc:Str Projects.Overview.Since}"/>
+                            <TextBlock Text="{Binding SinceText}" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <TextBlock Classes="nothing" Text="{loc:Str Projects.Overview.NoChanges}" IsVisible="{Binding HasNoChanges}"/>
+                            <ItemsControl ItemsSource="{Binding Changes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:OverviewChange">
+                                        <Grid ColumnDefinitions="16,*" Margin="0,0,0,10">
+                                            <Ellipse Width="7" Height="7" Margin="0,5,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                     Fill="{DynamicResource AccentBrush}" IsVisible="{Binding IsNew}"
+                                                     ToolTip.Tip="{loc:Str Projects.Overview.NewTip}"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Classes="change" Classes.new="{Binding IsNew}" Text="{Binding What}" FontSize="13" TextWrapping="Wrap"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                    <TextBlock Text="{Binding Who}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                    <TextBlock Text="{Binding When}" FontSize="10" Margin="8,0,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Classes="section" Text="{loc:Str Projects.Overview.UnderWay}"/>
+                            <TextBlock Classes="nothing" Text="{loc:Str Projects.Overview.NothingUnderWay}" IsVisible="{Binding HasNothingUnderWay}"/>
+                            <ItemsControl ItemsSource="{Binding UnderWay}" ItemTemplate="{StaticResource OverviewItemRow}"/>
+
+                            <TextBlock Classes="section" Margin="0,18,0,5" Text="{loc:Str Projects.Detail.WaitingOn}"/>
+                            <TextBlock Classes="nothing" Text="{loc:Str Projects.Overview.NothingWaiting}" IsVisible="{Binding HasNothingWaiting}"/>
+                            <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource OverviewItemRow}"/>
+
+                            <TextBlock Classes="section" Margin="0,18,0,5" Text="{loc:Str Projects.Overview.Conversations}"/>
+                            <TextBlock Classes="nothing" Text="{loc:Str Projects.Overview.NoConversations}" IsVisible="{Binding HasNoConversations}"/>
+                            <ItemsControl ItemsSource="{Binding Conversations}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:OverviewConversation">
+                                        <Button Classes="ghost" Margin="0,0,0,6" Padding="12,8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                Command="{Binding $parent[ItemsControl].((vm:ProjectOverviewViewModel)DataContext).OpenConversationCommand}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding Title}"
+                                                AutomationProperties.AutomationId="Projects_Overview_OpenConversation">
+                                            <StackPanel>
+                                                <TextBlock Classes="rowTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding When}" FontSize="10" Margin="0,2,0,4"/>
+                                                <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"/>
+                                                <StackPanel IsVisible="{Binding HasDecisions}" Margin="0,6,0,0">
+                                                    <TextBlock Classes="section" Text="{loc:Str Projects.Overview.Decisions}"/>
+                                                    <ItemsControl ItemsSource="{Binding Decisions}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Grid ColumnDefinitions="12,*">
+                                                                    <TextBlock Text="•" FontSize="12"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding}" FontSize="12" TextWrapping="Wrap"/>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
 
             <!-- ══ Project Details ══ -->
             <TabItem Classes="themed" Header="{loc:Str Projects.Detail.Tab.Details}" AutomationProperties.AutomationId="Projects_Tab_Details">
@@ -199,8 +310,12 @@
                                                            IsVisible="{Binding HasUnsavedChanges}"
                                                            ToolTip.Tip="{loc:Str Projects.Detail.UnsavedTip}"/>
                                             </StackPanel>
-                                            <TextBlock Text="{Binding StatusLabel}" FontSize="10" Margin="0,2,0,0"
-                                                       Foreground="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                            <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
+                                                <TextBlock Text="{Binding StatusLabel}" FontSize="10"
+                                                           Foreground="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding RowNote}" FontSize="10" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </Grid>
                                         </StackPanel>
                                         <Button Grid.Column="2" Classes="icon" Width="22" Height="22" Content="▶" FontSize="9"
                                                 ToolTip.Tip="{loc:Str Projects.Detail.ProgressTip}"
@@ -255,8 +370,7 @@
                                     <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
                                         <ComboBox MinWidth="150" FontSize="11"
                                                   ItemsSource="{Binding Config.BacklogStatuses}"
-                                                  SelectedValue="{Binding StatusKey, Mode=TwoWay}"
-                                                  SelectedValueBinding="{Binding Key, DataType=model:BacklogStatusDef}"
+                                                  SelectedItem="{Binding ChosenStatus, Mode=TwoWay}"
                                                   AutomationProperties.AutomationId="Projects_Detail_StatusCombo">
                                             <ComboBox.ItemTemplate>
                                                 <DataTemplate x:DataType="model:BacklogStatusDef">
@@ -284,7 +398,33 @@
                                         <TextBlock Classes="section" Text="{loc:Str Projects.Detail.ItemTitle}"/>
                                         <TextBox Text="{Binding Title}"
                                                  AutomationProperties.Name="{loc:Str Projects.Detail.ItemTitle}"/>
+                                            <TextBlock Text="{Binding DatesText}" FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       IsVisible="{Binding DatesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                     </StackPanel>
+
+                                    <!-- Who is to do it, saved as it is chosen, and what holds it up, saved with the title and detail -->
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,12">
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Classes="section" Text="{loc:Str Projects.Detail.Assignee}"/>
+                                            <ComboBox MinWidth="120" FontSize="12"
+                                                      ItemsSource="{Binding AllAssignees}" SelectedItem="{Binding Assignee, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{loc:Str Projects.Detail.Assignee}"
+                                                      AutomationProperties.AutomationId="Projects_Detail_Assignee">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="model:BacklogAssignee">
+                                                        <TextBlock Text="{Binding Converter={x:Static pv:ProjectConverters.AssigneeWord}}" FontSize="12"/>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Classes="section" Text="{loc:Str Projects.Detail.WaitingOn}"/>
+                                            <TextBox Text="{Binding WaitingOn}" PlaceholderText="{loc:Str Projects.Detail.WaitingOnHint}"
+                                                     AutomationProperties.Name="{loc:Str Projects.Detail.WaitingOn}"
+                                                     AutomationProperties.AutomationId="Projects_Detail_WaitingOn"/>
+                                        </StackPanel>
+                                    </Grid>
 
                                     <StackPanel Margin="0,0,0,12">
                                         <TextBlock Classes="section" Text="{loc:Str Projects.Detail.Description}"/>

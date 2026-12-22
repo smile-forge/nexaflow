@@ -1,24 +1,85 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Projects.Model;
 using Nexaflow.Features.Projects.ViewModels;
 
 namespace Nexaflow.Features.Projects.ClientTools;
 
 /// <summary>
-/// What the person does on a project's page: write its header, keep its completion criteria, and work its backlog - add, edit, move
-/// through the statuses and delete items - and bring an old project's file up to date. Each leaves the page as the page's own
-/// controls do. They change the project's files, so each asks first, as a file-system delete does.
+/// What the person does on a project's page: read its history and conversations and open what they name, write its header, keep its
+/// completion criteria, work its backlog - add, edit, assign, move through the statuses and delete items - and bring an old
+/// project's file up to date. Each leaves the page as the page's own controls do. Those that change the project's files ask first,
+/// as a file-system delete does.
 /// </summary>
 internal static class ProjectDetailTools
 {
     public static IReadOnlyList<IClientTool> For(ProjectDetailViewModel vm) =>
     [
         new DelegateClientTool(
+            "read_project_history",
+            "Read what has changed in the project, newest first: when, whether the user or the agent (you, the assistant) did it, and what it was.",
+            [ new ClientToolParameter("count", "How many changes to read. Optional - defaults to 30.", Required: false) ],
+            ToolSafety.SafeOperation,
+            (args, _) => vm.RunOnUiAsync(() =>
+            {
+                if (vm.IsUnreadable) return ToolResult.Error($"The project's file cannot be read: {vm.ReadFailure}");
+                var count = 30;
+                if (ToolArgs.Str(args, "count", "limit") is { } given && (!int.TryParse(given, out count) || count < 1))
+                    return ToolResult.Error("'count' must be a whole number, 1 or more.");
+                return ToolResult.Ok("project history", ProjectReadouts.History(vm.Activity(), vm.Config, count));
+                        })),
+
+                    new DelegateClientTool(
+                        "read_project_conversations",
+                        "Read the conversations started from this project's backlog items, newest first: each one's title, id, summary and what was decided in it.",
+                        [],
+                        ToolSafety.SafeOperation,
+                        async (_, _) =>
+                        {
+                            if (vm.IsUnreadable) return ToolResult.Error($"The project's file cannot be read: {vm.ReadFailure}");
+                            return ToolResult.Ok("project conversations", ProjectReadouts.Conversations(await vm.Overview.ReadConversationsAsync()));
+                        }),
+
+                    new DelegateClientTool(
+                        "open_project_conversation",
+                        "Open one of the project's conversations in a tab for the user, as pressing it on the Overview tab does. read_project_conversations lists them.",
+                        [ new ClientToolParameter("conversation", "The conversation's title or id.") ],
+                        ToolSafety.SafeOperation,
+                        async (args, _) =>
+                        {
+                            if (vm.IsUnreadable) return ToolResult.Error($"The project's file cannot be read: {vm.ReadFailure}");
+                            var key = ToolArgs.Str(args, "conversation", "id", "title");
+                            if ((await vm.Overview.ReadConversationsAsync()).FirstOrDefault(one => string.Equals(one.Id, key, StringComparison.OrdinalIgnoreCase)
+                                                                                               || string.Equals(one.Title, key, StringComparison.OrdinalIgnoreCase)) is not { } named)
+                                return ToolResult.Error($"No conversation of this project matching '{key}'.");
+                            return await vm.RunOnUiAsync(() =>
+                            {
+                                vm.OpenConversation(named.Id);
+                                return ToolResult.Ok($"opened '{named.Title}'", $"Opened the conversation '{named.Title}' in a tab.");
+                            });
+                        }),
+
+                    new DelegateClientTool(
+                        "show_backlog_item",
+                        "Show the user a backlog item: the Backlog tab with the item selected, as pressing it on the Overview tab does. Changes nothing.",
+                        [ new ClientToolParameter("item", "Backlog item title or id. Optional - defaults to the selected item.", Required: false) ],
+                        ToolSafety.SafeOperation,
+                        (args, _) => vm.RunOnUiAsync(() =>
+                        {
+                            if (vm.IsUnreadable) return ToolResult.Error($"The project's file cannot be read: {vm.ReadFailure}");
+                            if (ItemNamed(vm, args) is not { } item) return NoItem(vm, args);
+                            vm.ShowItem(item.Id);
+                            return ToolResult.Ok($"showing '{item.Title}'", $"The Backlog tab shows '{item.Title}'.");
+                        })),
+
+        new DelegateClientTool(
             "add_backlog_item",
             "Add an item to the end of the project's backlog, as the New item box and Add button do, and select it. Its status is the first one.",
             [
                 new ClientToolParameter("title", "The item's title."),
                 new ClientToolParameter("description", "The item's markdown detail. Optional.", Required: false),
+                new ClientToolParameter("assignee", "Who is to do it: user, agent (you, the assistant) or nobody. Optional - defaults to nobody.", Required: false),
+                new ClientToolParameter("waiting_on", "Who or what holds it up. Optional.", Required: false),
             ],
             ToolSafety.RequiresApproval,
             (args, _) => vm.RunOnUiAsync(() =>
@@ -26,26 +87,28 @@ internal static class ProjectDetailTools
                 if (Unwritable(vm) is { } why) return why;
                 var title = ToolArgs.Str(args, "title", "name");
                 if (string.IsNullOrWhiteSpace(title)) return ToolResult.Error("No 'title' provided.");
+                if (BadAssignee(args, out var assignee) is { } nobody) return nobody;
                 var before = vm.Backlog.Count;
                 vm.NewTodoTitle = title;
                 vm.AddTodoCommand.Execute(null);
                 if (vm.Backlog.Count == before || vm.SelectedItem is not { } added) return ToolResult.Error("The item was not added: the project's file could not be written.");
-                if (ToolArgs.Str(args, "description", "detail") is { } detail)
-                {
-                    added.Description = detail;
-                    vm.SaveBacklogItem(added);
-                }
+                if (ToolArgs.Str(args, "description", "detail") is { } detail) added.Description = detail;
+                if (ToolArgs.Str(args, "waiting_on") is { } waiting) added.WaitingOn = waiting;
+                if (added.HasUnsavedChanges) vm.SaveBacklogItem(added);
+                if (assignee is { } whose) added.Assignee = whose;
                 return ToolResult.Ok($"added '{added.Title}'", $"Added backlog item [{added.Id}] '{added.Title}' ({added.StatusLabel}).");
             })),
 
         new DelegateClientTool(
             "edit_backlog_item",
-            "Change a backlog item's title and/or markdown detail and save it, as editing the item and pressing its Save button does. " +
+            "Change a backlog item's title, markdown detail, assignee and/or what it waits on and save it, as editing the item and pressing its Save button does. " +
             "Identify the item by title or id; defaults to the selected item.",
             [
                 new ClientToolParameter("item", "Backlog item title or id. Optional - defaults to the selected item.", Required: false),
                 new ClientToolParameter("title", "The new title. Optional.", Required: false),
                 new ClientToolParameter("description", "The new markdown detail, replacing the old. Optional.", Required: false),
+                new ClientToolParameter("assignee", "Who is to do it: user, agent (you, the assistant) or nobody. Optional.", Required: false),
+                new ClientToolParameter("waiting_on", "Who or what holds it up; empty when nothing does any more. Optional.", Required: false),
             ],
             ToolSafety.RequiresApproval,
             (args, _) => vm.RunOnUiAsync(() =>
@@ -54,13 +117,18 @@ internal static class ProjectDetailTools
                 if (ItemNamed(vm, args) is not { } item) return NoItem(vm, args);
                 var title = ToolArgs.Str(args, "title", "name");
                 var detail = ToolArgs.Raw(args, "description", "detail");
-                if (title is null && detail is null) return ToolResult.Error("Nothing to change: give a 'title' or a 'description'.");
+                var waiting = ToolArgs.Raw(args, "waiting_on");
+                if (BadAssignee(args, out var assignee) is { } nobody) return nobody;
+                if (title is null && detail is null && waiting is null && assignee is null)
+                    return ToolResult.Error("Nothing to change: give a 'title', a 'description', an 'assignee' or a 'waiting_on'.");
                 if (title is not null && string.IsNullOrWhiteSpace(title)) return ToolResult.Error("'title' cannot be empty.");
                 vm.SelectedItem = item;
                 if (title is not null) item.Title = title;
                 if (detail is not null) item.Description = detail;
+                if (waiting is not null) item.WaitingOn = waiting;
                 vm.SaveItemCommand.Execute(null);
-                return item.HasUnsavedChanges
+                if (assignee is { } whose) item.Assignee = whose;
+                return item.HasUnsavedChanges || vm.IsUnreadable
                     ? ToolResult.Error("The item was not saved: the project's file could not be written.")
                     : ToolResult.Ok($"saved '{item.Title}'", $"Saved backlog item [{item.Id}] '{item.Title}'.");
             })),
@@ -232,6 +300,16 @@ internal static class ProjectDetailTools
             ? vm.SelectedItem
             : vm.Backlog.FirstOrDefault(b => string.Equals(b.Id.ToString(), key, StringComparison.OrdinalIgnoreCase)
                                           || string.Equals(b.Title, key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Why the call's 'assignee' names nobody there is, or null with who it names: null when it names none.</summary>
+    private static ToolResult? BadAssignee(System.Text.Json.Nodes.JsonObject args, out BacklogAssignee? assignee)
+    {
+        assignee = null;
+        if (ToolArgs.Str(args, "assignee", "assigned_to") is not { } named) return null;
+        foreach (var one in Enum.GetValues<BacklogAssignee>())
+            if (string.Equals(ProjectReadouts.AssigneeWord(one), named, StringComparison.OrdinalIgnoreCase)) assignee = one;
+        return assignee is null ? ToolResult.Error("'assignee' must be user, agent or nobody.") : null;
     }
 
     private static ToolResult NoItem(ProjectDetailViewModel vm, System.Text.Json.Nodes.JsonObject args) =>

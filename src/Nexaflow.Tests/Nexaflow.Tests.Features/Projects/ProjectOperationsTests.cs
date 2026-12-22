@@ -407,7 +407,7 @@ public class ProjectOperationsTests
         var summaries = _ops.GetProjectSummaries().OrderBy(s => s.FolderName).ToList();
 
         Assert.AreEqual(2, summaries.Count);
-        Assert.AreEqual("bare", summaries[0].DisplayName, "no .project: named after its folder");
+        Assert.AreEqual("bare", summaries[0].DisplayName, "nothing written yet: named after its folder");
         Assert.AreEqual(0, summaries[0].BacklogCount);
         Assert.AreEqual("Named project", summaries[1].DisplayName);
         Assert.AreEqual(Path.Combine(_ops.RootPath, "named"), summaries[1].FolderPath);

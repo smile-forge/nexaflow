@@ -414,4 +414,89 @@ public class CompileHostTests
         Assert.AreEqual(1, report.Files, "the file compared");
         Assert.IsNotNull(report.Loaded, "and whether it had to load its project to say so");
     }
+
+    /// <summary>
+    /// An edit reaching most of the repository runs out of its loading budget with dozens of projects still to load. Each was
+    /// a pool thread waiting its turn at the one lock, which left a process with none to answer anyone with - and a project met
+    /// twice was loaded twice.
+    /// </summary>
+    [TestMethod]
+    public void ProjectsLeftForLater_AreLoadedOnceEach_WithoutHoldingPoolThreads()
+    {
+        const int Projects = 12;
+        var root = TestTemp.CreateSubdirectory("nexa-warm-").FullName;
+        try
+        {
+            var changes = new List<SourceChange>();
+            for (var i = 0; i < Projects; i++)
+            {
+                var dir = Path.Combine(root, $"P{i}");
+                Write(Path.Combine(dir, $"P{i}.csproj"), "<Project />");
+                Write(Path.Combine(dir, "obj", "project.assets.json"), "{}");
+                changes.Add(new SourceChange(Path.Combine(dir, "View.axaml"), "<A/>", "<B/>"));     // the project is met for its view…
+                changes.Add(new SourceChange(Path.Combine(dir, "Code.cs"), "class A;", "class B;"));  // …and again for its code
+            }
+
+            var builder = new CountingBuilder();
+            var report  = new CompileHost(root, builder).Check(changes, [], budget: TimeSpan.FromTicks(-1));
+            Assert.IsTrue(report.NotChecked.Any(line => line.Contains("loading now")), string.Join("\n", report.NotChecked));
+
+            Assert.IsTrue(SpinWait.SpinUntil(() => builder.Asked.Distinct().Count() == Projects, TimeSpan.FromSeconds(20)), "every one is loaded");
+            Thread.Sleep(300);                               // room for a second load of one, if it were coming
+            Assert.AreEqual(Projects, builder.Asked.Count, "and none twice");
+    Assert.AreEqual(1, builder.Builds, "all in one build");
+            Assert.AreEqual(0, builder.OnPoolThreads, "on no thread the pool lends");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    /// <summary>Builds nothing, and remembers what it was asked for, how often, and from what kind of thread.</summary>
+    private sealed class CountingBuilder(Action? building = null) : IDesignTimeBuilder
+    {
+        public readonly System.Collections.Concurrent.ConcurrentQueue<string> Asked = new();
+        public int Builds;
+        public int OnPoolThreads;
+
+        public IReadOnlyList<(IReadOnlyList<string>? Args, string? Error)> CommandLinesOf(IReadOnlyList<string> csprojs, CancellationToken cancellation)
+        {
+            Interlocked.Increment(ref Builds);
+            if (Thread.CurrentThread.IsThreadPoolThread) Interlocked.Increment(ref OnPoolThreads);
+            foreach (var csproj in csprojs) Asked.Enqueue(csproj);
+            building?.Invoke();
+            return [.. csprojs.Select(_ => ((IReadOnlyList<string>?)null, (string?)"nothing is built here"))];
+        }
+    }
+
+    /// <summary>A design-time build takes seconds and touches nothing the host holds, so a question that needs none is not
+    /// kept waiting by one that does.</summary>
+    [TestMethod]
+    public void AQuestionNeedingNoBuild_IsAnsweredWhileAnotherIsBuilding()
+    {
+        var root = TestTemp.CreateSubdirectory("nexa-lock-").FullName;
+        using var building = new ManualResetEventSlim();
+        using var release  = new ManualResetEventSlim();
+        try
+        {
+            Write(Path.Combine(root, "Slow", "Slow.csproj"), "<Project />");
+            Write(Path.Combine(root, "Slow", "obj", "project.assets.json"), "{}");
+            var host = new CompileHost(root, new CountingBuilder(() => { building.Set(); release.Wait(TimeSpan.FromSeconds(30)); }));
+
+            var slow = Task.Factory.StartNew(() => host.Check([new SourceChange(Path.Combine(root, "Slow", "A.cs"), "class A;", "class B;")], [], Budget),
+                                             CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            Assert.IsTrue(building.Wait(TimeSpan.FromSeconds(20)), "one check is waiting for a build");
+
+            var other = Task.Factory.StartNew(() => host.Check([new SourceChange(Path.Combine(root, "loose.cs"), "class A;", "class B;")], [], Budget),
+                                              CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            Assert.IsTrue(other.Wait(TimeSpan.FromSeconds(10)), "another is answered meanwhile");
+            Assert.IsFalse(slow.IsCompleted);
+
+            release.Set();
+            Assert.IsTrue(slow.Wait(TimeSpan.FromSeconds(20)));
+        }
+        finally
+        {
+            release.Set();
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

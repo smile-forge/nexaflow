@@ -11,7 +11,9 @@ public interface IProjectTools
     string AnchorDelete(string transactionId, string anchorName);
     string AnchorInsertAfter(string transactionId, string anchorName, string content);
     string AnchorReplace(string transactionId, string anchorName, string newContent);
+    void AssignToDo(string folderName, Guid id, BacklogAssignee assignee);
     void CancelToDo(string folderName, Guid id);
+    IReadOnlyList<ProjectActivityEntry> GetActivity(string folderName);
     void CompleteTransaction(string transactionId);
     void DeleteProjectFile(string transactionId, string folderName, string relativePath);
     void DeleteSummaryForFolder(string transactionId, string folderName, string relativePath);
@@ -26,7 +28,7 @@ public interface IProjectTools
     ProjectInfo GetProjectInfo(string folderName);
     string GetToDos(string folderName);
     void ModifyProjectHeader(string folderName, string name, string description);
-    void ModifyToDo(string folderName, Guid id, string? title = null, string? description = null);
+    void ModifyToDo(string folderName, Guid id, string? title = null, string? description = null, string? waitingOn = null);
     void MoveProjectFile(string transactionId, string folderName, string sourceRelativePath, string destinationRelativePath);
     string ProgressToDo(string folderName, Guid id);
     void RemoveToDo(string folderName, Guid id);

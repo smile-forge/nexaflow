@@ -375,7 +375,7 @@ internal static class PageSamples
     public static PageSample ProjectPageOver(ProjectsConfig config, DoubledShell? shell = null, string folder = ProjectFixture.Folder) =>
         new("ProjectDetail", None())
         {
-            OnDoubles = runtime => new ProjectDetailViewModel(new ProjectOperations(config, config.ProjectDirectory), config, folder, Doubled(shell, runtime)),
+            OnDoubles = runtime => new ProjectDetailViewModel(new ProjectOperations(config, config.ProjectDirectory), config, folder, Doubled(shell, runtime), runtime.Assistant),
         };
 
     /// <summary>The Product page over a product folder of the test's own.</summary>

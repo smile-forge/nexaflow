@@ -42,39 +42,61 @@ public class ProjectOperations : IProjectTools
     /// <param name="config">Shared per-workspace config (project roots + backlog status defs).</param>
     /// <param name="rootOverride">When set, per-project methods resolve under this root instead of
     /// <see cref="ProjectsConfig.ProjectDirectory"/> — used to open shelf/archive projects.</param>
-    public ProjectOperations(ProjectsConfig config, string? rootOverride = null, TransactionalFileService? txService = null)
+    /// <param name="clock">What dates a change; the system's when null.</param>
+    public ProjectOperations(ProjectsConfig config, string? rootOverride = null, TransactionalFileService? txService = null, TimeProvider? clock = null)
     {
         _config       = config;
         _rootOverride = rootOverride;
         _txService    = txService ?? new TransactionalFileService();
+        _clock        = clock ?? TimeProvider.System;
+    }
+
+    private readonly TimeProvider _clock;
+
+    /// <summary>The time a change made now is dated, in UTC.</summary>
+    public DateTime Now => _clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>Who the changes made now are recorded as made by.</summary>
+    public ProjectActor Actor { get; private set; } = ProjectActor.Person;
+
+    /// <summary>Runs <paramref name="work"/> with its changes recorded as <paramref name="actor"/>'s.</summary>
+    public T ActingAs<T>(ProjectActor actor, Func<T> work)
+    {
+        var before = Actor;
+        Actor = actor;
+        try { return work(); }
+        finally { Actor = before; }
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────
 
-    private string ProjectFilePath(string folderName) => Path.Combine(_rootPath, folderName, ".project");
-
-    private ProjectInfo LoadProject(string folderName)
+    /// <summary>The project's folder, which must be there.</summary>
+    private string ProjectDirectory(string folderName)
     {
         if (string.IsNullOrWhiteSpace(folderName))
             throw new ArgumentException("Project folder name must not be empty.", nameof(folderName));
 
         var projectDir = Path.Combine(_rootPath, folderName);
-        if (!Directory.Exists(projectDir))
-            throw new ArgumentException($"Project folder '{folderName}' does not exist.", nameof(folderName));
-
-        return LoadProjectFile(projectDir, folderName);
+        return Directory.Exists(projectDir)
+            ? projectDir
+            : throw new ArgumentException($"Project folder '{folderName}' does not exist.", nameof(folderName));
     }
 
+    private ProjectInfo LoadProject(string folderName) => LoadProjectFile(ProjectDirectory(folderName), folderName);
+
     /// <summary>
-    /// Read-only load of the <c>.project</c> in an absolute folder path. Always returns a v2 model — a legacy file is mapped
-    /// forward in memory (see <see cref="ProjectMigration"/>) WITHOUT writing, so browsing an old project is safe; only an explicit
-    /// save/upgrade persists the migration. A folder with no file, or an empty one, is a project with nothing in it yet.
+    /// Read-only load of the project in an absolute folder path: from its <c>.nf</c> folder, or from the single <c>.project</c> file
+    /// of an earlier version, which is mapped forward in memory (see <see cref="ProjectMigration"/>) WITHOUT writing, so browsing an
+    /// old project is safe; only <see cref="UpgradeSchema"/> persists it. A folder with neither, or an empty file, is a project with
+    /// nothing in it yet.
     /// </summary>
-    /// <exception cref="ProjectFileException">The file holds something that cannot be read, or cannot be opened.</exception>
+    /// <exception cref="ProjectFileException">A file holds something that cannot be read, or cannot be opened.</exception>
     public static ProjectInfo LoadProjectFile(string projectDir, string? fallbackName = null)
     {
         var name = fallbackName ?? Path.GetFileName(projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        var filePath = Path.Combine(projectDir, ".project");
+        if (ProjectStore.Exists(projectDir)) return ProjectStore.Read(projectDir, name);
+
+        var filePath = Path.Combine(projectDir, ProjectStore.SingleFileName);
         if (!File.Exists(filePath)) return new ProjectInfo { Name = name };
 
         try
@@ -85,7 +107,7 @@ public class ProjectOperations : IProjectTools
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
                                       or ArgumentException)   // a name written twice in one object
         {
-            throw new ProjectFileException(filePath, ex.Message, ex);
+            throw new ProjectFileException(filePath, $"{ProjectStore.SingleFileName}: {ex.Message}", ex);
         }
     }
 
@@ -100,6 +122,7 @@ public class ProjectOperations : IProjectTools
         info.Backlog            ??= [];
         info.CompletionCriteria.RemoveAll(criterion => criterion is null);
         info.Backlog.RemoveAll(item => item is null);
+        info.SchemaVersion = ProjectInfo.SingleFileSchemaVersion;
         return info;
     }
 
@@ -115,38 +138,76 @@ public class ProjectOperations : IProjectTools
     }
 
     /// <summary>
-    /// Writes the project as the current schema version (the only place a migration is persisted). Every caller has read the file
-    /// first, which fails for one that cannot be read, so such a file is never written over. The new contents go to a file beside
-    /// it that then takes its place whole: a write cut short leaves the old file.
+    /// The folder of a project about to be changed, its store made if this is the first thing ever written to it. Its header is
+    /// read first, which fails for one that cannot be read, so nothing is written to a damaged project. One still in the single
+    /// file of an earlier version is refused: it is upgraded when the person says so, never by a change.
     /// </summary>
-    private void SaveProject(string folderName, ProjectInfo project)
+    private string WritableProject(string folderName)
     {
-        project.SchemaVersion = ProjectInfo.CurrentSchemaVersion;
-        project.LastUpdate    = DateTime.UtcNow;
+        var projectDir = ProjectDirectory(folderName);
+        if (ProjectStore.Exists(projectDir))
+        {
+            ProjectStore.ReadHeader(projectDir, folderName);
+            return projectDir;
+        }
 
-        var path    = ProjectFilePath(folderName);
-        var written = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllText(written, JsonSerializer.Serialize(project, _jsonWriteOptions));
-            if (File.Exists(path)) File.Replace(written, path, destinationBackupFileName: null);
-            else File.Move(written, path);
-        }
-        finally
-        {
-            File.Delete(written);   // nothing to delete once it has taken the file's place
-        }
+        var info = LoadProjectFile(projectDir, folderName);
+        if (info.SchemaVersion < ProjectInfo.CurrentSchemaVersion)
+            throw new InvalidOperationException($"Project '{folderName}' is in an older format and must be upgraded before it can be changed.");
+        ProjectStore.Create(projectDir, info);
+        return projectDir;
     }
 
-    /// <summary>Persists a legacy project forward as v2 (re-saving the in-memory migration). No-op shape
-    /// change for a project already at v2.</summary>
-    public void UpgradeSchema(string folderName) => SaveProject(folderName, LoadProject(folderName));
+    /// <summary>Changes the project's own fields by <paramref name="change"/>, which says whether there was anything to change.</summary>
+    private void ChangeHeader(string folderName, ProjectChangeKind kind, Func<ProjectInfo, bool> change)
+    {
+        var projectDir = WritableProject(folderName);
+        var info       = ProjectStore.ReadHeader(projectDir, folderName);
+        if (!change(info)) return;
+
+        info.LastUpdate = Now;
+        ProjectStore.WriteHeader(projectDir, info);
+        Record(projectDir, new ProjectActivityEntry(Now, Actor, kind));
+    }
+
+    /// <summary>Changes one backlog item by <paramref name="change"/>, which gives each thing it changed for the history: none when
+    /// the item already was as asked, and nothing is written.</summary>
+    private BacklogItem ChangeItem(string folderName, Guid id, Func<BacklogItem, IReadOnlyList<ProjectActivityEntry>> change)
+    {
+        var projectDir = WritableProject(folderName);
+        var item       = ProjectStore.ReadItem(projectDir, id) ?? throw new ArgumentException($"Backlog item {id} not found.");
+        var changes    = change(item);
+        if (changes.Count == 0) return item;
+
+        item.Changed = Now;
+        ProjectStore.WriteItem(projectDir, item);
+        foreach (var entry in changes) Record(projectDir, entry);
+        return item;
+    }
+
+    private ProjectActivityEntry ChangeOf(BacklogItem item, ProjectChangeKind kind, string? from = null, string? to = null)
+        => new(Now, Actor, kind, item.Id, item.Title, from, to);
+
+    private static void Record(string projectDir, ProjectActivityEntry entry) => ProjectHistory.Append(ProjectStore.HistoryPath(projectDir), entry);
+
+    /// <summary>Moves a project from the single file of an earlier version into its <c>.nf</c> folder, which keeps that file. Nothing
+    /// to do for a project already there.</summary>
+    public void UpgradeSchema(string folderName)
+    {
+        var projectDir = ProjectDirectory(folderName);
+        if (ProjectStore.Exists(projectDir)) return;
+
+        var info = LoadProjectFile(projectDir, folderName);
+        info.LastUpdate = Now;
+        ProjectStore.Create(projectDir, info, new ProjectActivityEntry(Now, Actor, ProjectChangeKind.ProjectUpgraded));
+    }
 
     private string BacklogItemToMarkdown(BacklogItem item)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"### [{_config.Resolve(item.StatusKey).Label}] {item.Title}");
         sb.AppendLine($"**ID:** {item.Id}");
+        foreach (var fact in ProjectReadouts.ItemFacts(item)) sb.AppendLine(fact);
         if (!string.IsNullOrWhiteSpace(item.Description))
         {
             sb.AppendLine();
@@ -174,6 +235,22 @@ public class ProjectOperations : IProjectTools
     /// <summary>True when the "Progress" button can advance this status one step (it is a non-terminal
     /// status with a following non-terminal status).</summary>
     public bool CanProgress(string statusKey) => NextStatusKey(statusKey) is not null;
+
+    /// <summary>Whether an item in this status is finished with: cancelled, or at the last status there is, past which nothing moves it.</summary>
+    public bool IsClosed(string statusKey) => _config.Resolve(statusKey).IsValid && NextStatusKey(statusKey) is null;
+
+    /// <summary>Whether an item in this status has been started and not finished.</summary>
+    public bool IsUnderWay(string statusKey) => _config.Resolve(statusKey).IsValid && statusKey != FirstStatusKey() && !IsClosed(statusKey);
+
+    /// <summary>Puts <paramref name="item"/> in a status, noting when it closed, or that it is open again.</summary>
+    private IReadOnlyList<ProjectActivityEntry> PutInStatus(BacklogItem item, string statusKey)
+    {
+        if (item.StatusKey == statusKey) return [];
+        var from = item.StatusKey;
+        item.StatusKey = statusKey;
+        item.Closed    = IsClosed(statusKey) ? item.Closed ?? Now : null;
+        return [ChangeOf(item, ProjectChangeKind.ItemStatusSet, from, statusKey)];
+    }
 
     /// <summary>Per-status backlog counts, configured order first then any invalid (deleted-key) groups.</summary>
     public IReadOnlyList<(BacklogStatusDef Def, int Count)> BacklogCountsByStatus(ProjectInfo p)
@@ -217,10 +294,10 @@ public class ProjectOperations : IProjectTools
                 var folder = Path.GetFileName(dir)!;
                 try
                 {
-                    var info = LoadProject(folder);
+                    var info = ProjectStore.Exists(dir) ? ProjectStore.ReadHeader(dir, folder) : LoadProjectFile(dir, folder);
                     return (folder, string.IsNullOrWhiteSpace(info.Name) ? folder : info.Name);
                 }
-                catch { return (folder, folder); }
+                catch (ProjectFileException) { return (folder, folder); }
             })];
     }
 
@@ -228,8 +305,9 @@ public class ProjectOperations : IProjectTools
         => [.. GetProjectListTyped().Select(project => (object)new { Id = project.Folder, project.Name })];
 
     /// <summary>
-    /// Every project under the root as its list shows it, each project's file read once. A project whose file cannot be read
-    /// is still listed, named after its folder and saying so, and never empties the rest of the bucket.
+    /// Every project under the root as its list shows it: each project's header read, its backlog items counted but not opened. A
+    /// project whose file cannot be read is still listed, named after its folder and saying so, and never empties the rest of the
+    /// bucket.
     /// </summary>
     public IReadOnlyList<ProjectSummary> GetProjectSummaries()
     {
@@ -239,13 +317,51 @@ public class ProjectOperations : IProjectTools
         foreach (var dir in Directory.GetDirectories(_rootPath))
         {
             var folder = Path.GetFileName(dir);
-            try { summaries.Add(ProjectSummary.Of(this, folder, LoadProjectFile(dir, folder))); }
-            catch (ProjectFileException ex) { summaries.Add(ProjectSummary.Unreadable(this, folder, ex.Reason)); }
+            try
+            {
+                if (ProjectStore.Exists(dir))
+                    summaries.Add(ProjectSummary.Of(this, folder, ProjectStore.ReadHeader(dir, folder), ProjectStore.CountItems(dir), () => StatusChartOf(dir)));
+                else
+                {
+                    var info = LoadProjectFile(dir, folder);
+                    summaries.Add(ProjectSummary.Of(this, folder, info, info.Backlog.Count, () => GetBacklogStatusMarkdown(info)));
+                }
+            }
+            catch (Exception ex) when (ex is ProjectFileException or IOException or UnauthorizedAccessException)
+            {
+                summaries.Add(ProjectSummary.Unreadable(this, folder, (ex as ProjectFileException)?.Reason ?? ex.Message));
+            }
         }
         return summaries;
     }
 
+    /// <summary>The chart of a project's backlog, or why there is none: an item whose file cannot be read.</summary>
+    private string StatusChartOf(string projectDir)
+    {
+        try { return GetBacklogStatusMarkdown(new ProjectInfo { Backlog = ProjectStore.ReadItems(projectDir) }); }
+        catch (ProjectFileException ex) { return Str.Format("Projects.File.UnreadableFormat", ex.Reason); }
+    }
+
     public ProjectInfo GetProjectInfo(string folderName) => LoadProject(folderName);
+
+    /// <summary>What the project is known by wherever its folder goes. One whose file was written by hand without an id is given one.</summary>
+    public Guid GetProjectId(string folderName)
+    {
+        var projectDir = WritableProject(folderName);
+        var info       = ProjectStore.ReadHeader(projectDir, folderName);
+        if (info.Id == Guid.Empty) ProjectStore.WriteHeader(projectDir, info);
+        return info.Id;
+    }
+
+    /// <summary>When anything in the project last changed, or null for one never written.</summary>
+    public DateTime? GetLastUpdate(string folderName)
+    {
+        var projectDir = ProjectDirectory(folderName);
+        return ProjectStore.Exists(projectDir) ? ProjectStore.ReadHeader(projectDir, folderName).LastUpdate : LoadProject(folderName).LastUpdate;
+    }
+
+    /// <summary>The project's history, oldest first: every change since it has been kept in its <c>.nf</c> folder.</summary>
+    public IReadOnlyList<ProjectActivityEntry> GetActivity(string folderName) => ProjectHistory.Read(ProjectStore.HistoryPath(ProjectDirectory(folderName)));
 
     public string GetProjectDetails(string folderName)
     {
@@ -305,21 +421,24 @@ public class ProjectOperations : IProjectTools
 
     // ── Project metadata ───────────────────────────────────────────────────
 
-    public void ModifyProjectHeader(string folderName, string name, string description)
-    {
-        var p = LoadProject(folderName);
-        p.Name        = name;
-        p.Description = description;
-        SaveProject(folderName, p);
-    }
+    public void ModifyProjectHeader(string folderName, string name, string description) =>
+        ChangeHeader(folderName, ProjectChangeKind.DetailsEdited, info =>
+        {
+            if (info.Name == name && info.Description == description) return false;
+            info.Name        = name;
+            info.Description = description;
+            return true;
+        });
 
     /// <summary>Replaces the whole completion-criteria list.</summary>
-    public void SetCompletionCriteria(string folderName, List<CompletionCriterion> criteria)
-    {
-        var p = LoadProject(folderName);
-        p.CompletionCriteria = criteria ?? [];
-        SaveProject(folderName, p);
-    }
+    public void SetCompletionCriteria(string folderName, List<CompletionCriterion> criteria) =>
+        ChangeHeader(folderName, ProjectChangeKind.CriteriaChanged, info =>
+        {
+            criteria ??= [];
+            if (info.CompletionCriteria.Select(c => (c.Text, c.Status)).SequenceEqual(criteria.Select(c => (c.Text, c.Status)))) return false;
+            info.CompletionCriteria = criteria;
+            return true;
+        });
 
     // ── Backlog ────────────────────────────────────────────────────────────
 
@@ -336,79 +455,120 @@ public class ProjectOperations : IProjectTools
 
     public Guid AddToDo(string folderName, string title, string? description = null)
     {
-        var p = LoadProject(folderName);
         var item = new BacklogItem { Title = title, Description = description ?? string.Empty, StatusKey = FirstStatusKey() };
-        p.Backlog.Add(item);
-        SaveProject(folderName, p);
+        AddItem(WritableProject(folderName), item);
         return item.Id;
     }
 
-    /// <summary>Advances the item one step through the configured progression; returns the new label.</summary>
-    public string ProgressToDo(string folderName, Guid id)
+    /// <summary>Puts <paramref name="item"/> at the end of the backlog.</summary>
+    private void AddItem(string projectDir, BacklogItem item)
     {
-        var p = LoadProject(folderName);
-        var item = p.Backlog.FirstOrDefault(i => i.Id == id)
-                   ?? throw new ArgumentException($"Backlog item {id} not found.");
-        var next = NextStatusKey(item.StatusKey);
-        if (next is not null)
-        {
-            item.StatusKey = next;
-            SaveProject(folderName, p);
-        }
-        return _config.Resolve(item.StatusKey).Label;
+        var ranked = ProjectStore.ReadItems(projectDir).Where(other => other.Rank < long.MaxValue).ToList();
+        item.Rank    = (ranked.Count == 0 ? 0 : ranked[^1].Rank) + ProjectStore.RankStep;
+        item.Created = item.Changed = Now;
+        ProjectStore.WriteItem(projectDir, item);
+        Record(projectDir, ChangeOf(item, ProjectChangeKind.ItemAdded));
     }
+
+    /// <summary>One backlog item as it is on disk now, or null when it is not in the backlog.</summary>
+    public BacklogItem? GetToDo(string folderName, Guid id)
+    {
+        var projectDir = ProjectDirectory(folderName);
+        return ProjectStore.Exists(projectDir)
+            ? ProjectStore.ReadItem(projectDir, id)
+            : LoadProject(folderName).Backlog.FirstOrDefault(item => item.Id == id);
+    }
+
+    /// <summary>Saves what an editor holds of an item: its title, detail and what it waits on. An item deleted since the editor read
+    /// it goes back in the backlog, as the editor has it, so what was written is not lost with it.</summary>
+    public void SaveToDo(string folderName, BacklogItem edited)
+    {
+        if (GetToDo(folderName, edited.Id) is not null) ModifyToDo(folderName, edited.Id, edited.Title, edited.Description, edited.WaitingOn);
+        else AddItem(WritableProject(folderName), edited);
+    }
+
+    /// <summary>Advances the item one step through the configured progression; returns the new label.</summary>
+    public string ProgressToDo(string folderName, Guid id) =>
+        _config.Resolve(ChangeItem(folderName, id, item => PutInStatus(item, NextStatusKey(item.StatusKey) ?? item.StatusKey)).StatusKey).Label;
 
     /// <summary>Sets the item to any configured status by key (the status dropdown).</summary>
-    public void SetToDoStatus(string folderName, Guid id, string statusKey)
-    {
-        var p = LoadProject(folderName);
-        var item = p.Backlog.FirstOrDefault(i => i.Id == id)
-                   ?? throw new ArgumentException($"Backlog item {id} not found.");
-        item.StatusKey = statusKey;
-        SaveProject(folderName, p);
-    }
+    public void SetToDoStatus(string folderName, Guid id, string statusKey) => ChangeItem(folderName, id, item => PutInStatus(item, statusKey));
 
-    public void ModifyToDo(string folderName, Guid id, string? title = null, string? description = null)
+    /// <summary>Says who is to do the item.</summary>
+    public void AssignToDo(string folderName, Guid id, BacklogAssignee assignee) => ChangeItem(folderName, id, item =>
     {
-        var p = LoadProject(folderName);
-        var item = p.Backlog.FirstOrDefault(i => i.Id == id)
-                   ?? throw new ArgumentException($"Backlog item {id} not found.");
-        if (title is not null)       item.Title = title;
-        if (description is not null) item.Description = description;
-        SaveProject(folderName, p);
-    }
+        if (item.Assignee == assignee) return [];
+        var from = item.Assignee;
+        item.Assignee = assignee;
+        return [ChangeOf(item, ProjectChangeKind.ItemAssigned, ProjectStore.WordOf(from), ProjectStore.WordOf(assignee))];
+    });
+
+    /// <summary>Changes what is given of an item, leaving the rest as it is on disk.</summary>
+    public void ModifyToDo(string folderName, Guid id, string? title = null, string? description = null, string? waitingOn = null) =>
+        ChangeItem(folderName, id, item =>
+        {
+            var changes = new List<ProjectActivityEntry>();
+            if ((title is not null && title != item.Title) || (description is not null && description != item.Description))
+            {
+                item.Title       = title ?? item.Title;
+                item.Description = description ?? item.Description;
+                changes.Add(ChangeOf(item, ProjectChangeKind.ItemEdited));
+            }
+            if (waitingOn?.Trim() is { } waiting && waiting != item.WaitingOn)
+            {
+                item.WaitingOn = waiting;
+                changes.Add(ChangeOf(item, ProjectChangeKind.ItemWaitingOn, to: waiting.Length == 0 ? null : waiting));
+            }
+            return changes;
+        });
 
     /// <summary>Sets the item to the terminal "cancelled" status (a no-op if none is configured).</summary>
     public void CancelToDo(string folderName, Guid id)
     {
-        if (_config.TerminalStatus?.Key is not { } terminal) return;
-        var p = LoadProject(folderName);
-        var item = p.Backlog.FirstOrDefault(i => i.Id == id)
-                   ?? throw new ArgumentException($"Backlog item {id} not found.");
-        item.StatusKey = terminal;
-        SaveProject(folderName, p);
+        if (_config.TerminalStatus?.Key is { } terminal) SetToDoStatus(folderName, id, terminal);
     }
 
-    /// <summary>Removes an item from the backlog entirely.</summary>
+    /// <summary>Removes an item from the backlog entirely; nothing to do for one no longer in it.</summary>
     public void RemoveToDo(string folderName, Guid id)
     {
-        var p = LoadProject(folderName);
-        p.Backlog.RemoveAll(i => i.Id == id);
-        SaveProject(folderName, p);
+        var projectDir = WritableProject(folderName);
+        if (ProjectStore.ReadItem(projectDir, id) is not { } item) return;
+        ProjectStore.DeleteItem(projectDir, id);
+        Record(projectDir, ChangeOf(item, ProjectChangeKind.ItemDeleted));
     }
 
     /// <summary>Moves an item to <paramref name="toIndex"/> in the backlog's order — the order it is worked through —
-    /// counted once the item is out of its old place, and held inside the backlog.</summary>
+    /// counted once the item is out of its old place, and held inside the backlog. Only the item moved is written, until the ranks
+    /// either side of its new place leave no room between them and the whole backlog is ranked afresh.</summary>
     public void MoveToDo(string folderName, Guid id, int toIndex)
     {
-        var p = LoadProject(folderName);
-        var from = p.Backlog.FindIndex(i => i.Id == id);
+        var projectDir = WritableProject(folderName);
+        var backlog    = ProjectStore.ReadItems(projectDir);
+        var from       = backlog.FindIndex(i => i.Id == id);
         if (from < 0) throw new ArgumentException($"Backlog item {id} not found.");
 
-        var item = p.Backlog[from];
-        p.Backlog.RemoveAt(from);
-        p.Backlog.Insert(Math.Clamp(toIndex, 0, p.Backlog.Count), item);
-        SaveProject(folderName, p);
+        var item = backlog[from];
+        backlog.RemoveAt(from);
+        var to = Math.Clamp(toIndex, 0, backlog.Count);
+        if (to == from) return;
+        backlog.Insert(to, item);
+
+        var before = to == 0 ? 0 : backlog[to - 1].Rank;
+        var after  = to == backlog.Count - 1 ? Math.Min(before, long.MaxValue - 2 * ProjectStore.RankStep) + 2 * ProjectStore.RankStep : backlog[to + 1].Rank;
+        if (after - before > 1 && before < long.MaxValue - 2 * ProjectStore.RankStep)
+        {
+            item.Rank = before + (after - before) / 2;
+            ProjectStore.WriteItem(projectDir, item);
+        }
+        else
+            for (var i = 0; i < backlog.Count; i++)
+            {
+                if (backlog[i].Rank == (i + 1) * ProjectStore.RankStep) continue;
+                backlog[i].Rank = (i + 1) * ProjectStore.RankStep;
+                ProjectStore.WriteItem(projectDir, backlog[i]);
+            }
+
+        Record(projectDir, ChangeOf(item, ProjectChangeKind.ItemMoved));
     }
 
     // ── File system ────────────────────────────────────────────────────────
@@ -458,7 +618,7 @@ public class ProjectOperations : IProjectTools
 
     private static object BuildSubdirectories(string dir, int depth)
     {
-        var dirs = Directory.GetDirectories(dir);
+        var dirs = Directory.GetDirectories(dir).Where(d => Path.GetFileName(d) != ProjectStore.FolderName).ToArray();   // the project's own record, not its work
         if (dirs.Length > MaxItemsBeforeSummary)
             return new { subfolderCount = dirs.Length };
 

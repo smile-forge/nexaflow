@@ -18,11 +18,14 @@ public sealed class ProjectDetailTabRegistration : IPageRegistration
     private readonly IShellServices  _shellServices;
     private readonly IAIService      _aiService;
 
-    public ProjectDetailTabRegistration(ProjectsConfig config, IShellServices shellServices, IAIService aiService)
+    private readonly ProjectVisits _visits;
+
+    public ProjectDetailTabRegistration(ProjectsConfig config, IShellServices shellServices, IAIService aiService, ProjectVisits visits)
     {
         _config        = config;
         _shellServices = shellServices;
         _aiService     = aiService;
+        _visits        = visits;
     }
 
     public static string StaticPageKind => "ProjectDetail";
@@ -61,7 +64,7 @@ public sealed class ProjectDetailTabRegistration : IPageRegistration
         tab.ViewModelFactory = () =>
         {
             var ops = new ProjectOperations(_config, root);
-            var vm  = new ProjectDetailViewModel(ops, _config, folder, _shellServices, _aiService);
+            var vm  = new ProjectDetailViewModel(ops, _config, folder, _shellServices, _aiService, _visits);
             tab.Closed += (_, _) => vm.Release();
             vm.OpenFilesRequested += p =>
                 _shellServices.OpenTab("FileSystem", new() { ["mode"] = "path", ["path"] = p }, tab);
