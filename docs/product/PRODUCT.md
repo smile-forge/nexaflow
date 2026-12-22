@@ -1,8 +1,8 @@
 # Nexaflow — product status
 
-_Version **v1.9.1** · 2026-11-09_
+_Version **V2.0.0** · 2026-12-22_
 
-**93% shipping** — 1764/1899 components done (129 should · 0 faulted · 6 shouldn't)
+**93% shipping** — 2144/2301 components done (151 should · 0 faulted · 6 shouldn't)
 
 ## Tree
 
@@ -16,6 +16,10 @@ _Version **v1.9.1** · 2026-11-09_
         - **set_editor_text** — _done_ — Replace the whole document with new text (approval-gated). Untrimmed, so whitespace/newlines are preserved.
         - **replace_all** — _done_ — Find/replace across the document, optional regex (approval-gated).
         - **save_file** — _done_ — Persist the document, encoding/EOL-aware (approval-gated).
+        - **set_view_options** — _done_
+        - **set_encoding** — _done_
+        - **set_line_endings** — _done_
+        - **run_editor_command** — _done_
       - **Preview - IContextPreview** — _done_ — Implemented via IContextPreview using the shared ReadOnlyTextPreview control (file name + meta + capped monospace snippet), inherited from the editor base so every editor gets it.
     - **UI** — _done_
       - **Editor toolbar** — _done_
@@ -24,7 +28,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Line numbers toggle** — _done_
         - **Save** — _done_
       - **Code View** — _done_
-        - **Cut / Copy / Paste** — _done_ — Standard WPF ApplicationCommands (Cut/Copy/Paste) forwarded to a focused AvalonEdit text area — no view-model state to assert. Covered by the UI journey's presence check.
+        - **Cut / Copy / Paste** — _done_
         - **Read-only / too-large banner** — _done_
         - **External-change banner** — _done_
       - **Editor commands panel** — _done_
@@ -34,6 +38,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Line operations** — _done_
         - **File size** — _done_
         - **Unsaved / read-only indicators** — _done_
+        - **Zoom** — _done_
       - **Code map panel** — _done_
         - **Dependencies list** — _done_
         - **Free functions list** — _done_
@@ -43,7 +48,6 @@ _Version **v1.9.1** · 2026-11-09_
     - **Functionality** — _done_
       - **Syntax highlighting** — _done_
         - **Tree-sitter colouring** — _done_
-        - **Markup (.xshd) colouring** — _done_
         - **Role palette** — _done_
       - **Code folding** — _done_
       - **Embedded languages** — _done_
@@ -54,9 +58,18 @@ _Version **v1.9.1** · 2026-11-09_
       - **Search ? support** — _done_
   - **Console** — _should_
     - **AI Integration** — _should_
-      - **Context - get_context** — _done_ — The terminal VM owns a live pseudo-console (cmd.exe/PTY); constructing it starts a real shell, so GetContext/GetSecurityContext are not unit-testable without an integration harness. The scope (GetSecurityContext => cwd) is guarded structurally by AiSurfaceRulesTests; reusable terminal input logic is covered by TerminalKeyHistoryTests/TerminalScreenTests.
+      - **Context - get_context** — _done_ — GetContext and GetSecurityContext read the console's session; the session itself is covered headlessly (TerminalSessionTests) and a live cmd by the Console journey. The scope (GetSecurityContext => the shell's folder) is guarded structurally by AiSurfaceRulesTests.
       - **Act - client tools** — _done_ — Real command-execution parity (run anything the user could), approval-gated, with automatic output capture and background completion watching. Guidance present.
-        - **run_command** — _done_ — run_command sends to a live cmd.exe/PTY and waits for the display to settle; not unit-testable without a live shell (integration/UI concern). The command classifier + key/history input logic is covered by TerminalKeyHistoryTests/TerminalScreenTests.
+        - **run_command** — _done_ — run_command is the session's capture and the command runner's watch (ioterm-command-runs), covered there over a shell that is not there; a real model running it in a real shell is ConsoleAgentModelTests.
+        - **list_shell_variables** — _done_
+        - **set_shell_variable** — _done_
+        - **list_command_history** — _done_
+        - **read_terminal_screen** — _done_
+        - **pick_environment** — _done_
+        - **list_console_environments** — _done_
+        - **save_console_environment** — _done_
+        - **remove_console_environment** — _done_
+        - **set_console_folder_environment** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Terminal Surface** — _done_
@@ -64,7 +77,6 @@ _Version **v1.9.1** · 2026-11-09_
         - **Path Bar & Busy Indicator** — _done_
         - **Enter Line Routing** — _done_
         - **Copy / Paste terminal menu** — _done_ — Copy and Paste themselves are clipboard calls with no rule between the selection and the clipboard. What is asserted is the part that is a decision: Ctrl-C interrupts rather than copying, which is the opposite of what Windows means by it everywhere else.
-        - **Inline AI banner** — _done_
         - **Configure button** — _done_
       - **Side Panels** — _done_
         - **Files panel** — _done_
@@ -73,7 +85,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Environment Surfaces** — _done_
         - **Env-var add/edit overlay** — _done_
         - **Launch environment picker** — _done_
-        - **Environments config editor** — _done_ — The master/detail form itself is bindings over a config object; what is asserted is the three rules it enforces, all of which fail silently - a rename must carry its pinned locations across unless another environment still owns the old name, a new environment must not collide with an existing name, and the last environment must not be removable.
+        - **Environments config editor** — _done_ — The form itself is bindings over a config object; what is asserted is the three rules it enforces, all of which fail silently: a rename carries its pinned locations across unless another environment still owns the original name, a new environment must not collide with an existing name, and the last environment cannot be removed.
     - **Functionality** — _done_
       - **Command vs AI Routing** — _done_
         - **'>' prefix to terminal** — _done_
@@ -131,7 +143,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Folder Match** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest merged viewlet line: branch, ahead/behind, staged/modified counts, last commit, and worktree/unpushed state.
-      - **Act - client tools** — _should_ — Read-only. The user can pull, switch branch, remove worktree; the AI can only read. Mutating git is a separate approval-gated layer, not yet built.
+      - **Act - client tools** — _should_ — Pull, branch switch and worktree removal belong to the user; mutating git is a separate approval-gated layer.
         - **git_status** — _done_ — Working-tree status.
         - **git_log** — _done_ — Any branch/path, up to 200 commits.
           - **Revision ranges & filters** — _done_
@@ -164,7 +176,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Preview - IContextPreview** — _shouldn't_ — has no page to represent
   - **Hex** — _should_
     - **UI** — _done_
-      - **Hex + ASCII Surface** — _done_ — The drawing itself is an OnRender over a byte window - what is asserted is which rows that window is, since every visible-range bug shows up there: the scroll clamps at the last row, the cursor is scrolled back into view from either direction, and a row change repaints.
+      - **Hex + ASCII Surface** — _done_ — The drawing is a Render over the rows in sight - what is asserted is which rows those are and that the scroll bar and the page agree, since every visible-range bug shows up there: the scroll clamps at the last row, the cursor is scrolled back into view from either direction, a row change repaints, and every zoom paints.
       - **Text Evaluation Pane** — _done_
       - **Selection & Status Bar** — _done_
         - **Zoom** — _done_
@@ -174,9 +186,10 @@ _Version **v1.9.1** · 2026-11-09_
         - **Undo / Redo** — _done_
         - **Save / Save As** — _done_
         - **Encoding Selector** — _done_
+      - **Copy** — _done_
     - **AI Integration** — _should_
-      - **Context - get_context** — _done_ — Honest: file, size, edit mode, resolved encoding, cursor, selection, and the visible byte window - which the model needs because read_bytes deliberately reaches past what is displayed. (The old note here claimed it reported only path/size/mode; that had already been fixed in code and is now pinned by tests.)
-      - **Act - client tools** — _should_ — read_bytes / find_bytes / get_selection to read beyond the visible window; goto/select/set_encoding view moves; overwrite_bytes + save (approval-gated) mirror the user edits.
+      - **Context - get_context** — _done_
+      - **Act - client tools** — _should_ — read_bytes / find_bytes / get_selection to read beyond the visible window; goto/select/set_encoding view moves; overwrite_bytes, insert_bytes, delete_bytes + save (approval-gated) mirror the user edits.
         - **read_bytes** — _done_
         - **find_bytes** — _done_
         - **get_selection** — _done_
@@ -185,6 +198,13 @@ _Version **v1.9.1** · 2026-11-09_
         - **set_encoding** — _done_
         - **overwrite_bytes** — _done_
         - **save** — _done_
+        - **set_edit_mode** — _done_
+        - **undo** — _done_
+        - **redo** — _done_
+        - **show_decoded_pane** — _done_
+        - **save_as** — _done_
+        - **insert_bytes** — _done_
+        - **delete_bytes** — _done_
       - **Preview - IContextPreview** — _should_ — Viewlet only features dont have a preview
     - **Functionality** — _done_
       - **Windowed Piece-table Buffer** — _done_
@@ -200,6 +220,10 @@ _Version **v1.9.1** · 2026-11-09_
         - **next_image** — _done_
         - **previous_image** — _done_
         - **read_page** — _done_
+        - **rate_picture** — _done_
+        - **keep_sharpest** — _done_
+        - **convert_page** — _done_
+        - **make_slideshow** — _done_
       - **Preview - IContextPreview** — _done_ — Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract. Binds to the page's own Thumbnails and asks the page to load them, since only the grid views otherwise do and a single image never leaves the carousel. Virtualized, and opens scrolled to the current image. In-archive images keep the placeholder (ShellThumbnail cannot read VFS paths), as in the album.
     - **UI** — _done_
       - **Top Toolbar** — _done_
@@ -209,7 +233,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Speed Slider** — _done_
         - **Full-Screen Button** — _done_
         - **Make Video** — _done_
-        - **Convert to Markdown** — _done_
+        - **Convert** — _done_
         - **Details Toggle** — _done_
         - **Edit in Artist** — _done_
       - **Carousel** — _done_
@@ -217,6 +241,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Wheel & Keyboard Stepping** — _done_
         - **Dot Position Indicator** — _done_
         - **Dot Paging** — _done_
+        - **Dissolve and Quick Look** — _done_
       - **Album** — _done_
         - **Thumbnail Select / Open** — _done_
       - **Explore (Hybrid Album)** — _done_
@@ -233,11 +258,16 @@ _Version **v1.9.1** · 2026-11-09_
         - **Rotate Left / Right** — _done_
         - **Fit / Actual Size** — _done_
         - **Flip Horizontal / Vertical** — _done_
+        - **Quick Fixes** — _done_
       - **Details Panel** — _done_
         - **Facts Read from the File** — _done_
         - **Show on a Map** — _should_
       - **Start Screen** — _done_
       - **Print** — _done_
+      - **Compare** — _done_
+      - **Timeline** — _done_
+      - **Map** — _done_
+      - **Film (Ken Burns Slideshow)** — _done_
     - **Functionality** — _done_
       - **Stepping and Clamping** — _done_
       - **Slideshow Timing** — _done_
@@ -264,6 +294,14 @@ _Version **v1.9.1** · 2026-11-09_
       - **Metadata Transfer** — _done_
       - **Baking a Save** — _done_
       - **Gen Image** — _done_
+        - **More settings** — _done_
+        - **How many** — _done_
+      - **Ratings** — _done_
+        - **Filter by Rating** — _done_
+        - **Bursts** — _done_
+      - **Variations** — _done_
+      - **Generation history** — _done_
+      - **Other apps' pictures** — _done_
     - **Artist** — _should_
       - **Edit Toolbar** — _should_
         - **Undo / Redo** — _done_
@@ -338,6 +376,11 @@ _Version **v1.9.1** · 2026-11-09_
         - **fill_selection** — _done_
         - **expand_canvas** — _done_
         - **change_picture** — _done_
+        - **read_colours** — _done_
+        - **save_picture** — _done_
+        - **edit_annotations** — _done_
+        - **depth_layer** — _done_
+        - **new_canvas** — _done_
       - **Colour and Depth** — _done_
       - **Photoshop** — _done_
       - **AI Edits** — _done_
@@ -347,6 +390,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Edit Panels** — _done_
       - **Current Colour** — _done_
       - **Zoom and fit** — _done_
+      - **Made with** — _done_
   - **Json** — _should_
     - **UI** — _done_
       - **Path Breadcrumb** — _done_
@@ -359,23 +403,24 @@ _Version **v1.9.1** · 2026-11-09_
         - **Table Mode** — _done_
         - **Expand / Collapse** — _done_
     - **AI Integration** — _should_
-      - **Context - get_context** — _done_ — Reports the file, the root's shape and size, the active view mode, the selected JSONPath and whether there are unsaved changes - and says when a large root is only loaded in a window, which is what stops a partial array being read as the whole thing. It does NOT enumerate the visible rows; read_json and query_json_path are how content is reached. (The earlier note here also claimed the view mode was omitted; it is not.)
+      - **Context - get_context** — _done_ — Reports the file, the root's shape and size, a bounded outline of the top-level keys (JsonContextOutline: each key with its value, a container by its size), the active view mode, the selected JSONPath and whether there are unsaved changes - and says when a large root is only loaded in a window, which is what stops a partial array being read as the whole thing. The page is IsContextReady once the document is read or failed to read, which is what the assistant waits on. It does NOT enumerate the visible rows; read_json and query_json_path are how content below the top level is reached.
       - **Act - client tools** — _should_ — Three read-mostly tools: read_json returns the loaded document, query_json_path reads a value at any path, format_json re-indents in place. There is deliberately no edit or navigate tool - the model reads, the user edits.
         - **format_json** — _done_ — Re-indents the JSON in place.
         - **query_json_path** — _done_
         - **read_json** — _done_
+        - **show_selected_node_as** — _done_ — A view change on the node the user is at, not a move: the model still cannot select a node, open or close rows, or write in the document.
       - **Preview - IContextPreview** — _done_ — Uses the shared ReadOnlyTextPreview. The outline lists up to 12 entries and counts the rest; a container shows its size ({3}, [12]) rather than opening, a long value is cut, and an entry a large file has not loaded yet shows as an ellipsis. Built fresh on each chip selection, copying what it shows.
     - **Functionality** — _done_
       - **Streaming Loader & Windowing** — _done_
       - **JSONPath Query** — _done_
       - **Open Actions** — _done_
       - **Streaming Re-indent** — _should_
-      - **Splice Save** — _should_ — Until this exists, Save refuses while any part of the document is unloaded (json-edit-save) - the only correct behaviour for the current design, since writing the loaded tree would truncate everything unread. This lifts the restriction; it does not fix a defect.
+      - **Splice Save** — _should_ — Save refuses while any part of the document is unloaded (json-edit-save), because writing the loaded tree would truncate everything unread. Splice save lifts that restriction.
       - **Search (?)** — _done_
   - **Log Viewer** — _done_
     - **AI Integration** — _should_
-      - **Context — get_context** — _done_ — Honest and reasonably full: filename, size and path, loaded line count (flagged as tail-only while the head streams in), the detected format, the timestamp span, live-tail/pause state, every active filter and highlight with the caveat that lines are faded rather than removed, and the selected-line count. It does not include the log text itself - the read tools do that.
-      - **Act — client tools** — _should_ — read_tail / read_lines / search_log / read_selected_lines plus toolbar mirrors (regex + time filters, level highlights, tail pause) — all auto-run, view-only, no file mutation.
+      - **Context — get_context** — _done_ — Honest and reasonably full: filename, size and path, the line count (flagged as only the recent end while the history is still being read), the detected format, the timestamp span, live-tail/pause state, every active filter and highlight with the caveat that lines are faded rather than removed, and the selected-line count. It does not include the log text itself - the read tools do that.
+      - **Act — client tools** — _should_ — read_tail / read_lines / read_selected_lines plus toolbar mirrors (regex + time filters, level highlights, tail pause) - all auto-run, view-only, no file mutation. Lines are numbered as lines of the whole log, however long, so a line the assistant names is the line the reader finds.
         - **read_tail** — _done_
         - **read_lines** — _done_
         - **read_selected_lines** — _done_
@@ -383,7 +428,10 @@ _Version **v1.9.1** · 2026-11-09_
         - **set_time_filter** — _done_
         - **highlight_levels** — _done_
         - **set_tail_paused** — _done_
-      - **Preview — IContextPreview** — _done_ — Uses the shared ReadOnlyTextPreview. Up to 20 lines, each cut at 200 characters; the length matches the status bar. Built fresh on each chip selection on the UI thread, which owns the document, and copies what it shows.
+        - **set_view_options** — _done_
+        - **highlight_term** — _done_
+        - **set_encoding** — _done_
+      - **Preview — IContextPreview** — _done_ — Uses the shared ReadOnlyTextPreview. Up to 20 lines, each cut at 200 characters; the length matches the status bar. Built fresh on each chip selection, and copies what it shows.
     - **UI** — _done_
       - **Toolbar** — _done_
         - **Level Highlight Toggles** — _done_
@@ -394,6 +442,8 @@ _Version **v1.9.1** · 2026-11-09_
         - **Encoding Selector** — _done_
       - **Log View** — _done_
         - **Line Selection Margin** — _done_
+        - **Line Numbers** — _done_
+        - **Search Ticks** — _done_
       - **Filter Panel** — _done_
         - **Regex Pattern** — _done_
         - **Clear Filter** — _done_
@@ -406,8 +456,9 @@ _Version **v1.9.1** · 2026-11-09_
         - **Detected Format** — _done_
         - **Active Filter Indicator** — _done_
         - **History-Loading Indicator** — _done_
+        - **Zoom** — _done_
     - **Functionality** — _done_
-      - **Tail-First Streaming** — _done_
+      - **End-First Reading** — _done_
       - **Live File Watch / Append** — _done_
       - **Format Auto-Detect** — _done_
       - **Encoding Detection** — _done_
@@ -419,7 +470,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **EVTX** — _should_
       - **Search (?)** — _done_
       - **Open Actions** — _done_
-  - **Markdown** — _done_
+  - **Writing** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_
       - **Act - client tools** — _done_
@@ -428,6 +479,17 @@ _Version **v1.9.1** · 2026-11-09_
         - **set_document** — _done_
         - **replace_all** — _done_
         - **save_file** — _done_
+        - **read_lines / read_paragraphs** — _done_
+        - **find_text** — _done_
+        - **copy_visible_text** — _done_
+        - **edit_lines / edit_paragraphs** — _done_
+        - **replace_in_range** — _done_
+        - **show_outline** — _done_
+        - **reload_from_disk** — _done_
+        - **save_as** — _done_
+        - **list_formatting** — _done_
+        - **select_text** — _done_
+        - **apply_formatting** — _done_
       - **Preview - IContextPreview** — _done_
     - **UI** — _done_
       - **Document Surface** — _done_
@@ -447,6 +509,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Summarise button** — _should_
         - **Translate button** — _should_
         - **Print button** — _done_
+        - **Edit toggle** — _done_
       - **Formatting** — _done_
         - **Outline buttons (P/H1-H6)** — _done_
         - **Inline formatting (emphasis/strong/strike/sub/sup/marked/inserted)** — _done_
@@ -457,21 +520,38 @@ _Version **v1.9.1** · 2026-11-09_
         - **Zoom** — _done_
         - **Document Stats** — _done_
       - **Outline panel** — _done_
+      - **Changed-on-disk banner** — _done_
     - **Functionality** — _done_
       - **Edit keys** — _done_
       - **Undo and redo** — _done_
       - **Scroll anchoring** — _done_ — Pure scroll-offset arithmetic against a live FlowDocument render pass — there is no deterministic layout to assert off-screen. Exercised by the inline-editor UI tests.
       - **Scroll-to-heading deep link** — _done_
-      - **Copy as markdown** — _done_ — Writes three formats to the system clipboard from a live TextSelection; the clipboard is machine-global and the selection needs a rendered document. The inverse (clipboard to markdown) is covered by the paste tests.
+      - **Copy as markdown** — _done_ — What a copy holds is worked out without a window and tested so (ContentOffersTests); writing it to the clipboard is not, since the clipboard is machine-global. The inverse (clipboard to markdown) is covered by the paste tests.
       - **Paste (HTML to markdown)** — _done_
       - **Drag and drop** — _done_ — Drop/drag-out need a real OLE drag loop (DoDragDrop) — not reachable from a test. The markdown produced from dropped content is covered by the paste conversion tests.
       - **Dirty tracking** — _done_
-      - **Open in Markdown editor** — _done_
       - **Find in the open document** — _done_
       - **Links out of the document** — _done_
       - **Save as, and drafts** — _done_
-      - **Markdown Package (*.mdz)** — _done_
-      - **Links into a document at a place** — _should_
+      - **Read-only until editing** — _done_
+      - **File watch and reload** — _done_
+      - **Choosing the format** — _done_
+      - **As Writing** — _done_
+      - **Formats** — _should_
+        - **Markdown** — _done_
+          - **Markdown Package (*.mdz)** — _done_
+          - **Open as Writing** — _done_
+          - **Links into a document at a place** — _should_
+        - **Rich text (RTF)** — _done_
+          - **Open Actions** — _done_
+          - **Folder Search** — _done_
+          - **Search ? Support** — _done_
+          - **Paste with its look** — _done_
+        - **OpenDocument text (ODT)** — _done_
+          - **Open Actions** — _done_
+          - **Folder Search** — _done_
+        - **Word documents (DOCX)** — _done_
+          - **Open Actions** — _done_
   - **Processes** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_
@@ -485,6 +565,11 @@ _Version **v1.9.1** · 2026-11-09_
         - **get_process_tree** — _done_ — Parent/child process tree.
         - **kill_process** — _done_ — Approval + UAC. Kills a process or tree.
         - **set_process_priority** — _done_ — Approval + UAC. Changes priority.
+        - **refresh_processes** — _done_
+        - **refresh_process** — _done_
+        - **kill_this_process** — _done_
+        - **set_this_process_priority** — _done_
+        - **load_handles** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Header** — _done_
@@ -501,8 +586,9 @@ _Version **v1.9.1** · 2026-11-09_
         - **Row Context Menu** — _done_
           - **Kill Process / Tree** — _done_
           - **Open File Location** — _done_
-          - **Copy Name / PID / Path / Details** — _done_ — Copy Name / PID / Path / Details write the system clipboard through a WPF static, which a headless test can't observe. What is asserted is the guard in front of it — copying a path the tab never resolved reports that instead of silently copying an empty string.
+          - **Copy Name / PID / Path / Details** — _done_ — The copy entries write through the shell's clipboard; what is asserted is the guard in front of it — copying a path the tab never resolved reports that instead of silently copying an empty string — and the details block's wording, which is the model's.
           - **View details** — _done_
+        - **Keyboard** — _done_
       - **Details View** — _done_
         - **General Info** — _done_
         - **Performance** — _done_
@@ -522,7 +608,7 @@ _Version **v1.9.1** · 2026-11-09_
   - **Product** — _should_
     - **Functionality** — _should_
       - **Data model** — _done_
-      - **Folder viewlet** — _done_ — Summary is computed in the view code-behind (Loaded -> Refresh) from the shared ProductStore/aggregator; the AI surface (GetContext/GetClientTools) delegates to ProductTools (covered by ProductToolsTests) and opening delegates to IShellServices.OpenTab. No isolable view-model to unit-test.
+      - **Folder viewlet** — _done_ — The summary, the way in and the AI surface are ProductViewletViewModel's; the view only re-reads on Loaded.
       - **Create .product action** — _done_
       - **Snaplink validation** — _done_
         - **Ast advisories (non-gating)** — _done_
@@ -561,8 +647,8 @@ _Version **v1.9.1** · 2026-11-09_
         - **Coverage advisories** — _done_
         - **Re-point / remove link** — _done_
       - **Graph View** — _should_
-        - **Canvas - pan / zoom / render** — _done_ — STA render/interaction surface: the code-behind drives the Scale/Translate transform, wheel-zoom-to-cursor, armed pan and the CompositionTarget.Rendering tween. The interactive behaviours (realise / zoom LOD / node cap) are the Graph Functionality leaves.
-        - **Community colouring** — _done_ — Deterministic value converter mapping a community index to a themed Swatch brush (with a last-resort fallback); visually verified. The community list + visibility toggle is the Segments rail (graph-segments).
+        - **Canvas - pan / zoom / render** — _done_ — One drawn control (GraphCanvas) on the shared PanZoomSurface: edges, hyperedges, nodes and labels painted in one pass; nodes eased toward their layout targets on TopLevel.RequestAnimationFrame and grown in when revealed; a click hit-tested to its node. The surface gives zoom glide, Fit/1:1 chips and the overview (GraphOverview). The view frames a fresh neighbourhood on its focus and glides a clicked node to the middle.
+        - **Community colouring** — _done_ — A community index maps to a swatch key from the categorical Swatch.* bank (GraphPalette); the canvas, the overview and the Segments rail resolve that key from the theme in force, so a theme change recolours all three. The community list + visibility toggle is the Segments rail (graph-segments).
         - **Hyperedges** — _done_
         - **Segments rail** — _done_
         - **Property drawer** — _done_ — Passive display bound to the selected node; exercised via the selection tests + the Graph UI journey.
@@ -600,6 +686,7 @@ _Version **v1.9.1** · 2026-11-09_
           - **product_remap_snaplinks** — _done_
           - **product_doctor** — _done_
           - **product_set_snaplink** — _done_ — Sets fields; clearing is what removes. Same line as product_edit_node.
+          - **product_add_root** — _done_
         - **Knowledge graph commands** — _done_
           - **graph_search** — _done_
           - **graph_context** — _done_
@@ -612,16 +699,56 @@ _Version **v1.9.1** · 2026-11-09_
         - **Graph view commands** — _done_
           - **read_graph** — _done_
           - **focus_node** — _done_
+          - **set_graph_view** — _done_
+          - **graph_back** — _done_
+          - **reset_graph_focus** — _done_
+          - **open_node_in_code** — _done_
+          - **product_take_snapshot** — _done_
+          - **product_show_version** — _done_
+          - **product_show_node** — _done_
+          - **product_open_snaplink** — _done_
+          - **open_search_result** — _done_
+          - **show_search_result_in_graph** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview is an optional page enhancement the Product page does not implement - it falls back to the identity-placeholder preview. Nothing to unit-test until a preview view is built.
   - **Projects** — _should_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_
         - **Project list context** — _done_ — Thin: a count plus the selection. It omits the project's description and criteria, which the AI can still reach through the read tools.
-        - **Project detail context** — _done_ — Thin: name plus a backlog count, with no item detail. Worth widening before this is called done - the page is showing a backlog the context does not describe.
-      - **Act - client tools** — _should_ — Read-only across both page VMs: list_projects / read_project (list) and read_project / read_backlog_item (detail). Archive/shelf/backlog-edit stay user-only.
+        - **Project detail context** — _done_
+        - **AI summary viewlet context** — _done_
+      - **Act - client tools** — _should_ — The read tools, recall and read_plan read; set_project_bucket, refresh, the opens and show_backlog_item move about; remember adds a note that steers nothing. Archiving, shelving, reactivating, every backlog, criteria, header and AI summary edit, the upgrade, a plan and a rule change what the person decides, so the model does them with their approval.
         - **list_projects** — _done_
         - **read_project** — _done_
         - **read_backlog_item** — _done_
+        - **refresh_projects** — _done_
+        - **open_project** — _done_
+        - **open_project_files** — _done_
+        - **set_project_bucket** — _done_
+        - **archive_project** — _done_
+        - **shelve_project** — _done_
+        - **reactivate_project** — _done_
+        - **add_backlog_item** — _done_
+        - **edit_backlog_item** — _done_
+        - **set_backlog_item_status** — _done_
+        - **progress_backlog_item** — _done_
+        - **delete_backlog_item** — _done_
+        - **add_completion_criterion** — _done_
+        - **edit_completion_criterion** — _done_
+        - **remove_completion_criterion** — _done_
+        - **edit_project_details** — _done_
+        - **upgrade_project** — _done_
+        - **edit_ai_summary** — _done_
+        - **read_project_history** — _done_
+        - **read_project_conversations** — _done_
+        - **open_project_conversation** — _done_
+        - **show_backlog_item** — _done_
+        - **recall** — _done_
+        - **remember** — _done_
+        - **set_rule** — _done_
+        - **read_plan** — _done_
+        - **write_plan** — _done_
+        - **read_tasks** — _done_
+        - **write_task** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Project list** — _done_
@@ -634,30 +761,61 @@ _Version **v1.9.1** · 2026-11-09_
         - **Archive / Shelf / Reactivate** — _done_
       - **Project detail tab** — _done_
         - **Description & completion criteria** — _done_
-        - **Detail Tabs** — _done_ — Which tab opens first is decided in the page factory from whether the project already has a description, and the tabs themselves are a TabControl. There is no view-model state to read back; the journey opens a project and checks both tabs are reachable.
+        - **Detail Tabs** — _done_
         - **Search (?)** — _done_
       - **Backlog** — _done_
         - **Add backlog item** — _done_
         - **Progress item** — _done_
         - **Backlog item editor** — _done_
         - **Delete item** — _done_
-        - **Task to AI / Plan with AI** — _done_ — Both buttons open a new conversation seeded with the item and the project folder pinned as context, then auto-send - the effect is a live AI turn, which a unit test must not start. The payload they build is the same backlog item detail read by the read_backlog_item tool, which IS asserted.
+        - **Task to AI / Plan with AI** — _done_
+        - **Reorder by dragging** — _done_
+        - **Who an item is for, and what it waits on** — _done_
       - **Explorer Viewlets** — _done_
         - **Backlog folder viewlet** — _done_
-        - **AI Summary viewlet** — _done_ — A small edit-and-save control over a folder hidden .aisummary file, with no view-model of its own - the Save handler writes the text box straight to disk. Worth a view-model if it grows; today the journey covers that it appears for a folder that has one.
+        - **AI Summary viewlet** — _done_ — Its view-model holds the editing (Edit, Save, Escape) and the expand; the view measures only whether the summary fits the two-bar mode, which is what shows the overflow button.
+      - **Project overview** — _done_
+        - **Changes since the last visit** — _done_
+        - **In progress and waiting** — _done_
+        - **The project's conversations** — _done_
+        - **Decisions suggested for memory** — _done_
+      - **Project memory** — _done_
+        - **Notes** — _done_
+        - **What a note is linked to** — _done_
+      - **Project plans** — _done_
+        - **Plan editor** — _done_
+      - **Project tasks** — _done_
+        - **Task editor** — _done_
+        - **A run and its review** — _done_
     - **Functionality** — _done_
       - **Archive / Shelf / Reactivate** — _done_
       - **Configurable statuses** — _done_
-      - **Schema migration (v2)** — _done_
+      - **Upgrade from the single file** — _done_
       - **Projects config** — _done_
-      - **Project File Store** — _done_
+      - **Project store (.nf)** — _done_
+        - **Files that cannot be read** — _done_
+        - **Backlog item files** — _done_
+      - **Project history** — _done_
+      - **Following the project's files** — _done_
+      - **Memory store** — _done_
+      - **Project graph** — _done_
+      - **Plan store** — _done_
+      - **Task store** — _done_
+      - **Task runner** — _done_
   - **Scratchpad** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest live per-colour breakdown of the board (excludes the recycle bin).
-      - **Act - client tools** — _should_ — Read + add only. The AI cannot edit, delete, recolour, move, pin, or restore notes the user can. (add_note is a safe operation - a visible new note.)
+      - **Act - client tools** — _should_ — Read, add, restyle (colour, shape, pin, layer), remove to the bin, list and restore from it, show the bin. Removing a note to the bin runs without approval, since it can be restored; what leaves the bin for good (delete from the bin, empty it) asks approval. The view's zoom and pan are the person's.
         - **scratchpad_list_notes** — _done_ — Lists notes (id/colour/shape/pin + preview), filterable.
         - **scratchpad_read_notes** — _done_ — Full markdown of notes, filterable.
         - **scratchpad_add_note** — _done_ — Creates a note (safe operation - immediately visible).
+        - **scratchpad_style_note** — _done_
+        - **scratchpad_remove_note** — _done_
+        - **scratchpad_list_recycle_bin** — _done_
+        - **scratchpad_restore_note** — _done_
+        - **scratchpad_delete_from_bin** — _done_
+        - **scratchpad_show_recycle_bin** — _done_
+        - **scratchpad_empty_recycle_bin** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Toolbar** — _done_
@@ -672,8 +830,8 @@ _Version **v1.9.1** · 2026-11-09_
         - **Minimap Navigation** — _done_ — The whole overview - the mapping in Visuals.Common PanZoomMiniMap and the box that draws it in PanZoomSurface - is shared with the image viewer collage and markdown graph diagrams. The board supplies only what is its own: each note as a swatch in its own paper colour, and the corner it sits in (top-left, because the recycle-bin panel covers the right-hand edge). Drawing the swatches is a paint pass; the arithmetic that decides where each lands, and whether the box appears at all, is asserted there.
         - **Search (?)** — _done_
       - **Post-it Note** — _done_
-        - **Inline Markdown Editor** — _done_ — The body is the shared MarkdownSurface, written in, and tested in its own right under Visuals.Text (keys, undo, formatting, the clipboard). What the note adds is hosting it and migrating legacy RichTextBox-XAML content on first load, both of which need the rendered control; the journey covers typing into a note.
-        - **Drag to Move** — _done_ — A header drag converts pointer movement into canvas coordinates and raises the note - no rule of its own beyond the coordinate transform WPF already provides, and no state to read back but X/Y. The rotated-axis maths that IS non-obvious lives in postit-resize, where it is asserted.
+        - **Inline Markdown Editor** — _done_ — The body is the shared NexaTextSurface, tested in its own right under Visuals.Avalonia.Text (keys, undo, formatting, clipboard). What the note adds to it - a note kept as a flow-document section read once as its words, on load - is the board's model (LegacyNoteContent), asserted in ScratchpadModelTests.
+        - **Drag to Move** — _done_ — A header or bottom-grip drag reads the pointer on the canvas the notes are laid on, whose coordinates are the board's at any zoom, and raises the note. The rotated-axis maths that IS non-obvious lives in postit-resize, where it is asserted; the drag itself is driven headless in ScratchpadViewTests.
         - **Resize Handles** — _done_
         - **Rotate Handle** — _done_ — The handle sets Rotation from the angle between the note centre and the pointer; the interesting consequence - that a rotated note still resizes about the corner you are not dragging - is asserted in postit-resize.
         - **Pin / Expiry Timer** — _done_
@@ -721,6 +879,11 @@ _Version **v1.9.1** · 2026-11-09_
         - **get_environment_variable** — _done_ — (Env-Vars page) one var, incl. full PATH.
         - **set_environment_variable** — _done_ — Not unit-tested: starts/stops/rewrites real Windows services or persistent (User/Machine) env vars — no process-only scope — so it is unsafe to exercise headless.
         - **delete_environment_variable** — _done_ — Not unit-tested: starts/stops/rewrites real Windows services or persistent (User/Machine) env vars — no process-only scope — so it is unsafe to exercise headless.
+        - **pause_service** — _done_
+        - **resume_service** — _done_
+        - **refresh_services** — _done_
+        - **refresh_environment_variables** — _done_
+        - **refresh_system_information** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Dashboard** — _done_
@@ -752,12 +915,17 @@ _Version **v1.9.1** · 2026-11-09_
       - **Privilege Bridge** — _done_
   - **Tabular** — _done_
     - **AI Integration** — _done_
-      - **Context — get_context** — _done_ — Honest summary (columns with display types, row count or still-counting, a data sample of selected/visible rows) but omits active filters and sort, and is not IsContextReady-gated — can report still-counting or zero columns mid-load.
+      - **Context — get_context** — _done_ — Columns with display types, row count or still-counting, active column filters, and the selected or first rows on screen; which sort is applied is not stated. Held back while the file is first read (IsContextReady).
       - **Act — client tools** — _should_ — read_rows reads cell content beyond the visible window; open_filter / scroll_to_top / scroll_to_end mirror the toolbar (view-only).
         - **open_filter** — _done_ — Opens the filter panel (does not set a filter).
         - **scroll_to_top** — _done_ — Jumps the viewport to the first row.
         - **scroll_to_end** — _done_ — Jumps the viewport to the last row (loads the tail window).
         - **read_rows** — _done_ — Reads arbitrary rows/columns as data (start/count), so the AI can see cells past what GetContext sampled.
+        - **set_column_filter** — _done_
+        - **list_templates** — _done_
+        - **apply_template** — _done_
+        - **save_template** — _done_
+        - **delete_template** — _done_
       - **Preview — IContextPreview** — _done_ — Uses the shared ReadOnlyTextPreview over TabularPreviewTable: four columns at most (more are marked), cells cut at 14 characters, up to 8 rows from the loaded window. Built fresh on each chip selection, copying what it shows.
     - **UI** — _done_
       - **Toolbar** — _done_
@@ -765,20 +933,21 @@ _Version **v1.9.1** · 2026-11-09_
         - **Template This button** — _done_
         - **Apply Template button** — _done_
       - **Data grid** — _done_
-        - **Column resize** — _done_ — A drag thumb on the header edge: the behaviour is a live mouse-drag against measured column widths inside VirtualizedRowsControl, with no view-model state to assert. Covered by the UI journey's presence check.
-        - **Horizontal scroll** — _done_ — Header and body scroll in lock-step off a shared scrollbar whose visibility depends on measured content width — a layout-pass behaviour with no view-model state. Covered by the UI journey.
+        - **Column resize** — _done_ — NexaGrid's header grip: a live pointer drag against measured widths, with no view-model state to assert. Covered by the UI journey's presence check.
+        - **Horizontal scroll** — _done_ — A layout behaviour of the shared NexaGrid, with no view-model state of the page's. Covered by the UI journey.
         - **Column actions** — _done_
           - **Rename column** — _done_
           - **Merge with previous** — _done_
           - **Split by** — _done_
           - **Evaluate as** — _done_
-        - **Select column** — _done_
+        - **Filter funnel** — _done_
         - **Column sort** — _done_
         - **Row selection** — _done_
       - **Status footer** — _done_
         - **Row count** — _done_
         - **Encoding label** — _done_
         - **Small/large mode label** — _done_
+        - **Rows shown** — _done_
       - **Filter panel** — _done_
         - **Text filter** — _done_
         - **Numeric range filter** — _done_
@@ -810,7 +979,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Windowed loading** — _done_
       - **Templates** — _done_
         - **Auto-apply on open** — _done_
-        - **Templates options editor** — _done_ — An Options-page UserControl over the saved template list with no view-model of its own; the config it edits is covered by the template capture/apply tests. Covered by the Options UI journey.
+        - **Templates options editor** — _done_ — An Options-page view over TabularTemplatesEditorViewModel, which renames and removes rows and writes them on Save; the config it edits is covered by the template capture/apply tests. Covered by the Options UI journey.
         - **Ribbon pin (with reshaping)** — _done_
       - **Open As Table** — _done_
       - **Path breadcrumb** — _done_
@@ -826,18 +995,18 @@ _Version **v1.9.1** · 2026-11-09_
         - **Edit Toggle** — _done_
         - **Edit_mode** — _should_
           - **Save** — _done_
-          - **Cut** — _done_ — Delegates to a WPF ApplicationCommands verb against a focused editor - no VM state to unit-test; presence / edit-only visibility is covered by the UI journey (TextJourneyTests).
-          - **Paste** — _done_ — Delegates to a WPF ApplicationCommands verb against a focused editor - no VM state to unit-test; presence / edit-only visibility is covered by the UI journey (TextJourneyTests).
+          - **Cut** — _done_ — The surface's own clipboard command, enabled by what it holds - no page state to unit-test; presence and edit-only visibility are covered by the UI journey (TextJourneyTests).
+          - **Paste** — _done_ — The surface's own clipboard command, enabled by what it holds - no page state to unit-test; presence and edit-only visibility are covered by the UI journey (TextJourneyTests).
           - **Editing** — _done_
           - **Undo / Redo** — _done_
-        - **Copy** — _done_ — Delegates to a WPF ApplicationCommands verb against a focused editor - no VM state to unit-test; presence / edit-only visibility is covered by the UI journey (TextJourneyTests).
+        - **Copy** — _done_ — The surface's own clipboard command, enabled by what it holds - no page state to unit-test; presence is covered by the UI journey (TextJourneyTests).
         - **Go to Line** — _done_
       - **Text View** — _done_
-        - **Context Menu** — _done_ — Pure XAML right-click menu invoking the same WPF ApplicationCommands (cut/copy/paste) against a focused editor - nothing VM-testable; covered by the UI journey.
+        - **Context Menu** — _done_ — The shared surface's own ribbon, whose offers are tested with the surface; its presence here is covered by the UI journey.
         - **File-Changed Banner** — _done_
         - **Search Highlights** — _done_
         - **Match Minimap** — _done_
-        - **Selection** — _done_ — 'Selection' is an AvalonEdit TextArea (view) concept; the VM exposes only CurrentCaretOffset, no selection-range / copy-enablement state to unit-test. Covered by the UI journey.
+        - **Selection** — _done_ — What is picked out is the page's editor state, drawn by the shared surface and tested with it; its use here is covered by the UI journey.
       - **Search Bar** — _done_
         - **Search Indicator** — _done_
         - **Clear Search** — _done_
@@ -856,40 +1025,74 @@ _Version **v1.9.1** · 2026-11-09_
         - **Match Count** — _done_
         - **Streaming Indicator** — _done_
         - **Zoom** — _done_
+        - **Caret Position** — _done_
     - **Functionality** — _should_
       - **Find** — _done_ — Reachable from the Find bar (Ctrl+F), the toolbar Find button, and by typing in the AI input bar. Replaced the two hand-written query handlers (plain text / leading backslash) in the ISearchable migration.
-      - **Head-First Windowing** — _done_
+      - **Reading Over the File** — _done_
       - **Encoding Detection** — _done_
       - **File Monitoring** — _done_
-      - **Confined-Window Editing** — _done_
+      - **Editing Held Over the File** — _done_
       - **File Splitting** — _done_
       - **Search In File** — _should_
       - **Open Actions** — _done_
     - **AI Integration** — _should_
-      - **Context — get_context** — _done_ — Honest and visible-slice-aware: filename, path, dirty/editing state, encoding, total line count, and the actual on-screen numbered lines. Faithfully reflects the window the user sees.
-      - **Act — client tools** — _should_ — Full parity: read, search, line-edit, find/replace and save all funnel through the same TextViewModel/OverlayTextFile the user drives.
+      - **Context — get_context** — _done_ — Honest about what is on screen: filename, path, dirty and editing state, encoding, total line count, and the numbered lines on screen - numbered as lines of the whole file.
+      - **Act — client tools** — _should_ — Full parity: reading, searching, line edits, find/replace and save go through the same document the reader writes in, so what the assistant does shows on the page, is the reader's to take back, and is saved as the reader's edits are.
         - **copy_visible_text** — _done_ — Not unit-tested: copies via System.Windows.Clipboard.SetText, which needs an STA thread and a live system clipboard — unavailable headless.
-        - **read_lines** — _done_ — Pages through the whole file beyond the resident window (up to 1000 lines per call), edit-aware — exceeds the slice the user sees.
-        - **find_text** — _done_ — Not unit-tested: primarily drives the on-screen search (highlights, minimap, SearchMatchCount set asynchronously by a fire-and-forget UI search); its AI summary is entangled with that live UI state.
-        - **edit_lines** — _done_ — Approval-gated line-range replace/insert/delete via the user overlay.
+        - **read_lines** — _done_ — Pages through the whole file, beyond what is on screen (up to 1000 lines per call), as it is written now.
+        - **find_text** — _done_ — Searches the whole file as it is written now, and shows the same search on the page.
+        - **edit_lines** — _done_ — Approval-gated line-range replace, insert or delete, one step to take back; starts editing first, and is refused while another program writes the file.
         - **replace_in_range** — _done_ — Approval-gated find/replace within a line range.
         - **replace_all** — _done_ — Approval-gated file-wide find/replace.
-        - **save_file** — _done_ — Approval-gated streaming save of the merged edits.
+        - **save_file** — _done_ — Approval-gated save, as the Save button does.
+        - **go_to_line** — _done_
+        - **step_through_matches** — _done_
+        - **set_view_options** — _done_
+        - **set_encoding** — _done_
+        - **set_editing** — _done_
+        - **undo** — _done_
+        - **redo** — _done_
+        - **split_file** — _done_
       - **Preview — IContextPreview** — _done_ — Implemented via IContextPreview: a compact, read-only ReadOnlyTextPreview (file name + meta + capped monospace snippet), built fresh so it never re-hosts the live editor. The control is shared (Visuals.Common) for reuse by other text-ish features.
   - **Web Viewer** — _done_
     - **UI** — _should_
-      - **Navigation toolbar** — _done_ — Back and Forward are disabled until there is history to use (HtmlView.UpdateNavButtons, pushed on CoreWebView2.HistoryChanged) - the journey asserts both the disabled state and that pressing them actually moves between pages.
+      - **Navigation toolbar** — _done_ — Back and Forward are disabled until there is history to use: their commands' CanExecute follows HtmlViewModel.CanGoBack/CanGoForward, pushed from WebView2's HistoryChanged (BrowserPage). The journey asserts both the disabled state and that pressing them actually moves between pages.
       - **Title & breadcrumbs** — _done_
       - **Overlay airspace handling** — _done_
       - **Browse file action** — _done_
       - **Pin URL to ribbon / open URL object** — _done_
+      - **Address bar** — _should_
+      - **Connection security** — _should_
+      - **Find, zoom and print** — _should_
+      - **Keys in the page** — _should_
+      - **Full screen** — _should_
+      - **What the tab shows** — _should_
     - **Functionality** — _should_
-      - **Missing-runtime fallback** — _done_ — Triggered by a WebView2 initialisation failure and rendered from HtmlView code-behind (message selection + the open-externally prompt), so it needs a real - failing - browser control. The VM state the fallback panel binds to (WebViewAvailable=false hiding the view) is covered by web-airspace's test; the AI tools' no-live-view path by WebAiTests.
+      - **Missing-runtime fallback** — _done_ — Two ways in: before a browser is made, the runtime is asked for (WebViewAdapterInfo); after, NativeWebView names why it could not start in its AdapterInfo, which BrowserPage watches. Avalonia's headless platform cannot start a browser, so the view tests see the real fallback path.
+      - **Web address typed in the AI bar** — _done_
+      - **Home page and /web** — _done_
+      - **Page kept off screen** — _done_
+      - **Browsing history** — _should_
+      - **Windows a page opens** — _should_
+      - **Downloads** — _should_
+      - **Sound held back until let be** — _should_
+      - **Links opened in the background** — _should_
+      - **Default browser** — _should_
+      - **Saved passwords** — _should_
     - **AI Integration** — _should_
-      - **Context - get_context** — _done_ — Thin: URL + loading flag. The page title and content are not included (the tools compensate). Not readiness-gated.
+      - **Context - get_context** — _done_ — Thin: URL + loading flag. The page title and content are not included (the tools compensate). Held back until the address the tab opened on is worked out (IsContextReady).
       - **Act - client tools** — _should_ — See + scroll only - the AI cannot click links, navigate, or interact as the user can. No guidance.
         - **capture_web_page** — _done_ — Capturing the page renders a live WebView2; the not-wired error path is covered by WebAiTests, the actual screenshot needs a live browser control and is not unit-testable headless.
         - **scroll_web_page** — _done_ — Scrolling drives a live WebView2 then re-captures; the not-wired error path is covered by WebAiTests, the actual scroll+capture needs a live browser control and is not unit-testable headless.
+        - **navigate_web_page** — _done_
+        - **web_page_history** — _done_
+        - **find_in_web_page** — _done_
+        - **step_web_page_find** — _done_
+        - **pin_web_page** — _done_
+        - **list_web_downloads** — _done_
+        - **cancel_web_download** — _done_
+        - **open_web_download** — _done_
+        - **show_web_download_in_folder** — _done_
       - **Preview - IContextPreview** — _done_ — The live browser cannot be shown twice, so the page pictures itself after each load at 480 px (PageSnapshot; the AI's own capture is 1200 px) and keeps the last picture; the next navigation cancels a capture still running, and an empty one leaves the last standing. Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract.
   - **Installed Apps** — _done_
     - **AI Integration** — _should_
@@ -897,6 +1100,18 @@ _Version **v1.9.1** · 2026-11-09_
       - **Act - client tools** — _should_ — list_installed_applications / get_application_details — read-only queries over the installed-apps scan.
         - **get_application_details** — _done_ — Details for a named app.
         - **list_installed_applications** — _done_ — The full loaded inventory, ignoring the current filter/selection.
+        - **refresh_applications** — _done_
+        - **uninstall_application** — _done_
+        - **modify_application** — _done_
+        - **remove_application_record** — _done_
+        - **show_application_advanced_options** — _done_
+        - **close_application_advanced_options** — _done_
+        - **repair_application** — _done_
+        - **reset_application** — _done_
+        - **terminate_application** — _done_
+        - **move_application** — _done_
+        - **remove_application_addon** — _done_
+        - **set_application_background_mode** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Header Bar** — _done_
@@ -917,11 +1132,12 @@ _Version **v1.9.1** · 2026-11-09_
         - **Repair** — _done_
         - **Reset** — _done_
         - **App Add-ons** — _done_
+        - **Follows the Selection** — _done_
     - **Functionality** — _done_
       - **Windows Store Apps** — _done_
       - **Registry Apps** — _done_
       - **Size Measurement Pass** — _done_
-      - **Name Filter** — _done_ — The old flat-0.7 scoring defect is fixed: scoring now runs through ISearchable.ScoreQuery with the shared prose filter, so an explicit '?' wins outright and a genuine question about the list reaches the agent instead of being claimed as a filter.
+      - **Name Filter** — _done_ — Scoring runs through ISearchable.ScoreQuery with the shared prose filter, so an explicit '?' wins outright and a genuine question about the list reaches the agent instead of being claimed as a filter.
   - **Win File System** — _done_
     - **UI** — _done_
       - **Directory Tree** — _done_
@@ -937,6 +1153,11 @@ _Version **v1.9.1** · 2026-11-09_
         - **File Icons & Type Names** — _done_
         - **Cloud Sync Status Column** — _done_
         - **Live Folder Updates** — _done_
+        - **Reader's place held** — _done_
+        - **Rename in place** — _done_
+        - **Hidden and System Files** — _done_
+        - **Smart arrangement** — _done_
+        - **Stacks** — _done_
       - **Breadcrumb / Address Bar** — _done_ — The segments are rebuilt from the current path and each navigates on click - a projection with no rule of its own beyond the path itself. The path-driving half is asserted on winfs-path-query, and the segments' presence by the journey.
       - **File Action Strip** — _done_
         - **Copy** — _done_ — Putting a CF_HDROP on the Windows clipboard is a native call with no rule between the selection and the clipboard, and a test that takes the clipboard interferes with whatever else the machine is doing. What Copy is for is asserted on the other end: winfs-act-paste, which is where a clipboard drop can actually go wrong.
@@ -971,6 +1192,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **External Apps Editor** — _done_
         - **File Type Actions Editor** — _done_
       - **File Operations Panel** — _done_
+      - **Place Crumbs** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest: path, folder/file counts, selection, plus each active viewlet's line. (Counts can lag mid-load - not readiness-gated.)
       - **Act - client tools** — _done_ — Full Explorer parity - read + write, delete is soft (Recycle Bin). Path-confined to the current root, except the deliberate unconfined This-PC / no-folder mode (flagged High risk).
@@ -985,6 +1207,16 @@ _Version **v1.9.1** · 2026-11-09_
         - **move_file** — _done_ — Approval-gated move.
         - **rename_file** — _done_ — Approval-gated rename.
         - **delete_file** — _done_ — Approval-gated soft delete (Recycle Bin only).
+        - **Files through their own pages** — _done_
+          - **file_tools** — _done_
+          - **use_file_tool** — _done_
+          - **save_edits** — _done_
+          - **show_edits** — _done_
+          - **Unsaved edits when a run ends** — _done_
+          - **Screen tools left out** — _done_
+        - **set_smart_arrangement** — _done_
+        - **set_hidden_files** — _done_
+        - **set_stack_open** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **Functionality** — _done_
       - **Run In Sandbox** — _should_
@@ -1003,6 +1235,12 @@ _Version **v1.9.1** · 2026-11-09_
         - **registry_get_values** — _done_ — Reads values of any key at/below the current (also navigates the view).
         - **registry_set_value** — _done_ — Not unit-tested: writes the live Windows registry. The in-process write path is covered by RegistryWriterTests against a disposable HKCU key.
         - **registry_insert_value** — _done_ — Not unit-tested: writes the live Windows registry. The in-process write path is covered by RegistryWriterTests against a disposable HKCU key.
+        - **registry_create_key** — _done_
+        - **registry_rename_key** — _done_
+        - **registry_delete_key** — _done_
+        - **registry_delete_value** — _done_
+        - **registry_export_key** — _done_
+        - **registry_import_file** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Toolbar** — _done_
@@ -1028,16 +1266,21 @@ _Version **v1.9.1** · 2026-11-09_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest: reports the query, the scope (a specific root or "This PC / all drives") and the result count. A This-PC cross-drive search is now reported correctly, not as "no search performed".
       - **Act - client tools** — _should_ — One generic tool. It is fire-and-forget: starts the search without awaiting, returns "Started search" with no results, so the AI must re-read context. Cannot open a file/location.
-        - **search** — _done_ — Runs a Windows Search query over the whole indexed scope, far beyond the visible rows - but returns before results land, and the bare name collides easily.
+        - **search** — _done_ — Runs a Windows Search query over the whole indexed scope, far beyond the visible rows, and the bare name collides easily.
+        - **scan_folder** — _done_
+        - **stop_scan** — _done_
+        - **verify_remaining** — _done_
+        - **skip_verification** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Top Bar** — _done_
       - **Results List** — _done_
         - **Column Sort** — _done_
         - **Result Row** — _done_
+        - **Open a Row** — _done_
       - **Action Strip** — _done_
         - **Open Location** — _done_
-        - **Open File** — _done_ — Launching the file is a shell execute - a test must not start real applications - so what is asserted is the gate either side: disabled with nothing selected, and quiet when the index is stale and the file has since gone.
+        - **Open File** — _done_ — Launching is a shell execute, which a test must not do, so what is asserted is the gate either side: disabled with nothing selected, and quiet when the index lists a file that has gone.
     - **Functionality** — _done_
       - **SystemIndex Query (OLE DB)** — _done_
       - **Scope / Root** — _done_
@@ -1045,19 +1288,25 @@ _Version **v1.9.1** · 2026-11-09_
         - **Query Refinement** — _done_
         - **Query Suitability Scoring** — _done_
         - **Query Parser** — _done_
-        - **AQS property terms** — _done_ — Parsed ONCE into a SearchCondition tree (IQueryParser -> IQuerySolution.Resolve), then projected twice: SearchConditionSql for the index, SearchConditionEvaluator for the folder walk. Resolve is mandatory - without it values come back untyped (a size is unreadable text, a relative date is a phrase) - and its reference-time argument is [ref], so passing null fails the whole resolve. The legacy SearchQueryParser.Parse(string) overload still carries the old size:/date: regexes; they no longer serve any user-typed query (those go through terms + AQS) but remain the only implementation behind that string entry point.
+        - **AQS property terms** — _done_ — Parsed once into a SearchCondition tree (IQueryParser -> IQuerySolution.Resolve), then projected twice: SearchConditionSql for the index, SearchConditionEvaluator for the folder walk. Resolve is mandatory - without it values come back untyped (a size is unreadable text, a relative date is a phrase) - and its reference-time argument is [ref], so passing null fails the whole resolve. The SearchQueryParser.Parse(string) overload carries its own size: and date: regexes, which serve no user-typed query (those go through terms and AQS) and are the only implementation behind that string entry point.
       - **Manual folder scan** — _done_
       - **Index coverage** — _done_
   - **Audio** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest now-playing line: play state, resolved title/artist, and queue position.
-      - **Act - client tools** — _should_ — No client tools. The AI is a blind bystander - it cannot play/pause/seek/skip/reorder, edit tags, or read lyrics.
+      - **Act - client tools** — _should_ — Client tools: read now playing, control playback, seek, next and previous track, and listen.
         - **read_now_playing** — _done_
         - **control_playback** — _done_ — Success path drives the live AudioPlaybackEngine + an output device (none headless); argument validation and the no-track guard are covered by AudioAiTests, the actual play/pause/stop effect is not unit-testable.
         - **seek** — _done_ — Seeking needs a loaded engine + output device (none headless); the no-track and bad-position guards are covered by AudioAiTests, the actual seek is not unit-testable.
         - **next_track** — _done_ — Mid-queue advance loads the next track through the engine; the no-op-at-last-track guard is covered by AudioAiTests.Navigation_NoOpsAtQueueBoundaries, the advance itself is not unit-testable.
         - **previous_track** — _done_ — Mid-queue rewind loads the previous track through the engine; the no-op-at-first-track guard is covered by AudioAiTests.Navigation_NoOpsAtQueueBoundaries, the rewind itself is not unit-testable.
         - **listen_to_track** — _done_
+        - **read_playlist** — _done_
+        - **read_lyrics** — _done_
+        - **read_tags** — _done_
+        - **play_track** — _done_
+        - **set_player_options** — _done_
+        - **edit_tags** — _done_
       - **Preview - IContextPreview** — _done_ — Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract. Binds to the page's own now-playing state and queue (virtualized); a line with nothing to say takes no room. No waveform, spectrum or lyrics: the panel reminds the user what the conversation is about rather than standing in for the player.
     - **UI** — _done_
       - **Top Bar** — _done_
@@ -1073,9 +1322,9 @@ _Version **v1.9.1** · 2026-11-09_
         - **Track Details** — _done_
         - **Queue Position** — _done_
       - **Visualisers** — _done_
-        - **Spectrum Analyser** — _done_ — The bars themselves are an OnRender pass over a DrawingContext fed by the live output thread - there is no state to read back. What they draw is asserted in audio-fft (SampleAggregator band magnitudes), and their presence by the UI journey.
+        - **Spectrum Analyser** — _done_ — The bars themselves are a Render pass over a DrawingContext fed each render tick - there is no state to read back. What they draw is asserted in audio-fft (SoundSpectrum band magnitudes), and their presence by the UI journey.
         - **Waveform View** — _done_
-        - **Seek (waveform click)** — _done_ — The click-to-position mapping is asserted through ProgressFraction (audio-waveform); the seek itself moves a loaded NAudio stream on a real output device, so only the no-track guard is unit-tested.
+        - **Seek (waveform press and drag)** — _done_ — What a press and a drag hand the page is asserted on the control itself (AudioViewTests); the seek moves a playing stream on a real output device, so of the page's side only the no-track guard is unit-tested. That a seek is read on from exactly the frame asked is SoundFilesTests', and heard from there SoundPlaybackTests' (Interactive).
         - **Position / Duration** — _done_
       - **Transport** — _done_
         - **Play / Pause** — _done_
@@ -1089,11 +1338,13 @@ _Version **v1.9.1** · 2026-11-09_
         - **Save Tags** — _done_
       - **Lyrics Panel** — _done_
         - **Synced Highlight** — _done_
+        - **Play From A Line** — _done_ — Playing from a line moves a loaded NAudio stream on a real output device, as the waveform's seek does; the line's time it seeks to is the parsed stamp asserted in audio-lrc.
+      - **Keyboard** — _done_
     - **Functionality** — _done_
       - **Open Actions** — _done_
         - **Open As Audio** — _done_
         - **Play Folder** — _done_
-      - **Auto-advance** — _done_ — Advancing on end is raised by the engine's PlaybackStopped on a real output device, which a headless test has none of. Both sides of it are covered elsewhere: the config flag that gates it, the queue-boundary behaviour it depends on (audio-queue), and the no-op at the last track (AudioAiTests.Navigation_NoOpsAtQueueBoundaries).
+      - **Auto-advance** — _done_ — Advancing on end is raised by the playback's Ended on a real output device, which a headless test has none of. Both sides of it are covered elsewhere: the config flag that gates it, the queue-boundary behaviour it depends on (audio-queue), and the no-op at the last track (AudioAiTests.Navigation_NoOpsAtQueueBoundaries). That a sound played to its end raises Ended is SoundPlaybackTests' (Interactive).
       - **Playback Engine** — _done_ — Only the lazy half is unit-testable, and it is the half that breaks: every transport command must be safe before the engine exists, because the tab opens without one. Actually starting audio needs an output device (none headless), so playback itself is left to the UI journey.
       - **Play Queue** — _done_
       - **Lyrics Parsing** — _done_
@@ -1124,6 +1375,12 @@ _Version **v1.9.1** · 2026-11-09_
         - **list_entries** — _done_
         - **read_entry** — _done_
         - **test_archive** — _done_
+        - **extract_archive** — _done_
+        - **add_to_archive** — _done_
+        - **convert_archive** — _done_
+        - **recompress_archive** — _done_
+        - **sign_archive** — _done_
+        - **verify_archive_signature** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **Functionality** — _done_
       - **Virtual Filesystem (Browse Like a Folder)** — _done_
@@ -1142,27 +1399,31 @@ _Version **v1.9.1** · 2026-11-09_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest and readiness-gated: format, triangle/vertex/mesh/material counts, render mode, and any unsupported elements.
       - **Act - client tools** — _done_ — Gold standard: every toolbar camera/inspect action plus wireframe toggle, and the AI can orbit to inspect unseen sides then re-capture.
-        - **capture_viewport_image** — _done_ — Producing the image renders the live HelixViewport3D (STA/GPU) - not unit-testable headless, like the other capture/render tools. The no-viewport graceful-error path is covered by Model3DViewModelTests.CameraTools_FailGracefully_WithoutViewport.
+        - **capture_viewport_image** — _done_ — Producing the image draws the GPU stage (OpenGlControlBase), which headless tests have none of; the journey drives the real stage in the sandbox. The no-stage graceful-error path is covered by Model3DViewModelTests.CameraTools_FailGracefully_BeforeAModelIsFramed and Model3DViewTests.ADisplayWithNoGpu_SaysSo_AndTheFooterStillDescribesTheModel.
         - **get_model_info** — _done_ — Mirrors the stats footer / inspector.
-        - **orbit_model** — _done_ — Rotates to inspect sides not currently visible.
+        - **orbit_model** — _done_ — Inspects sides that are out of view.
         - **roll_model** — _done_ — Rolls the camera beyond the initial pose.
         - **zoom_model** — _done_ — Zooms to detail the user has not framed.
         - **pan_model** — _done_ — Pans to off-screen parts of the model.
         - **reset_view** — _done_ — Returns the camera to the default pose.
         - **set_render_mode** — _done_ — Toggles solid/wireframe to reveal internal structure.
-      - **Preview - IContextPreview** — _done_ — The live viewport cannot be shown twice, so the page pictures its home framing once the model is built, decoded no larger than 480 px (PageSnapshot) so the full-size capture is not kept. Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract.
+        - **view_from** — _done_
+      - **Preview - IContextPreview** — _done_ — The live stage cannot be shown twice, so the page pictures its home framing once the model is first drawn, decoded no larger than 480 px (PageSnapshot) so the full-size capture is not kept. Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract.
     - **UI** — _done_
       - **Toolbar** — _done_
         - **Wireframe Toggle** — _done_
         - **Reset View** — _done_
         - **Inspector Toggle** — _done_
       - **Viewport** — _done_
-        - **Rotate / Zoom / Pan** — _done_ — Rotate / zoom / pan are HelixViewport3D's own mouse handling - there is no Nexaflow code between the gesture and the camera to assert. The journey's presence check covers that the viewport is there; the camera maths this feature does own is model3d-camera.
+        - **Rotate / Zoom / Pan** — _done_ — The gestures are the stage's own (StageViewport) and every move is a call on the page's StageCamera, so both are asserted headless; the journey drives a real drag on the GPU stage.
         - **Alt+Right-Drag Turn** — _done_
         - **Load Error Overlay** — _done_
+        - **View Cube** — _done_
+        - **Orientation Axes** — _done_
       - **Stats Footer** — _done_
         - **Detected Format** — _done_
         - **Geometry Counts** — _done_
+        - **Model Size** — _done_
       - **Material Inspector** — _done_
         - **Material List** — _done_
         - **Declared but Not Rendered** — _done_
@@ -1172,6 +1433,8 @@ _Version **v1.9.1** · 2026-11-09_
       - **Categorical Tinting** — _done_
       - **Unrendered Content Report** — _done_
       - **Open Actions** — _done_
+      - **Textures** — _done_
+      - **GPU Stage Rendering** — _done_ — Needs a GPU context, which the headless suites have none of; the journey and the sandbox drive the real stage, and the headless suite asserts the no-GPU fallback.
   - **Notebook** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest and readiness-gated: kernel plus code/markdown cell counts and a preview of the first fifteen cells, held back until the file has actually parsed. Before the gate existed a notebook pinned the instant it opened reported the empty python/0/0 stub as though that were the file.
@@ -1183,6 +1446,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Cell List** — _done_
         - **Markdown Cell** — _done_
         - **Code Cell** — _done_
+          - **Outputs** — _done_
         - **Search (?)** — _done_
       - **Code Outline** — _done_
         - **Outline Entries** — _done_
@@ -1198,6 +1462,12 @@ _Version **v1.9.1** · 2026-11-09_
         - **video_capture_frame** — _done_ — Not unit-tested: capturing a frame needs a live media decode/render pipeline (MediaPlayer + decodable clip); covered by the UI journey.
         - **get_media_info** — _done_
         - **seek** — _done_
+        - **video_playback** — _done_
+        - **video_set_sound** — _done_
+        - **video_set_speed** — _done_
+        - **video_set_subtitles** — _done_
+        - **video_go_to_scene** — _done_
+        - **video_cut_out_frame** — _done_
       - **Preview - IContextPreview** — _done_ — Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract. Binds to the poster the scene strip already made, never the live frame or a new capture; no keyframes or media info, since the panel reminds the user what the conversation is about rather than standing in for the player.
     - **UI** — _done_
       - **Video Surface** — _done_
@@ -1219,12 +1489,15 @@ _Version **v1.9.1** · 2026-11-09_
         - **Track Sections** — _done_
       - **Scene Strip (Keyframes)** — _done_
         - **Seek to Scene** — _done_
+        - **Current Scene** — _done_
       - **Fullscreen Window** — _done_
-        - **Fullscreen Transport** — _done_ — The same template bound to the same view-model, so its buttons run the very commands asserted on the tab transport leaves - there is no second code path to test. The journey checks it opens and closes.
+        - **Fullscreen Transport** — _done_ — The same control bound to the same view-model, so its buttons run the very commands asserted on the tab transport leaves - there is no second code path to test. VideoViewTests checks the window carries it; the journey checks it opens and closes.
+        - **Controls Fade While Playing** — _done_ — A timer on the pointer resting over a playing video: nothing plays headlessly, so the fade is checked by driving the app in the sandbox with a decodable clip.
+      - **Keyboard Shortcuts** — _done_
     - **Functionality** — _done_
       - **Hardware Decoding Setting** — _done_
       - **Engine Lifecycle** — _done_ — Standing the engine up needs libVLC natives and a decodable clip, and tearing it down needs one that is running - neither is available headlessly. What the tab is actually exposed to is the window before the engine exists, and that IS tested: every transport command is reachable from a painted tab with no player, and VideoSurfaceTests asserts each one no-ops rather than throwing.
-      - **Frame Sink** — _done_ — The sink is fed by libVLC decode callbacks straight into a WriteableBitmap - there is no input to it without a running decoder, and nothing to read back but pixels. The UI journey covers that a picture appears.
+      - **Frame Sink** — _done_ — Fed by libVLC decode callbacks - there is no input to it without a running decoder. The surface that paints what it hands over is tested against a stand-in (VideoViewTests.ThePicture_PaintsTheLatestFrame_FittedOnBlack_AndCopiesOnlyANewerOne); the UI journey covers that a picture appears.
       - **Media Info Model** — _done_
       - **Keyframe Sampling** — _done_ — Sampling itself spins up a second libVLC decoder, so only the strip own model - the time labels the thumbnails carry, and the empty-until-sampled state - is unit-tested; the sampling run is left to the UI journey.
       - **Open Actions** — _done_
@@ -1246,11 +1519,11 @@ _Version **v1.9.1** · 2026-11-09_
       - **Analysis overlay** — _done_
         - **Analysis Sections** — _done_
       - **Conversation view** — _done_
-        - **Inline tool approvals** — _done_ — The prompt is raised from inside a running agent turn and completes a TaskCompletionSource the agent is awaiting - reaching it without starting a real turn would mean faking the agent loop itself. The journey covers that a batch renders with Accept and Deny.
+        - **Inline tool approvals** — _done_ — Asserted in the headless view test: an approval raised into the thread is answered in place and completes the decision the agent awaits. Accept itself stays out of the journey, since it authorises client tools to run.
         - **Mid-turn interjections** — _done_ — Queuing a message mid-turn only means anything while an agent turn is in flight; the delivery point is the turn boundary inside that loop. Covered by the journey rather than by faking the loop.
         - **Message Timestamps and Rewind** — _done_
         - **Message Thread** — _done_
-        - **Token Budget Footer** — _done_ — A live readout of the running token estimate against the model context window. The budgeting it displays is asserted on aichat-history-resume; the footer itself is two bound numbers with no rule of its own.
+        - **Token Budget Footer** — _done_ — The reckoning behind the figure (TokenEstimate) is unit-tested; the footer itself reads the view-model's TokenFooterText, checked by ConversationViewTests.
         - **Search (?)** — _done_
       - **Context pinning** — _done_
         - **Context Chips** — _done_
@@ -1262,24 +1535,25 @@ _Version **v1.9.1** · 2026-11-09_
     - **Functionality** — _done_
       - **History & resume** — _done_
       - **AI Chat config** — _done_ — Two settings - an analysis toggle and a retention window - read at construction. The behaviour they drive is asserted on aichat-analysis and aichat-purge; the config object itself is a pair of properties.
-      - **Background Analysis** — _done_ — Producing an analysis is a real model call on a background queue - a unit test must not make one. What the analysis is FOR is asserted either side of it: aichat-history-resume checks a prior analysis stands in for the messages it covers on resume, and the browser row updates in place when one lands.
+      - **Background Analysis** — _done_ — Producing an analysis is a real model call on a background queue, so a unit test never makes one: it reads a model's reply back as ConversationAnalysisStore does. What the analysis is for is asserted on aichat-history-resume.
       - **Retention Purge** — _done_ — Shares its last-activity rule with the browser filter (ConversationPurgeTask.LastActivity), which is where that rule is asserted - a conversation is judged by when it was last used, not when it began, so retention never deletes one still in play.
-      - **Pinned Tool Union** — _done_ — Exercising it needs two pinned pages that both expose a same-named tool under different security contexts, which means two live page view-models inside a conversation - the journey territory. The readiness and pinning half that decides WHICH pages contribute is asserted in ConversationContextReadinessTests.
+      - **Pinned Tool Union** — _done_ — Asserted on the model (PinnedToolUnion): two pinned pages exposing a same-named tool under distinct scopes, routed by the handle the prompt labels each listing with. Which pages contribute is asserted in ConversationContextReadinessTests.
   - **Font** — _should_
     - **UI** — _should_
       - **Font Selected** — _should_
         - **Details panel** — _should_
-          - **Copy Name** — _done_ — The unit test covers the guard (nothing selected copies nothing). The clipboard write itself is a single WPF call wrapped in try/catch - the clipboard can be locked by another process - and needs an interactive desktop, so it is exercised by the UI journey.
+          - **Copy Name** — _done_ — The unit test covers the guard (nothing selected copies nothing) and what reaches the shell's clipboard: the family's name.
           - **Face Variant Chips** — _done_
           - **Glyph map** — _should_
             - **Glyph Grid** — _done_
-            - **Copy Glyph** — _done_ — The unit test covers the guard (an empty cell copies nothing). The clipboard write itself needs an interactive desktop and is exercised by the UI journey.
+            - **Copy Glyph** — _done_ — The unit test covers what reaches the clipboard, through the shell's clipboard: the cell's character, and nothing for an empty cell.
           - **Metadata Rows** — _done_
-          - **Copy Path** — _done_ — The unit test covers the guard (an installed family has no source path, so nothing is copied). The clipboard write itself needs an interactive desktop and is exercised by the UI journey.
+          - **Copy Path** — _done_ — The unit test covers the guard: an installed family has no source path, so nothing is copied. The journey asserts the action is offered only for a font that came from a file.
       - **List Panel** — _should_
         - **Compare list** — _done_
         - **Add Font** — _done_
         - **Remove Font** — _done_
+        - **Drop Font Files** — _done_
       - **Topbar** — _should_
         - **Size Slider** — _done_
         - **Preview Text** — _done_
@@ -1294,22 +1568,30 @@ _Version **v1.9.1** · 2026-11-09_
       - **Context - get_context** — _done_ — Honest and rich: each font by index + name + status + selection mark, plus preview text/size/style and the specimen line.
       - **Act - client tools** — _done_ — Full parity plus more: mirrors the details panel and the rendered rows, with custom text/size overrides beyond the on-screen values.
         - **get_font_details** — _done_ — Mirrors the details panel for any listed font.
-        - **render_font_preview** — _done_ — Rendering a font to an image uses WPF RenderTargetBitmap + PngBitmapEncoder, which needs an STA/interactive desktop and is not reliable headless (the existing FontClientToolsTests skips it for the same reason). Exercised via the UI journey.
-      - **Preview - IContextPreview** — _done_ — Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract - a pinned page's live content cannot be re-hosted because a WPF element cannot have two parents. The control needs an STA thread to construct, so the unit test asserts the contract and the identity/specimen data it binds to; rendering is covered by the UI journey.
+        - **render_font_preview** — _done_ — Unit-tested headless: the picture is a PNG of the text in that face, wrapped to its width.
+        - **show_font** — _done_
+        - **read_glyph_map** — _done_
+        - **set_font_preview** — _done_
+        - **list_installed_fonts** — _done_
+        - **add_installed_font** — _done_
+        - **add_font_file** — _done_
+        - **remove_font** — _done_
+      - **Preview - IContextPreview** — _done_ — Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract. The view test draws it headless and checks the identity rows and that the sample is set in the font.
   - **SVG** — _should_
     - **UI** — _should_
       - **Toolbar** — _done_
         - **Reset View** — _done_
         - **Checkerboard Toggle** — _done_
-      - **Canvas** — _done_ — The wheel-zoom shares Visuals.Common's PanZoomMiniMap.ZoomAt with the collage and the corkboard, and the fit shares ViewportFit with the DICOM stage - so 'the point under the cursor stays put' and 'fit letterboxes and centres' are asserted once, in Tests.Core, for every surface that has them. What is left here is the drag threshold, which is a mouse gesture against a live canvas.
+      - **Canvas** — _done_ — The fit, the zoom about the pointer, the drag threshold and the chips are PanZoomSurface's, asserted once in PanZoomSurfaceTests for every surface that has them. What is asserted here is the page on it: the art painted at the fit, the keys, the overview being the art, and the picture outliving a frame still drawing it after the page closes.
       - **Error Overlay** — _done_
       - **Metadata Footer** — _done_
     - **AI Integration** — _should_
       - **Context - get_context** — _done_ — Honest and readiness-gated: dimensions, viewBox, drawable-element count and file size, with distinct loading/failed states.
       - **Act - client tools** — _done_ — Full for a static viewer: the AI sees the same art (render) and the same metadata (info).
-        - **render_svg_image** — _done_ — Rasterizes the frozen vector drawing to PNG - art the AI cannot get from metadata alone.
+        - **render_svg_image** — _done_ — Rasterizes the recorded Skia picture to PNG off the UI thread - art the AI cannot get from metadata alone.
         - **get_svg_info** — _done_ — Mirrors the footer (dimensions, viewBox, element count).
-      - **Preview - IContextPreview** — _done_ — Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract. Binds to the page's own frozen drawing, so it is crisp at the panel's size and costs no new render. The art can be transparent, so its placeholder shows only until the drawing is there.
+        - **set_checkerboard** — _done_
+      - **Preview - IContextPreview** — _done_ — Built fresh on each chip selection and discarded on deselect, per the IContextPreview contract. Draws the page's own artwork, so it is crisp at the panel's size and costs no new render. The art can be transparent, so its placeholder shows only until the drawing is there.
     - **Functionality** — _done_
       - **SVG Loader** — _done_
       - **Load Gate** — _done_
@@ -1319,7 +1601,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Definition Area** — _should_
         - **Mode Rail** — _done_
         - **Calc Input** — _done_
-        - **Markdown Editors** — _should_ — The editor is Visuals.Text's MarkdownSurface, tested there. What this feature adds is an instance per tab: one block of LaTeX is what the formula field IS, so flipping it live would ask one editor to reinterpret a document mid-edit, and the tab switch would have to swap the text underneath it.
+        - **Markdown Editors** — _should_ — The editor is Visuals.Text's NexaTextSurface, tested there. What this feature adds is an instance per tab: one block of LaTeX is what the formula field IS, so flipping it live would ask one editor to reinterpret a document mid-edit, and the tab switch would have to swap the text underneath it.
         - **Single-formula mode** — _done_
         - **Rendered / source toggle** — _done_
       - **Palette** — _should_
@@ -1355,6 +1637,8 @@ _Version **v1.9.1** · 2026-11-09_
         - **solver_read_state** — _done_
         - **solver_set_definition** — _done_
         - **solver_run_chip** — _done_
+        - **solver_remove_result** — _done_
+        - **solver_use_result_as_definition** — _done_
       - **Preview - IContextPreview** — _should_
   - **Email** — _should_
     - **AI Integration** — _should_
@@ -1363,6 +1647,9 @@ _Version **v1.9.1** · 2026-11-09_
         - **read_email** — _done_
         - **list_attachments** — _done_
         - **read_attachment** — _done_
+        - **show_email_body** — _done_
+        - **open_attachment** — _done_
+        - **open_email_in_browser** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Envelope Header** — _done_
@@ -1387,6 +1674,8 @@ _Version **v1.9.1** · 2026-11-09_
         - **list_volumes** — _done_
         - **list_files** — _done_
         - **read_file** — _done_
+        - **extract_disk_image** — _done_
+        - **mount_disk_image** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_ — The UI journey here is the file-explorer route rather than a control sweep: the tab is three read-only panes with two buttons, and the interesting path is that double-clicking an image in the browser walks into it. Each pane is asserted against the view-model.
       - **Metadata Pane** — _done_
@@ -1397,6 +1686,8 @@ _Version **v1.9.1** · 2026-11-09_
       - **Action Bar** — _done_
         - **Extract All** — _done_
         - **Mount** — _done_ — Attaching a drive letter is an elevated system call, so what is asserted is the gate rather than the effect: which formats offer the button at all, and which of those need elevation. The mount itself goes through the privilege bridge, not the feature.
+      - **Tree Keys** — _done_
+      - **Ordering by Column** — _done_
     - **Functionality** — _done_
       - **Disk Image Reader** — _done_
       - **Disk as a Virtual Filesystem** — _done_
@@ -1414,6 +1705,13 @@ _Version **v1.9.1** · 2026-11-09_
         - **dicom_next_frame** — _done_
         - **dicom_prev_frame** — _done_
         - **dicom_capture_image** — _done_ — The PNG encode itself is a PngBitmapEncoder over a live WriteableBitmap - an STA render, not a unit test. What is asserted is that the tool is offered and declared a safe operation; that the pixels are the ones on screen follows from it encoding CurrentBitmap rather than re-rendering.
+        - **dicom_set_window** — _done_
+        - **dicom_go_to_frame** — _done_
+        - **dicom_play_cine** — _done_
+        - **dicom_measure** — _done_
+        - **dicom_list_measurements** — _done_
+        - **dicom_clear_measurements** — _done_
+        - **dicom_hide_patient** — _done_
       - **Preview - IContextPreview** — _should_ — IContextPreview not implemented (no feature is yet). A narrow read-only preview would let the conversation context panel show this page without re-hosting the live view.
     - **UI** — _done_
       - **Contents Panel** — _done_
@@ -1429,7 +1727,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Tags Toggle** — _done_
       - **Image Pane** — _should_
         - **Rendered Frame** — _done_
-        - **Zoom & Pan** — _done_ — The fit and cursor-anchored zoom live in Visuals.Common's ViewportFit, shared with the SVG canvas - the second surface that had to own its own transform rather than lean on Stretch, because both draw something in screen space over the content.
+        - **Zoom & Pan** — _done_ — The gestures, the transform, the zoom range and the overview are the shared Avalonia PanZoomSurface's, as the image viewer and the scratchpad use it; what is DICOM's own is the plain wheel stepping the series (the surface only zooms with Ctrl) and 1:1 meaning the image's own pixels on the screen's.
         - **Window / Level Drag** — _done_
         - **Series Scroll** — _done_
         - **Measurement Overlay** — _done_
@@ -1461,8 +1759,16 @@ _Version **v1.9.1** · 2026-11-09_
     - **Functionality** — _should_
       - **Open Actions** — _done_
       - **AV Scan Action** — _done_
+      - **Inspection report** — _should_
     - **AI Integration** — _should_
       - **Preview - IContextPreview** — _should_
+      - **Context - get_context** — _done_
+      - **Act - client tools** — _should_
+        - **show_section** — _done_
+        - **read_section** — _done_
+        - **show_dependency** — _done_
+        - **extract_resources** — _done_
+        - **scan_with_antivirus** — _done_
   - **PDF** — _should_
     - **Functionality** — _should_
       - **Search text extraction** — _done_
@@ -1489,7 +1795,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Pages tab** — _done_
       - **As Pdf file action** — _done_
       - **Scans notice** — _done_
-      - **Convert to Markdown** — _done_
+      - **Convert** — _done_
       - **Page editing** — _should_
         - **Reorder pages** — _done_
         - **Delete pages** — _done_
@@ -1519,6 +1825,15 @@ _Version **v1.9.1** · 2026-11-09_
         - **pdf_edit_image** — _done_
         - **pdf_split_pages** — _done_
         - **pdf_merge_pages** — _done_
+        - **pdf_set_zoom** — _done_
+        - **pdf_show_find** — _done_
+        - **pdf_undo** — _done_
+        - **pdf_redo** — _done_
+        - **pdf_save** — _done_
+        - **pdf_save_as** — _done_
+        - **pdf_extract_images** — _done_
+        - **pdf_set_page_size** — _done_
+        - **pdf_convert** — _done_
       - **Preview - IContextPreview** — _should_
   - **Network** — _should_
     - **UI** — _should_
@@ -1528,7 +1843,6 @@ _Version **v1.9.1** · 2026-11-09_
         - **Probe settings** — _should_
         - **What was here last time** — _should_
         - **Stopping a sweep** — _done_
-        - **Rows a test can reach** — _should_
         - **Scan options** — _done_
         - **Scan progress and log** — _done_
       - **Device actions** — _done_
@@ -1574,6 +1888,9 @@ _Version **v1.9.1** · 2026-11-09_
         - **Audit** — _should_
     - **AI Integration** — _should_
       - **Preview - IContextPreview** — _should_
+      - **Act - client tools** — _done_
+        - **show_device** — _done_
+        - **network_discover** — _done_
   - **Office** — _should_
     - **Functionality** — _should_
       - **Word text extraction (search)** — _done_
@@ -1607,31 +1924,22 @@ _Version **v1.9.1** · 2026-11-09_
         - **hdf5_describe** — _done_
         - **hdf5_read** — _done_
         - **hdf5_select** — _done_
+        - **hdf5_set_view** — _done_
       - **Preview - IContextPreview** — _should_
-  - **Rich Text (RTF)** — _done_
-    - **UI** — _done_
-      - **Document** — _done_
-      - **Error Overlay** — _done_
-      - **Footer** — _done_
-    - **AI Integration** — _done_
-      - **Context - get_context** — _done_
-      - **Act - client tools** — _done_
-        - **rtf_read_text** — _done_
-      - **Preview - IContextPreview** — _should_
-    - **Functionality** — _done_
-      - **File Reading** — _done_
-      - **Load Gate** — _done_
-      - **Reload on Change** — _done_
-      - **Open Actions** — _done_
-      - **Search ? Support** — _done_
-      - **Folder Search** — _done_
   - **USB** — _done_
     - **Page** — _done_
     - **Device names** — _done_
     - **Agent** — _done_
+      - **Act - client tools** — _done_
+        - **usb_refresh** — _done_
+        - **usb_open_device** — _done_
     - **Device page** — _done_
       - **Live tools** — _done_
       - **Device agent** — _done_
+        - **Act - client tools** — _done_
+          - **usb_device_reread** — _done_
+          - **usb_device_show_in_tree** — _done_
+          - **usb_device_save_debug** — _done_
     - **Mass storage tool** — _done_
     - **Audio tools** — _done_
     - **HID tool** — _done_
@@ -1643,8 +1951,75 @@ _Version **v1.9.1** · 2026-11-09_
     - **Raw access tool** — _done_
   - **Serial** — _done_
     - **Terminal** — _done_
-    - **Agent** — _done_
+    - **Agent** — _done_ — A page opened on an already open port keeps its settings: serial_connect says so rather than reporting the ones asked for.
+      - **Act - client tools** — _done_
+        - **serial_set_lines** — _done_
+        - **serial_set_view** — _done_
+        - **serial_clear** — _done_
+        - **serial_save_transcript** — _done_
     - **Preview - IContextPreview** — _should_
+  - **Locations** — _should_
+    - **Locations in This PC** — _should_
+    - **Browse a location** — _should_
+    - **Shell Here on a distro** — _should_
+    - **A Distro's File in a Viewer** — _done_
+  - **WSL** — _should_
+    - **UI** — _done_
+      - **Path Bar** — _done_
+      - **Files Panel** — _done_
+      - **Environment Panel** — _done_
+      - **Variable Edit** — _done_
+    - **Functionality** — _should_
+      - **Shell Here** — _done_
+      - **The Distro's Shell** — _done_
+      - **AI Bar Routing** — _done_
+      - **Dropped Files** — _done_
+      - **What a Distro's Places Mean** — _done_
+      - **Files Between Windows and Linux** — _done_
+      - **Copy to the Distro** — _done_
+      - **Folders Kept in Sync** — _done_
+      - **Long Commands Out of Sight** — _done_
+      - **Remote in the Chrome** — _done_
+      - **Background Runs** — _done_
+      - **Suggestions as You Type** — _done_
+      - **Pasted Windows Paths** — _done_
+    - **AI Integration** — _should_
+      - **Act - client tools** — _should_
+        - **list_shell_variables** — _done_
+        - **list_command_history** — _done_
+        - **read_terminal_screen** — _done_
+        - **set_shell_variable** — _done_
+        - **interrupt_command** — _done_
+        - **run_in_background** — _done_
+        - **list_background_runs** — _done_
+        - **read_background_run** — _done_
+        - **show_background_run** — _done_
+        - **stop_background_run** — _done_
+        - **clear_finished_runs** — _done_
+        - **list_folder_syncs** — _done_
+        - **save_folder_sync** — _done_
+        - **set_folder_sync_paused** — _done_
+        - **remove_folder_sync** — _done_
+  - **Help** — _should_
+    - **UI** — _should_
+      - **Help Pane** — _should_
+        - **Search Box** — _done_
+        - **Search Status Chip** — _done_
+        - **In Other Help Pages** — _done_
+        - **All Help Pages Button** — _done_
+        - **Showcase Document** — _done_
+        - **Locate Lasso** — _done_
+    - **Functionality** — _should_
+      - **Open Beside / Toggle / Follow** — _done_
+      - **Showcase Library** — _done_
+      - **Search: this page, then all** — _done_
+      - **Topics Menu** — _done_
+      - **Show Me Where: locate: links** — _done_
+    - **AI Integration** — _should_
+      - **Context - get_context** — _done_
+      - **Act - help tools** — _done_
+  - **Conversion** — _should_
+  - **Portable devices** — _done_
 - **Providers** — _should_
   - **Claude** — _done_
   - **Gemini** — _done_
@@ -1654,12 +2029,14 @@ _Version **v1.9.1** · 2026-11-09_
   - **Providers.Common** — _done_
   - **Model files** — _done_
   - **Speech to text** — _done_
-  - **Whisper** — _done_
   - **AI host** — _done_
     - **Machine setup** — _done_
       - **Experts kept in this machine's memory** — _done_
     - **Model residency** — _done_
     - **Conversations cut back** — _done_
+    - **AI host service** — _done_
+    - **Guessing ahead** — _done_
+    - **Tables read from disk on demand** — _done_
   - **Nexaflow (owned models)** — _done_
   - **Text to speech** — _done_
   - **Nexaflow speech (owned)** — _done_
@@ -1679,7 +2056,7 @@ _Version **v1.9.1** · 2026-11-09_
   - **xAI** — _done_
   - **OpenAI-compatible chat** — _done_
 - **Common / Shared** — _should_
-  - **Visuals.Text** — _done_
+  - **Visuals.Avalonia.Text** — _done_
     - **Markdown Rendering** — _should_
       - **CommonMark** — _done_
         - **Paragraphs** — _done_
@@ -1705,7 +2082,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Reference Links** — _done_
         - **Images** — _done_
           - **Remote images** — _should_
-          - **Host image resolver** — _done_
+          - **Pictures a page reads** — _done_
         - **AutoLinks** — _done_
         - **Hard Breaks** — _done_
         - **Soft line breaks** — _done_
@@ -1724,7 +2101,7 @@ _Version **v1.9.1** · 2026-11-09_
           - **Drag a term to a new place** — _done_ — A full parse and typeset measured 1.5-5ms in Debug, dominated by fixed overhead rather than formula size, and is only paid when the drop point crosses a caret stop - not per pixel - so the live preview keeps up with a hand.
           - **Holes** — _done_ — Two surgical changes in the fork: PlaceholderAtom/PlaceholderBox (four hairlines at the font's x-height, not a resized glyph), and the parser making one wherever an argument parsed to nothing - StandardCommands.ReadArgument, script arguments, and ReadArgumentFormula for the built-ins that read their own (\frac, \sqrt). It exists in the parse and NEVER in the source: the source keeps saying {}, which is what gets saved, copied and solved. An earlier attempt wrote \square into the source instead and was wrong - it made the placeholder something the reader could keep. The span is empty and sits where the contents would begin, so typing lands inside the braces; the diagnostic covers the braces, because a wave needs something to sit under. One carve-out was needed: standing for some of the source is what normally makes a piece pointable, and a hole stands for nothing by definition - see MarkInk and ILayoutNode.Stands.
             - **Holes are asked for** — _done_
-          - **Palette keys take the selection** — _done_ — Which slot needs no new data: CaretBack already says where the key expects to be typed next, and that is the same place. Every structural key on the palette is a Literal with a CaretBack rather than a Wrapping key, so before this the whole palette replaced a selection instead of taking it.
+          - **Palette keys take the selection** — _done_ — The slot needs no new data: CaretBack already says where the key expects to be typed next. Every structural key on the palette is a Literal with a CaretBack, not a Wrapping key.
           - **Shown as written** — _done_
           - **Smart paste** — _done_
         - **Prose Seam** — _done_
@@ -1807,6 +2184,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **Mermaid Syntax Tree** — _done_
         - **Mermaid Builder** — _done_
           - **Fitting The Room** — _done_
+          - **Connector Curves** — _done_
         - **Mermaid Diagram Kit** — _done_
         - **Bound Words** — _done_
         - **Nested Content** — _done_
@@ -1950,30 +2328,53 @@ _Version **v1.9.1** · 2026-11-09_
         - **The document surfaces read from it** — _done_
         - **A block that reads as it did is laid as it was** — _done_
         - **A document written out in another format** — _done_
+          - **Rich text out** — _done_
         - **Sections** — _should_
         - **Fold a section** — _should_
         - **A long document reads as quickly as a short one** — _done_
         - **A document on paper** — _done_
         - **Writing in a long document costs what the edit touches** — _should_
+        - **A view of a document a page holds** — _done_
+        - **Tabs, whitespace and lines too long for the page** — _done_
+        - **Marks laid over the content** — _done_
+        - **One search every text page drives** — _done_
+        - **A document as a screen reader reads it** — _done_
+        - **Picking out a block of columns** — _done_
+        - **A document over a file** — _done_
+        - **A window onto a file too long for one document** — _done_
       - **Background Reading** — _done_
       - **Moving what is picked out** — _done_
       - **Rich Text (RTF)** — _done_
         - **Reading RTF** — _done_
         - **HTML wrapped in RTF** — _done_
         - **Drawn as a document** — _done_
+        - **Written in as drawn** — _done_
       - **HTML read as markdown** — _done_
       - **Windowed reading of large content** — _done_
       - **Clipped, faded and masked pieces** — _done_
       - **Turned and Scaled Pieces** — _done_
       - **Languages asked while others are added** — _done_
-    - **Code/Text Editor** — _done_
-      - **Editor Host** — _done_
+      - **Event Model** — _done_
+        - **Event Model Syntax Tree** — _done_
+      - **OpenDocument Text (ODT)** — _done_
+        - **Reading ODT** — _done_
+        - **Drawn as its pages** — _done_
+        - **Written in as drawn** — _done_
+      - **Hyphenation** — _done_
+      - **Word documents (DOCX)** — _done_
+        - **Reading DOCX** — _done_
+        - **Laid out on pages** — _done_
+        - **Written in as drawn** — _done_
+        - **Shapes, pictures, text boxes and WordArt** — _done_
+        - **SmartArt** — _done_
+        - **Charts** — _done_
+        - **Equations** — _done_
+    - **Code and Text on the Surface** — _done_
       - **Highlighting Host** — _done_
         - **Colour preview** — _done_
-      - **CodeBlockView** — _done_
       - **Selectable Markdown** — _done_
       - **Markdown Pipeline** — _done_
-    - **Paged layout host** — _done_
+    - **Printing** — _done_
   - **Syntax Engine (tree-sitter)** — _done_
     - **Parsers** — _done_
       - **C#** — _done_
@@ -1991,8 +2392,12 @@ _Version **v1.9.1** · 2026-11-09_
       - **ERB** — _done_
       - **Jinja** — _done_
       - **JSON** — _done_
-      - **SQL / GraphQL (detected, no grammar)** — _should_
+      - **GraphQL (detected, no grammar)** — _should_
       - **XAML / XML** — _done_
+      - **PowerShell** — _done_
+      - **SQL** — _done_
+      - **Diff / patch** — _done_
+      - **LaTeX files** — _done_
     - **Highlight Queries** — _done_
     - **Embedded Languages** — _done_
     - **Parse Tree (AI)** — _done_
@@ -2002,15 +2407,14 @@ _Version **v1.9.1** · 2026-11-09_
     - **Structural editing engine** — _done_
       - **XML element editing** — _done_
     - **Compiler check** — _done_
-  - **Visuals.Terminal** — _done_
-    - **Terminal View** — _done_
-    - **Command Classifier** — _done_
-    - **Keys & History** — _done_
-    - **Environments Model** — _done_
   - **IO.Terminal (PTY)** — _done_
-    - **Terminal Screen** — _done_
     - **Process Lifetime** — _done_
     - **Terminal transport** — _done_
+    - **Terminal Session** — _done_
+    - **Assistant Command Runs** — _done_
+    - **Command Classifier** — _done_
+    - **Environments Model** — _done_
+    - **Shell dialects** — _should_
   - **IO.Common** — _done_
     - **Encoding Detector** — _done_
     - **File Change Watcher** — _done_
@@ -2025,18 +2429,23 @@ _Version **v1.9.1** · 2026-11-09_
         - **Runtime file system** — _done_
         - **Blocking IO guard** — _done_
         - **Transfers through locations** — _done_
+          - **Permissions Carried** — _done_
         - **Location backends registry** — _done_
         - **Connections and credentials** — _done_
         - **Session pool** — _done_
         - **Published locations** — _done_
+        - **Discovered locations** — _should_
+        - **Native paths** — _should_
+        - **Mounted locations for pages** — _should_
+        - **WSL backend** — _should_
+          - **WSL helper** — _should_
+          - **Names That Are No UTF-8** — _done_
+        - **Portable devices backend** — _done_
     - **Codec / Archive Contracts** — _done_
     - **Text Transforms & Hashing** — _done_
     - **Audio endpoints and test signals** — _done_
-    - **COM port catalog** — _done_
-    - **File stores** — _done_
-    - **Directory Listing & Cloud State** — _done_
     - **Tree Change Watcher** — _done_
-  - **Visuals.Common** — _done_
+  - **Visuals.Avalonia.Common** — _done_
     - **Shared Controls** — _done_
       - **Text Zoom** — _done_
       - **Modal Card** — _done_
@@ -2044,22 +2453,18 @@ _Version **v1.9.1** · 2026-11-09_
       - **Colour Picker** — _done_
         - **Screen Eyedropper** — _done_
       - **Drag Reorder** — _done_
-      - **Byte field view** — _done_
-      - **Column tile panel** — _done_
       - **List copy, selection and activation** — _done_
       - **Pointer menus** — _done_
       - **Drafts: files made for you, with Save as** — _done_
-      - **Reader's place held** — _done_
       - **Insertion marker** — _done_
       - **Range Slider** — _done_
     - **Value Converters** — _done_
     - **Formatters** — _done_
     - **Collections** — _done_
     - **Snapshot History** — _done_
-    - **Shell File Icons** — _done_
-    - **Cloud Sync Status** — _done_
-    - **Shell Resource Icons** — _done_
-  - **Visuals.Web** — _done_
+    - **Drop Router** — _done_
+    - **Data Transfer Payload** — _done_
+    - **View Registry** — _done_
   - **Maths** — _should_
     - **LaTeX Parse Tree** — _should_
       - **Reads back what was written** — _done_
@@ -2091,7 +2496,7 @@ _Version **v1.9.1** · 2026-11-09_
         - **ask pipelines** — _done_
         - **Signature listings** — _done_
         - **Compiler diagnostics** — _done_
-        - **Paged answers** — _done_
+        - **Kept answers** — _done_
       - **Structural editing** — _done_
         - **Edit scripts** — _done_
         - **Move a declaration** — _done_
@@ -2114,11 +2519,11 @@ _Version **v1.9.1** · 2026-11-09_
       - **Indexed queries** — _should_
       - **Paged store** — _should_
       - **Implementation declarations** — _should_
-  - **Visuals.Icons** — _done_
+  - **Visuals.Avalonia.Icons** — _done_
     - **Icon Catalog** — _done_
-    - **Icon Picker** — _done_
     - **Resource Icon** — _done_
     - **Icon Packs** — _done_
+    - **Shell Icons** — _done_
   - **IO.CompoundFile** — _done_
   - **AI tools** — _should_
     - **Picture tools** — _done_
@@ -2143,8 +2548,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **HID access** — _done_
     - **Debug details** — _done_
     - **Raw transport** — _done_
-  - **Visuals.Stores** — _done_
-  - **Media codecs (Nexaflow.Media)** — _should_
+  - **Media (Nexaflow.Media)** — _should_
     - **JPEG 2000 decoder** — _should_
       - **Codestreams and JP2 files** — _done_
       - **Code blocks (tier-1)** — _done_
@@ -2164,6 +2568,10 @@ _Version **v1.9.1** · 2026-11-09_
       - **Text regions and symbol dictionaries** — _done_
       - **Halftone regions** — _done_
       - **Damaged data and limits** — _done_
+    - **Sound** — _done_
+      - **Sound files decoded** — _done_
+      - **Rate and channel conversion** — _done_
+      - **Playback** — _done_
   - **IO.Documents (whole documents)** — _should_
     - **The model a job is held to** — _should_
     - **What a job keeps** — _should_
@@ -2174,6 +2582,34 @@ _Version **v1.9.1** · 2026-11-09_
     - **Translation, passage by passage** — _should_
     - **Section by section, the deepest first** — _should_
     - **Questions answered from the parts that bear on them** — _should_
+  - **Interaction** — _done_
+    - **Drop Staging** — _done_
+    - **Web Links** — _done_
+  - **Pan / Zoom Viewport** — _done_
+  - **NexaGrid** — _done_
+    - **Rows it does not hold** — _done_
+    - **Header sort back to the list's own order** — _done_
+    - **Heading rows** — _done_
+  - **Terminal Engine** — _done_
+    - **Terminal Screen** — _done_
+    - **Colours & Styles** — _done_
+    - **Display & Scrollback** — _done_
+  - **Visuals.Avalonia.Terminal** — _done_
+    - **Drawing** — _done_
+    - **Keys, IME & Paste** — _done_
+    - **Selection & Copy** — _done_
+    - **Scrollback & Following** — _done_
+    - **Screen Reader & Journeys** — _done_
+  - **File Pane** — _done_
+    - **Pane engine** — _done_
+    - **Pane view** — _done_
+    - **File-system providers** — _done_
+    - **This computer only** — _done_
+  - **NexaTree** — _done_
+  - **IO.Native** — _done_
+    - **Directory Listing & Cloud State** — _done_
+    - **COM port catalog** — _done_
+  - **Nexaflow.Fonts** — _done_
 - **Core UX** — _should_
   - **Themes** — _done_
     - **Dark** — _done_
@@ -2206,7 +2642,6 @@ _Version **v1.9.1** · 2026-11-09_
       - **Feature Theme Contributions** — _done_
       - **Theme Selection (Options)** — _done_
       - **Theme Switch (Window Restart)** — _done_
-      - **Freeze-on-Merge** — _done_
       - **Immersive theme tuning** — _should_
       - **Themed Control Styles** — _done_
         - **Combo Box** — _done_
@@ -2252,8 +2687,10 @@ _Version **v1.9.1** · 2026-11-09_
       - **Pin a File Action** — _done_
       - **Pin a Dropped URL** — _done_
       - **Duplicate-pin Rejection Flash** — _done_
+      - **Pin a Dropped File** — _done_
     - **Per-profile Layout + Live Sync** — _done_
     - **Bundled Default Items** — _done_
+    - **Icon Picker** — _done_
   - **Messages** — _done_
     - **Messages Button + Unread Badge** — _done_
     - **Notifications Panel** — _done_
@@ -2261,6 +2698,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **Message Action Buttons** — _done_
     - **Show Error (toast)** — _done_
     - **Show Notification** — _done_
+    - **Workspace On Each Message** — _done_
   - **Options** — _done_
     - **Property Grid** — _done_
       - **Text / Number Row** — _done_
@@ -2274,6 +2712,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **Shell Settings** — _done_
       - **Text Size** — _done_
       - **Enhanced AI Protection Mode** — _done_
+      - **Compact View** — _done_
     - **File-Type Actions Editor** — _done_
     - **Workspaces (Profiles) Editor** — _done_
     - **Manage AI / Configure Workspace** — _done_
@@ -2289,6 +2728,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **About Page** — _done_
       - **Reset Config (Danger)** — _done_
       - **System components** — _done_
+      - **Updates** — _done_
     - **Setup Wizard** — _done_
       - **What's New Step** — _done_
       - **Mandatory Config Steps** — _done_
@@ -2302,7 +2742,7 @@ _Version **v1.9.1** · 2026-11-09_
       - **Identity Editor** — _done_
         - **Colour Swatches** — _done_
         - **Export Conversations** — _done_
-      - **Reconfigure In Place** — _done_
+      - **Rebuild After A Configuration Change** — _done_
       - **Startup Tabs & Session Restore** — _done_
       - **Ask before closing with unapplied edits** — _done_
     - **Launch Control** — _done_
@@ -2317,6 +2757,8 @@ _Version **v1.9.1** · 2026-11-09_
       - **Clone Workspace** — _done_
       - **Delete Workspace** — _done_
       - **Reorder Workspaces** — _done_
+    - **Workspace Lifetimes** — _done_
+      - **Dormant Workspace Time** — _done_
   - **Background Tasks** — _done_
     - **Activity Ticker** — _done_
     - **Activity Reporting (IActivityHandle)** — _done_
@@ -2343,15 +2785,12 @@ _Version **v1.9.1** · 2026-11-09_
       - **Continue as Conversation** — _done_
       - **Dismiss Overlay** — _done_
       - **Reply as it is written** — _done_
-    - **Inline Response Banner** — _done_
-      - **Escalate to Overlay** — _done_
     - **Background Activity Ticker** — _done_
     - **Page Quick-Open** — _done_
     - **Page Search (? / ISearchable)** — _done_
-      - **Search conformance** — _done_
       - **Agent search tools** — _done_
       - **Regex everywhere** — _done_
-        - **Two-stage content verification** — _done_ — Row states are five-way, and the split is about EVIDENCE not just outcome. Verified = name matched, or content matched in a file we decoded properly. Uncertain = the pattern WAS found, but by scanning the raw bytes of a format we don't understand - real, possibly incidental, like a plain-text scan finding 'magic' in a JPEG tag. Rejected = read as proper text and not there (conclusive). Unreadable = couldn't open it, OR not found in raw bytes of a container whose real text is compressed - absence there proves nothing, so it must never be reported as a miss. Candidate = not yet checked. An unknown file type is never skipped: it is always scanned as text, and only the CONFIDENCE differs. Unreadable and Uncertain are never re-offered for checking, since re-reading gives the same answer and makes the button look dead.
+        - **Two-stage content verification** — _done_ — Row states are five-way and split by evidence, not only outcome. Verified: name or properly decoded content matched. Uncertain: the pattern was found by scanning raw bytes of a format not understood. Rejected: read as proper text and not there. Unreadable: could not be opened, or not found in the raw bytes of a container whose text is compressed - absence proves nothing, so it is never reported as a miss. Candidate: not checked. An unknown file type is always scanned as text,. Unreadable and Uncertain are never re-offered for checking, because re-reading gives the same answer.
       - **Search status chip** — _done_
     - **High-risk context leaves only with consent** — _done_
     - **Recordings from tools** — _done_
@@ -2361,6 +2800,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **Unreadable calls written again** — _done_
     - **Generation tools** — _done_
       - **edit_image** — _done_
+      - **picture_history** — _done_
     - **Requests routed by weight** — _done_
     - **Reading handed to the machine's model** — _done_
     - **Background tasks pill** — _done_
@@ -2381,6 +2821,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **Themed Folder Picker** — _done_
     - **Tab Reuse on Open** — _done_
     - **Window Placement Restore** — _done_
+    - **New Tab and Reopen Closed Tab** — _should_
   - **Shell Prompt Overlays** — _done_
     - **Input Prompt Dialog** — _done_
     - **Confirmation Dialog** — _done_
@@ -2389,6 +2830,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **Cross-tab Follow Segment** — _done_
     - **Segment Dropdown** — _done_
     - **Copy path** — _done_
+    - **Display Filters** — _done_
   - **Tab Strip** — _done_
     - **Activate Tab** — _done_
     - **Close Tab** — _done_
@@ -2397,6 +2839,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **Tab Context Menu** — _done_
     - **Pin Tab to Ribbon** — _done_
     - **Tab Label** — _done_
+    - **Drop on Tabs to Open** — _done_
   - **Main Window Frame** — _done_
     - **Custom Title Bar / Window Controls** — _done_
     - **Top Bar** — _done_
@@ -2409,6 +2852,8 @@ _Version **v1.9.1** · 2026-11-09_
       - **Send / Cancel / Queue Button** — _done_
       - **Clear Input Button** — _done_
       - **AI Bar Resize Splitter** — _done_
+    - **Drop Routing** — _done_
+    - **Page Views** — _done_
   - **Taskbar Jump List** — _done_
   - **Crash Log** — _done_ — i18n: the startup-failure message stays English. It can be shown before, or because of, the language load, when a translated message would show its key instead.
   - **Languages** — _should_
@@ -2416,25 +2861,16 @@ _Version **v1.9.1** · 2026-11-09_
     - **String Tables** — _done_
     - **Language Switch** — _done_
     - **English** — _done_
-  - **Help** — _should_
-    - **UI** — _should_
-      - **Help Pane** — _should_
-        - **Search Box** — _done_
-        - **Search Status Chip** — _done_
-        - **In Other Help Pages** — _done_
-        - **All Help Pages Button** — _done_
-        - **Showcase Document** — _done_
-        - **Locate Lasso** — _done_
-    - **Functionality** — _should_
-      - **Open Beside / Toggle / Follow** — _done_
-      - **Showcase Library** — _done_
-      - **Search: this page, then all** — _done_
-      - **Topics Menu** — _done_
-      - **Show Me Where: locate: links** — _done_
-    - **AI Integration** — _should_
-      - **Context - get_context** — _done_
-      - **Act - help tools** — _done_
   - **Safety Log** — _done_
+  - **Binding Error Log** — _done_
+  - **UI Timers** — _done_
+  - **Clipboard** — _done_
+  - **Shell Session** — _done_
+  - **Feature Setup For The Session** — _done_
+  - **Keyboard Regions (F6)** — _done_
+  - **Keyboard Bars (arrows, Ctrl+PageDown)** — _done_
+  - **Tooltips** — _done_
+  - **Shipped Beside The App** — _done_
 - **OptionalTools** — _should_
   - **nfi CLI** — _should_
     - **Verb surface and argument parsing** — _done_
@@ -2443,6 +2879,7 @@ _Version **v1.9.1** · 2026-11-09_
     - **Daemon client** — _done_
     - **Test coverage collection** — _done_
     - **Run covering tests** — _done_
+    - **Shared build pool** — _done_
 
 ## Needs attention
 
@@ -2452,8 +2889,8 @@ _Nothing faulted._
 
 | Concern | Done |
 |---|---|
-| i18n | 9/1899 |
-| theming | 797/1899 |
-| tests | 1560/1899 |
-| docs | 13/1899 |
-| Expanded | 25/1899 |
+| i18n | 9/2301 |
+| theming | 844/2301 |
+| tests | 1932/2301 |
+| docs | 16/2301 |
+| Expanded | 25/2301 |
