@@ -1,0 +1,276 @@
+{
+  "branch": "claude/projects-memory-and-plans",
+  "nodes": {
+    "projects-memory": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectMemoryViewModel.cs",
+          "class": "ProjectMemoryViewModel"
+        }
+      ]
+    },
+    "projects-memory-notes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectNoteViewModel.cs",
+          "class": "ProjectNoteViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectMemoryTests.cs",
+            "class": "ProjectMemoryTests",
+            "method": "TheMemoryTab_WritesANoteWhenItIsSaved_AndKeepsItsEditsWhenTheFilesChange"
+          }
+        ]
+      }
+    },
+    "projects-memory-links": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectMemoryViewModel.cs",
+          "class": "ProjectMemoryViewModel",
+          "method": "OpenRelated"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectMemoryTests.cs",
+            "class": "ProjectMemoryTests",
+            "method": "WhatIsRemembered_IsRecalledByWordGroupAndLink"
+          }
+        ]
+      }
+    },
+    "projects-plans": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectPlansViewModel.cs",
+          "class": "ProjectPlansViewModel"
+        }
+      ]
+    },
+    "projects-plans-editor": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectPlansViewModel.cs",
+          "class": "ProjectPlansViewModel",
+          "method": "AgreePlan"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectPlanTests.cs",
+            "class": "ProjectPlanTests",
+            "method": "ThePlansTab_AgreesWhatIsSaved_OnceThePersonConfirms"
+          }
+        ]
+      }
+    },
+    "projects-overview-suggestions": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/Model/ProjectSuggestions.cs",
+          "class": "ProjectSuggestions"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectMemoryTests.cs",
+            "class": "ProjectMemoryTests",
+            "method": "ADecisionOfAConversation_IsSuggestedOnce_AndKeptOnlyWhenThePersonSaysSo"
+          }
+        ]
+      }
+    },
+    "projects-memory-store": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/Model/ProjectMemory.cs",
+          "class": "ProjectMemory"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectMemoryTests.cs",
+            "class": "ProjectMemoryTests",
+            "method": "ANoteReplaced_IsKeptPointingAtTheNew_AndHoldsAgainOnceThatIsDeleted"
+          }
+        ]
+      }
+    },
+    "projects-memory-graph": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/Model/ProjectGraph.cs",
+          "class": "ProjectGraph"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectMemoryTests.cs",
+            "class": "ProjectMemoryTests",
+            "method": "WhatIsRemembered_IsRecalledByWordGroupAndLink"
+          }
+        ]
+      }
+    },
+    "projects-plan-store": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/Model/ProjectPlans.cs",
+          "class": "ProjectPlans"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/ProjectPlanTests.cs",
+            "class": "ProjectPlanTests",
+            "method": "AgreeingAPlan_PutsItsStepsInTheBacklogOnce_AndThePlanStandsWhereTheyDo"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-recall": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectMemoryTools.cs",
+          "class": "ProjectMemoryTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "WhatIsRemembered_IsTheNoteTheMemoryTabSaves_AndARuleIsSetOnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-remember": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectMemoryTools.cs",
+          "class": "ProjectMemoryTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "WhatIsRemembered_IsTheNoteTheMemoryTabSaves_AndARuleIsSetOnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-set-rule": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectMemoryTools.cs",
+          "class": "ProjectMemoryTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "WhatIsRemembered_IsTheNoteTheMemoryTabSaves_AndARuleIsSetOnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-read-plan": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectPlanTools.cs",
+          "class": "ProjectPlanTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "APlanWritten_IsTheDraftThePlansTabSaves_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-write-plan": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/ProjectPlanTools.cs",
+          "class": "ProjectPlanTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "APlanWritten_IsTheDraftThePlansTabSaves_OnceTheUserAllows"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 26,
+  "touched_nodes": [
+    "projects-ai-act-read-plan",
+    "projects-ai-act-recall",
+    "projects-ai-act-remember",
+    "projects-ai-act-set-rule",
+    "projects-ai-act-write-plan",
+    "projects-memory",
+    "projects-memory-graph",
+    "projects-memory-links",
+    "projects-memory-notes",
+    "projects-memory-store",
+    "projects-overview-suggestions",
+    "projects-plan-store",
+    "projects-plans",
+    "projects-plans-editor"
+  ]
+}

@@ -4,8 +4,9 @@ Shows what has been happening in one project, and its description, completion cr
 
 ---
 
-## The three tabs
+## The five tabs
 - Overview shows what has changed and what needs you. Project Details holds the name, description and completion criteria. Backlog holds the items. [Show me](locate:Projects_Tab_Overview,Projects_Tab_Details,Projects_Tab_Backlog)
+- Plans holds what you mean to do and Memory what the project knows, both written by you and the assistant. [Show me](locate:Projects_Tab_Plans,Projects_Tab_Memory)
 - The page opens on Overview, or on Project Details while the project has nothing in it yet.
 - The page follows the project's files. What the assistant or another window changes appears here, and anything you have typed and not saved is kept.
 - The Projects breadcrumb goes back to the [project list](help:Projects).
@@ -14,10 +15,11 @@ Shows what has been happening in one project, and its description, completion cr
 - The left side lists the project's changes, newest first: what changed, when, and whether you or the assistant did it. A dot and bold text mark what the assistant has done since you were last here.
 - In progress lists the items that have been started and not finished. Waiting on lists the open items held up by somebody or something. Click an item to see it in the backlog. [Show me](locate:Projects_Overview_OpenItem)
 - Conversations lists those started from this project with Task to AI or Plan with AI, with the summary and decisions noted when they ended. Click one to open it. [Show me](locate:Projects_Overview_OpenConversation)
+- Decisions noted in those conversations are suggested for the project's memory. Keep makes one a note; Dismiss drops it. Neither is suggested again. [Show me](locate:Projects_Overview_KeepSuggestion,Projects_Overview_DismissSuggestion)
 - An item counts as finished at the last status in the order set in Options, or when it is cancelled.
 
 ## Where it is kept
-- A project is kept in a `.nf` folder inside its own folder: `project.json` for the name, description and criteria, a markdown file under `items` for each backlog item, and `activity.jsonl` for its history.
+- A project is kept in a `.nf` folder inside its own folder: `project.json` for the name, description and criteria, a markdown file for each backlog item under `items`, each plan under `plans` and each note under `memory`, and `activity.jsonl` for its history.
 - Git passes the `.nf` folder over, because the folder holds a `.gitignore` saying so. Delete that `.gitignore` to keep the project's record in the repository; it is not put back.
 - A file that cannot be read, because it is damaged or another program holds it, is never written over. The page says which and why and is read-only; repair the file, then open the project again.
 - A project in the single `.project` file of an earlier version opens read-only, and you are asked whether to upgrade it. Answering later is the Upgrade button on the banner. Upgrading moves the project into a `.nf` folder, which keeps the original file.
@@ -47,9 +49,23 @@ Shows what has been happening in one project, and its description, completion cr
 - Delete asks you to confirm, and cannot be undone.
 - Type `?` and a word in the AI bar to narrow the list to items whose title or detail match.
 
+## Plans
+- + Plan begins a plan. A step is a line that starts with `- [ ]` and is not indented; lines indented beneath it are its detail. [Show me](locate:Projects_Plans_New,Projects_Plans_Title)
+- A plan is a draft until you click Agree, which adds each step to the end of the backlog as an item. Agree is offered once the plan is saved. [Show me](locate:Projects_Plans_Save,Projects_Plans_Agree)
+- After that the plan says Agreed, In progress or Done by where its items stand, and lists them under its text. Click one to see it in the backlog. [Show me](locate:Projects_Plans_OpenItem)
+- Changing an agreed plan's text does not change its items. Deleting a plan leaves them too.
+
+## Memory
+- Notes are kept in six groups: rules, decisions, background, people, open questions and your preferences. A topic is a heading of your own within a group. [Show me](locate:Projects_Memory_Filter,Projects_Memory_Group,Projects_Memory_Topic)
+- Rules and preferences are what the assistant keeps to. Rules hold for this project; preferences hold for every project of the workspace, are kept on this computer rather than with the project, and are not in its history.
+- + Note begins a note, and Save keeps it. [Show me](locate:Projects_Memory_New,Projects_Memory_Save)
+- Linked to lists the backlog items, plans, conversations, notes and files a note is about. Click one to go to it. [Show me](locate:Projects_Memory_OpenRelated)
+- A note that another has taken the place of stays, struck through, and is no longer followed. Deleting the newer one brings it back.
+
 ## With the assistant
-- It can read this project in full — description, completion criteria, every backlog item, the history, and what its conversations came to.
+- It can read this project in full — description, completion criteria, every backlog item, its plans and memory, the history, and what its conversations came to.
 - It can read one backlog item, named by title or id, or the one you have selected.
-- Task to AI opens a conversation asking it to carry the selected item out; Plan with AI asks it to plan the work first. Both attach the project folder as context, and both name the item's title, status and detail.
+- Task to AI opens a conversation asking it to carry the selected item out; Plan with AI asks it to plan the work first. Both attach the project and its folder as context, and both name the item's title, status and detail.
 - It can change what you can change here: the name and description, the criteria, and the backlog's items. It asks you before each change, and the history says the assistant made it.
+- It adds decisions, background, people and open questions to the memory without asking. It asks before setting a rule or a preference, and before saving a plan. Only you can agree a plan.
 - It can show you an item, or open one of the project's conversations, without asking.

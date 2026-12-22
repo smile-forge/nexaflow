@@ -50,6 +50,8 @@ public static class UiFixtures
 
         // A conversation started from Alpha, which its overview lists.
         var talk = Directory.CreateDirectory(Path.Combine(ProjectsRoot, "Contexts", "Default", "Conversations", "projects-journey")).FullName;
+        File.WriteAllText(Path.Combine(talk, "analysis.json"),
+            """{ "Summary": "How to go about it.", "KeyDecisionPoints": [ "Journey: start with the reader", "Journey: leave the writer" ] }""");
         File.WriteAllText(Path.Combine(talk, "conversation.json"), $$"""
         {
           "Id": "projects-journey",

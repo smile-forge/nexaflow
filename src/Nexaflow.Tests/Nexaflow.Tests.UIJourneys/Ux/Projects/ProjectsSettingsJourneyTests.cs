@@ -13,7 +13,8 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// workspace's settings turn it on, point its three folders at folders of this journey's own and add a backlog status; the page then
 /// lists the projects folder,
 /// Archive and Shelf move a project into their folders on disk and Reactivate brings it back, a backlog item can be set to the
-/// status Options added, the item changed on disk by somebody else shows as they left it, and the overview says what was done.
+/// status Options added, the item changed on disk by somebody else shows as they left it, the overview says what was done, a
+/// note is kept and leads to its item, and a plan agreed is in the backlog.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -35,6 +36,9 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:projects-buckets")]
     [JourneyCovers("node:projects-follow-files")]
     [JourneyCovers("node:projects-history")]
+    [JourneyCovers("node:projects-memory-store")]
+    [JourneyCovers("node:projects-memory-graph")]
+    [JourneyCovers("node:projects-plan-store")]
     [JourneyCovers("config:ProjectsConfig.EnableProjects")]
     [JourneyCovers("config:ProjectsConfig.ProjectDirectory")]
     [JourneyCovers("config:ProjectsConfig.ShelfDirectory")]
@@ -56,6 +60,8 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
             TheAddedStatusIsOffered();
             AChangeMadeElsewhereShows();
             TheOverviewSaysWhatWasDone();
+            ANoteIsKeptAndLeadsToItsItem();
+            APlanAgreedIsInTheBacklog();
         });
 
         AssertJourney();
@@ -150,6 +156,62 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
     {
         CheckDoes("the overview lists the item added", "Projects_Tab_Overview", () => WaitForName($"“{Item}” added", 5) is not null);
         Check("and the status it was set to", () => WaitForName($"“{Item}” set to {Review}", 3) is not null);
+    }
+
+    /// <summary>A note written on the Memory tab is a file; one linked to the item, as the assistant links one, leads to it.</summary>
+    private void ANoteIsKeptAndLeadsToItsItem()
+    {
+        const string title = "Journey note";
+        var memory = Path.Combine(_projects, "Beta", ".nf", "memory");
+        CheckDoes("the Memory tab", "Projects_Tab_Memory", () => WaitForId("Projects_Memory_New", 5) is not null);
+        CheckPresent("which notes to show", "Projects_Memory_Filter");
+        CheckPresent("the notes", "Projects_Memory_List");
+        CheckDoes("+ Note begins one", "Projects_Memory_New", () => WaitForId("Projects_Memory_Title", 5) is not null);
+        CheckPresent("its group", "Projects_Memory_Group");
+        CheckPresent("its topic", "Projects_Memory_Topic");
+        Check("a title can be typed", () => TypeInto("Projects_Memory_Title", title));
+        CheckDoes("Save keeps it as a file", "Projects_Memory_Save",
+                  () => WaitForFs(() => Directory.Exists(memory) && Directory.GetFiles(memory, "*.md").Length == 1, 5));
+
+        Check("linked to the item in its file, it shows the link", () =>
+        {
+            var item = Path.GetFileNameWithoutExtension(Directory.GetFiles(Path.Combine(_projects, "Beta", ".nf", "items"), "*.md").Single());
+            var file = Directory.GetFiles(memory, "*.md").Single();
+            File.WriteAllText(file, File.ReadAllText(file).Replace($"title: {title}\n", $"title: {title}\nabout: item:{item}\n"));
+            return WaitForId("Projects_Memory_OpenRelated", 10) is not null;
+        });
+        CheckDoes("and the link leads to the item", "Projects_Memory_OpenRelated", () => WaitForId("Projects_Detail_SaveItem", 5) is not null);
+
+        CheckDoes("back on the Memory tab", "Projects_Tab_Memory", () => WaitForId("Projects_Memory_Delete", 5) is not null);
+        CheckDoes("Delete asks first", "Projects_Memory_Delete", () => WaitForId("Chrome_ConfirmOk", 5) is not null);
+        CheckDoes("and deletes the file", "Chrome_ConfirmOk", () => WaitForFs(() => Directory.GetFiles(memory, "*.md").Length == 0, 5));
+    }
+
+    /// <summary>A plan is a file and a draft; agreed, its step is in the backlog, and the plan leads to it.</summary>
+    private void APlanAgreedIsInTheBacklog()
+    {
+        const string step = "Journey step";
+        var plans = Path.Combine(_projects, "Beta", ".nf", "plans");
+        CheckDoes("the Plans tab", "Projects_Tab_Plans", () => WaitForId("Projects_Plans_New", 5) is not null);
+        CheckPresent("the plans", "Projects_Plans_List");
+        CheckDoes("+ Plan begins one", "Projects_Plans_New", () => WaitForId("Projects_Plans_Title", 5) is not null);
+        Check("a title can be typed", () => TypeInto("Projects_Plans_Title", "Journey plan"));
+        CheckDoes("Save keeps it as a file", "Projects_Plans_Save",
+                  () => WaitForFs(() => Directory.Exists(plans) && Directory.GetFiles(plans, "*.md").Length == 1, 5));
+        Check("a step is written in its file", () =>
+        {
+            var file = Directory.GetFiles(plans, "*.md").Single();
+            File.WriteAllText(file, File.ReadAllText(file).TrimEnd() + $"\n- [ ] {step}\n");
+            return WaitForFs(() => WaitForId("Projects_Plans_Agree", 1) is { IsEnabled: true }, 10);
+        });
+        CheckDoes("Agree asks first", "Projects_Plans_Agree", () => WaitForId("Chrome_ConfirmOk", 5) is not null);
+        CheckDoes("and puts the step in the backlog", "Chrome_ConfirmOk", () => WaitForId("Projects_Plans_OpenItem", 10) is not null);
+        CheckDoes("where the plan leads", "Projects_Plans_OpenItem", () => WaitForId("Projects_Detail_SaveItem", 5) is not null && WaitForName(step, 3) is not null);
+
+        CheckDoes("back on the Plans tab", "Projects_Tab_Plans", () => WaitForId("Projects_Plans_Delete", 5) is not null);
+        CheckDoes("Delete asks first", "Projects_Plans_Delete", () => WaitForId("Chrome_ConfirmOk", 5) is not null);
+        CheckDoes("and deletes the plan alone", "Chrome_ConfirmOk", () => WaitForFs(() => Directory.GetFiles(plans, "*.md").Length == 0, 5)
+            && Directory.GetFiles(Path.Combine(_projects, "Beta", ".nf", "items"), "*.md").Length == 2);
     }
 
     /// <summary><paramref name="value"/> typed into the last of the boxes <paramref name="automationId"/> names — the row just added.</summary>

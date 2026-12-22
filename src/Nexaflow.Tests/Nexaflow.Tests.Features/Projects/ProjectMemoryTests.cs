@@ -44,7 +44,7 @@ public class ProjectMemoryTests
         page.GetClientTools().Single(one => one.Name == tool).InvokeAsync(args ?? [], CancellationToken.None);
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-memory-store")]
     public void ANote_ReadsBackAsKept_AndWhatIsNotKnownOfItStays()
     {
         var kept = Memory().Add(Note(NoteGroup.Decision, "Use: SQLite", "Because.\n\n---\nIt is one file.", "Storage", "file:a b.md", "item:x"));
@@ -61,7 +61,7 @@ public class ProjectMemoryTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-memory-store")]
     public void ANoteThatCannotBeRead_IsNamed_AndCostsNoOther()
     {
         var bad = Memory().Add(Note(NoteGroup.Background, "One"));
@@ -76,7 +76,7 @@ public class ProjectMemoryTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-memory-store")]
     public void ANoteReplaced_IsKeptPointingAtTheNew_AndHoldsAgainOnceThatIsDeleted()
     {
         var old = Memory().Add(Note(NoteGroup.Decision, "Old"));
@@ -92,7 +92,7 @@ public class ProjectMemoryTests
     }
 
     [TestMethod]
-    [CoversNode("projects-store")]
+    [CoversNode("projects-memory-store")]
     public void APreference_IsInEveryProject_AndInNoProjectsFilesOrHistory()
     {
         Directory.CreateDirectory(Path.Combine(_config.ProjectDirectory, "beta"));
@@ -109,7 +109,9 @@ public class ProjectMemoryTests
     }
 
     [TestMethod]
-    [CoversNode("projects-ai-act")]
+    [CoversNode("projects-ai-act-recall")]
+    [CoversNode("projects-memory-graph")]
+    [CoversNode("projects-memory-links")]
     public async Task WhatIsRemembered_IsRecalledByWordGroupAndLink()
     {
         var item = _ops.AddToDo("alpha", "Pick a store");
@@ -136,7 +138,7 @@ public class ProjectMemoryTests
     }
 
     [TestMethod]
-    [CoversNode("projects-ai-act")]
+    [CoversNode("projects-ai-act-set-rule")]
     public async Task WhatSteersTheAssistant_IsSetOnlyByTheToolThatAsks()
     {
         var page = Page();
@@ -153,7 +155,7 @@ public class ProjectMemoryTests
     }
 
     [TestMethod]
-    [CoversNode("projects-detail")]
+    [CoversNode("projects-memory-notes")]
     public void TheMemoryTab_WritesANoteWhenItIsSaved_AndKeepsItsEditsWhenTheFilesChange()
     {
         var page   = Page();
@@ -179,7 +181,7 @@ public class ProjectMemoryTests
     }
 
     [TestMethod]
-    [CoversNode("projects-overview-conversations")]
+    [CoversNode("projects-overview-suggestions")]
     public async Task ADecisionOfAConversation_IsSuggestedOnce_AndKeptOnlyWhenThePersonSaysSo()
     {
         var item = _ops.AddToDo("alpha", "One");

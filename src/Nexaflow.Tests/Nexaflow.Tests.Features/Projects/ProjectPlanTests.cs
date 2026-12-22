@@ -36,7 +36,7 @@ public class ProjectPlanTests
         page.GetClientTools().Single(one => one.Name == tool).InvokeAsync(args, CancellationToken.None);
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-plan-store")]
     public void Steps_AreTheTaskLinesNotIndentedTickedOrFenced_WithWhatIsBeneathThem()
     {
         var steps = ProjectPlan.StepsIn("# Aim\n- a bullet\n- [ ] Read it\n  From the top.\n\n  - [ ] a part of it\n- [x] Already done\n  its detail\n* [ ] Write it\r\nNot detail.\n```\n- [ ] an example\n```\n- [ ] \n");
@@ -45,7 +45,7 @@ public class ProjectPlanTests
     }
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-plan-store")]
     public void AgreeingAPlan_PutsItsStepsInTheBacklogOnce_AndThePlanStandsWhereTheyDo()
     {
         _ops.AddToDo("alpha", "Already here");
@@ -69,7 +69,7 @@ public class ProjectPlanTests
     }
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-plan-store")]
     public void AnAgreementCutShort_IsFinishedByAgreeingAgain()
     {
         var plan = _plans.Save(new ProjectPlan { Title = "Reader", Text = "- [ ] One\n- [ ] Two" });
@@ -81,7 +81,7 @@ public class ProjectPlanTests
     }
 
     [TestMethod]
-    [CoversNode("projects-detail")]
+    [CoversNode("projects-plans-editor")]
     public async Task ThePlansTab_AgreesWhatIsSaved_OnceThePersonConfirms()
     {
         var shell = Substitute.For<IShellServices>();
@@ -111,7 +111,7 @@ public class ProjectPlanTests
     }
 
     [TestMethod]
-    [CoversNode("projects-ai-act")]
+    [CoversNode("projects-ai-act-write-plan")]
     public async Task TheAssistant_WritesADraftAndRewritesIt_ButNotOneAgreedOrBeingEdited()
     {
         var item = _ops.AddToDo("alpha", "Build a reader");
