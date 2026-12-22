@@ -1,0 +1,40 @@
+{
+  "branch": "claude/ecstatic-ellis-0149f1",
+  "nodes": {
+    "winfs-folder-watch": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneListing.cs",
+          "class": "FilePaneListing",
+          "method": "OnFolderChanged"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/SettledFolderWatcher.cs",
+          "class": "SettledFolderWatcher"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/Services/FolderChange.cs",
+          "class": "FolderChange"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Native/Windows/ShellChangeNotices.cs",
+          "class": "ShellChangeNotices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/FolderRemovalWatcher.cs",
+          "class": "FolderRemovalWatcher"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 1,
+  "touched_nodes": [
+    "winfs-folder-watch"
+  ]
+}

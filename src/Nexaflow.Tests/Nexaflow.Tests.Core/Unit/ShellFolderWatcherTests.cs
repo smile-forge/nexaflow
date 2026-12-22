@@ -112,16 +112,45 @@ public class ShellFolderWatcherTests
         await Told(() => told.Any(change => change.Whole));
     });
 
+    [TestMethod]
+    public void TheWatchedFolderRenamed_IsToldWhole() => UiTurns.OnUi(async () =>
+    {
+        using var watcher = new SettledFolderWatcher(UiTurns.Ui, new ShellChangeNotices());
+        string folder = Directory.CreateDirectory(Path.Combine(_folder, "before")).FullName;
+        var told = new List<FolderChange>();
+        using var watch = watcher.Watch(folder, told.Add);
+        await Armed(told, folder);
+
+        Directory.Move(folder, Path.Combine(_folder, "after"));
+        await Told(() => told.Any(change => change.Whole));
+    });
+
+    /// <summary>Of several folders taken away at once the shell may name none; each one's watch is told all the same.</summary>
+    [TestMethod]
+    public void SeveralWatchedFoldersDeletedAtOnce_AreEachToldWhole() => UiTurns.OnUi(async () =>
+    {
+        using var watcher = new SettledFolderWatcher(UiTurns.Ui, new ShellChangeNotices());
+        var folders = Enumerable.Range(0, 6).Select(i => Directory.CreateDirectory(Path.Combine(_folder, $"held{i}")).FullName).ToList();
+        var told = folders.Select(_ => new List<FolderChange>()).ToList();
+        var watches = folders.Select((folder, i) => watcher.Watch(folder, told[i].Add)).ToList();
+        await Task.WhenAll(folders.Select((folder, i) => Armed(told[i], folder)));
+        foreach (var each in told) each.Clear();
+
+        foreach (var folder in folders) Directory.Delete(folder, recursive: true);
+        await Told(() => told.All(each => each.Any(change => change.Whole)));
+        foreach (var watch in watches) watch.Dispose();
+    });
+
     /// <summary>
     /// Waits until the shell is listening: its registration arms a moment after the call returns, and a change made before
     /// then goes unheard (the folder's own listing is what covers that moment in the app). Writes a marker until one is told,
     /// then lets that settle and forgets it.
     /// </summary>
-    private async Task Armed(List<FolderChange> told)
+    private async Task Armed(List<FolderChange> told, string? folder = null)
     {
         for (int i = 0; i < 50 && told.Count == 0; i++)
         {
-            File.WriteAllText(Path.Combine(_folder, $"arm{i}.txt"), "x");
+            File.WriteAllText(Path.Combine(folder ?? _folder, $"arm{i}.txt"), "x");
             await Task.Delay(100);
         }
         await Task.Delay(500);
